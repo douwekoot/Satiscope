@@ -16,3 +16,4 @@ dist/
 # Claude Code: per-session worktrees and local settings stay local
 .claude/worktrees/
 .claude/settings.local.json
+.idea/

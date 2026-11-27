@@ -3,12 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Live companion for Satisfactory: reads the Ficsit Remote Monitoring mod and shows tips and a factory map.",
+  "description": "Live companion for Satisfactory, reads through Ficsit Remote Monitoring mod",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/douwekoot/SatisfactoryCompanion.git"
-  },
   "main": "electron/main.cjs",
   "scripts": {
     "start": "node src/index.js",

@@ -20,9 +20,9 @@ This is a fan project, not affiliated with Coffee Stain Studios.
 
 ## Install
 
+Download or clone this project, then in its folder:
+
 ```sh
-git clone https://github.com/douwekoot/SatisfactoryCompanion.git
-cd SatisfactoryCompanion
 npm install
 ```
 
