@@ -1,8 +1,8 @@
 // Optional settings file, so the companion fits any world and install without editing code.
 // Looked up in this order (first one found wins):
-//   1. --config <file>  (or the SATISFACTORY_COMPANION_CONFIG environment variable)
+//   1. --config <file>  (or the SATISCOPE_CONFIG environment variable)
 //   2. companion.config.json in the project folder
-//   3. %APPDATA%\SatisfactoryCompanion\config.json  (works for the packaged app too)
+//   3. %APPDATA%\Satiscope\config.json  (works for the packaged app too)
 // Every key is optional; command-line flags override the file. See companion.config.example.json.
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,13 +17,17 @@ export const DEFAULTS = {
   interval: 30, // seconds between polls
   saveDir: null, // where .sav files live; null = %LOCALAPPDATA%\FactoryGame\Saved\SaveGames
   llm: false, // extra tips through the Claude Code CLI
+  app: true, // desktop app: the map in its own window; false = in the default browser (tray icon instead of a window)
   areas: {}, // Work layer options, see src/areas.js DEFAULTS
 };
 
-export function configPaths(explicit = process.env.SATISFACTORY_COMPANION_CONFIG) {
+// Per-user folder: settings file, window state, and the world map image the installer downloads.
+export const USER_DIR = process.env.APPDATA ? path.join(process.env.APPDATA, 'Satiscope') : null;
+
+export function configPaths(explicit = process.env.SATISCOPE_CONFIG) {
   if (explicit) return [path.resolve(explicit)];
   const list = [path.join(ROOT, 'companion.config.json')];
-  if (process.env.APPDATA) list.push(path.join(process.env.APPDATA, 'SatisfactoryCompanion', 'config.json'));
+  if (USER_DIR) list.push(path.join(USER_DIR, 'config.json'));
   return list;
 }
 

@@ -956,7 +956,7 @@ function setStatus(s) {
   const wasOnline = !!prevOnline;
   prevOnline = !!status.online;
   $('world').textContent = world;
-  document.title = `${world} · Factory Map`;
+  document.title = `${world} · Satiscope`;
   if (status.online && h?.paused) { src.textContent = 'Paused'; src.className = 'source paused'; src.title = 'Game paused: tips on hold'; }
   else if (status.online) { src.textContent = `Live · ${fmtTime(Date.now())}`; src.className = 'source live'; src.title = status.summary || ''; }
   else if (status.save) { src.textContent = `Save · ${fmtTime(status.save.time)}`; src.className = 'source save'; src.title = status.save.file; }

@@ -5,11 +5,15 @@
 // one this app started is stopped with it.
 // --attach (app only, used by the autostart watcher): never start a companion. Wait for one, open the window
 // without taking focus from the game, and quit when that companion stops answering.
+// --watch [watcher flags] (the installer's Startup shortcut): run the autostart watcher (src/autostart.js) through
+// this binary as Node, detached, and exit. No window.
+// "app": false in the settings: no window. The map opens in the default browser and a tray icon stays while this
+// app runs the companion (attached: the tray icon offers the map instead of opening anything over the game).
 // Security: the renderer is sandboxed (contextIsolation, no nodeIntegration, sandbox, no preload). Only pages on
 // http://127.0.0.1:<port> load in the app; http(s) links elsewhere open in the default browser. The app never
 // reads the FRM token; the companion stays bound to 127.0.0.1.
 'use strict';
-const { app, BrowserWindow, Menu, shell, dialog, screen, session } = require('electron');
+const { app, BrowserWindow, Menu, Tray, shell, dialog, screen, session } = require('electron');
 const { spawn } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const http = require('node:http');
@@ -17,33 +21,50 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-app.setName('Factory Map'); // userData folder: %APPDATA%/Factory Map (same for dev and packaged runs)
+
+if (process.argv.includes('--watch')) {
+  const rest = process.argv.slice(process.argv.indexOf('--watch') + 1);
+  spawn(process.execPath, [path.join(ROOT, 'src', 'autostart.js'), ...rest], {
+    cwd: ROOT,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  }).unref();
+  process.exit(0);
+}
+
+app.setName('Satiscope'); // userData folder: %APPDATA%/Satiscope (same for dev and packaged runs)
 const INK = '#10151c';
-const TITLE = 'Factory Map';
+const TITLE = 'Satiscope';
 const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 
 // Everything after `electron .` except --attach is for the companion. Only --port is read here (to know where to look).
-const rawArgs = process.argv.slice(app.isPackaged ? 1 : 2).filter((a) => a !== '.');
+// --updated comes from the installer's "Run Satiscope" after an update; it isn't a companion flag.
+const rawArgs = process.argv.slice(app.isPackaged ? 1 : 2).filter((a) => a !== '.' && a !== '--updated');
 const ATTACH = rawArgs.includes('--attach');
 const userArgs = rawArgs.filter((a) => a !== '--attach');
 const companionArgs = userArgs;
 const { values } = parseArgs({ args: companionArgs, strict: false, options: { port: { type: 'string' }, config: { type: 'string' } } });
 
-// Port from the settings file when no --port is given (same lookup as src/config.js).
-function configPort() {
-  const explicit = values.config || process.env.SATISFACTORY_COMPANION_CONFIG;
+// Settings file (same lookup as src/config.js), for the port when no --port is given and for "app".
+function readConfig() {
+  const explicit = values.config || process.env.SATISCOPE_CONFIG;
   const files = explicit ? [path.resolve(explicit)]
-    : [path.join(ROOT, 'companion.config.json'), process.env.APPDATA && path.join(process.env.APPDATA, 'SatisfactoryCompanion', 'config.json')].filter(Boolean);
+    : [path.join(ROOT, 'companion.config.json'), process.env.APPDATA && path.join(process.env.APPDATA, 'Satiscope', 'config.json')].filter(Boolean);
   for (const f of files) {
-    try { return Number(JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')).port) || null; } catch { /* next */ }
+    try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')) || {}; } catch { /* next */ }
   }
-  return null;
+  return {};
 }
-const PORT = Number(values.port) || configPort() || 8091;
+const CFG = readConfig();
+const PORT = Number(values.port) || Number(CFG.port) || 8091;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
+const USE_WINDOW = CFG.app !== false;
 
 let companion = null; // child process, only when this app started it
 let win = null;
+let tray = null; // browser mode only
 
 // ---- companion ----
 function getStatus(timeoutMs = 1500) {
@@ -195,6 +216,43 @@ function harden(contents) {
   }
 }
 
+// ---- browser mode ("app": false) ----
+const openInBrowser = () => shell.openExternal(`${ORIGIN}/`);
+
+function createTray(ownCompanion) {
+  tray = new Tray(ICON);
+  tray.setToolTip(`${TITLE}: map at ${ORIGIN}`);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open map in browser', click: openInBrowser },
+    { type: 'separator' },
+    { label: ownCompanion ? `Quit ${TITLE}` : 'Hide this icon', click: () => app.quit() },
+  ]));
+  tray.on('click', openInBrowser);
+  tray.on('balloon-click', openInBrowser);
+}
+
+async function browserMode() {
+  try {
+    await ensureCompanion();
+  } catch (e) {
+    stopCompanion();
+    if (ATTACH) console.log(`[app] ${e.message}`);
+    else dialog.showErrorBox(TITLE, e.message);
+    app.quit();
+    return;
+  }
+  if (ATTACH) {
+    // Started with the game: offer the map without opening anything over it.
+    createTray(false);
+    tray.displayBalloon({ title: TITLE, content: 'Your factory map is ready. Click to open it in your browser.' });
+    followCompanion();
+    return;
+  }
+  openInBrowser();
+  if (companion) createTray(true); // keep the companion this app started until Quit
+  else app.quit(); // another process runs it (autostart); the browser tab was all that was asked for
+}
+
 // ---- app ----
 function createWindow() {
   const saved = loadBounds();
@@ -225,8 +283,9 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.setAppUserModelId('local.satisfactory.factory-map');
+  app.setAppUserModelId('local.satiscope');
   app.on('second-instance', () => {
+    if (!USE_WINDOW) return openInBrowser();
     if (!win) return;
     if (win.isMinimized()) win.restore();
     win.focus();
@@ -236,6 +295,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     // The map needs no camera, microphone, notifications or the like.
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+    if (!USE_WINDOW) return browserMode();
     // Started by hand: build the (hidden) window while the companion starts, so the map loads the moment it answers.
     // Attached: no window until the companion is there, since it may take minutes.
     if (!ATTACH) createWindow();

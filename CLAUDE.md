@@ -1,11 +1,11 @@
 # CLAUDE.md
 
-Agent context for the Satisfactory companion. Read this first; the files it points to hold the detail.
+Agent context for Satiscope, a Satisfactory companion. Read this first; the files it points to hold the detail.
 
 ## What this is
 
 A local Node.js companion for Satisfactory, for any player's world and mod list (public repo
-SatisfactoryCompanion, MIT). It polls the Ficsit Remote Monitoring
+douwekoot/Satiscope, MIT). It polls the Ficsit Remote Monitoring
 (FRM) mod at `http://127.0.0.1:8080`, prints a compact summary with short tips and serves a canvas map at `http://127.0.0.1:8091/`. When the game isn't
 running, the map falls back to the newest `.sav` file. Windows only (Startup folder, save path, Electron app).
 
@@ -31,7 +31,8 @@ npm run watch              # autostart watcher (src/autostart.js)
 npm run app                # desktop app: Electron window on the map, starts or reuses the companion
 npm run app:icon           # redraw electron/icon.png + icon.ico
 npm run app:build          # portable exe in dist/ (electron-builder, config in package.json "build", asar off)
-npm run app:shortcuts            # Desktop + Start menu .lnk to dist/win-unpacked/Factory Map.exe (-- remove)
+npm run app:installer      # release installer dist/Satiscope-Setup-<version>.exe (NSIS, build/installer.nsh)
+npm run app:shortcuts      # Desktop + Start menu .lnk to dist/win-unpacked/Satiscope.exe (-- remove)
 npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 ```
 
@@ -43,10 +44,12 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   for the terminal; `healthOf` for the map's timetable sheet.
 - `src/tips.js`: deterministic rule engine with dedupe and grouping. `src/llm.js`: optional tips via
   `claude -p` (off by default, cooldown >= 5 min, compact summary only).
-- `src/config.js`: optional settings file (`--config`, `SATISFACTORY_COMPANION_CONFIG`, `companion.config.json` in the
-  project, `%APPDATA%/SatisfactoryCompanion/config.json`): world, host, port, interval, saveDir, llm, `areas`.
+- `src/config.js`: optional settings file (`--config`, `SATISCOPE_CONFIG`, `companion.config.json` in the
+  project, `%APPDATA%/Satiscope/config.json`): world, host, port, interval, saveDir, llm, app
+  (false = browser + tray instead of a window), `areas`. `USER_DIR` is `%APPDATA%/Satiscope` (settings, window state,
+  installed logs, `assets/world-map.jpg` that the server also serves).
   Flags override it. `companion.config.json` is gitignored; `companion.config.example.json` documents the keys.
-  `electron/main.cjs` repeats the lookup (sync, CJS) only to find the port.
+  `electron/main.cjs` repeats the lookup (sync, CJS) for the port and `app`.
 - `src/areas.js`: groups machines into areas (150 m single-link clusters) and derives tasks per area and phase
   for the Work layer. Each task has a stable `key`; the map stores check-offs by it in `localStorage`. Floors are
   named after the Personnel Elevator stops (`getElevators`). World-specific plan options come from the config's
@@ -73,14 +76,26 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - `src/index.js`: entry point and flags.
 - `src/autostart.js` + `scripts/autostart.js`: start the companion while a world (or the configured `world`) is loaded, and open the
   map app with `--attach` (no own companion, shown inactive, quits ~15 s after the companion stops). `--no-app` skips it.
+  Under the installed app it runs as `Satiscope.exe --watch` (Electron as Node), logs to `USER_DIR/logs` and opens
+  `Satiscope.exe --attach` itself.
 - `public/section.js`: full-screen side view of a building's floors (toolbar Section) with a 3D models strip
   (factories to rebuild, `/api/models`, embedded model page), loaded after
   `map.js` and using its globals (data, focus, select, setFocus, STATE, T).
 - `electron/main.cjs`: desktop app (Electron, devDependency). Reuses a companion that answers `/api/status` on
   `--port`, else spawns `src/index.js` with the given flags via Electron's binary with
-  `ELECTRON_RUN_AS_NODE`, and stops only the one it started. Window state in `%APPDATA%/Factory Map/window-state.json`.
+  `ELECTRON_RUN_AS_NODE`, and stops only the one it started. Window state in `%APPDATA%/Satiscope/window-state.json`.
   Icon from `scripts/app-icon.js` (pure Node PNG/ICO, ink ground, paper roundel, amber tick). Packaged with
-  asar off; `dist/` is gitignored (may hold map art).
+  asar off; builds leave out `public/assets/` (game art). `--watch` runs the watcher detached and exits.
+  `"app": false`: no window; opens the browser and keeps a tray icon while it owns the companion (attached: tray +
+  notification only, nothing over the game).
+- Installer (`npm run app:installer`): `build/installer.nsh` (per-user only, options page, choices remembered in
+  `HKCU\Software\Satiscope\Installer`, Startup shortcut `Satiscope.exe --watch`) runs `scripts/setup.js` through
+  Satiscope.exe as Node: merges settings into `USER_DIR/config.json`, FRM via Satisfactory Mod Manager
+  (`smmanager://install?modID=FicsitRemoteMonitoring`; downloads SMM's setup only if missing, runs it only when
+  checksum and SignPath signature match), FRM autostart (`FicsitRemoteMonitoring.uWS.Autostart` in the game's
+  GameUserSettings.ini, backed up, never while the game runs), firewall rule (UAC), world map. `src/deps.js` holds
+  the detection (Steam/Epic installs, mods, SMM) and the ini edit (`test/deps.test.js`). Never read or print other
+  entries of GameUserSettings.ini: it holds the FRM token.
 - `public/`: `map.html/js/css`, `ink.js` (worker: decodes and re-inks the world map off the main thread), `tips.html`, shared `common.js` (reference marks, number formatting)
   and `sheet.css`, self-hosted Archivo fonts (OFL).
 

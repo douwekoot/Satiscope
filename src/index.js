@@ -7,7 +7,7 @@
 //   --port 8091        local web server on 127.0.0.1 (map at /, tip feed at /tips). --no-serve disables it.
 //   --open             open the map in the default browser.
 //   --save-dir <dir>   where to look for .sav files when the game isn't running (default: LOCALAPPDATA).
-// --config <file>: settings file (default: companion.config.json, then %APPDATA%\SatisfactoryCompanion\config.json).
+// --config <file>: settings file (default: companion.config.json, then %APPDATA%\Satiscope\config.json).
 //   Flags override the file; see src/config.js and companion.config.example.json.
 
 import { parseArgs } from 'node:util';

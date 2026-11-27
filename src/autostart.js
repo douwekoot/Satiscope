@@ -2,9 +2,11 @@
 // Usage: node src/autostart.js [--session <world>] [--host http://127.0.0.1:8080] [--check 15] [--no-app] [--config <file>]
 //                              [-- <companion args>]
 // With each companion start it also opens the desktop map app (Electron, `--attach`), which closes by itself
-// when the companion stops. --no-app: companion only.
+// when the companion stops (with "app": false in the settings it shows a tray icon instead of a window).
+// --no-app: companion only.
 // --session: only start for this world (save session name); default: "world" in companion.config.json, else any world.
-// Started hidden at Windows logon by `npm run autostart:install` (see scripts/autostart.js).
+// Started hidden at Windows logon by `npm run autostart:install` (see scripts/autostart.js), or by the installer's
+// Startup shortcut `Satiscope.exe --watch` (see electron/main.cjs).
 import { spawn, execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
@@ -12,9 +14,12 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { fetchEndpoint, DEFAULT_HOST } from './frm.js';
-import { loadConfig } from './config.js';
+import { loadConfig, USER_DIR } from './config.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Installed app (Satiscope.exe --watch runs this file through Electron as Node): the install folder may not be
+// writable, so logs go to the user folder.
+const PACKAGED = !!process.versions.electron;
 const GAME_EXE = /^FactoryGame.*-Win64-Shipping\.exe$/i;
 
 const { values: opts, positionals } = parseArgs({
@@ -34,7 +39,7 @@ opts.host ??= cfg.host || DEFAULT_HOST;
 const companionArgs = opts.config && !positionals.includes('--config') ? ['--config', opts.config, ...positionals] : positionals;
 const checkMs = Math.max(5, Number(opts.check) || 15) * 1000;
 
-const logDir = path.join(ROOT, 'logs');
+const logDir = PACKAGED && USER_DIR ? path.join(USER_DIR, 'logs') : path.join(ROOT, 'logs');
 mkdirSync(logDir, { recursive: true });
 const logFile = path.join(logDir, 'autostart.log');
 const log = (msg) => {
@@ -81,10 +86,12 @@ function startCompanion() {
   if (!opts['no-app']) openApp();
 }
 
-// Electron binary from the electron devDependency, or null when it isn't installed.
-function electronPath() {
+// How to start the map app: the installed Satiscope.exe itself, else the Electron binary from the electron
+// devDependency (plus the project folder), or null when it isn't installed.
+function appCommand() {
+  if (PACKAGED) return { exe: process.execPath, args: [] };
   try {
-    return createRequire(import.meta.url)('electron');
+    return { exe: createRequire(import.meta.url)('electron'), args: [ROOT] };
   } catch {
     return null;
   }
@@ -92,13 +99,13 @@ function electronPath() {
 
 /** Opens the map app attached to the companion (it waits for the server and quits when the companion stops). */
 function openApp() {
-  const exe = electronPath();
-  if (!exe) return log('map app not opened: electron is not installed (npm install)');
+  const cmd = appCommand();
+  if (!cmd) return log('map app not opened: electron is not installed (npm install)');
   const i = companionArgs.indexOf('--port');
   const port = i >= 0 ? companionArgs[i + 1] : String(cfg.port);
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
-  const app = spawn(exe, [ROOT, '--attach', '--port', String(port)], { cwd: ROOT, env, detached: true, stdio: 'ignore' });
+  const app = spawn(cmd.exe, [...cmd.args, '--attach', '--port', String(port)], { cwd: ROOT, env, detached: true, stdio: 'ignore' });
   app.on('error', (e) => log(`map app failed to start: ${e.message}`));
   app.unref();
   log('opened the map app');

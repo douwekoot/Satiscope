@@ -1,5 +1,5 @@
 ---
-name: Satisfactory Companion
+name: Satiscope
 description: Factory health set like a railway working timetable over a full-bleed map.
 colors:
   ink: "#10151c"
@@ -119,10 +119,10 @@ components:
     typography: "{typography.mark}"
 ---
 
-# Design System: Satisfactory Companion
+# Design System: Satiscope
 
 <!-- impeccable:design-map -->
-Name: Satisfactory Companion
+Name: Satiscope
 Colors: primary: paper #e8e4da; secondary: signal-amber #f0a73a; tertiary: fault-red #ee6a5f; neutral: ink #10151c; tertiary: ok-green #6fbf95; neutral: sheet #10151cf0; neutral: rule #2c3644 (+18 more in the sidecar)
 Fonts: Archivo (display, headline, title, body, label, numeral, mark, button)
 Spacing: hair 2px, xs 6px, sm 12px, md 16px, lg 24px

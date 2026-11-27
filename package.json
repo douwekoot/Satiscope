@@ -1,5 +1,5 @@
 {
-  "name": "satisfactory-companion",
+  "name": "satiscope",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,6 +11,7 @@
     "app": "electron .",
     "app:icon": "node scripts/app-icon.js",
     "app:build": "electron-builder --win portable",
+    "app:installer": "electron-builder --win nsis",
     "app:shortcuts": "node scripts/app-shortcuts.js",
     "watch": "node src/autostart.js",
     "autostart:install": "node scripts/autostart.js install",
@@ -31,8 +32,8 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "local.satisfactory.factory-map",
-    "productName": "Factory Map",
+    "appId": "local.satiscope",
+    "productName": "Satiscope",
     "directories": {
       "output": "dist"
     },
@@ -41,6 +42,9 @@
       "electron/**",
       "src/**",
       "public/**",
+      "!public/assets/**",
+      "scripts/setup.js",
+      "scripts/fetch-map.js",
       "package.json"
     ],
     "win": {
@@ -48,7 +52,21 @@
       "icon": "electron/icon.ico"
     },
     "portable": {
-      "artifactName": "FactoryMap-${version}-portable.exe"
+      "artifactName": "Satiscope-${version}-portable.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "include": "build/installer.nsh",
+      "artifactName": "Satiscope-Setup-${version}.exe",
+      "shortcutName": "Satiscope",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "electron/icon.ico",
+      "uninstallerIcon": "electron/icon.ico"
     }
   }
 }

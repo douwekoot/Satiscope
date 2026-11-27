@@ -8,7 +8,8 @@ import path from 'node:path';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const startup = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
-const target = path.join(startup, 'Satisfactory companion.vbs');
+const target = path.join(startup, 'Satiscope.vbs');
+const legacy = path.join(startup, 'Satisfactory companion.vbs'); // launcher from before the rename
 const [cmd, ...watcherArgs] = process.argv.slice(2);
 
 // Ends running watchers (node.exe running src/autostart.js); their companion follows.
@@ -25,9 +26,10 @@ if (cmd === 'install') {
   if (!existsSync(startup)) throw new Error(`Startup folder not found: ${startup}`);
   const line = [q(process.execPath), q(path.join(ROOT, 'src', 'autostart.js')), ...watcherArgs.map(q)].join(' ');
   // Window style 0 = hidden, False = don't wait.
-  const vbs = `' Starts the Satisfactory companion watcher hidden. Remove with: npm run autostart:uninstall\r\n` +
+  const vbs = `' Starts the Satiscope watcher hidden. Remove with: npm run autostart:uninstall\r\n` +
     `CreateObject("WScript.Shell").Run "${line}", 0, False\r\n`;
   stopWatchers();
+  rmSync(legacy, { force: true });
   writeFileSync(target, vbs);
   console.log(`Installed: ${target}`);
   // Start it now too, so it works without logging off.
@@ -35,6 +37,7 @@ if (cmd === 'install') {
   console.log('Watcher started. Log: logs/autostart.log');
 } else if (cmd === 'uninstall') {
   rmSync(target, { force: true });
+  rmSync(legacy, { force: true });
   console.log(`Removed: ${target}`);
   stopWatchers();
 } else {

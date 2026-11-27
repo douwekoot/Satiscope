@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fetchEndpoint } from './frm.js';
 import { staticLayers, liveLayers } from './geometry.js';
 import { areasOf, stockList, phasesOf, StorageWatch } from './areas.js';
+import { USER_DIR } from './config.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
@@ -32,6 +33,17 @@ const VENDOR = {
   '/vendor/three.core.js': 'three/build/three.core.js',
   '/vendor/OrbitControls.js': 'three/examples/jsm/controls/OrbitControls.js',
 };
+
+// public/ first; the world map image may also sit in %APPDATA%\Satiscope\assets (where the installer puts it,
+// so it survives updates and never ships inside the app).
+async function readAsset(file) {
+  try {
+    return await readFile(path.join(PUBLIC, file));
+  } catch (e) {
+    if (!USER_DIR || !file.startsWith('assets/')) throw e;
+    return readFile(path.join(USER_DIR, file));
+  }
+}
 
 export class CompanionServer {
   constructor({
@@ -203,8 +215,7 @@ export class CompanionServer {
     if (PAGES[p] || ASSET.test(p)) {
       const file = PAGES[p] || p.slice(1);
       try {
-        const body = await readFile(path.join(PUBLIC, file));
-        return send(res, 200, TYPES[path.extname(file)], body);
+        return send(res, 200, TYPES[path.extname(file)], await readAsset(file));
       } catch {
         return send(res, 404, 'text/plain', 'Not found');
       }
