@@ -85,7 +85,7 @@
       Abort
     ${EndIf}
 
-    !insertmacro checkbox $hApp $optApp 0u "Desktop app: show the map in its own window (untick to use your web browser)"
+    !insertmacro checkbox $hApp $optApp 0u "Desktop app (untick to use your web browser)"
     !insertmacro checkbox $hAutostart $optAutostart 13u "Start automatically when you load a world in Satisfactory"
     ${NSD_CreateCheckbox} 0 26u 48% 11u "Start menu shortcut"
     Pop $hStartMenu
