@@ -1,0 +1,59 @@
+/* 3D model page: full-bleed scene, one ruled sheet on the right. Tokens and timetable classes from sheet.css. */
+html, body { height: 100%; overflow: hidden; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: var(--m-water); }
+
+.sheet { position: fixed; background: var(--sheet); border: 1px solid var(--rule); overflow-y: auto; overscroll-behavior: contain; }
+.panel { right: 0; top: 0; bottom: 0; width: 360px; border-width: 0 0 0 1px; padding: 22px 24px 28px; }
+.mast { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; border-bottom: 2px solid var(--text); padding-bottom: 9px; }
+.mast h1 { margin: 0; font: 800 22px/1 var(--font); font-stretch: 62%; letter-spacing: .03em; text-transform: uppercase; }
+.back { color: var(--muted); font-size: 12px; }
+.back:hover { color: var(--text); }
+.sub { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.modes { display: flex; gap: 2px; margin-top: 14px; }
+.modes button { flex: 1; }
+.modes button:disabled { opacity: .45; cursor: not-allowed; }
+
+.tt { width: 100%; border-collapse: collapse; }
+.tt td { padding: 5px 0; border-bottom: 1px solid var(--rule-soft); vertical-align: baseline; }
+.tt td.num { width: 72px; }
+.tt td.mk { width: 18px; }
+.tt tr.raw td:not(.mk) { font-weight: 700; }
+.tt tr.muted td { color: var(--muted); }
+
+.legend { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.legend i { flex: none; width: 12px; height: 12px; border: 1px solid var(--rule); }
+.legend i.ring { background: transparent !important; border: 2px solid var(--attn); }
+.legend i.line { height: 3px; border: 0; }
+
+.md { font-size: 12px; }
+.md h3 { margin: 12px 0 2px; font: 700 12px/1.2 var(--font); }
+.md p { margin: 6px 0 0; }
+.md ul { margin: 4px 0 0; padding-left: 16px; }
+.md li { margin: 2px 0; }
+.hint { margin-top: 20px; }
+
+.tip {
+  position: fixed; z-index: 2; pointer-events: none; max-width: 300px;
+  background: var(--sheet); border: 1px solid var(--rule); padding: 8px 10px; font-size: 12px;
+}
+.tip b { display: block; font-weight: 700; }
+.tip span { display: block; color: var(--muted); }
+.tip[hidden] { display: none; }
+
+@media (min-width: 761px) { #scene { width: calc(100% - 360px); } }
+@media (max-width: 760px) {
+  #scene { height: 55%; }
+  .panel { top: auto; left: 0; width: auto; height: 45%; border-width: 1px 0 0; }
+}
+
+/* embed: inside the map's Section view (iframe). A narrower sheet so the scene keeps most of the pane. */
+.embed .panel { width: 280px; padding: 16px 18px 20px; }
+.embed .mast h1 { font-size: 18px; }
+.embed .hint { display: none; }
+@media (min-width: 761px) { .embed #scene { width: calc(100% - 280px); } }
+/* A section pane is often narrower than 760 px: keep the scene beside the sheet down to 520 px. */
+@media (min-width: 521px) and (max-width: 760px) {
+  .embed #scene { width: calc(100% - 240px); height: 100%; }
+  .embed .panel { top: 0; left: auto; width: 240px; height: auto; border-width: 0 0 0 1px; }
+}

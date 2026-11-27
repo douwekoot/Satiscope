@@ -1,0 +1,754 @@
+[
+ {
+  "ID": "Build_StorageContainerMk1_C_2147436122",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -57501.66015625,
+   "y": 269567.4375,
+   "z": -3838.970458984375,
+   "rotation": 350.0000026362263,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Concrete",
+    "ClassName": "Desc_Cement_C",
+    "Amount": 12000,
+    "MaxAmount": 500
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2147226792",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -71150.328125,
+   "y": 258826.6875,
+   "z": -3684.626708984375,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Iron Rod",
+    "ClassName": "Desc_IronRod_C",
+    "Amount": 4800,
+    "MaxAmount": 200
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2147226442",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -71150.328125,
+   "y": 258326.6875,
+   "z": -3684.626708984375,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Iron Plate",
+    "ClassName": "Desc_IronPlate_C",
+    "Amount": 4800,
+    "MaxAmount": 200
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145923087",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -70750.328125,
+   "y": 261226.6875,
+   "z": -2684.62353515625,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Iron Ore",
+    "ClassName": "Desc_OreIron_C",
+    "Amount": 2400,
+    "MaxAmount": 100
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145452175",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -68850.328125,
+   "y": 255526.6875,
+   "z": -3684.63818359375,
+   "rotation": 0,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Iron Plate",
+    "ClassName": "Desc_IronPlate_C",
+    "Amount": 4800,
+    "MaxAmount": 200
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145274892",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -68850.328125,
+   "y": 254726.6875,
+   "z": -3684.63818359375,
+   "rotation": 0,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Screws",
+    "ClassName": "Desc_IronScrew_C",
+    "Amount": 12000,
+    "MaxAmount": 500
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145271203",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -68850.328125,
+   "y": 253926.6875,
+   "z": -3684.632080078125,
+   "rotation": 0,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Screws",
+    "ClassName": "Desc_IronScrew_C",
+    "Amount": 12000,
+    "MaxAmount": 500
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145268738",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -68850.328125,
+   "y": 253126.6875,
+   "z": -3684.63427734375,
+   "rotation": 0,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Iron Rod",
+    "ClassName": "Desc_IronRod_C",
+    "Amount": 4800,
+    "MaxAmount": 200
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145021398",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -72350.328125,
+   "y": 249926.6875,
+   "z": -3684.628662109375,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Rotor",
+    "ClassName": "Desc_Rotor_C",
+    "Amount": 113,
+    "MaxAmount": 100
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 2
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2144653459",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -73350.328125,
+   "y": 249426.6875,
+   "z": -2884.626220703125,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Smart Plating",
+    "ClassName": "Desc_SpaceElevatorPart_1_C",
+    "Amount": 1200,
+    "MaxAmount": 50
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2144059997",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -67350.328125,
+   "y": 260026.6875,
+   "z": -2684.637939453125,
+   "rotation": 90,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Solid Biofuel",
+    "ClassName": "Desc_Biofuel_C",
+    "Amount": 127,
+    "MaxAmount": 200
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 1
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2143821551",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -58135.35546875,
+   "y": 267534.03125,
+   "z": -3904.46875,
+   "rotation": 9.999997363773673,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Iron Ore",
+    "ClassName": "Desc_OreIron_C",
+    "Amount": 63,
+    "MaxAmount": 100
+   },
+   {
+    "Name": "Polymer Resin",
+    "ClassName": "Desc_PolymerResin_C",
+    "Amount": 288,
+    "MaxAmount": 200
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 3
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2143819167",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -57549.203125,
+   "y": 269047.625,
+   "z": -3865.89453125,
+   "rotation": 350.0000026362263,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Iron Ingot",
+    "ClassName": "Desc_IronIngot_C",
+    "Amount": 31,
+    "MaxAmount": 100
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 1
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2143381861",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -57793.859375,
+   "y": 265324.65625,
+   "z": -3782.451171875,
+   "rotation": 229.9999986812137,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Leaves",
+    "ClassName": "Desc_Leaves_C",
+    "Amount": 54,
+    "MaxAmount": 500
+   },
+   {
+    "Name": "Iron Ore",
+    "ClassName": "Desc_OreIron_C",
+    "Amount": 77,
+    "MaxAmount": 100
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 2
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2143170474",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -65672,
+   "y": 294748.4375,
+   "z": -5900.25244140625,
+   "rotation": 279.99999997095335,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Coal",
+    "ClassName": "Desc_Coal_C",
+    "Amount": 2058,
+    "MaxAmount": 100
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 21
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2140242416",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -91126.921875,
+   "y": 152496.0625,
+   "z": -2944.6806640625,
+   "rotation": 49.999998681213754,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Limestone",
+    "ClassName": "Desc_Stone_C",
+    "Amount": 2400,
+    "MaxAmount": 100
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2147128372",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": 154707.296875,
+   "y": 242276.703125,
+   "z": -5980.5087890625,
+   "rotation": 220.00000057762918,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Coal",
+    "ClassName": "Desc_Coal_C",
+    "Amount": 1565,
+    "MaxAmount": 100
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 16
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2146195441",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -43749.52734375,
+   "y": 166604.53125,
+   "z": 6226.337890625,
+   "rotation": 270,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Steel Beam",
+    "ClassName": "Desc_SteelPlate_C",
+    "Amount": 4800,
+    "MaxAmount": 200
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2146195226",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -43749.5,
+   "y": 166604.5,
+   "z": 6626.2998046875,
+   "rotation": 270,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Steel Pipe",
+    "ClassName": "Desc_SteelPipe_C",
+    "Amount": 4800,
+    "MaxAmount": 200
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2146195104",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -44249.5,
+   "y": 166604.5,
+   "z": 6226.341796875,
+   "rotation": 270,
+   "pitch": 0
+  },
+  "Inventory": [
+   {
+    "Name": "Encased Industrial Beam",
+    "ClassName": "Desc_SteelPlateReinforced_C",
+    "Amount": 2400,
+    "MaxAmount": 100
+   }
+  ],
+  "Slots": 24,
+  "SlotsUsed": 24
+ },
+ {
+  "ID": "Build_StorageIntegrated_C_2146154968",
+  "Name": "Personal Storage Box",
+  "ClassName": "Build_StorageIntegrated_C",
+  "location": {
+   "x": -43889.52734375,
+   "y": 167864.53125,
+   "z": 3796.33837890625,
+   "rotation": 90,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 25,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2147189185",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -71150.328125,
+   "y": 257826.6875,
+   "z": -3684.646240234375,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2147068043",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -71150.328125,
+   "y": 257326.6875,
+   "z": -3684.63818359375,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2146868609",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -72050.328125,
+   "y": 264526.6875,
+   "z": -3684.63818359375,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2146868235",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -72050.328125,
+   "y": 264026.6875,
+   "z": -3684.633056640625,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145940131",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -70750.328125,
+   "y": 262926.6875,
+   "z": -2684.63818359375,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145006174",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -72350.328125,
+   "y": 250426.6875,
+   "z": -3684.628662109375,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145005730",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -72350.328125,
+   "y": 250926.6875,
+   "z": -3684.634521484375,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2144905440",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -62637.9453125,
+   "y": 262396.3125,
+   "z": -3833.982177734375,
+   "rotation": 194.99999845574655,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2144154167",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -67350.328125,
+   "y": 256026.6875,
+   "z": -2684.628662109375,
+   "rotation": 270,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2143542795",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -72350.328125,
+   "y": 248726.6875,
+   "z": -3684.62548828125,
+   "rotation": 180,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2142282423",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -65618.6953125,
+   "y": 229475.421875,
+   "z": -2307.85302734375,
+   "rotation": 189.99999736377367,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2140582802",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -55290.32421875,
+   "y": 201895.515625,
+   "z": -3015.501708984375,
+   "rotation": 110.0000005662111,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2140249300",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -88631.2421875,
+   "y": 152607.265625,
+   "z": -2992.668701171875,
+   "rotation": 49.999998681213754,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2147036578",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -92090.859375,
+   "y": 126435.21875,
+   "z": -3787.291748046875,
+   "rotation": 130.00000131878625,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2147035940",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -91324.8125,
+   "y": 127078.0078125,
+   "z": -3787.2919921875,
+   "rotation": 130.00000131878625,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2146075792",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -92907.09375,
+   "y": 225501.65625,
+   "z": -1937.4344482421875,
+   "rotation": 9.999997363773673,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145879422",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -65193.83984375,
+   "y": 156738.484375,
+   "z": 8420.8974609375,
+   "rotation": 189.99999736377367,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2145849165",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -72050.328125,
+   "y": 264026.6875,
+   "z": -3284.633056640625,
+   "rotation": 0,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ },
+ {
+  "ID": "Build_StorageContainerMk1_C_2146880238",
+  "Name": "Storage Container",
+  "ClassName": "Build_StorageContainerMk1_C",
+  "location": {
+   "x": -49426.078125,
+   "y": 289582.375,
+   "z": -2330.6318359375,
+   "rotation": 350.0000026362263,
+   "pitch": 0
+  },
+  "Inventory": [],
+  "Slots": 24,
+  "SlotsUsed": 0
+ }
+]

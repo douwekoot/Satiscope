@@ -1,0 +1,18 @@
+node_modules/
+*.log
+
+logs/
+
+# World map image: game art (copyright Coffee Stain), downloaded locally by `npm run map:fetch`, never committed.
+public/assets/
+
+# Your own settings and copies of saves / live data (for 3D models), local only
+companion.config.json
+data/
+
+# Packaged desktop app (npm run app:build); contains the local world map image, never committed.
+dist/
+
+# Claude Code: per-session worktrees and local settings stay local
+.claude/worktrees/
+.claude/settings.local.json

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D model · Satisfactory companion</title>
+  <link rel="stylesheet" href="sheet.css">
+  <link rel="stylesheet" href="model.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three.module.js", "three/addons/controls/OrbitControls.js": "/vendor/OrbitControls.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D model of the factory"></canvas>
+  <div id="tip" class="tip" role="status" hidden></div>
+  <aside class="sheet panel" aria-labelledby="title">
+    <header class="mast">
+      <h1 id="title">3D model</h1>
+      <a class="back" id="back" href="/">Map</a>
+    </header>
+    <p class="sub" id="sub"></p>
+    <div class="modes" role="group" aria-label="View">
+      <button type="button" id="mode-built" aria-pressed="true">As built</button>
+      <button type="button" id="mode-rebuild" aria-pressed="false">Rebuild</button>
+    </div>
+    <p class="sub" id="caption"></p>
+    <h2 class="sec">Required inputs <small>per min</small></h2>
+    <table class="tt" id="inputs"></table>
+    <h2 class="sec">Outputs <small>per min</small></h2>
+    <table class="tt" id="outputs"></table>
+    <h2 class="sec">Machines <small id="mcount"></small></h2>
+    <table class="tt" id="machines"></table>
+    <h2 class="sec">Key</h2>
+    <ul class="legend" id="legend"></ul>
+    <div id="notes-sec" hidden>
+      <h2 class="sec">Verification notes</h2>
+      <div class="md" id="notes"></div>
+    </div>
+    <p class="sub hint">Drag to turn, right-drag to pan, scroll to zoom. Hover a machine for its recipe.</p>
+  </aside>
+  <script type="module" src="model.js"></script>
+</body>
+</html>

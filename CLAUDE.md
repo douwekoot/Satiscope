@@ -1,0 +1,115 @@
+# CLAUDE.md
+
+Agent context for the Satisfactory companion. Read this first; the files it points to hold the detail.
+
+## What this is
+
+A local Node.js companion for Satisfactory, for any player's world and mod list (public repo
+SatisfactoryCompanion, MIT). It polls the Ficsit Remote Monitoring
+(FRM) mod at `http://127.0.0.1:8080`, prints a compact summary with short tips and serves a canvas map at `http://127.0.0.1:8091/`. When the game isn't
+running, the map falls back to the newest `.sav` file. Windows only (Startup folder, save path, Electron app).
+
+## Docs map
+
+| File | What it holds |
+|---|---|
+| `README.md` | User-facing: run flags, autostart, map usage, tips. Keep it in sync with behaviour. |
+| `PRODUCT.md` | Users, purpose, constraints and product principles (Impeccable product context). |
+| `DESIGN.md` | Design system map: tokens, named rules, do's and don'ts (compact; read first). |
+| `.impeccable/design-full.md` | Full design system: every section and component in detail (section view, work areas, 3D page). Edit component and layout detail here. |
+| `.impeccable/design.json`, `.impeccable/surfaces/` | Machine-readable design tokens and the map surface's direction contract. |
+
+## Commands
+
+```sh
+npm start                  # poll + summary + tips, map server on 127.0.0.1:8091
+npm start -- --once        # one cycle, no server (quick live check)
+npm test                   # node --test, uses fixtures in test/fixtures (no game needed)
+npm run map:fetch          # download world map image to public/assets/ (gitignored)
+npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
+npm run watch              # autostart watcher (src/autostart.js)
+npm run app                # desktop app: Electron window on the map, starts or reuses the companion
+npm run app:icon           # redraw electron/icon.png + icon.ico
+npm run app:build          # portable exe in dist/ (electron-builder, config in package.json "build", asar off)
+npm run app:shortcuts            # Desktop + Start menu .lnk to dist/win-unpacked/Factory Map.exe (-- remove)
+npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
+```
+
+## Architecture
+
+- `src/frm.js`: read-only FRM client. Never reads, logs or sends the FRM auth token.
+- `src/poller.js`: polls endpoints, non-overlapping cycles, exponential backoff when offline, short history.
+- `src/analysis.js`: history to `Summary` (power, items, machines, storage, trains); `formatSummary`
+  for the terminal; `healthOf` for the map's timetable sheet.
+- `src/tips.js`: deterministic rule engine with dedupe and grouping. `src/llm.js`: optional tips via
+  `claude -p` (off by default, cooldown >= 5 min, compact summary only).
+- `src/config.js`: optional settings file (`--config`, `SATISFACTORY_COMPANION_CONFIG`, `companion.config.json` in the
+  project, `%APPDATA%/SatisfactoryCompanion/config.json`): world, host, port, interval, saveDir, llm, `areas`.
+  Flags override it. `companion.config.json` is gitignored; `companion.config.example.json` documents the keys.
+  `electron/main.cjs` repeats the lookup (sync, CJS) only to find the port.
+- `src/areas.js`: groups machines into areas (150 m single-link clusters) and derives tasks per area and phase
+  for the Work layer. Each task has a stable `key`; the map stores check-offs by it in `localStorage`. Floors are
+  named after the Personnel Elevator stops (`getElevators`). World-specific plan options come from the config's
+  `areas` (defaults generic): `hubName` (default "Main factory"; the hub is the area with that name, else the
+  largest production area), `halls` (stops that take all storage in their height band), `stockFloor` (null = no
+  delivery tasks; else outposts deliver `makes` to that hub floor and the `stock` task clears once its storage
+  holds them), `suppliers` (no stock task; their products may come into hub floors), `localParts` (each non-raw
+  part a hub floor takes in gives a `local:<floor>` task). `phasesOf(opts)` gives the map's phase labels
+  (`live.phases`); `stockList` is the Building stock table (`live.stock`, shown only with a stock floor).
+  Each floor carries `box` and `ids`, each area `lifts` (elevator x, y, stop heights in m), for the Work
+  sheet's floor-stack side view.
+  `StorageWatch` (held by the server) marks storage as empty or stale (unchanged for 30+ min, paused time excluded).
+- `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs). `src/save.js` builds the same shapes from a `.sav`
+  (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).
+- `src/model.js`: 3D models. `extractArea` turns save objects in an area box (plus live state and rates) into
+  `public/models/<slug>/as-built.json`; `balance` checks a hand-made `rebuild.json` (lines × clock, declared
+  inputs, targets, placed machines, belt tiers). `test/models.test.js` checks every committed model.
+  `public/model.html/js/css` is the three.js viewer at `/model?f=<slug>` (As built / Rebuild, required inputs, `notes.md`);
+  `&embed=1` is the narrow-sheet variant the Section view shows in an iframe.
+- `src/server.js`: static pages plus `/api/static`, `/api/live`, `/api/status`, `/api/tips`, `/api/models`
+  (committed models in `public/models/`), `/api/refresh` (reload layers now; the map's Refresh button), `/api/events` (SSE).
+  `/api/static` is stale-while-revalidate (60 s TTL, the map asks every minute): loaded at startup (`warm`), an expired copy is served at once while a
+  fresh one loads, then SSE `static` tells open maps to refetch. Layers from a save reload as soon as FRM is back.
+- `src/index.js`: entry point and flags.
+- `src/autostart.js` + `scripts/autostart.js`: start the companion while a world (or the configured `world`) is loaded, and open the
+  map app with `--attach` (no own companion, shown inactive, quits ~15 s after the companion stops). `--no-app` skips it.
+- `public/section.js`: full-screen side view of a building's floors (toolbar Section) with a 3D models strip
+  (factories to rebuild, `/api/models`, embedded model page), loaded after
+  `map.js` and using its globals (data, focus, select, setFocus, STATE, T).
+- `electron/main.cjs`: desktop app (Electron, devDependency). Reuses a companion that answers `/api/status` on
+  `--port`, else spawns `src/index.js` with the given flags via Electron's binary with
+  `ELECTRON_RUN_AS_NODE`, and stops only the one it started. Window state in `%APPDATA%/Factory Map/window-state.json`.
+  Icon from `scripts/app-icon.js` (pure Node PNG/ICO, ink ground, paper roundel, amber tick). Packaged with
+  asar off; `dist/` is gitignored (may hold map art).
+- `public/`: `map.html/js/css`, `ink.js` (worker: decodes and re-inks the world map off the main thread), `tips.html`, shared `common.js` (reference marks, number formatting)
+  and `sheet.css`, self-hosted Archivo fonts (OFL).
+
+Map performance: line layers skip points under 0.7 px apart on screen (`MIN_STEP`), so a zoomed-out redraw
+costs ~7 ms instead of ~100 ms; clicks test a line's box before its segments. Keep new per-frame work in `draw()` cheap.
+
+## Rules (don't re-ask, don't break)
+
+- **Security:** every local server binds to `127.0.0.1`, never `0.0.0.0`. FRM listens on all
+  interfaces; the README tells users to block its port inbound in Windows Firewall. Keep that advice. Never print or copy the FRM token.
+- **Electron renderer stays sandboxed:** `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, no
+  preload, no permissions. Only `http://127.0.0.1:<port>` loads in app windows; other http(s) links go to
+  `shell.openExternal`, everything else is dropped. Don't add a preload or IPC without a clear need.
+- **No Anthropic API key or SDK.** LLM tips go through the installed Claude Code CLI only.
+- **3D models:** slugs are area names lowercased with dashes (`slugOf`). three.js is served from node_modules by a
+  fixed list in `src/server.js` (`VENDOR`), never from a CDN. Rebuild designs must pass `balance` in `npm test`.
+- **Any world, any install:** no world names, personal plans, paths or factory models in code or defaults; put
+  them behind config keys with generic defaults.
+- **Game art stays local:** the wiki world map goes to `public/assets/` (gitignored). Don't commit it.
+- Trust live FRM responses over FRM docs; inspect real values before setting thresholds.
+- Paused game: keep the summary, hold tips (data is frozen).
+- Map design follows `DESIGN.md`: one attention colour (amber), red only for no power / derailed,
+  states differ by shape too, exceptions carry reference marks († ‡ § ¶ *) on sheet and map.
+- Git: commit only when asked. `.impeccable/` local state (mocks, review,
+  audit, questions, caches, `config.local.json`) is ignored by Impeccable's own `.gitignore` files.
+
+## Keeping docs current
+
+When behaviour, flags, endpoints or design rules change, update the matching doc in the same change:
+`README.md` for users, this file for agent context,
+`.impeccable/design-full.md` for visual detail (and the `DESIGN.md` map when tokens or named rules change),
+then refresh `.impeccable/design.json` (`/impeccable document`).

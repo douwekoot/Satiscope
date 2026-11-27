@@ -1,0 +1,260 @@
+// Desktop app for the factory map: runs the companion (src/index.js) behind an Electron window.
+// Usage: npm run app -- [companion flags]   (--port picks the server port; default: "port" in the settings
+// file, see src/config.js, else 8091)
+// If a companion already answers on the port it is reused and left running when the window closes;
+// one this app started is stopped with it.
+// --attach (app only, used by the autostart watcher): never start a companion. Wait for one, open the window
+// without taking focus from the game, and quit when that companion stops answering.
+// Security: the renderer is sandboxed (contextIsolation, no nodeIntegration, sandbox, no preload). Only pages on
+// http://127.0.0.1:<port> load in the app; http(s) links elsewhere open in the default browser. The app never
+// reads the FRM token; the companion stays bound to 127.0.0.1.
+'use strict';
+const { app, BrowserWindow, Menu, shell, dialog, screen, session } = require('electron');
+const { spawn } = require('node:child_process');
+const { parseArgs } = require('node:util');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+app.setName('Factory Map'); // userData folder: %APPDATA%/Factory Map (same for dev and packaged runs)
+const INK = '#10151c';
+const TITLE = 'Factory Map';
+const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+
+// Everything after `electron .` except --attach is for the companion. Only --port is read here (to know where to look).
+const rawArgs = process.argv.slice(app.isPackaged ? 1 : 2).filter((a) => a !== '.');
+const ATTACH = rawArgs.includes('--attach');
+const userArgs = rawArgs.filter((a) => a !== '--attach');
+const companionArgs = userArgs;
+const { values } = parseArgs({ args: companionArgs, strict: false, options: { port: { type: 'string' }, config: { type: 'string' } } });
+
+// Port from the settings file when no --port is given (same lookup as src/config.js).
+function configPort() {
+  const explicit = values.config || process.env.SATISFACTORY_COMPANION_CONFIG;
+  const files = explicit ? [path.resolve(explicit)]
+    : [path.join(ROOT, 'companion.config.json'), process.env.APPDATA && path.join(process.env.APPDATA, 'SatisfactoryCompanion', 'config.json')].filter(Boolean);
+  for (const f of files) {
+    try { return Number(JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')).port) || null; } catch { /* next */ }
+  }
+  return null;
+}
+const PORT = Number(values.port) || configPort() || 8091;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+
+let companion = null; // child process, only when this app started it
+let win = null;
+
+// ---- companion ----
+function getStatus(timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    const req = http.get(`${ORIGIN}/api/status`, { timeout: timeoutMs }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (d) => (body += d));
+      res.on('end', () => {
+        try {
+          const s = JSON.parse(body);
+          resolve(res.statusCode === 200 && s && typeof s === 'object' && 'online' in s ? s : null);
+        } catch {
+          resolve(null);
+        }
+      });
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(null));
+  });
+}
+
+function startCompanion() {
+  // Electron's own binary runs plain Node with ELECTRON_RUN_AS_NODE, so no separate node.exe is needed.
+  const child = spawn(process.execPath, [path.join(ROOT, 'src', 'index.js'), ...companionArgs], {
+    cwd: ROOT,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stdout.on('data', (d) => process.stdout.write(d));
+  child.stderr.on('data', (d) => process.stderr.write(d));
+  child.on('exit', (code) => {
+    if (companion === child) companion = null;
+    console.log(`[app] companion exited (code ${code})`);
+  });
+  return child;
+}
+
+function stopCompanion() {
+  if (!companion) return;
+  companion.kill();
+  companion = null;
+}
+
+// --attach: wait up to 2 min for the watcher's companion, then follow it.
+async function attachCompanion() {
+  const deadline = Date.now() + 120000;
+  while (!(await getStatus(1000))) {
+    if (Date.now() > deadline) throw new Error(`No companion answered on ${ORIGIN} within 2 minutes.`);
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  console.log(`[app] attached to the companion on ${ORIGIN}`);
+}
+function followCompanion() {
+  let misses = 0;
+  const check = async () => {
+    misses = (await getStatus(2000)) ? 0 : misses + 1;
+    if (misses >= 3) {
+      console.log('[app] companion stopped; closing');
+      return app.quit();
+    }
+    setTimeout(check, 5000);
+  };
+  setTimeout(check, 5000);
+}
+
+async function ensureCompanion() {
+  if (ATTACH) return attachCompanion();
+  if (await getStatus()) {
+    console.log(`[app] reusing the companion already running on ${ORIGIN}`);
+    return;
+  }
+  companion = startCompanion();
+  const child = companion;
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error(`The companion stopped while starting (code ${child.exitCode}). Is port ${PORT} taken?`);
+    if (await getStatus(1000)) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`The companion did not answer on ${ORIGIN} within 30 s.`);
+}
+
+// ---- window state ----
+const stateFile = () => path.join(app.getPath('userData'), 'window-state.json');
+function loadBounds() {
+  try {
+    const s = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
+    const area = screen.getDisplayMatching(s.bounds).workArea;
+    const visible = s.bounds.x < area.x + area.width - 50 && s.bounds.x + s.bounds.width > area.x + 50 &&
+      s.bounds.y >= area.y - 10 && s.bounds.y < area.y + area.height - 50;
+    return visible ? s : null;
+  } catch {
+    return null;
+  }
+}
+function saveBounds(w) {
+  try {
+    fs.mkdirSync(path.dirname(stateFile()), { recursive: true });
+    fs.writeFileSync(stateFile(), JSON.stringify({ bounds: w.getNormalBounds(), maximized: w.isMaximized() }));
+  } catch { /* not fatal */ }
+}
+
+// ---- security ----
+const isLocal = (url) => {
+  try {
+    return new URL(url).origin === ORIGIN;
+  } catch {
+    return false;
+  }
+};
+const openOutside = (url) => {
+  try {
+    if (['http:', 'https:'].includes(new URL(url).protocol)) shell.openExternal(url);
+  } catch { /* ignore malformed */ }
+};
+const WEB_PREFS = { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false };
+
+function harden(contents) {
+  contents.on('will-navigate', (e, url) => {
+    if (isLocal(url)) return;
+    e.preventDefault();
+    openOutside(url);
+  });
+  contents.on('will-redirect', (e, url) => {
+    if (!isLocal(url)) e.preventDefault();
+  });
+  contents.on('will-attach-webview', (e) => e.preventDefault());
+  // Map links with target=_blank (the 3D model pages) open as app windows; anything else goes to the browser.
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isLocal(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: { backgroundColor: INK, icon: ICON, autoHideMenuBar: true, webPreferences: WEB_PREFS },
+      };
+    }
+    openOutside(url);
+    return { action: 'deny' };
+  });
+  // Developer shortcuts while running from source.
+  if (!app.isPackaged) {
+    contents.on('before-input-event', (e, input) => {
+      if (input.type !== 'keyDown') return;
+      const k = input.key.toLowerCase();
+      if (k === 'f5' || (input.control && k === 'r')) { contents.reload(); e.preventDefault(); }
+      if (k === 'f12' || (input.control && input.shift && k === 'i')) { contents.toggleDevTools(); e.preventDefault(); }
+    });
+  }
+}
+
+// ---- app ----
+function createWindow() {
+  const saved = loadBounds();
+  win = new BrowserWindow({
+    title: TITLE,
+    icon: ICON,
+    width: 1400,
+    height: 900,
+    minWidth: 720,
+    minHeight: 480,
+    ...(saved?.bounds ?? {}),
+    show: false,
+    backgroundColor: INK, // no white flash before the map paints
+    autoHideMenuBar: true,
+    webPreferences: WEB_PREFS,
+  });
+  if (saved?.maximized) win.maximize();
+  win.on('page-title-updated', (e) => e.preventDefault());
+  // Opened by autostart while the game runs: show it without taking focus from the game.
+  win.once('ready-to-show', () => (ATTACH ? win.showInactive() : win.show()));
+  win.on('close', () => saveBounds(win));
+  win.on('closed', () => {
+    win = null;
+    app.quit(); // model windows go with the map
+  });
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.setAppUserModelId('local.satisfactory.factory-map');
+  app.on('second-instance', () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
+  app.on('web-contents-created', (_e, contents) => harden(contents));
+  app.whenReady().then(async () => {
+    Menu.setApplicationMenu(null);
+    // The map needs no camera, microphone, notifications or the like.
+    session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+    // Started by hand: build the (hidden) window while the companion starts, so the map loads the moment it answers.
+    // Attached: no window until the companion is there, since it may take minutes.
+    if (!ATTACH) createWindow();
+    try {
+      await ensureCompanion();
+    } catch (e) {
+      stopCompanion();
+      if (ATTACH) console.log(`[app] ${e.message}`); // no dialog over the game
+      else dialog.showErrorBox(TITLE, e.message);
+      app.quit();
+      return;
+    }
+    if (ATTACH) createWindow();
+    if (!win) return; // closed while the companion started
+    win.loadURL(`${ORIGIN}/`);
+    if (ATTACH) followCompanion();
+  });
+  // Closing the map closes the app (and the companion, if this app started it).
+  app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', stopCompanion);
+  process.on('exit', stopCompanion);
+}

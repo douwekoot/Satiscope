@@ -1,0 +1,20 @@
+[
+ {
+  "CircuitGroupID": 0,
+  "PowerProduction": 12324.23046875,
+  "PowerConsumed": 3193.60302734375,
+  "PowerCapacity": 12324.23046875,
+  "PowerMaxConsumed": 8511.900390625,
+  "BatteryInput": 0,
+  "BatteryOutput": 0,
+  "BatteryDifferential": 0,
+  "BatteryPercent": 0,
+  "BatteryCapacity": 0,
+  "BatteryTimeEmpty": "00:00:00",
+  "BatteryTimeFull": "00:00:00",
+  "AssociatedCircuits": [
+   0
+  ],
+  "FuseTriggered": false
+ }
+]
