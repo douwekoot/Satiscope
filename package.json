@@ -19,6 +19,8 @@
     "autostart:uninstall": "node scripts/autostart.js uninstall",
     "test": "node --test",
     "test:e2e": "playwright test",
+    "web:build": "vite build --config web/vite.config.js",
+    "web:watch": "vite build --watch --config web/vite.config.js",
     "map:fetch": "node scripts/fetch-map.js",
     "model:extract": "node scripts/model-extract.js"
   },
@@ -30,9 +32,16 @@
     "three": "^0.181.2"
   },
   "devDependencies": {
+    "@ant-design/icons": "^6.3.4",
+    "@fontsource/roboto": "^5.3.0",
     "@playwright/test": "^1.63.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "antd": "^6.7.0",
     "electron": "^45.5.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^8.4.0"
   },
   "build": {
     "appId": "local.satiscope",

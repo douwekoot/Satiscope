@@ -20,6 +20,7 @@ const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
   '.jpg': 'image/jpeg',
   '.json': 'application/json; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
@@ -27,6 +28,8 @@ const TYPES = {
 // Flat file names only (no slashes, so no path traversal): page scripts, fonts, optional world map.
 // 3D models: public/models/<slug>/{as-built,rebuild}.json and notes.md.
 const ASSET = /^\/(?:[\w-]+\.(?:js|css)|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|models\/[\w-]+\/(?:as-built\.json|rebuild\.json|notes\.md))$/;
+// Bundle files of the new app (public/app/assets): one flat name each, hashed by the build.
+const APP_ASSET = /^\/app\/assets\/[\w.-]+\.(?:js|css|woff2?)$/;
 // three.js for the 3D model page, a fixed list from node_modules (no path from the request reaches the disk).
 const NODE_MODULES = path.join(PUBLIC, '..', 'node_modules');
 const VENDOR = {
@@ -270,6 +273,15 @@ export class CompanionServer {
         return send(res, 200, TYPES['.js'], await readFile(path.join(NODE_MODULES, VENDOR[p])));
       } catch {
         return send(res, 404, 'text/plain', 'Not found');
+      }
+    }
+    // The new app (npm run web:build writes public/app): the page, and its hashed bundle files.
+    if (p === '/app' || p === '/app/' || APP_ASSET.test(p)) {
+      const file = p.startsWith('/app/assets/') ? p.slice(1) : 'app/index.html';
+      try {
+        return send(res, 200, TYPES[path.extname(file)] ?? 'application/octet-stream', await readAsset(file));
+      } catch {
+        return send(res, 404, 'text/plain', p.startsWith('/app/assets/') ? 'Not found' : 'The new app is not built yet: run npm run web:build');
       }
     }
     if (PAGES[p] || ASSET.test(p)) {
