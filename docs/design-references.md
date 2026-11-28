@@ -72,8 +72,18 @@ Source: computed styles read from https://ficsit.app/ (the Satisfactory Mod Repo
 | text-3 | #a3a3a3 | Muted text | Labels, units, timestamps |
 | ficsit orange | #ff6f00 | Primary buttons, highlights | Attention and the active item only |
 | orange tint | rgba(255, 111, 0, 0.2) | Highlighted chips | Attention row background |
-| font | Roboto | All text | All text, self-hosted (OFL) like Archivo today, with tabular figures. No font CDN. |
+| font | Roboto | All text | Not used. Typography comes from Bitlotus Dunes (below). |
 | radius | 4 px | Buttons, cards | Matches Ant's small radius |
+
+## Typography: Bitlotus Dunes
+
+From Douwe (2026-11-28): use the type of his Bitlotus Dunes design system, overview section only. Colours stay ficsit, components stay Ant.
+
+- Display: Bellefair 400 only, for page titles, card titles and large numbers. Never body text, never italic.
+- Body and UI: Karla 400, 500 and 600. Ant `fontFamily` token is Karla.
+- Scale: 12 / 14 / 17 / 20 / 28 / 32 px. In the app: page title 32, card title 20, large numbers 32, UI and tables 14, labels 12.
+- No all-caps labels. Headings use `text-wrap: balance`.
+- Both are OFL. The app self-hosts them like Archivo today. No font CDN in the product (the mock-ups use Google Fonts).
 
 Rules carried over from the current design system:
 
