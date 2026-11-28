@@ -44,7 +44,7 @@ spacing:
 
 # Design System: Satiscope
 
-Status: this is the target design, agreed in draft with Douwe on 2026-11-28. The shipped map and sheets in `public/` still use the older amber and Archivo look and are migrated later. Full proposal with patterns and open points: `docs/design-language.md`. Mock-up: https://claude.ai/artifact/7S4i6hoqYvjyn3qphsn5ZM (direction D). `.impeccable/design-full.md` and `.impeccable/design.json` describe the old look until they are regenerated.
+Status: this is the target design, agreed in draft with Douwe on 2026-11-28. The shipped map and sheets in `public/` still use the older amber and Archivo look and are migrated later. Full proposal with patterns and open points: `docs/design-language.md`. Mock-up: https://claude.ai/artifact/7S4i6hoqYvjyn3qphsn5ZM (direction D). `.impeccable/design-full.md` and `.impeccable/design.json` describe this target design (regenerated 2026-11-28); the old look is kept as an appendix in design-full.md.
 
 Name: Satiscope
 Colors: ground #1a1a1c, surface #202023, raised #28282c, border #303034, line #6b6b70, text #f5f5f5 / #d4d4d4 / #a3a3a3, orange #ff6f00, red #ff4d4f, ink #1d1d1d

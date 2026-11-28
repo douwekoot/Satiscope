@@ -5,6 +5,8 @@ primary_target: "public/map.html"
 related_targets: ["public/tips.html"]
 ---
 
+> Legacy: this brief describes the shipped amber, Archivo, Working Timetable map. The target design is in DESIGN.md and docs/design-language.md. Rewrite this brief when the map is migrated.
+
 # Surface: factory map (/) and tips page (/tips)
 
 Mode: Operate. Audience: the player, glancing from the game to a second monitor mid-play. First glance must give factory health (power headroom, machines by state, shortages), then the map. Avoid: busy/noisy, generic dashboard; keep info density (counts, per-type filters).

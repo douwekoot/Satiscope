@@ -54,6 +54,14 @@ have to read.
   `@etothepii/satisfactory-file-parser`.
 - Configuration: an optional `companion.config.json` (see `companion.config.example.json`); flags override it.
 
+## Direction (agreed 2026-11-28, see docs/design-language.md)
+
+- The desktop app moves to real Ant Design components (React plus a bundler) in Electron. The existing plain-JS map and sheets stay until a migration plan exists.
+- Dark theme only. Orange only for attention and selection; red only for no power and derailed.
+- A dashboard answers "is anything wrong?" at the top, with user-chosen favourite figures, a problem pager (Power, Trains, Supply) and one plain "What to do" sentence per problem. Still rule-based, no AI.
+- Approved but not yet designed: phone layout, saved history and charts, control actions (needs the FRM token and a confirm pattern), in-app alert history, a stripped always-on second-monitor view.
+- Placeholders until drawn: Work, Trains, Power, Storage, Multiplayer and Server pages.
+
 ## Brand Commitments
 
 - Terminology from the game: FICSIT, Satisfactory, and the game's own building and item names. This is a fan tool, not affiliated with Coffee Stain.
