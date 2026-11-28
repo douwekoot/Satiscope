@@ -25,7 +25,9 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 npm start                  # poll + summary + tips, map server on 127.0.0.1:8091
 npm start -- --once        # one cycle, no server (quick live check)
 npm test                   # node --test, uses fixtures in test/fixtures (no game needed)
-                           # CI: .github/workflows/test.yml runs it on PRs into dev (Linux, Node 20)
+                           # CI: .github/workflows/test.yml runs it and test:e2e on PRs into dev (Linux, Node 20)
+npm run demo               # companion on the recorded fixtures (--demo): map, tips, Work layer, any OS, no game
+npm run test:e2e           # Playwright map tests in e2e/ against --demo on port 8191 (npx playwright install chromium once)
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
 npm run watch              # autostart watcher (src/autostart.js)
@@ -75,6 +77,12 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `/api/static` is stale-while-revalidate (60 s TTL, the map asks every minute): loaded at startup (`warm`), an expired copy is served at once while a
   fresh one loads, then SSE `static` tells open maps to refetch. Layers from a save reload as soon as FRM is back.
 - `src/index.js`: entry point and flags.
+- `src/demo.js`: `--demo` fetchFn for Poller and CompanionServer. Answers the fast endpoints from `test/fixtures`
+  (session name "Demo world") and draws the static layers (belts, rails, power lines, poles) from the recorded
+  positions. No save fallback. Imported only under `--demo`, since packaged builds leave out `test/`.
+- `e2e/` + `playwright.config.js`: browser tests on the demo data (map loads, layers toggle and persist, clicking a
+  machine selects it). They reach map.js globals (`data`, `on`, `sx`, `pick`, `selected`) through `page.evaluate`,
+  so renaming those breaks the tests. `PLAYWRIGHT_CHROMIUM` points them at a Chromium outside Playwright.
 - `src/autostart.js` + `scripts/autostart.js`: start the companion while a world (or the configured `world`) is loaded, and open the
   map app with `--attach` (no own companion, shown inactive, quits ~15 s after the companion stops). `--no-app` skips it.
   Under the installed app it runs as `Satiscope.exe --watch` (Electron as Node), logs to `USER_DIR/logs` and opens
