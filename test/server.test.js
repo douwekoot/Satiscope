@@ -189,3 +189,79 @@ test('server: an expired layer copy is served at once while a fresh one loads', 
   assert.notEqual(srv.static, first);
   assert.equal(await srv.staticJson(), JSON.stringify(srv.static));
 });
+
+test('server: alerts reach /api/alerts and SSE clients that ask for them only', async (t) => {
+  const srv = new CompanionServer({ port: 0 });
+  const { port } = await srv.listen();
+  srv.port = port;
+  t.after(() => srv.close());
+  const events = await new Promise((resolve, reject) => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/api/events?only=alerts', headers: { Host: `127.0.0.1:${port}` } }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => {
+        body += c;
+        if (body.includes('event: alerts')) { req.destroy(); resolve(body); }
+      });
+      // The stream is open: send tips (filtered out) and an alert batch.
+      setTimeout(() => {
+        srv.addTips(['a tip']);
+        srv.addAlerts([{ key: 'fuse:1', kind: 'fuse', title: 'Fuse tripped on circuit 1' }]);
+      }, 50);
+    });
+    req.on('error', reject);
+  });
+  assert.doesNotMatch(events, /event: (status|tips|live)/);
+  assert.match(events, /Fuse tripped on circuit 1/);
+  const list = JSON.parse((await get(port, '/api/alerts')).body);
+  assert.equal(list[0].key, 'fuse:1');
+});
+
+test('server: settings panel changes alert options; only same-origin JSON posts, saved to the settings file', async (t) => {
+  const { AlertEngine } = await import('../src/alerts.js');
+  const { mkdtempSync, readFileSync, writeFileSync } = await import('node:fs');
+  const os = await import('node:os');
+  const pathMod = await import('node:path');
+  const dir = mkdtempSync(pathMod.join(os.tmpdir(), 'satiscope-'));
+  const file = pathMod.join(dir, 'config.json');
+  writeFileSync(file, JSON.stringify({ port: 9000, areas: { hubName: 'X' } }));
+  const engine = new AlertEngine();
+  const srv = new CompanionServer({ port: 0, alertEngine: engine, settingsFile: file });
+  const { port } = await srv.listen();
+  srv.port = port;
+  t.after(() => srv.close());
+  const post = (body, headers = {}) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: '/api/settings', method: 'POST', headers: {
+      Host: `127.0.0.1:${port}`, Origin: `http://127.0.0.1:${port}`, 'Content-Type': 'application/json', ...headers } }, (res) => {
+      let b = '';
+      res.on('data', (c) => (b += c));
+      res.on('end', () => resolve({ status: res.statusCode, body: b }));
+    });
+    req.on('error', reject);
+    req.end(typeof body === 'string' ? body : JSON.stringify(body));
+  });
+
+  const got = JSON.parse((await get(port, '/api/settings')).body);
+  assert.equal(got.alerts.storageFull, false);
+  assert.equal(got.saved, true);
+
+  assert.equal((await post({ alerts: { fuse: false } }, { Origin: 'https://evil.example' })).status, 403);
+  assert.equal((await post({ alerts: { fuse: false } }, { Origin: '' })).status, 403);
+  assert.equal((await post('alerts', { 'Content-Type': 'text/plain' })).status, 403);
+  assert.equal(engine.opts.fuse, true, 'refused posts change nothing');
+  assert.equal((await post({ alerts: { batteryMinutes: 0 } })).status, 400);
+  assert.equal((await post({ alerts: { quietHours: '25:00-07:00' } })).status, 400);
+
+  const ok = await post({ alerts: { fuse: false, storageFull: true, quietHours: '23:00-07:00', batteryMinutes: 15 } });
+  assert.equal(ok.status, 200);
+  assert.equal(engine.opts.fuse, false);
+  assert.equal(engine.opts.batteryMinutes, 15);
+  const saved = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(saved.port, 9000, 'other settings stay');
+  assert.equal(saved.areas.hubName, 'X');
+  assert.deepEqual(
+    { fuse: saved.alerts.fuse, storageFull: saved.alerts.storageFull, quietHours: saved.alerts.quietHours, remindMin: saved.alerts.remindMin },
+    { fuse: false, storageFull: true, quietHours: '23:00-07:00', remindMin: 30 },
+  );
+  assert.equal((await get(port, '/api/settings', `127.0.0.1:${port}`)).status, 200);
+});

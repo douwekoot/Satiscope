@@ -107,3 +107,54 @@ test('tips and the Work layer fill from the demo data', async ({ page }) => {
   await expect(page.locator('#workList')).not.toBeEmpty();
   expect(await page.evaluate(() => on.areas)).toBe(true);
 });
+
+// A Windows toast opens the map with #show=<alert>; the entry shows the alert and the map rings its target.
+const showUrl = (alert) => `/#show=${encodeURIComponent(JSON.stringify(alert))}`;
+
+test('an alert link selects its train and explains the alert', async ({ page }) => {
+  await openMap(page);
+  const train = await page.evaluate(() => data.live.trains[0]);
+  const alert = { kind: 'derailed', title: 'Train to Coal derailed', body: 'Put it back on the track.', target: { type: 'trains', id: train.id } };
+  await page.evaluate((u) => { location.hash = u.slice(2); }, showUrl(alert));
+  await expect(page.locator('#details')).toBeVisible();
+  await expect(page.locator('#detailsTitle')).toHaveText(alert.title);
+  await expect(page.locator('#detailsBody')).toContainText(alert.body);
+  expect(await page.evaluate(() => [selected?.key, selected?.item.id, alertMarks.length])).toEqual(['trains', train.id, 1]);
+  expect(await page.evaluate(() => location.hash)).toBe(''); // cleared, so the next toast for it navigates again
+  await page.locator('#detailsClose').click();
+  expect(await page.evaluate(() => alertMarks.length)).toBe(0);
+});
+
+test('an alert link for a circuit rings its machines and counts them', async ({ page }) => {
+  await openMap(page);
+  await page.locator('#toggleLayers').click(); // an open corner sheet makes way for the alert entry
+  await expect(page.locator('#layersSheet')).toBeVisible();
+  const circuit = await page.evaluate(() => data.live.factories.find((p) => Number.isFinite(p.circuit)).circuit);
+  const alert = { kind: 'fuse', title: `Fuse tripped on circuit ${circuit}`, body: 'Reset the fuse.',
+    target: { type: 'circuit', id: circuit, circuits: [circuit], usedMW: 3194, madeMW: 12324 } };
+  await page.goto(showUrl(alert));
+  await expect(page.locator('#detailsTitle')).toHaveText(alert.title);
+  await expect(page.locator('#detailsBody')).toContainText('Machines');
+  await expect(page.locator('#detailsBody')).toContainText('3,194 of 12,324 MW');
+  const ringed = await page.evaluate(() => alertMarks.length);
+  expect(ringed).toBeGreaterThan(0);
+  await expect(page.locator('#layersSheet')).toBeHidden();
+});
+
+test('alert settings change and show the server value', async ({ page }) => {
+  await openMap(page);
+  await page.locator('#toggleSettings').click();
+  await expect(page.locator('#settingsSheet')).toBeVisible();
+  await expect(page.locator('#layersSheet')).toBeHidden();
+  const storage = page.locator('input[data-alert="storageFull"]');
+  await expect(storage).not.toBeChecked(); // off by default
+  await storage.check();
+  await expect(page.locator('#settingsNote')).toHaveText(/Applied until the companion stops/);
+  expect((await (await page.request.get('/api/settings')).json()).alerts.storageFull).toBe(true);
+  await page.locator('#setBattery').fill('20');
+  await expect.poll(async () => (await (await page.request.get('/api/settings')).json()).alerts.batteryMinutes).toBe(20);
+  // Back to the defaults, since other tests share this companion.
+  await page.locator('#setBattery').fill('10');
+  await storage.uncheck();
+  await expect.poll(async () => (await (await page.request.get('/api/settings')).json()).alerts).toMatchObject({ storageFull: false, batteryMinutes: 10 });
+});

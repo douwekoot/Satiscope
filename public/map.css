@@ -84,6 +84,23 @@ canvas[hidden] { display: none; }
 button.text { background: none; border: 0; min-height: 24px; padding: 4px 6px; color: var(--text); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); }
 button.text:hover { text-decoration-color: currentColor; }
 
+/* settings sheet: alert switches and timing */
+.settings .lede { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.settings td.num { white-space: nowrap; color: var(--muted); }
+.settings input[type=number], .settings input[type=time] {
+  font: 400 13px/1 var(--font); font-stretch: 75%; font-variant-numeric: tabular-nums lining-nums;
+  color: var(--text); background: transparent; border: 1px solid var(--rule); border-radius: 0; padding: 3px 4px;
+}
+.settings input[type=number] { width: 3.6em; text-align: right; }
+.settings input[type=time] { width: 8.5em; }
+.settings tr.quiet td { padding: 4px 0 6px 24px; color: var(--muted); }
+.settings #alertTiming td.lbl { white-space: nowrap; padding-right: 8px; }
+.settings #alertTiming label { gap: 8px; }
+.settings input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.settings input:invalid { border-color: var(--attn); }
+.settings input:disabled { color: var(--muted); border-color: var(--rule-soft); }
+.settings tr.off td.lbl { color: var(--muted); }
+
 /* work sheet: phases of the rebuild plan, tasks per area */
 .work .lede { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .work .phase { margin: 16px 0 0; font: 700 13px/1.2 var(--font); font-stretch: 75%; }

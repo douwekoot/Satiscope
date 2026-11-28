@@ -171,10 +171,21 @@ npm start
 | `--no-serve` | off | Disable the map server |
 | `--save-dir <dir>` | game save directory | Offline map save location |
 | `--demo` | off | Replay recorded FRM data instead of the game (`npm run demo`) |
+| `--demo-alerts` | off | With `--demo`: raise each alert in turn, to try the Windows notifications |
 
 **Demo mode.** `npm run demo` runs the map, tips and Work layer on recorded FRM data from `test/fixtures`. It needs no game and runs on any OS. Belts, rails and power lines are drawn between the recorded machines, so they are not a real world's layout. It only works from a source checkout.
 
 **Tips.** Satiscope reports power and production issues, idle machines, stopped or derailed trains, full storage and shortages. It limits repeats and holds tips while the game is paused.
+
+**Alerts.** The desktop app shows a Windows notification when something breaks while you play. This works in the app window and in tray mode. The alerts are:
+
+- Fuse tripped on a circuit.
+- Batteries running low: they will be empty within 10 minutes.
+- Batteries empty while the circuit uses more power than it makes.
+- Train derailed.
+- Storage just filled up. This one is off by default.
+
+Each problem shows once, with one reminder every 30 minutes while it lasts. There are no alerts while the map window has focus or while the game is paused. Clicking a notification opens the map on the train, the storage or the circuit's machines. Change all of this under Settings in the map. Changes are saved in the `alerts` block of your settings file. To try the notifications without the game, run `npm run app -- --demo --demo-alerts`. Windows only shows notifications for the installed app, because it needs the Start menu shortcut.
 
 **Desktop app**
 

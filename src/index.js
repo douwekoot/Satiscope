@@ -5,6 +5,8 @@
 //   --open             open the map in the default browser.
 //   --save-dir <dir>   where to look for .sav files when the game isn't running (default: LOCALAPPDATA).
 // --demo: replay the recorded FRM data in test/fixtures (no game, any OS); no save fallback. See src/demo.js.
+// --demo-alerts (with --demo): a looping script of problems (fuse, batteries, derailed train, full storage), each lasting two polls,
+//   with every alert kind on and no cooldown, to try the Windows toasts.
 // --config <file>: settings file (default: companion.config.json, then %APPDATA%\Satiscope\config.json).
 //   Flags override the file; see src/config.js and companion.config.example.json.
 
@@ -13,9 +15,10 @@ import { Poller } from './poller.js';
 import { DEFAULT_HOST } from './frm.js';
 import { analyze, formatSummary, healthOf } from './analysis.js';
 import { TipEngine } from './tips.js';
+import { AlertEngine } from './alerts.js';
 import { CompanionServer } from './server.js';
 import { loadSaveLayers } from './save.js';
-import { loadConfig } from './config.js';
+import { loadConfig, settingsFile } from './config.js';
 import { spawn } from 'node:child_process';
 
 const { values: opts } = parseArgs({
@@ -30,6 +33,7 @@ const { values: opts } = parseArgs({
     open: { type: 'boolean', default: false },
     'save-dir': { type: 'string' },
     demo: { type: 'boolean', default: false },
+    'demo-alerts': { type: 'boolean', default: false },
   },
 });
 
@@ -57,13 +61,18 @@ if (!(intervalS >= 5)) {
 let fetchFn; // undefined: the real FRM client
 if (opts.demo) {
   try {
-    fetchFn = (await import('./demo.js')).createDemoFetch();
+    fetchFn = (await import('./demo.js')).createDemoFetch({ alerts: opts['demo-alerts'], stepMs: 2 * intervalS * 1000 });
   } catch {
     console.error('--demo needs the recorded data in test/fixtures (run it from the source checkout).');
     process.exit(1);
   }
 }
 if (opts.demo) console.log('Demo mode: replaying recorded FRM data, not the game.');
+if (opts['demo-alerts'] && !opts.demo) {
+  console.error('--demo-alerts needs --demo.');
+  process.exit(1);
+}
+if (opts['demo-alerts']) console.log(`Demo alerts: a new problem every ${4 * intervalS} s, each lasting two polls.`);
 
 // Persistence thresholds are time-based so they don't depend on --interval:
 // a machine must be idle/unpowered for ~1 min, a train stopped for ~2 min (waiting at a signal is normal).
@@ -71,6 +80,11 @@ const tips = new TipEngine({
   idlePolls: Math.max(2, Math.ceil(60 / intervalS)),
   trainPolls: Math.max(3, Math.ceil(120 / intervalS)),
 });
+
+// Windows toasts (shown by the desktop app). Demo alerts: every kind on, each scripted problem fires every loop.
+const alerts = new AlertEngine(opts['demo-alerts']
+  ? { ...cfg.alerts, enabled: true, fuse: true, batteryLow: true, batteryEmpty: true, derailed: true, storageFull: true, clearMin: 0, quietHours: null }
+  : cfg.alerts);
 
 // ---- local server (map + tip feed) ----
 const port = Number(opts.port);
@@ -81,6 +95,8 @@ if (serveOn) {
     port,
     frmHost: opts.host,
     areaOpts: cfg.areas,
+    alertEngine: alerts,
+    settingsFile: opts.demo ? null : settingsFile(cfg), // demo: panel changes last until the companion stops
     fetchFn,
     loadSave: opts.demo ? null : () => loadSaveLayers({ dir: opts['save-dir'] }),
   });
@@ -127,6 +143,9 @@ poller.on('snapshot', (snap, history) => {
   // Paused game: data is frozen, so trains look stuck and nothing changes. Show the summary, no tips.
   const session = [].concat(snap.data.getSessionInfo ?? [])[0];
   const health = healthOf(summary, { paused: !!session?.IsPaused, world: session?.SessionName ?? null });
+  const raised = alerts.update(summary, { paused: !!session?.IsPaused });
+  for (const a of raised) console.log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
+  server?.addAlerts(raised);
   if (session?.IsPaused) {
     console.log('  (game paused: tips on hold)');
     server?.updateSnapshot(snap, `${text}\n(game paused)`, health);
