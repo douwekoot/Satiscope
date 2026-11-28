@@ -80,3 +80,25 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 
 /* Map tab: the existing map page fills the content area. */
 .mapframe { flex: 1; width: 100%; min-height: 520px; height: calc(100vh - 170px); border: 1px solid var(--border); border-radius: 6px; background: var(--ground); }
+
+/* Power meter and stacked two-column sections */
+.meter .track { position: relative; height: 8px; background: var(--raised); border-radius: 2px; }
+.meter .fill { position: absolute; inset: 0 auto 0 0; background: var(--text2); border-radius: 2px; }
+.meter .peak { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
+.meter .scale { position: relative; display: flex; justify-content: space-between; font-size: 12px; color: var(--text3); margin-top: 6px; height: 18px; font-variant-numeric: tabular-nums; }
+.meter .peaklabel { position: absolute; transform: translateX(-50%); color: var(--text2); }
+.split, .wide2 { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* Work page */
+.taskdone .tasktext { color: var(--text3); text-decoration: line-through; }
+.workgrid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.projnav .ant-card-body { padding: 4px; }
+.projnav .ant-menu-item { padding-inline: 12px !important; }
+.taskrow { cursor: pointer; }
+.projnav .sysitem { color: var(--text3); }
+.projnav .sysitem.ant-menu-item-selected { color: var(--orange); }
+.ruletag { color: var(--text3); background: transparent; border-style: dashed; }
+.taskrow:hover { background: var(--raised); }
+@media (max-width: 767px) { .workgrid { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+.taskgroup { padding: 12px 0 4px; border-bottom: 1px solid var(--border); }
+.nextup .ant-card-body { padding: 16px; }

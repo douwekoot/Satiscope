@@ -8,6 +8,9 @@ import { C, themeConfig } from './theme.js';
 import { CompanionProvider, gameState, useCompanion } from './companion.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import MapPage from './pages/MapPage.jsx';
+import Trains from './pages/Trains.jsx';
+import Power from './pages/Power.jsx';
+import Work from './pages/Work.jsx';
 import './styles.css';
 
 const NAV = [
@@ -26,7 +29,7 @@ const NAV = [
 const TITLES = { overview: 'Overview', dashboard: 'Dashboard', map: 'Map', work: 'Work', trains: 'Trains', power: 'Power', storage: 'Storage', settings: 'Settings' };
 
 // Pages register here as the port goes on. Until a page exists it shows a placeholder.
-const PAGES = { dashboard: Dashboard, map: MapPage };
+const PAGES = { dashboard: Dashboard, map: MapPage, trains: Trains, power: Power, work: Work };
 
 function useHashPage() {
   const read = () => { const k = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; return TITLES[k] ? k : 'dashboard'; };
