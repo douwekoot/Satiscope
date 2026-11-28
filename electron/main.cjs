@@ -224,12 +224,12 @@ const toasts = new Set(); // shown toasts, kept referenced so their click still 
 let quitting = false;
 
 function openTarget(hash) {
-  const url = `${ORIGIN}/${hash}`;
+  const url = `${ORIGIN}/map${hash}`; // alert targets open on the map page until the new app handles them
   if (!win) return shell.openExternal(url); // browser mode
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
-  win.loadURL(url); // same page: only the hash changes, the map shows the target
+  win.loadURL(url); // the map page reads the hash and shows the target
 }
 
 function showAlerts(list) {

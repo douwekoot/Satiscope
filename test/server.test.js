@@ -62,6 +62,7 @@ test('server: binds to 127.0.0.1, serves pages and APIs, rejects foreign Host', 
   const page = await get(srv.port, '/');
   assert.equal(page.status, 200);
   assert.match(page.type, /text\/html/);
+  assert.equal((await get(srv.port, '/map')).status, 200); // the old map page
   assert.equal((await get(srv.port, '/map.js')).status, 200);
   assert.equal((await get(srv.port, '/../package.json')).status, 404);
   const models = JSON.parse((await get(srv.port, '/api/models')).body);

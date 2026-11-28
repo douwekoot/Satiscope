@@ -1,7 +1,7 @@
 // Entry point: poll FRM, print a summary plus rule-based tips per cycle.
 // Usage: npm start -- [--interval 30] [--host http://127.0.0.1:8080] [--history 10] [--once]
 // Map (steps 4-5):
-//   --port 8091        local web server on 127.0.0.1 (map at /, tip feed at /tips). --no-serve disables it.
+//   --port 8091        local web server on 127.0.0.1 (app at /, old map at /map, tip feed at /tips). --no-serve disables it.
 //   --open             open the map in the default browser.
 //   --save-dir <dir>   where to look for .sav files when the game isn't running (default: LOCALAPPDATA).
 // --demo: replay the recorded FRM data in test/fixtures (no game, any OS); no save fallback. See src/demo.js.
@@ -103,7 +103,7 @@ if (serveOn) {
   try {
     await server.listen();
     server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
-    console.log(`Map: http://127.0.0.1:${port}/   Tip feed: http://127.0.0.1:${port}/tips`);
+    console.log(`App: http://127.0.0.1:${port}/   Old map: http://127.0.0.1:${port}/map   Tip feed: http://127.0.0.1:${port}/tips`);
   } catch (e) {
     console.error(`Could not start the local server on 127.0.0.1:${port} (${e.code || e.message}). Use --port or --no-serve.`);
     process.exit(1);

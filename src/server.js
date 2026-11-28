@@ -14,7 +14,7 @@ export const STATIC_ENDPOINTS = [
   'getBelts', 'getPipes', 'getTrainRails', 'getHypertube',
   'getCables', 'getPowerPoles', 'getResourceNode', 'getHyperEntrance',
 ];
-const PAGES = { '/': 'map.html', '/map': 'map.html', '/tips': 'tips.html', '/model': 'model.html' };
+const PAGES = { '/map': 'map.html', '/tips': 'tips.html', '/model': 'model.html' };
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -275,7 +275,15 @@ export class CompanionServer {
         return send(res, 404, 'text/plain', 'Not found');
       }
     }
-    // The new app (npm run web:build writes public/app): the page, and its hashed bundle files.
+    // The new app (npm run web:build writes public/app): the page at / and /app, and its hashed bundle files.
+    // The old map stays at /map; / shows it only while the new app is not built.
+    if (p === '/') {
+      try {
+        return send(res, 200, TYPES['.html'], await readAsset('app/index.html'));
+      } catch {
+        return send(res, 200, TYPES['.html'], await readAsset('map.html'));
+      }
+    }
     if (p === '/app' || p === '/app/' || APP_ASSET.test(p)) {
       const file = p.startsWith('/app/assets/') ? p.slice(1) : 'app/index.html';
       try {
