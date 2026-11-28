@@ -22,5 +22,10 @@
     "batteryMinutes": 10,
     "remindMin": 30,
     "quietHours": null
+  },
+  "history": {
+    "enabled": true,
+    "retentionDays": 30,
+    "sampleSeconds": 60
   }
 }

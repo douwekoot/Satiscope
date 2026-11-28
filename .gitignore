@@ -25,3 +25,6 @@ dist/
 # Playwright output (npm run test:e2e)
 test-results/
 playwright-report/
+
+# Saved history database (src/history.js)
+history.sqlite*
