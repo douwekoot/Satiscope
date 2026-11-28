@@ -210,7 +210,9 @@ npm run autostart:uninstall   # remove it and stop the running watcher
 
 The watcher starts the companion when a world loads and stops it when you quit or FRM becomes unresponsive. Use `--session "<world>"` to select a world or `--no-app` to skip the map app. Enable FRM autostart in the game.
 
-**Map.** Open `http://127.0.0.1:8091/`. The sheet summarizes power, machines, trains, storage and shortages. Reference marks connect exceptions to map locations:
+**New app.** Open `http://127.0.0.1:8091/` (the desktop app opens it too). It has a Dashboard (favourites, problems with Mark fixed and Snooze, items), Map, Work, Trains and Power pages; Overview and Storage are coming. `npm start`, `npm run demo` and `npm run app` build it first with `npm run web:build`. While the window is not in front, alerts appear as notifications in the app. The old map page is still at `http://127.0.0.1:8091/map`.
+
+**Map.** Open `http://127.0.0.1:8091/map` (also the Map tab of the app). The sheet summarizes power, machines, trains, storage and shortages. Reference marks connect exceptions to map locations:
 
 | Mark | Meaning |
 |---|---|

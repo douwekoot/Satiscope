@@ -57,8 +57,9 @@ Reference marks stay: † no power, § stopped train. They appear on the sheet a
 - App shell: Ant Layout with a left rail (default) or top tabs, a setting. Brand mark top left. A "Start on" setting picks the opening screen (Dashboard default).
 - Page head: title on the left, status line (Live, Paused, Game closed, Connecting) and Refresh on the right.
 - Banner area under the head for game states (paused, closed). Ant Alert, no icon.
-- Page body: one column, full width, 16 px gaps. Max width 1440.
-- Dashboard order, top to bottom: figure bar, then problem pager attached to the detail panel, then a full-width table.
+- Page body: full screen width, 16 px gaps, no maximum width. Comparable sections sit side by side from 1600 px and stack below that. Where two sections sit side by side they share an Ant Splitter: drag the bar to resize, double-click it to reset. The Dashboard puts the problem list left and its detail right from 1600 px, Trains from 1100 px, Power's two tables from 1600 px.
+- Dashboard order, top to bottom: figure bar, then problem pager attached to the problem list and detail, then the full-width Items table.
+- Problems have a fixed minimum height and never scroll inside; the section grows when a list is longer.
 
 ## 5. Components and patterns
 
@@ -66,11 +67,11 @@ Figure bar (favourites). One Ant Card with a grid of Statistic cells. The user c
 
 Problem pager. A bar attached to the top of the detail panel (square bottom corners, same border). Left: Segmented control with problem types and counts (Power, Trains, Supply), each with its status icon. Right: "N hidden" text button that opens a Popover list with "Show again". Arrow keys step through problems, wrapping.
 
-Detail panel. Ant Card, small. Title: status icon, problem name, reference mark, and the place as grey caption. Extra (right): small buttons Resolve, Remind later, Dismiss, then the primary "Show on map" (light fill, not orange). Body: Descriptions (bordered, one column) beside a map crop that rings the affected machines. Under it a warning or error Alert titled "What to do." Then a table of affected machines.
+Detail panel. Ant Card, small. Title: status icon, problem name, reference mark. Extra (right): small buttons Mark fixed and Snooze, then the primary "Show on map" (light fill, not orange). Body: the place as a grey caption, then "What to do" as one large sentence with a thin left rule (red only for no power, otherwise orange), then the facts as a strip of label-over-value pairs, with a map crop beside them that rings the affected machines. Machines and storage follow as plain rows (state icon, name, recipe and area, state, clock), not a table. No Alert box and no Descriptions table.
 
-Problem actions. Always small buttons in this order: Resolve (check icon), Remind later (clock, opens a Popover with 15 min, 1 hour, 4 hours, or a time), Dismiss (text button, eye-off icon, tooltip says it moves to Hidden). Resolve plays the check pop and shows a toast. After an action the panel jumps to the next problem in the same type.
+Problem actions. Always small buttons: Mark fixed (check icon) and Snooze (clock, opens a Popover with 15 minutes, 1 hour, 4 hours, a time of day, and "Hide for good"). Mark fixed hides the problem until the game stops reporting it; if it comes back it shows again. A snooze ends at its time (a time of day already past means tomorrow). Hide for good stays until you choose "Show again" in the "N hidden" popover. All of it is remembered across reloads. After an action the panel jumps to the next problem in the same type and an Ant message offers Undo.
 
-Per-type problem list. Under the detail body: a small caption "Power problems 3", a Select button, then an Ant Table (Problem, Where, How bad). Select turns on row checkboxes, shows "2 of 3 selected", and the same three actions with counts ("Resolve 2"), plus Cancel. The current row has an orange left edge and a "Showing" Tag.
+Per-type problem list. Left of the detail from 1600 px, above it below that: a "↑ ↓ to move" caption, a Select button, then an Ant Table (Problem, Where, How bad). Select turns on row checkboxes, shows "2 of 3 selected", and the same actions with counts ("Mark 2 fixed"), plus Cancel.
 
 Tables. Ant Table, small, no pagination, header on raised fill with text3 labels, numbers right-aligned and tabular, rows clickable with a pointer cursor. A picked row gets the raised fill and a 2 px orange left edge. Sorting on numeric columns. Long tables scroll inside the card.
 
@@ -79,6 +80,10 @@ Coverage bars. Ant Progress, small. Grey while covered, orange when below 100%.
 Figure and filter controls. Segmented, small, for view switches (Short, Surplus, All). Counts go inside the label.
 
 Map page. Full-bleed canvas with floating Ant parts: toolbar (Space.Compact buttons Fit, Player, Refresh), Layers card (Checkbox group), Key card, and a details card on the right with Descriptions and a close button. A dismissible info Alert says what is being shown when the map was opened from a figure ("Showing all 7 trains"). Highlighted things get an orange ring.
+
+Notifications. Two kinds, never mixed. In-app feedback (Mark fixed, Snooze, Hide for good, bulk actions) uses the Ant message API, at most 3 stacked, about 6 seconds, with Undo as a small link-style Button inside the message (message has no action slot). Mark fixed is message.success, the others message.info. Alerts raised while the Satiscope window is not focused (fuse blown, batteries low or empty, train derailed, storage full) use the Ant notification API at the bottom right with a "Show" action, and stay until closed. A minimised or hidden window gets Electron's Windows toast instead.
+
+Work page. Projects on the left (All tasks, your projects, Uncategorized, then Suggested for rule tasks, set apart by a divider), the task list on the right. One row above the list: a small add-task input in a Space.Compact with an "Add" button (max 420 px, Enter also adds), then Show done and Add phase buttons. Tasks group by phase or by area. Rule phases are fixed; inside a project you can add, rename, reorder and delete your own phases from the "…" menu on each phase header, and pick a task's phase in its side panel. Suggested tasks carry a dashed "Rule" tag. A task opens an Ant Drawer with phase, why, project and subtasks.
 
 Settings page. Cards of Form items in a two-column grid, max 900 px. Switches for alerts, InputNumber for reminders, TimePicker range for quiet hours, Segmented for navigation and density.
 
@@ -97,16 +102,18 @@ Text contrast at least 4.5:1 on ground and surface (text3 on raised needs a chec
 ## 8. Decisions (Douwe, 2026-11-28)
 
 1. Dark theme only. No light theme.
-2. The Electron app uses real Ant Design components (React + bundler). The mock-up's antd theme tokens carry over directly. Still needs a plan for the build step and the existing plain-JS map.
+2. The Electron app uses real Ant Design components (React + Vite, `web/`, built into `public/app/`). The mock-up's antd theme tokens carry over directly (`web/src/theme.js`). The existing map stays as the Map tab until its own mock-up is approved.
 3. Orange only for selection and attention, never button fills. Primary buttons follow mock-up D v22: `#f5f5f5` fill with `#1d1d1d` text.
 4. No separate problem types for storage or area. Types stay Power, Trains, Supply.
 5. The top bar is a set of favourites, configurable by the user. It pins dashboard figures only (not single items or areas) and is edited on the bar itself, as in mock-up v23.
 6. Resolved problems come back as a new problem if the rule fires again.
+7. Full screen width, no maximum. Comparable sections sit side by side from 1600 px in a resizable Splitter.
+8. In-app feedback is an Ant message (max 3 stacked); alerts while the window is not focused are an Ant notification.
+9. The Map background is drawn from our own game data (grid, terrain tint, resource nodes), in a colour and a dark version with a toggle. It gets its own mock-up first.
 
 ## 8b. Still open
 
 - Top bar favourites: how many fit before it wraps? Default set: Power, Machines, Items short, Trains, Storage full. Copy the exact edit interaction from mock-up v23 into section 5.
-- Build plan for moving the map and sheets onto React + antd in Electron.
 
 ## 9. Gaps in direction D
 
@@ -114,7 +121,7 @@ Text contrast at least 4.5:1 on ground and surface (text3 on raised needs a chec
 - No mobile or phone layout. The phone view is an approved feature.
 - No form for the control actions (FRM token) and no confirm pattern for risky actions.
 - No chart pattern yet, which saved history and charts need.
-- No notification toast and in-app alert history pattern.
+- No alert history pattern (the Notification and message rules above cover live feedback only).
 - No keyboard map of shortcuts, no focus order spec.- Copy rules (tone, number and unit formats, naming) are only implied. Proposed: sentence case, "No power" not "Unpowered", units after the number with a space.
 - Second-monitor layout (a stripped, always-on view) is not designed.
 
