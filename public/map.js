@@ -1151,6 +1151,8 @@ function applyShow() {
   const a = pendingShow;
   if (!a || !view || !data.live.factories) return; // retried when live data arrives
   pendingShow = null;
+  // The alert entry takes the right side: close Layers, Work or Settings so nothing sits under it.
+  for (const [b, sh] of CORNER) if (!$(sh).hidden) $(b).click();
   const t = a.target || a; // older links carried the bare target
   if (t.type === 'circuit') {
     const things = circuitThings(t);

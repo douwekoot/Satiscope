@@ -127,6 +127,8 @@ test('an alert link selects its train and explains the alert', async ({ page }) 
 
 test('an alert link for a circuit rings its machines and counts them', async ({ page }) => {
   await openMap(page);
+  await page.locator('#toggleLayers').click(); // an open corner sheet makes way for the alert entry
+  await expect(page.locator('#layersSheet')).toBeVisible();
   const circuit = await page.evaluate(() => data.live.factories.find((p) => Number.isFinite(p.circuit)).circuit);
   const alert = { kind: 'fuse', title: `Fuse tripped on circuit ${circuit}`, body: 'Reset the fuse.',
     target: { type: 'circuit', id: circuit, circuits: [circuit], usedMW: 3194, madeMW: 12324 } };
@@ -136,6 +138,7 @@ test('an alert link for a circuit rings its machines and counts them', async ({ 
   await expect(page.locator('#detailsBody')).toContainText('3,194 of 12,324 MW');
   const ringed = await page.evaluate(() => alertMarks.length);
   expect(ringed).toBeGreaterThan(0);
+  await expect(page.locator('#layersSheet')).toBeHidden();
 });
 
 test('alert settings change and show the server value', async ({ page }) => {
