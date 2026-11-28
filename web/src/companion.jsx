@@ -52,6 +52,20 @@ export function CompanionProvider({ children }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+// The static layers (belts, rails, power lines, about 1 MB): loaded on first use and again when the companion reloads them.
+let staticCache = null;
+export function useStaticLayers() {
+  const { staticAt } = useCompanion();
+  const [layers, setLayers] = useState(staticCache?.layers ?? null);
+  useEffect(() => {
+    let live = true;
+    if (staticCache && staticCache.at === staticAt) { setLayers(staticCache.layers); return undefined; }
+    getJson('/api/static').then((d) => { staticCache = { at: staticAt, layers: d }; if (live) setLayers(d); }).catch(() => {});
+    return () => { live = false; };
+  }, [staticAt]);
+  return layers;
+}
+
 // 'live' | 'paused' | 'closed' | 'loading': what the header and banner show.
 export function gameState({ status, connected }) {
   if (!connected && !status) return 'loading';

@@ -28,3 +28,52 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
   .pagehead h1 { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- Dashboard (ported from the approved mock-up) ---------- */
+.ref { font-weight: 700; margin-left: 4px; font-size: 1.1em; }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ktitle { font-size: 12px; color: var(--text3); }
+.pager { padding: 8px 12px; background: var(--raised); border: 1px solid var(--border); border-bottom: 0; border-radius: 6px 6px 0 0; flex-wrap: wrap; }
+.attached > .ant-card { border-top-left-radius: 0; border-top-right-radius: 0; }
+.topgrid .ant-card-grid.gridon { background: var(--raised); box-shadow: inset 0 -2px 0 var(--orange), 1px 0 0 0 var(--border), 0 1px 0 0 var(--border) !important; }
+.topgrid .ant-statistic-content-suffix { font-size: 14px; color: var(--text3); }
+@keyframes checkpop { 0% { transform: scale(.4); opacity: .3; } 100% { transform: scale(1); opacity: 1; } }
+.checkpop { color: var(--text) !important; animation: checkpop .15s ease-out; }
+.ant-btn.checking { border-color: var(--text2) !important; }
+.ant-table-row.picked > td { background: var(--raised) !important; }
+.probsplit { display: block; }
+#detail-d .probsplit-sp .ant-card { border-top-left-radius: 0; border-top-right-radius: 0; }
+#detail-d .probsplit-sp .plist { border-bottom: 1px solid var(--border); border-radius: 0 0 0 6px; }
+#detail-d .plist { border: 1px solid var(--border); border-top: 0; border-bottom: 0; background: var(--surface); padding: 4px 12px 8px; }
+#detail-d .plist:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+#detail-d .plisthead { min-height: 36px; }
+.detail .sub { margin-left: 4px; }
+.crop { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--ground); }
+.crop .map { display: block; width: 100%; height: auto; aspect-ratio: 2.2; }
+#detail-d .crop .map { max-height: 200px; }
+.map .maplabel { fill: var(--text3); font: 11px var(--font); }
+.map .dagger { fill: var(--red); font: 700 12px var(--font); }
+.map .sect { fill: var(--orange); font: 700 13px var(--font); }
+.map .pick { cursor: pointer; }
+.foot { margin-top: 8px; }
+#detail-d .plist { min-height: 232px; }
+#detail-d .detail { min-height: 360px; }
+.probsplit-sp .ant-splitter-panel { overflow: visible !important; }
+.dbody { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; }
+.dlead { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.dcrop { flex: 0 0 300px; max-width: 100%; }
+.dwhere { color: var(--text3); font-size: 12px; }
+.dact { border-left: 2px solid var(--orange); padding: 2px 0 2px 12px; display: flex; flex-direction: column; gap: 4px; }
+.dacttext { font-size: 16px; line-height: 24px; color: var(--text); }
+.facts { display: flex; flex-wrap: wrap; gap: 12px 32px; }
+.fact { display: flex; flex-direction: column; gap: 2px; min-width: 96px; }
+.dlist { margin-top: 16px; }
+.dlist .ant-list-item { padding: 8px 8px; }
+.mrow { cursor: pointer; }
+.mrow:hover, .mrow.picked { background: var(--raised); }
+.detail .ant-card-head { min-height: 40px; }
+.attached .ant-card { margin-top: 0; }
+.stack .pager { margin-bottom: 0; }
+.map { display: block; }
+.probsplit-sp .ant-splitter-bar { cursor: col-resize; }
+.ant-splitter-bar { cursor: col-resize; }
