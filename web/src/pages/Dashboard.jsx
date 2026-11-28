@@ -1,5 +1,5 @@
 // Dashboard: favourites bar, problems (pager, list, detail; side by side from 1600 px), items table.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   App as AntApp, Button, Card, Checkbox, Divider, Empty, Flex, Grid, List, Popover, Progress, Segmented, Space, Statistic, Table, TimePicker, Tooltip, Typography,
 } from 'antd';
@@ -11,6 +11,7 @@ import { C } from '../theme.js';
 import { useCompanion } from '../companion.jsx';
 import { buildModel, keyOf, needsAttn, selection, stateLabel } from '../model.jsx';
 import { MapCrop, Mark, RefMark, Split, cropBox, fmt } from '../common.jsx';
+import { useStore } from '../store.js';
 
 const { Text } = Typography;
 const HOW = { fixed: 'Marked fixed', snoozed: 'Snoozed', hidden: 'Hidden for good' };
@@ -123,13 +124,15 @@ function ProblemActions({ onAct, count }) {
   const [at, setAt] = useState(null);
   const [open, setOpen] = useState(false);
   const fixed = () => { setDone(true); setTimeout(() => { setDone(false); onAct('fixed'); }, 200); };
-  const snooze = (label) => { setOpen(false); onAct('snoozed', label); };
+  // Snooze hides a problem until a moment: { label: 'HH:mm', at: epoch ms }. A time of day already past means tomorrow.
+  const snooze = (until) => { setOpen(false); onAct('snoozed', until); };
+  const untilTime = (t) => { let d = dayjs().hour(t.hour()).minute(t.minute()).second(0).millisecond(0); if (!d.isAfter(dayjs())) d = d.add(1, 'day'); return { label: d.format('HH:mm'), at: d.valueOf() }; };
   const menu = (
     <Flex vertical gap={8} style={{ width: 240 }}>
-      {[['15 minutes', 15], ['1 hour', 60], ['4 hours', 240]].map(([l, mins]) => <Button key={l} block onClick={() => snooze(dayjs().add(mins, 'minute').format('HH:mm'))}>For {l}</Button>)}
+      {[['15 minutes', 15], ['1 hour', 60], ['4 hours', 240]].map(([l, mins]) => { const d = dayjs().add(mins, 'minute'); return <Button key={l} block onClick={() => snooze({ label: d.format('HH:mm'), at: d.valueOf() })}>For {l}</Button>; })}
       <Space.Compact block>
         <TimePicker format="HH:mm" minuteStep={5} value={at} onChange={setAt} style={{ flex: 1 }} placeholder="Until a time" needConfirm={false} />
-        <Button disabled={!at} onClick={() => snooze(at.format('HH:mm'))}>Set</Button>
+        <Button disabled={!at} onClick={() => snooze(untilTime(at))}>Set</Button>
       </Space.Compact>
       <Divider style={{ margin: '4px 0' }} />
       <Button block type="text" icon={<EyeInvisibleOutlined />} onClick={() => { setOpen(false); onAct('hidden'); }}>Hide for good</Button>
@@ -275,7 +278,25 @@ export default function Dashboard({ go }) {
   const { live, status } = useCompanion();
   const M = useMemo(() => buildModel(live, status), [live, status]);
   const [sel, setSel] = useState(null);
-  const [hid, setHid] = useState({});
+  /* Hidden problems are remembered: { [key]: { how: 'fixed' | 'snoozed' | 'hidden', until: 'HH:mm', at: epoch ms } }.
+     A snooze ends at its time. Mark fixed ends when the game stops reporting the problem, so it shows again if it comes back.
+     Hide for good stays until you show it again. */
+  const [hid, setHid] = useStore('sc-hidden', {});
+  const issueKeys = M.issues.map((i) => i.key).join('|');
+  useEffect(() => {
+    if (!live?.factories) return undefined;
+    const prune = () => {
+      const now = Date.now(); const keys = new Set(M.issues.map((i) => i.key)); let changed = false; const n = { ...hid };
+      for (const [k, v] of Object.entries(hid)) {
+        if ((v.how === 'snoozed' && v.at && v.at <= now) || (v.how === 'fixed' && !keys.has(k))) { delete n[k]; changed = true; }
+      }
+      if (changed) setHid(n);
+    };
+    prune();
+    const id = setInterval(prune, 20000);
+    return () => clearInterval(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issueKeys, JSON.stringify(hid), !!live?.factories]);
 
   if (!live || !live.factories) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Waiting for live figures from the game." /></Card>;
 
@@ -287,7 +308,8 @@ export default function Dashboard({ go }) {
   const act = (how, until, keys) => {
     const k = keyOf(cur); const ks = keys || [k]; const before = hid; const at = list.findIndex((i) => i.key === k);
     const rest = list.filter((i) => !ks.includes(i.key));
-    const n = { ...hid }; ks.forEach((x) => { n[x] = { how, until }; }); setHid(n);
+    const n = { ...hid }; ks.forEach((x) => { n[x] = { how, until: until?.label, at: until?.at }; }); setHid(n);
+    until = until?.label;
     if (ks.includes(k) && rest.length) pick(rest[Math.min(Math.max(at, 0), rest.length - 1)].key);
     const what = ks.length > 1 ? `${ks.length} problems` : 'Problem';
     const text = how === 'fixed' ? `${what === 'Problem' ? 'It' : what} ${ks.length > 1 ? 'come' : 'comes'} back if the game still reports ${ks.length > 1 ? 'them' : 'it'}.`
