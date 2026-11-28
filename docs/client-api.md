@@ -25,10 +25,11 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 | `GET /api/tips?since=<id>` | Rule-based tip feed (newest last): `[{ id, time, text, severity, topic }]`, only entries with `id > since`. |
 | `GET /api/alerts` | Recent alerts (newest last) as raised by the alert engine: `kind`, `title`, `body`, `target`, `reminder`. |
 | `GET /api/models` | Local 3D models in `public/models/`: `[{ slug, name, areaId, rebuild, summary }]`. |
-| `GET /api/settings` | `{ alerts, history, backups, defaults: { alerts, history, backups }, saved }`. `saved` is true when changes are written to a settings file (false under `--demo`). |
+| `GET /api/settings` | `{ alerts, history, forecast, backups, defaults: { alerts, history, forecast, backups }, saved }`. `saved` is true when changes are written to a settings file (false under `--demo`). |
 | `POST /api/settings` | Change settings; see below. |
 | `GET /api/history` | Saved metrics over time; see below. |
 | `GET /api/history/info` | What the history holds; see below. |
+| `GET /api/forecast` | Rule-based power and battery outlook; see Forecast below. |
 | `GET /api/backups` | Save backups: the options plus `dir`, `problem` (why backups can't run, else null), `lastRun` and `items` (`[{ save, file, time, size }]`); see below. |
 | `POST /api/backups/now` | Back up the changed saves now; see below. |
 | `GET /api/events` | Server-sent events; see below. |
@@ -54,7 +55,7 @@ A comment line (`: connected`) is sent first so the headers go out at once.
 ## Settings: `POST /api/settings`
 
 Same-Origin JSON only: `Content-Type: application/json` and an `Origin` of `http://127.0.0.1:<port>` or
-`http://localhost:<port>`; anything else is `403`. Body up to 16 KB. Send any of `alerts`, `history` and `backups`; known keys
+`http://localhost:<port>`; anything else is `403`. Body up to 16 KB. Send any of `alerts`, `history`, `forecast` and `backups`; known keys
 only, unknown keys are ignored, a bad value rejects the whole post with `400 { error }` and applies nothing.
 Answers with the same body as `GET /api/settings`. The changes apply at once and are saved (all keys of the block)
 to the settings file in use. If saving fails the answer is `500` with `error` and the changes stay applied until
@@ -74,6 +75,14 @@ restart.
 | `enabled` | true | boolean | Record samples. |
 | `retentionDays` | 30 | whole number 0-3650 | Keep this many days; older rows are deleted on every write. `0` turns history off and deletes what is stored. |
 | `sampleSeconds` | 60 | whole number 10-3600 | At most one sample per this many seconds. |
+
+`forecast` keys (see Forecast below):
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `windowMin` | 60 | whole number 10-1440 | Minutes of history the trend is fitted over. |
+| `watchMinutes` | 240 | whole number 1-10080 | Level `watch` when the limit is closer than this. |
+| `warnMinutes` | 60 | whole number 1-10080, at most `watchMinutes` | Level `warn` when the limit is closer than this. |
 
 `backups` keys:
 
@@ -138,6 +147,26 @@ Metrics:
 | `storageFull` | Storages at or above 95 % full. |
 | `trainsMoving`, `trainsDerailed`, `trainsStuck` | Train counts. |
 | `topItem`, `topItemNetPerMin` | The item with the largest net production (positive) or shortfall (negative) per minute. |
+
+## Forecast
+
+### `GET /api/forecast`
+
+Plain rules, no models: a least-squares line through `powerUsedMW` and `powerCapacityMW` over the last `windowMin`
+minutes of history, plus the newest Summary for the live battery flow. Needs the history store (`503 { error }` without).
+
+```json
+{ "at": 1790000000000,
+  "power": { "usedMW": 412.5, "capacityMW": 600, "headroomMW": 187.5,
+             "trendMWPerHour": 30, "capacityTrendMWPerHour": 0, "minutesToLimit": 375,
+             "level": "ok", "windowMin": 60, "samples": 60 },
+  "battery": { "state": "none", "pct": null, "netMW": 0, "minutesLeft": null, "minutesToFull": null },
+  "notes": ["Use is rising 30 MW/h over the last 60 min", "At this pace the limit is reached in 6.3 h"] }
+```
+
+- `minutesToLimit`: headroom divided by how fast it shrinks (use trend minus capacity trend); null when use is not rising or is already over capacity.
+- `level`: `warn` when over capacity or `minutesToLimit` < `warnMinutes`; `watch` when < `watchMinutes`; else `ok`. With fewer than 5 samples the level is `ok` and `notes` says "Not enough history yet".
+- `battery.state`: `none` (no batteries), `charging`, `draining` or `idle` (net flow within 0.1 MW). `netMW` is input minus output (negative = draining); `minutesLeft` / `minutesToFull` come from the capacity-weighted charge and that flow. Without a live Summary the slope of `batteryPct` is used.
 
 ### `GET /api/history/info`
 

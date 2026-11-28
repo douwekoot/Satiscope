@@ -101,6 +101,7 @@ export function seedDemoHistory(store, { days = 3, everyMin = 1, now = Date.now(
   store.db.exec('BEGIN');
   for (let t = first; t <= now; t += everyMin * 60000) {
     const minute = Math.floor(t / 60000);
+    const ramp = Math.max(0, (t - (now - 5400000)) / 5400000) * 0.12; // a new build lifts use over the last 90 min, so the forecast has a trend
     const old = t < now - 3600000; // the incidents are in the past, so a fresh demo starts calm
     const day = (wave(t, 1440, -Math.PI / 2) + 1) / 2; // 0 at night, 1 in the afternoon
     const tripped = old && minute % 2900 < 4;
@@ -108,7 +109,7 @@ export function seedDemoHistory(store, { days = 3, everyMin = 1, now = Date.now(
     const stuck = minute % 997 < 2 ? 1 : 0;
     const topIdx = Math.floor(t / 3600000) % items.length;
     store.insertRow(t, {
-      powerUsedMW: r2(cap * (0.45 + 0.35 * day + 0.03 * wave(t, 37))),
+      powerUsedMW: r2(cap * (0.45 + 0.35 * day + 0.03 * wave(t, 37) + ramp)),
       powerCapacityMW: cap,
       batteryPct: r2(Math.min(100, Math.max(5, 55 + 40 * wave(t, 1440, Math.PI / 3)))),
       fuseTripped: tripped ? 1 : 0,

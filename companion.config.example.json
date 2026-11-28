@@ -28,6 +28,11 @@
     "retentionDays": 30,
     "sampleSeconds": 60
   },
+  "forecast": {
+    "windowMin": 60,
+    "watchMinutes": 240,
+    "warnMinutes": 60
+  },
   "backups": {
     "enabled": true,
     "intervalMin": 30,

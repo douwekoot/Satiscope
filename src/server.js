@@ -9,6 +9,7 @@ import { areasOf, stockList, phasesOf, StorageWatch } from './areas.js';
 import { USER_DIR, saveSetting } from './config.js';
 import { ALERT_DEFAULTS, cleanAlertSettings } from './alerts.js';
 import { HISTORY_DEFAULTS, cleanHistorySettings } from './history.js';
+import { FORECAST_DEFAULTS, cleanForecastSettings, forecastOf } from './forecast.js';
 import { BACKUP_DEFAULTS, cleanBackupSettings } from './backups.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -64,9 +65,12 @@ export class CompanionServer {
     alertEngine = null, // AlertEngine whose options the settings panel reads and changes
     settingsFile = null, // where changed settings are saved; null = only until the companion stops
     history = null, // HistoryStore behind /api/history (null: those endpoints answer 503)
+    forecast = {}, // forecast thresholds (src/forecast.js FORECAST_DEFAULTS)
     backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
   } = {}) {
     Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history, backups });
+    this.forecastOpts = { ...FORECAST_DEFAULTS, ...forecast };
+    this.summary = null; // newest Summary (analysis.analyze), for the forecast's live battery flow
     this.alerts = []; // recent alerts, newest last (the desktop app shows them as toasts)
     this.feed = []; // newest last: { id, time, text, severity, topic }
     this.nextId = 1;
@@ -92,6 +96,10 @@ export class CompanionServer {
     }
     this.online = online;
     this.#broadcast('status', this.status());
+  }
+
+  setSummary(summary) {
+    this.summary = summary;
   }
 
   updateSnapshot(snapshot, summaryText, health = null) {
@@ -234,8 +242,9 @@ export class CompanionServer {
     return {
       alerts: this.alertEngine ? { ...this.alertEngine.opts } : null,
       history: this.history ? { ...this.history.opts } : null,
+      forecast: { ...this.forecastOpts },
       backups: this.backups ? { ...this.backups.opts } : null,
-      defaults: { alerts: { ...ALERT_DEFAULTS }, history: { ...HISTORY_DEFAULTS }, backups: { ...BACKUP_DEFAULTS } },
+      defaults: { alerts: { ...ALERT_DEFAULTS }, history: { ...HISTORY_DEFAULTS }, forecast: { ...FORECAST_DEFAULTS }, backups: { ...BACKUP_DEFAULTS } },
       saved: !!this.settingsFile,
     };
   }
@@ -257,16 +266,21 @@ export class CompanionServer {
     }
   }
 
-  // Body: { alerts?, history?, backups? }. Everything is checked before anything is applied.
+  // Body: { alerts?, history?, forecast?, backups? }. Everything is checked before anything is applied.
   async #postSettings(req, res) {
     if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
     const body = await this.#readJson(req, res);
     if (!body) return;
-    if (!('alerts' in body) && !('history' in body) && !('backups' in body)) return json(res, { error: 'Nothing to change: send alerts, history and/or backups' }, 400);
-    let alerts; let historyChange; let backups;
+    if (!('alerts' in body) && !('history' in body) && !('forecast' in body) && !('backups' in body)) return json(res, { error: 'Nothing to change: send alerts, history, forecast and/or backups' }, 400);
+    let alerts; let historyChange; let forecastChange; let backups;
     try {
       if ('alerts' in body) alerts = cleanAlertSettings(body.alerts);
       if ('history' in body) historyChange = cleanHistorySettings(body.history);
+      if ('forecast' in body) {
+        forecastChange = cleanForecastSettings(body.forecast);
+        const m = { ...this.forecastOpts, ...forecastChange };
+        if (m.warnMinutes > m.watchMinutes) throw new Error('warnMinutes must not be larger than watchMinutes');
+      }
       if ('backups' in body) backups = cleanBackupSettings(body.backups);
     } catch (e) {
       return json(res, { error: e.message }, 400);
@@ -285,6 +299,10 @@ export class CompanionServer {
     if (historyChange) {
       this.history.setOptions(historyChange);
       saves.push(['history', { ...this.history.opts }]);
+    }
+    if (forecastChange) {
+      this.forecastOpts = { ...this.forecastOpts, ...forecastChange };
+      saves.push(['forecast', { ...this.forecastOpts }]);
     }
     if (backups) {
       const next = { ...this.backups.opts, ...backups };
@@ -320,6 +338,14 @@ export class CompanionServer {
       if (e instanceof RangeError) return json(res, { error: e.message }, 400);
       throw e;
     }
+  }
+
+  // GET /api/forecast: rule-based power and battery outlook from the last windowMin of history plus the live Summary.
+  #getForecast(res) {
+    if (!this.history) return json(res, { error: 'History is not available' }, 503);
+    const now = Date.now();
+    const data = this.history.query({ from: now - this.forecastOpts.windowMin * 60000, to: now });
+    return json(res, forecastOf({ data, summary: this.summary, opts: this.forecastOpts, now }));
   }
 
   // Back up the saves now (only those that changed since their newest copy). Same guard as the settings.
@@ -387,6 +413,7 @@ export class CompanionServer {
     if (p === '/api/alerts') return json(res, this.alerts);
     if (p === '/api/settings') return json(res, this.settings());
     if (p === '/api/history') return this.#getHistory(url, res);
+    if (p === '/api/forecast') return this.#getForecast(res);
     if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, { error: 'History is not available' }, 503);
     if (p === '/api/models') return json(res, await listModels());
     if (p === '/api/backups') return json(res, this.backups ? await this.backups.info() : { enabled: false, items: [], problem: 'No backups in this companion' });
