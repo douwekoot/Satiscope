@@ -36,6 +36,10 @@ Use Ant Design as the reference for how components look and behave. Satiscope bu
 | Descriptions | The details card for a selected machine or train. |
 | Empty | Empty states, for example no models or no alerts. |
 
+### Rule: Ant components only
+
+From Douwe (2026-11-28): every control and layout part comes from https://ant.design/components, with icons from `@ant-design/icons`. No hand-made components. When unsure how a component is meant to be used, read its demos in the ant-design repo (`components/<name>/demo/*.tsx`). The map drawing is the one custom part, since Ant has no map.
+
 ### Ant Design for agents
 
 Ant Design publishes its docs in forms that coding agents can read. Use them when building or reviewing components.
