@@ -30,7 +30,13 @@ export function buildModel(live, status) {
     if (hit) x.area = hit.id;
   }
   const generators = (live?.generators || []).map((g) => ({ name: g.name, state: g.state, load: g.load, cap: g.capMw, circuit: g.circuit, xy: [m(g.x), m(g.y)] }));
-  const storage = (live?.storage || []).map((s) => ({ id: s.id, used: s.used, slots: s.slots, contents: s.contents, area: null, xy: [m(s.x), m(s.y)] }));
+  const storage = (live?.storage || []).map((s) => ({ id: s.id, name: s.name, used: s.used, slots: s.slots, contents: s.contents || [], use: s.use || null, unchangedMin: s.unchangedMin ?? null, area: null, xy: [m(s.x), m(s.y)] }));
+  // Storage belongs to the smallest area whose box holds it.
+  for (const x of storage) {
+    const hit = areas.filter((a) => a.box[0] - 2 <= x.xy[0] && x.xy[0] <= a.box[2] + 2 && a.box[1] - 2 <= x.xy[1] && x.xy[1] <= a.box[3] + 2)
+      .sort((a, b) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) - (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]))[0];
+    if (hit) x.area = hit.id;
+  }
   const stations = (live?.stations || []).map((s) => ({ name: s.name, xy: [m(s.x), m(s.y)] }));
   const trains = (live?.trains || []).map((t, i) => ({ id: t.id, name: `Train ${i + 1}`, to: t.to, speed: t.speed, docked: t.docked, derailed: t.derailed, xy: [m(t.x), m(t.y)] }));
   const players = (live?.players || []).map((p) => ({ name: p.name, online: p.online, xy: [m(p.x), m(p.y)] }));

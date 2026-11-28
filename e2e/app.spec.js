@@ -129,6 +129,36 @@ test('without the world image the map says so and still works', async ({ page })
   await expect(page.locator('canvas.bigmap')).toBeVisible();
 });
 
+test('Overview lists production and factories, and a new factory is remembered', async ({ page }) => {
+  const errors = await openApp(page, '#/overview');
+  await page.evaluate(() => localStorage.removeItem('sc-factories'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByText('Production', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'New factory' }).click();
+  await page.getByLabel('Name').fill('Test works');
+  await page.getByLabel('Areas').click();
+  await page.locator('.ant-select-item-option').first().click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add factory' }).click();
+  await expect(page.getByText('Test works').first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Test works').first()).toBeVisible();
+  await page.getByText('Test works').first().click();
+  await expect(page.locator('.ant-drawer')).toContainText('Lines');
+  expect(errors).toEqual([]);
+});
+
+test('Storage lists containers, filters full ones, and shows one on the map', async ({ page }) => {
+  const errors = await openApp(page, '#/storage');
+  await expect(page.getByRole('heading', { name: 'Storage' })).toBeVisible();
+  await page.locator('.ant-segmented-item', { hasText: /^Full/ }).click();
+  await expect(page.locator('.ant-table-row').first()).toContainText('Full');
+  await page.getByRole('button', { name: 'Show on map' }).first().click();
+  await expect(page).toHaveURL(/#\/map\?show=store%3A/);
+  expect(errors).toEqual([]);
+});
+
 test('Settings shows the history retention and saves a change', async ({ page }) => {
   const errors = await openApp(page, '#/settings');
   await expect(page.getByText('Save history')).toBeVisible();

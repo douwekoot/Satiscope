@@ -117,6 +117,7 @@ function showTarget(show, M) {
     }
     return null;
   }
+  if (show.startsWith('store:')) { const st = M.storage.find((x) => x.id === show.slice(6)); return st ? mk([st.id], [st.xy], `Storage in ${M.areaName(st.area)}: ${st.used} of ${st.slots} slots used.`, { ...st, kind: 'storage' }) : null; }
   const train = show.startsWith('train-') ? M.trains.find((t) => `train-${t.id}` === show) : null;
   if (train) return mk([train.id], [train.xy], `${train.name} on the way to ${train.to}.`, { ...train, kind: 'train' });
   const pre = show.match(/^(np|starved|area)[-:](.+)$/);
