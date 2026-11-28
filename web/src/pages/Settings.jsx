@@ -1,4 +1,4 @@
-// Settings: saved history (src/history.js) and save backups (src/backups.js). Options go through POST /api/settings;
+// Settings: saved history, forecast thresholds (src/history.js) and save backups (src/backups.js). Options go through POST /api/settings;
 // the backups list comes from GET /api/backups and "Back up now" posts /api/backups/now.
 // Alert options live in the old map's Settings sheet until they are ported.
 import { useCallback, useEffect, useState } from 'react';
@@ -60,6 +60,58 @@ function HistoryCard() {
           </Flex>
         </Flex>
       </Card>
+  );
+}
+
+function ForecastCard() {
+  const { message } = AntApp.useApp();
+  const [saved, setSaved] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/settings').then((r) => r.json()).then((s) => { setSaved(s); setDraft(s.forecast); })
+      .catch(() => message.error('Could not read the settings.'));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!saved) return <Card size="small" loading />;
+  if (!saved.forecast) return <Card size="small" title="Power forecast"><Typography.Text type="secondary">The forecast is not available in this companion.</Typography.Text></Card>;
+
+  const d = saved.defaults.forecast;
+  const changed = JSON.stringify(draft) !== JSON.stringify(saved.forecast);
+  const bad = draft.warnMinutes > draft.watchMinutes;
+
+  const save = async (forecast) => {
+    setBusy(true);
+    try {
+      const body = await post('/api/settings', { forecast });
+      setSaved(body); setDraft(body.forecast);
+      message.success(body.saved ? 'Saved.' : 'Applied until the companion stops.');
+    } catch (e) { message.error(e.message || 'Not saved.'); } finally { setBusy(false); }
+  };
+  const num = (id, label, key, min, max) => (
+    <Flex align="center" justify="space-between" gap={16}>
+      <label htmlFor={id}>{label}</label>
+      <InputNumber id={id} min={min} max={max} precision={0} suffix="min" value={draft[key]}
+        onChange={(v) => v && setDraft({ ...draft, [key]: v })} />
+    </Flex>
+  );
+
+  return (
+    <Card size="small" title="Power forecast" extra={<span className="sub">When use is heading for the capacity limit</span>}>
+      <Flex vertical gap={16} style={{ maxWidth: 480 }}>
+        {num('fc-window', 'Trend window', 'windowMin', 10, 1440)}
+        {num('fc-watch', 'Watch when the limit is within', 'watchMinutes', 1, 10080)}
+        {num('fc-warn', 'Warn when the limit is within', 'warnMinutes', 1, 10080)}
+        <Typography.Text type={bad ? 'danger' : 'secondary'}>
+          {bad ? 'Warn must not be longer than watch.' : `Recommended: ${d.windowMin} min window, watch at ${d.watchMinutes} min, warn at ${d.warnMinutes} min.`}
+        </Typography.Text>
+        <Flex gap={8}>
+          <Button type="primary" aria-label="Save forecast settings" disabled={!changed || bad} loading={busy} onClick={() => save(draft)}>Save</Button>
+          <Button aria-label="Reset forecast to recommended" disabled={busy} onClick={() => save(d)}>Reset to recommended</Button>
+        </Flex>
+      </Flex>
+    </Card>
   );
 }
 
@@ -141,6 +193,7 @@ export default function Settings() {
   return (
     <div className="stack">
       <HistoryCard />
+      <ForecastCard />
       <BackupsCard />
     </div>
   );

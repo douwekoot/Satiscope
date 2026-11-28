@@ -76,6 +76,7 @@ try {
     areas: cfg.areas,
     alerts: cfg.alerts,
     history: cfg.history,
+    forecast: cfg.forecast,
     backups: cfg.backups,
     settingsFile: settingsFile(cfg),
     demo: opts.demo,

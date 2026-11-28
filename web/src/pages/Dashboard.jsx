@@ -12,6 +12,7 @@ import { useCompanion } from '../companion.jsx';
 import { buildModel, keyOf, needsAttn, selection, stateLabel } from '../model.jsx';
 import { MapCrop, Mark, RefMark, Split, cropBox, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
+import { ForecastFigure } from '../forecast.jsx';
 
 const { Text } = Typography;
 const HOW = { fixed: 'Marked fixed', snoozed: 'Snoozed', hidden: 'Hidden for good' };
@@ -19,7 +20,7 @@ const HOW = { fixed: 'Marked fixed', snoozed: 'Snoozed', hidden: 'Hidden for goo
 /* ---------- Favourites ---------- */
 const FIGS = [
   ['power', 'Power used'], ['machines', 'Machines producing'], ['supply', 'Items short'], ['trains', 'Trains moving'], ['storage', 'Storage full'],
-  ['generators', 'Generators running'], ['areas', 'Areas with problems'], ['players', 'Players online'],
+  ['forecast', 'Power forecast'], ['generators', 'Generators running'], ['areas', 'Areas with problems'], ['players', 'Players online'],
 ];
 const FAV_DEFAULT = ['power', 'machines', 'supply', 'trains', 'storage'];
 const FAV_MAX = 6;
@@ -52,15 +53,16 @@ function TopBar({ M, sel, onSel }) {
     supply: <Statistic title="Items short" value={M.attnShort.length} suffix={`+ ${nShort - M.attnShort.length} minor`} />,
     trains: <Statistic title={<span>Trains moving <ArrowRightOutlined aria-label="opens the map" style={{ fontSize: 10, marginLeft: 2 }} /></span>} value={s.moving} suffix={`/ ${s.trains}`} />,
     storage: <Statistic title="Storage full" value={s.storageFull} suffix={`/ ${s.storage}`} />,
+    forecast: <ForecastFigure />,
     generators: <Statistic title="Generators running" value={gensOn} suffix={`/ ${M.generators.length}`} />,
     areas: <Statistic title="Areas with problems" value={probAreas} suffix={`/ ${M.areas.length}`} />,
     players: <Statistic title={<span>Players online <ArrowRightOutlined aria-label="opens the map" style={{ fontSize: 10, marginLeft: 2 }} /></span>} value={online} suffix={`/ ${M.players.length}`} />,
   };
-  const target = { generators: 'power', areas: M.ORDER[0]?.key ?? 'machines', players: 'map:players' };
+  const target = { forecast: 'history', generators: 'power', areas: M.ORDER[0]?.key ?? 'machines', players: 'map:players' };
   const cell = (id) => {
     const to = target[id] || id; const on = sel === to;
     return (
-      <Card.Grid key={id} hoverable className={on ? 'gridon' : ''} style={{ flex: id === 'power' ? '2 1 280px' : '1 1 150px', width: 'auto', padding: '12px 16px', cursor: 'pointer' }}
+      <Card.Grid key={id} hoverable className={on ? 'gridon' : ''} style={{ flex: id === 'power' ? '2 1 280px' : id === 'forecast' ? '1 1 200px' : '1 1 150px', width: 'auto', padding: '12px 16px', cursor: 'pointer' }}
         onClick={() => onSel(to)} role="button" tabIndex={0} aria-pressed={on} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSel(to)}>
         {BODY[id]}
       </Card.Grid>
@@ -327,7 +329,7 @@ export default function Dashboard({ go }) {
 
   return (
     <div className="stack">
-      <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'trains' ? go('map', 'trains') : id === 'map:players' ? go('map') : pick(id))} />
+      <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'trains' ? go('map', 'trains') : id === 'history' ? go('history') : id === 'map:players' ? go('map') : pick(id))} />
       <section id="detail-d" className="attached" aria-label="Problems">
         <ProblemPager sel={cur} onSel={pick} list={list} hidden={hidden} onRestore={restore} />
         <Split id="probs" cls="probsplit" bp={1600} init={35} min={22}>

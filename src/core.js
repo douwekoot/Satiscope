@@ -17,7 +17,7 @@ const noop = () => {};
  * Start polling and (unless `serve` is false) the local server.
  * Options (all resolved by the caller, see index.js):
  *   host, intervalS, historySize, port, serve, saveDir, areas, alerts (alert options), settingsFile,
- *   history ({enabled, retentionDays, sampleSeconds}), historyFile (default: config.historyFile(); ':memory:' ok),
+ *   history ({enabled, retentionDays, sampleSeconds}), forecast ({windowMin, watchMinutes, warnMinutes}), historyFile (default: config.historyFile(); ':memory:' ok),
  *   backups ({enabled, intervalMin, keep, dir}; see src/backups.js),
  *   demo / demoAlerts, fetchFn, once,
  *   log(line)       lifecycle lines (connected, offline, alerts, tips); default silent
@@ -80,6 +80,7 @@ export async function startCore(o = {}) {
       areaOpts: areas,
       alertEngine: alerts,
       history,
+      forecast: o.forecast,
       backups,
       settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
       fetchFn,
@@ -126,6 +127,7 @@ export async function startCore(o = {}) {
     const session = [].concat(snap.data.getSessionInfo ?? [])[0];
     const paused = !!session?.IsPaused;
     const health = healthOf(summary, { paused, world: session?.SessionName ?? null });
+    server?.setSummary(summary);
     const raised = alerts.update(summary, { paused });
     for (const a of raised) log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
     server?.addAlerts(raised);

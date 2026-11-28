@@ -243,3 +243,74 @@ test('deleting a pin shows a message, and Undo brings it back', async ({ page })
   await expect(page.locator('.mapinfo')).toContainText('Spare coal node');
   await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
 });
+
+/* History page. /api/forecast is routed in these tests, so they do not depend on the server side of the forecast. */
+const FORECAST = {
+  at: Date.now(),
+  power: { usedMW: 1842, capacityMW: 2400, headroomMW: 558, trendMWPerHour: 38, capacityTrendMWPerHour: 0, minutesToLimit: 880, level: 'warn', windowMin: 60, samples: 60 },
+  battery: { state: 'draining', pct: 62, netMW: -40, minutesLeft: 130, minutesToFull: null },
+  notes: ['Use is climbing 38 MW an hour. Add generators before the evening peak.'],
+};
+const routeForecast = (page, body) => page.route('**/api/forecast', (r) => (body ? r.fulfill({ json: body }) : r.fulfill({ status: 404, json: { error: 'Not found' } })));
+
+test('History draws the demo charts, remembers the range and shows values on hover', async ({ page }) => {
+  await routeForecast(page, null);
+  const errors = await openApp(page, '#/history');
+  await page.evaluate(() => localStorage.removeItem('sc-history-range'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+  const power = page.getByRole('img', { name: 'Power used and capacity in MW over time' });
+  await expect(power).toBeVisible();
+  await expect(page.getByRole('img', { name: /Machines producing/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Storage containers full over time' })).toBeVisible();
+  await expect(page.getByText('Power forecast')).toHaveCount(0); // no forecast endpoint: the card stays hidden
+  const box = await power.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await expect(page.locator('.ctip')).toContainText('Capacity');
+  await page.getByText('7 d', { exact: true }).click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('sc-history-range'))).toBe('"7d"');
+  await page.reload();
+  await expect(page.locator('.ant-segmented-item-selected')).toContainText('7 d');
+  await page.evaluate(() => localStorage.removeItem('sc-history-range'));
+  expect(errors).toEqual([]);
+});
+
+test('History says when history is off and points to Settings', async ({ page }) => {
+  await routeForecast(page, null);
+  await page.route('**/api/history/info', (r) => r.fulfill({ json: { enabled: false, active: false, retentionDays: 30, sampleSeconds: 60, samples: 0 } }));
+  await page.route('**/api/history?*', (r) => r.fulfill({ json: { from: 0, to: 0, stepSeconds: 300, t: [], series: {} } }));
+  await openApp(page, '#/history');
+  await expect(page.getByText('History is off.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+});
+
+test('the power forecast shows on History and as a Dashboard favourite', async ({ page }) => {
+  await routeForecast(page, FORECAST);
+  const errors = await openApp(page, '#/history');
+  const card = page.locator('.forecast');
+  await expect(card).toContainText('Needs attention');
+  await expect(card).toContainText('14 h 40 min');
+  await expect(card).toContainText('Draining, 62%, 2 h 10 min left');
+  await page.evaluate(() => localStorage.setItem('sc-favs', JSON.stringify(['power', 'forecast'])));
+  await page.goto('/#/dashboard');
+  const tile = page.locator('.topgrid').getByRole('button', { name: /Power forecast/ });
+  await expect(tile).toContainText('to limit');
+  await expect(tile).toContainText('batteries 2 h 10 min left');
+  await tile.click();
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('sc-favs'));
+  expect(errors).toEqual([]);
+});
+
+test('Settings saves a forecast threshold and resets it', async ({ page }) => {
+  const errors = await openApp(page, '#/settings');
+  const warn = page.getByLabel('Warn when the limit is within');
+  await expect(warn).toHaveValue('60');
+  await warn.fill('30');
+  await page.getByRole('button', { name: 'Save forecast settings' }).click();
+  await expect(page.locator('.ant-message')).toContainText('Applied');
+  await page.getByRole('button', { name: 'Reset forecast to recommended' }).click();
+  await expect(warn).toHaveValue('60');
+  expect(errors).toEqual([]);
+});

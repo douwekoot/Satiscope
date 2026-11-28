@@ -124,3 +124,22 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .bigmap { outline-offset: -2px; }
 .bigmap.placing, .bigmap.placing:active { cursor: crosshair; }
 .pinnote { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+
+/* History page: hand-drawn SVG charts (chart.jsx) with a shared crosshair, and the power forecast */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--text2); font-weight: 400; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.tchart { position: relative; width: 100%; min-width: 0; }
+.tchart:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.tchart svg { display: block; overflow: visible; }
+.tchart text { fill: var(--text3); font: 11px Roboto, 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.tchart text.lab { fill: var(--text2); font-size: 12px; }
+.ctip { position: absolute; pointer-events: none; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; font-size: 12px; z-index: 2; display: flex; flex-direction: column; gap: 2px; }
+.ctipt { color: var(--text3); margin-bottom: 2px; }
+.ctiprow { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text2); }
+.ctiprow > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctiprow b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+.history .minor { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.forecast .fval { font-size: 20px; line-height: 28px; }
+.forecast .fval small { font-size: 13px; color: var(--text3); margin-left: 4px; }
+.topgrid .ant-statistic-content-value { font-variant-numeric: tabular-nums; }
+.ant-statistic.nowrap .ant-statistic-content { white-space: nowrap; }
