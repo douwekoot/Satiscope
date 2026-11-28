@@ -192,6 +192,8 @@ npm start
 
 Each problem shows once, with one reminder every 30 minutes while it lasts. There are no alerts while the map window has focus or while the game is paused. Clicking a notification opens the map on the train, the storage or the circuit's machines. Change all of this under Settings in the map. Changes are saved in the `alerts` block of your settings file. To try the notifications without the game, run `npm run app -- --demo --demo-alerts`. Windows only shows notifications for the installed app, because it needs the Start menu shortcut.
 
+**Backups.** While the companion runs, it copies your newest world saves (the three most recently played worlds) to `%APPDATA%\Satiscope\backups\<save name>\`, at startup and then every 30 minutes. A save is copied only when it changed since its last copy, and the newest 20 copies per save are kept; older copies are deleted from the backups folder only. Nothing in your game's save folder is ever changed or deleted. In the app, Settings > Backups lists the copies, has **Back up now**, and lets you turn backups off or change the interval and the number kept. These options are saved in the `backups` block of your settings file, where `dir` sets another folder (it must be outside the save folder). To restore, close the game and copy a backup back into your save folder.
+
 **Desktop app**
 
 ```sh

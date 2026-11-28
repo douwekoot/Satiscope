@@ -171,3 +171,17 @@ test('Settings shows the history retention and saves a change', async ({ page })
   await expect(days).toHaveValue('30');
   expect(errors).toEqual([]);
 });
+
+test('Settings lists the demo backups and Back up now adds one', async ({ page }) => {
+  const errors = await openApp(page, '#/settings');
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByText('Backups', { exact: true })).toBeVisible();
+  const rows = page.locator('.ant-table-tbody tr.ant-table-row');
+  const before = await rows.count();
+  expect(before).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Back up now' }).click();
+  await expect(page.locator('.ant-message')).toContainText('Backed up 1 save');
+  await expect(rows).toHaveCount(before + 1);
+  await expect(page.getByText(/Restore: copy a backup back/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
