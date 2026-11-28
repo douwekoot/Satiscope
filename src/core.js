@@ -1,0 +1,147 @@
+// Headless core: poller, summary, tips, alerts, saved history and the local HTTP API, with no UI of its own.
+// index.js (CLI), the Electron app, the browser and a phone are all clients of this: they read the HTTP API on
+// 127.0.0.1 (see docs/client-api.md). startCore() does not touch process.exit or the console unless `log` says so.
+import { Poller } from './poller.js';
+import { analyze, formatSummary, healthOf } from './analysis.js';
+import { TipEngine } from './tips.js';
+import { AlertEngine } from './alerts.js';
+import { CompanionServer } from './server.js';
+import { loadSaveLayers } from './save.js';
+import { HistoryStore } from './history.js';
+import { DEFAULTS, historyFile } from './config.js';
+
+const noop = () => {};
+
+/**
+ * Start polling and (unless `serve` is false) the local server.
+ * Options (all resolved by the caller, see index.js):
+ *   host, intervalS, historySize, port, serve, saveDir, areas, alerts (alert options), settingsFile,
+ *   history ({enabled, retentionDays, sampleSeconds}), historyFile (default: config.historyFile(); ':memory:' ok),
+ *   demo / demoAlerts, fetchFn, once,
+ *   log(line)       lifecycle lines (connected, offline, alerts, tips); default silent
+ *   printSummary    also log the per-poll summary (the CLI's normal mode)
+ * Returns { poller, server, alerts, tips, history, finished, stop() }. `finished` resolves in `once` mode after the
+ * first cycle (or the first failure); server start-up errors reject startCore.
+ */
+export async function startCore(o = {}) {
+  const {
+    host, intervalS = DEFAULTS.interval, historySize = 10, port = DEFAULTS.port, serve = true,
+    saveDir, areas = {}, settingsFile = null, demo = false, demoAlerts = false, once = false,
+    log = noop, printSummary = false,
+  } = o;
+  let fetchFn = o.fetchFn; // undefined: the real FRM client
+  // Loaded only for demo: packaged builds leave out test/fixtures, which demo.js reads.
+  if (demo && !fetchFn) {
+    try {
+      fetchFn = (await import('./demo.js')).createDemoFetch({ alerts: demoAlerts, stepMs: 2 * intervalS * 1000 });
+    } catch {
+      throw new Error('--demo needs the recorded data in test/fixtures (run it from the source checkout).');
+    }
+  }
+  if (demo) log('Demo mode: replaying recorded FRM data, not the game.');
+  if (demoAlerts) log(`Demo alerts: a new problem every ${4 * intervalS} s, each lasting two polls.`);
+
+  // Persistence thresholds are time-based so they don't depend on the interval:
+  // a machine must be idle/unpowered for ~1 min, a train stopped for ~2 min (waiting at a signal is normal).
+  const tips = new TipEngine({
+    idlePolls: Math.max(2, Math.ceil(60 / intervalS)),
+    trainPolls: Math.max(3, Math.ceil(120 / intervalS)),
+  });
+  // Demo alerts: every kind on, each scripted problem fires every loop.
+  const alerts = new AlertEngine(demoAlerts
+    ? { ...o.alerts, enabled: true, fuse: true, batteryLow: true, batteryEmpty: true, derailed: true, storageFull: true, clearMin: 0, quietHours: null }
+    : o.alerts);
+
+  // Saved history: a missing node:sqlite (old Node) or an unreadable file must not stop the companion.
+  let history = null;
+  const hopts = { ...DEFAULTS.history, ...(o.history || {}) };
+  if (!once) {
+    try {
+      history = new HistoryStore({ file: demo ? ':memory:' : o.historyFile ?? historyFile(), ...hopts });
+      if (demo) (await import('./demo.js')).seedDemoHistory(history);
+    } catch (e) {
+      log(`History unavailable (${e.message}); continuing without it.`);
+    }
+  }
+
+  let server = null;
+  if (serve && !once) {
+    server = new CompanionServer({
+      port,
+      frmHost: host,
+      areaOpts: areas,
+      alertEngine: alerts,
+      history,
+      settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
+      fetchFn,
+      loadSave: demo ? null : () => loadSaveLayers({ dir: saveDir }),
+    });
+    try {
+      await server.listen();
+    } catch (e) {
+      history?.close();
+      const err = new Error(`Could not start the local server on 127.0.0.1:${port} (${e.code || e.message}). Use --port or --no-serve.`);
+      err.cause = e;
+      throw err;
+    }
+    server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
+  }
+
+  const poller = new Poller({ host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn });
+  let done;
+  const finished = new Promise((r) => (done = r));
+  const finish = () => { poller.stop(); done(); };
+  const ts = () => new Date().toLocaleTimeString();
+
+  poller.on('online', () => {
+    log(`[${ts()}] Connected to ${demo ? 'the demo data' : `FRM at ${host}`}`);
+    server?.setOnline(true);
+  });
+  poller.on('offline', (err) => {
+    server?.setOnline(false);
+    log(`[${ts()}] FRM unreachable (${err.message}). Is the game running and did you run "/frm http start"?`);
+    if (once) finish();
+  });
+  poller.on('retry', ({ delayMs }) => log(`[${ts()}] Retrying in ${Math.round(delayMs / 1000)} s`));
+
+  poller.on('snapshot', (snap, hist) => {
+    const summary = analyze(hist);
+    const text = formatSummary(summary);
+    if (printSummary) {
+      log(`[${ts()}] poll ${snap.durationMs} ms | history ${hist.length}`);
+      log(text);
+      for (const [e, msg] of Object.entries(snap.errors)) log(`  ! ${e}: ${msg}`);
+    }
+    // Paused game: data is frozen, so trains look stuck and nothing changes. Show the summary, no tips, no history.
+    const session = [].concat(snap.data.getSessionInfo ?? [])[0];
+    const paused = !!session?.IsPaused;
+    const health = healthOf(summary, { paused, world: session?.SessionName ?? null });
+    const raised = alerts.update(summary, { paused });
+    for (const a of raised) log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
+    server?.addAlerts(raised);
+    if (paused) {
+      if (printSummary) log('  (game paused: tips on hold)');
+      server?.updateSnapshot(snap, `${text}\n(game paused)`, health);
+      if (once) finish();
+      return;
+    }
+    try { history?.record(summary, snap.time); } catch (e) { log(`  history: ${e.message}`); }
+    const fresh = tips.update(summary);
+    if (printSummary) for (const tip of fresh) log(`  tip: ${tip.text}`);
+    server?.updateSnapshot(snap, text, health);
+    server?.addTips(fresh);
+    if (once) finish();
+  });
+
+  poller.start();
+
+  return {
+    poller, server, alerts, tips, history, finished,
+    /** Stop polling, close the server and the history file. */
+    async stop() {
+      poller.stop();
+      await server?.close();
+      history?.close();
+    },
+  };
+}

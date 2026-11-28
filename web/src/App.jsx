@@ -13,6 +13,7 @@ import Power from './pages/Power.jsx';
 import Work from './pages/Work.jsx';
 import Overview from './pages/Overview.jsx';
 import Storage from './pages/Storage.jsx';
+import Settings from './pages/Settings.jsx';
 import './styles.css';
 
 const NAV = [
@@ -31,7 +32,7 @@ const NAV = [
 const TITLES = { overview: 'Overview', dashboard: 'Dashboard', map: 'Map', work: 'Work', trains: 'Trains', power: 'Power', storage: 'Storage', settings: 'Settings' };
 
 // Pages register here as the port goes on. Until a page exists it shows a placeholder.
-const PAGES = { dashboard: Dashboard, overview: Overview, map: MapPage, trains: Trains, power: Power, work: Work, storage: Storage };
+const PAGES = { dashboard: Dashboard, overview: Overview, map: MapPage, trains: Trains, power: Power, work: Work, storage: Storage, settings: Settings };
 
 function useHashPage() {
   const read = () => { const k = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; return TITLES[k] ? k : 'dashboard'; };
