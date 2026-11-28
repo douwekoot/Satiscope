@@ -8,6 +8,7 @@
   "main": "electron/main.cjs",
   "scripts": {
     "start": "node src/index.js",
+    "demo": "node src/index.js --demo",
     "app": "electron .",
     "app:icon": "node scripts/app-icon.js",
     "app:build": "electron-builder --win portable",
@@ -17,6 +18,7 @@
     "autostart:install": "node scripts/autostart.js install",
     "autostart:uninstall": "node scripts/autostart.js uninstall",
     "test": "node --test",
+    "test:e2e": "playwright test",
     "map:fetch": "node scripts/fetch-map.js",
     "model:extract": "node scripts/model-extract.js"
   },
@@ -28,6 +30,7 @@
     "three": "^0.181.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0"
   },

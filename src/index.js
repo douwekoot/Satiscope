@@ -4,6 +4,7 @@
 //   --port 8091        local web server on 127.0.0.1 (map at /, tip feed at /tips). --no-serve disables it.
 //   --open             open the map in the default browser.
 //   --save-dir <dir>   where to look for .sav files when the game isn't running (default: LOCALAPPDATA).
+// --demo: replay the recorded FRM data in test/fixtures (no game, any OS); no save fallback. See src/demo.js.
 // --config <file>: settings file (default: companion.config.json, then %APPDATA%\Satiscope\config.json).
 //   Flags override the file; see src/config.js and companion.config.example.json.
 
@@ -28,6 +29,7 @@ const { values: opts } = parseArgs({
     'no-serve': { type: 'boolean', default: false },
     open: { type: 'boolean', default: false },
     'save-dir': { type: 'string' },
+    demo: { type: 'boolean', default: false },
   },
 });
 
@@ -51,6 +53,18 @@ if (!(intervalS >= 5)) {
 }
 
 
+// Loaded only for --demo: packaged builds leave out test/fixtures, which demo.js reads.
+let fetchFn; // undefined: the real FRM client
+if (opts.demo) {
+  try {
+    fetchFn = (await import('./demo.js')).createDemoFetch();
+  } catch {
+    console.error('--demo needs the recorded data in test/fixtures (run it from the source checkout).');
+    process.exit(1);
+  }
+}
+if (opts.demo) console.log('Demo mode: replaying recorded FRM data, not the game.');
+
 // Persistence thresholds are time-based so they don't depend on --interval:
 // a machine must be idle/unpowered for ~1 min, a train stopped for ~2 min (waiting at a signal is normal).
 const tips = new TipEngine({
@@ -67,7 +81,8 @@ if (serveOn) {
     port,
     frmHost: opts.host,
     areaOpts: cfg.areas,
-    loadSave: () => loadSaveLayers({ dir: opts['save-dir'] }),
+    fetchFn,
+    loadSave: opts.demo ? null : () => loadSaveLayers({ dir: opts['save-dir'] }),
   });
   try {
     await server.listen();
@@ -84,12 +99,13 @@ const poller = new Poller({
   host: opts.host,
   intervalMs: intervalS * 1000,
   historySize: Number(opts.history) || 10,
+  fetchFn,
 });
 
 const ts = () => new Date().toLocaleTimeString();
 
 poller.on('online', () => {
-  console.log(`[${ts()}] Connected to FRM at ${opts.host}`);
+  console.log(`[${ts()}] Connected to ${opts.demo ? 'the demo data' : `FRM at ${opts.host}`}`);
   server?.setOnline(true);
 });
 poller.on('offline', (err) => {

@@ -18,3 +18,7 @@ dist/
 .claude/worktrees/
 .claude/settings.local.json
 .idea/
+
+# Playwright output (npm run test:e2e)
+test-results/
+playwright-report/
