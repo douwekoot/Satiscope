@@ -192,7 +192,7 @@ A near-monochrome ink-and-paper palette with exactly one signal colour; everythi
 
 ## Layout
 
-The canvas is fixed full-bleed. On desktop the health sheet is pinned to the left edge, full height, 360px wide (22px 24px 28px padding). Tools (Fit, Player, Refresh, Layers) sit top right at 16px from the edges with 6px gaps; the Layers sheet opens beneath them (300px, top 62px); the detail entry pins bottom right (330px, max 50vh).
+The canvas is fixed full-bleed. On desktop the health sheet is pinned to the left edge, full height, 360px wide (22px 24px 28px padding). Tools (Fit, Player, Refresh, Section, Work, Layers, Settings, Sheet) sit top right at 16px from the edges with 6px gaps; the Layers, Work and Settings sheets open beneath them in one shared spot (300px, top 62px); the detail entry pins bottom right (330px, max 50vh).
 
 Inside sheets, content is one shared column grid: a 22px key/mark column, a flexible label column and a 72px right-aligned figure column. Rows are 5px top and bottom with a soft rule below; sections open with 20px above the section head. Notes use a 20px mark gutter, text, and a trailing time.
 
@@ -221,6 +221,7 @@ Square corners throughout (0px); the only circles are map glyphs and the 7px sta
 
 ### Inputs / Fields
 - **Checkbox:** native, 14px, accent paper; always inside a label row at least 24px tall.
+- **Number and time fields (Settings sheet):** transparent ground, 1px slate border, square, 13px tabular numerals at 75% width; numbers right-aligned, 3.6em wide, unit in muted text after. An invalid value turns the border amber. Disabled fields go muted.
 
 ### Cards / Containers
 - **Sheet:** the only container. Floating-sheet ground, 1px slate border (edge-only where pinned), square, scrolls internally with contained overscroll.
@@ -240,9 +241,15 @@ Square corners throughout (0px); the only circles are map glyphs and the 7px sta
 ### Notes (signature)
 - Footnote list: amber mark, text, muted 11px time, soft rule between. A fresh note settles from an 18% amber wash to transparent over 1.2s (disabled under reduced motion). The map's notes omit item-shortage tips (the Short supply table carries those); the tips page shows them with *.
 
+### Settings sheet
+- Opens from the Settings tool in the Layers spot (300px). An Alerts section lists a master "Show alerts" checkbox, then one checkbox row per alert kind; a Timing section holds the battery warning and reminder minutes and a Quiet hours checkbox with its two time fields on the row below, indented 24px. A muted lede under each section; a status line at the bottom says whether the change was saved. With alerts off, every other row goes muted and disabled.
+
+### Alert view (toast click-through)
+- Clicking a Windows notification opens the detail entry with the alert title as its heading, a Problem row first, then the target's rows (a circuit adds Circuit, Machines, Generators, Power, Batteries). Every thing the alert is about gets a wide double ring (6px ink under 3px paper, radius 15px), wider than the 11px selection ring, so it reads at any zoom. The view fits to the rings. Closing the entry or picking something else removes them. Opening an alert closes Layers, Work or Settings, so the entry never sits over another sheet.
+
 ### Work areas
 - An area is a 1px paper outline, square, padded 25 m around its machines: solid at 85% when it has open tasks, dashed at 40% when not. The label sits above the top-left corner (code, name, task count) in 700 Archivo with a 3px ink knock-out. It is paper when there is work and muted when there isn't. Selection is a 2px paper outline. Work carries no amber: these are plans, not alerts.
-- The Work sheet shares the Layers spot (opening one closes the other). Phases are numbered 700 headings at 75% width. Each task is a row: a checkbox (accent paper) then a button with the area code in a 34px column, the area name in bold and the task in muted text. Checked tasks sink to the bottom of their phase, muted and struck through; the phase heading adds "n of m done". Area boxes and label counts use open (unchecked) tasks only.
+- The Work sheet shares the Layers spot with Layers and Settings (opening one closes the others). Phases are numbered 700 headings at 75% width. Each task is a row: a checkbox (accent paper) then a button with the area code in a 34px column, the area name in bold and the task in muted text. Checked tasks sink to the bottom of their phase, muted and struck through; the phase heading adds "n of m done". Area boxes and label counts use open (unchecked) tasks only.
 
 - **Floor stack:** an inline SVG side elevation per building with elevator floors, full sheet width, at
   equal horizontal and vertical scale unless that falls outside 120 to 320px tall (the lede then says

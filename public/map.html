@@ -64,6 +64,7 @@
   <button id="toggleSection" type="button" aria-pressed="false" title="Side view of the building's floors in place of the map">Section</button>
   <button id="toggleWork" type="button" aria-expanded="false" aria-controls="workSheet">Work</button>
   <button id="toggleLayers" type="button" aria-expanded="false" aria-controls="layersSheet">Layers</button>
+  <button id="toggleSettings" type="button" aria-expanded="false" aria-controls="settingsSheet">Settings</button>
   <button id="toggleSheet" type="button" aria-expanded="true" aria-controls="sheet">Sheet</button>
 </nav>
 
@@ -81,6 +82,23 @@
   <p class="lede">Areas are machines within 150 m of each other. Tasks clear themselves once the data shows the work is done; tick one off to mark it done sooner.<span id="workWatch"></span></p>
   <div id="workList"></div>
   <p id="workEmpty" class="empty" hidden></p>
+</aside>
+
+<aside id="settingsSheet" class="sheet layers settings" aria-label="Settings" hidden>
+  <h2 class="sec">Alerts <small>Windows notifications</small></h2>
+  <p class="lede">The desktop app shows these while you play, also from the tray. Clicking one opens the map on the problem.</p>
+  <table class="tt" id="alertKinds"><tbody></tbody></table>
+  <h2 class="sec">Timing</h2>
+  <table class="tt" id="alertTiming"><tbody>
+    <tr><td class="lbl"><label for="setBattery">Battery warning</label></td>
+      <td class="num"><input id="setBattery" type="number" min="1" max="120" step="1" required> min left</td></tr>
+    <tr><td class="lbl"><label for="setRemind">Reminder every</label></td>
+      <td class="num"><input id="setRemind" type="number" min="0" max="1440" step="1" required> min</td></tr>
+    <tr><td class="lbl" colspan="2"><label><input id="setQuiet" type="checkbox"> Quiet hours</label></td></tr>
+    <tr class="quiet"><td colspan="2"><input id="setQuietFrom" type="time" aria-label="Quiet from"> to <input id="setQuietTo" type="time" aria-label="Quiet until"></td></tr>
+  </tbody></table>
+  <p class="lede">The battery warning fires when batteries will run empty within that time. Reminder 0 means once per problem. A problem that starts in quiet hours shows when they end.</p>
+  <p id="settingsNote" class="empty" role="status"></p>
 </aside>
 
 <section id="details" class="sheet entry" aria-live="polite" hidden>

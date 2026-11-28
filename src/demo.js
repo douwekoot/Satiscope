@@ -40,12 +40,47 @@ export function demoStatic(fx = loadFixtures()) {
   };
 }
 
+// --demo-alerts: a looping script of problems, one per step, so every alert can be seen without the game.
+// Each step lasts `stepMs`; even steps are calm, so each problem clears before the next one starts.
+export const DEMO_ALERT_STEPS = ['fuse', 'batteryLow', 'batteryEmpty', 'derailed', 'storageFull'];
+
+function breakIt(kind, a) {
+  const c = a.getPower[0];
+  if (!c) return;
+  if (kind === 'fuse') c.FuseTriggered = true;
+  if (kind === 'batteryLow' || kind === 'batteryEmpty') {
+    Object.assign(c, { BatteryCapacity: 400, BatteryInput: 0, BatteryOutput: 0, BatteryPercent: 0, BatteryTimeEmpty: '00:00:00' });
+    if (kind === 'batteryLow') Object.assign(c, { BatteryPercent: 18, BatteryOutput: 240, BatteryTimeEmpty: '00:06:00' });
+    else c.PowerConsumed = c.PowerProduction + 120;
+  }
+  if (kind === 'derailed' && a.getTrains[0]) Object.assign(a.getTrains[0], { Derailed: true, ForwardSpeed: 0 });
+  if (kind === 'storageFull') {
+    // A box that is not full in the recording, so it counts as "just filled up".
+    const box = a.getStorageInv.find((st) => st.SlotsUsed < st.Slots && st.Inventory?.every((i) => i.Amount < i.MaxAmount));
+    if (box) box.Inventory = box.Inventory.map((i) => ({ ...i, Amount: i.MaxAmount }));
+  }
+}
+
+/** Which scripted problem is on at time t (null = calm). */
+export function demoAlertAt(t, start, stepMs) {
+  const step = Math.floor((t - start) / stepMs) % (DEMO_ALERT_STEPS.length * 2);
+  return step % 2 ? DEMO_ALERT_STEPS[(step - 1) / 2] : null;
+}
+
 /**
  * A fetchFn for Poller and CompanionServer: same signature as frm.fetchEndpoint, answers from the fixtures.
  * Endpoints the fixtures don't hold answer an empty list, so the poller logs no errors.
+ * alerts: true plays the --demo-alerts script on top (a new problem every other `stepMs`).
  */
-export function createDemoFetch() {
+export function createDemoFetch({ alerts = false, stepMs = 20000, now = Date.now } = {}) {
   const fx = loadFixtures();
   const answers = { ...demoStatic(fx), ...fx, getSessionInfo: { SessionName: DEMO_WORLD, IsPaused: false } };
-  return async (endpoint) => structuredClone(answers[endpoint] ?? []);
+  const start = now();
+  return async (endpoint) => {
+    const kind = alerts ? demoAlertAt(now(), start, stepMs) : null;
+    if (!kind) return structuredClone(answers[endpoint] ?? []);
+    const a = structuredClone({ getPower: answers.getPower, getTrains: answers.getTrains, getStorageInv: answers.getStorageInv });
+    breakIt(kind, a);
+    return a[endpoint] ?? structuredClone(answers[endpoint] ?? []);
+  };
 }

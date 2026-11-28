@@ -4,7 +4,7 @@
 //   2. companion.config.json in the project folder
 //   3. %APPDATA%\Satiscope\config.json  (works for the packaged app too)
 // Every key is optional; command-line flags override the file. See companion.config.example.json.
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -18,6 +18,7 @@ export const DEFAULTS = {
   saveDir: null, // where .sav files live; null = %LOCALAPPDATA%\FactoryGame\Saved\SaveGames
   app: true, // desktop app: the map in its own window; false = in the default browser (tray icon instead of a window)
   areas: {}, // Work layer options, see src/areas.js DEFAULTS
+  alerts: {}, // Windows toasts: on/off per kind, quiet hours, reminders; see src/alerts.js ALERT_DEFAULTS
 };
 
 // Per-user folder: settings file, window state, and the world map image the installer downloads.
@@ -43,5 +44,19 @@ export function loadConfig(explicit) {
       throw new Error(`Could not read ${file}: ${e.message}`);
     }
   }
-  return { ...DEFAULTS, ...raw, areas: { ...DEFAULTS.areas, ...(raw.areas || {}) }, file };
+  return { ...DEFAULTS, ...raw, areas: { ...DEFAULTS.areas, ...(raw.areas || {}) }, alerts: { ...DEFAULTS.alerts, ...(raw.alerts || {}) }, file };
+}
+
+/** Where settings changed in the app are saved: the file in use, else %APPDATA%\\Satiscope\\config.json (null off Windows). */
+export function settingsFile(cfg) {
+  return cfg?.file ?? (USER_DIR ? path.join(USER_DIR, 'config.json') : null);
+}
+
+/** Set one top-level key in a settings file, keeping every other key as it is. */
+export function saveSetting(file, key, value) {
+  let raw = {};
+  if (existsSync(file)) raw = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) || {};
+  raw[key] = value;
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(raw, null, 2)}\n`);
 }

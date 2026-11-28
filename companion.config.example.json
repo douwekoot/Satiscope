@@ -11,5 +11,16 @@
     "halls": [],
     "suppliers": [],
     "localParts": false
+  },
+  "alerts": {
+    "enabled": true,
+    "fuse": true,
+    "batteryLow": true,
+    "batteryEmpty": true,
+    "derailed": true,
+    "storageFull": false,
+    "batteryMinutes": 10,
+    "remindMin": 30,
+    "quietHours": null
   }
 }
