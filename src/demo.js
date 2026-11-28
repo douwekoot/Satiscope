@@ -84,3 +84,48 @@ export function createDemoFetch({ alerts = false, stepMs = 20000, now = Date.now
     return a[endpoint] ?? structuredClone(answers[endpoint] ?? []);
   };
 }
+
+/**
+ * A plausible past for the graphs under --demo: `days` of one sample per `everyMin`, ending now. Power follows a
+ * daily curve, the battery drains and refills, machines and trains wobble around the recorded counts, and a short
+ * fuse trip and derailment give the graphs something to show. Deterministic (no randomness).
+ */
+export function seedDemoHistory(store, { days = 3, everyMin = 1, now = Date.now(), fx = loadFixtures() } = {}) {
+  const factories = fx.getFactory.length || 40;
+  const trains = fx.getTrains.length || 3;
+  const cap = Math.max(100, Math.round(fx.getPower.reduce((a, c) => a + (Number(c.PowerCapacity) || 0), 0)) || 400);
+  const wave = (t, periodMin, phase = 0) => Math.sin((t / 60000 / periodMin) * 2 * Math.PI + phase);
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const items = ['Iron Plate', 'Copper Ingot', 'Screw', 'Reinforced Iron Plate', 'Concrete'];
+  const first = Math.floor((now - days * 86400000) / 60000) * 60000;
+  store.db.exec('BEGIN');
+  for (let t = first; t <= now; t += everyMin * 60000) {
+    const minute = Math.floor(t / 60000);
+    const old = t < now - 3600000; // the incidents are in the past, so a fresh demo starts calm
+    const day = (wave(t, 1440, -Math.PI / 2) + 1) / 2; // 0 at night, 1 in the afternoon
+    const tripped = old && minute % 2900 < 4;
+    const derailed = old && minute % 4100 < 3 ? 1 : 0;
+    const stuck = minute % 997 < 2 ? 1 : 0;
+    const topIdx = Math.floor(t / 3600000) % items.length;
+    store.insertRow(t, {
+      powerUsedMW: r2(cap * (0.45 + 0.35 * day + 0.03 * wave(t, 37))),
+      powerCapacityMW: cap,
+      batteryPct: r2(Math.min(100, Math.max(5, 55 + 40 * wave(t, 1440, Math.PI / 3)))),
+      fuseTripped: tripped ? 1 : 0,
+      machinesTotal: factories,
+      machinesProducing: Math.round(factories * (0.62 + 0.18 * day + 0.04 * wave(t, 23))),
+      machinesPaused: 0,
+      machinesBlocked: Math.round(factories * 0.08 * (1 + wave(t, 53))),
+      machinesIdle: Math.round(factories * 0.05 * (1 + wave(t, 71))),
+      machinesUnpowered: tripped ? Math.round(factories / 3) : 0,
+      storageFull: Math.round(2 + 2 * (1 + wave(t, 600)) + day),
+      trainsMoving: Math.max(0, trains - derailed - stuck),
+      trainsDerailed: derailed,
+      trainsStuck: stuck,
+      topItem: items[topIdx],
+      topItemNetPerMin: r2((topIdx % 2 ? -1 : 1) * (40 + 30 * (1 + wave(t, 90)))),
+    });
+  }
+  store.db.exec('COMMIT');
+  return store;
+}

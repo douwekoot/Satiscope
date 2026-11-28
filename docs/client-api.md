@@ -1,0 +1,138 @@
+# Client API
+
+The companion core (`src/core.js`, started by `src/index.js`) has no UI of its own. The Electron window, the browser
+page, the tray and any other client (a phone on the same machine's tunnel, a script) read the same local HTTP API.
+Run the core alone with `npm start -- --headless` (no per-poll console summary, no `--open`, no window).
+
+## Basics
+
+- Base URL: `http://127.0.0.1:<port>` (default port 8091, config key `port`, flag `--port`). The server binds to
+  `127.0.0.1` only, never `0.0.0.0`.
+- Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` get `403` (DNS rebinding guard).
+- Everything is JSON unless noted. `GET` and `POST /api/settings` are the only methods; there is no other write.
+- No authentication: reaching the port means being on this machine. The FRM token is never part of any response.
+- The data is a snapshot of the last poll (default every 30 s). Offline: `status.online` is false and the map layers
+  fall back to the newest save (`status.save`).
+
+## Endpoints
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/status` | `{ online, summary, health, save }`. `summary` is the terminal text, `health` the compact structured summary (`world`, `paused`, `power {usedMW, capacityMW, peakMW, fuse}`, `items`, `short`, `trains`, `storageFull`, ...), `save` is `{ file, time }` when the data comes from a save, else null. |
+| `GET /api/live` | Live layers from the last poll: machines (state, power, circuit), generators, storage, trains, stations, players, `areas`, `stock`, `phases`. `{}` before the first poll. Large; prefer SSE `live` while connected. |
+| `GET /api/static` | Slow layers (belts, pipes, rails, hypertubes, power lines, poles, resource nodes). About 1 MB, cached 60 s (stale-while-revalidate). `503` `{error}` when neither FRM nor a save can supply it. |
+| `GET /api/refresh` | Reload the static layers now. `{ at, fromSave }`; open clients then get SSE `static`. |
+| `GET /api/tips?since=<id>` | Rule-based tip feed (newest last): `[{ id, time, text, severity, topic }]`, only entries with `id > since`. |
+| `GET /api/alerts` | Recent alerts (newest last) as raised by the alert engine: `kind`, `title`, `body`, `target`, `reminder`. |
+| `GET /api/models` | Local 3D models in `public/models/`: `[{ slug, name, areaId, rebuild, summary }]`. |
+| `GET /api/settings` | `{ alerts, history, defaults: { alerts, history }, saved }`. `saved` is true when changes are written to a settings file (false under `--demo`). |
+| `POST /api/settings` | Change settings; see below. |
+| `GET /api/history` | Saved metrics over time; see below. |
+| `GET /api/history/info` | What the history holds; see below. |
+| `GET /api/events` | Server-sent events; see below. |
+
+Pages (`/`, `/app`, `/map`, `/tips`, `/model`) and their assets are served by the same server and are not part of the
+data API.
+
+## Server-sent events: `GET /api/events`
+
+`text/event-stream`. Optional `?only=alerts,status` limits the events (the desktop app listens with
+`?only=alerts`). On connect the server sends `status` and `tips` (the whole feed) at once.
+
+| Event | Data | When |
+|---|---|---|
+| `status` | same as `GET /api/status` | online or offline change, after each poll |
+| `live` | same as `GET /api/live` | after each poll (large) |
+| `tips` | array of new tips (the whole feed on connect) | tips raised by a poll |
+| `alerts` | array of alerts, one batch per poll | the alert engine raised or reminded |
+| `static` | `{ at }` | new static layers are ready; refetch `/api/static` |
+
+A comment line (`: connected`) is sent first so the headers go out at once.
+
+## Settings: `POST /api/settings`
+
+Same-Origin JSON only: `Content-Type: application/json` and an `Origin` of `http://127.0.0.1:<port>` or
+`http://localhost:<port>`; anything else is `403`. Body up to 16 KB. Send `alerts`, `history` or both; known keys
+only, unknown keys are ignored, a bad value rejects the whole post with `400 { error }` and applies nothing.
+Answers with the same body as `GET /api/settings`. The changes apply at once and are saved (all keys of the block)
+to the settings file in use. If saving fails the answer is `500` with `error` and the changes stay applied until
+restart.
+
+```json
+{ "alerts": { "fuse": false, "quietHours": "23:00-07:00" }, "history": { "retentionDays": 14 } }
+```
+
+`alerts` keys: `enabled`, `fuse`, `batteryLow`, `batteryEmpty`, `derailed`, `storageFull` (booleans),
+`batteryMinutes` (1-120), `remindMin` (0-1440), `quietHours` (`"HH:MM-HH:MM"` or null). See `src/alerts.js`.
+
+`history` keys:
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `enabled` | true | boolean | Record samples. |
+| `retentionDays` | 30 | whole number 0-3650 | Keep this many days; older rows are deleted on every write. `0` turns history off and deletes what is stored. |
+| `sampleSeconds` | 60 | whole number 10-3600 | At most one sample per this many seconds. |
+
+`409` when the companion has no alert engine or no history store (for example `node:sqlite` is missing).
+
+## History
+
+The core samples a compact row of metrics at most once per `sampleSeconds` (not while the game is paused) into a
+SQLite file, `history.sqlite` in `%APPDATA%\Satiscope` (the project folder when there is no APPDATA). It uses the
+built-in `node:sqlite` module (Node 22.13 or later). Under `--demo` the store is in memory and seeded with three
+days of plausible data. Config:
+
+```json
+"history": { "enabled": true, "retentionDays": 30, "sampleSeconds": 60 }
+```
+
+### `GET /api/history?from&to&step&metrics`
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from` | `to` minus 24 h | Start, ms since epoch or an ISO date. |
+| `to` | now | End, same format. |
+| `step` | `sampleSeconds` | Bucket size in seconds. Raised automatically so the answer has at most 2000 points. |
+| `metrics` | all | Comma-separated metric names. |
+
+Answer, columnar (`t[i]` goes with `series.<name>[i]`; `t` is the bucket start in ms; `null` = no value in that bucket):
+
+```json
+{ "from": 1790000000000, "to": 1790086400000, "stepSeconds": 60,
+  "t": [1790000040000, 1790000100000],
+  "series": { "powerUsedMW": [412.5, 418.0], "topItem": ["Iron Plate", "Iron Plate"] } }
+```
+
+Buckets are averaged, except the incident counters (`fuseTripped`, `trainsDerailed`, `trainsStuck`) which take the
+maximum so a short blip stays visible. `topItem` and `topItemNetPerMin` come from the sample in the bucket with the
+largest absolute net rate. Empty buckets are left out (gaps mean the game was off or paused).
+`400 { error }` for an unknown metric, a bad time, `from > to` or a bad step; `503` when there is no history store.
+
+Metrics:
+
+| Metric | Meaning |
+|---|---|
+| `powerUsedMW`, `powerCapacityMW` | Total consumed and capacity over all circuits. |
+| `batteryPct` | Battery charge, weighted by capacity; null without batteries. |
+| `fuseTripped` | 1 when any circuit's fuse is tripped. |
+| `machinesTotal`, `machinesProducing`, `machinesPaused`, `machinesBlocked`, `machinesIdle`, `machinesUnpowered` | Machine counts by state (`blocked` = output backed up). |
+| `storageFull` | Storages at or above 95 % full. |
+| `trainsMoving`, `trainsDerailed`, `trainsStuck` | Train counts. |
+| `topItem`, `topItemNetPerMin` | The item with the largest net production (positive) or shortfall (negative) per minute. |
+
+### `GET /api/history/info`
+
+```json
+{ "enabled": true, "retentionDays": 30, "sampleSeconds": 60, "active": true,
+  "samples": 4321, "oldest": 1790000000000, "newest": 1790259000000,
+  "sizeBytes": 524288, "storage": "file", "metrics": ["powerUsedMW", "..."] }
+```
+
+`active` is `enabled` and `retentionDays > 0`. `sizeBytes` is null for the in-memory demo store.
+
+## Writing a client
+
+Fetch `/api/status`, `/api/live` and `/api/tips` once, open `/api/events`, then replace the data from the events and
+refetch `/api/static` on `static`. Reconnect after the stream drops (the companion may restart). For alerts only,
+`/api/events?only=alerts` is cheap. There is no AI in the product; tips and alerts are rules (`src/tips.js`,
+`src/alerts.js`).

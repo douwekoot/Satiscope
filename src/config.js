@@ -19,6 +19,7 @@ export const DEFAULTS = {
   app: true, // desktop app: the map in its own window; false = in the default browser (tray icon instead of a window)
   areas: {}, // Work layer options, see src/areas.js DEFAULTS
   alerts: {}, // Windows toasts: on/off per kind, quiet hours, reminders; see src/alerts.js ALERT_DEFAULTS
+  history: { enabled: true, retentionDays: 30, sampleSeconds: 60 }, // saved metrics for graphs (src/history.js); retentionDays 0 = off
 };
 
 // Per-user folder: settings file, window state, and the world map image the installer downloads.
@@ -44,7 +45,7 @@ export function loadConfig(explicit) {
       throw new Error(`Could not read ${file}: ${e.message}`);
     }
   }
-  return { ...DEFAULTS, ...raw, areas: { ...DEFAULTS.areas, ...(raw.areas || {}) }, alerts: { ...DEFAULTS.alerts, ...(raw.alerts || {}) }, file };
+  return { ...DEFAULTS, ...raw, areas: { ...DEFAULTS.areas, ...(raw.areas || {}) }, alerts: { ...DEFAULTS.alerts, ...(raw.alerts || {}) }, history: { ...DEFAULTS.history, ...(raw.history || {}) }, file };
 }
 
 /** Where settings changed in the app are saved: the file in use, else %APPDATA%\\Satiscope\\config.json (null off Windows). */
@@ -59,4 +60,9 @@ export function saveSetting(file, key, value) {
   raw[key] = value;
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(raw, null, 2)}\n`);
+}
+
+/** Where the saved history lives: %APPDATA%\Satiscope\history.sqlite, else history.sqlite in the project folder (gitignored). */
+export function historyFile() {
+  return path.join(USER_DIR ?? ROOT, 'history.sqlite');
 }

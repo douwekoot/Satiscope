@@ -8,6 +8,7 @@ import { staticLayers, liveLayers } from './geometry.js';
 import { areasOf, stockList, phasesOf, StorageWatch } from './areas.js';
 import { USER_DIR, saveSetting } from './config.js';
 import { ALERT_DEFAULTS, cleanAlertSettings } from './alerts.js';
+import { HISTORY_DEFAULTS, cleanHistorySettings } from './history.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
@@ -60,8 +61,9 @@ export class CompanionServer {
     areaOpts = {}, // Work layer options (companion.config.json "areas")
     alertEngine = null, // AlertEngine whose options the settings panel reads and changes
     settingsFile = null, // where changed settings are saved; null = only until the companion stops
+    history = null, // HistoryStore behind /api/history (null: those endpoints answer 503)
   } = {}) {
-    Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile });
+    Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history });
     this.alerts = []; // recent alerts, newest last (the desktop app shows them as toasts)
     this.feed = []; // newest last: { id, time, text, severity, topic }
     this.nextId = 1;
@@ -228,37 +230,74 @@ export class CompanionServer {
   settings() {
     return {
       alerts: this.alertEngine ? { ...this.alertEngine.opts } : null,
-      defaults: { alerts: { ...ALERT_DEFAULTS } },
+      history: this.history ? { ...this.history.opts } : null,
+      defaults: { alerts: { ...ALERT_DEFAULTS }, history: { ...HISTORY_DEFAULTS } },
       saved: !!this.settingsFile,
     };
   }
 
   async #postSettings(req, res) {
     if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
-    if (!this.alertEngine) return json(res, { error: 'No alerts in this companion' }, 409);
     let body = '';
     for await (const chunk of req) {
       body += chunk;
       if (body.length > 16384) return json(res, { error: 'Too large' }, 413);
     }
-    let change;
+    // Body: { alerts?: {...}, history?: {...} }. Everything is checked before anything is applied.
+    let alertChange;
+    let historyChange;
     try {
-      change = cleanAlertSettings(JSON.parse(body).alerts);
+      const parsed = JSON.parse(body);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected an object');
+      if (!('alerts' in parsed) && !('history' in parsed)) throw new Error('Nothing to change: send alerts and/or history');
+      if ('alerts' in parsed) alertChange = cleanAlertSettings(parsed.alerts);
+      if ('history' in parsed) historyChange = cleanHistorySettings(parsed.history);
     } catch (e) {
       return json(res, { error: e.message }, 400);
     }
-    const next = { ...this.alertEngine.opts, ...change };
-    this.alertEngine.setOptions(next);
-    // Saved as the full alerts block, so the file shows every option the panel offers.
-    if (this.settingsFile) {
+    if (alertChange && !this.alertEngine) return json(res, { error: 'No alerts in this companion' }, 409);
+    if (historyChange && !this.history) return json(res, { error: 'No history in this companion' }, 409);
+    const saves = [];
+    if (alertChange) {
+      const next = { ...this.alertEngine.opts, ...alertChange };
+      this.alertEngine.setOptions(next);
+      // Saved as the full alerts block, so the file shows every option the panel offers.
       const { clearMin, ...keep } = next;
+      saves.push(['alerts', keep]);
+    }
+    if (historyChange) {
+      this.history.setOptions(historyChange);
+      saves.push(['history', { ...this.history.opts }]);
+    }
+    if (this.settingsFile) {
       try {
-        saveSetting(this.settingsFile, 'alerts', keep);
+        for (const [key, value] of saves) saveSetting(this.settingsFile, key, value);
       } catch (e) {
         return json(res, { ...this.settings(), error: `Applied, but not saved: ${e.message}` }, 500);
       }
     }
     return json(res, this.settings());
+  }
+
+  // GET /api/history?from&to&step&metrics: from/to are ms since epoch or ISO dates, step in seconds, metrics comma-separated.
+  #getHistory(url, res) {
+    if (!this.history) return json(res, { error: 'History is not available' }, 503);
+    const q = url.searchParams;
+    const time = (k) => {
+      const v = q.get(k);
+      if (v === null || v === '') return undefined;
+      const n = /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : Date.parse(v);
+      if (!Number.isFinite(n)) throw new RangeError(`${k} must be a time (ms since epoch or an ISO date)`);
+      return n;
+    };
+    try {
+      const metrics = q.get('metrics') ? q.get('metrics').split(',').map((m) => m.trim()).filter(Boolean) : undefined;
+      const step = q.get('step');
+      return json(res, this.history.query({ from: time('from'), to: time('to'), stepSeconds: step === null || step === '' ? undefined : Number(step), metrics }));
+    } catch (e) {
+      if (e instanceof RangeError) return json(res, { error: e.message }, 400);
+      throw e;
+    }
   }
 
   async #handle(req, res) {
@@ -308,6 +347,8 @@ export class CompanionServer {
     if (p === '/api/live') return json(res, this.live ?? {});
     if (p === '/api/alerts') return json(res, this.alerts);
     if (p === '/api/settings') return json(res, this.settings());
+    if (p === '/api/history') return this.#getHistory(url, res);
+    if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, { error: 'History is not available' }, 503);
     if (p === '/api/models') return json(res, await listModels());
     if (p === '/api/static') {
       try {
