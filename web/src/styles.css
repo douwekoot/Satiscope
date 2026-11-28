@@ -77,3 +77,6 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .map { display: block; }
 .probsplit-sp .ant-splitter-bar { cursor: col-resize; }
 .ant-splitter-bar { cursor: col-resize; }
+
+/* Map tab: the existing map page fills the content area. */
+.mapframe { flex: 1; width: 100%; min-height: 520px; height: calc(100vh - 170px); border: 1px solid var(--border); border-radius: 6px; background: var(--ground); }
