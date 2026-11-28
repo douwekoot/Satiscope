@@ -25,8 +25,8 @@ early and only gets interrupted when something actually changed or matters.
 ## Positioning
 
 It reads the running game directly (Ficsit Remote Monitoring mod) and falls back to the newest `.sav`
-when the game is off. The tips come from deterministic rules with deduplication, and an AI pass through
-the user's own Claude Code CLI is optional. It's a quiet advisor next to the game, not a dashboard you
+when the game is off. The tips come from deterministic rules with deduplication. There is no AI in the
+product. It's a quiet advisor next to the game, not a dashboard you
 have to read.
 
 ## Operating Context

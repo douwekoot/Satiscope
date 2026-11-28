@@ -10,7 +10,6 @@ const MARKS = {
   supply: '*',  // item short
 };
 function markFor(tip) {
-  if (tip.source === 'ai') return 'AI';
   const t = String(tip.topic || '');
   if (/^machine:unpowered|^fuse|^power/.test(t)) return MARKS.power;
   if (/^machine:idle/.test(t)) return MARKS.idle;
@@ -28,7 +27,7 @@ function noteItem(tip, fresh) {
   const li = document.createElement('li');
   const m = document.createElement('span');
   const mk = markFor(tip);
-  m.className = mk === 'AI' ? 'mark ai' : 'mark';
+  m.className = 'mark';
   m.textContent = mk;
   m.setAttribute('aria-hidden', 'true');
   const p = document.createElement('span');

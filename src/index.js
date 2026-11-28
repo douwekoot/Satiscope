@@ -1,8 +1,5 @@
-// Entry point: poll FRM, print a summary plus rule-based tips (and optional LLM tips) per cycle.
+// Entry point: poll FRM, print a summary plus rule-based tips per cycle.
 // Usage: npm start -- [--interval 30] [--host http://127.0.0.1:8080] [--history 10] [--once]
-//                     [--llm | --no-llm] [--llm-cooldown 5]
-// --llm / --no-llm: enable/disable LLM tips via the claude CLI. Default: off (--no-llm).
-// --llm-cooldown <minutes>: minimum time between LLM calls (min 5, default 5).
 // Map (steps 4-5):
 //   --port 8091        local web server on 127.0.0.1 (map at /, tip feed at /tips). --no-serve disables it.
 //   --open             open the map in the default browser.
@@ -15,7 +12,6 @@ import { Poller } from './poller.js';
 import { DEFAULT_HOST } from './frm.js';
 import { analyze, formatSummary, healthOf } from './analysis.js';
 import { TipEngine } from './tips.js';
-import { LlmAdvisor } from './llm.js';
 import { CompanionServer } from './server.js';
 import { loadSaveLayers } from './save.js';
 import { loadConfig } from './config.js';
@@ -28,9 +24,6 @@ const { values: opts } = parseArgs({
     interval: { type: 'string' },
     history: { type: 'string', default: '10' },
     once: { type: 'boolean', default: false },
-    llm: { type: 'boolean', default: false },
-    'no-llm': { type: 'boolean', default: false },
-    'llm-cooldown': { type: 'string', default: '5' },
     port: { type: 'string' },
     'no-serve': { type: 'boolean', default: false },
     open: { type: 'boolean', default: false },
@@ -50,7 +43,6 @@ opts.host ??= cfg.host || DEFAULT_HOST;
 opts.interval ??= String(cfg.interval);
 opts.port ??= String(cfg.port);
 opts['save-dir'] ??= cfg.saveDir || undefined;
-if (cfg.llm && !opts['no-llm']) opts.llm = true;
 
 const intervalS = Number(opts.interval);
 if (!(intervalS >= 5)) {
@@ -58,12 +50,6 @@ if (!(intervalS >= 5)) {
   process.exit(1);
 }
 
-const cooldownMin = Number(opts['llm-cooldown']);
-if (!(cooldownMin >= 5)) {
-  console.error('--llm-cooldown must be a number of minutes >= 5');
-  process.exit(1);
-}
-const llmOn = opts.llm && !opts['no-llm'];
 
 // Persistence thresholds are time-based so they don't depend on --interval:
 // a machine must be idle/unpowered for ~1 min, a train stopped for ~2 min (waiting at a signal is normal).
@@ -71,8 +57,6 @@ const tips = new TipEngine({
   idlePolls: Math.max(2, Math.ceil(60 / intervalS)),
   trainPolls: Math.max(3, Math.ceil(120 / intervalS)),
 });
-const advisor = llmOn ? new LlmAdvisor({ enabled: true, cooldownMs: cooldownMin * 60 * 1000 }) : null;
-let pending = 0;
 
 // ---- local server (map + tip feed) ----
 const port = Number(opts.port);
@@ -136,26 +120,10 @@ poller.on('snapshot', (snap, history) => {
   const fresh = tips.update(summary);
   for (const tip of fresh) console.log(`  tip: ${tip.text}`);
   server?.updateSnapshot(snap, text, health);
-  server?.addTips(fresh, 'rule');
-  if (advisor) {
-    // Not awaited: the LLM call must not block the next poll cycle.
-    pending++;
-    advisor
-      .maybeAdvise(text)
-      .then((r) => {
-        if (r.error) console.log(`  ai: unavailable (${r.error.slice(0, 120).replace(/ +/g, " ")})`);
-        for (const t of r.tips) console.log(`  ai: ${t}`);
-        server?.addTips(r.tips, 'ai');
-      })
-      .catch((e) => console.log(`  ai: unavailable (${String(e?.message ?? e).slice(0, 120)})`))
-      .finally(() => {
-        pending--;
-        if (opts.once && pending === 0) process.exit(0);
-      });
-  }
+  server?.addTips(fresh);
   if (opts.once) {
     poller.stop();
-    if (pending === 0) process.exit(0);
+    process.exit(0);
   }
 });
 

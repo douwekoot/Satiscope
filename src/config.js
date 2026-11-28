@@ -16,7 +16,6 @@ export const DEFAULTS = {
   port: 8091, // local map server (always bound to 127.0.0.1)
   interval: 30, // seconds between polls
   saveDir: null, // where .sav files live; null = %LOCALAPPDATA%\FactoryGame\Saved\SaveGames
-  llm: false, // extra tips through the Claude Code CLI
   app: true, // desktop app: the map in its own window; false = in the default browser (tray icon instead of a window)
   areas: {}, // Work layer options, see src/areas.js DEFAULTS
 };

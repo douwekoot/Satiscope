@@ -142,7 +142,6 @@ Settings are saved in `%APPDATA%\Satiscope\config.json`. Run the installer again
    | `port` | 8091 | Local map port |
    | `interval` | 30 | Poll interval in seconds (minimum 5) |
    | `saveDir` | `null` | Save folder (defaults to the game save directory) |
-   | `llm` | `false` | Optional Claude Code CLI tips |
    | `app` | `true` | Open in desktop app; false opens browser and tray |
    | `areas` | | Work layer options |
 6. *(optional)* Download the Satisfactory map image:
@@ -170,7 +169,6 @@ npm start
 | `--host <url>` | `http://127.0.0.1:8080` | FRM address |
 | `--port <n>` | 8091 | Local map port |
 | `--no-serve` | off | Disable the map server |
-| `--llm`, `--llm-cooldown <min>` | off, 5 | Claude Code CLI tips |
 | `--save-dir <dir>` | game save directory | Offline map save location |
 
 **Tips.** Satiscope reports power and production issues, idle machines, stopped or derailed trains, full storage and shortages. It limits repeats and holds tips while the game is paused.
@@ -179,7 +177,7 @@ npm start
 
 ```sh
 npm run app                        # map in its own window
-npm run app -- --port 8092 --llm   # any companion flags
+npm run app -- --port 8092         # any companion flags
 npm run app:build                  # portable dist/Satiscope-<version>-portable.exe (no install needed)
 npm run app:installer              # installer dist/Satiscope-Setup-<version>.exe (for releases)
 npm run app:shortcuts              # Desktop + Start menu shortcuts to the built app (-- remove to undo)
@@ -277,7 +275,6 @@ _For all settings keys, please refer to [companion.config.example.json](companio
 ## Roadmap
 
 - [x] Live summary and tips in the terminal
-    - [x] Optional AI tips through the Claude Code CLI
 - [x] Interactive factory map, with save-file fallback when the game isn't running
 - [x] Work areas, Floor stack and Section view
 - [x] 3D models (as built and rebuild designs)
