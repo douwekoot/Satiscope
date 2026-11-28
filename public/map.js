@@ -418,12 +418,19 @@ function draw() {
     ctx.lineWidth = 4; ctx.strokeStyle = T['--ink']; ctx.stroke();
     ctx.lineWidth = 2; ctx.strokeStyle = T['--text']; ctx.stroke();
   }
+  if (alertMarks.length) {
+    // The shown alert's things: a wide double ring each, in the selection's ink and paper, so they read at any zoom.
+    ctx.beginPath();
+    for (const p of alertMarks) { ctx.moveTo(sx(p.x) + 15, sy(p.y)); ctx.arc(sx(p.x), sy(p.y), 15, 0, Math.PI * 2); }
+    ctx.lineWidth = 6; ctx.strokeStyle = T['--ink']; ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = T['--text']; ctx.stroke();
+  }
   if (selected?.key === 'areas') {
     const [x0, y0, x1, y1] = areaBox(selected.item);
     ctx.strokeStyle = T['--text'];
     ctx.lineWidth = 2;
     ctx.strokeRect(sx(x0) - 1, sy(y0) - 1, (x1 - x0) * view.scale + 2, (y1 - y0) * view.scale + 2);
-  } else if (selected) {
+  } else if (selected && selected.key !== 'alert') {
     ctx.strokeStyle = T['--text'];
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -519,9 +526,10 @@ function areaRows(a) {
   add('Position', `${Math.round(a.x / 100)} m, ${Math.round(a.y / 100)} m`);
   return rows;
 }
-function detailRows({ key, item: p }) {
+function detailRows({ key, item: p, alert }) {
   if (key === 'areas') return areaRows(p);
-  const rows = [];
+  if (key === 'alert') return alertRows(alert);
+  const rows = alert ? alertRows(alert) : [];
   const add = (k, v, cls = '') => v !== undefined && v !== null && v !== '' && rows.push([k, String(v), cls]);
   add('Layer', LAYER_NAME[key]);
   if (p.recipe) add('Recipe', p.recipe);
@@ -553,11 +561,16 @@ function showDetails() {
   const box = $('details');
   box.hidden = !selected;
   if (!selected) return;
-  $('detailsTitle').textContent = selected.item.name || LAYER_NAME[selected.key];
+  $('detailsTitle').textContent = selected.alert?.title || selected.item.name || LAYER_NAME[selected.key];
   $('detailsBody').replaceChildren(...detailRows(selected).map(([k, v, cls]) =>
     el('tr', { className: cls.startsWith('task') ? 'task' : '' }, el('td', { className: 'lbl', textContent: k }), el('td', { className: `val ${cls}`, textContent: v }))));
 }
-function select(hit) { selected = hit; showDetails(); dirty = true; }
+function select(hit) {
+  if (!hit?.alert) alertMarks = []; // closing the entry or picking something else ends the alert view
+  selected = hit;
+  showDetails();
+  dirty = true;
+}
 
 // ---------- input ----------
 let drag = null;
@@ -1006,6 +1019,11 @@ function connect() {
     if (selected?.item.id) {
       const fresh = listOf(selected.key).find((p) => p.id === selected.item.id);
       if (fresh) { selected.item = fresh; showDetails(); } else if (selected.key === 'players') select(null); // went offline
+      if (fresh && selected.alert) alertMarks = [fresh];
+    }
+    if (selected?.key === 'alert' && selected.alert.target?.type === 'circuit') {
+      alertMarks = circuitThings(selected.alert.target).map(([, p]) => p);
+      showDetails();
     }
     renderCounts();
     applyShow();
@@ -1091,10 +1109,12 @@ async function loadSettings() {
   renderSettings();
 }
 
-// ---------- alert click-through: #show=<target JSON> ----------
-// A Windows toast opens the map with the problem's target in the hash (electron/notify.cjs showHash):
-// {type: 'trains' | 'storage', id} selects that thing; {type: 'circuit', id, circuits} highlights the circuit's machines.
+// ---------- alert click-through: #show=<alert JSON> ----------
+// A Windows toast opens the map with its alert in the hash (electron/notify.cjs showHash): { kind, title, body, target }.
+// The detail entry shows the alert; the map rings its target. target {type: 'trains' | 'storage', id} selects that
+// thing; {type: 'circuit', id, circuits} rings every machine and generator on the circuit and fits the view to them.
 let pendingShow = null;
+let alertMarks = []; // things the shown alert is about: ringed on the map until the entry closes
 function readShow() {
   const m = /^#show=(.+)$/.exec(location.hash);
   if (!m) return;
@@ -1102,30 +1122,51 @@ function readShow() {
   history.replaceState(null, '', location.pathname + location.search); // a later toast for the same target still navigates
   applyShow();
 }
-function applyShow() {
-  const t = pendingShow;
-  if (!t || !view || !data.live.factories) return; // retried when live data arrives
-  pendingShow = null;
+function showLayer(key) {
+  if (on[key]) return;
+  on[key] = true;
+  store.set('layers', on);
+  const box = document.querySelector(`input[data-layer="${key}"]`);
+  if (box) box.checked = true;
+}
+function circuitThings(t) {
+  const ids = new Set((t.circuits || [t.id]).map(Number));
+  return [...MACHINE_LAYERS, 'generators'].flatMap((k) => listOf(k).filter((p) => ids.has(p.circuit)).map((p) => [k, p]));
+}
+function alertRows(a) {
+  const rows = [['Problem', a.body || '', '']];
+  const t = a.target || {};
   if (t.type === 'circuit') {
-    const ids = new Set((t.circuits || [t.id]).map(Number));
-    const key = `circuit-${t.id}`;
-    FOCUS[key] = { keys: [...MACHINE_LAYERS, 'generators'], test: (p) => ids.has(p.circuit) };
-    if (focus !== key) setFocus(key);
-    const pts = FOCUS[key].keys.flatMap((k) => listOf(k).filter(FOCUS[key].test));
-    if (pts.length) { fit(pts); saveView(); }
+    const things = circuitThings(t);
+    rows.push(['Circuit', String(t.id), '']);
+    rows.push(['Machines', fmtInt(things.filter(([k]) => k !== 'generators').length), '']);
+    rows.push(['Generators', fmtInt(things.filter(([k]) => k === 'generators').length), '']);
+    if (Number.isFinite(t.usedMW)) rows.push(['Power', `${fmtInt(t.usedMW)} of ${fmtInt(t.madeMW)} MW made`, '']);
+    if (Number.isFinite(t.batteryPct) && t.hasBatteries) rows.push(['Batteries', `${Math.round(t.batteryPct)}%`, '']);
+    rows.push(['On the map', 'Ringed', '']);
+  }
+  return rows;
+}
+function applyShow() {
+  const a = pendingShow;
+  if (!a || !view || !data.live.factories) return; // retried when live data arrives
+  pendingShow = null;
+  const t = a.target || a; // older links carried the bare target
+  if (t.type === 'circuit') {
+    const things = circuitThings(t);
+    for (const [k] of things) showLayer(k);
+    alertMarks = things.map(([, p]) => p);
+    if (alertMarks.length) { fit(alertMarks); saveView(); }
+    select({ key: 'alert', item: { name: a.title || `Circuit ${t.id}` }, alert: a });
     return;
   }
   const item = listOf(t.type).find((p) => p.id === t.id || p.name === t.id);
   if (!item) return;
-  if (!on[t.type]) {
-    on[t.type] = true;
-    store.set('layers', on);
-    const box = document.querySelector(`input[data-layer="${t.type}"]`);
-    if (box) box.checked = true;
-  }
+  showLayer(t.type);
   view.cx = item.x; view.cy = item.y; view.scale = Math.max(view.scale, 0.02);
   saveView();
-  select({ key: t.type, item });
+  alertMarks = [item];
+  select({ key: t.type, item, alert: a.title ? a : null });
 }
 addEventListener('hashchange', readShow);
 

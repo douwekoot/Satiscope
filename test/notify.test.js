@@ -12,7 +12,8 @@ test('notify: one alert is one toast that links to its target', () => {
   const t = toastFor([derail]);
   assert.equal(t.title, 'Train to Coal derailed');
   assert.equal(t.body, 'Rerail it.');
-  assert.deepEqual(JSON.parse(decodeURIComponent(t.hash.replace('#show=', ''))), derail.target);
+  assert.deepEqual(JSON.parse(decodeURIComponent(t.hash.replace('#show=', ''))),
+    { kind: 'derailed', title: derail.title, body: derail.body, target: derail.target });
   assert.equal(toastFor([{ ...derail, reminder: true }]).title, 'Still: Train to Coal derailed');
   assert.equal(toastFor([]), null);
   assert.equal(showHash(null), '');
@@ -23,7 +24,7 @@ test('notify: a burst is grouped, worst first', () => {
   assert.equal(t.title, '5 problems in your factory');
   assert.equal(t.body.split('\n')[0], fuse.title);
   assert.match(t.body, /and 2 more$/);
-  assert.equal(t.hash, showHash(fuse.target));
+  assert.equal(t.hash, showHash(fuse));
 });
 
 test('notify: SSE parser handles split chunks and skips other events', () => {

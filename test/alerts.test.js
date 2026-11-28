@@ -23,7 +23,7 @@ test('alerts: tripped fuse targets the circuit with its associated circuit ids',
   const [a] = evaluateAlerts(power(circuit({ fuseTripped: true, batteryCapacity: 100, batteryOutputMW: 50, batteryEmptySec: 60 })));
   assert.equal(a.kind, 'fuse');
   assert.equal(a.key, 'fuse:1');
-  assert.deepEqual(a.target, { type: 'circuit', id: 1, circuits: [1, 2] });
+  assert.deepEqual(a.target, { type: 'circuit', id: 1, circuits: [1, 2], usedMW: 50, madeMW: 100, batteryPct: 0, hasBatteries: true });
   assert.equal(evaluateAlerts(power(circuit({ fuseTripped: true }))).length, 1, 'no battery alert on a tripped circuit');
 });
 

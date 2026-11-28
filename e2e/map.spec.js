@@ -108,20 +108,34 @@ test('tips and the Work layer fill from the demo data', async ({ page }) => {
   expect(await page.evaluate(() => on.areas)).toBe(true);
 });
 
-// A Windows toast opens the map with #show=<target>; the map selects that thing or highlights the circuit.
-test('an alert link selects its train, or highlights its circuit', async ({ page }) => {
+// A Windows toast opens the map with #show=<alert>; the entry shows the alert and the map rings its target.
+const showUrl = (alert) => `/#show=${encodeURIComponent(JSON.stringify(alert))}`;
+
+test('an alert link selects its train and explains the alert', async ({ page }) => {
   await openMap(page);
   const train = await page.evaluate(() => data.live.trains[0]);
-  await page.evaluate((id) => { location.hash = `show=${encodeURIComponent(JSON.stringify({ type: 'trains', id }))}`; }, train.id);
+  const alert = { kind: 'derailed', title: 'Train to Coal derailed', body: 'Put it back on the track.', target: { type: 'trains', id: train.id } };
+  await page.evaluate((u) => { location.hash = u.slice(2); }, showUrl(alert));
   await expect(page.locator('#details')).toBeVisible();
-  expect(await page.evaluate(() => [selected?.key, selected?.item.id])).toEqual(['trains', train.id]);
+  await expect(page.locator('#detailsTitle')).toHaveText(alert.title);
+  await expect(page.locator('#detailsBody')).toContainText(alert.body);
+  expect(await page.evaluate(() => [selected?.key, selected?.item.id, alertMarks.length])).toEqual(['trains', train.id, 1]);
   expect(await page.evaluate(() => location.hash)).toBe(''); // cleared, so the next toast for it navigates again
+  await page.locator('#detailsClose').click();
+  expect(await page.evaluate(() => alertMarks.length)).toBe(0);
+});
 
+test('an alert link for a circuit rings its machines and counts them', async ({ page }) => {
+  await openMap(page);
   const circuit = await page.evaluate(() => data.live.factories.find((p) => Number.isFinite(p.circuit)).circuit);
-  await page.goto(`/#show=${encodeURIComponent(JSON.stringify({ type: 'circuit', id: circuit, circuits: [circuit] }))}`);
-  await page.waitForFunction((c) => focus === `circuit-${c}`, circuit);
-  const lit = await page.evaluate(() => data.live.factories.filter(focusTest().test).length);
-  expect(lit).toBeGreaterThan(0); // the circuit's machines stay bright, the rest dims
+  const alert = { kind: 'fuse', title: `Fuse tripped on circuit ${circuit}`, body: 'Reset the fuse.',
+    target: { type: 'circuit', id: circuit, circuits: [circuit], usedMW: 3194, madeMW: 12324 } };
+  await page.goto(showUrl(alert));
+  await expect(page.locator('#detailsTitle')).toHaveText(alert.title);
+  await expect(page.locator('#detailsBody')).toContainText('Machines');
+  await expect(page.locator('#detailsBody')).toContainText('3,194 of 12,324 MW');
+  const ringed = await page.evaluate(() => alertMarks.length);
+  expect(ringed).toBeGreaterThan(0);
 });
 
 test('alert settings change and show the server value', async ({ page }) => {

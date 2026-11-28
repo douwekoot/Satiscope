@@ -66,7 +66,16 @@ export function hmsToSec(v) {
 }
 
 const minutes = (sec) => (sec < 60 ? 'under a minute' : `${Math.round(sec / 60)} min`);
-const circuitTarget = (c) => ({ type: 'circuit', id: c.id, circuits: arr(c.circuits).length ? c.circuits : [c.id] });
+// The map rings the circuit's machines and shows these figures in the alert's entry.
+const circuitTarget = (c) => ({
+  type: 'circuit',
+  id: c.id,
+  circuits: arr(c.circuits).length ? c.circuits : [c.id],
+  usedMW: Math.round(num(c.consumedMW)),
+  madeMW: Math.round(num(c.productionMW)),
+  batteryPct: Math.round(num(c.batteryPct)),
+  hasBatteries: num(c.batteryCapacity) > 0,
+});
 
 /**
  * Problems in this summary that are worth a toast. Each has a stable `key` (one per problem),

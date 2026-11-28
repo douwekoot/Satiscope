@@ -244,6 +244,9 @@ Square corners throughout (0px); the only circles are map glyphs and the 7px sta
 ### Settings sheet
 - Opens from the Settings tool in the Layers spot (300px). An Alerts section lists a master "Show alerts" checkbox, then one checkbox row per alert kind; a Timing section holds the battery warning and reminder minutes and a Quiet hours checkbox with its two time fields on the row below, indented 24px. A muted lede under each section; a status line at the bottom says whether the change was saved. With alerts off, every other row goes muted and disabled.
 
+### Alert view (toast click-through)
+- Clicking a Windows notification opens the detail entry with the alert title as its heading, a Problem row first, then the target's rows (a circuit adds Circuit, Machines, Generators, Power, Batteries). Every thing the alert is about gets a wide double ring (6px ink under 3px paper, radius 15px), wider than the 11px selection ring, so it reads at any zoom. The view fits to the rings. Closing the entry or picking something else removes them.
+
 ### Work areas
 - An area is a 1px paper outline, square, padded 25 m around its machines: solid at 85% when it has open tasks, dashed at 40% when not. The label sits above the top-left corner (code, name, task count) in 700 Archivo with a 3px ink knock-out. It is paper when there is work and muted when there isn't. Selection is a 2px paper outline. Work carries no amber: these are plans, not alerts.
 - The Work sheet shares the Layers spot with Layers and Settings (opening one closes the others). Phases are numbered 700 headings at 75% width. Each task is a row: a checkbox (accent paper) then a button with the area code in a 34px column, the area name in bold and the task in muted text. Checked tasks sink to the bottom of their phase, muted and struck through; the phase heading adds "n of m done". Area boxes and label counts use open (unchecked) tasks only.

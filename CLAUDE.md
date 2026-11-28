@@ -53,8 +53,9 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   the map's Settings sheet through `POST /api/settings` (the only write endpoint: same-Origin JSON only, saved to
   the settings file in use, in memory only under `--demo`). `electron/notify.cjs` turns an alert batch into one
   toast; `electron/main.cjs` listens on `/api/events?only=alerts` and shows it with Electron's `Notification`
-  (window and tray mode, not while the map window has focus). A toast click opens `/#show=<target JSON>`;
-  `map.js` `readShow` selects the train or storage, or focuses the circuit's machines (`circuit-<id>`).
+  (window and tray mode, not while the map window has focus). A toast click opens `/#show=<alert JSON>`
+  (kind, title, body, target); `map.js` `readShow` opens the detail entry on the alert and rings its target
+  (`alertMarks`): the train or storage, or every machine and generator on the circuit, with the view fitted to them.
 - `src/config.js`: optional settings file (`--config`, `SATISCOPE_CONFIG`, `companion.config.json` in the
   project, `%APPDATA%/Satiscope/config.json`): world, host, port, interval, saveDir, app
   (false = browser + tray instead of a window), `areas`. `USER_DIR` is `%APPDATA%/Satiscope` (settings, window state,

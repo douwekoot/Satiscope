@@ -9,9 +9,11 @@ const rank = (a) => {
   return i < 0 ? ORDER.length : i;
 };
 
-/** Map URL hash that shows an alert's target (read by public/map.js readShow). */
-function showHash(target) {
-  return target ? `#show=${encodeURIComponent(JSON.stringify(target))}` : '';
+/** Map URL hash that shows an alert and rings its target (read by public/map.js readShow). */
+function showHash(alert) {
+  if (!alert?.target) return '';
+  const { kind, title, body, target } = alert;
+  return `#show=${encodeURIComponent(JSON.stringify({ kind, title, body, target }))}`;
 }
 
 /** One toast for a batch of alerts: { title, body, hash }, or null for an empty batch. */
@@ -20,11 +22,11 @@ function toastFor(list) {
   if (!alerts.length) return null;
   const [first] = alerts;
   const still = (a) => (a.reminder ? `Still: ${a.title}` : a.title);
-  if (alerts.length === 1) return { title: still(first), body: first.body || '', hash: showHash(first.target) };
+  if (alerts.length === 1) return { title: still(first), body: first.body || '', hash: showHash(first) };
   return {
     title: `${alerts.length} problems in your factory`,
     body: alerts.slice(0, 3).map(still).join('\n') + (alerts.length > 3 ? `\nand ${alerts.length - 3} more` : ''),
-    hash: showHash(first.target),
+    hash: showHash(first),
   };
 }
 
