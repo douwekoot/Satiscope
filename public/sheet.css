@@ -110,7 +110,6 @@ input[type="checkbox"] { accent-color: var(--text); width: 14px; height: 14px; m
 .notes { list-style: none; margin: 6px 0 0; padding: 0; }
 .notes li { display: grid; grid-template-columns: 20px 1fr auto; column-gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--rule-soft); }
 .notes li .mark { line-height: 1.35; }
-.notes li .mark.ai { font-size: 10px; letter-spacing: .04em; padding-top: 2px; }
 .notes time { color: var(--muted); font-size: 11px; padding-top: 2px; }
 .notes .fresh, .changed { animation: settle 1.2s cubic-bezier(.16, 1, .3, 1); }
 @keyframes settle { from { background: color-mix(in srgb, var(--attn) 18%, transparent); } to { background: transparent; } }
