@@ -76,10 +76,10 @@ test('server: binds to 127.0.0.1, serves pages and APIs, rejects foreign Host', 
   await get(srv.port, '/api/static'); // cached: no new FRM calls
   assert.equal(calls.length, STATIC_ENDPOINTS.length);
 
-  srv.addTips([{ text: 'a', severity: 3 }, 'b'], 'rule');
-  srv.addTips(['c'], 'ai');
+  srv.addTips([{ text: 'a', severity: 3 }, 'b']);
+  srv.addTips(['c']);
   const tips = JSON.parse((await get(srv.port, '/api/tips?since=1')).body);
-  assert.deepEqual(tips.map((x) => [x.text, x.source]), [['b', 'rule'], ['c', 'ai']]);
+  assert.deepEqual(tips.map((x) => x.text), ['b', 'c']);
 });
 
 test('server: falls back to the save loader when FRM is down', async () => {

@@ -183,7 +183,7 @@ A near-monochrome ink-and-paper palette with exactly one signal colour; everythi
 - **Body** (400, 13px/1.4): table labels and notes.
 - **Label** (700, 11px, width 80%, 0.12em, uppercase, muted): section heads, with a lowercase count or unit set flush right in the same rule.
 - **Numeral** (tabular lining figures, width 75%, right-aligned): every count, rate and time.
-- **Mark** (800, width 75%, amber): reference marks inline and on the canvas; the "AI" source marker is 10px with 0.04em tracking.
+- **Mark** (800, width 75%, amber): reference marks inline and on the canvas.
 
 ### Named Rules
 **The Tabular Figures Rule.** Every number is set in tabular lining figures at condensed width, right-aligned in a fixed column, so changing values never shift the layout.
@@ -238,7 +238,7 @@ Square corners throughout (0px); the only circles are map glyphs and the 7px sta
 - **Power meter:** 6px bar on a soft-rule track; fill is paper, amber when hot; a 2px muted tick marks the peak. Fill eases over 0.6s with cubic-bezier(.16, 1, .3, 1); no transition under reduced motion.
 
 ### Notes (signature)
-- Footnote list: amber mark, text, muted 11px time, soft rule between. A fresh note settles from an 18% amber wash to transparent over 1.2s (disabled under reduced motion). AI-sourced notes carry a small "AI" mark (10px). The map's notes omit item-shortage tips (the Short supply table carries those); the tips page shows them with *.
+- Footnote list: amber mark, text, muted 11px time, soft rule between. A fresh note settles from an 18% amber wash to transparent over 1.2s (disabled under reduced motion). The map's notes omit item-shortage tips (the Short supply table carries those); the tips page shows them with *.
 
 ### Work areas
 - An area is a 1px paper outline, square, padded 25 m around its machines: solid at 85% when it has open tasks, dashed at 40% when not. The label sits above the top-left corner (code, name, task count) in 700 Archivo with a 3px ink knock-out. It is paper when there is work and muted when there isn't. Selection is a 2px paper outline. Work carries no amber: these are plans, not alerts.

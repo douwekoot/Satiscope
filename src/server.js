@@ -56,7 +56,7 @@ export class CompanionServer {
     areaOpts = {}, // Work layer options (companion.config.json "areas")
   } = {}) {
     Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts });
-    this.feed = []; // newest last: { id, time, text, source: 'rule' | 'ai', severity }
+    this.feed = []; // newest last: { id, time, text, severity, topic }
     this.nextId = 1;
     this.summaryText = '';
     this.health = null; // compact structured summary for the map sheet (analysis.healthOf)
@@ -103,14 +103,13 @@ export class CompanionServer {
     this.#broadcast('live', this.live);
   }
 
-  addTips(texts, source = 'rule') {
+  addTips(texts) {
     const items = texts.map((t) => ({
       id: this.nextId++,
       time: Date.now(),
       text: typeof t === 'string' ? t : t.text,
       severity: typeof t === 'string' ? 1 : t.severity ?? 1,
       topic: typeof t === 'string' ? undefined : t.topic,
-      source,
     }));
     if (!items.length) return;
     this.feed.push(...items);
