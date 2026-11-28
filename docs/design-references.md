@@ -1,0 +1,81 @@
+# Design references
+
+The references for the UI redesign. Use them to make decisions, not as templates. Satiscope stays plain HTML, CSS and JS, so these are patterns and tokens to follow, not libraries to install.
+
+## UI components: Ant Design
+
+Source: https://ant.design/ (v5 design tokens and component specs).
+
+Use Ant Design as the reference for how components look and behave. Satiscope builds its own components in plain CSS that follow these rules.
+
+### Base tokens (dark algorithm)
+
+| Token | Value | Use in Satiscope |
+|---|---|---|
+| Size unit | 4 px, step 4 | Every gap and padding is a multiple of 4. |
+| Font size | 14 px base, 12 px small, 16/20/24/30 px headings | Body 14 px. Tile titles 14 px semibold. |
+| Line height | 1.5715 | Body text. |
+| Border radius | 6 px (4 px small, 8 px large) | Tiles 6 px, buttons and tags 4 px, badges fully round. |
+| Control height | 32 px (24 small, 40 large) | Buttons, selects, segmented controls. |
+| Text | white at 85%, 65% secondary, 45% tertiary | Mapped onto the ficsit greys below. |
+| Status | success #49aa19, warning #d89614, error #dc4446 (dark) | Error maps to no power and derailed. |
+
+### Components to model
+
+| Ant component | Satiscope use |
+|---|---|
+| Layout with Sider (collapsible, 80 px collapsed) and Header | App shell: left rail or top tabs, chosen in Settings. |
+| Menu (inline and horizontal) | Main navigation. Disabled items for Multiplayer and Server until built. |
+| Card (small size) | Dashboard tiles. One border, no shadow. |
+| Statistic | Single figures such as power used. |
+| Progress (line, with steps) | Power meter, storage fill. |
+| Table (small or middle size) | Alerts list, short supply, machine counts. |
+| Badge and Tag | Alert count on the menu, state labels. |
+| Alert (banner) | The "needs attention" strip, the paused and game closed notices. |
+| Segmented, Select, Switch | Settings: navigation position, start tab, theme, alert toggles. |
+| Descriptions | The details card for a selected machine or train. |
+| Empty | Empty states, for example no models or no alerts. |
+
+## Colour scheme: Satisfactory and ficsit.app
+
+Source: computed styles read from https://ficsit.app/ (the Satisfactory Mod Repository) on 2026-11-28. Only colours and type were taken. No logos, icons or game art.
+
+| Token | Value | Where ficsit.app uses it | Satiscope use |
+|---|---|---|---|
+| ground | #1a1a1c | Page background | Page background |
+| surface | #202023 | Panels and cards | Tiles, navigation |
+| raised | #28282c | Raised panels, inputs | Hover, fields, meter tracks |
+| border | #303034 | Panel borders | Tile borders and row rules |
+| text | #ffffff | Main text | Main text (#f5f5f5 on large areas) |
+| text-2 | #d4d4d4 | Secondary text | Secondary text |
+| text-3 | #a3a3a3 | Muted text | Labels, units, timestamps |
+| ficsit orange | #ff6f00 | Primary buttons, highlights | Attention and the active item only |
+| orange tint | rgba(255, 111, 0, 0.2) | Highlighted chips | Attention row background |
+| amber | #d97706 | Warnings | Medium alerts |
+| font | Roboto | All text | Body text, with tabular figures for numbers |
+| radius | 4 px | Buttons, cards | Matches Ant's small radius |
+
+Rules carried over from the current design system:
+
+- Orange means "needs attention" or "this is where you are". Never decoration.
+- Red (#ff4d4f) is only for no power and derailed.
+- Every state also differs by shape, not only colour.
+- Numbers use tabular figures so values don't shift.
+
+## Banned clichés
+
+From Douwe, for all design work:
+
+- No generic or decorative gradients and no glows.
+- No "hero plus three cards plus footer" layouts.
+- No identical icon, title and sentence card grids, no emoji as icons, no invented stats.
+
+## Audit and critique: Impeccable
+
+Use the Impeccable skill (`/impeccable <command>`) for design audits and critiques, for example `/impeccable audit`, `/impeccable critique` and `/impeccable document`. It already maintains `DESIGN.md`, `.impeccable/design-full.md` and `.impeccable/design.json` in this repo.
+
+Upstream: https://github.com/pbakaus/impeccable. Run its audit on each screen before a redesign PR is opened, and refresh the design docs with `/impeccable document` after tokens change.
+
+## Working canvas
+
+Mock-ups live on a private Claude Design canvas. Iterate there before changing code.

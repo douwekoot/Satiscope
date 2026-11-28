@@ -18,6 +18,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `DESIGN.md` | Design system map: tokens, named rules, do's and don'ts (compact; read first). |
 | `.impeccable/design-full.md` | Full design system: every section and component in detail (section view, work areas, 3D page). Edit component and layout detail here. |
 | `.impeccable/design.json`, `.impeccable/surfaces/` | Machine-readable design tokens and the map surface's direction contract. |
+| `docs/design-references.md` | Redesign references: Ant Design components, ficsit.app colours, Impeccable for audits, banned clichés. |
 
 ## Commands
 
