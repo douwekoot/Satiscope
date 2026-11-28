@@ -35,7 +35,8 @@ function useHashPage() {
   const read = () => { const k = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; return TITLES[k] ? k : 'dashboard'; };
   const [page, setPage] = useState(read);
   useEffect(() => { const f = () => setPage(read()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
-  return [page, (p) => { window.location.hash = `/${p}`; }];
+  // go('map', 'np-A9') opens the Map tab with that target ringed (#/map?show=...)
+  return [page, (p, show) => { window.location.hash = `/${p}${show ? `?show=${encodeURIComponent(show)}` : ''}`; }];
 }
 
 function Brand({ collapsed }) {

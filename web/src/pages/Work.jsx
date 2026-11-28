@@ -32,7 +32,7 @@ function TaskDrawer({ t, extra, setExtra, projects, phases, projectId, onClose, 
   const addSub = () => { if (draft.trim()) { put({ subs: [...subs, { id: Date.now(), text: draft.trim(), done: false }] }); setDraft(''); } };
   return (
     <Drawer open onClose={onClose} width={560} title={t.area ? t.area.name : 'Task'}
-      extra={t.area ? <Button size="small" type="primary" icon={<AimOutlined />} onClick={() => go('map')}>Show on map</Button> : null}>
+      extra={t.area ? <Button size="small" type="primary" icon={<AimOutlined />} onClick={() => go('map', `area:${t.area.id}`)}>Show on map</Button> : null}>
       <Flex vertical gap={20}>
         <Flex gap={12} align="flex-start">
           <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label="Task done" style={{ marginTop: 3 }} />

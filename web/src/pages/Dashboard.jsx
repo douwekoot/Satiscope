@@ -211,7 +211,7 @@ function DetailPanel({ M, s, go, curKey, onAct, narrow }) {
       extra={(
         <Space size={4} wrap>
           {onAct && isIssue ? <ProblemActions key={curKey} onAct={onAct} /> : null}
-          {s.machines || s.train ? <Button size="small" type="primary" icon={<AimOutlined />} onClick={() => go('map')} aria-label={`Show ${s.title.toLowerCase()} on the map`}>Show on map</Button> : null}
+          {s.machines || s.train ? <Button size="small" type="primary" icon={<AimOutlined />} onClick={() => go('map', s.train ? `train-${s.train.id}` : curKey)} aria-label={`Show ${s.title.toLowerCase()} on the map`}>Show on map</Button> : null}
         </Space>
       )}>
       <div className="dbody">
@@ -327,7 +327,7 @@ export default function Dashboard({ go }) {
 
   return (
     <div className="stack">
-      <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'trains' || id === 'map:players' ? go('map') : pick(id))} />
+      <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'trains' ? go('map', 'trains') : id === 'map:players' ? go('map') : pick(id))} />
       <section id="detail-d" className="attached" aria-label="Problems">
         <ProblemPager sel={cur} onSel={pick} list={list} hidden={hidden} onRestore={restore} />
         <Split id="probs" cls="probsplit" bp={1600} init={35} min={22}>

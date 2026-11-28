@@ -48,7 +48,7 @@ test('the pages open from the rail', async ({ page }) => {
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
   await page.getByRole('menuitem', { name: 'Map' }).click();
-  await expect(page.locator('iframe[title="Factory map"]')).toBeVisible();
+  await expect(page.locator('canvas.bigmap')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -65,4 +65,66 @@ test('Work: adding a task shows it in the list', async ({ page }) => {
 test('the old map is still at /map', async ({ page }) => {
   await page.goto('/map');
   await page.waitForFunction(() => typeof data !== 'undefined' && data.live?.factories?.length > 0);
+});
+
+// ---- Map tab ----
+// A 1x1 PNG stands in for the world map (the real image is never in the repo); createImageBitmap resizes it.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==', 'base64');
+const withMapImage = (page) => page.route('**/assets/world-map.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+
+test('the Map tab draws the map and finds a machine through the search', async ({ page }) => {
+  await withMapImage(page);
+  const errors = await openApp(page, '#/map');
+  await expect(page.locator('canvas.bigmap')).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0); // the old map page is not embedded any more
+  await page.getByPlaceholder(/Find an area/).fill('Constructor');
+  await page.getByText('Constructor, Concrete factory').click();
+  await expect(page.locator('.mapinfo')).toContainText('Constructor');
+  expect(errors).toEqual([]);
+});
+
+test('clicking a machine on the map selects it', async ({ page }) => {
+  await withMapImage(page);
+  await openApp(page, '#/map');
+  await page.getByPlaceholder(/Find an area/).fill('Constructor');
+  await page.getByText('Constructor, Concrete factory').click();
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await expect(page.locator('.mapinfo')).toHaveCount(0);
+  const box = await page.locator('canvas.bigmap').boundingBox(); // the search flew to the machine, so it sits at the centre
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator('.mapinfo')).toContainText('Constructor');
+});
+
+test('Show on map from the dashboard rings the problem', async ({ page }) => {
+  await withMapImage(page);
+  await openApp(page);
+  await page.evaluate(() => localStorage.removeItem('sc-hidden'));
+  await page.reload();
+  await page.getByRole('button', { name: /on the map/ }).click();
+  await expect(page.locator('.ant-alert')).toContainText(/without power/);
+  await expect(page.locator('canvas.bigmap')).toBeVisible();
+});
+
+test('layer choices and the background switch are remembered', async ({ page }) => {
+  await withMapImage(page);
+  await openApp(page, '#/map');
+  await page.evaluate(() => { localStorage.removeItem('sc-map-layers'); localStorage.removeItem('sc-map-bg'); });
+  await page.reload();
+  await page.getByRole('button', { name: 'Layers' }).click();
+  await page.getByLabel('Belts').uncheck();
+  await page.locator('.mapbg').getByText('Dark map').click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-layers')))).not.toContain('belts');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-bg')))).toBe('dark');
+  await page.reload();
+  await expect(page.locator('.mapbg .ant-segmented-item-selected')).toHaveText('Dark map');
+  await page.getByRole('button', { name: 'Layers' }).click();
+  await expect(page.getByLabel('Belts')).not.toBeChecked();
+  await page.evaluate(() => { localStorage.removeItem('sc-map-layers'); localStorage.removeItem('sc-map-bg'); });
+});
+
+test('without the world image the map says so and still works', async ({ page }) => {
+  await page.route('**/assets/world-map.jpg', (r) => r.fulfill({ status: 404, body: 'Not found' }));
+  await openApp(page, '#/map');
+  await expect(page.getByText('World map not downloaded')).toBeVisible();
+  await expect(page.locator('canvas.bigmap')).toBeVisible();
 });

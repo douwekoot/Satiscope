@@ -41,7 +41,7 @@ export default function Trains({ go }) {
             ]} />
         </Card>
         <Card size="small" className="detail" title={<Flex align="center" gap={8}><Mark sev={TSTATE[t.st][0]} />{t.name}<span className="sub">{TSTATE[t.st][1]}</span></Flex>}
-          extra={<Button size="small" type="primary" icon={<AimOutlined />} onClick={() => go('map')}>Show on map</Button>}>
+          extra={<Button size="small" type="primary" icon={<AimOutlined />} onClick={() => go('map', `train-${t.id}`)}>Show on map</Button>}>
           <Descriptions size="small" column={1} items={[{ key: 'h', label: 'Heading to', children: t.to }, { key: 's', label: 'Speed', children: `${Math.round(t.speed)} km/h` }, { key: 'd', label: 'Docked', children: t.docked ? 'Yes' : 'No' }]} />
           <div className="crop" style={{ marginTop: 12 }}><MapCrop M={M} trains={[t]} box={cropBox([t.xy], 60)} /></div>
           {rule ? <Alert style={{ marginTop: 12 }} type={t.st === 'derailed' ? 'error' : 'warning'} showIcon={false} title={<span><b>What to do. </b>{rule}</span>} /> : null}

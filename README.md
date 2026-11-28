@@ -212,7 +212,9 @@ The watcher starts the companion when a world loads and stops it when you quit o
 
 **New app.** Open `http://127.0.0.1:8091/` (the desktop app opens it too). It has a Dashboard (favourites, problems with Mark fixed and Snooze, items), Map, Work, Trains and Power pages; Overview and Storage are coming. `npm start`, `npm run demo` and `npm run app` build it first with `npm run web:build`. While the window is not in front, alerts appear as notifications in the app. The old map page is still at `http://127.0.0.1:8091/map`.
 
-**Map.** Open `http://127.0.0.1:8091/map` (also the Map tab of the app). The sheet summarizes power, machines, trains, storage and shortages. Reference marks connect exceptions to map locations:
+**Map tab.** Search for an area, machine, train or station and the map flies to it. **Layers** shows or hides machines, generators, storage, belts, rails, trains, stations, power lines, resource nodes, area names, the grid and players (remembered). **Problems only** fades everything that is fine. **Key** explains the shapes. Click anything for its details on the right; **Show on map** from the Dashboard, Trains or Work rings the target. The switch at the bottom right of the map changes between the **Colour map** and the **Dark map** (remembered). The world image comes from `npm run map:fetch` or the installer; without it the map shows the plain ground and says so.
+
+**Old map.** `http://127.0.0.1:8091/map` is the first map page, kept until the Map tab replaces it for good. The sheet summarizes power, machines, trains, storage and shortages. Reference marks connect exceptions to map locations:
 
 | Mark | Meaning |
 |---|---|

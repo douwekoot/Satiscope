@@ -29,7 +29,7 @@ export function buildModel(live, status) {
       .sort((a, b) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) - (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]))[0];
     if (hit) x.area = hit.id;
   }
-  const generators = (live?.generators || []).map((g) => ({ name: g.name, state: g.state, load: g.load, cap: g.capMw, xy: [m(g.x), m(g.y)] }));
+  const generators = (live?.generators || []).map((g) => ({ name: g.name, state: g.state, load: g.load, cap: g.capMw, circuit: g.circuit, xy: [m(g.x), m(g.y)] }));
   const storage = (live?.storage || []).map((s) => ({ id: s.id, used: s.used, slots: s.slots, contents: s.contents, area: null, xy: [m(s.x), m(s.y)] }));
   const stations = (live?.stations || []).map((s) => ({ name: s.name, xy: [m(s.x), m(s.y)] }));
   const trains = (live?.trains || []).map((t, i) => ({ id: t.id, name: `Train ${i + 1}`, to: t.to, speed: t.speed, docked: t.docked, derailed: t.derailed, xy: [m(t.x), m(t.y)] }));

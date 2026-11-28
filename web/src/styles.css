@@ -79,7 +79,6 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .ant-splitter-bar { cursor: col-resize; }
 
 /* Map tab: the existing map page fills the content area. */
-.mapframe { flex: 1; width: 100%; min-height: 520px; height: calc(100vh - 170px); border: 1px solid var(--border); border-radius: 6px; background: var(--ground); }
 
 /* Power meter and stacked two-column sections */
 .meter .track { position: relative; height: 8px; background: var(--raised); border-radius: 2px; }
@@ -102,3 +101,24 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 @media (max-width: 767px) { .workgrid { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
 .taskgroup { padding: 12px 0 4px; border-bottom: 1px solid var(--border); }
 .nextup .ant-card-body { padding: 16px; }
+
+/* Map page: toolbar, then the map filling the rest of the window, details docked on the right. */
+.mapwrap { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mapbar { min-height: 32px; }
+.mapswitch { font-size: 14px; color: var(--text2); padding: 0 4px; }
+.mapstage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; height: calc(100vh - 230px); min-height: 520px; }
+.mapstage.withinfo { grid-template-columns: minmax(0, 1fr) 360px; }
+.mapview { position: relative; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--ground); min-height: 0; }
+.bigmap { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
+.bigmap:active { cursor: grabbing; }
+.mapzoom { position: absolute; top: 12px; right: 12px; }
+.mapscale { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text2); background: rgba(26, 26, 28, .8); padding: 4px 8px; border-radius: 4px; }
+.mapscale .bar { height: 6px; border: 1.5px solid var(--text2); border-top: 0; }
+.mapinfo { overflow-y: auto; max-height: 100%; }
+.mapinfo .dlead { gap: 12px; }
+.nodedot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; margin-right: 6px; vertical-align: -1px; }
+.nodekey { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; color: var(--text2); }
+@media (max-width: 767px) { .mapstage { height: 70vh; min-height: 420px; } }
+.mapbg { position: absolute; right: 12px; bottom: 12px; z-index: 2; background: var(--surface, #202023); border: 1px solid #303034; border-radius: 8px; padding: 2px; }
+.bigmapwrap { position: absolute; inset: 0; }
+.bigmap { outline-offset: -2px; }
