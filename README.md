@@ -172,6 +172,9 @@ npm start
 | `--no-serve` | off | Disable the map server |
 | `--llm`, `--llm-cooldown <min>` | off, 5 | Claude Code CLI tips |
 | `--save-dir <dir>` | game save directory | Offline map save location |
+| `--demo` | off | Replay recorded FRM data instead of the game (`npm run demo`) |
+
+**Demo mode.** `npm run demo` runs the map, tips and Work layer on recorded FRM data from `test/fixtures`. It needs no game and runs on any OS. Belts, rails and power lines are drawn between the recorded machines, so they are not a real world's layout. It only works from a source checkout.
 
 **Tips.** Satiscope reports power and production issues, idle machines, stopped or derailed trains, full storage and shortages. It limits repeats and holds tips while the game is paused.
 
@@ -297,7 +300,7 @@ Contributions are welcome. Open an issue for a feature idea or enhancement, or f
 1. Fork the Project
 2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
 3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Run the tests (`npm test`, no game needed)
+4. Run the tests (`npm test`, no game needed). Browser tests for the map: `npm run test:e2e` (once per machine: `npx playwright install chromium`)
 5. Push to the Branch (`git push origin feature/AmazingFeature`)
 6. Open a Pull Request
 
