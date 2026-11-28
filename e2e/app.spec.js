@@ -184,4 +184,62 @@ test('Settings lists the demo backups and Back up now adds one', async ({ page }
   await expect(rows).toHaveCount(before + 1);
   await expect(page.getByText(/Restore: copy a backup back/)).toBeVisible();
   expect(errors).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+// ---- Map pins (localStorage sc-pins-<world>; the demo world is "Demo world") ----
+const PINS_KEY = 'sc-pins-Demo world';
+async function addPin(page, title, note) {
+  await page.getByRole('button', { name: 'pushpin Pin', exact: true }).click();
+  await expect(page.locator('canvas.bigmap.placing')).toBeVisible();
+  const box = await page.locator('canvas.bigmap').boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const dlg = page.getByRole('dialog', { name: 'New pin' });
+  await dlg.getByLabel('Title').fill(title);
+  if (note) await dlg.getByLabel('Note').fill(note);
+  await dlg.getByRole('button', { name: 'Add pin' }).click();
+  await expect(page.locator('.mapinfo')).toContainText(title);
+}
+
+test('a pin added on the map persists after a reload and the search finds it by its note', async ({ page }) => {
+  await withMapImage(page);
+  const errors = await openApp(page, '#/map');
+  await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
+  await page.reload();
+  await addPin(page, 'Future oil refinery', 'Needs two water extractors');
+  expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).map((p) => p.title), PINS_KEY)).toEqual(['Future oil refinery']);
+  await page.reload();
+  await expect(page.locator('canvas.bigmap')).toBeVisible();
+  await page.getByPlaceholder(/Find an area/).fill('water extractors');
+  await page.getByText('Future oil refinery (note pin)').click();
+  await expect(page.locator('.mapinfo')).toContainText('Needs two water extractors');
+  await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
+  expect(errors).toEqual([]);
+});
+
+test('Escape leaves pin mode without adding a pin', async ({ page }) => {
+  await withMapImage(page);
+  await openApp(page, '#/map');
+  await page.getByRole('button', { name: 'pushpin Pin', exact: true }).click();
+  await expect(page.locator('canvas.bigmap.placing')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('canvas.bigmap.placing')).toHaveCount(0);
+});
+
+test('deleting a pin shows a message, and Undo brings it back', async ({ page }) => {
+  await withMapImage(page);
+  await openApp(page, '#/map');
+  await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
+  await page.reload();
+  await addPin(page, 'Spare coal node');
+  await page.locator('.mapinfo').getByRole('button', { name: 'Delete' }).click();
+  await page.locator('.ant-popconfirm').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('.ant-message')).toContainText('Pin deleted');
+  expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).length, PINS_KEY)).toBe(0);
+  await page.locator('.ant-message').getByRole('button', { name: 'Undo' }).click();
+  expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).map((p) => p.title), PINS_KEY)).toEqual(['Spare coal node']);
+  await page.getByPlaceholder(/Find an area/).fill('Spare coal');
+  await page.getByText('Spare coal node (note pin)').click();
+  await expect(page.locator('.mapinfo')).toContainText('Spare coal node');
+  await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
 });

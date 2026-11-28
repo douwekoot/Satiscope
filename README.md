@@ -221,6 +221,8 @@ The watcher starts the companion when a world loads and stops it when you quit o
 
 **Map tab.** Search for an area, machine, train or station and the map flies to it. **Layers** shows or hides machines, generators, storage, belts, rails, trains, stations, power lines, resource nodes, area names, the grid and players (remembered). **Problems only** fades everything that is fine. **Key** explains the shapes. Click anything for its details on the right; **Show on map** from the Dashboard, Trains or Work rings the target. The switch at the bottom right of the map changes between the **Colour map** and the **Dark map** (remembered). The world image comes from `npm run map:fetch` or the installer; without it the map shows the plain ground and says so.
 
+**Pins.** Mark your own places: click **Pin** in the toolbar, then the map (Escape cancels), or right-click the map and choose **Add pin here**. Give the pin a title, an optional note and a kind (Note, To build, Resource, Danger, Base; each has its own shape, Danger is orange). Click a pin for its details, with **Edit**, **Move** (then click the new spot) and **Delete** (with Undo). The search finds pins by title and note, and **Layers** > **Pins** shows or hides them. Pins are kept per world in this browser or app window; the arrow next to **Pin** exports them to a JSON file and imports one (pins with the same id are replaced, the rest added).
+
 **Old map.** `http://127.0.0.1:8091/map` is the first map page, kept until the Map tab replaces it for good. The sheet summarizes power, machines, trains, storage and shortages. Reference marks connect exceptions to map locations:
 
 | Mark | Meaning |
