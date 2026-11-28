@@ -51,7 +51,7 @@ Colors: ground #1a1a1c, surface #202023, raised #28282c, border #303034, line #6
 Fonts: Roboto
 Spacing: 4, 8, 12, 16, 24
 Radius: 2, 4, 6
-Components: Ant Design only (https://ant.design/components, icons from @ant-design/icons). The map drawing is the only custom surface.
+Components: Ant Design only (https://ant.design/components, icons from @ant-design/icons). The map drawing and the History charts (hand-drawn SVG, series told apart by dash and marker, not colour alone) are the only custom surfaces.
 Theme: dark only.
 
 Rules:

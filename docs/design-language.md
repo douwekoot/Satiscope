@@ -9,7 +9,7 @@ Status: agreed in draft with Douwe on 2026-11-28, drawn from mock-up direction D
 3. One attention colour. Orange means "look here" or "this is selected". Red means no power or derailed, nothing else.
 4. State is never colour alone. Every state has its own icon shape and a text label.
 5. Rule-based advice only. Each problem carries one plain "What to do" sentence. No AI.
-6. Ant Design components only. The map drawing is the only custom surface.
+6. Ant Design components only. The map drawing and the History charts are the only custom surfaces.
 7. No gradients, glows, or hero-plus-cards layouts. Flat surfaces, thin borders.
 
 ## 2. Tokens
@@ -85,6 +85,10 @@ Notifications. Two kinds, never mixed. In-app feedback (Mark fixed, Snooze, Hide
 
 Work page. Projects on the left (All tasks, your projects, Uncategorized, then Suggested for rule tasks, set apart by a divider), the task list on the right. One row above the list: a small add-task input in a Space.Compact with an "Add" button (max 420 px, Enter also adds), then Show done and Add phase buttons. Tasks group by phase or by area. Rule phases are fixed; inside a project you can add, rename, reorder and delete your own phases from the "…" menu on each phase header, and pick a task's phase in its side panel. Suggested tasks carry a dashed "Rule" tag. A task opens an Ant Drawer with phase, why, project and subtasks.
 
+History page and charts (mock-up: https://claude.ai/artifact/Q2yC2DP9x693bRrmn36GNk). A Segmented range (1 h, 24 h, 7 d) above the cards, then the Power forecast card, then Power (used and capacity, battery charge below it as its own small chart, never a second y-axis), then Machines (producing, backed up, idle, no power, with the biggest item net rate below it) beside Storage full from 1600 px. Charts are the second custom surface after the map: hand-drawn SVG, thin lines, a recessive grid on border, axis text in text3, tabular figures. Series never differ by colour alone: each has a dash pattern (solid, dashed, dotted) and its own end marker (circle, ring, square, triangle), a legend in the card header and a direct label at the right end. Greys for ordinary series (text2, text3, #7d7d83), red only for No power † and fuse trips (red triangles on the baseline). Lines break at gaps (game closed or paused). One crosshair is shared by every chart on the page; the hovered chart shows a raised tooltip with the time and each value. Arrow keys step the crosshair on a focused chart. States: Skeleton while loading, Empty with "Open Settings" when history is off, an info Alert when there are fewer than 3 samples.
+
+Power forecast. A small card: level icon and word (On track check circle, Watch clock, Needs attention orange exclamation), the first rule note as "What to do" (orange rule only at Needs attention), then facts: used now, headroom, use trend, capacity trend, limit in, batteries. As a Dashboard favourite ("Power forecast") the tile shows the time to the limit and one line with the trend and battery time; it opens History.
+
 Settings page. Cards of Form items in a two-column grid, max 900 px. Switches for alerts, InputNumber for reminders, TimePicker range for quiet hours, Segmented for navigation and density.
 
 Empty, loading and closed states. Skeleton while connecting, Empty with one sentence when the game is closed, the map falls back to the newest save.
@@ -120,7 +124,7 @@ Text contrast at least 4.5:1 on ground and surface (text3 on raised needs a chec
 - Only the dashboard and map are drawn. Work, Trains, Power, Storage, Multiplayer and Server pages are placeholders.
 - No mobile or phone layout. The phone view is an approved feature.
 - No form for the control actions (FRM token) and no confirm pattern for risky actions.
-- No chart pattern yet, which saved history and charts need.
+- Chart pattern: drafted for the History page (section 5); not yet reviewed against mock-up D.
 - No alert history pattern (the Notification and message rules above cover live feedback only).
 - No keyboard map of shortcuts, no focus order spec.- Copy rules (tone, number and unit formats, naming) are only implied. Proposed: sentence case, "No power" not "Unpowered", units after the number with a space.
 - Second-monitor layout (a stripped, always-on view) is not designed.
