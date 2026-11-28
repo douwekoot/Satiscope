@@ -128,3 +128,16 @@ test('without the world image the map says so and still works', async ({ page })
   await expect(page.getByText('World map not downloaded')).toBeVisible();
   await expect(page.locator('canvas.bigmap')).toBeVisible();
 });
+
+test('Settings shows the history retention and saves a change', async ({ page }) => {
+  const errors = await openApp(page, '#/settings');
+  await expect(page.getByText('Save history')).toBeVisible();
+  const days = page.getByLabel('Keep for (days)');
+  await expect(days).toHaveValue('30');
+  await days.fill('14');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.ant-message')).toContainText('Applied');
+  await page.getByRole('button', { name: 'Reset to recommended' }).click();
+  await expect(days).toHaveValue('30');
+  expect(errors).toEqual([]);
+});

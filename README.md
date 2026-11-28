@@ -107,7 +107,7 @@ Satiscope runs locally on Windows. Use the installer or run from source.
 
 * Windows 10 or 11 with Satisfactory 1.0 or later
 * [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (the installer can install it)
-* From source only: [Node.js](https://nodejs.org/) 20 or later
+* From source only: [Node.js](https://nodejs.org/) 22.13 or later (24 recommended)
   ```sh
   node --version
   ```
@@ -169,11 +169,16 @@ npm start
 | `--host <url>` | `http://127.0.0.1:8080` | FRM address |
 | `--port <n>` | 8091 | Local map port |
 | `--no-serve` | off | Disable the map server |
+| `--headless` | off | Core only: no per-poll console summary, no `--open`, no window. Clients (the app, a browser, a script) use the HTTP API |
 | `--save-dir <dir>` | game save directory | Offline map save location |
 | `--demo` | off | Replay recorded FRM data instead of the game (`npm run demo`) |
 | `--demo-alerts` | off | With `--demo`: raise each alert in turn, to try the Windows notifications |
 
 **Demo mode.** `npm run demo` runs the map, tips and Work layer on recorded FRM data from `test/fixtures`. It needs no game and runs on any OS. Belts, rails and power lines are drawn between the recorded machines, so they are not a real world's layout. It only works from a source checkout.
+
+**History.** The companion saves a compact sample of power, machine counts, full storages, trains and the biggest item rate about once a minute, so graphs can look back. It is stored in `history.sqlite` next to your settings (`%APPDATA%Satiscope`) and nothing leaves your computer. By default it keeps 30 days; change it in the `history` block of your settings file (`enabled`, `retentionDays`, `sampleSeconds`; 0 days turns it off and deletes it). It needs Node 22.13 or later when run from source.
+
+**API.** Everything the app shows comes from a local HTTP API on `127.0.0.1`. It is documented in [docs/client-api.md](docs/client-api.md), for your own scripts or a different front end. Run `npm start -- --headless` for the core without any window.
 
 **Tips.** Satiscope reports power and production issues, idle machines, stopped or derailed trains, full storage and shortages. It limits repeats and holds tips while the game is paused.
 
