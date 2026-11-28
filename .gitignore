@@ -9,6 +9,7 @@ public/assets/
 # Your own settings and copies of saves / live data (for 3D models), local only
 companion.config.json
 data/
+public/models/
 
 # Packaged desktop app (npm run app:build); contains the local world map image, never committed.
 dist/

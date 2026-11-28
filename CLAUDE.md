@@ -66,11 +66,12 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).
 - `src/model.js`: 3D models. `extractArea` turns save objects in an area box (plus live state and rates) into
   `public/models/<slug>/as-built.json`; `balance` checks a hand-made `rebuild.json` (lines × clock, declared
-  inputs, targets, placed machines, belt tiers). `test/models.test.js` checks every committed model.
+  inputs, targets, placed machines, belt tiers). `test/models.test.js` checks every model in that folder. Models are optional and local
+  (`public/models/` is gitignored; the repo ships none). The feature is early and due to grow.
   `public/model.html/js/css` is the three.js viewer at `/model?f=<slug>` (As built / Rebuild, required inputs, `notes.md`);
   `&embed=1` is the narrow-sheet variant the Section view shows in an iframe.
 - `src/server.js`: static pages plus `/api/static`, `/api/live`, `/api/status`, `/api/tips`, `/api/models`
-  (committed models in `public/models/`), `/api/refresh` (reload layers now; the map's Refresh button), `/api/events` (SSE).
+  (local models in `public/models/`), `/api/refresh` (reload layers now; the map's Refresh button), `/api/events` (SSE).
   `/api/static` is stale-while-revalidate (60 s TTL, the map asks every minute): loaded at startup (`warm`), an expired copy is served at once while a
   fresh one loads, then SSE `static` tells open maps to refetch. Layers from a save reload as soon as FRM is back.
 - `src/index.js`: entry point and flags.

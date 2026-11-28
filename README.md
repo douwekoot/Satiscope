@@ -258,7 +258,7 @@ npm run model:extract -- rotor-factory     # writes public/models/rotor-factory/
 
 The extractor uses the newest save and live data. Use `--save` and `--live-file` to select specific files.
 
-**Rebuild** designs go in `public/models/<slug>/rebuild.json`; `npm test` checks their balance.
+**Rebuild** designs go in `public/models/<slug>/rebuild.json`; `npm test` checks their balance. Models stay on your machine: `public/models/` is gitignored.
 
 **Security.**
 
