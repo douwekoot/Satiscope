@@ -107,3 +107,37 @@ test('tips and the Work layer fill from the demo data', async ({ page }) => {
   await expect(page.locator('#workList')).not.toBeEmpty();
   expect(await page.evaluate(() => on.areas)).toBe(true);
 });
+
+// A Windows toast opens the map with #show=<target>; the map selects that thing or highlights the circuit.
+test('an alert link selects its train, or highlights its circuit', async ({ page }) => {
+  await openMap(page);
+  const train = await page.evaluate(() => data.live.trains[0]);
+  await page.evaluate((id) => { location.hash = `show=${encodeURIComponent(JSON.stringify({ type: 'trains', id }))}`; }, train.id);
+  await expect(page.locator('#details')).toBeVisible();
+  expect(await page.evaluate(() => [selected?.key, selected?.item.id])).toEqual(['trains', train.id]);
+  expect(await page.evaluate(() => location.hash)).toBe(''); // cleared, so the next toast for it navigates again
+
+  const circuit = await page.evaluate(() => data.live.factories.find((p) => Number.isFinite(p.circuit)).circuit);
+  await page.goto(`/#show=${encodeURIComponent(JSON.stringify({ type: 'circuit', id: circuit, circuits: [circuit] }))}`);
+  await page.waitForFunction((c) => focus === `circuit-${c}`, circuit);
+  const lit = await page.evaluate(() => data.live.factories.filter(focusTest().test).length);
+  expect(lit).toBeGreaterThan(0); // the circuit's machines stay bright, the rest dims
+});
+
+test('alert settings change and show the server value', async ({ page }) => {
+  await openMap(page);
+  await page.locator('#toggleSettings').click();
+  await expect(page.locator('#settingsSheet')).toBeVisible();
+  await expect(page.locator('#layersSheet')).toBeHidden();
+  const storage = page.locator('input[data-alert="storageFull"]');
+  await expect(storage).not.toBeChecked(); // off by default
+  await storage.check();
+  await expect(page.locator('#settingsNote')).toHaveText(/Applied until the companion stops/);
+  expect((await (await page.request.get('/api/settings')).json()).alerts.storageFull).toBe(true);
+  await page.locator('#setBattery').fill('20');
+  await expect.poll(async () => (await (await page.request.get('/api/settings')).json()).alerts.batteryMinutes).toBe(20);
+  // Back to the defaults, since other tests share this companion.
+  await page.locator('#setBattery').fill('10');
+  await storage.uncheck();
+  await expect.poll(async () => (await (await page.request.get('/api/settings')).json()).alerts).toMatchObject({ storageFull: false, batteryMinutes: 10 });
+});

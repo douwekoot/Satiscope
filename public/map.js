@@ -626,13 +626,18 @@ function toggle(button, panel, storeKey) {
 toggle($('toggleLayers'), $('layersSheet'), 'layersOpen');
 toggle($('toggleSheet'), $('sheet'), 'sheetOpen');
 toggle($('toggleWork'), $('workSheet'), 'workOpen');
-// Work and Layers share the top-right spot: opening one closes the other. Opening Work shows the area boxes.
+toggle($('toggleSettings'), $('settingsSheet'), 'settingsOpen');
+// Work, Layers and Settings share the top-right spot: opening one closes the others. Opening Work shows the area boxes.
+const CORNER = [['toggleWork', 'workSheet'], ['toggleLayers', 'layersSheet'], ['toggleSettings', 'settingsSheet']];
+for (const [btn, sheet] of CORNER) {
+  $(btn).addEventListener('click', () => {
+    if ($(sheet).hidden) return;
+    for (const [b, s] of CORNER) if (b !== btn && !$(s).hidden) $(b).click();
+  });
+}
 $('toggleWork').addEventListener('click', () => {
-  if ($('workSheet').hidden) return;
-  if (!$('layersSheet').hidden) $('toggleLayers').click();
-  if (!on.areas) { on.areas = true; store.set('layers', on); syncLayerBoxes(); }
+  if (!$('workSheet').hidden && !on.areas) { on.areas = true; store.set('layers', on); syncLayerBoxes(); }
 });
-$('toggleLayers').addEventListener('click', () => { if (!$('layersSheet').hidden && !$('workSheet').hidden) $('toggleWork').click(); });
 function syncLayerBoxes() { for (const b of $('layers').querySelectorAll('input[data-layer]')) b.checked = !!on[b.dataset.layer]; dirty = true; }
 function focusArea(a) {
   const [x0, y0, x1, y1] = areaBox(a);
@@ -1003,15 +1008,133 @@ function connect() {
       if (fresh) { selected.item = fresh; showDetails(); } else if (selected.key === 'players') select(null); // went offline
     }
     renderCounts();
+    applyShow();
     dirty = true;
   });
 }
+
+// ---------- settings: alerts (Windows notifications shown by the desktop app) ----------
+const ALERT_LABELS = [
+  ['fuse', 'Fuse tripped'],
+  ['batteryLow', 'Batteries running low'],
+  ['batteryEmpty', 'Batteries empty'],
+  ['derailed', 'Train derailed'],
+  ['storageFull', 'Storage just filled up'],
+];
+let alertSettings = null;
+let settingsTimer = null;
+function renderSettings() {
+  const a = alertSettings;
+  const note = $('settingsNote');
+  if (!a) { note.textContent = 'This companion has no alerts.'; return; }
+  const box = (key, label) => {
+    const input = el('input', { type: 'checkbox', checked: !!a[key] });
+    input.dataset.alert = key;
+    input.disabled = key !== 'enabled' && !a.enabled;
+    input.onchange = () => changeSettings({ ...pendingTiming(), [key]: input.checked });
+    return el('tr', { className: key !== 'enabled' && !a.enabled ? 'off' : '' }, el('td', { className: 'lbl' }, el('label', {}, input, label)));
+  };
+  $('alertKinds').tBodies[0].replaceChildren(box('enabled', 'Show alerts'), ...ALERT_LABELS.map(([k, l]) => box(k, l)));
+  $('setBattery').value = a.batteryMinutes;
+  $('setRemind').value = a.remindMin;
+  const [from, to] = (a.quietHours || '23:00-07:00').split('-').map((t) => t.padStart(5, '0'));
+  $('setQuiet').checked = !!a.quietHours;
+  $('setQuietFrom').value = from;
+  $('setQuietTo').value = to;
+  for (const id of ['setBattery', 'setRemind', 'setQuiet', 'setQuietFrom', 'setQuietTo']) $(id).disabled = !a.enabled;
+  $('setQuietFrom').disabled = $('setQuietTo').disabled = !a.enabled || !a.quietHours;
+}
+async function changeSettings(change) {
+  const note = $('settingsNote');
+  try {
+    const r = await fetch('/api/settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alerts: change }),
+    });
+    const d = await r.json();
+    if (d.alerts) alertSettings = d.alerts;
+    note.textContent = d.error ? d.error : d.saved ? 'Saved.' : 'Applied until the companion stops (demo or no settings file).';
+  } catch (e) {
+    note.textContent = `Not saved: ${e.message || e}`;
+  }
+  renderSettings();
+}
+// The timing fields as a change, or null when one is invalid (it stays highlighted).
+function timingValues() {
+  const fields = [$('setBattery'), $('setRemind'), $('setQuietFrom'), $('setQuietTo')];
+  if (!fields.every((f) => f.disabled || f.checkValidity())) { $('settingsNote').textContent = 'Check the highlighted value.'; return null; }
+  const quiet = $('setQuiet').checked && $('setQuietFrom').value && $('setQuietTo').value
+    ? `${$('setQuietFrom').value}-${$('setQuietTo').value}` : null;
+  return { batteryMinutes: Number($('setBattery').value), remindMin: Number($('setRemind').value), quietHours: quiet };
+}
+// A typed value waiting for its save goes along with any other change, so a re-render never drops it.
+function pendingTiming() {
+  if (!settingsTimer) return {};
+  clearTimeout(settingsTimer);
+  settingsTimer = null;
+  return timingValues() || {};
+}
+function timingChange() {
+  clearTimeout(settingsTimer);
+  settingsTimer = setTimeout(() => {
+    settingsTimer = null;
+    const v = timingValues();
+    if (v) changeSettings(v);
+  }, 400);
+}
+for (const id of ['setBattery', 'setRemind', 'setQuietFrom', 'setQuietTo']) $(id).addEventListener('input', timingChange);
+$('setQuiet').addEventListener('change', () => {
+  $('setQuietFrom').disabled = $('setQuietTo').disabled = !$('setQuiet').checked;
+  timingChange();
+});
+async function loadSettings() {
+  try { alertSettings = (await (await fetch('/api/settings')).json()).alerts; } catch { /* keep */ }
+  renderSettings();
+}
+
+// ---------- alert click-through: #show=<target JSON> ----------
+// A Windows toast opens the map with the problem's target in the hash (electron/notify.cjs showHash):
+// {type: 'trains' | 'storage', id} selects that thing; {type: 'circuit', id, circuits} highlights the circuit's machines.
+let pendingShow = null;
+function readShow() {
+  const m = /^#show=(.+)$/.exec(location.hash);
+  if (!m) return;
+  try { pendingShow = JSON.parse(decodeURIComponent(m[1])); } catch { pendingShow = null; }
+  history.replaceState(null, '', location.pathname + location.search); // a later toast for the same target still navigates
+  applyShow();
+}
+function applyShow() {
+  const t = pendingShow;
+  if (!t || !view || !data.live.factories) return; // retried when live data arrives
+  pendingShow = null;
+  if (t.type === 'circuit') {
+    const ids = new Set((t.circuits || [t.id]).map(Number));
+    const key = `circuit-${t.id}`;
+    FOCUS[key] = { keys: [...MACHINE_LAYERS, 'generators'], test: (p) => ids.has(p.circuit) };
+    if (focus !== key) setFocus(key);
+    const pts = FOCUS[key].keys.flatMap((k) => listOf(k).filter(FOCUS[key].test));
+    if (pts.length) { fit(pts); saveView(); }
+    return;
+  }
+  const item = listOf(t.type).find((p) => p.id === t.id || p.name === t.id);
+  if (!item) return;
+  if (!on[t.type]) {
+    on[t.type] = true;
+    store.set('layers', on);
+    const box = document.querySelector(`input[data-layer="${t.type}"]`);
+    if (box) box.checked = true;
+  }
+  view.cx = item.x; view.cy = item.y; view.scale = Math.max(view.scale, 0.02);
+  saveView();
+  select({ key: t.type, item });
+}
+addEventListener('hashchange', readShow);
 
 readTheme();
 buildSheets();
 resize(); // fits to the world bounds until data arrives, so the terrain shows at once
 document.fonts?.ready.then(() => { dirty = true; });
-loadStatic();
+loadStatic().then(readShow);
+loadSettings();
 connect();
 setInterval(loadStatic, 60 * 1000); // asks the server to refresh expired layers; the static event brings them
 

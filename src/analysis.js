@@ -1,4 +1,6 @@
 // Poller history -> compact Summary, plus a short text formatter.
+import { hmsToSec } from './alerts.js';
+
 const arr = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -16,6 +18,11 @@ function powerSection(list) {
       usagePct: capacityMW > 0 ? (consumedMW / capacityMW) * 100 : 0,
       fuseTripped: !!c.FuseTriggered,
       batteryPct: num(c.BatteryPercent),
+      batteryCapacity: num(c.BatteryCapacity),
+      batteryInputMW: num(c.BatteryInput),
+      batteryOutputMW: num(c.BatteryOutput),
+      batteryEmptySec: hmsToSec(c.BatteryTimeEmpty),
+      circuits: arr(c.AssociatedCircuits).map(Number).filter(Number.isFinite), // circuit ids machines carry
     };
   });
   const sum = (k) => circuits.reduce((a, c) => a + c[k], 0);

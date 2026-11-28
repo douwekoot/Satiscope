@@ -6,7 +6,8 @@ import path from 'node:path';
 import { fetchEndpoint } from './frm.js';
 import { staticLayers, liveLayers } from './geometry.js';
 import { areasOf, stockList, phasesOf, StorageWatch } from './areas.js';
-import { USER_DIR } from './config.js';
+import { USER_DIR, saveSetting } from './config.js';
+import { ALERT_DEFAULTS, cleanAlertSettings } from './alerts.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
@@ -54,8 +55,11 @@ export class CompanionServer {
     loadSave = null, // async () => ({ static, live, file, time }) when the game is not running
     maxFeed = 30,
     areaOpts = {}, // Work layer options (companion.config.json "areas")
+    alertEngine = null, // AlertEngine whose options the settings panel reads and changes
+    settingsFile = null, // where changed settings are saved; null = only until the companion stops
   } = {}) {
-    Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts });
+    Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile });
+    this.alerts = []; // recent alerts, newest last (the desktop app shows them as toasts)
     this.feed = []; // newest last: { id, time, text, severity, topic }
     this.nextId = 1;
     this.summaryText = '';
@@ -66,7 +70,7 @@ export class CompanionServer {
     this.staticAt = 0;
     this.staticLoading = null;
     this.save = null; // { file, time } when layers come from a save
-    this.clients = new Set();
+    this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
     this.storageWatch = new StorageWatch();
   }
 
@@ -115,6 +119,14 @@ export class CompanionServer {
     this.feed.push(...items);
     this.feed.splice(0, Math.max(0, this.feed.length - this.maxFeed));
     this.#broadcast('tips', items);
+  }
+
+  // Alerts from AlertEngine: one SSE event per batch, so the app can group a burst into one toast.
+  addAlerts(list) {
+    if (!list?.length) return;
+    this.alerts.push(...list);
+    this.alerts.splice(0, Math.max(0, this.alerts.length - this.maxFeed));
+    this.#broadcast('alerts', list);
   }
 
   status() {
@@ -188,8 +200,12 @@ export class CompanionServer {
 
   // --- HTTP ---
   #broadcast(event, data) {
-    const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    for (const res of this.clients) res.write(msg);
+    let msg = null; // serialised once, only if a client wants it
+    for (const [res, only] of this.clients) {
+      if (only && !only.has(event)) continue;
+      msg ??= `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+      res.write(msg);
+    }
   }
 
   #hostAllowed(req) {
@@ -198,11 +214,56 @@ export class CompanionServer {
     return h === `127.0.0.1:${this.port}` || h === `localhost:${this.port}`;
   }
 
+  // Writes come only from our own pages: same Origin and a JSON body (a form post from another site has neither,
+  // and a cross-site JSON post needs a CORS preflight this server never answers).
+  #writeAllowed(req) {
+    const o = String(req.headers.origin || '').toLowerCase();
+    const json = /^application\/json\b/i.test(String(req.headers['content-type'] || ''));
+    return json && (o === `http://127.0.0.1:${this.port}` || o === `http://localhost:${this.port}`);
+  }
+
+  settings() {
+    return {
+      alerts: this.alertEngine ? { ...this.alertEngine.opts } : null,
+      defaults: { alerts: { ...ALERT_DEFAULTS } },
+      saved: !!this.settingsFile,
+    };
+  }
+
+  async #postSettings(req, res) {
+    if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+    if (!this.alertEngine) return json(res, { error: 'No alerts in this companion' }, 409);
+    let body = '';
+    for await (const chunk of req) {
+      body += chunk;
+      if (body.length > 16384) return json(res, { error: 'Too large' }, 413);
+    }
+    let change;
+    try {
+      change = cleanAlertSettings(JSON.parse(body).alerts);
+    } catch (e) {
+      return json(res, { error: e.message }, 400);
+    }
+    const next = { ...this.alertEngine.opts, ...change };
+    this.alertEngine.setOptions(next);
+    // Saved as the full alerts block, so the file shows every option the panel offers.
+    if (this.settingsFile) {
+      const { clearMin, ...keep } = next;
+      try {
+        saveSetting(this.settingsFile, 'alerts', keep);
+      } catch (e) {
+        return json(res, { ...this.settings(), error: `Applied, but not saved: ${e.message}` }, 500);
+      }
+    }
+    return json(res, this.settings());
+  }
+
   async #handle(req, res) {
     if (!this.#hostAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
-    if (req.method !== 'GET') return send(res, 405, 'text/plain', 'Method not allowed');
     const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
     const p = url.pathname;
+    if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
+    if (req.method !== 'GET') return send(res, 405, 'text/plain', 'Method not allowed');
 
     if (VENDOR[p]) {
       try {
@@ -225,6 +286,8 @@ export class CompanionServer {
       return json(res, this.feed.filter((t) => t.id > since));
     }
     if (p === '/api/live') return json(res, this.live ?? {});
+    if (p === '/api/alerts') return json(res, this.alerts);
+    if (p === '/api/settings') return json(res, this.settings());
     if (p === '/api/models') return json(res, await listModels());
     if (p === '/api/static') {
       try {
@@ -241,10 +304,13 @@ export class CompanionServer {
       }
     }
     if (p === '/api/events') {
+      // ?only=alerts,status: just those events (the desktop app listens for alerts without the big live layers).
+      const only = url.searchParams.get('only') ? new Set(url.searchParams.get('only').split(',')) : null;
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      res.write(`event: status\ndata: ${JSON.stringify(this.status())}\n\n`);
-      res.write(`event: tips\ndata: ${JSON.stringify(this.feed)}\n\n`);
-      this.clients.add(res);
+      res.write(': connected\n\n'); // a comment line, so the headers go out even when no event is due yet
+      if (!only || only.has('status')) res.write(`event: status\ndata: ${JSON.stringify(this.status())}\n\n`);
+      if (!only || only.has('tips')) res.write(`event: tips\ndata: ${JSON.stringify(this.feed)}\n\n`);
+      this.clients.set(res, only);
       req.on('close', () => this.clients.delete(res));
       return;
     }
@@ -262,7 +328,7 @@ export class CompanionServer {
   }
 
   close() {
-    for (const res of this.clients) res.end();
+    for (const res of this.clients.keys()) res.end();
     this.clients.clear();
     return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));
   }

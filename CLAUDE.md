@@ -27,6 +27,7 @@ npm start -- --once        # one cycle, no server (quick live check)
 npm test                   # node --test, uses fixtures in test/fixtures (no game needed)
                            # CI: .github/workflows/test.yml runs it and test:e2e on PRs into dev (Linux, Node 20)
 npm run demo               # companion on the recorded fixtures (--demo): map, tips, Work layer, any OS, no game
+                           # add -- --demo-alerts for a looping script of problems that raises every alert
 npm run test:e2e           # Playwright map tests in e2e/ against --demo on port 8191 (npx playwright install chromium once)
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
@@ -46,6 +47,14 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - `src/analysis.js`: history to `Summary` (power, items, machines, storage, trains); `formatSummary`
   for the terminal; `healthOf` for the map's timetable sheet.
 - `src/tips.js`: deterministic rule engine with dedupe and grouping. It is the only source of tips.
+- `src/alerts.js`: Windows-notification alerts (fuse, batteries low/empty, derailed, storage full), rule-based from
+  the same Summary. `AlertEngine` fires once per problem, reminds every `remindMin`, counts a problem fixed after
+  `clearMin`, holds during quiet hours and pauses. Options: config key `alerts` (`ALERT_DEFAULTS`), changed live by
+  the map's Settings sheet through `POST /api/settings` (the only write endpoint: same-Origin JSON only, saved to
+  the settings file in use, in memory only under `--demo`). `electron/notify.cjs` turns an alert batch into one
+  toast; `electron/main.cjs` listens on `/api/events?only=alerts` and shows it with Electron's `Notification`
+  (window and tray mode, not while the map window has focus). A toast click opens `/#show=<target JSON>`;
+  `map.js` `readShow` selects the train or storage, or focuses the circuit's machines (`circuit-<id>`).
 - `src/config.js`: optional settings file (`--config`, `SATISCOPE_CONFIG`, `companion.config.json` in the
   project, `%APPDATA%/Satiscope/config.json`): world, host, port, interval, saveDir, app
   (false = browser + tray instead of a window), `areas`. `USER_DIR` is `%APPDATA%/Satiscope` (settings, window state,
@@ -72,8 +81,9 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   (`public/models/` is gitignored; the repo ships none). The feature is early and due to grow.
   `public/model.html/js/css` is the three.js viewer at `/model?f=<slug>` (As built / Rebuild, required inputs, `notes.md`);
   `&embed=1` is the narrow-sheet variant the Section view shows in an iframe.
-- `src/server.js`: static pages plus `/api/static`, `/api/live`, `/api/status`, `/api/tips`, `/api/models`
-  (local models in `public/models/`), `/api/refresh` (reload layers now; the map's Refresh button), `/api/events` (SSE).
+- `src/server.js`: static pages plus `/api/static`, `/api/live`, `/api/status`, `/api/tips`, `/api/alerts`, `/api/settings`, `/api/models`
+  (local models in `public/models/`), `/api/refresh` (reload layers now; the map's Refresh button), `/api/events` (SSE;
+  `?only=alerts,status` limits the events).
   `/api/static` is stale-while-revalidate (60 s TTL, the map asks every minute): loaded at startup (`warm`), an expired copy is served at once while a
   fresh one loads, then SSE `static` tells open maps to refetch. Layers from a save reload as soon as FRM is back.
 - `src/index.js`: entry point and flags.

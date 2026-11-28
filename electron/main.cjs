@@ -7,13 +7,16 @@
 // without taking focus from the game, and quit when that companion stops answering.
 // --watch [watcher flags] (the installer's Startup shortcut): run the autostart watcher (src/autostart.js) through
 // this binary as Node, detached, and exit. No window.
+// Alerts: the app listens to the companion's alert events and shows each batch as a Windows toast (window and tray
+// mode alike; not while the map window has focus). Clicking a toast opens the map on the problem.
 // "app": false in the settings: no window. The map opens in the default browser and a tray icon stays while this
 // app runs the companion (attached: the tray icon offers the map instead of opening anything over the game).
 // Security: the renderer is sandboxed (contextIsolation, no nodeIntegration, sandbox, no preload). Only pages on
 // http://127.0.0.1:<port> load in the app; http(s) links elsewhere open in the default browser. The app never
 // reads the FRM token; the companion stays bound to 127.0.0.1.
 'use strict';
-const { app, BrowserWindow, Menu, Tray, shell, dialog, screen, session } = require('electron');
+const { app, BrowserWindow, Menu, Tray, Notification, shell, dialog, screen, session } = require('electron');
+const { toastFor, SseParser } = require('./notify.cjs');
 const { spawn } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const http = require('node:http');
@@ -216,6 +219,51 @@ function harden(contents) {
   }
 }
 
+// ---- alerts: Windows toasts ----
+const toasts = new Set(); // shown toasts, kept referenced so their click still arrives
+let quitting = false;
+
+function openTarget(hash) {
+  const url = `${ORIGIN}/${hash}`;
+  if (!win) return shell.openExternal(url); // browser mode
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  win.loadURL(url); // same page: only the hash changes, the map shows the target
+}
+
+function showAlerts(list) {
+  if (win && win.isVisible() && win.isFocused()) return; // the map is in front of you already
+  const t = toastFor(list);
+  if (!t) return;
+  const n = new Notification({ title: t.title, body: t.body, icon: ICON });
+  toasts.add(n);
+  n.on('click', () => { toasts.delete(n); openTarget(t.hash); });
+  n.on('close', () => toasts.delete(n));
+  n.show();
+}
+
+function listenForAlerts() {
+  if (!Notification.isSupported()) return;
+  let timer = null;
+  const retry = () => {
+    if (timer || quitting) return;
+    timer = setTimeout(() => { timer = null; connect(); }, 5000);
+  };
+  const connect = () => {
+    const req = http.get(`${ORIGIN}/api/events?only=alerts`, (res) => {
+      if (res.statusCode !== 200) { res.resume(); return retry(); }
+      const parser = new SseParser((event, data) => event === 'alerts' && showAlerts(data));
+      res.setEncoding('utf8');
+      res.on('data', (d) => parser.push(d));
+      res.on('end', retry);
+      res.on('error', retry);
+    });
+    req.on('error', retry);
+  };
+  connect();
+}
+
 // ---- browser mode ("app": false) ----
 const openInBrowser = () => shell.openExternal(`${ORIGIN}/`);
 
@@ -245,11 +293,12 @@ async function browserMode() {
     // Started with the game: offer the map without opening anything over it.
     createTray(false);
     tray.displayBalloon({ title: TITLE, content: 'Your factory map is ready. Click to open it in your browser.' });
+    listenForAlerts();
     followCompanion();
     return;
   }
   openInBrowser();
-  if (companion) createTray(true); // keep the companion this app started until Quit
+  if (companion) { createTray(true); listenForAlerts(); } // keep the companion this app started until Quit
   else app.quit(); // another process runs it (autostart); the browser tab was all that was asked for
 }
 
@@ -311,10 +360,11 @@ if (!app.requestSingleInstanceLock()) {
     if (ATTACH) createWindow();
     if (!win) return; // closed while the companion started
     win.loadURL(`${ORIGIN}/`);
+    listenForAlerts();
     if (ATTACH) followCompanion();
   });
   // Closing the map closes the app (and the companion, if this app started it).
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', stopCompanion);
+  app.on('will-quit', () => { quitting = true; stopCompanion(); });
   process.on('exit', stopCompanion);
 }
