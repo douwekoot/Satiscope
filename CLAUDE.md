@@ -20,6 +20,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `docs/design-language.md` | Full design language: tokens, status icons, layout, component patterns, open points. |
 | `.impeccable/design-full.md` | Old (amber, Archivo) design detail, stale until regenerated. Full design system: every section and component in detail (section view, work areas, 3D page). Edit component and layout detail here. |
 | `.impeccable/design.json`, `.impeccable/surfaces/` | Machine-readable design tokens and the map surface's direction contract. |
+| `docs/design-references.md` | Redesign references: Ant Design components and its agent tools (MCP server in `.mcp.json`, CLI, llms.txt), ficsit.app colours and the antd theme, Impeccable for audits, banned clichés. |
 
 ## Commands
 
