@@ -6,7 +6,7 @@ async function openMap(page) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto('/');
+  await page.goto('/map');
   // Live machines and static layers have both arrived.
   await page.waitForFunction(() => data.live.factories?.length > 0 && data.static.belts?.length > 0);
   // The map refits while layers arrive (a later static event can move it); wait until the view holds still.
@@ -109,13 +109,13 @@ test('tips and the Work layer fill from the demo data', async ({ page }) => {
 });
 
 // A Windows toast opens the map with #show=<alert>; the entry shows the alert and the map rings its target.
-const showUrl = (alert) => `/#show=${encodeURIComponent(JSON.stringify(alert))}`;
+const showUrl = (alert) => `/map#show=${encodeURIComponent(JSON.stringify(alert))}`;
 
 test('an alert link selects its train and explains the alert', async ({ page }) => {
   await openMap(page);
   const train = await page.evaluate(() => data.live.trains[0]);
   const alert = { kind: 'derailed', title: 'Train to Coal derailed', body: 'Put it back on the track.', target: { type: 'trains', id: train.id } };
-  await page.evaluate((u) => { location.hash = u.slice(2); }, showUrl(alert));
+  await page.evaluate((u) => { location.hash = u.slice(u.indexOf('#') + 1); }, showUrl(alert));
   await expect(page.locator('#details')).toBeVisible();
   await expect(page.locator('#detailsTitle')).toHaveText(alert.title);
   await expect(page.locator('#detailsBody')).toContainText(alert.body);

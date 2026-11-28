@@ -1,0 +1,167 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, App as AntApp, Badge, Button, ConfigProvider, Empty, Flex, Grid, Layout, Menu, Typography } from 'antd';
+import {
+  AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, ContainerOutlined, InboxOutlined,
+  ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
+} from '@ant-design/icons';
+import { C, themeConfig } from './theme.js';
+import { CompanionProvider, gameState, useCompanion } from './companion.jsx';
+import Dashboard from './pages/Dashboard.jsx';
+import MapPage from './pages/MapPage.jsx';
+import Trains from './pages/Trains.jsx';
+import Power from './pages/Power.jsx';
+import Work from './pages/Work.jsx';
+import './styles.css';
+
+const NAV = [
+  { key: 'dashboard', icon: <AppstoreOutlined />, label: 'Dashboard' },
+  { key: 'overview', icon: <BarChartOutlined />, label: 'Overview' },
+  { key: 'map', icon: <CompassOutlined />, label: 'Map' },
+  { key: 'work', icon: <CheckSquareOutlined />, label: 'Work' },
+  { key: 'trains', icon: <ContainerOutlined />, label: 'Trains' },
+  { key: 'power', icon: <ThunderboltOutlined />, label: 'Power' },
+  { key: 'storage', icon: <InboxOutlined />, label: 'Storage' },
+  { type: 'divider' },
+  { key: 'mp', icon: <TeamOutlined />, label: 'Multiplayer', disabled: true },
+  { key: 'server', icon: <CloudServerOutlined />, label: 'Server', disabled: true },
+  { key: 'settings', icon: <SettingOutlined />, label: 'Settings' },
+];
+const TITLES = { overview: 'Overview', dashboard: 'Dashboard', map: 'Map', work: 'Work', trains: 'Trains', power: 'Power', storage: 'Storage', settings: 'Settings' };
+
+// Pages register here as the port goes on. Until a page exists it shows a placeholder.
+const PAGES = { dashboard: Dashboard, map: MapPage, trains: Trains, power: Power, work: Work };
+
+function useHashPage() {
+  const read = () => { const k = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; return TITLES[k] ? k : 'dashboard'; };
+  const [page, setPage] = useState(read);
+  useEffect(() => { const f = () => setPage(read()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
+  // go('map', 'np-A9') opens the Map tab with that target ringed (#/map?show=...)
+  return [page, (p, show) => { window.location.hash = `/${p}${show ? `?show=${encodeURIComponent(show)}` : ''}`; }];
+}
+
+function Brand({ collapsed }) {
+  return (
+    <div className="brand">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="11" fill={C.text2} />
+        <path d="M7 12.5l3.2 3.2L17.5 8.5" stroke={C.orange} strokeWidth="2.6" fill="none" strokeLinecap="square" />
+      </svg>
+      {collapsed ? null : <span>Satiscope</span>}
+    </div>
+  );
+}
+
+function useSecondsSince(t) {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(id); }, []);
+  return t ? Math.max(0, Math.round((Date.now() - t) / 1000)) : null;
+}
+
+function StatusLine() {
+  const c = useCompanion();
+  const gs = gameState(c);
+  const secs = useSecondsSince(c.updatedAt);
+  const world = c.status?.health?.world || 'Your world';
+  const m = {
+    live: ['Live', `${world}, updated ${secs ?? 0} s ago`],
+    paused: ['Paused', `${world}, figures frozen`],
+    closed: ['Game closed', c.status?.save ? 'Showing the newest save' : 'Waiting for the game'],
+    loading: ['Connecting', 'Waiting for the companion'],
+  }[gs];
+  return (
+    <Flex align="center" gap={8} className="status">
+      <Badge status={gs === 'live' ? 'success' : gs === 'paused' ? 'warning' : 'default'} text={<b>{m[0]}</b>} />
+      <Typography.Text type="secondary" style={{ fontSize: 12 }}>{m[1]}</Typography.Text>
+    </Flex>
+  );
+}
+
+function Banner({ go }) {
+  const gs = gameState(useCompanion());
+  if (gs === 'paused') return <Alert type="warning" showIcon={false} title="Game paused" description="Figures are frozen. Tips and alerts wait until you unpause." />;
+  if (gs === 'closed') {
+    return <Alert type="info" showIcon={false} title="Satisfactory is not running" description="Live figures need the game. The map still works from your newest save."
+      action={<Button onClick={() => go('map')}>Open map</Button>} />;
+  }
+  return null;
+}
+
+function Placeholder({ page }) {
+  return (
+    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`${TITLES[page]} is not ported to the new app yet.`}>
+      <Button href="/">Open the current map</Button>
+    </Empty>
+  );
+}
+
+// Alerts raised while the Satiscope window is not focused (fuse, batteries, derailed train, full storage) show as an
+// Ant notification with a Show action. In-app feedback uses messages instead. A minimised or hidden window gets
+// Electron's own Windows toast (electron/main.cjs).
+const ALERT_PAGE = { fuse: 'power', batteryEmpty: 'power', batteryLow: 'power', derailed: 'trains', storageFull: 'storage' };
+function useDesktopAlerts(go) {
+  const { notification } = AntApp.useApp();
+  const { onAlerts } = useCompanion();
+  useEffect(() => onAlerts((list) => {
+    if (document.hasFocus()) return;
+    for (const a of list) {
+      const key = `alert-${a.kind}-${Date.now()}`;
+      const page = ALERT_PAGE[a.kind] || 'dashboard';
+      notification[a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
+        key, placement: 'bottomRight', duration: 0, title: a.title, description: a.body,
+        actions: <Button size="small" onClick={() => { go(page); notification.destroy(key); }}>Show</Button>,
+      });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [notification, onAlerts]);
+}
+
+function Shell() {
+  const [page, go] = useHashPage();
+  useDesktopAlerts(go);
+  const c = useCompanion();
+  const narrow = !Grid.useBreakpoint().md;
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
+  const setCollapsedStored = (v) => { setCollapsed(v); try { localStorage.setItem('sc-rail-collapsed', v ? '1' : '0'); } catch { /* ignore */ } };
+  const Page = PAGES[page];
+
+  const menu = useMemo(() => (
+    <Menu mode={narrow ? 'horizontal' : 'inline'} selectedKeys={[page]} items={NAV} onClick={(e) => go(e.key)}
+      style={{ borderInlineEnd: 0, flex: 1, minWidth: 0, background: 'transparent' }} />
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [page, narrow]);
+
+  const content = (
+    <Layout.Content className="content">
+      <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
+        <h1>{TITLES[page]}</h1>
+        <Flex align="center" gap={12} wrap>
+          <StatusLine />
+          <Button icon={<ReloadOutlined />} loading={c.refreshing} onClick={c.refresh} aria-label="Refresh">Refresh</Button>
+        </Flex>
+      </Flex>
+      <Banner go={go} />
+      {Page ? <Page key={window.location.hash} go={go} /> : <Placeholder page={page} />}
+    </Layout.Content>
+  );
+
+  return narrow
+    ? <Layout style={{ minHeight: '100vh' }}><Layout.Header className="topbar"><Brand />{menu}</Layout.Header>{content}</Layout>
+    : (
+      <Layout style={{ minHeight: '100vh' }}>
+        <Layout.Sider collapsible collapsed={collapsed} onCollapse={setCollapsedStored} width={200} collapsedWidth={64} className="sider">
+          <Brand collapsed={collapsed} />{menu}
+        </Layout.Sider>
+        <Layout>{content}</Layout>
+      </Layout>
+    );
+}
+
+export default function App() {
+  return (
+    <ConfigProvider theme={themeConfig}>
+      <AntApp message={{ maxCount: 3 }} notification={{ placement: 'bottomRight' }}>
+        <CompanionProvider><Shell /></CompanionProvider>
+      </AntApp>
+    </ConfigProvider>
+  );
+}

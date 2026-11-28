@@ -1,0 +1,75 @@
+// Live data from the companion on the same origin: /api/status, /api/live, /api/tips, /api/alerts and the
+// /api/events stream. One provider at the top of the app; pages read it with useCompanion().
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+
+const Ctx = createContext(null);
+export const useCompanion = () => useContext(Ctx);
+
+const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${url}: ${r.status}`))));
+
+export function CompanionProvider({ children }) {
+  const [status, setStatus] = useState(null); // { online, summary, health, save }
+  const [live, setLive] = useState(null);
+  const [tips, setTips] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [connected, setConnected] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState(null);
+  const [staticAt, setStaticAt] = useState(0); // changes when the companion has reloaded the static layers
+  const [refreshing, setRefreshing] = useState(false);
+  const alertListeners = useRef(new Set());
+
+  useEffect(() => {
+    let closed = false;
+    getJson('/api/live').then((d) => { if (!closed && d && Object.keys(d).length) { setLive(d); setUpdatedAt(Date.now()); } }).catch(() => {});
+    getJson('/api/alerts').then((d) => !closed && setAlerts(d)).catch(() => {});
+    const es = new EventSource('/api/events');
+    es.onopen = () => setConnected(true);
+    es.onerror = () => setConnected(false); // EventSource reconnects by itself
+    const on = (name, fn) => es.addEventListener(name, (e) => { try { fn(JSON.parse(e.data)); } catch { /* ignore a bad frame */ } });
+    on('status', (d) => setStatus(d));
+    on('live', (d) => { setLive(d); setUpdatedAt(Date.now()); });
+    on('tips', (d) => setTips((old) => {
+      // The first frame is the whole feed, later frames add to it.
+      const seen = new Set(old.map((t) => t.id));
+      return [...old, ...d.filter((t) => !seen.has(t.id))].slice(-60);
+    }));
+    on('alerts', (d) => { setAlerts((old) => [...old, ...d].slice(-30)); alertListeners.current.forEach((fn) => fn(d)); });
+    on('static', (d) => setStaticAt(d.at));
+    return () => { closed = true; es.close(); };
+  }, []);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    try { await getJson('/api/refresh'); } catch { /* the status line shows the state */ } finally { setRefreshing(false); }
+  }, []);
+
+  const onAlerts = useCallback((fn) => { alertListeners.current.add(fn); return () => alertListeners.current.delete(fn); }, []);
+
+  const value = useMemo(
+    () => ({ status, live, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts }),
+    [status, live, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+// The static layers (belts, rails, power lines, about 1 MB): loaded on first use and again when the companion reloads them.
+let staticCache = null;
+export function useStaticLayers() {
+  const { staticAt } = useCompanion();
+  const [layers, setLayers] = useState(staticCache?.layers ?? null);
+  useEffect(() => {
+    let live = true;
+    if (staticCache && staticCache.at === staticAt) { setLayers(staticCache.layers); return undefined; }
+    getJson('/api/static').then((d) => { staticCache = { at: staticAt, layers: d }; if (live) setLayers(d); }).catch(() => {});
+    return () => { live = false; };
+  }, [staticAt]);
+  return layers;
+}
+
+// 'live' | 'paused' | 'closed' | 'loading': what the header and banner show.
+export function gameState({ status, connected }) {
+  if (!connected && !status) return 'loading';
+  if (!status) return 'loading';
+  if (status.online) return status.health?.paused ? 'paused' : 'live';
+  return 'closed';
+}
