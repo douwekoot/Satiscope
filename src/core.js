@@ -1,4 +1,4 @@
-// Headless core: poller, summary, tips, alerts, saved history and the local HTTP API, with no UI of its own.
+// Headless core: poller, summary, tips, alerts, saved history, save backups and the local HTTP API, with no UI of its own.
 // index.js (CLI), the Electron app, the browser and a phone are all clients of this: they read the HTTP API on
 // 127.0.0.1 (see docs/client-api.md). startCore() does not touch process.exit or the console unless `log` says so.
 import { Poller } from './poller.js';
@@ -8,6 +8,7 @@ import { AlertEngine } from './alerts.js';
 import { CompanionServer } from './server.js';
 import { loadSaveLayers } from './save.js';
 import { HistoryStore } from './history.js';
+import { SaveBackups, DemoBackups } from './backups.js';
 import { DEFAULTS, historyFile } from './config.js';
 
 const noop = () => {};
@@ -17,10 +18,11 @@ const noop = () => {};
  * Options (all resolved by the caller, see index.js):
  *   host, intervalS, historySize, port, serve, saveDir, areas, alerts (alert options), settingsFile,
  *   history ({enabled, retentionDays, sampleSeconds}), historyFile (default: config.historyFile(); ':memory:' ok),
+ *   backups ({enabled, intervalMin, keep, dir}; see src/backups.js),
  *   demo / demoAlerts, fetchFn, once,
  *   log(line)       lifecycle lines (connected, offline, alerts, tips); default silent
  *   printSummary    also log the per-poll summary (the CLI's normal mode)
- * Returns { poller, server, alerts, tips, history, finished, stop() }. `finished` resolves in `once` mode after the
+ * Returns { poller, server, alerts, tips, history, backups, finished, stop() }. `finished` resolves in `once` mode after the
  * first cycle (or the first failure); server start-up errors reject startCore.
  */
 export async function startCore(o = {}) {
@@ -64,6 +66,12 @@ export async function startCore(o = {}) {
     }
   }
 
+  // Local save backups (copies of the newest world saves in USER_DIR/backups). Demo: a fake list, no disk.
+  const backups = once ? null : demo
+    ? new DemoBackups(o.backups)
+    : new SaveBackups({ ...(o.backups || {}), saveDir: saveDir || undefined, log: (m) => log(`[${new Date().toLocaleTimeString()}] ${m}`) });
+  backups?.start();
+
   let server = null;
   if (serve && !once) {
     server = new CompanionServer({
@@ -72,6 +80,7 @@ export async function startCore(o = {}) {
       areaOpts: areas,
       alertEngine: alerts,
       history,
+      backups,
       settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
       fetchFn,
       loadSave: demo ? null : () => loadSaveLayers({ dir: saveDir }),
@@ -80,6 +89,7 @@ export async function startCore(o = {}) {
       await server.listen();
     } catch (e) {
       history?.close();
+      backups?.stop();
       const err = new Error(`Could not start the local server on 127.0.0.1:${port} (${e.code || e.message}). Use --port or --no-serve.`);
       err.cause = e;
       throw err;
@@ -136,10 +146,11 @@ export async function startCore(o = {}) {
   poller.start();
 
   return {
-    poller, server, alerts, tips, history, finished,
-    /** Stop polling, close the server and the history file. */
+    poller, server, alerts, tips, history, backups, finished,
+    /** Stop polling and backups, close the server and the history file. */
     async stop() {
       poller.stop();
+      backups?.stop();
       await server?.close();
       history?.close();
     },

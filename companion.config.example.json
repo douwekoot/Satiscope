@@ -27,5 +27,11 @@
     "enabled": true,
     "retentionDays": 30,
     "sampleSeconds": 60
+  },
+  "backups": {
+    "enabled": true,
+    "intervalMin": 30,
+    "keep": 20,
+    "dir": null
   }
 }

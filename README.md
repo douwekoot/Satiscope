@@ -192,6 +192,8 @@ npm start
 
 Each problem shows once, with one reminder every 30 minutes while it lasts. There are no alerts while the map window has focus or while the game is paused. Clicking a notification opens the map on the train, the storage or the circuit's machines. Change all of this under Settings in the map. Changes are saved in the `alerts` block of your settings file. To try the notifications without the game, run `npm run app -- --demo --demo-alerts`. Windows only shows notifications for the installed app, because it needs the Start menu shortcut.
 
+**Backups.** While the companion runs, it copies your newest world saves (the three most recently played worlds) to `%APPDATA%\Satiscope\backups\<save name>\`, at startup and then every 30 minutes. A save is copied only when it changed since its last copy, and the newest 20 copies per save are kept; older copies are deleted from the backups folder only. Nothing in your game's save folder is ever changed or deleted. In the app, Settings > Backups lists the copies, has **Back up now**, and lets you turn backups off or change the interval and the number kept. These options are saved in the `backups` block of your settings file, where `dir` sets another folder (it must be outside the save folder). To restore, close the game and copy a backup back into your save folder.
+
 **Desktop app**
 
 ```sh
@@ -218,6 +220,8 @@ The watcher starts the companion when a world loads and stops it when you quit o
 **New app.** Open `http://127.0.0.1:8091/` (the desktop app opens it too). It has a Dashboard (favourites, problems with Mark fixed and Snooze, items), Overview (production per minute and your factories), Map, Work, Trains, Power and Storage (every container, what is full, unchanged or empty, and stock per item) pages. `npm start`, `npm run demo` and `npm run app` build it first with `npm run web:build`. While the window is not in front, alerts appear as notifications in the app. The old map page is still at `http://127.0.0.1:8091/map`.
 
 **Map tab.** Search for an area, machine, train or station and the map flies to it. **Layers** shows or hides machines, generators, storage, belts, rails, trains, stations, power lines, resource nodes, area names, the grid and players (remembered). **Problems only** fades everything that is fine. **Key** explains the shapes. Click anything for its details on the right; **Show on map** from the Dashboard, Trains or Work rings the target. The switch at the bottom right of the map changes between the **Colour map** and the **Dark map** (remembered). The world image comes from `npm run map:fetch` or the installer; without it the map shows the plain ground and says so.
+
+**Pins.** Mark your own places: click **Pin** in the toolbar, then the map (Escape cancels), or right-click the map and choose **Add pin here**. Give the pin a title, an optional note and a kind (Note, To build, Resource, Danger, Base; each has its own shape, Danger is orange). Click a pin for its details, with **Edit**, **Move** (then click the new spot) and **Delete** (with Undo). The search finds pins by title and note, and **Layers** > **Pins** shows or hides them. Pins are kept per world in this browser or app window; the arrow next to **Pin** exports them to a JSON file and imports one (pins with the same id are replaced, the rest added).
 
 **Old map.** `http://127.0.0.1:8091/map` is the first map page, kept until the Map tab replaces it for good. The sheet summarizes power, machines, trains, storage and shortages. Reference marks connect exceptions to map locations:
 

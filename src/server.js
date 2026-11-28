@@ -9,6 +9,7 @@ import { areasOf, stockList, phasesOf, StorageWatch } from './areas.js';
 import { USER_DIR, saveSetting } from './config.js';
 import { ALERT_DEFAULTS, cleanAlertSettings } from './alerts.js';
 import { HISTORY_DEFAULTS, cleanHistorySettings } from './history.js';
+import { BACKUP_DEFAULTS, cleanBackupSettings } from './backups.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
@@ -63,8 +64,9 @@ export class CompanionServer {
     alertEngine = null, // AlertEngine whose options the settings panel reads and changes
     settingsFile = null, // where changed settings are saved; null = only until the companion stops
     history = null, // HistoryStore behind /api/history (null: those endpoints answer 503)
+    backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
   } = {}) {
-    Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history });
+    Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history, backups });
     this.alerts = []; // recent alerts, newest last (the desktop app shows them as toasts)
     this.feed = []; // newest last: { id, time, text, severity, topic }
     this.nextId = 1;
@@ -232,43 +234,62 @@ export class CompanionServer {
     return {
       alerts: this.alertEngine ? { ...this.alertEngine.opts } : null,
       history: this.history ? { ...this.history.opts } : null,
-      defaults: { alerts: { ...ALERT_DEFAULTS }, history: { ...HISTORY_DEFAULTS } },
+      backups: this.backups ? { ...this.backups.opts } : null,
+      defaults: { alerts: { ...ALERT_DEFAULTS }, history: { ...HISTORY_DEFAULTS }, backups: { ...BACKUP_DEFAULTS } },
       saved: !!this.settingsFile,
     };
   }
 
-  async #postSettings(req, res) {
-    if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+  // The request body as JSON (small bodies only); null after an error reply.
+  async #readJson(req, res) {
     let body = '';
     for await (const chunk of req) {
       body += chunk;
-      if (body.length > 16384) return json(res, { error: 'Too large' }, 413);
+      if (body.length > 16384) { json(res, { error: 'Too large' }, 413); return null; }
     }
-    // Body: { alerts?: {...}, history?: {...} }. Everything is checked before anything is applied.
-    let alertChange;
-    let historyChange;
     try {
-      const parsed = JSON.parse(body);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected an object');
-      if (!('alerts' in parsed) && !('history' in parsed)) throw new Error('Nothing to change: send alerts and/or history');
-      if ('alerts' in parsed) alertChange = cleanAlertSettings(parsed.alerts);
-      if ('history' in parsed) historyChange = cleanHistorySettings(parsed.history);
+      const v = JSON.parse(body || '{}');
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Expected an object');
+      return v;
+    } catch (e) {
+      json(res, { error: e.message }, 400);
+      return null;
+    }
+  }
+
+  // Body: { alerts?, history?, backups? }. Everything is checked before anything is applied.
+  async #postSettings(req, res) {
+    if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+    const body = await this.#readJson(req, res);
+    if (!body) return;
+    if (!('alerts' in body) && !('history' in body) && !('backups' in body)) return json(res, { error: 'Nothing to change: send alerts, history and/or backups' }, 400);
+    let alerts; let historyChange; let backups;
+    try {
+      if ('alerts' in body) alerts = cleanAlertSettings(body.alerts);
+      if ('history' in body) historyChange = cleanHistorySettings(body.history);
+      if ('backups' in body) backups = cleanBackupSettings(body.backups);
     } catch (e) {
       return json(res, { error: e.message }, 400);
     }
-    if (alertChange && !this.alertEngine) return json(res, { error: 'No alerts in this companion' }, 409);
+    if (alerts && !this.alertEngine) return json(res, { error: 'No alerts in this companion' }, 409);
     if (historyChange && !this.history) return json(res, { error: 'No history in this companion' }, 409);
+    if (backups && !this.backups) return json(res, { error: 'No backups in this companion' }, 409);
     const saves = [];
-    if (alertChange) {
-      const next = { ...this.alertEngine.opts, ...alertChange };
+    if (alerts) {
+      const next = { ...this.alertEngine.opts, ...alerts };
       this.alertEngine.setOptions(next);
-      // Saved as the full alerts block, so the file shows every option the panel offers.
+      // Saved as full blocks, so the file shows every option the panel offers.
       const { clearMin, ...keep } = next;
       saves.push(['alerts', keep]);
     }
     if (historyChange) {
       this.history.setOptions(historyChange);
       saves.push(['history', { ...this.history.opts }]);
+    }
+    if (backups) {
+      const next = { ...this.backups.opts, ...backups };
+      this.backups.setOptions(next);
+      saves.push(['backups', next]);
     }
     if (this.settingsFile) {
       try {
@@ -301,11 +322,28 @@ export class CompanionServer {
     }
   }
 
+  // Back up the saves now (only those that changed since their newest copy). Same guard as the settings.
+  async #postBackupNow(req, res) {
+    if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+    if (!this.backups) return json(res, { error: 'No backups in this companion' }, 409);
+    if (!(await this.#readJson(req, res))) return;
+    const why = this.backups.problem();
+    if (why) return json(res, { error: why }, 409);
+    try {
+      const r = await this.backups.run();
+      if (r.skipped) return json(res, { error: r.skipped }, 409);
+      return json(res, { ...r, ...(await this.backups.info()) });
+    } catch (e) {
+      return json(res, { error: `Backup failed: ${e.message}` }, 500);
+    }
+  }
+
   async #handle(req, res) {
     if (!this.#hostAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
     const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
     const p = url.pathname;
     if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
+    if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'Method not allowed');
 
     if (VENDOR[p]) {
@@ -351,6 +389,7 @@ export class CompanionServer {
     if (p === '/api/history') return this.#getHistory(url, res);
     if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, { error: 'History is not available' }, 503);
     if (p === '/api/models') return json(res, await listModels());
+    if (p === '/api/backups') return json(res, this.backups ? await this.backups.info() : { enabled: false, items: [], problem: 'No backups in this companion' });
     if (p === '/api/static') {
       try {
         return send(res, 200, 'application/json; charset=utf-8', await this.staticJson());
