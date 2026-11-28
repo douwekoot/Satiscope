@@ -36,6 +36,27 @@ Use Ant Design as the reference for how components look and behave. Satiscope bu
 | Descriptions | The details card for a selected machine or train. |
 | Empty | Empty states, for example no models or no alerts. |
 
+### Ant Design for agents
+
+Ant Design publishes its docs in forms that coding agents can read. Use them when building or reviewing components.
+
+- MCP server: `.mcp.json` in the repo root registers `antd` (`npx -y @ant-design/cli@6.7.2 mcp`, offline component metadata). Claude Code asks once before it starts a project MCP server.
+- CLI for quick lookups: `npx -y @ant-design/cli info Table`, `antd doc Table`, `antd token Menu` (component tokens), `antd semantic Table` (DOM parts), `antd lint ./public` once Ant is in the code.
+- One component as Markdown: `https://ant.design/components/<name>.md`, for example `table.md`.
+- Everything in one file: https://ant.design/llms.txt (index) and https://ant.design/llms-full.txt (full, large).
+- Visual language: https://ant.design/design.md (`antd design.md`). It describes the light default theme. Satiscope overrides it with the dark algorithm and the ficsit tokens below.
+- Agent skill (optional, local): `npx skills add ant-design/ant-design-cli`.
+
+The CLI reports usage unless `ANTD_NO_AUTO_REPORT=1` is set. The MCP entry sets it.
+
+### Theme for real Ant components
+
+The mock-ups at https://claude.ai/artifact/7S4i6hoqYvjyn3qphsn5ZM use antd 6 with this `ConfigProvider` theme:
+
+- `algorithm`: `darkAlgorithm` (plus `compactAlgorithm` for the compact density setting).
+- Tokens: `colorPrimary` and `colorWarning` #ff6f00, `colorError` #ff4d4f, `colorInfo` #8f8f94, `colorSuccess` #a3a3a3 (no green), `colorBgLayout` #1a1a1c, `colorBgContainer` #202023, `colorBgElevated` #28282c, `colorBorder` #6b6b70 (3:1 on controls), `colorBorderSecondary` #303034, `colorText` #f5f5f5, `colorTextSecondary` #d4d4d4, `colorTextTertiary` #a3a3a3, `colorTextLightSolid` #1d1d1d (dark text on orange fills), `borderRadius` 4, `borderRadiusLG` 6, `borderRadiusSM` 2, `controlHeight` 32, `motion` false.
+- Components: Menu selected item orange text on a 16% orange tint; Table header #28282c with #a3a3a3 text; Alert warning and error use 12% tints with 45% borders.
+
 ## Colour scheme: Satisfactory and ficsit.app
 
 Source: computed styles read from https://ficsit.app/ (the Satisfactory Mod Repository) on 2026-11-28. Only colours and type were taken. No logos, icons or game art.
