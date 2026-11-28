@@ -1,436 +1,231 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-25T11:29:21.902Z",
+  "generatedAt": "2026-11-28T16:28:49.154Z",
   "title": "Design System: Satiscope",
   "extensions": {
     "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#1a1a1c",
+        "cssVar": "--ground"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#202023",
+        "cssVar": "--surface"
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#28282c",
+        "cssVar": "--raised"
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "#303034",
+        "cssVar": "--border"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#6b6b70",
+        "cssVar": "--line"
+      },
+      "text": {
+        "role": "primary",
+        "displayName": "Text",
+        "canonical": "#f5f5f5",
+        "cssVar": "--text"
+      },
+      "text2": {
+        "role": "primary",
+        "displayName": "Text secondary",
+        "canonical": "#d4d4d4",
+        "cssVar": "--text2"
+      },
+      "text3": {
+        "role": "primary",
+        "displayName": "Text label",
+        "canonical": "#a3a3a3",
+        "cssVar": "--text3"
+      },
+      "text4": {
+        "role": "primary",
+        "displayName": "Text tertiary",
+        "canonical": "#8f8f94",
+        "cssVar": "--text4"
+      },
+      "orange": {
+        "role": "secondary",
+        "displayName": "Attention orange",
+        "canonical": "#ff6f00",
+        "cssVar": "--orange"
+      },
+      "red": {
+        "role": "tertiary",
+        "displayName": "Power red",
+        "canonical": "#ff4d4f",
+        "cssVar": "--red"
+      },
       "ink": {
         "role": "neutral",
-        "displayName": "Blue-Black Ink",
-        "canonical": "#10151c",
-        "light": "#eef0f1",
-        "cssVar": "--ink",
-        "tonalRamp": [
-          "#0a0e13",
-          "#10151c",
-          "#1e2631",
-          "#2c3644",
-          "#4d5766",
-          "#7a8494",
-          "#b9c0c9",
-          "#eef0f1"
-        ]
-      },
-      "sheet": {
-        "role": "neutral",
-        "displayName": "Floating Sheet",
-        "canonical": "#10151cf0",
-        "light": "#f7f8f8f2",
-        "cssVar": "--sheet",
-        "lightRendered": "rgba(247,248,248,.949)"
-      },
-      "rule": {
-        "role": "neutral",
-        "displayName": "Slate Rule",
-        "canonical": "#2c3644",
-        "light": "#1f2731",
-        "cssVar": "--rule"
-      },
-      "rule-soft": {
-        "role": "neutral",
-        "displayName": "Soft Row Rule",
-        "canonical": "#1e2631",
-        "light": "#d5dadf",
-        "cssVar": "--rule-soft"
-      },
-      "paper": {
-        "role": "primary",
-        "displayName": "Paper White",
-        "canonical": "#e8e4da",
-        "light": "#141a22",
-        "cssVar": "--text",
-        "tonalRamp": [
-          "#26241f",
-          "#47443c",
-          "#6b675d",
-          "#908b80",
-          "#b3ada1",
-          "#cfc9bc",
-          "#e8e4da",
-          "#f7f5f0"
-        ]
-      },
-      "muted": {
-        "role": "neutral",
-        "displayName": "Graphite Muted",
-        "canonical": "#9aa1ae",
-        "light": "#535c69",
-        "cssVar": "--muted"
-      },
-      "signal-amber": {
-        "role": "secondary",
-        "displayName": "Signal Amber",
-        "canonical": "#f0a73a",
-        "light": "#a35a00",
-        "cssVar": "--attn",
-        "tonalRamp": [
-          "#3a2302",
-          "#5e3a05",
-          "#844f00",
-          "#a35a00",
-          "#c97f12",
-          "#f0a73a",
-          "#f6c57d",
-          "#fbe4c2"
-        ]
-      },
-      "fault-red": {
-        "role": "tertiary",
-        "displayName": "Fault Red",
-        "canonical": "#ee6a5f",
-        "light": "#b3261e",
-        "cssVar": "--fault",
-        "tonalRamp": [
-          "#3b0d0a",
-          "#601612",
-          "#8a1f19",
-          "#b3261e",
-          "#d84a3f",
-          "#ee6a5f",
-          "#f5a29a",
-          "#fbd6d2"
-        ]
-      },
-      "ok-green": {
-        "role": "tertiary",
-        "displayName": "Running Green",
-        "canonical": "#6fbf95",
-        "light": "#2f7d55",
-        "cssVar": "--ok",
-        "tonalRamp": [
-          "#0f2a1c",
-          "#1a4530",
-          "#246243",
-          "#2f7d55",
-          "#4c9f75",
-          "#6fbf95",
-          "#a6d9bd",
-          "#d8efe2"
-        ]
-      },
-      "map-water": {
-        "role": "neutral",
-        "displayName": "Survey Water",
-        "canonical": "#0c131b",
-        "light": "#d9e2e7",
-        "cssVar": "--m-water"
-      },
-      "map-land-lo": {
-        "role": "neutral",
-        "displayName": "Survey Lowland",
-        "canonical": "#19222d",
-        "light": "#f4f3ef",
-        "cssVar": "--m-land-lo"
-      },
-      "map-land-hi": {
-        "role": "neutral",
-        "displayName": "Survey Highland",
-        "canonical": "#2b3542",
-        "light": "#e1ddd3",
-        "cssVar": "--m-land-hi"
-      },
-      "map-belt": {
-        "role": "neutral",
-        "displayName": "Belt Ink",
-        "canonical": "#6b7484",
-        "light": "#8a909a",
-        "cssVar": "--m-belt"
-      },
-      "map-pipe": {
-        "role": "neutral",
-        "displayName": "Pipe Ink",
-        "canonical": "#3f86b0",
-        "light": "#2a76a3",
-        "cssVar": "--m-pipe"
-      },
-      "map-rail": {
-        "role": "neutral",
-        "displayName": "Rail Ink",
-        "canonical": "#a08bd0",
-        "light": "#7a5fb8",
-        "cssVar": "--m-rail"
-      },
-      "map-tube": {
-        "role": "neutral",
-        "displayName": "Hypertube Ink",
-        "canonical": "#3aa69b",
-        "light": "#1f8c82",
-        "cssVar": "--m-tube"
-      },
-      "map-power": {
-        "role": "neutral",
-        "displayName": "Power Line Ink",
-        "canonical": "#c9b45a55",
-        "light": "#9c862566",
-        "cssVar": "--m-power"
-      },
-      "map-pole": {
-        "role": "neutral",
-        "displayName": "Pole Ink",
-        "canonical": "#c9b45a",
-        "light": "#9c8625",
-        "cssVar": "--m-pole"
-      },
-      "map-storage": {
-        "role": "neutral",
-        "displayName": "Storage Ink",
-        "canonical": "#9a8466",
-        "light": "#7d6444",
-        "cssVar": "--m-storage"
-      },
-      "map-producing": {
-        "role": "neutral",
-        "displayName": "Producing",
-        "canonical": "#6fbf95",
-        "light": "#2f8f5d",
-        "cssVar": "--m-producing"
-      },
-      "map-blocked": {
-        "role": "neutral",
-        "displayName": "Backed Up",
-        "canonical": "#8fa8c8",
-        "light": "#4f6f99",
-        "cssVar": "--m-blocked"
-      },
-      "map-idle": {
-        "role": "neutral",
-        "displayName": "Idle",
-        "canonical": "#cfc9bc",
-        "light": "#5d6570",
-        "cssVar": "--m-idle"
-      },
-      "map-paused": {
-        "role": "neutral",
-        "displayName": "Paused",
-        "canonical": "#7d8ccf",
-        "light": "#4a5bb3",
-        "cssVar": "--m-paused"
-      },
-      "map-off": {
-        "role": "neutral",
-        "displayName": "Not Configured",
-        "canonical": "#4d5766",
-        "light": "#a9b0b9",
-        "cssVar": "--m-off"
-      },
-      "map-node": {
-        "role": "neutral",
-        "displayName": "Node Grey",
-        "canonical": "#5d6878",
-        "light": "#8d96a2",
-        "cssVar": "--m-node"
+        "displayName": "Ink on light",
+        "canonical": "#1d1d1d",
+        "cssVar": "--ink"
       }
     },
     "typographyMeta": {
-      "display": {
-        "displayName": "Display",
-        "purpose": "The single headline figure (power MW); 36px under 760px."
-      },
-      "headline": {
-        "displayName": "Headline",
-        "purpose": "Sheet masthead, uppercase; tips page 18px at width 68%."
-      },
       "title": {
-        "displayName": "Title",
-        "purpose": "Detail entry heading."
+        "displayName": "Page title",
+        "purpose": "20 px, 600, one per page."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "24 px tabular figure in Statistic cells."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Table labels and notes."
+        "purpose": "14 px, line height 1.5715."
       },
-      "label": {
-        "displayName": "Label",
-        "purpose": "Uppercase muted section heads with a count flush right."
-      },
-      "numeral": {
-        "displayName": "Numeral",
-        "purpose": "Every count, rate and time; right-aligned in fixed columns."
-      },
-      "mark": {
-        "displayName": "Mark",
-        "purpose": "Amber reference marks on sheet and canvas."
-      },
-      "button": {
-        "displayName": "Button",
-        "purpose": "Tool buttons; disabled goes muted on a soft-rule border."
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "12 px labels, units, timestamps, text3."
       }
     },
     "shadows": [],
     "motion": [
       {
-        "name": "ease-settle",
-        "value": "cubic-bezier(.16, 1, .3, 1)",
-        "purpose": "Meter fill (0.6s), fresh-note settle and changed-count settle (1.2s); all removed under prefers-reduced-motion."
+        "name": "check-pop",
+        "value": "150ms ease-out",
+        "purpose": "Scale 0.4 to 1 on the Resolve check icon. Everything else is static. Removed under prefers-reduced-motion."
       }
     ],
     "breakpoints": [
+      {
+        "name": "wide",
+        "value": "1100px"
+      },
+      {
+        "name": "medium",
+        "value": "1000px"
+      },
       {
         "name": "narrow",
         "value": "760px"
       }
     ],
     "mapGlyphs": {
-      "producing": "filled dot, map-producing",
-      "blocked": "target: small filled dot (0.55r) inside a 1.2px ring, map-blocked",
-      "idle": "1.5px ring, map-idle (note mark ○)",
-      "paused": "filled square, map-paused",
-      "unpowered": "filled dot, fault-red, mark †",
-      "off": "small dot (0.6r), map-off",
-      "train": "diamond, paper (fault-red when derailed), 1.5px ink stroke, mark § when stopped",
-      "station": "outlined square, ink fill, 1.5px paper stroke",
-      "storage": "filled square, map-storage, mark ¶ when just filled",
-      "player": "paper arrowhead with 3px ink stroke inside a 16% paper halo",
-      "selection": "2px paper ring, 11px radius, or 2px paper stroke along a line",
-      "mark": "amber Archivo 800 with a 3px ink knock-out, offset up-right",
-      "resourceNode": "neutral dot in map-node, radius by purity (2.5/3.5/4.5), 1.5px paper ring when exploited"
+      "producing": "filled circle, text2",
+      "blocked": "ringed dot, text2 (backed up)",
+      "idle": "dashed ring, text3",
+      "unpowered": "red triangle with the mark † (no power)",
+      "train_moving": "filled arrow, text",
+      "train_docked": "grey square, text3",
+      "train_stopped": "hatched orange square with the mark § (hatching carries meaning)",
+      "generator": "square, filled when running, dashed outline when idle",
+      "storage": "small square, text3 when full",
+      "station": "outlined square with a label",
+      "player": "ringed arrow, text",
+      "selection": "orange 1.5 px ring"
     }
   },
   "components": [
     {
-      "name": "Tool Button",
+      "name": "Primary Button",
       "kind": "button",
       "refersTo": "button",
-      "description": "Square ruled button for the map tools; inverts to paper when pressed, goes muted when disabled.",
-      "html": "<button class=\"ds-btn\">Fit</button> <button class=\"ds-btn\" aria-pressed=\"true\">Layers</button> <button class=\"ds-btn\" disabled>Player</button>",
-      "css": ".ds-btn { font: 600 12px/1 Archivo, 'Segoe UI', system-ui, sans-serif; font-stretch: 85%; letter-spacing: .02em; color: var(--text, #e8e4da); background: var(--sheet, #10151cf0); border: 1px solid var(--rule, #2c3644); border-radius: 0; padding: 8px 12px; min-height: 32px; cursor: pointer; } .ds-btn:hover { border-color: var(--text, #e8e4da); } .ds-btn:focus-visible { outline: 2px solid var(--focus, #e8e4da); outline-offset: 2px; } .ds-btn:disabled { color: var(--muted, #9aa1ae); border-color: var(--rule-soft, #1e2631); cursor: default; } .ds-btn[aria-pressed=\"true\"] { background: var(--text, #e8e4da); color: var(--ink, #10151c); border-color: var(--text, #e8e4da); }"
+      "description": "Light-filled primary action (\"Show on map\"). Never orange.",
+      "html": "<button class=\"ds-primary\">Show on map</button>",
+      "css": ".ds-primary{font:500 14px/1.5715 Roboto,'Segoe UI',system-ui,sans-serif;color:#1d1d1d;background:#f5f5f5;border:1px solid #f5f5f5;border-radius:4px;height:32px;padding:0 15px;box-shadow:none}.ds-primary:hover{background:#fff}"
     },
     {
-      "name": "Text Button",
-      "kind": "button",
-      "refersTo": "button-text",
-      "description": "Underlined inline control for paired All/None toggles.",
-      "html": "<button class=\"ds-btn-text\">All</button><button class=\"ds-btn-text\">None</button>",
-      "css": ".ds-btn-text { font: 600 11px/1 Archivo, 'Segoe UI', sans-serif; font-stretch: 85%; background: none; border: 0; min-height: 24px; padding: 4px 6px; color: var(--text, #e8e4da); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule, #2c3644); cursor: pointer; } .ds-btn-text:hover { text-decoration-color: currentColor; } .ds-btn-text:focus-visible { outline: 2px solid var(--focus, #e8e4da); outline-offset: 2px; }"
-    },
-    {
-      "name": "Sheet Masthead",
+      "name": "Favourite Cell",
       "kind": "card",
-      "refersTo": "sheet",
-      "description": "Floating ruled sheet opening with the condensed masthead and live status.",
-      "html": "<div class=\"ds-sheet\"><div class=\"ds-mast\"><h1>Grassy Fields</h1><p class=\"ds-src\">live 14:32</p></div></div>",
-      "css": ".ds-sheet { background: var(--sheet, #10151cf0); border: 1px solid var(--rule, #2c3644); padding: 22px 24px 28px; color: var(--text, #e8e4da); font: 400 13px/1.4 Archivo, 'Segoe UI', sans-serif; } .ds-mast { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--text, #e8e4da); padding-bottom: 9px; } .ds-mast h1 { margin: 0; font: 800 22px/1 Archivo, sans-serif; font-stretch: 62%; letter-spacing: .03em; text-transform: uppercase; } .ds-src { margin: 0; color: var(--ok, #6fbf95); font-size: 12px; font-variant-numeric: tabular-nums; } .ds-src::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; }"
+      "refersTo": "card",
+      "description": "One figure on the favourites bar. Selected cell: raised fill and a 2 px orange underline.",
+      "html": "<div class=\"ds-cell\"><span class=\"t\">Power used</span><span class=\"v\">3,194 <small>/ 12,324 MW</small></span></div>",
+      "css": ".ds-cell{display:flex;flex-direction:column;gap:8px;padding:12px 16px;background:#28282c;border-bottom:2px solid #ff6f00;color:#f5f5f5;font:14px Roboto,sans-serif;min-width:180px}.ds-cell .t{font-size:12px;color:#a3a3a3}.ds-cell .v{font-size:24px;font-variant-numeric:tabular-nums}.ds-cell small{font-size:14px;color:#a3a3a3}"
     },
     {
-      "name": "Timetable",
-      "kind": "custom",
-      "refersTo": "section-head",
-      "description": "Section head plus ruled rows: key glyph, mark, label, fixed right-aligned tabular figure. Rows are finding toggles: hover washes soft-rule, pressed inverts to paper with the fill run 6px past each side.",
-      "html": "<div class=\"ds-sec\">Machines <small>142</small></div><table class=\"ds-tt\"><tr><td class=\"k\"><svg viewBox=\"0 0 12 12\" width=\"12\" height=\"12\"><circle cx=\"6\" cy=\"6\" r=\"5\" fill=\"var(--m-producing, #6fbf95)\"/></svg></td><td class=\"m\"></td><td>Producing</td><td class=\"n\">118</td></tr><tr class=\"alert\"><td class=\"k\"><svg viewBox=\"0 0 12 12\" width=\"12\" height=\"12\"><circle cx=\"6\" cy=\"6\" r=\"4.5\" fill=\"none\" stroke=\"var(--m-idle, #cfc9bc)\" stroke-width=\"1.5\"/></svg></td><td class=\"m\">○</td><td>Idle, no input</td><td class=\"n\">9</td></tr><tr class=\"pick\" aria-pressed=\"true\"><td class=\"k\"></td><td class=\"m\">†</td><td>No power</td><td class=\"n\">3</td></tr><tr class=\"zero\"><td class=\"k\"></td><td class=\"m\"></td><td>Paused</td><td class=\"n\">0</td></tr></table>",
-      "css": ".ds-sec { margin: 20px 0 2px; padding-bottom: 5px; border-bottom: 1px solid var(--rule, #2c3644); display: flex; justify-content: space-between; align-items: baseline; font: 700 11px/1 Archivo, sans-serif; font-stretch: 80%; letter-spacing: .12em; text-transform: uppercase; color: var(--muted, #9aa1ae); } .ds-sec small { font: inherit; letter-spacing: .04em; text-transform: none; } .ds-tt { width: 100%; border-collapse: collapse; color: var(--text, #e8e4da); font: 400 13px/1.4 Archivo, sans-serif; } .ds-tt td { padding: 5px 0; border-bottom: 1px solid var(--rule-soft, #1e2631); vertical-align: baseline; } .ds-tt .k { width: 22px; } .ds-tt .m { width: 22px; text-align: center; font-weight: 800; font-stretch: 75%; color: var(--attn, #f0a73a); } .ds-tt .n { width: 72px; text-align: right; font-variant-numeric: tabular-nums lining-nums; font-stretch: 75%; } .ds-tt tr.alert td { font-weight: 700; } .ds-tt tr.alert .m { font-weight: 800; } .ds-tt tr.zero td { color: var(--muted, #9aa1ae); } .ds-tt tr.pick { cursor: pointer; } .ds-tt tr:hover td { background: var(--rule-soft, #1e2631); } .ds-tt tr.pick[aria-pressed=\"true\"] td { background: var(--text, #e8e4da); color: var(--ink, #10151c); font-weight: 700; } .ds-tt tr.pick[aria-pressed=\"true\"] td:first-child { box-shadow: -6px 0 0 var(--text, #e8e4da); } .ds-tt tr.pick[aria-pressed=\"true\"] td:last-child { box-shadow: 6px 0 0 var(--text, #e8e4da); }"
+      "name": "Problem Row",
+      "kind": "list-item",
+      "refersTo": "table-row",
+      "description": "Picked problem row: raised fill, 2 px orange left edge, status icon, state label.",
+      "html": "<div class=\"ds-row\"><span class=\"i\">▲</span><span>No power</span><span class=\"w\">Concrete factory</span><span class=\"n\">2 machines</span></div>",
+      "css": ".ds-row{display:grid;grid-template-columns:24px 1fr 1fr auto;gap:8px;align-items:center;padding:8px 12px;background:#28282c;box-shadow:inset 2px 0 0 #ff6f00;color:#f5f5f5;font:14px Roboto,sans-serif}.ds-row .i{color:#ff4d4f}.ds-row .w{color:#a3a3a3}.ds-row .n{font-variant-numeric:tabular-nums}"
     },
     {
-      "name": "Timetable, Save Mode",
-      "kind": "custom",
-      "refersTo": "section-head",
-      "description": "A save holds no machine state: state rows show dashes and the Machines head reads \"n in save · state live only\" instead of \"count\".",
-      "html": "<div class=\"ds-sec\">Machines <small>142 in save · state live only</small></div><table class=\"ds-tt\"><tr><td class=\"k\"><svg viewBox=\"0 0 12 12\" width=\"12\" height=\"12\"><circle cx=\"6\" cy=\"6\" r=\"5\" fill=\"var(--m-producing, #6fbf95)\"/></svg></td><td class=\"m\"></td><td>Producing</td><td class=\"n\">–</td></tr><tr><td class=\"k\"><svg viewBox=\"0 0 12 12\" width=\"12\" height=\"12\"><circle cx=\"6\" cy=\"6\" r=\"4.5\" fill=\"none\" stroke=\"var(--m-idle, #cfc9bc)\" stroke-width=\"1.5\"/></svg></td><td class=\"m\"></td><td>Idle, no input</td><td class=\"n\">–</td></tr></table>",
-      "css": ".ds-sec { margin: 20px 0 2px; padding-bottom: 5px; border-bottom: 1px solid var(--rule, #2c3644); display: flex; justify-content: space-between; align-items: baseline; font: 700 11px/1 Archivo, sans-serif; font-stretch: 80%; letter-spacing: .12em; text-transform: uppercase; color: var(--muted, #9aa1ae); } .ds-sec small { font: inherit; letter-spacing: .04em; text-transform: none; } .ds-tt { width: 100%; border-collapse: collapse; color: var(--text, #e8e4da); font: 400 13px/1.4 Archivo, sans-serif; } .ds-tt td { padding: 5px 0; border-bottom: 1px solid var(--rule-soft, #1e2631); vertical-align: baseline; } .ds-tt .k { width: 22px; } .ds-tt .m { width: 22px; } .ds-tt .n { width: 72px; text-align: right; font-variant-numeric: tabular-nums lining-nums; font-stretch: 75%; }"
+      "name": "Alert, what to do",
+      "kind": "alert",
+      "refersTo": "alert",
+      "description": "One plain rule-based sentence under the detail body. Warning (orange tint) or error (red tint).",
+      "html": "<div class=\"ds-alert\"><b>What to do.</b> 2 machines without power: connect or remove.</div>",
+      "css": ".ds-alert{padding:8px 12px;border:1px solid rgba(255,77,79,.45);background:rgba(255,77,79,.10);border-radius:4px;color:#f5f5f5;font:14px Roboto,sans-serif}"
     },
     {
-      "name": "Section Empty State",
-      "kind": "custom",
-      "description": "Section view with no elevator building: side buttons hide and two centred lines sit in the free space on ink, a 700 13px paper statement over a muted 12px reason, both with the 3px ink knock-out.",
-      "html": "<div class=\"ds-secempty\"><p class=\"s\">No building with elevator floors.</p><p class=\"r\">Floors are named after Personnel Elevator stops.</p></div>",
-      "css": ".ds-secempty { background: var(--ink, #10151c); min-height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 16px; } .ds-secempty p { margin: 0; paint-order: stroke; -webkit-text-stroke: 3px var(--ink, #10151c); } .ds-secempty .s { font: 700 13px/1.3 Archivo, 'Segoe UI', sans-serif; color: var(--text, #e8e4da); } .ds-secempty .r { font: 400 12px/1.3 Archivo, 'Segoe UI', sans-serif; color: var(--muted, #9aa1ae); }"
-    },
-    {
-      "name": "Power Meter",
-      "kind": "custom",
-      "description": "Large condensed figure over a 6px headroom bar with a peak tick; amber when hot.",
-      "html": "<p class=\"ds-fig\"><strong>1,840</strong><span>of 2,000 MW</span></p><div class=\"ds-meter hot\"><i style=\"width:92%\"></i><u style=\"left:96%\"></u></div>",
-      "css": ".ds-fig { margin: 10px 0 0; display: flex; align-items: baseline; gap: 10px; color: var(--text, #e8e4da); font: 400 13px/1.4 Archivo, sans-serif; } .ds-fig strong { font: 700 48px/1 Archivo, sans-serif; font-stretch: 62%; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .ds-fig span { color: var(--muted, #9aa1ae); } .ds-meter { position: relative; height: 6px; margin-top: 12px; background: var(--rule-soft, #1e2631); } .ds-meter i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text, #e8e4da); transition: width .6s cubic-bezier(.16, 1, .3, 1); } .ds-meter.hot i { background: var(--attn, #f0a73a); } .ds-meter u { position: absolute; top: -4px; bottom: -4px; border-left: 2px solid var(--muted, #9aa1ae); }"
-    },
-    {
-      "name": "Notes",
-      "kind": "custom",
-      "description": "Tips as marked footnotes: amber mark, text, muted time, soft rule.",
-      "html": "<ol class=\"ds-notes\"><li><span class=\"mk\">†</span><span>Power at 92% of capacity.</span><time>14:31</time></li><li><span class=\"mk\">¶</span><span>Storage full at North Yard.</span><time>14:28</time></li></ol>",
-      "css": ".ds-notes { list-style: none; margin: 6px 0 0; padding: 0; color: var(--text, #e8e4da); font: 400 13px/1.4 Archivo, sans-serif; } .ds-notes li { display: grid; grid-template-columns: 20px 1fr auto; column-gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--rule-soft, #1e2631); } .ds-notes .mk { font-weight: 800; font-stretch: 75%; color: var(--attn, #f0a73a); } .ds-notes time { color: var(--muted, #9aa1ae); font-size: 11px; padding-top: 2px; font-variant-numeric: tabular-nums; }"
-    },
-    {
-      "name": "Detail Entry",
-      "kind": "card",
-      "refersTo": "entry",
-      "description": "Ruled detail entry for a clicked map object.",
-      "html": "<div class=\"ds-entry\"><header><h2>Constructor #12</h2><button class=\"ds-x\">Close</button></header><table><tr><td class=\"l\">State</td><td class=\"v f\">No power</td></tr><tr><td class=\"l\">Recipe</td><td class=\"v\">Iron Plate</td></tr></table></div>",
-      "css": ".ds-entry { width: 330px; background: var(--sheet, #10151cf0); border: 1px solid var(--rule, #2c3644); padding: 12px 18px 14px; color: var(--text, #e8e4da); font: 400 13px/1.4 Archivo, sans-serif; } .ds-entry header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--text, #e8e4da); padding-bottom: 6px; } .ds-entry h2 { margin: 0; font: 700 17px/1.15 Archivo, sans-serif; font-stretch: 75%; } .ds-x { font: 600 12px/1 Archivo, sans-serif; color: inherit; background: none; border: 1px solid var(--rule, #2c3644); padding: 6px 10px; cursor: pointer; } .ds-x:hover { border-color: currentColor; } .ds-entry table { width: 100%; border-collapse: collapse; } .ds-entry td { padding: 5px 0; border-bottom: 1px solid var(--rule-soft, #1e2631); } .ds-entry .l { color: var(--muted, #9aa1ae); width: 40%; } .ds-entry .v { font-variant-numeric: tabular-nums; } .ds-entry .v.f { color: var(--fault, #ee6a5f); font-weight: 700; }"
-    },
-    {
-      "name": "Work Task",
-      "kind": "custom",
-      "refersTo": "sheet",
-      "description": "Rebuild-plan row in the Work sheet: paper checkbox, area code in a 34px column, bold area name over a muted task. Done tasks sink, muted and struck through. No amber: plans, not alerts.",
-      "html": "<ol class=\"ds-work\"><li><input type=\"checkbox\"><button><span class=\"c\">A13</span><span><b>Mixed factory 9</b><i>Small outpost, 4 machines: check whether it is still needed.</i></span></button></li><li class=\"done\"><input type=\"checkbox\" checked><button><span class=\"c\">A4</span><span><b>Mixed factory 4</b><i>Retire 2 Biomass Burners: replace with the new generators.</i></span></button></li></ol>",
-      "css": ".ds-work { list-style: none; margin: 0; padding: 0; font: 400 13px/1.4 Archivo, sans-serif; color: var(--text, #e8e4da); } .ds-work li { display: grid; grid-template-columns: 18px 1fr; align-items: start; border-bottom: 1px solid var(--rule-soft, #1e2631); } .ds-work input { margin: 8px 0 0; width: 14px; height: 14px; accent-color: var(--text, #e8e4da); } .ds-work button { all: unset; display: grid; grid-template-columns: 34px 1fr; column-gap: 6px; padding: 6px 0; cursor: pointer; } .ds-work button:hover b { text-decoration: underline; text-underline-offset: 3px; } .ds-work button:focus-visible { outline: 2px solid var(--focus, #e8e4da); outline-offset: -2px; } .ds-work .c { font-weight: 700; font-stretch: 75%; font-variant-numeric: tabular-nums; } .ds-work b { display: block; } .ds-work i { display: block; font-style: normal; color: var(--muted, #9aa1ae); } .ds-work .done b, .ds-work .done i, .ds-work .done .c { color: var(--muted, #9aa1ae); text-decoration: line-through; text-decoration-thickness: 1px; }"
+      "name": "Segmented, problem types",
+      "kind": "tabs",
+      "refersTo": "segmented",
+      "description": "Pager control: problem types with counts, small size, on a raised bar.",
+      "html": "<div class=\"ds-seg\"><span class=\"on\">Power 2</span><span>Trains 1</span><span>Supply 9</span></div>",
+      "css": ".ds-seg{display:inline-flex;background:#1a1a1c;border-radius:4px;padding:2px;font:12px Roboto,sans-serif;color:#a3a3a3}.ds-seg span{padding:2px 8px;border-radius:2px}.ds-seg .on{background:#3a3a3e;color:#f5f5f5}"
     }
   ],
   "narrative": {
-    "northStar": "The Working Timetable",
-    "overview": "The companion reads like a railway working timetable laid over a survey map. The map owns the whole viewport; ruled sheets of blue-black paper float over it carrying the figures. Columns never move; only values change, so a glance from the game lands on the same place every time. Density is high and quiet: counts, rates and states in condensed tabular figures, separated by hairline rules rather than boxes or cards.\n\nExceptions are typeset, not decorated. A problem carries a printer's reference mark (dagger, section, pilcrow, asterisk) in signal amber, and the same mark sits beside the same thing on the map, so the eye matches sheet to spot by shape. Idle is noted with a ring (○), the same ring the map draws. Hue is never the only carrier of state: every machine state has its own glyph shape on the canvas, and on the map amber and red appear only as marks and faults.\n\nThe system refuses the KPI-card row and the game-HUD sidebar: no cards, no tiles, no rounded panels, no shadows, no gradients.",
+    "northStar": "The Quiet Control Room",
+    "overview": "A flat, dark dashboard built from Ant Design parts. The top of the screen answers \"is anything wrong?\" in one look; every figure leads to its problem and every problem to its place on the map. The map drawing is the only custom surface.",
     "keyCharacteristics": [
-      "Full-bleed canvas map; flat ruled sheets float over it at 94% opacity.",
-      "One typeface, Archivo variable, driven along its width axis (62% to 100%) instead of mixing families.",
-      "Tabular lining numerals, right-aligned in fixed-width columns.",
-      "Reference marks († § ¶, plus ○ for idle and * for supply in notes) shared between sheet and map.",
-      "Square corners everywhere; hairlines for structure, a 2px paper rule under each masthead.",
-      "Dark and light themes from one token set (`prefers-color-scheme`, overridable with `data-theme`)."
+      "One attention colour (orange); red only for no power and derailed",
+      "State is never colour alone: shape plus label",
+      "Dark only, flat surfaces, thin borders",
+      "Rule-based \"What to do\" advice, no AI"
     ],
     "rules": [
       {
-        "name": "The One Signal Rule",
-        "body": "Amber means \"needs attention\" and nothing else. Never use it for branding, links, hover, or decoration.",
-        "section": "colors"
+        "name": "The One Attention Colour Rule",
+        "body": "Orange means \"look here\" or \"this is selected\". Never a button fill."
       },
       {
         "name": "The Red Is Power Rule",
-        "body": "Fault red is reserved for no power and derailed. A merely slow or idle thing is never red.",
-        "section": "colors"
+        "body": "Red is only for no power and derailed trains."
       },
       {
-        "name": "The Paper Accent Rule",
-        "body": "Selection and the player are marked in paper white, not a hue. No blue \"active\" colour exists.",
-        "section": "colors"
+        "name": "The Primary Button Rule",
+        "body": "Primary buttons are #f5f5f5 with #1d1d1d text, no shadow."
+      },
+      {
+        "name": "The State Shape Rule",
+        "body": "Every state has its own icon shape and a text label. Reference marks † and § appear on sheet and map."
       },
       {
         "name": "The Tabular Figures Rule",
-        "body": "Every number is set in tabular lining figures at condensed width, right-aligned in a fixed column, so changing values never shift the layout.",
-        "section": "typography"
+        "body": "Figures use tabular numbers and are right-aligned in tables."
       },
       {
-        "name": "The Width Axis Rule",
-        "body": "Hierarchy comes from Archivo's width axis and weight; never introduce a second family.",
-        "section": "typography"
+        "name": "The Flat Rule",
+        "body": "No gradients, glows or shadows. Hatching only where it carries meaning."
       },
       {
-        "name": "The Flat Sheet Rule",
-        "body": "Sheets are paper on a table: border and translucency only, never box-shadow or blur.",
-        "section": "elevation"
+        "name": "The Favourites Rule",
+        "body": "The top bar holds user-chosen dashboard figures, edited on the bar."
+      },
+      {
+        "name": "The Plain Words Rule",
+        "body": "Sentence case, plain nouns, one What to do sentence per problem."
       }
     ],
     "dos": [
-      "**Do** give every exception a reference mark († power, ○ idle, § trains, ¶ storage just filled, * supply) and put the same mark on the sheet and the map.",
-      "**Do** read canvas inks from the CSS tokens so both themes stay in sync.",
-      "**Do** set numbers in tabular lining figures, condensed, right-aligned in a fixed column.",
-      "**Do** give every map state a distinct shape so it reads without hue.",
-      "**Do** separate with rules, not boxes: 1px row rules, 2px paper under mastheads."
+      "Put the same reference mark on the sheet and the map",
+      "Give icon-only buttons an aria-label; keep controls at 32 px",
+      "Keep problem types to Power, Trains and Supply"
     ],
     "donts": [
-      "**Don't** use amber for anything except \"needs attention\".",
-      "**Don't** use red for anything except no power and derailed.",
-      "**Don't** colour map features by category (no per-resource hues); amber and red on the map are marks and faults only.",
-      "**Don't** add cards, KPI tiles, rounded corners, shadows or gradients.",
-      "**Don't** add a second typeface or a hue accent for selection.",
-      "**Don't** let a changing value move a column."
+      "No custom control where an Ant component exists",
+      "No orange for ok states, decoration or button fills",
+      "No light theme, second typeface, gradients, glows or shadows"
     ]
   }
 }
