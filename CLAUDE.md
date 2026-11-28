@@ -25,6 +25,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 npm start                  # poll + summary + tips, map server on 127.0.0.1:8091
 npm start -- --once        # one cycle, no server (quick live check)
 npm test                   # node --test, uses fixtures in test/fixtures (no game needed)
+                           # CI: .github/workflows/test.yml runs it on PRs into dev (Linux, Node 20)
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
 npm run watch              # autostart watcher (src/autostart.js)
