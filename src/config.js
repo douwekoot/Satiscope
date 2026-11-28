@@ -20,6 +20,7 @@ export const DEFAULTS = {
   areas: {}, // Work layer options, see src/areas.js DEFAULTS
   alerts: {}, // Windows toasts: on/off per kind, quiet hours, reminders; see src/alerts.js ALERT_DEFAULTS
   history: { enabled: true, retentionDays: 30, sampleSeconds: 60 }, // saved metrics for graphs (src/history.js); retentionDays 0 = off
+  forecast: { windowMin: 60, watchMinutes: 240, warnMinutes: 60 }, // power outlook thresholds (src/forecast.js)
   backups: {}, // local save backups: enabled, intervalMin, keep, dir; see src/backups.js BACKUP_DEFAULTS
 };
 
@@ -46,7 +47,7 @@ export function loadConfig(explicit) {
       throw new Error(`Could not read ${file}: ${e.message}`);
     }
   }
-  return { ...DEFAULTS, ...raw, areas: { ...DEFAULTS.areas, ...(raw.areas || {}) }, alerts: { ...DEFAULTS.alerts, ...(raw.alerts || {}) }, history: { ...DEFAULTS.history, ...(raw.history || {}) }, backups: { ...DEFAULTS.backups, ...(raw.backups || {}) }, file };
+  return { ...DEFAULTS, ...raw, areas: { ...DEFAULTS.areas, ...(raw.areas || {}) }, alerts: { ...DEFAULTS.alerts, ...(raw.alerts || {}) }, history: { ...DEFAULTS.history, ...(raw.history || {}) }, forecast: { ...DEFAULTS.forecast, ...(raw.forecast || {}) }, backups: { ...DEFAULTS.backups, ...(raw.backups || {}) }, file };
 }
 
 /** Where settings changed in the app are saved: the file in use, else %APPDATA%\\Satiscope\\config.json (null off Windows). */
