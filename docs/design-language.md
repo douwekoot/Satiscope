@@ -1,0 +1,126 @@
+# Satiscope design language
+
+Status: agreed in draft with Douwe on 2026-11-28, drawn from mock-up direction D. Open points are in section 8b. The shipped map still uses the older look.
+
+## 1. Principles
+
+1. Glanceable on a second monitor. The top of the screen answers "is anything wrong?" in one look.
+2. Problems first, then figures. Every figure leads to the problem behind it, and every problem leads to the place on the map.
+3. One attention colour. Orange means "look here" or "this is selected". Red means no power or derailed, nothing else.
+4. State is never colour alone. Every state has its own icon shape and a text label.
+5. Rule-based advice only. Each problem carries one plain "What to do" sentence. No AI.
+6. Ant Design components only. The map drawing is the only custom surface.
+7. No gradients, glows, or hero-plus-cards layouts. Flat surfaces, thin borders.
+
+## 2. Tokens
+
+Colour (dark only for now)
+
+| Token | Value | Use |
+|---|---|---|
+| ground | `#1a1a1c` | page background, map background |
+| surface | `#202023` | cards, rail, header |
+| raised | `#28282c` | hover, selected row, table header, pager bar |
+| border | `#303034` | dividers, card borders |
+| line | `#6b6b70` | control borders, belts, idle marks |
+| text | `#f5f5f5` | primary text |
+| text2 | `#d4d4d4` | secondary text, producing marks |
+| text3 | `#a3a3a3` | labels, captions |
+| text4 | `#8f8f94` | tertiary, disabled |
+| orange | `#ff6f00` | attention and selection only: selection underline, selected row edge, rings on the map, problem alerts. Never a button fill. |
+| primary | `#f5f5f5` fill, `#1d1d1d` text | primary button (as in D v22) |
+| red | `#ff4d4f` | no power, derailed |
+| ink | `#1d1d1d` | text on orange fills |
+
+Type: Roboto. 14 px body, 12 px labels and captions, 20 px page title (600), 24 px figures. Tabular numbers for every figure.
+Shape: radius 4 px (2 px small, 6 px for cards and frames). Control height 32 px. Spacing steps 4, 8, 12, 16, 24.
+Motion: off by default. One exception: the 150 ms check pop on Resolve. Respect reduced motion.
+Density: Comfortable or Compact, a setting (Ant compact algorithm).
+Antd theme: colorPrimary orange for focus and selection tokens, but Button overrides primary to `#f5f5f5` with `#1d1d1d` text and no shadow (as in mock-up D v22).
+
+## 3. Status vocabulary
+
+| State | Icon | Colour | Label |
+|---|---|---|---|
+| Producing | filled check circle | text2 | Producing |
+| Backed up | filled pause circle | text3 | Backed up |
+| Idle | outlined minus circle | text3 | Idle |
+| No power | filled warning triangle | red | No power † |
+| Train stopped | filled stop | orange | Train stopped § |
+| Needs attention | filled exclamation circle | orange | Short, starved |
+| Paused game | pause | text3 | Paused |
+
+Reference marks stay: † no power, § stopped train. They appear on the sheet and on the map so the two can be matched. Orange is not used for "ok".
+
+## 4. Layout
+
+- App shell: Ant Layout with a left rail (default) or top tabs, a setting. Brand mark top left. A "Start on" setting picks the opening screen (Dashboard default).
+- Page head: title on the left, status line (Live, Paused, Game closed, Connecting) and Refresh on the right.
+- Banner area under the head for game states (paused, closed). Ant Alert, no icon.
+- Page body: one column, full width, 16 px gaps. Max width 1440.
+- Dashboard order, top to bottom: figure bar, then problem pager attached to the detail panel, then a full-width table.
+
+## 5. Components and patterns
+
+Figure bar (favourites). One Ant Card with a grid of Statistic cells. The user chooses which dashboard figures sit here and in what order, editing on the bar itself (v23). Default: power (with Progress and peak), machines, items short, trains, storage. Each cell is a button. The selected cell gets an orange 2 px underline and the raised fill. Clicking a cell opens that topic in the detail panel, or jumps to the map for trains.
+
+Problem pager. A bar attached to the top of the detail panel (square bottom corners, same border). Left: Segmented control with problem types and counts (Power, Trains, Supply), each with its status icon. Right: "N hidden" text button that opens a Popover list with "Show again". Arrow keys step through problems, wrapping.
+
+Detail panel. Ant Card, small. Title: status icon, problem name, reference mark, and the place as grey caption. Extra (right): small buttons Resolve, Remind later, Dismiss, then the primary "Show on map" (light fill, not orange). Body: Descriptions (bordered, one column) beside a map crop that rings the affected machines. Under it a warning or error Alert titled "What to do." Then a table of affected machines.
+
+Problem actions. Always small buttons in this order: Resolve (check icon), Remind later (clock, opens a Popover with 15 min, 1 hour, 4 hours, or a time), Dismiss (text button, eye-off icon, tooltip says it moves to Hidden). Resolve plays the check pop and shows a toast. After an action the panel jumps to the next problem in the same type.
+
+Per-type problem list. Under the detail body: a small caption "Power problems 3", a Select button, then an Ant Table (Problem, Where, How bad). Select turns on row checkboxes, shows "2 of 3 selected", and the same three actions with counts ("Resolve 2"), plus Cancel. The current row has an orange left edge and a "Showing" Tag.
+
+Tables. Ant Table, small, no pagination, header on raised fill with text3 labels, numbers right-aligned and tabular, rows clickable with a pointer cursor. A picked row gets the raised fill and a 2 px orange left edge. Sorting on numeric columns. Long tables scroll inside the card.
+
+Coverage bars. Ant Progress, small. Grey while covered, orange when below 100%.
+
+Figure and filter controls. Segmented, small, for view switches (Short, Surplus, All). Counts go inside the label.
+
+Map page. Full-bleed canvas with floating Ant parts: toolbar (Space.Compact buttons Fit, Player, Refresh), Layers card (Checkbox group), Key card, and a details card on the right with Descriptions and a close button. A dismissible info Alert says what is being shown when the map was opened from a figure ("Showing all 7 trains"). Highlighted things get an orange ring.
+
+Settings page. Cards of Form items in a two-column grid, max 900 px. Switches for alerts, InputNumber for reminders, TimePicker range for quiet hours, Segmented for navigation and density.
+
+Empty, loading and closed states. Skeleton while connecting, Empty with one sentence when the game is closed, the map falls back to the newest save.
+
+Navigation. Click a figure: detail. Click a problem: detail. "Show on map": map with the problems highlighted. Back: the browser-style back returns to the same dashboard selection (to be built; see gaps).
+
+## 6. Map drawing rules
+
+Machines: filled circle producing, ringed dot backed up, dashed ring idle, red triangle with † no power. Trains: filled arrow moving, grey square docked, hatched orange square with § stopped. Belts line grey 2 px, rails dashed, power lines dotted. Storage small squares. Players ringed arrow. Hatching is allowed because it carries meaning. Orange rings mark the current selection.
+
+## 7. Accessibility baseline
+
+Text contrast at least 4.5:1 on ground and surface (text3 on raised needs a check). Every icon-only button has an aria-label. Focus shows a 2 px light outline. Touch and click targets 32 px. Meters use role="meter" with a value text. Arrow-key paging does not fire inside inputs.
+
+## 8. Decisions (Douwe, 2026-11-28)
+
+1. Dark theme only. No light theme.
+2. The Electron app uses real Ant Design components (React + bundler). The mock-up's antd theme tokens carry over directly. Still needs a plan for the build step and the existing plain-JS map.
+3. Orange only for selection and attention, never button fills. Primary buttons follow mock-up D v22: `#f5f5f5` fill with `#1d1d1d` text.
+4. No separate problem types for storage or area. Types stay Power, Trains, Supply.
+5. The top bar is a set of favourites, configurable by the user. It pins dashboard figures only (not single items or areas) and is edited on the bar itself, as in mock-up v23.
+6. Resolved problems come back as a new problem if the rule fires again.
+
+## 8b. Still open
+
+- Top bar favourites: how many fit before it wraps? Default set: Power, Machines, Items short, Trains, Storage full. Copy the exact edit interaction from mock-up v23 into section 5.
+- Build plan for moving the map and sheets onto React + antd in Electron.
+
+## 9. Gaps in direction D
+
+- Only the dashboard and map are drawn. Work, Trains, Power, Storage, Multiplayer and Server pages are placeholders.
+- No mobile or phone layout. The phone view is an approved feature.
+- No form for the control actions (FRM token) and no confirm pattern for risky actions.
+- No chart pattern yet, which saved history and charts need.
+- No notification toast and in-app alert history pattern.
+- No keyboard map of shortcuts, no focus order spec.- Copy rules (tone, number and unit formats, naming) are only implied. Proposed: sentence case, "No power" not "Unpowered", units after the number with a space.
+- Second-monitor layout (a stripped, always-on view) is not designed.
+
+## 10. Next steps
+
+1. Douwe reviews this draft and answers the open points.
+2. Rewrite `DESIGN.md` (tokens and named rules) and `CLAUDE.md` design line to match.
+3. Move component and layout detail into `.impeccable/design-full.md`.
+4. Fill the gaps in order: Work page, Trains and Power pages, charts, phone view.

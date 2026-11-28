@@ -15,8 +15,9 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 |---|---|
 | `README.md` | User-facing: run flags, autostart, map usage, tips. Keep it in sync with behaviour. |
 | `PRODUCT.md` | Users, purpose, constraints and product principles (Impeccable product context). |
-| `DESIGN.md` | Design system map: tokens, named rules, do's and don'ts (compact; read first). |
-| `.impeccable/design-full.md` | Full design system: every section and component in detail (section view, work areas, 3D page). Edit component and layout detail here. |
+| `DESIGN.md` | Design system map: tokens, named rules, do's and don'ts (compact; read first). Target design: dark, Ant Design, Roboto, one orange attention colour. |
+| `docs/design-language.md` | Full design language: tokens, status icons, layout, component patterns, open points. |
+| `.impeccable/design-full.md` | Old (amber, Archivo) design detail, stale until regenerated. Full design system: every section and component in detail (section view, work areas, 3D page). Edit component and layout detail here. |
 | `.impeccable/design.json`, `.impeccable/surfaces/` | Machine-readable design tokens and the map surface's direction contract. |
 
 ## Commands
@@ -117,7 +118,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   the detection (Steam/Epic installs, mods, SMM) and the ini edit (`test/deps.test.js`). Never read or print other
   entries of GameUserSettings.ini: it holds the FRM token.
 - `public/`: `map.html/js/css`, `ink.js` (worker: decodes and re-inks the world map off the main thread), `tips.html`, shared `common.js` (reference marks, number formatting)
-  and `sheet.css`, self-hosted Archivo fonts (OFL).
+  and `sheet.css`, self-hosted Archivo fonts (OFL; to be replaced by Roboto in the redesign).
 
 Map performance: line layers skip points under 0.7 px apart on screen (`MIN_STEP`), so a zoomed-out redraw
 costs ~7 ms instead of ~100 ms; clicks test a line's box before its segments. Keep new per-frame work in `draw()` cheap.
@@ -137,8 +138,10 @@ costs ~7 ms instead of ~100 ms; clicks test a line's box before its segments. Ke
 - **Game art stays local:** the wiki world map goes to `public/assets/` (gitignored). Don't commit it.
 - Trust live FRM responses over FRM docs; inspect real values before setting thresholds.
 - Paused game: keep the summary, hold tips (data is frozen).
-- Map design follows `DESIGN.md`: one attention colour (amber), red only for no power / derailed,
-  states differ by shape too, exceptions carry reference marks († ‡ § ¶ *) on sheet and map.
+- UI design follows `DESIGN.md` and `docs/design-language.md`: Ant Design components only, dark only, Roboto, one
+  attention colour (orange, selection and attention only, never button fills), red only for no power / derailed,
+  states differ by shape too, exceptions carry reference marks († §) on sheet and map. No gradients, glows or
+  hero-plus-cards layouts. The shipped `public/` map still uses the older amber look until it is migrated.
 - Git: commit only when asked. `.impeccable/` local state (mocks, review,
   audit, questions, caches, `config.local.json`) is ignored by Impeccable's own `.gitignore` files.
 
