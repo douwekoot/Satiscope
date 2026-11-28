@@ -1,0 +1,169 @@
+// Overview: what the whole world makes and uses per minute, and factories. Every production area counts as a
+// factory; the user can group areas into factories of their own (localStorage sc-factories).
+import { useMemo, useState } from 'react';
+import { Alert, App as AntApp, Button, Card, Drawer, Empty, Flex, Form, Grid, Input, Modal, Popconfirm, Progress, Segmented, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
+import { DeleteOutlined, EnvironmentOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { C } from '../theme.js';
+import { useCompanion } from '../companion.jsx';
+import { buildModel } from '../model.jsx';
+import { Mark, Split, fmt } from '../common.jsx';
+import { useStore } from '../store.js';
+
+const RAW = /Ore$|^Coal$|^Limestone$|^Water$|^Crude Oil$|^Sulfur$|^Raw Quartz$|^Bauxite$|^Uranium$|^SAM$|^Nitrogen Gas$/;
+const ST_TEXT = { red: 'Machines without power', orange: 'Many machines waiting', producing: 'Running' };
+
+function itemRows(items) {
+  return items.map((it) => {
+    const net = Math.round((it.made - it.used) * 10) / 10;
+    return { key: it.name, ...it, net, raw: RAW.test(it.name), st: it.used > it.made + 0.05 ? 'short' : net > Math.max(1, it.made * 0.15) ? 'surplus' : 'even' };
+  });
+}
+
+function factoryStats(f, M) {
+  const ms = M.machines.filter((x) => f.areas.includes(x.area));
+  const as = f.areas.map((id) => M.areaById[id]).filter(Boolean);
+  const by = (s) => ms.filter((x) => x.state === s).length;
+  const recipes = Object.values(ms.reduce((acc, x) => {
+    const r = acc[x.recipe] || (acc[x.recipe] = { key: x.recipe || x.name, recipe: x.recipe || 'No recipe', machine: x.name, n: 0, producing: 0, blocked: 0, idle: 0, unpowered: 0 });
+    r.n++; r[x.state] = (r[x.state] || 0) + 1; return acc;
+  }, {})).sort((a, b) => b.n - a.n);
+  const st = by('unpowered') ? 'red' : by('blocked') + by('idle') > ms.length / 3 ? 'orange' : 'producing';
+  const pct = ms.length ? Math.round(ms.reduce((s, x) => s + (x.prod || 0), 0) / ms.length) : 0;
+  return {
+    ms, as, recipes, n: ms.length, producing: by('producing'), unpowered: by('unpowered'), st, pct,
+    mw: as.reduce((s, a) => s + (a.mw || 0), 0), peak: as.reduce((s, a) => s + (a.peakMw || 0), 0),
+  };
+}
+
+function FactoryDrawer({ f, M, onClose, onDelete, go }) {
+  const s = factoryStats(f, M);
+  return (
+    <Drawer open onClose={onClose} width={520} title={f.name} extra={(
+      <Space>
+        <Button icon={<EnvironmentOutlined />} onClick={() => go('map', 'area:' + f.areas[0])}>Show on map</Button>
+        {f.auto ? null : (
+          <Popconfirm title="Remove this factory?" description="Only the grouping goes. Nothing in the game changes." okText="Remove" onConfirm={() => onDelete(f.id)}>
+            <Button icon={<DeleteOutlined />} aria-label="Remove factory" />
+          </Popconfirm>
+        )}
+      </Space>
+    )}>
+      <div className="stack">
+        <Flex wrap gap={24}>
+          <Statistic title="Producing" value={s.producing} suffix={`/ ${s.n}`} />
+          <Statistic title="Productivity" value={s.pct} suffix="%" />
+          <Statistic title="Power now" value={s.mw} suffix="MW" />
+          <Statistic title="Peak" value={s.peak} suffix="MW" />
+        </Flex>
+        {s.unpowered ? <Alert type="error" showIcon={false} title={`${s.unpowered} machine${s.unpowered > 1 ? 's have' : ' has'} no power. Connect or remove ${s.unpowered > 1 ? 'them' : 'it'}.`} /> : null}
+        <div>
+          <div className="ktitle" style={{ marginBottom: 6 }}>Lines</div>
+          <Table size="small" pagination={false} dataSource={s.recipes} columns={[
+            { title: 'Recipe', dataIndex: 'recipe', render: (v, r) => <div>{v}<div className="sub">{r.machine}</div></div> },
+            { title: 'Machines', dataIndex: 'n', align: 'right', render: (v) => <span className="num">{v}</span> },
+            { title: 'State', key: 'st', render: (_, r) => (
+              <Flex gap={10} wrap>
+                {[['producing', r.producing], ['blocked', r.blocked], ['idle', r.idle], ['red', r.unpowered]].filter(([, v]) => v).map(([k, v]) => (
+                  <Flex key={k} align="center" gap={4}><Mark sev={k} size={10} /><span className="num">{v}</span></Flex>
+                ))}
+              </Flex>
+            ) },
+          ]} />
+        </div>
+        <div>
+          <div className="ktitle" style={{ marginBottom: 6 }}>Areas</div>
+          <Flex gap={6} wrap>{s.as.map((a) => <Tag key={a.id}>{a.name}</Tag>)}</Flex>
+        </div>
+      </div>
+    </Drawer>
+  );
+}
+
+function NewFactory({ open, M, onClose, onAdd }) {
+  const [form] = Form.useForm();
+  return (
+    <Modal open={open} title="New factory" okText="Add factory" onCancel={onClose} destroyOnHidden
+      onOk={() => form.validateFields().then((v) => { onAdd({ id: 'f-' + Date.now(), name: v.name, areas: v.areas }); form.resetFields(); })}>
+      <Form form={form} layout="vertical" requiredMark={false}>
+        <Form.Item name="name" label="Name" rules={[{ required: true, message: 'Give it a name.' }]}><Input placeholder="For example: Steel mill" /></Form.Item>
+        <Form.Item name="areas" label="Areas" help="A factory groups one or more map areas." rules={[{ required: true, message: 'Pick at least one area.' }]}>
+          <Select mode="multiple" placeholder="Pick areas" options={M.areas.map((a) => ({ value: a.id, label: a.name }))} optionFilterProp="label" />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+export default function Overview({ go }) {
+  const narrow = !Grid.useBreakpoint().md;
+  const { live, status } = useCompanion();
+  const M = useMemo(() => buildModel(live, status), [live, status]);
+  const { message } = AntApp.useApp();
+  const [filter, setFilter] = useStore('sc-ov-filter', 'all');
+  const [q, setQ] = useState('');
+  const [custom, setCustom] = useStore('sc-factories', []);
+  const [open, setOpen] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const items = useMemo(() => itemRows(M.items), [M]);
+  if (!M.machines.length && !items.length) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No production data yet." /></Card>;
+
+  const auto = M.areas.filter((a) => a.role !== 'power' && (a.machines || M.machinesOf(a.id).length)).map((a) => ({ id: 'f-' + a.id, name: a.name, areas: [a.id], auto: true }));
+  const known = new Set(M.areas.map((a) => a.id));
+  const factories = [...custom.map((f) => ({ ...f, areas: f.areas.filter((id) => known.has(id)) })).filter((f) => f.areas.length), ...auto];
+  const facRows = factories.map((f) => ({ key: f.id, f, ...factoryStats(f, M) }));
+  const rows = items.filter((it) => (filter === 'all' || (filter === 'raw' ? it.raw : !it.raw && it.st === filter)) && it.name.toLowerCase().includes(q.toLowerCase()));
+  const made = items.filter((i) => !i.raw);
+  const short = items.filter((i) => i.st === 'short');
+  const s = M.summary;
+
+  const prodCard = (
+    <Card size="small" title="Production" extra={<span className="sub">Per minute, right now</span>}>
+      <Flex gap={8} wrap style={{ marginBottom: 12 }}>
+        <Segmented value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'short', label: `Short ${short.length}` }, { value: 'surplus', label: 'Surplus' }, { value: 'raw', label: 'Raw' }]} />
+        <Input allowClear prefix={<SearchOutlined style={{ color: C.text3 }} />} placeholder="Find an item" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: narrow ? '100%' : 200 }} />
+      </Flex>
+      <Table size="small" pagination={false} dataSource={rows} scroll={{ y: 520 }}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No items match." /> }}
+        columns={[
+          { title: 'Item', dataIndex: 'name', render: (v, r) => <Flex align="center" gap={8}>{r.st === 'short' ? <Mark sev="orange" size={10} title="Short" /> : null}<span>{v}</span>{r.raw ? <Tag bordered={false}>Raw</Tag> : null}</Flex> },
+          { title: 'Made', dataIndex: 'made', align: 'right', sorter: (a, b) => a.made - b.made, defaultSortOrder: 'descend', render: (v) => <span className="num">{fmt(v, 1)}</span> },
+          { title: 'Used', dataIndex: 'used', align: 'right', sorter: (a, b) => a.used - b.used, render: (v) => <span className="num">{fmt(v, 1)}</span> },
+          { title: 'Net', dataIndex: 'net', align: 'right', sorter: (a, b) => a.net - b.net, render: (v, r) => <span className="num" style={{ color: r.st === 'short' ? C.orange : C.text2 }}>{v > 0 ? '+' : ''}{fmt(v, 1)}</span> },
+          { title: 'Use of output', key: 'u', responsive: ['lg'], width: 160, render: (_, r) => <Progress size="small" percent={Math.min(100, r.made ? (r.used / r.made) * 100 : 100)} showInfo={false} strokeColor={r.st === 'short' ? C.orange : C.text3} /> },
+        ]} />
+      <div className="sub foot">Short: used faster than made, so stock runs down. Totals over time come with saved history.</div>
+    </Card>
+  );
+
+  const facCard = (
+    <Card size="small" title="Factories" extra={<Button size="small" icon={<PlusOutlined />} onClick={() => setAdding(true)}>New factory</Button>}>
+      <Table size="small" pagination={false} dataSource={facRows} onRow={(r) => ({ onClick: () => setOpen(r.f), style: { cursor: 'pointer' } })}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No production areas yet." /> }}
+        columns={[
+          { title: 'Factory', key: 'name', render: (_, r) => <Flex align="center" gap={8}><Mark sev={r.st} size={10} title={ST_TEXT[r.st]} /><div>{r.f.name}{r.f.auto ? null : <div className="sub">Your factory · {r.as.length} area{r.as.length > 1 ? 's' : ''}</div>}</div></Flex> },
+          { title: 'Producing', key: 'p', align: 'right', sorter: (a, b) => a.producing / (a.n || 1) - b.producing / (b.n || 1), render: (_, r) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{r.producing} of {r.n}</span> },
+          { title: 'Productivity', key: 'pct', width: 140, responsive: ['md'], sorter: (a, b) => a.pct - b.pct, render: (_, r) => <Progress size="small" percent={r.pct} strokeColor={C.text3} format={(p) => <span className="num">{p}%</span>} /> },
+          { title: 'Power', key: 'mw', align: 'right', sorter: (a, b) => a.mw - b.mw, render: (_, r) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{fmt(r.mw)} MW</span> },
+        ]} />
+      <div className="sub foot">Every production area counts as a factory. Add your own to group areas into one.</div>
+    </Card>
+  );
+
+  return (
+    <div className="stack">
+      <Card size="small">
+        <Flex wrap gap={32}>
+          <Statistic title="Items made" value={made.length} suffix="kinds" />
+          <Statistic title="Items short" value={short.length} styles={short.length ? { content: { color: C.orange } } : undefined} />
+          <Statistic title="Machines producing" value={s.producing} suffix={`/ ${s.machines}`} />
+          {M.power ? <Statistic title="Power used" value={M.power.used} suffix={`/ ${fmt(M.power.cap)} MW`} /> : null}
+          <Statistic title="Factories" value={factories.length} />
+        </Flex>
+      </Card>
+      <Split id="overview" cls="wide2" bp={1600} init={55} min={30}>{prodCard}{facCard}</Split>
+      {open ? <FactoryDrawer f={open} M={M} go={go} onClose={() => setOpen(null)} onDelete={(id) => { setCustom(custom.filter((x) => x.id !== id)); setOpen(null); message.info('Factory removed.'); }} /> : null}
+      <NewFactory open={adding} M={M} onClose={() => setAdding(false)} onAdd={(f) => { setCustom([f, ...custom]); setAdding(false); message.success(`${f.name} added.`); }} />
+      {narrow ? <Typography.Text type="secondary" className="sub">Tap a factory for its lines.</Typography.Text> : null}
+    </div>
+  );
+}

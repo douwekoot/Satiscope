@@ -11,6 +11,8 @@ import MapPage from './pages/MapPage.jsx';
 import Trains from './pages/Trains.jsx';
 import Power from './pages/Power.jsx';
 import Work from './pages/Work.jsx';
+import Overview from './pages/Overview.jsx';
+import Storage from './pages/Storage.jsx';
 import Settings from './pages/Settings.jsx';
 import './styles.css';
 
@@ -30,7 +32,7 @@ const NAV = [
 const TITLES = { overview: 'Overview', dashboard: 'Dashboard', map: 'Map', work: 'Work', trains: 'Trains', power: 'Power', storage: 'Storage', settings: 'Settings' };
 
 // Pages register here as the port goes on. Until a page exists it shows a placeholder.
-const PAGES = { dashboard: Dashboard, map: MapPage, trains: Trains, power: Power, work: Work, settings: Settings };
+const PAGES = { dashboard: Dashboard, overview: Overview, map: MapPage, trains: Trains, power: Power, work: Work, storage: Storage, settings: Settings };
 
 function useHashPage() {
   const read = () => { const k = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; return TITLES[k] ? k : 'dashboard'; };
@@ -40,13 +42,22 @@ function useHashPage() {
   return [page, (p, show) => { window.location.hash = `/${p}${show ? `?show=${encodeURIComponent(show)}` : ''}`; }];
 }
 
+// The Satiscope logo: the app icon's timetable roundel (scripts/app-icon.js). Ink ground, paper ring and rule, amber tick.
+function Logo({ size = 24 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="Satiscope logo">
+      <rect width="100" height="100" rx="20" fill="#10151c" />
+      <circle cx="50" cy="50" r="31.25" fill="none" stroke="#e8e4da" strokeWidth="8.5" />
+      <rect x="12" y="45.5" width="76" height="9" fill="#e8e4da" />
+      <rect x="45.5" y="60" width="9" height="12" fill="#f0a73a" />
+    </svg>
+  );
+}
+
 function Brand({ collapsed }) {
   return (
     <div className="brand">
-      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="11" fill={C.text2} />
-        <path d="M7 12.5l3.2 3.2L17.5 8.5" stroke={C.orange} strokeWidth="2.6" fill="none" strokeLinecap="square" />
-      </svg>
+      <Logo />
       {collapsed ? null : <span>Satiscope</span>}
     </div>
   );

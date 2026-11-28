@@ -23,6 +23,7 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
 };
@@ -30,7 +31,7 @@ const TYPES = {
 // 3D models: public/models/<slug>/{as-built,rebuild}.json and notes.md.
 const ASSET = /^\/(?:[\w-]+\.(?:js|css)|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|models\/[\w-]+\/(?:as-built\.json|rebuild\.json|notes\.md))$/;
 // Bundle files of the new app (public/app/assets): one flat name each, hashed by the build.
-const APP_ASSET = /^\/app\/assets\/[\w.-]+\.(?:js|css|woff2?)$/;
+const APP_ASSET = /^\/app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg)$/;
 // three.js for the 3D model page, a fixed list from node_modules (no path from the request reaches the disk).
 const NODE_MODULES = path.join(PUBLIC, '..', 'node_modules');
 const VENDOR = {
