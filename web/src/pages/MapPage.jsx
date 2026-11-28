@@ -2,9 +2,9 @@
 // switch, and a detail card on the right (a bottom Drawer on narrow screens). Show on map from the Dashboard and Work
 // arrives as #/map?show=<target> and rings the target.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AutoComplete, Button, Card, Checkbox, Divider, Drawer, Flex, Grid, Input, List, Popover, Segmented, Space, Switch, Tooltip } from 'antd';
+import { Alert, App as AntApp, AutoComplete, Button, Card, Checkbox, Divider, Drawer, Dropdown, Flex, Grid, Input, List, Popover, Segmented, Space, Switch, Tooltip } from 'antd';
 import {
-  BlockOutlined, CloseOutlined, ExpandOutlined, InfoCircleOutlined, MinusOutlined, PlusOutlined, SearchOutlined, UserOutlined,
+  BlockOutlined, CloseOutlined, DownloadOutlined, DownOutlined, ExpandOutlined, InfoCircleOutlined, MinusOutlined, PlusOutlined, PushpinOutlined, SearchOutlined, UploadOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { C } from '../theme.js';
 import { useCompanion, useStaticLayers } from '../companion.jsx';
@@ -13,14 +13,15 @@ import { Mark, RefMark, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
 import MapCanvas, { RES, cellOf, prepStatic } from '../map/MapCanvas.jsx';
 import { useWorldBg } from '../map/worldbg.js';
+import { PIN_KINDS, PinForm, PinGlyph, PinInfo, downloadPins, mergePins, newPinId, parsePinsFile, usePinUndo, usePins } from '../map/pins.jsx';
 
 const LAYER_GROUPS = [
   ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['storage', 'Storage']]],
   ['Transport', [['belts', 'Belts'], ['rails', 'Rails'], ['trains', 'Trains'], ['stations', 'Stations']]],
   ['Power', [['cables', 'Power lines']]],
-  ['World', [['nodes', 'Resource nodes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players']]],
+  ['World', [['nodes', 'Resource nodes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins']]],
 ];
-const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players'];
+const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
 
 /* Marks for the key: the shapes the canvas draws. */
 function KeyMark({ sev }) {
@@ -155,6 +156,50 @@ export default function MapPage({ go }) {
   const [target, setTarget] = useState(() => showTarget(initialShow, M));
   const targetApplied = useRef(false);
   const L = useMemo(() => new Set(layers), [layers]);
+  const { message: msg } = AntApp.useApp();
+  const world = status?.health?.world || 'default';
+  const [pins, setPins] = usePins(world);
+  const [placing, setPlacing] = useState(null); // null, 'new' or the id of the pin being moved
+  const [pinForm, setPinForm] = useState(null); // { pin, editing } while the form is open
+  const ctxAt = useRef(null);
+  const fileIn = useRef(null);
+  const pinUndo = usePinUndo();
+  const pickedPin = picked?.kind === 'pin' ? pins.find((p) => p.id === picked.id) : null;
+
+  useEffect(() => {
+    if (!placing) return undefined;
+    const f = (e) => { if (e.key === 'Escape') setPlacing(null); };
+    window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f);
+  }, [placing]);
+  const showPins = () => { if (!layers.includes('pins')) setLayers([...layers, 'pins']); };
+  const startPin = (x, y) => { setPlacing(null); setPinForm({ pin: { x, y }, editing: false }); };
+  const onPlace = (x, y) => {
+    if (placing && placing !== 'new') { setPins((l) => l.map((p) => (p.id === placing ? { ...p, x, y } : p))); setPlacing(null); showPins(); return; }
+    startPin(x, y);
+  };
+  const savePin = (v) => {
+    const f = pinForm; setPinForm(null);
+    if (f.editing) { setPins((l) => l.map((p) => (p.id === f.pin.id ? { ...p, ...v } : p))); return; }
+    const pin = { id: newPinId(), x: f.pin.x, y: f.pin.y, ...v, created: Date.now() };
+    setPins((l) => [...l, pin]); showPins(); setPicked({ id: pin.id, kind: 'pin', xy: [pin.x, pin.y] });
+  };
+  const deletePin = (pin) => {
+    const at = pins.findIndex((p) => p.id === pin.id);
+    setPins((l) => l.filter((p) => p.id !== pin.id)); setPicked(null);
+    pinUndo(pin, () => setPins((l) => (l.some((p) => p.id === pin.id) ? l : [...l.slice(0, at), pin, ...l.slice(at)])));
+  };
+  const importPins = (file) => {
+    if (!file) return;
+    file.text().then((t) => {
+      const { pins: got, skipped } = parsePinsFile(t);
+      setPins((l) => mergePins(l, got)); showPins();
+      msg.success(`Imported ${got.length} ${got.length === 1 ? 'pin' : 'pins'}${skipped ? `, skipped ${skipped} without a title or position` : ''}.`);
+    }).catch((e) => msg.error(`Could not import pins: ${e instanceof SyntaxError ? 'not a JSON file.' : e.message}`));
+  };
+  const pinMenu = { items: [
+    { key: 'export', label: 'Export pins', icon: <DownloadOutlined />, disabled: !pins.length },
+    { key: 'import', label: 'Import pins', icon: <UploadOutlined /> },
+  ], onClick: ({ key }) => { if (key === 'export') downloadPins(pins, world); else fileIn.current?.click(); } };
 
   const problemIds = useMemo(() => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]), [M]);
 
@@ -170,14 +215,16 @@ export default function MapPage({ go }) {
   }, [M, target]);
 
   const searchOpts = useMemo(() => [
+    ...(pins.length ? [{ label: 'Pins', options: pins.map((p) => ({ value: `pin:${p.id}`, label: `${p.title} (${p.kind.toLowerCase()} pin)`, search: `${p.title} ${p.note}` })) }] : []),
     { label: 'Areas', options: M.areas.map((a) => ({ value: `area:${a.id}`, label: a.name })) },
     { label: 'Trains and stations', options: [...M.trains.map((t) => ({ value: `train:${t.id}`, label: `${t.name} to ${t.to}` })), ...M.stations.map((s) => ({ value: `station:${s.name}`, label: `${s.name} station` }))] },
     { label: 'Machines', options: Object.values(M.machines.reduce((acc, m) => { const key = `${m.name}|${m.area}`; acc[key] = acc[key] || { value: `m:${m.id}`, label: `${m.name}, ${m.area ? M.areaName(m.area) : 'outside any area'}` }; return acc; }, {})) },
-  ], [M]);
+  ], [M, pins]);
   const onFind = (v) => {
     setQ('');
     const c = canvas.current; if (!c) return;
-    if (v.startsWith('area:')) { const a = M.areaById[v.slice(5)]; const ms = M.machinesOf(a.id); const cen = [(a.box[0] + a.box[2]) / 2, (a.box[1] + a.box[3]) / 2]; c.flyTo(ms.length ? ms.map((m) => m.xy) : [cen], 30); setPicked({ ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' }); }
+    if (v.startsWith('pin:')) { const p = pins.find((x) => x.id === v.slice(4)); if (p) { showPins(); c.flyTo([[p.x, p.y]], 40); setPicked({ id: p.id, kind: 'pin', xy: [p.x, p.y] }); } }
+    else if (v.startsWith('area:')) { const a = M.areaById[v.slice(5)]; const ms = M.machinesOf(a.id); const cen = [(a.box[0] + a.box[2]) / 2, (a.box[1] + a.box[3]) / 2]; c.flyTo(ms.length ? ms.map((m) => m.xy) : [cen], 30); setPicked({ ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' }); }
     else if (v.startsWith('train:')) { const t = M.trains.find((x) => x.id === v.slice(6)); c.flyTo([t.xy], 50); setPicked({ ...t, kind: 'train' }); }
     else if (v.startsWith('station:')) { const s = M.stations.find((x) => x.name === v.slice(8)); c.flyTo([s.xy], 50); setPicked({ ...s, id: `st-${s.name}`, kind: 'station' }); }
     else { const m = M.machines.find((x) => x.id === v.slice(2)); c.flyTo([m.xy], 20); setPicked({ ...m, kind: 'machine' }); }
@@ -201,14 +248,23 @@ export default function MapPage({ go }) {
       <Divider style={{ margin: '2px 0' }} /><div className="ktitle">Resource nodes</div>
       <div className="nodekey">{Object.keys(RES).map((n) => <span key={n}><span className="nodedot" style={{ background: RES[n] }} />{n}</span>)}</div>
       <div className="sub">Bigger dot: purer node. Dot with a centre: has a miner.</div>
+      <Divider style={{ margin: '2px 0' }} /><div className="ktitle">Your pins</div>
+      <div className="nodekey">{PIN_KINDS.map((k) => <Flex key={k} align="center" gap={6}><PinGlyph kind={k} />{k}</Flex>)}</div>
     </Flex>
   );
   const toolbar = (
     <Flex className="mapbar" gap={8} wrap align="center">
       <AutoComplete value={q} onChange={setQ} options={searchOpts} onSelect={onFind} style={{ width: narrow ? '100%' : 280 }}
-        filterOption={(input, o) => o.label && String(o.label).toLowerCase().includes(input.toLowerCase())} popupMatchSelectWidth={320}>
-        <Input prefix={<SearchOutlined style={{ color: C.text3 }} />} placeholder="Find an area, machine, train or station" allowClear />
+        filterOption={(input, o) => o.label && String(o.search ?? o.label).toLowerCase().includes(input.toLowerCase())} popupMatchSelectWidth={320}>
+        <Input prefix={<SearchOutlined style={{ color: C.text3 }} />} placeholder="Find an area, machine, train, station or pin" allowClear />
       </AutoComplete>
+      <Space.Compact>
+        <Tooltip title={placing ? 'Click the map to place the pin. Escape cancels.' : 'Add a pin: click the button, then the map'}>
+          <Button icon={<PushpinOutlined />} aria-pressed={!!placing} type={placing ? 'primary' : 'default'} onClick={() => setPlacing(placing ? null : 'new')}>{placing ? 'Click the map' : 'Pin'}</Button>
+        </Tooltip>
+        <Dropdown menu={pinMenu} trigger={['click']} placement="bottomRight"><Button icon={<DownOutlined />} aria-label="Pin options" /></Dropdown>
+      </Space.Compact>
+      <input ref={fileIn} type="file" accept="application/json,.json" hidden onChange={(e) => { importPins(e.target.files?.[0]); e.target.value = ''; }} aria-label="Import pins file" />
       <Popover trigger="click" placement="bottomLeft" title="Layers" content={layerPanel}><Button icon={<BlockOutlined />}>Layers</Button></Popover>
       <Tooltip title="Fades everything that is fine"><Flex align="center" gap={6} className="mapswitch"><Switch size="small" id="only-problems" checked={onlyProblems} onChange={setOnlyProblems} /><label htmlFor="only-problems">Problems only</label></Flex></Tooltip>
       <Popover trigger="click" placement="bottomLeft" title="Key" content={keyPanel}><Button icon={<InfoCircleOutlined />}>Key</Button></Popover>
@@ -216,19 +272,27 @@ export default function MapPage({ go }) {
   );
   const sb = scaleBar(view.scale);
   const player = M.players.find((p) => p.online) || M.players[0];
-  const info = picked ? <MapInfo o={picked} M={M} onClose={() => setPicked(null)} onPick={(m) => { setPicked({ ...m, kind: 'machine' }); canvas.current?.flyTo([m.xy], 20); }} go={go} /> : null;
+  const info = pickedPin ? (
+    <PinInfo pin={pickedPin} onClose={() => setPicked(null)} onEdit={() => setPinForm({ pin: pickedPin, editing: true })}
+      onMove={() => { setPlacing(pickedPin.id); msg.info({ key: 'pin-move', content: 'Click the map where the pin goes. Escape cancels.' }); }} onDelete={() => deletePin(pickedPin)} />
+  ) : picked && picked.kind !== 'pin' ? <MapInfo o={picked} M={M} onClose={() => setPicked(null)} onPick={(m) => { setPicked({ ...m, kind: 'machine' }); canvas.current?.flyTo([m.xy], 20); }} go={go} /> : null;
 
   return (
     <div className="mapwrap">
       {toolbar}
+      {pinForm ? <PinForm pin={pinForm.pin} editing={pinForm.editing} onSave={savePin} onCancel={() => setPinForm(null)} /> : null}
       {target ? <Alert type="info" showIcon={false} title={target.text} closable={{ 'aria-label': 'Stop highlighting' }} onClose={() => setTarget(null)} /> : null}
       {bg.state === 'missing' ? <Alert type="warning" showIcon={false} title="World map not downloaded" description={<span>Run <code>npm run map:fetch</code> to download it. The map shows the plain ground until then.</span>} /> : null}
-      <div className={`mapstage${picked && !narrow ? ' withinfo' : ''}`}>
+      <div className={`mapstage${info && !narrow ? ' withinfo' : ''}`}>
         <div className="mapview">
-          <MapCanvas ref={canvas} M={M} S={S} layers={L} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
+          <Dropdown trigger={['contextMenu']} menu={{ items: [{ key: 'pin', label: 'Add pin here', icon: <PushpinOutlined /> }], onClick: () => ctxAt.current && startPin(...ctxAt.current) }}>
+          <div className="bigmapwrap">
+          <MapCanvas ref={canvas} M={M} S={S} layers={L} pins={pins} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
             ringIds={target ? target.ids : new Set()} selId={picked?.id} onPick={setPicked}
             onView={(v) => setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? { scale: v.scale } : o))}
             onHover={(x, y) => setHover(x == null ? '' : `${cellOf(x, y)} · ${fmt(x)} m, ${fmt(y)} m`)} />
+          </div>
+          </Dropdown>
           <Space.Compact orientation="vertical" className="mapzoom">
             <Tooltip title="Zoom in" placement="left"><Button icon={<PlusOutlined />} aria-label="Zoom in" onClick={() => canvas.current?.zoom(1.5)} /></Tooltip>
             <Tooltip title="Zoom out" placement="left"><Button icon={<MinusOutlined />} aria-label="Zoom out" onClick={() => canvas.current?.zoom(1 / 1.5)} /></Tooltip>
@@ -238,9 +302,9 @@ export default function MapPage({ go }) {
           <div className="mapbg"><Segmented size="small" value={mode} onChange={setMode} options={[{ value: 'colour', label: 'Colour map' }, { value: 'dark', label: 'Dark map' }]} aria-label="Map background" /></div>
           <div className="mapscale" aria-hidden="true"><div className="bar" style={{ width: sb.px }} /><span>{sb.label}</span>{hover ? <span className="sub">{hover}</span> : null}</div>
         </div>
-        {picked && !narrow ? info : null}
+        {info && !narrow ? info : null}
       </div>
-      {picked && narrow ? <Drawer open placement="bottom" height="60%" onClose={() => setPicked(null)} closable={false}>{info}</Drawer> : null}
+      {info && narrow ? <Drawer open placement="bottom" height="60%" onClose={() => setPicked(null)} closable={false}>{info}</Drawer> : null}
     </div>
   );
 }

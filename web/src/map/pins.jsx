@@ -1,0 +1,162 @@
+// Map pins: the player's own marks on the Map tab (a title, a note and a kind), per world, in localStorage
+// `sc-pins-<world>` (no server write). The canvas draws them (drawPins), this file holds the store, the glyphs, the
+// add/edit form, the detail card and export/import.
+import { useEffect, useState } from 'react';
+import { App as AntApp, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select, Tag } from 'antd';
+import { AimOutlined, CloseOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
+import { C } from '../theme.js';
+import { fmt } from '../common.jsx';
+import { cellOf } from './MapCanvas.jsx';
+
+export const PIN_KINDS = ['Note', 'To build', 'Resource', 'Danger', 'Base'];
+const pinsKey = (world) => `sc-pins-${world || 'default'}`;
+
+/* Head shapes in unit coordinates; the shape tells the kind apart, not only the colour. Note is a circle. */
+const SHAPES = {
+  'To build': [[-0.85, -0.85], [0.85, -0.85], [0.85, 0.85], [-0.85, 0.85]],
+  Resource: [[0, -1.2], [1.2, 0], [0, 1.2], [-1.2, 0]],
+  Danger: [[0, -1.25], [1.2, 0.95], [-1.2, 0.95]],
+  Base: [[0, -1.2], [1.1, -0.2], [1.1, 1], [-1.1, 1], [-1.1, -0.2]],
+};
+const fillOf = (kind) => (kind === 'Danger' ? C.orange : C.text2);
+export const PIN_HEAD = 12; // px: the head sits this far above the point the pin marks
+const HEAD_R = 5;
+
+/** One pin glyph on a canvas: a stem down to the point, a head shaped by kind. */
+function glyph(ctx, kind, x, y) {
+  const hy = y - PIN_HEAD;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, hy); ctx.lineWidth = 3; ctx.strokeStyle = C.ground; ctx.stroke();
+  ctx.lineWidth = 1.4; ctx.strokeStyle = C.text2; ctx.stroke();
+  ctx.beginPath();
+  const pts = SHAPES[kind];
+  if (pts) { pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px * HEAD_R, hy + py * HEAD_R) : ctx.moveTo(x + px * HEAD_R, hy + py * HEAD_R))); ctx.closePath(); }
+  else ctx.arc(x, hy, HEAD_R, 0, 6.2832);
+  ctx.fillStyle = fillOf(kind); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = C.ground; ctx.stroke();
+}
+
+/** Draws the pins in view; labels once zoomed in enough (like area names). sx/sy map metres to screen px. */
+export function drawPins(ctx, pins, { sx, sy, inView, scale, sel, ring }) {
+  for (const p of pins) {
+    if (!inView([p.x, p.y])) continue;
+    const x = sx(p.x); const y = sy(p.y);
+    glyph(ctx, p.kind, x, y);
+    if (scale > 0.25) {
+      ctx.font = '500 12px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.strokeText(p.title, x + 13, y - PIN_HEAD); ctx.fillStyle = C.text; ctx.fillText(p.title, x + 13, y - PIN_HEAD);
+    }
+    if (sel === p.id) ring(x, y - PIN_HEAD, 10, C.text);
+  }
+}
+
+/** The same glyph as SVG, for the key, the form and the detail card. */
+export function PinGlyph({ kind, size = 14 }) {
+  const pts = SHAPES[kind];
+  const head = pts ? <polygon points={pts.map(([x, y]) => `${7 + x * 4.5},${6 + y * 4.5}`).join(' ')} fill={fillOf(kind)} stroke={C.ground} strokeWidth="1" />
+    : <circle cx="7" cy="6" r="4.5" fill={fillOf(kind)} stroke={C.ground} strokeWidth="1" />;
+  return <svg width={size} height={size} viewBox="0 0 14 14" aria-hidden="true" style={{ flex: 'none', display: 'block' }}><line x1="7" y1="6" x2="7" y2="14" stroke={C.text2} strokeWidth="1.4" />{head}</svg>;
+}
+
+/** A pin from outside (import, localStorage) or null when its shape is wrong. */
+export function cleanPin(p) {
+  if (!p || typeof p !== 'object') return null;
+  const x = Number(p.x); const y = Number(p.y);
+  if (typeof p.id !== 'string' || !p.id || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const title = typeof p.title === 'string' ? p.title.trim().slice(0, 120) : '';
+  if (!title) return null;
+  return { id: p.id.slice(0, 64), x, y, title, note: typeof p.note === 'string' ? p.note.slice(0, 4000) : '',
+    kind: PIN_KINDS.includes(p.kind) ? p.kind : 'Note', created: Number.isFinite(Number(p.created)) ? Number(p.created) : Date.now() };
+}
+const read = (key) => { try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v.map(cleanPin).filter(Boolean) : []; } catch { return []; } };
+
+/** Pins of one world. setPins takes a list or a function of the current list, and saves at once. */
+export function usePins(world) {
+  const key = pinsKey(world);
+  const [state, setState] = useState(() => ({ key, pins: read(key) }));
+  useEffect(() => { if (state.key !== key) setState({ key, pins: read(key) }); }, [key, state.key]);
+  const pins = state.key === key ? state.pins : read(key);
+  const setPins = (f) => setState((s) => {
+    const base = s.key === key ? s.pins : read(key);
+    const next = typeof f === 'function' ? f(base) : f;
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* storage full or blocked: keep it for this session */ }
+    return { key, pins: next };
+  });
+  return [pins, setPins];
+}
+export const newPinId = () => `pin-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+/** Merge imported pins into the list by id (an imported pin replaces one with the same id). */
+export function mergePins(list, incoming) {
+  const byId = new Map(list.map((p) => [p.id, p]));
+  for (const p of incoming) byId.set(p.id, p);
+  return [...byId.values()];
+}
+/** Parse an export file: a list of pins, or { pins: [...] }. Returns { pins, skipped } or throws. */
+export function parsePinsFile(text) {
+  const j = JSON.parse(text);
+  const raw = Array.isArray(j) ? j : Array.isArray(j?.pins) ? j.pins : null;
+  if (!raw) throw new Error('No pins in this file.');
+  const pins = raw.map(cleanPin).filter(Boolean);
+  return { pins, skipped: raw.length - pins.length };
+}
+export function downloadPins(pins, world) {
+  const blob = new Blob([JSON.stringify({ app: 'Satiscope', type: 'pins', version: 1, world: world || 'default', pins }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `satiscope-pins-${String(world || 'default').replace(/[^\w-]+/g, '-').toLowerCase()}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** Add or edit form in a Modal. Mount it only while open. */
+export function PinForm({ pin, editing, onSave, onCancel }) {
+  const [form] = Form.useForm();
+  const save = () => form.validateFields().then((v) => onSave({ title: v.title.trim(), note: v.note || '', kind: v.kind })).catch(() => {});
+  return (
+    <Modal open title={editing ? 'Edit pin' : 'New pin'} okText={editing ? 'Save' : 'Add pin'} onOk={save} onCancel={onCancel} destroyOnHidden width={420}>
+      <div className="sub" style={{ marginBottom: 12, marginLeft: 0 }}>{cellOf(pin.x, pin.y)} · {fmt(pin.x)} m, {fmt(pin.y)} m</div>
+      <Form form={form} layout="vertical" initialValues={{ title: pin.title || '', note: pin.note || '', kind: pin.kind || 'Note' }} onFinish={save}>
+        <Form.Item name="title" label="Title" rules={[{ required: true, whitespace: true, message: 'Give the pin a title.' }]}>
+          <Input autoFocus maxLength={120} placeholder="What is here" onPressEnter={save} />
+        </Form.Item>
+        <Form.Item name="kind" label="Kind">
+          <Select options={PIN_KINDS.map((k) => ({ value: k, label: <Flex align="center" gap={8}><PinGlyph kind={k} />{k}</Flex> }))} />
+        </Form.Item>
+        <Form.Item name="note" label="Note" style={{ marginBottom: 0 }}>
+          <Input.TextArea autoSize={{ minRows: 3, maxRows: 8 }} maxLength={4000} placeholder="Optional" />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** The detail card of a selected pin. */
+export function PinInfo({ pin, onClose, onEdit, onMove, onDelete }) {
+  return (
+    <Card size="small" className="mapinfo detail" title={<Flex align="center" gap={8}><PinGlyph kind={pin.kind} />{pin.title}</Flex>}
+      extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined />} onClick={onClose} />}>
+      <div className="dlead">
+        <div className="dwhere"><Tag>{pin.kind}</Tag>Your pin · {cellOf(pin.x, pin.y)}</div>
+        {pin.note ? <div className="pinnote">{pin.note}</div> : <div className="sub" style={{ marginLeft: 0 }}>No note.</div>}
+        <div className="facts">
+          <div className="fact"><div className="ktitle">Grid cell</div><div>{cellOf(pin.x, pin.y)}</div></div>
+          <div className="fact"><div className="ktitle">Position</div><div>{fmt(pin.x)} m, {fmt(pin.y)} m</div></div>
+          <div className="fact"><div className="ktitle">Created</div><div>{new Date(pin.created).toLocaleString()}</div></div>
+        </div>
+      </div>
+      <Flex gap={8} wrap style={{ marginTop: 12 }}>
+        <Button size="small" icon={<EditOutlined />} onClick={onEdit}>Edit</Button>
+        <Button size="small" icon={<AimOutlined />} onClick={onMove}>Move</Button>
+        <Popconfirm title="Delete this pin?" okText="Delete" cancelText="Keep" onConfirm={onDelete}>
+          <Button size="small" icon={<DeleteOutlined />}>Delete</Button>
+        </Popconfirm>
+      </Flex>
+    </Card>
+  );
+}
+
+/** Message with Undo after a pin is deleted (in-app feedback is a message, max 3). */
+export function usePinUndo() {
+  const { message: msg } = AntApp.useApp();
+  return (pin, undo) => {
+    const mk = `pin-del-${pin.id}`;
+    msg.info({ key: mk, duration: 6, content: <span><b>Pin deleted.</b> {pin.title} <Button size="small" type="link" onClick={() => { undo(); msg.destroy(mk); }}>Undo</Button></span> });
+  };
+}

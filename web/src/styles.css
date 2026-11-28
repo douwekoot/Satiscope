@@ -122,3 +122,5 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .mapbg { position: absolute; right: 12px; bottom: 12px; z-index: 2; background: var(--surface, #202023); border: 1px solid #303034; border-radius: 8px; padding: 2px; }
 .bigmapwrap { position: absolute; inset: 0; }
 .bigmap { outline-offset: -2px; }
+.bigmap.placing, .bigmap.placing:active { cursor: crosshair; }
+.pinnote { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }

@@ -3,6 +3,7 @@
 // Coordinates are metres (the game sends centimetres), y down, like the map image.
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { C } from '../theme.js';
+import { PIN_HEAD, drawPins } from './pins.jsx';
 
 export const WORLD = { x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750 };
 const WW = WORLD.x1 - WORLD.x0; const WH = WORLD.y1 - WORLD.y0;
@@ -47,13 +48,13 @@ export function prepStatic(st) {
   return { belts: lines(st?.belts), rails: lines(st?.rails), cables: lines(st?.powerLines), nodes };
 }
 
-const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor }, ref) {
+const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, pins = [], placing, onPlace, onContext }, ref) {
   const canvas = useRef(null); const wrap = useRef(null);
   const view = useRef({ cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
   const size = useRef({ w: 800, h: 600 });
   const dirty = useRef(true);
   const props = useRef({});
-  props.current = { M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId };
+  props.current = { M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, placing };
   const fitted = useRef(false);
 
   const fitScale = () => Math.min(size.current.w / WW, size.current.h / WH);
@@ -78,7 +79,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
 
   const draw = () => {
     const cv = canvas.current; if (!cv) return;
-    const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel } = props.current;
+    const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList } = props.current;
     const dpr = window.devicePixelRatio || 1; const { w, h } = size.current;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -216,6 +217,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
         if (v.scale > 0.1) { ctx.font = '11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.text2; ctx.fillText(p.name, x + 10, y - 6); }
       }
     }
+    if (L.has('pins') && pinList.length) drawPins(ctx, pinList, { sx, sy, inView, scale: v.scale, sel, ring });
     onView?.({ scale: v.scale, w, h, cx: v.cx, cy: v.cy });
   };
 
@@ -227,7 +229,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
     return () => cancelAnimationFrame(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { dirty.current = true; }, [M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId]);
+  useEffect(() => { dirty.current = true; }, [M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins]);
 
   // size
   useEffect(() => {
@@ -252,8 +254,18 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
   // pointer: drag pans, a click without a drag picks
   const drag = useRef(null);
   const hit = (px, py) => {
-    const { M: m, S: s, layers: L } = props.current; const v = view.current; const { w, h } = size.current;
+    const { M: m, S: s, layers: L, pins: pl } = props.current; const v = view.current; const { w, h } = size.current;
     const wx = (px - w / 2) / v.scale + v.cx; const wy = (py - h / 2) / v.scale + v.cy;
+    // pins sit on top: the head (above the point) or the point itself wins over anything under it
+    if (L.has('pins')) {
+      let pb = null; let pd = 100;
+      for (const p of pl) {
+        const x = (p.x - v.cx) * v.scale + w / 2; const y = (p.y - v.cy) * v.scale + h / 2;
+        const d = Math.min((x - px) ** 2 + (y - PIN_HEAD - py) ** 2, (x - px) ** 2 + (y - py) ** 2 * 4);
+        if (d < pd) { pd = d; pb = p; }
+      }
+      if (pb) return { id: pb.id, kind: 'pin', xy: [pb.x, pb.y] };
+    }
     const near = (xy, r) => { const dx = (xy[0] - wx) * v.scale; const dy = (xy[1] - wy) * v.scale; return dx * dx + dy * dy <= r * r; };
     let best = null; let bd = Infinity;
     const consider = (xy, r, o) => { const dx = (xy[0] - wx) * v.scale; const dy = (xy[1] - wy) * v.scale; const d = dx * dx + dy * dy; if (d <= r * r && d < bd) { bd = d; best = o; } };
@@ -267,7 +279,11 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
     void near;
     return best;
   };
-  const onDown = (e) => { canvas.current.setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, cx: view.current.cx, cy: view.current.cy, moved: false }; };
+  const toWorld = (e) => {
+    const r = canvas.current.getBoundingClientRect(); const v = view.current; const { w, h } = size.current;
+    return [((e.clientX - r.left - w / 2) / v.scale) + v.cx, ((e.clientY - r.top - h / 2) / v.scale) + v.cy];
+  };
+  const onDown = (e) => { if (e.button !== 0) return; canvas.current.setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, cx: view.current.cx, cy: view.current.cy, moved: false }; };
   const onMove = (e) => {
     const r = canvas.current.getBoundingClientRect(); const v = view.current; const { w, h } = size.current;
     onHover?.(((e.clientX - r.left - w / 2) / v.scale) + v.cx, ((e.clientY - r.top - h / 2) / v.scale) + v.cy);
@@ -277,6 +293,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
   };
   const onUp = (e) => {
     const d = drag.current; drag.current = null; if (!d || d.moved) return;
+    if (props.current.placing) { const [x, y] = toWorld(e); onPlace?.(x, y); return; }
     const r = canvas.current.getBoundingClientRect(); onPick(hit(e.clientX - r.left, e.clientY - r.top));
   };
   const onKey = (e) => {
@@ -288,8 +305,9 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
   void areaFor;
   return (
     <div className="bigmapwrap" ref={wrap}>
-      <canvas ref={canvas} className="bigmap" tabIndex={0} role="application" aria-label="Factory map. Drag or use the arrow keys to pan, scroll or plus and minus to zoom, click for details."
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { drag.current = null; onHover?.(null); }} onKeyDown={onKey} />
+      <canvas ref={canvas} className={`bigmap${placing ? ' placing' : ''}`} tabIndex={0} role="application" aria-label="Factory map. Drag or use the arrow keys to pan, scroll or plus and minus to zoom, click for details."
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { drag.current = null; onHover?.(null); }} onKeyDown={onKey}
+        onContextMenu={(e) => { if (onContext) { const [x, y] = toWorld(e); onContext(x, y); } }} />
     </div>
   );
 });

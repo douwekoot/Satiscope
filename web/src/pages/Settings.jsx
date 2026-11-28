@@ -1,9 +1,17 @@
-import { useEffect, useState } from 'react';
-import { App as AntApp, Button, Card, Flex, InputNumber, Switch, Typography } from 'antd';
-
-// Settings the companion saves for you. For now: how long saved history is kept (src/history.js).
+// Settings: saved history (src/history.js) and save backups (src/backups.js). Options go through POST /api/settings;
+// the backups list comes from GET /api/backups and "Back up now" posts /api/backups/now.
 // Alert options live in the old map's Settings sheet until they are ported.
-export default function Settings() {
+import { useCallback, useEffect, useState } from 'react';
+import { App as AntApp, Button, Card, Empty, Flex, InputNumber, Switch, Table, Typography } from 'antd';
+import { SaveOutlined } from '@ant-design/icons';
+
+const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `${r.status}`); return d; });
+
+const mb = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
+const when = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+
+function HistoryCard() {
   const { message } = AntApp.useApp();
   const [saved, setSaved] = useState(null); // { history, defaults: { history }, saved }
   const [draft, setDraft] = useState(null);
@@ -31,7 +39,6 @@ export default function Settings() {
   };
 
   return (
-    <div className="stack">
       <Card size="small" title="History" extra={<span className="sub">Power, machines, storage and trains, sampled over time</span>}>
         <Flex vertical gap={16} style={{ maxWidth: 480 }}>
           <Flex align="center" justify="space-between" gap={16}>
@@ -53,6 +60,88 @@ export default function Settings() {
           </Flex>
         </Flex>
       </Card>
+  );
+}
+
+function BackupsCard() {
+  const { message } = AntApp.useApp();
+  const [info, setInfo] = useState(null);
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => fetch('/api/backups').then((r) => r.json()).then((d) => { setInfo(d); setErr(null); })
+    .catch((e) => setErr(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+
+  const change = async (patch) => {
+    setInfo((old) => ({ ...old, ...patch }));
+    try {
+      const d = await post('/api/settings', { backups: patch });
+      setInfo((old) => ({ ...old, ...d.backups, dir: old?.dir }));
+      if (d.error) message.warning(d.error);
+    } catch (e) {
+      message.error(`Not saved: ${e.message}`);
+      load();
+    }
+  };
+
+  const now = async () => {
+    setBusy(true);
+    try {
+      const d = await post('/api/backups/now', {});
+      setInfo(d);
+      message.success(d.made.length ? `Backed up ${d.made.length === 1 ? '1 save' : `${d.made.length} saves`}` : 'No changes since the last backup');
+    } catch (e) {
+      message.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const off = !info || info.enabled === false;
+  return (
+    <Card size="small" title="Backups"
+      extra={<Button icon={<SaveOutlined />} loading={busy} disabled={!info || !!info.problem} onClick={now}>Back up now</Button>}>
+      <Flex wrap gap={24} align="center" style={{ marginBottom: 12 }}>
+        <Flex align="center" gap={8}>
+          <Switch checked={!off} disabled={!info} onChange={(v) => change({ enabled: v })} aria-label="Back up saves" />
+          <span>Back up saves</span>
+        </Flex>
+        <Flex align="center" gap={8}>
+          <span>Check every</span>
+          <InputNumber min={5} max={1440} step={5} value={info?.intervalMin} disabled={off} suffix="min" style={{ width: 110 }}
+            aria-label="Minutes between checks" onChange={(v) => Number.isInteger(v) && change({ intervalMin: v })} />
+        </Flex>
+        <Flex align="center" gap={8}>
+          <span>Keep</span>
+          <InputNumber min={1} max={500} value={info?.keep} disabled={off} style={{ width: 90 }}
+            aria-label="Copies kept per save" onChange={(v) => Number.isInteger(v) && change({ keep: v })} />
+          <span>copies per save</span>
+        </Flex>
+      </Flex>
+      {err ? <Typography.Text type="secondary">Could not load the backups: {err}</Typography.Text> : null}
+      {info?.problem ? <Typography.Paragraph type="secondary">{info.problem}.</Typography.Paragraph> : null}
+      <Table size="small" rowKey={(b) => `${b.save}/${b.file}`} loading={!info && !err} dataSource={info?.items || []}
+        pagination={{ pageSize: 10, hideOnSinglePage: true }}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No backups yet" /> }}
+        columns={[
+          { title: 'Save', dataIndex: 'save' },
+          { title: 'Saved', dataIndex: 'time', render: (t) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{when(t)}</span>, sorter: (a, b) => a.time - b.time, defaultSortOrder: 'descend' },
+          { title: 'Size', dataIndex: 'size', align: 'right', render: (n) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{mb(n)}</span> },
+        ]} />
+      <div className="sub foot">
+        {info?.dir ? <>Folder: <Typography.Text copyable={{ text: info.dir }} className="num">{info.dir}</Typography.Text>. </> : null}
+        Only changed saves are copied. Restore: copy a backup back into your save folder while the game is closed.
+      </div>
+    </Card>
+  );
+}
+
+export default function Settings() {
+  return (
+    <div className="stack">
+      <HistoryCard />
+      <BackupsCard />
     </div>
   );
 }
