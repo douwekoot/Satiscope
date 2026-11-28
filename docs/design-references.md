@@ -51,14 +51,14 @@ Source: computed styles read from https://ficsit.app/ (the Satisfactory Mod Repo
 | text-3 | #a3a3a3 | Muted text | Labels, units, timestamps |
 | ficsit orange | #ff6f00 | Primary buttons, highlights | Attention and the active item only |
 | orange tint | rgba(255, 111, 0, 0.2) | Highlighted chips | Attention row background |
-| amber | #d97706 | Warnings | Medium alerts |
-| font | Roboto | All text | Body text, with tabular figures for numbers |
+| font | Roboto | All text | All text, self-hosted (OFL) like Archivo today, with tabular figures. No font CDN. |
 | radius | 4 px | Buttons, cards | Matches Ant's small radius |
 
 Rules carried over from the current design system:
 
 - Orange means "needs attention" or "this is where you are". Never decoration.
-- Red (#ff4d4f) is only for no power and derailed.
+- Severity ladder: red (#ff4d4f, triangle) only for no power and derailed; orange (#ff6f00, square) for everything else that needs attention. No amber.
+- Text on an orange fill is dark (#1d1d1d). White on orange is about 2.9:1 and fails.
 - Every state also differs by shape, not only colour.
 - Numbers use tabular figures so values don't shift.
 
