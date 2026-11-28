@@ -1,5 +1,5 @@
 // Installs/removes a hidden launcher for the watcher in the current user's Startup folder.
-// npm run autostart:install [-- <watcher args>]   e.g. -- --session "My World" -- --llm
+// npm run autostart:install [-- <watcher args>]   e.g. -- --session "My World" -- --interval 60
 // npm run autostart:uninstall
 import { writeFileSync, rmSync, existsSync } from 'node:fs';
 import { spawn, execFileSync } from 'node:child_process';

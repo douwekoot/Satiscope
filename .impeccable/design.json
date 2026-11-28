@@ -258,7 +258,7 @@
       },
       "mark": {
         "displayName": "Mark",
-        "purpose": "Amber reference marks on sheet and canvas; AI source marker 10px."
+        "purpose": "Amber reference marks on sheet and canvas."
       },
       "button": {
         "displayName": "Button",
@@ -355,7 +355,7 @@
       "kind": "custom",
       "description": "Tips as marked footnotes: amber mark, text, muted time, soft rule.",
       "html": "<ol class=\"ds-notes\"><li><span class=\"mk\">†</span><span>Power at 92% of capacity.</span><time>14:31</time></li><li><span class=\"mk\">¶</span><span>Storage full at North Yard.</span><time>14:28</time></li></ol>",
-      "css": ".ds-notes { list-style: none; margin: 6px 0 0; padding: 0; color: var(--text, #e8e4da); font: 400 13px/1.4 Archivo, sans-serif; } .ds-notes li { display: grid; grid-template-columns: 20px 1fr auto; column-gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--rule-soft, #1e2631); } .ds-notes .mk { font-weight: 800; font-stretch: 75%; color: var(--attn, #f0a73a); } .ds-notes time { color: var(--muted, #9aa1ae); font-size: 11px; padding-top: 2px; font-variant-numeric: tabular-nums; } .ds-notes .mk.ai { font-size: 10px; letter-spacing: .04em; padding-top: 2px; }"
+      "css": ".ds-notes { list-style: none; margin: 6px 0 0; padding: 0; color: var(--text, #e8e4da); font: 400 13px/1.4 Archivo, sans-serif; } .ds-notes li { display: grid; grid-template-columns: 20px 1fr auto; column-gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--rule-soft, #1e2631); } .ds-notes .mk { font-weight: 800; font-stretch: 75%; color: var(--attn, #f0a73a); } .ds-notes time { color: var(--muted, #9aa1ae); font-size: 11px; padding-top: 2px; font-variant-numeric: tabular-nums; }"
     },
     {
       "name": "Detail Entry",

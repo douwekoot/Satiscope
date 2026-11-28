@@ -43,10 +43,9 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - `src/poller.js`: polls endpoints, non-overlapping cycles, exponential backoff when offline, short history.
 - `src/analysis.js`: history to `Summary` (power, items, machines, storage, trains); `formatSummary`
   for the terminal; `healthOf` for the map's timetable sheet.
-- `src/tips.js`: deterministic rule engine with dedupe and grouping. `src/llm.js`: optional tips via
-  `claude -p` (off by default, cooldown >= 5 min, compact summary only).
+- `src/tips.js`: deterministic rule engine with dedupe and grouping. It is the only source of tips.
 - `src/config.js`: optional settings file (`--config`, `SATISCOPE_CONFIG`, `companion.config.json` in the
-  project, `%APPDATA%/Satiscope/config.json`): world, host, port, interval, saveDir, llm, app
+  project, `%APPDATA%/Satiscope/config.json`): world, host, port, interval, saveDir, app
   (false = browser + tray instead of a window), `areas`. `USER_DIR` is `%APPDATA%/Satiscope` (settings, window state,
   installed logs, `assets/world-map.jpg` that the server also serves).
   Flags override it. `companion.config.json` is gitignored; `companion.config.example.json` documents the keys.
@@ -111,7 +110,7 @@ costs ~7 ms instead of ~100 ms; clicks test a line's box before its segments. Ke
 - **Electron renderer stays sandboxed:** `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, no
   preload, no permissions. Only `http://127.0.0.1:<port>` loads in app windows; other http(s) links go to
   `shell.openExternal`, everything else is dropped. Don't add a preload or IPC without a clear need.
-- **No Anthropic API key or SDK.** LLM tips go through the installed Claude Code CLI only.
+- **No AI in the product.** Tips and advice are rule-based only. Don't add or pitch LLM features.
 - **3D models:** slugs are area names lowercased with dashes (`slugOf`). three.js is served from node_modules by a
   fixed list in `src/server.js` (`VENDOR`), never from a CDN. Rebuild designs must pass `balance` in `npm test`.
 - **Any world, any install:** no world names, personal plans, paths or factory models in code or defaults; put
