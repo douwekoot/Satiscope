@@ -269,7 +269,7 @@ export class CompanionServer {
   }
 }
 
-// Committed 3D models (public/models/<slug>/): slug, name, the area they model, and whether a rebuild design exists.
+// Local 3D models (public/models/<slug>/): slug, name, the area they model, and whether a rebuild design exists.
 async function listModels() {
   const dir = path.join(PUBLIC, 'models');
   const read = (slug, f) => readFile(path.join(dir, slug, f), 'utf8').then(JSON.parse).catch(() => null);
