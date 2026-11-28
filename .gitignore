@@ -11,6 +11,9 @@ companion.config.json
 data/
 public/models/
 
+# New app build (npm run web:build); the companion serves it at /app
+public/app/
+
 # Packaged desktop app (npm run app:build); contains the local world map image, never committed.
 dist/
 

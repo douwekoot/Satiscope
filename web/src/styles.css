@@ -1,0 +1,124 @@
+/* Shell styles. Colours come from the Ant theme (theme.js); these variables only serve the few custom parts. */
+@import '@fontsource/roboto/latin-400.css';
+@import '@fontsource/roboto/latin-500.css';
+@import '@fontsource/roboto/latin-700.css';
+
+:root {
+  --ground: #1a1a1c; --surface: #202023; --raised: #28282c; --border: #303034; --line: #6b6b70;
+  --text: #f5f5f5; --text2: #d4d4d4; --text3: #a3a3a3; --orange: #ff6f00; --red: #ff4d4f; --ink: #1d1d1d;
+  color-scheme: dark;
+}
+html, body { margin: 0; background: var(--ground); color: var(--text); font-family: Roboto, 'Segoe UI', system-ui, sans-serif; font-size: 14px; }
+#root { min-height: 100vh; }
+
+.brand { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 20px; font-weight: 600; font-size: 16px; color: var(--text); flex: none; }
+.ant-layout-sider-collapsed .brand { padding: 0; justify-content: center; }
+.sider { border-right: 1px solid var(--border); }
+.topbar { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); }
+.topbar .brand { padding: 0 8px 0 0; }
+.content { padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pagehead h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 28px; }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.sub { color: var(--text3); font-size: 12px; font-weight: 400; }
+.num { font-variant-numeric: tabular-nums; }
+.ant-badge .ant-badge-count { color: var(--ink); font-weight: 600; }
+
+@media (max-width: 767px) {
+  .content { padding: 12px; }
+  .pagehead h1 { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- Dashboard (ported from the approved mock-up) ---------- */
+.ref { font-weight: 700; margin-left: 4px; font-size: 1.1em; }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ktitle { font-size: 12px; color: var(--text3); }
+.pager { padding: 8px 12px; background: var(--raised); border: 1px solid var(--border); border-bottom: 0; border-radius: 6px 6px 0 0; flex-wrap: wrap; }
+.attached > .ant-card { border-top-left-radius: 0; border-top-right-radius: 0; }
+.topgrid .ant-card-grid.gridon { background: var(--raised); box-shadow: inset 0 -2px 0 var(--orange), 1px 0 0 0 var(--border), 0 1px 0 0 var(--border) !important; }
+.topgrid .ant-statistic-content-suffix { font-size: 14px; color: var(--text3); }
+@keyframes checkpop { 0% { transform: scale(.4); opacity: .3; } 100% { transform: scale(1); opacity: 1; } }
+.checkpop { color: var(--text) !important; animation: checkpop .15s ease-out; }
+.ant-btn.checking { border-color: var(--text2) !important; }
+.ant-table-row.picked > td { background: var(--raised) !important; }
+.probsplit { display: block; }
+#detail-d .probsplit-sp .ant-card { border-top-left-radius: 0; border-top-right-radius: 0; }
+#detail-d .probsplit-sp .plist { border-bottom: 1px solid var(--border); border-radius: 0 0 0 6px; }
+#detail-d .plist { border: 1px solid var(--border); border-top: 0; border-bottom: 0; background: var(--surface); padding: 4px 12px 8px; }
+#detail-d .plist:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+#detail-d .plisthead { min-height: 36px; }
+.detail .sub { margin-left: 4px; }
+.crop { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--ground); }
+.crop .map { display: block; width: 100%; height: auto; aspect-ratio: 2.2; }
+#detail-d .crop .map { max-height: 200px; }
+.map .maplabel { fill: var(--text3); font: 11px var(--font); }
+.map .dagger { fill: var(--red); font: 700 12px var(--font); }
+.map .sect { fill: var(--orange); font: 700 13px var(--font); }
+.map .pick { cursor: pointer; }
+.foot { margin-top: 8px; }
+#detail-d .plist { min-height: 232px; }
+#detail-d .detail { min-height: 360px; }
+.probsplit-sp .ant-splitter-panel { overflow: visible !important; }
+.dbody { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; }
+.dlead { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.dcrop { flex: 0 0 300px; max-width: 100%; }
+.dwhere { color: var(--text3); font-size: 12px; }
+.dact { border-left: 2px solid var(--orange); padding: 2px 0 2px 12px; display: flex; flex-direction: column; gap: 4px; }
+.dacttext { font-size: 16px; line-height: 24px; color: var(--text); }
+.facts { display: flex; flex-wrap: wrap; gap: 12px 32px; }
+.fact { display: flex; flex-direction: column; gap: 2px; min-width: 96px; }
+.dlist { margin-top: 16px; }
+.dlist .ant-list-item { padding: 8px 8px; }
+.mrow { cursor: pointer; }
+.mrow:hover, .mrow.picked { background: var(--raised); }
+.detail .ant-card-head { min-height: 40px; }
+.attached .ant-card { margin-top: 0; }
+.stack .pager { margin-bottom: 0; }
+.map { display: block; }
+.probsplit-sp .ant-splitter-bar { cursor: col-resize; }
+.ant-splitter-bar { cursor: col-resize; }
+
+/* Map tab: the existing map page fills the content area. */
+
+/* Power meter and stacked two-column sections */
+.meter .track { position: relative; height: 8px; background: var(--raised); border-radius: 2px; }
+.meter .fill { position: absolute; inset: 0 auto 0 0; background: var(--text2); border-radius: 2px; }
+.meter .peak { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
+.meter .scale { position: relative; display: flex; justify-content: space-between; font-size: 12px; color: var(--text3); margin-top: 6px; height: 18px; font-variant-numeric: tabular-nums; }
+.meter .peaklabel { position: absolute; transform: translateX(-50%); color: var(--text2); }
+.split, .wide2 { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* Work page */
+.taskdone .tasktext { color: var(--text3); text-decoration: line-through; }
+.workgrid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.projnav .ant-card-body { padding: 4px; }
+.projnav .ant-menu-item { padding-inline: 12px !important; }
+.taskrow { cursor: pointer; }
+.projnav .sysitem { color: var(--text3); }
+.projnav .sysitem.ant-menu-item-selected { color: var(--orange); }
+.ruletag { color: var(--text3); background: transparent; border-style: dashed; }
+.taskrow:hover { background: var(--raised); }
+@media (max-width: 767px) { .workgrid { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+.taskgroup { padding: 12px 0 4px; border-bottom: 1px solid var(--border); }
+.nextup .ant-card-body { padding: 16px; }
+
+/* Map page: toolbar, then the map filling the rest of the window, details docked on the right. */
+.mapwrap { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mapbar { min-height: 32px; }
+.mapswitch { font-size: 14px; color: var(--text2); padding: 0 4px; }
+.mapstage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; height: calc(100vh - 230px); min-height: 520px; }
+.mapstage.withinfo { grid-template-columns: minmax(0, 1fr) 360px; }
+.mapview { position: relative; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--ground); min-height: 0; }
+.bigmap { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
+.bigmap:active { cursor: grabbing; }
+.mapzoom { position: absolute; top: 12px; right: 12px; }
+.mapscale { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text2); background: rgba(26, 26, 28, .8); padding: 4px 8px; border-radius: 4px; }
+.mapscale .bar { height: 6px; border: 1.5px solid var(--text2); border-top: 0; }
+.mapinfo { overflow-y: auto; max-height: 100%; }
+.mapinfo .dlead { gap: 12px; }
+.nodedot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; margin-right: 6px; vertical-align: -1px; }
+.nodekey { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; color: var(--text2); }
+@media (max-width: 767px) { .mapstage { height: 70vh; min-height: 420px; } }
+.mapbg { position: absolute; right: 12px; bottom: 12px; z-index: 2; background: var(--surface, #202023); border: 1px solid #303034; border-radius: 8px; padding: 2px; }
+.bigmapwrap { position: absolute; inset: 0; }
+.bigmap { outline-offset: -2px; }

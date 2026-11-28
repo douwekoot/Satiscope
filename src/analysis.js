@@ -195,6 +195,8 @@ export function healthOf(s, { paused = false, world = null } = {}) {
           fuse: p.anyFuseTripped,
         }
       : null,
+    // Every item with its made and used rate per minute (the app's Items table).
+    items: (s?.items || []).map((i) => ({ name: i.name ?? i.className, made: round1(i.prodPerMin), used: round1(i.consPerMin) })),
     short: (s?.items || [])
       .filter((i) => i.status === 'deficit')
       .slice(0, 6)

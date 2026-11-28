@@ -15,6 +15,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 |---|---|
 | `README.md` | User-facing: run flags, autostart, map usage, tips. Keep it in sync with behaviour. |
 | `PRODUCT.md` | Users, purpose, constraints and product principles (Impeccable product context). |
+| `docs/design-language.md` | The redesign direction (mock-up D): tokens, layout, components, notification and Work rules. The new app in `web/` follows it. |
 | `DESIGN.md` | Design system map: tokens, named rules, do's and don'ts (compact; read first). Target design: dark, Ant Design, Roboto, one orange attention colour. |
 | `docs/design-language.md` | Full design language: tokens, status icons, layout, component patterns, open points. |
 | `.impeccable/design-full.md` | Old (amber, Archivo) design detail, stale until regenerated. Full design system: every section and component in detail (section view, work areas, 3D page). Edit component and layout detail here. |
@@ -23,13 +24,15 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 ## Commands
 
 ```sh
-npm start                  # poll + summary + tips, map server on 127.0.0.1:8091
+npm start                  # builds the new app, then poll + summary + tips, server on 127.0.0.1:8091 (app at /, old map at /map)
 npm start -- --once        # one cycle, no server (quick live check)
 npm test                   # node --test, uses fixtures in test/fixtures (no game needed)
                            # CI: .github/workflows/test.yml runs it and test:e2e on PRs into dev (Linux, Node 20)
 npm run demo               # companion on the recorded fixtures (--demo): map, tips, Work layer, any OS, no game
                            # add -- --demo-alerts for a looping script of problems that raises every alert
 npm run test:e2e           # Playwright map tests in e2e/ against --demo on port 8191 (npx playwright install chromium once)
+npm run web:build          # new app (web/, React + Ant Design + Vite) into public/app/ (gitignored); start, demo, app, the packaged builds and test:e2e run it first
+npm run web:watch          # rebuild public/app on every change while working on web/
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
 npm run watch              # autostart watcher (src/autostart.js)
@@ -117,6 +120,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   GameUserSettings.ini, backed up, never while the game runs), firewall rule (UAC), world map. `src/deps.js` holds
   the detection (Steam/Epic installs, mods, SMM) and the ini edit (`test/deps.test.js`). Never read or print other
   entries of GameUserSettings.ini: it holds the FRM token.
+- `web/`: the new app, React 18 + Ant Design 6 + Vite (`web/vite.config.js`, output `public/app/`, served at `/` and `/app`; `/map` is the old map page, and `/` falls back to it until the app is built). Hash routing (`#/dashboard`, `#/map?show=<alert>`). `companion.jsx` is the data provider (`/api/live`, `/api/alerts`, SSE `/api/events`, lazy `/api/static`); `model.jsx` turns live data into the problem list and the detail selections (metres, y down); `pages/` holds Dashboard, Trains, Power, Work and the Map tab. Overview and Storage are placeholders. The Map tab (`pages/MapPage.jsx` + `map/`) is a new map, not the old page: `MapCanvas.jsx` draws the world image, grid, belts, rails, power lines, resource nodes (from `/api/static` `resourceNodes`) and markers on one canvas in metres (world bounds as in `public/map.js`, an 8 x 8 grid A to H by 1 to 8), skips line points under 0.7 px apart, and hit-tests clicks by hand; `worldbg.js` loads `/assets/world-map.jpg` (never committed; `npm run map:fetch` or the installer) and, for the dark map, re-inks it in the `public/ink.js` worker. Layers are saved as `sc-map-layers`, the colour/dark choice as `sc-map-bg`. Show on map arrives as `#/map?show=<target>` (an issue key such as `np-A9`, `train-<id>`, `area:<id>`, `trains`, or an alert JSON) and rings the target. The old map page stays at `/map` until it is retired. Tokens in `theme.js` follow `docs/design-language.md`. react, antd, icons and the font are devDependencies because the bundle contains them. Alerts while the window is not focused are Ant notifications (`App.jsx`); in-app feedback is an Ant message, max 3. Dashboard hidden and snoozed problems and the Work page (projects, own tasks, phases, check-offs) live in localStorage (`sc-hidden`, `sc-work-*`, `sc-favs`). `e2e/app.spec.js` tests it on `--demo`.
 - `public/`: `map.html/js/css`, `ink.js` (worker: decodes and re-inks the world map off the main thread), `tips.html`, shared `common.js` (reference marks, number formatting)
   and `sheet.css`, self-hosted Archivo fonts (OFL; to be replaced by Roboto in the redesign).
 
