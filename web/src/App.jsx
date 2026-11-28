@@ -93,8 +93,30 @@ function Placeholder({ page }) {
   );
 }
 
+// Alerts raised while the Satiscope window is not focused (fuse, batteries, derailed train, full storage) show as an
+// Ant notification with a Show action. In-app feedback uses messages instead. A minimised or hidden window gets
+// Electron's own Windows toast (electron/main.cjs).
+const ALERT_PAGE = { fuse: 'power', batteryEmpty: 'power', batteryLow: 'power', derailed: 'trains', storageFull: 'storage' };
+function useDesktopAlerts(go) {
+  const { notification } = AntApp.useApp();
+  const { onAlerts } = useCompanion();
+  useEffect(() => onAlerts((list) => {
+    if (document.hasFocus()) return;
+    for (const a of list) {
+      const key = `alert-${a.kind}-${Date.now()}`;
+      const page = ALERT_PAGE[a.kind] || 'dashboard';
+      notification[a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
+        key, placement: 'bottomRight', duration: 0, title: a.title, description: a.body,
+        actions: <Button size="small" onClick={() => { go(page); notification.destroy(key); }}>Show</Button>,
+      });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [notification, onAlerts]);
+}
+
 function Shell() {
   const [page, go] = useHashPage();
+  useDesktopAlerts(go);
   const c = useCompanion();
   const narrow = !Grid.useBreakpoint().md;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
@@ -117,7 +139,7 @@ function Shell() {
         </Flex>
       </Flex>
       <Banner go={go} />
-      {Page ? <Page go={go} /> : <Placeholder page={page} />}
+      {Page ? <Page key={window.location.hash} go={go} /> : <Placeholder page={page} />}
     </Layout.Content>
   );
 

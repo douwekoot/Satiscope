@@ -224,16 +224,18 @@ const toasts = new Set(); // shown toasts, kept referenced so their click still 
 let quitting = false;
 
 function openTarget(hash) {
-  const url = `${ORIGIN}/map${hash}`; // alert targets open on the map page until the new app handles them
+  // #show=<alert> becomes the app's map route, which hands the alert on to the map page
+  const url = `${ORIGIN}/${hash.replace(/^#show=/, '#/map?show=')}`;
   if (!win) return shell.openExternal(url); // browser mode
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
-  win.loadURL(url); // the map page reads the hash and shows the target
+  win.loadURL(url); // same page: only the hash changes
 }
 
 function showAlerts(list) {
-  if (win && win.isVisible() && win.isFocused()) return; // the map is in front of you already
+  // A visible window shows the alert itself, as an Ant notification when it is not in front (web/src/App.jsx).
+  if (win && win.isVisible() && !win.isMinimized()) return;
   const t = toastFor(list);
   if (!t) return;
   const n = new Notification({ title: t.title, body: t.body, icon: ICON });
