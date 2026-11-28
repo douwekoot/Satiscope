@@ -25,6 +25,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 npm start                  # poll + summary + tips, map server on 127.0.0.1:8091
 npm start -- --once        # one cycle, no server (quick live check)
 npm test                   # node --test, uses fixtures in test/fixtures (no game needed)
+                           # CI: .github/workflows/test.yml runs it and test:e2e on PRs into dev (Linux, Node 20)
 npm run demo               # companion on the recorded fixtures (--demo): map, tips, Work layer, any OS, no game
 npm run test:e2e           # Playwright map tests in e2e/ against --demo on port 8191 (npx playwright install chromium once)
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
