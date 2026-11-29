@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, App as AntApp, Badge, Button, ConfigProvider, Drawer, Empty, Flex, Grid, Layout, Menu, Tooltip, Typography } from 'antd';
 import {
-  AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, CompressOutlined, ContainerOutlined, ExpandOutlined, InboxOutlined,
+  AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, CompressOutlined, NodeIndexOutlined, ExpandOutlined, InboxOutlined,
   MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PauseOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
 } from '@ant-design/icons';
 import { C, themeConfig } from './theme.js';
@@ -25,7 +25,7 @@ const NAV = [
   { key: 'map', icon: <CompassOutlined />, label: 'Map' },
   { key: 'work', icon: <CheckSquareOutlined />, label: 'Work' },
   { key: 'power', icon: <ThunderboltOutlined />, label: 'Power' },
-  { key: 'trains', icon: <ContainerOutlined />, label: 'Transport' }, // trains today; drones and trucks later
+  { key: 'trains', icon: <NodeIndexOutlined />, label: 'Transport' }, // trains today; drones and trucks later
   { key: 'storage', icon: <InboxOutlined />, label: 'Storage' },
   { type: 'divider' },
   { key: 'mp', icon: <TeamOutlined />, label: 'Multiplayer', disabled: true },
