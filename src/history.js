@@ -12,6 +12,7 @@ const DAY = 86400000;
 export const METRICS = {
   powerUsedMW: 'avg',
   powerCapacityMW: 'avg',
+  powerMaxMW: 'avg', // max consumption: what every machine would draw at full speed
   batteryPct: 'avg',
   fuseTripped: 'max',
   machinesTotal: 'avg',
@@ -64,6 +65,7 @@ export function metricsOf(summary) {
   return {
     powerUsedMW: hasPower ? r2(p.consumedMW) : null,
     powerCapacityMW: hasPower ? r2(p.capacityMW) : null,
+    powerMaxMW: hasPower ? r2(p.maxConsumedMW) : null,
     batteryPct: batCap > 0 ? r2(bat.reduce((a, c) => a + c.batteryPct * c.batteryCapacity, 0) / batCap) : null,
     fuseTripped: hasPower ? (p.anyFuseTripped ? 1 : 0) : null,
     machinesTotal: m ? num(m.total) : null,
@@ -96,6 +98,9 @@ export class HistoryStore {
     if (file !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL');
     const cols = COLUMNS.map((c) => `${c} ${c === 'topItem' ? 'TEXT' : 'REAL'}`).join(', ');
     this.db.exec(`CREATE TABLE IF NOT EXISTS samples (t INTEGER PRIMARY KEY, ${cols})`);
+    // A database from an older version lacks the newer metrics: add the columns, old rows stay null there.
+    const have = new Set(this.db.prepare('PRAGMA table_info(samples)').all().map((c) => c.name));
+    for (const c of COLUMNS) if (!have.has(c)) this.db.exec(`ALTER TABLE samples ADD COLUMN ${c} ${c === 'topItem' ? 'TEXT' : 'REAL'}`);
     this.insertSql = this.db.prepare(
       `INSERT OR REPLACE INTO samples (t, ${COLUMNS.join(', ')}) VALUES (?, ${COLUMNS.map(() => '?').join(', ')})`);
     this.lastT = this.db.prepare('SELECT MAX(t) AS t FROM samples').get().t ?? 0;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, App as AntApp, Badge, Button, ConfigProvider, Drawer, Empty, Flex, Grid, Layout, Menu, Tooltip, Typography } from 'antd';
 import {
   AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, CompressOutlined, ContainerOutlined, ExpandOutlined, InboxOutlined,
-  MenuOutlined, PauseOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
+  MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PauseOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
 } from '@ant-design/icons';
 import { C, themeConfig } from './theme.js';
 import { CompanionProvider, gameState, useCompanion } from './companion.jsx';
@@ -54,6 +54,18 @@ function Logo({ size = 24 }) {
       <rect x="12" y="45.5" width="76" height="9" fill="#e8e4da" />
       <rect x="45.5" y="60" width="9" height="12" fill="#f0a73a" />
     </svg>
+  );
+}
+
+/* The rail's collapse control: an icon and a word on a bar at the foot of the rail, so it is seen. */
+function SiderTrigger({ collapsed }) {
+  return (
+    <Tooltip title={collapsed ? 'Expand the menu' : null} placement="right">
+      <Flex className="sider-trigger" align="center" justify={collapsed ? 'center' : 'flex-start'} gap={12}>
+        {collapsed ? <MenuUnfoldOutlined aria-label="Expand the menu" /> : <MenuFoldOutlined aria-hidden="true" />}
+        {collapsed ? null : <span>Collapse menu</span>}
+      </Flex>
+    </Tooltip>
   );
 }
 
@@ -205,7 +217,8 @@ function Shell() {
     )
     : (
       <Layout style={{ minHeight: '100vh' }}>
-        <Layout.Sider collapsible collapsed={collapsed} onCollapse={setCollapsedStored} width={200} collapsedWidth={64} className="sider">
+        <Layout.Sider collapsible collapsed={collapsed} onCollapse={setCollapsedStored} width={200} collapsedWidth={64} className="sider"
+                      trigger={<SiderTrigger collapsed={collapsed} />}>
           <Brand collapsed={collapsed} />{menu}
         </Layout.Sider>
         <Layout>{content}</Layout>

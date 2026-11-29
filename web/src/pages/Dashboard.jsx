@@ -1,21 +1,43 @@
-// Dashboard: favourites bar, problems (pager, list, detail; side by side from 1600 px), items table.
+// Dashboard: problems first (one list grouped Power / Trains / Supply, detail beside it from 1100 px), then a slim favourites row.
 import { useEffect, useMemo, useState } from 'react';
 import {
-  App as AntApp, Button, Card, Checkbox, Divider, Empty, Flex, Grid, List, Popover, Progress, Segmented, Space, Statistic, Table, TimePicker, Tooltip, Typography,
+  App as AntApp, Button, Card, Checkbox, Divider, Empty, Flex, Grid, List, Popover, Progress, Space, Statistic, Table, TimePicker, Tooltip, Typography,
 } from 'antd';
 import {
-  AimOutlined, ArrowRightOutlined, CheckCircleFilled, CheckOutlined, CheckSquareOutlined, ClockCircleOutlined, DownOutlined, EditOutlined, EyeInvisibleOutlined,
+  AimOutlined, ArrowRightOutlined, CheckCircleFilled, CheckOutlined, CheckSquareOutlined, ClockCircleOutlined, DownOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined,
 } from '@ant-design/icons';
+// Slim favourites: one line of small figures.
+const FAV_STAT = { content: { fontSize: 16 }, title: { fontSize: 12, marginBottom: 0 } };
 import dayjs from 'dayjs';
+import { withContext } from '../contextmenu.jsx';
 import { C } from '../theme.js';
 import { useCompanion } from '../companion.jsx';
-import { buildModel, keyOf, needsAttn, selection, stateLabel } from '../model.jsx';
-import { DetailLead, MapCrop, Mark, RefMark, Split, cropBox, fmt } from '../common.jsx';
+import { buildModel, keyOf, selection, stateLabel } from '../model.jsx';
+import { DetailLead, Mark, RefMark, Split, cropBox, fmt } from '../common.jsx';
+import MapCrop from '../map/MiniMap.jsx';
 import { useStore } from '../store.js';
 import { ForecastFigure } from '../forecast.jsx';
 
 const { Text } = Typography;
 const HOW = { fixed: 'Marked fixed', snoozed: 'Snoozed', hidden: 'Hidden for good' };
+
+/* Right-click items for a problem: the same actions as Mark fixed and Snooze (src/contextmenu.jsx). */
+const SNOOZES = [['15 minutes', 15], ['1 hour', 60], ['4 hours', 240]];
+const problemItems = () => [
+  { key: 'fixed', label: 'Mark fixed' },
+  { key: 'snooze', icon: <ClockCircleOutlined />, label: 'Snooze', children: [
+    ...SNOOZES.map(([l, mins]) => ({ key: `sn:${mins}`, label: `For ${l}` })),
+    { type: 'divider' },
+    { key: 'hidden', icon: <EyeInvisibleOutlined />, label: 'Hide for good' },
+  ] },
+];
+/* Runs a problem item; returns false when the key is not one of them. */
+const problemPick = (key, onAct) => {
+  if (key === 'fixed' || key === 'hidden') onAct(key);
+  else if (key.startsWith('sn:')) { const d = dayjs().add(+key.slice(3), 'minute'); onAct('snoozed', { label: d.format('HH:mm'), at: d.valueOf() }); }
+  else return false;
+  return true;
+};
 
 /* ---------- Favourites ---------- */
 const FIGS = [
@@ -37,33 +59,28 @@ function TopBar({ M, sel, onSel }) {
   const trip = M.issues.find((i) => i.key.startsWith('fuse-'));
   const BODY = {
     power: p ? (
-      <>
-        <Statistic title={trip ? <Flex align="center" gap={6}><Mark sev="red" size={10} /><span>Power used<span style={{ color: C.red }}>, fuse tripped †</span></span></Flex> : 'Power used'} value={p.used} suffix={`/ ${fmt(p.cap)} MW`} />
-        <Tooltip title={`Peak ${fmt(p.peak)} MW`}>
-          <Progress percent={(p.peak / p.cap) * 100} success={{ percent: (p.used / p.cap) * 100, strokeColor: C.text2 }} strokeColor={C.line} showInfo={false} size="small" />
-        </Tooltip>
-        <Text type="secondary" style={{ fontSize: 12 }}>Now {Math.round((p.used / p.cap) * 100)}%, peak {fmt(p.peak)} MW</Text>
-      </>
-    ) : <Statistic title="Power used" value="–" />,
-    machines: (
-      <>
-        <Statistic title="Machines producing" value={s.producing} suffix={`/ ${s.machines}`} />
-        <Progress percent={s.machines ? ((s.producing + s.backed) / s.machines) * 100 : 0} success={{ percent: s.machines ? (s.producing / s.machines) * 100 : 0, strokeColor: C.text2 }} strokeColor={C.line} showInfo={false} size="small" />
-      </>
-    ),
-    supply: <Statistic title="Items short" value={M.attnShort.length} suffix={nShort > M.attnShort.length ? `+ ${nShort - M.attnShort.length} small` : undefined} />,
-    trains: <Statistic title="Trains moving" value={s.moving} suffix={`/ ${s.trains}`} />,
-    storage: <Statistic title="Storage full" value={s.storageFull} suffix={`/ ${s.storage}`} />,
+      <Tooltip title={`Peak ${fmt(p.peak)} MW, now ${Math.round((p.used / p.cap) * 100)}%`}>
+        <span><Statistic styles={FAV_STAT} title={trip ? <Flex align="center" gap={6}><Mark sev="red" size={10} /><span>Power used<span style={{ color: C.red }}>, fuse tripped †</span></span></Flex> : 'Power used'} value={p.used} suffix={`/ ${fmt(p.cap)} MW`} /></span>
+      </Tooltip>
+    ) : <Statistic styles={FAV_STAT} title="Power used" value="–" />,
+    machines: <Statistic styles={FAV_STAT} title="Machines producing" value={s.producing} suffix={`/ ${s.machines}`} />,
+    supply: <Statistic styles={FAV_STAT} title="Items short" value={M.attnShort.length} suffix={nShort > M.attnShort.length ? `+ ${nShort - M.attnShort.length} small` : undefined} />,
+    trains: <Statistic styles={FAV_STAT} title="Trains moving" value={s.moving} suffix={`/ ${s.trains}`} />,
+    storage: <Statistic styles={FAV_STAT} title="Storage full" value={s.storageFull} suffix={`/ ${s.storage}`} />,
     forecast: <ForecastFigure />,
-    generators: <Statistic title="Generators running" value={gensOn} suffix={`/ ${M.generators.length}`} />,
-    areas: <Statistic title="Areas with problems" value={probAreas} suffix={`/ ${M.areas.length}`} />,
-    players: <Statistic title={<span>Players online <ArrowRightOutlined aria-label="opens the map" style={{ fontSize: 10, marginLeft: 2 }} /></span>} value={online} suffix={`/ ${M.players.length}`} />,
+    generators: <Statistic styles={FAV_STAT} title="Generators running" value={gensOn} suffix={`/ ${M.generators.length}`} />,
+    areas: <Statistic styles={FAV_STAT} title="Areas with problems" value={probAreas} suffix={`/ ${M.areas.length}`} />,
+    players: <Statistic styles={FAV_STAT} title={<span>Players online <ArrowRightOutlined aria-label="opens the map" style={{ fontSize: 10, marginLeft: 2 }} /></span>} value={online} suffix={`/ ${M.players.length}`} />,
   };
   const target = { power: trip ? trip.key : 'power', forecast: 'page:power', generators: 'power', areas: M.ORDER[0]?.key ?? 'machines', players: 'map:players' };
   const cell = (id) => {
     const to = target[id] || id; const on = sel === to;
     return (
-      <Card.Grid key={id} hoverable className={on ? 'gridon' : ''} style={{ flex: id === 'power' ? '2 1 280px' : id === 'forecast' ? '1 1 200px' : '1 1 150px', width: 'auto', padding: '12px 16px', cursor: 'pointer' }}
+      <Card.Grid key={id} hoverable className={on ? 'gridon' : ''} style={{ flex: id === 'forecast' ? '1 1 200px' : '1 1 140px', width: 'auto', padding: '6px 12px', cursor: 'pointer' }}
+        onContextMenu={withContext([
+          { key: 'open', icon: <EyeOutlined />, label: 'Open details' },
+          { key: 'remove', icon: <EyeInvisibleOutlined />, label: 'Remove from favourites' },
+        ], (k) => { if (k === 'open') onSel(to); else setFavs(favs.filter((f) => f !== id)); })}
         onClick={() => onSel(to)} role="button" tabIndex={0} aria-pressed={on} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSel(to)}>
         {BODY[id]}
       </Card.Grid>
@@ -90,14 +107,10 @@ function TopBar({ M, sel, onSel }) {
 
 /* ---------- Problem pager, actions, list ---------- */
 function ProblemPager({ sel, onSel, list, hidden, onRestore }) {
-  const cur = list.find((i) => i.key === keyOf(sel));
-  const groups = ['Power', 'Trains', 'Supply'].map((g) => ({ g, n: list.filter((i) => i.group === g).length, sev: g === 'Power' ? 'red' : g === 'Trains' ? 'hatch' : 'orange' }));
   const hiddenBy = Object.keys(HOW).map((how) => ({ how, rows: hidden.filter((x) => x.how === how) })).filter((x) => x.rows.length);
   return (
     <Flex className="pager" align="center" gap={8} wrap>
-      <Text type="secondary" style={{ fontSize: 12 }}>Problems</Text>
-      <Segmented size="small" value={cur ? cur.group : null} onChange={(g) => { const f = list.find((i) => i.group === g); if (f) onSel(f.key); }}
-        options={groups.map(({ g, n, sev }) => ({ value: g, label: `${g} ${n}`, disabled: !n, icon: <Mark sev={sev} size={10} /> }))} />
+      <Text type="secondary" style={{ fontSize: 12 }}>Problems <span className="num">{list.length}</span></Text>
       <span style={{ flex: 1 }} />
       {hidden.length ? (
         <Popover trigger="click" placement="bottomRight" title="Hidden problems" content={(
@@ -106,7 +119,8 @@ function ProblemPager({ sel, onSel, list, hidden, onRestore }) {
               <div key={how}>
                 <Text type="secondary" style={{ fontSize: 12 }}>{HOW[how]} {rows.length}</Text>
                 <List size="small" dataSource={rows} renderItem={(x) => (
-                  <List.Item actions={[<Button key="r" size="small" onClick={() => onRestore(x.key)}>Show again</Button>]}>
+                  <List.Item actions={[<Button key="r" size="small" onClick={() => onRestore(x.key)}>Show again</Button>]}
+                    onContextMenu={withContext([{ key: 'show', icon: <EyeOutlined />, label: 'Show again' }], () => onRestore(x.key))}>
                     <span>{x.title} <Text type="secondary" style={{ fontSize: 12 }}>{x.how === 'snoozed' ? `until ${x.until}` : x.where}</Text></span>
                   </List.Item>
                 )} />
@@ -153,10 +167,11 @@ function ProblemActions({ onAct, count }) {
   );
 }
 
-function ProblemList({ list, group, curKey, onPick, onAct }) {
+const GROUPS = [['Power', 'red'], ['Trains', 'hatch'], ['Supply', 'orange']];
+function ProblemList({ list, curKey, onPick, onAct }) {
   const [picked, setPicked] = useState([]);
   const [selecting, setSelecting] = useState(false);
-  const rows = list.filter((i) => i.group === group);
+  const rows = GROUPS.flatMap(([g]) => list.filter((i) => i.group === g));
   const keys = picked.filter((k) => rows.some((r) => r.key === k));
   const stop = () => { setSelecting(false); setPicked([]); };
   const idx = rows.findIndex((r) => r.key === curKey);
@@ -167,7 +182,7 @@ function ProblemList({ list, group, curKey, onPick, onAct }) {
     e.preventDefault(); onPick(rows[Math.max(0, Math.min(rows.length - 1, idx + d))].key);
   };
   return (
-    <div className="plist" tabIndex={0} onKeyDown={onKey} aria-label={`${group} problems. Up and down arrows move between them.`}>
+    <div className="plist" tabIndex={0} onKeyDown={onKey} aria-label="Problems. Up and down arrows move between them.">
       {selecting || rows.length > 1 ? (
         <Flex align="center" justify="space-between" gap={8} wrap className="plisthead">
           <Text type="secondary" style={{ fontSize: 12 }}>{selecting ? `${keys.length} of ${rows.length} selected` : '↑ ↓ to move'}</Text>
@@ -176,33 +191,53 @@ function ProblemList({ list, group, curKey, onPick, onAct }) {
             : <Button size="small" icon={<CheckSquareOutlined />} onClick={() => setSelecting(true)}>Select</Button>}
         </Flex>
       ) : null}
-      <Table size="small" pagination={false} rowKey="key" dataSource={rows} showHeader={false}
-        rowSelection={selecting ? { selectedRowKeys: keys, onChange: setPicked } : undefined}
-        onRow={(r) => ({
-          onClick: (e) => { if (e.target.closest('.ant-table-selection-column')) return; if (selecting) setPicked(keys.includes(r.key) ? keys.filter((k) => k !== r.key) : [...keys, r.key]); else onPick(r.key); },
-          className: r.key === curKey ? 'picked' : '', style: { cursor: 'pointer' },
-        })}
-        columns={[
-          { title: 'Problem', dataIndex: 'title', render: (t, r) => <Flex align="center" gap={6}><Mark sev={r.sev} size={10} /><span style={{ fontWeight: r.key === curKey ? 600 : 400 }}>{t}</span></Flex> },
-          { title: 'Where', dataIndex: 'where', responsive: ['md'], render: (w, r) => <Text type="secondary">{r.item ? 'Whole factory' : w}</Text> },
-          { title: 'How bad', key: 'v', align: 'right', render: (_, r) => <span className="num">{r.item ? `−${fmt(r.item.used - r.item.made, 1)} /min` : r.value}</span> },
-        ]} />
+      {GROUPS.map(([g, sev]) => {
+        const grows = rows.filter((r) => r.group === g);
+        if (!grows.length) return null;
+        const gkeys = grows.map((r) => r.key);
+        return (
+          <div key={g}>
+            <Flex align="center" gap={6} style={{ padding: '8px 0 4px' }}>
+              <Mark sev={sev} size={10} /><Text type="secondary" style={{ fontSize: 12 }}>{g} <span className="num">{grows.length}</span></Text>
+            </Flex>
+            <Table size="small" pagination={false} rowKey="key" dataSource={grows} showHeader={false}
+              rowSelection={selecting ? { selectedRowKeys: keys.filter((k) => gkeys.includes(k)), onChange: (ks) => setPicked([...picked.filter((k) => !gkeys.includes(k)), ...ks]) } : undefined}
+              onRow={(r) => ({
+                onClick: (e) => { if (e.target.closest('.ant-table-selection-column')) return; if (selecting) setPicked(keys.includes(r.key) ? keys.filter((k) => k !== r.key) : [...keys, r.key]); else onPick(r.key); },
+                className: r.key === curKey ? 'picked' : '', style: { cursor: 'pointer' },
+                // Right-click also selects the row, so the menu's Mark fixed and Snooze act on the row you see highlighted.
+                onContextMenu: (e) => {
+                  if (!selecting) onPick(r.key);
+                  withContext([{ key: 'open', icon: <EyeOutlined />, label: 'Open details' }, { type: 'divider' }, ...problemItems()],
+                    (k) => { if (k === 'open') onPick(r.key); else problemPick(k, (how, until) => onAct(how, until, [r.key])); })(e);
+                },
+              })}
+              columns={[
+                { title: 'Problem', dataIndex: 'title', render: (t, r) => <Flex align="center" gap={6}><Mark sev={r.sev} size={10} /><span style={{ fontWeight: r.key === curKey ? 600 : 400 }}>{t}</span></Flex> },
+                { title: 'Where', dataIndex: 'where', responsive: ['md'], render: (w, r) => (r.item ? null : <Text type="secondary">{w}</Text>) },
+                { title: 'How bad', key: 'v', align: 'right', render: (_, r) => <span className="num">{r.item ? `−${fmt(r.item.used - r.item.made, 1)} /min` : r.value}</span> },
+              ]} />
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 /* ---------- Problem detail: the action first, the facts as a strip, the map beside them, machines as plain rows ---------- */
+// The crop box is 2.2 : 1; the detail has room for a taller picture (3 : 2).
+const tallBox = ([x, y, w, h]) => { const nh = w / 1.5; return [x, y - (nh - h) / 2, w, nh]; };
 function DetailPanel({ M, s, go, curKey, onAct, narrow }) {
   const [mPick, setMPick] = useState(null);
   const pts = s.machines?.length ? s.machines.map((m) => m.xy) : s.train ? [s.train.xy] : null;
-  const box = pts && !s.byType && !s.mapKey?.startsWith('fuse-') && !s.mapKey?.startsWith('battery-') ? cropBox(pts, s.train ? 45 : 20) : null;
+  const box = pts && !s.byType && !s.mapKey?.startsWith('fuse-') && !s.mapKey?.startsWith('battery-') ? tallBox(cropBox(pts, s.train ? 45 : 20)) : null;
   const isIssue = M.issues.some((i) => i.key === curKey);
   const fullStore = M.storage.filter((x) => x.full);
   const mapTo = s.train ? `train-${s.train.id}` : s.mapKey || (s.machines ? curKey : null);
   const actions = (
     <Space size={4} wrap>
       {onAct && isIssue ? <ProblemActions key={curKey} onAct={onAct} /> : null}
-      {mapTo ? <Button size="small" type="primary" icon={<AimOutlined />} onClick={() => go('map', mapTo)} aria-label={`Show ${s.title.toLowerCase()} on the map`}>Show on map</Button> : null}
+      {mapTo ? <Button size="small" icon={<AimOutlined />} onClick={() => go('map', mapTo)} aria-label={`Show ${s.title.toLowerCase()} on the map`}>Show on map</Button> : null}
     </Space>
   );
   const mrow = (m) => (
@@ -217,7 +252,12 @@ function DetailPanel({ M, s, go, curKey, onAct, narrow }) {
   );
   return (
     <Card size="small" className="detail" title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev} /> : null}{s.title}<RefMark m={s.mark} sev={s.sev} /></Flex>}
-      extra={narrow ? null : actions}>
+      extra={narrow ? null : actions}
+      onContextMenu={(onAct && isIssue) || mapTo ? withContext([
+        ...(mapTo ? [{ key: 'map', icon: <AimOutlined />, label: 'Show on map' }] : []),
+        ...(mapTo && onAct && isIssue ? [{ type: 'divider' }] : []),
+        ...(onAct && isIssue ? problemItems() : []),
+      ], (k) => { if (k === 'map') go('map', mapTo); else problemPick(k, onAct); }) : undefined}>
       {/* On a phone the actions go under the title, so the title keeps its room. */}
       {narrow ? <div style={{ marginBottom: 12 }}>{actions}</div> : null}
       <div className="dbody">
@@ -242,32 +282,6 @@ function DetailPanel({ M, s, go, curKey, onAct, narrow }) {
           )} />
         </div>
       ) : null}
-    </Card>
-  );
-}
-
-/* ---------- Items table ---------- */
-function ItemsCard({ M, sel, pick, narrow }) {
-  const [view, setView] = useState('Short');
-  const rows = M.items.map((i) => ({ ...i, key: i.name, net: +(i.made - i.used).toFixed(1), attn: needsAttn(i) }))
-    .filter((i) => view === 'All' || (view === 'Short' ? i.net < 0 : i.net > 0))
-    .sort((a, b) => (view === 'Surplus' ? b.net - a.net : a.net - b.net));
-  const columns = [
-    { title: 'Item', dataIndex: 'name', align: 'left', render: (n, r) => <Flex align="center" gap={8} style={{ whiteSpace: 'nowrap' }}>{r.attn ? <Mark sev="orange" size={10} title="Needs attention" /> : <span style={{ width: 12, flex: 'none' }} />}<span>{n}</span></Flex> },
-    { title: 'Made', dataIndex: 'made', align: 'right', responsive: ['md'], sorter: (a, b) => a.made - b.made, render: (v) => <span className="num">{fmt(v, 1)}</span> },
-    { title: 'Used', dataIndex: 'used', align: 'right', responsive: ['md'], sorter: (a, b) => a.used - b.used, render: (v) => <span className="num">{fmt(v, 1)}</span> },
-    { title: 'Net', dataIndex: 'net', align: 'right', sorter: (a, b) => a.net - b.net, render: (v, r) => <span className="num" style={{ color: r.attn ? C.orange : C.text2, fontWeight: r.attn ? 600 : 400 }}>{v > 0 ? '+' : v < 0 ? '−' : ''}{fmt(Math.abs(v), 1)}</span> },
-    { title: 'Covered', key: 'cov', width: narrow ? 110 : 240, render: (_, r) => {
-      const pct = r.used ? Math.min(100, (r.made / r.used) * 100) : 100;
-      return <Progress percent={Math.round(pct * 10) / 10} size="small" strokeColor={r.attn ? C.orange : C.text3} showInfo={!narrow} format={(v) => (r.used ? `${v}%` : '–')} />;
-    } },
-  ];
-  return (
-    <Card size="small" title={<span>Items <span className="sub">per minute</span></span>} extra={<Segmented size="small" value={view} onChange={setView} options={['Short', 'Surplus', 'All']} />}>
-      <Table size="small" pagination={false} dataSource={rows} columns={columns} scroll={{ y: 420 }}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No items to show." /> }}
-        onRow={(r) => ({ onClick: () => pick('item:' + r.name), className: sel === 'item:' + r.name ? 'picked' : '', style: { cursor: 'pointer' } })} />
-      <div className="sub foot">Orange: under 95% covered and at least 1/min short. Covered is what is made as a share of what is used.</div>
     </Card>
   );
 }
@@ -324,20 +338,18 @@ export default function Dashboard({ go }) {
     });
   };
   const restore = (k) => { const n = { ...hid }; delete n[k]; setHid(n); pick(k); };
-  const curItem = list.find((i) => i.key === keyOf(cur));
   const s = selection(cur, M);
 
   return (
     <div className="stack">
-      <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'page:power' ? go('power') : id === 'map:players' ? go('map') : pick(id))} />
       <section id="detail-d" className="attached" aria-label="Problems">
         <ProblemPager sel={cur} onSel={pick} list={list} hidden={hidden} onRestore={restore} />
-        <Split id="probs" cls="probsplit" bp={1600} init={35} min={22}>
-          {curItem ? <ProblemList key={curItem.group} list={list} group={curItem.group} curKey={keyOf(cur)} onPick={pick} onAct={act} /> : null}
+        <Split id="probs" cls="probsplit" bp={1100} init={38} min={22}>
+          {list.length ? <ProblemList list={list} curKey={keyOf(cur)} onPick={pick} onAct={act} /> : null}
           <DetailPanel key={cur} M={M} s={s} go={go} curKey={keyOf(cur)} onAct={act} narrow={narrow} />
         </Split>
       </section>
-      <ItemsCard M={M} sel={cur} pick={pick} narrow={narrow} />
+      <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'page:power' ? go('power') : id === 'map:players' ? go('map') : pick(id))} />
     </div>
   );
 }

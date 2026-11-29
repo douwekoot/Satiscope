@@ -22,6 +22,7 @@ import {
     Segmented,
     Select,
     Space,
+    Switch,
     Tag,
     Tooltip,
     Typography,
@@ -76,6 +77,9 @@ const impactOf = (a, t) => {
     return {score: 10 + a.machines, label: `${a.machines} machine${a.machines === 1 ? '' : 's'}`, sev: null};
 };
 
+/* The row shows only the verb and the object of a rule sentence ("Retire 3 Coal Generators"); the full sentence is in the details. */
+const headOf = (text) => text.split(/[:.;]/)[0].trim() || text;
+
 function TaskDrawer({
                         t,
                         extra,
@@ -109,15 +113,21 @@ function TaskDrawer({
                 <Flex gap={12} align="flex-start">
                     <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label="Task done"
                               style={{marginTop: 3}}/>
-                    <span style={{fontSize: 15}}>{t.text}</span>
+                    <Flex vertical gap={6}>
+                        <span style={{fontSize: 15}}>{t.text}</span>
+                        {t.rule ? <Tag className="ruletag" style={{margin: 0, alignSelf: 'flex-start'}}
+                                       icon={<ControlOutlined/>}>Suggested</Tag> : null}
+                    </Flex>
                 </Flex>
                 <Descriptions size="small" column={1} items={[
-                    {
+                    ...(t.rule && phaseChoices.length < 2 ? [{
+                        key: 'p', label: 'Phase', children: phaseChoices[0]?.label || phaseId
+                    }] : [{
                         key: 'p', label: 'Phase', children: (
                             <Select size="small" style={{width: 220}} value={phaseId} onChange={onPhase}
                                     options={phaseChoices} aria-label="Phase"/>
                         )
-                    },
+                    }]),
                     ...(t.impact ? [{
                         key: 'r',
                         label: 'Why',
@@ -145,7 +155,7 @@ function TaskDrawer({
                         )
                     },
                 ]}/>
-                <div>
+                {t.rule ? null : <div>
                     <Flex justify="space-between" align="center" className="taskgroup"><b>Subtasks</b><Typography.Text
                         type="secondary" className="num"
                         style={{fontSize: 12}}>{subs.filter((s) => s.done).length} of {subs.length} done</Typography.Text></Flex>
@@ -167,7 +177,7 @@ function TaskDrawer({
                                onPressEnter={addSub}/>
                         <Button disabled={!draft.trim()} onClick={addSub}>Add</Button>
                     </Space.Compact>
-                </div>
+                </div>}
             </Flex>
         </Modal>
     );
@@ -186,12 +196,14 @@ function TaskList({tasks, done}) {
 function ProjectDetails({p, tasks, done, phases, areaName, onClose, onRename, onDelete}) {
     return (
         <Modal open onCancel={onClose} centered width={520} title={p.name}
-               footer={[
+               footer={p.system ? null : [
                    <Button key="r" icon={<EditOutlined/>} onClick={onRename}>Rename</Button>,
                    <Button key="d" danger icon={<DeleteOutlined/>} onClick={onDelete}>Delete project</Button>,
                ]}>
             <Flex vertical gap={16}>
-                <Descriptions size="small" column={1} items={[
+                <Descriptions size="small" column={1} items={p.system ? [
+                    {key: 't', label: 'Tasks', children: `${tasks.filter((t) => !done[t.key]).length} open, ${tasks.filter((t) => done[t.key]).length} done`},
+                ] : [
                     {key: 'a', label: 'Areas', children: (p.areas || []).length ? <Flex gap={6} wrap>{p.areas.map((id) => <Tag key={id} style={{margin: 0}}>{areaName(id)}</Tag>)}</Flex> : 'None'},
                     {key: 't', label: 'Tasks', children: `${tasks.filter((t) => !done[t.key]).length} open, ${tasks.filter((t) => done[t.key]).length} done`},
                     {key: 'p', label: 'Phases', children: phases.length ? phases.map((x) => x.label).join(', ') : 'None'},
@@ -295,7 +307,7 @@ export default function Work({go}) {
         if (scope !== 'all' && group === 'project') setGroup('phase');
     }, [scope, group]);
     const [showDone, setShowDone] = useState(false);
-    const [showSug, setShowSug] = useStore('sc-work-show-suggested', false); // All tasks hides the rule-based suggestions until ticked
+    const [showSug, setShowSug] = useStore('sc-work-show-suggested', true); // All tasks shows the rule-based suggestions unless switched off
     const [openKey, setOpenKey] = useState(null);
     const [adding, setAdding] = useState(false);
     const [renameFor, setRenameFor] = useState(null); // { kind: 'task' | 'project', id } while the rename window is open
@@ -551,9 +563,10 @@ export default function Work({go}) {
                 <Flex gap={12} align="flex-start" style={{width: '100%'}}>
                     <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label={`Done: ${t.text}`}
                               style={{marginTop: 2}}/>
-                    <Flex vertical gap={4} style={{flex: 1, minWidth: 0}}>
-                        <span className="tasktext">{t.text}</span>
-                        <Flex gap={8} wrap align="center" style={{fontSize: 12, color: C.text3}}>
+                    <Flex gap={8} align="center" style={{flex: 1, minWidth: 0}}>
+                        <span className="tasktext" title={t.text}
+                              style={{flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{t.rule ? headOf(t.text) : t.text}</span>
+                        <Flex gap={8} align="center" style={{fontSize: 12, color: C.text3, flex: '0 0 auto', whiteSpace: 'nowrap'}}>
                             {t.rule && scope !== 'rules' ?
                                 <Tooltip title="Suggested by a fixed rule"><Tag className="ruletag" style={{margin: 0}}
                                                                                 icon={
@@ -638,7 +651,8 @@ export default function Work({go}) {
                           icon: s.icon,
                           label: <Flex justify="space-between"
                                        align="center" {...dropOn(`pr:${s.key}`, dragT && canProject(dragT, s.key), () => setProject(dragT, s.key))}
-                                       onContextMenu={projects.some((p) => p.id === s.key) ? withContext(...projectCtx(projects.find((p) => p.id === s.key))) : undefined}><span>{s.label}</span><span
+                                       onContextMenu={projects.some((p) => p.id === s.key) ? withContext(...projectCtx(projects.find((p) => p.id === s.key)))
+                                           : s.key === 'all' || s.key === 'none' || s.key === 'rules' ? withContext([{key: 'details', icon: <EyeOutlined/>, label: 'Open details'}], () => setProjectOpen(s.key)) : undefined}><span>{s.label}</span><span
                               className="num sub">{s.n}</span></Flex>,
                       }])}/>
             </Card>
@@ -680,11 +694,10 @@ export default function Work({go}) {
                         {showDone ? 'Hide done' : 'Show done'} <span className="num"
                                                                      style={{color: C.text3}}>{doneN}</span>
                     </Button>
-                    {scope === 'all' ? <Button size="small" icon={<ControlOutlined />}
-                                               onClick={() => setShowSug(!showSug)} aria-pressed={showSug}>
-                        {showSug ? 'Hide suggested' : 'Show suggested'} <span className="num"
-                                                                              style={{color: C.text3}}>{sugN}</span>
-                    </Button> : null}
+                    {scope === 'all' ? <Flex align="center" gap={6}>
+                        <Switch size="small" checked={showSug} onChange={setShowSug} aria-label="Show suggested"/>
+                        <span>Show suggested <span className="num" style={{color: C.text3}}>{sugN}</span></span>
+                    </Flex> : null}
 
                     {isProject && group === 'phase' ? <Button size="small" icon={<PlusOutlined/>} onClick={() => {
                         phaseForm.resetFields();
@@ -766,9 +779,9 @@ export default function Work({go}) {
                                  onPhase={(id) => setPhase(openT, id)}
                                  projectId={projectOf(openT)} onProject={(p) => setProject(openT, p)}
                                  onClose={() => setOpenKey(null)} done={done} toggle={toggle} go={go}/> : null}
-            {projectOpen && projects.some((p) => p.id === projectOpen) ? (() => {
-                const p = projects.find((x) => x.id === projectOpen);
-                return <ProjectDetails key={p.id} p={p} tasks={ALL.filter((t) => projectOf(t) === p.id)} done={done} phases={phaseMap[p.id] || []}
+            {projectOpen && (projects.some((p) => p.id === projectOpen) || ['all', 'none', 'rules'].includes(projectOpen)) ? (() => {
+                const p = projects.find((x) => x.id === projectOpen) || {id: projectOpen, name: projectOpen === 'all' ? 'All tasks' : projectOpen === 'none' ? 'Uncategorized' : 'Suggested', system: true};
+                return <ProjectDetails key={p.id} p={p} tasks={ALL.filter((t) => (p.id === 'all' ? inAll(t) : projectOf(t) === p.id))} done={done} phases={phaseMap[p.id] || []}
                                        areaName={M.areaName} onClose={() => setProjectOpen(null)}
                                        onRename={() => { setProjectOpen(null); askRename('project', p.id, p.name); }}
                                        onDelete={() => deleteProject(p)}/>;
