@@ -26,7 +26,12 @@ export const RULES = {
 const BATTERY_MINUTES = 30;
 const PLURAL = { Refinery: 'Refineries', Foundry: 'Foundries' };
 
+/* "Train 1, on the way to Iron Hub"; without a known destination just the name. */
+export const trainWhere = (t) => (t.to ? `${t.name}, on the way to ${t.to}` : t.name);
+
 export function buildModel(live, status) {
+  // No live game (closed, or only a save to show): speeds, fuses and states are unknown, so there are no problems to list.
+  const offline = !!status && !status.online;
   const health = status?.health || {};
   const areas = (live?.areas || []).map((a) => ({ ...a, pct: a.productivityPct ?? null, box: a.box.map(m) }));
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
@@ -93,7 +98,7 @@ export function buildModel(live, status) {
     return [];
   });
 
-  const issues = [
+  const issues = offline ? [] : [
     ...circuitIssues,
     ...areas.filter((a) => a.counts?.unpowered).map((a) => ({
       key: 'np-' + a.id, sev: 'red', mark: '†', group: 'Power', title: 'No power', where: a.name,
@@ -101,11 +106,11 @@ export function buildModel(live, status) {
       rule: RULES.noPower(a.counts.unpowered),
     })),
     ...trains.filter((t) => t.derailed).map((t) => ({
-      key: 'train-' + t.id, sev: 'derailed', mark: '‡', group: 'Trains', title: 'Train derailed', where: `${t.name}, on the way to ${t.to}`, value: 'Derailed', train: t,
+      key: 'train-' + t.id, sev: 'derailed', mark: '‡', group: 'Trains', title: 'Train derailed', where: trainWhere(t), value: 'Derailed', train: t,
       rule: RULES.derailed,
     })),
     ...trains.filter((t) => !t.derailed && !t.speed && !t.docked).map((t) => ({
-      key: 'train-' + t.id, sev: 'hatch', mark: '§', group: 'Trains', title: 'Train stopped', where: `${t.name}, on the way to ${t.to}`, value: '0 km/h', train: t,
+      key: 'train-' + t.id, sev: 'hatch', mark: '§', group: 'Trains', title: 'Train stopped', where: trainWhere(t), value: '0 km/h', train: t,
       rule: RULES.stopped,
     })),
     ...attnShort.map((i) => ({
@@ -125,7 +130,7 @@ export function buildModel(live, status) {
   }, {})).sort((a, b) => b.n - a.n);
 
   const areaName = (id) => (areaById[id] ? areaById[id].name : 'Outside any area');
-  return { areas, areaById, areaName, machines, generators, storage, stations, trains, players, power, items, summary, issues, ORDER, short, attnShort, byType, machinesOf, world: health.world };
+  return { offline, areas, areaById, areaName, machines, generators, storage, stations, trains, players, power, items, summary, issues, ORDER, short, attnShort, byType, machinesOf, world: health.world };
 }
 
 // Issue key <-> the key the favourites bar and the Items table select with.
@@ -166,8 +171,8 @@ export function selection(sel, M) {
   }
   if (sel.startsWith('train-')) {
     const t = M.trains.find((x) => 'train-' + x.id === sel); if (!t) return null; const derailed = t.derailed;
-    return { sev: derailed ? 'derailed' : 'hatch', mark: derailed ? '‡' : '§', title: derailed ? 'Train derailed' : 'Train stopped', where: `${t.name}, on the way to ${t.to}`, train: t,
-      items: [{ key: 't', label: 'Heading to', children: t.to }, { key: 's', label: 'Speed', children: `${Math.round(t.speed)} km/h` }, { key: 'd', label: 'Docked', children: t.docked ? 'Yes' : 'No' }, { key: 'o', label: 'Other trains', children: `${S.moving} moving, ${M.trains.filter((x) => x.docked).length} docked` }],
+    return { sev: derailed ? 'derailed' : 'hatch', mark: derailed ? '‡' : '§', title: derailed ? 'Train derailed' : 'Train stopped', where: trainWhere(t), train: t,
+      items: [{ key: 't', label: 'Heading to', children: t.to || 'Unknown' }, { key: 's', label: 'Speed', children: `${Math.round(t.speed)} km/h` }, { key: 'd', label: 'Docked', children: t.docked ? 'Yes' : 'No' }, { key: 'o', label: 'Other trains', children: `${S.moving} moving, ${M.trains.filter((x) => x.docked).length} docked` }],
       rule: derailed ? RULES.derailed : RULES.stopped };
   }
   if (sel === 'power') {
