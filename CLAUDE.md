@@ -14,6 +14,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | File | What it holds |
 |---|---|
 | `README.md` | User-facing: run flags, autostart, map usage, tips. Keep it in sync with behaviour. |
+| `docs/design-system.md` | **Read before any UI work in `web/`.** The design system rulebook: tokens, component rules, patterns, writing rules, do and don't, checklist. Also available as the `satiscope-design` skill. |
 | `PRODUCT.md` | Users, purpose, constraints and product principles (Impeccable product context). |
 | `docs/client-api.md` | The client API: every `/api/*` endpoint, SSE events, settings, history. Update with `src/server.js`. |
 | `docs/design-language.md` | The redesign direction (mock-up D): tokens, layout, components, notification and Work rules. The new app in `web/` follows it. |
@@ -161,6 +162,7 @@ the DOM directly). The Map page's detail card and pin form float over the map, s
 - **Game art stays local:** the wiki world map goes to `public/assets/` (gitignored). Don't commit it.
 - Trust live FRM responses over FRM docs; inspect real values before setting thresholds.
 - Paused game: keep the summary, hold tips (data is frozen).
+- UI work: load the `satiscope-design` skill (or read `docs/design-system.md`) first and run its checklist at the end.
 - UI design follows `DESIGN.md` and `docs/design-language.md`: Ant Design components only, dark only, Roboto, one
   attention colour (orange, selection and attention only, never button fills), red only for no power / derailed,
   states differ by shape too, exceptions carry reference marks († §) on sheet and map. No gradients, glows or

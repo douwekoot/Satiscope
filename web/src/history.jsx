@@ -7,9 +7,17 @@ import { fmt } from './common.jsx';
 import { useStore } from './store.js';
 
 export const RANGES = { '1h': { ms: 3600e3, step: 60, label: '1 h' }, '24h': { ms: 86400e3, step: 300, label: '24 h' }, '7d': { ms: 7 * 86400e3, step: 1800, label: '7 d' } };
-const METRICS = ['powerUsedMW', 'powerCapacityMW', 'batteryPct', 'fuseTripped', 'machinesTotal', 'machinesProducing', 'machinesBlocked',
+// Metrics a companion started before they existed rejects (400): asked for again without them.
+const NEWER = ['powerMaxMW'];
+const METRICS = ['powerUsedMW', 'powerMaxMW', 'powerCapacityMW', 'batteryPct', 'fuseTripped', 'machinesTotal', 'machinesProducing', 'machinesBlocked',
   'machinesIdle', 'machinesUnpowered', 'storageFull', 'topItem', 'topItemNetPerMin'];
 const POLL_MS = 30000;
+
+const getHistory = async (from, to, step, metrics) => {
+  const x = await fetch(`/api/history?from=${from}&to=${to}&step=${step}&metrics=${metrics.join(',')}`);
+  if (x.status === 400 && metrics.some((m) => NEWER.includes(m))) return getHistory(from, to, step, metrics.filter((m) => !NEWER.includes(m)));
+  return { status: x.status, body: x.ok ? await x.json() : null };
+};
 
 export function useRange() {
   const [range, setRange] = useStore('sc-history-range', '24h');
@@ -28,7 +36,7 @@ export function useHistory(range) {
     try {
       const [info, hist] = await Promise.all([
         fetch('/api/history/info').then((x) => (x.ok ? x.json() : null)),
-        fetch(`/api/history?from=${from}&to=${to}&step=${r.step}&metrics=${METRICS.join(',')}`).then(async (x) => ({ status: x.status, body: x.ok ? await x.json() : null })),
+        getHistory(from, to, r.step, METRICS),
       ]);
       if (hist.status === 503) { setRes({ state: 'none' }); return; }
       if (!hist.body) { setRes({ state: 'error' }); return; }

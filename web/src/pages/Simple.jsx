@@ -4,7 +4,8 @@
 // hidden here. A click leaves Simple mode and opens the problem in the full Dashboard, or the thing on the full map.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Empty, Flex, Space, Tooltip, Typography } from 'antd';
-import { AimOutlined, ArrowRightOutlined, CheckCircleFilled, ExpandOutlined, MinusOutlined, PlusOutlined } from '@ant-design/icons';
+import { AimOutlined, ArrowRightOutlined, CheckCircleFilled, ExpandOutlined, EyeOutlined, MinusOutlined, PlusOutlined } from '@ant-design/icons';
+import { withContext } from '../contextmenu.jsx';
 import { C } from '../theme.js';
 import { useCompanion, useStaticLayers } from '../companion.jsx';
 import { buildModel, selection } from '../model.jsx';
@@ -89,7 +90,11 @@ export default function Simple({ open }) {
       </div>
 
       <div className="simplestrip">
-        <section className="simplecell simple-now" aria-label="Most urgent problem">
+        <section className="simplecell simple-now" aria-label="Most urgent problem"
+          onContextMenu={top && s ? withContext([
+            { key: 'dashboard', icon: <EyeOutlined />, label: 'Open in Dashboard' },
+            ...(mapKey ? [{ key: 'map', icon: <AimOutlined />, label: 'Show on map' }] : []),
+          ], (k) => (k === 'map' ? open('map', mapKey) : open('dashboard', top.key))) : undefined}>
           {top && s ? (
             <>
               <Flex align="center" gap={8} className="simplehead">
@@ -123,6 +128,7 @@ export default function Simple({ open }) {
           <div className="simplerows" ref={nextRef}>
             {next.length ? next.map((i) => (
               <div key={i.key} className="mrow simple-row" role="button" tabIndex={0} aria-label={`${i.title}, ${i.where}. Open in Dashboard`}
+                onContextMenu={withContext([{ key: 'dashboard', icon: <EyeOutlined />, label: 'Open in Dashboard' }], () => open('dashboard', i.key))}
                 onClick={() => open('dashboard', i.key)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open('dashboard', i.key); } }}>
                 <Mark sev={i.sev} size={12} />
                 <span className="simple-rowtitle">{i.title}<RefMark m={i.mark} sev={i.sev} /></span>

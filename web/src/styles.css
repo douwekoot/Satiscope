@@ -12,6 +12,12 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 #root { min-height: 100vh; }
 
 .brand { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 20px; font-weight: 600; font-size: 16px; color: var(--text); flex: none; }
+/* Collapse control at the foot of the rail: a full-height bar with an icon and a label, plain Ant colours. */
+.sider .ant-layout-sider-trigger { height: 44px; line-height: 44px; background: var(--surface); color: var(--text2); border-top: 1px solid var(--border); text-align: left; padding: 0 24px; }
+.sider .ant-layout-sider-trigger:hover { background: var(--raised); color: var(--text); }
+.sider .ant-layout-sider-trigger .sider-trigger { height: 100%; font-size: 14px; }
+.sider .ant-layout-sider-trigger .anticon { font-size: 16px; }
+.ant-layout-sider-collapsed .sider-trigger { padding: 0; }
 .ant-layout-sider-collapsed .brand { padding: 0; justify-content: center; }
 .sider { border-right: 1px solid var(--border); }
 .topbar { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); }
@@ -62,7 +68,7 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .probsplit-sp .ant-splitter-panel { overflow: visible !important; }
 .dbody { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; }
 .dlead { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-.dcrop { flex: 0 0 300px; max-width: 100%; }
+.dcrop { flex: 1 1 420px; max-width: 560px; }
 .dwhere { color: var(--text3); font-size: 12px; }
 .dact { border-left: 2px solid var(--orange); padding: 2px 0 2px 12px; display: flex; flex-direction: column; gap: 4px; }
 .dacttext { font-size: 16px; line-height: 24px; color: var(--text); }
@@ -217,3 +223,9 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .pinform .ant-card-actions { background: var(--surface); }
 .pinform .ant-card-actions > li { margin: 8px 0; }
 .pinform .ant-form-item { margin-bottom: 12px; }
+
+/* The problem list and its detail are the same height; if either is taller, both grow. */
+.probsplit-sp .ant-splitter { height: auto; align-items: stretch; }
+.probsplit-sp .ant-splitter-panel { height: auto; align-self: stretch; }
+.probsplit-sp .ant-splitter-panel > div { height: 100%; }
+.probsplit-sp .ant-splitter-panel > div > .ant-card, .probsplit-sp .ant-splitter-panel > div > .plist { height: 100%; }

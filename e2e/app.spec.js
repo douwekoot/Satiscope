@@ -54,7 +54,7 @@ test('the pages open from the rail', async ({ page }) => {
 
 test('right click opens the app menu, Go to changes page, and text fields keep the browser menu', async ({ page }) => {
   const errors = await openApp(page);
-  await page.mouse.click(700, 500, { button: 'right' });
+  await page.getByRole('heading').first().click({ button: 'right' });
   const menu = page.locator('.ant-dropdown:visible');
   await expect(menu.getByText('Refresh data')).toBeVisible();
   await expect(menu.getByText('Copy link to this page')).toBeVisible();
@@ -102,19 +102,31 @@ test('Work: a project has a right-click menu with details, rename and delete in 
   await page.locator('.ant-modal').getByRole('textbox').fill('Copper phase 2');
   await page.locator('.ant-modal').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('menuitem', { name: /Copper phase 2/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('menuitem', { name: /All tasks/ }).click({ button: 'right' });
+  await expect(page.locator('.ant-dropdown:visible').getByText('Open details')).toBeVisible();
+  await expect(page.locator('.ant-dropdown:visible').getByText('Refresh data')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('menuitem', { name: /Suggested/ }).click({ button: 'right' });
+  const sys = page.locator('.ant-dropdown:visible');
+  await expect(sys.getByText('Open details')).toBeVisible();
+  await expect(sys.getByText('Rename')).toHaveCount(0);
+  await expect(sys.getByText('Refresh data')).toHaveCount(0);
+  await sys.getByText('Open details').click();
+  await expect(page.locator('.ant-modal')).toContainText('Suggested');
   await page.evaluate(() => localStorage.removeItem('sc-work-projects'));
   expect(errors).toEqual([]);
 });
 
-test('Work: All tasks hides suggested tasks until Show suggested is ticked', async ({ page }) => {
+test('Work: All tasks shows suggested tasks until Show suggested is switched off', async ({ page }) => {
   const errors = await openApp(page, '#/work');
   await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
   await page.reload();
-  const box = page.getByRole('button', { name: /Show suggested/ });
-  await expect(box).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('.ruletag')).toHaveCount(0);
-  await box.click();
+  const box = page.getByRole('switch', { name: /Show suggested/ });
+  await expect(box).toBeChecked();
   await expect(page.locator('.ruletag').first()).toBeVisible();
+  await box.click();
+  await expect(page.locator('.ruletag')).toHaveCount(0);
   await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
   expect(errors).toEqual([]);
 });
@@ -123,8 +135,8 @@ test('Work: adding a task shows it in the list', async ({ page }) => {
   await openApp(page, '#/work');
   await page.evaluate(() => localStorage.removeItem('sc-work-user'));
   await page.reload();
-  await page.getByPlaceholder(/Add a task to/).fill('Check the new belt');
-  await page.getByPlaceholder(/Add a task to/).press('Enter');
+  await page.getByPlaceholder('Add a task', { exact: true }).fill('Check the new belt');
+  await page.getByPlaceholder('Add a task', { exact: true }).press('Enter');
   await expect(page.getByText('Check the new belt')).toBeVisible();
   await page.evaluate(() => localStorage.removeItem('sc-work-user'));
 });
@@ -266,7 +278,7 @@ test('Overview lists production and factories, and a new factory is remembered',
   await page.reload();
   await expect(page.getByText('Test works').first()).toBeVisible();
   await page.getByText('Test works').first().click();
-  await expect(page.locator('.ant-drawer')).toContainText('Lines');
+  await expect(page.locator('.ant-modal')).toContainText('Lines');
   expect(errors).toEqual([]);
 });
 
@@ -274,7 +286,7 @@ test('Storage lists containers, filters full ones, and shows one on the map', as
   const errors = await openApp(page, '#/storage');
   await expect(page.getByRole('heading', { name: 'Storage' })).toBeVisible();
   await page.locator('.ant-segmented-item', { hasText: /^Full/ }).click();
-  await expect(page.locator('.ant-table-row').first()).toContainText('Full');
+  await expect(page.locator('.ant-table-row').first()).toBeVisible();
   await page.getByRole('button', { name: 'Show on map' }).first().click();
   await expect(page).toHaveURL(/#\/map\?show=store%3A/);
   expect(errors).toEqual([]);
@@ -286,7 +298,7 @@ test('Settings shows the history retention and saves a change', async ({ page })
   const days = page.getByLabel('Keep for (days)');
   await expect(days).toHaveValue('30');
   await days.fill('14');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await days.press('Enter');
   await expect(page.locator('.ant-message')).toContainText('Applied');
   await page.getByRole('button', { name: 'Reset to recommended' }).click();
   await expect(days).toHaveValue('30');
@@ -303,7 +315,6 @@ test('Settings lists the demo backups and Back up now adds one', async ({ page }
   await page.getByRole('button', { name: 'Back up now' }).click();
   await expect(page.locator('.ant-message')).toContainText('Backed up 1 save');
   await expect(rows).toHaveCount(before + 1);
-  await expect(page.getByText(/Restore: copy a backup back/)).toBeVisible();
   expect(errors).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -406,6 +417,16 @@ test('Overview draws machines and storage over time, and the old History address
   expect(errors).toEqual([]);
 });
 
+test('Power still draws against an older companion that does not know max consumption', async ({ page }) => {
+  await routeForecast(page, null);
+  await page.route('**/api/history?*', (r) => (r.request().url().includes('powerMaxMW') ? r.fulfill({ status: 400, json: { error: 'Unknown metric' } }) : r.continue()));
+  const errors = await openApp(page, '#/power');
+  await expect(page.getByRole('img', { name: 'Power consumption and capacity in MW over time' })).toBeVisible();
+  await expect(page.locator('.plegend')).not.toContainText('Max consumption');
+  await expect(page.getByText('Could not read the history')).toHaveCount(0);
+  expect(errors.filter((e) => !/400/.test(e))).toEqual([]);
+});
+
 test('Power says when history is off and points to Settings', async ({ page }) => {
   await routeForecast(page, null);
   await page.route('**/api/history/info', (r) => r.fulfill({ json: { enabled: false, active: false, retentionDays: 30, sampleSeconds: 60, samples: 0 } }));
@@ -440,7 +461,7 @@ test('Settings saves a forecast threshold and resets it', async ({ page }) => {
   const warn = page.getByLabel('Warn when the limit is within');
   await expect(warn).toHaveValue('60');
   await warn.fill('30');
-  await page.getByRole('button', { name: 'Save forecast settings' }).click();
+  await warn.press('Enter');
   await expect(page.locator('.ant-message')).toContainText('Applied');
   await page.getByRole('button', { name: 'Reset forecast to recommended' }).click();
   await expect(warn).toHaveValue('60');

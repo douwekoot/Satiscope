@@ -108,9 +108,11 @@ export function seedDemoHistory(store, { days = 3, everyMin = 1, now = Date.now(
     const derailed = old && minute % 4100 < 3 ? 1 : 0;
     const stuck = minute % 997 < 2 ? 1 : 0;
     const topIdx = Math.floor(t / 3600000) % items.length;
+    const used = r2(cap * (0.45 + 0.35 * day + 0.03 * wave(t, 37) + ramp));
     store.insertRow(t, {
-      powerUsedMW: r2(cap * (0.45 + 0.35 * day + 0.03 * wave(t, 37) + ramp)),
+      powerUsedMW: used,
       powerCapacityMW: cap,
+      powerMaxMW: r2(Math.min(cap * 1.1, used * 1.25 + cap * 0.05 * (1 + wave(t, 53)))),
       batteryPct: r2(Math.min(100, Math.max(5, 55 + 40 * wave(t, 1440, Math.PI / 3)))),
       fuseTripped: tripped ? 1 : 0,
       machinesTotal: factories,

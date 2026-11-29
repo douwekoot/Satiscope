@@ -141,6 +141,7 @@ Metrics:
 | Metric | Meaning |
 |---|---|
 | `powerUsedMW`, `powerCapacityMW` | Total consumed and capacity over all circuits. |
+| `powerMaxMW` | Max consumption over all circuits: what every machine would draw at full speed. Null in samples saved before this metric existed. |
 | `batteryPct` | Battery charge, weighted by capacity; null without batteries. |
 | `fuseTripped` | 1 when any circuit's fuse is tripped. |
 | `machinesTotal`, `machinesProducing`, `machinesPaused`, `machinesBlocked`, `machinesIdle`, `machinesUnpowered` | Machine counts by state (`blocked` = output backed up). |

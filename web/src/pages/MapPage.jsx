@@ -4,14 +4,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, App as AntApp, AutoComplete, Button, Card, Checkbox, Divider, Drawer, Dropdown, Flex, Grid, Input, List, Popover, Segmented, Space, Switch, Tooltip } from 'antd';
 import {
-  BlockOutlined, CloseOutlined, DownloadOutlined, DownOutlined, ExpandOutlined, InfoCircleOutlined, MinusOutlined, PlusOutlined, PushpinOutlined, SearchOutlined, UploadOutlined, UserOutlined,
+  AimOutlined, BlockOutlined, CloseOutlined, DownloadOutlined, DownOutlined, ExpandOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, MinusOutlined, PlusOutlined, PushpinOutlined, SearchOutlined, UndoOutlined, UploadOutlined, UserOutlined, ZoomInOutlined, ZoomOutOutlined,
 } from '@ant-design/icons';
+import { withContext } from '../contextmenu.jsx';
 import { C } from '../theme.js';
 import { useCompanion, useStaticLayers } from '../companion.jsx';
 import { RULES, buildModel, plural, stateLabel } from '../model.jsx';
 import { DetailLead, Mark, RefMark, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
-import MapCanvas, { RES, cellOf, prepStatic } from '../map/MapCanvas.jsx';
+import MapCanvas, { RES, cellOf, prepStatic, problemIdsOf } from '../map/MapCanvas.jsx';
 import { useWorldBg } from '../map/worldbg.js';
 import { PIN_KINDS, PinForm, PinGlyph, PinInfo, downloadPins, mergePins, newPinId, parsePinsFile, usePinUndo, usePins } from '../map/pins.jsx';
 
@@ -79,15 +80,22 @@ function infoOf(o, M) {
 
 function MapInfo({ o, M, onClose, onPick, go }) {
   const s = infoOf(o, M); if (!s) return null;
+  // Same verdict as the problem list (model.jsx 'starved'): a machine in a starved area is not shown as producing.
+  const area = o.kind === 'area' ? M.areaById[o.areaId] : null;
+  const starved = !!(area && area.pct != null && area.pct < 50 && area.starved);
   return (
     <Card size="small" className="mapinfo detail" title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev} /> : s.node ? <span className="nodedot" style={{ background: RES[o.type] }} /> : null}{s.title}<RefMark m={s.mark} sev={s.sev} /></Flex>}
+      onContextMenu={withContext([
+        ...(o.kind === 'train' ? [{ key: 'trains', icon: <AimOutlined />, label: 'Open in Trains' }] : []),
+        { key: 'close', icon: <CloseOutlined />, label: 'Close details' },
+      ], (key) => { if (key === 'trains') go('trains'); else onClose(); })}
       extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined />} onClick={onClose} />}>
       <DetailLead s={s} />
       {s.machines?.length ? (
         <div className="dlist"><div className="ktitle">Machines <b className="num">{s.machines.length}</b></div>
           <List size="small" dataSource={s.machines.slice(0, 40)} renderItem={(m) => (
-            <List.Item key={m.id} className="mrow" onClick={() => onPick(m)}>
-              <Flex align="center" gap={10} style={{ width: '100%', minWidth: 0 }}><Mark sev={m.state === 'unpowered' ? 'red' : m.state} size={10} /><span style={{ flex: 1 }}>{m.name}</span><span className="sub">{m.recipe}</span></Flex>
+            <List.Item key={m.id} className="mrow" onClick={() => onPick(m)} onContextMenu={withContext([{ key: 'show', icon: <AimOutlined />, label: 'Show on map' }], () => onPick(m))}>
+              <Flex align="center" gap={10} style={{ width: '100%', minWidth: 0 }}><Mark sev={m.state === 'unpowered' ? 'red' : m.state === 'producing' && starved ? 'idle' : m.state} size={10} /><span style={{ flex: 1 }}>{m.name}</span><span className="sub">{m.recipe}</span></Flex>
             </List.Item>
           )} />
         </div>
@@ -203,13 +211,30 @@ export default function MapPage({ go }) {
       msg.success(`Imported ${got.length} ${got.length === 1 ? 'pin' : 'pins'}${skipped ? `, skipped ${skipped} without a title or position` : ''}.`);
     }).catch((e) => msg.error(`Could not import pins: ${e instanceof SyntaxError ? 'not a JSON file.' : e.message}`));
   };
+  const toggleLayer = (v) => setLayers(layers.includes(v) ? layers.filter((x) => x !== v) : [...layers, v]);
+  const layerCtx = (v, l) => withContext([{ key: 't', icon: layers.includes(v) ? <EyeInvisibleOutlined /> : <EyeOutlined />, label: `${layers.includes(v) ? 'Hide' : 'Show'} ${l.toLowerCase()}` }], () => toggleLayer(v));
+  const pinCtx = withContext([
+    { key: 'add', icon: <PushpinOutlined />, label: placing ? 'Stop placing' : 'Add a pin' },
+    { type: 'divider' },
+    { key: 'export', label: 'Export pins', icon: <DownloadOutlined />, disabled: !pins.length },
+    { key: 'import', label: 'Import pins', icon: <UploadOutlined /> },
+  ], (key) => { if (key === 'add') setPlacing(placing ? null : 'new'); else if (key === 'export') downloadPins(pins, world); else fileIn.current?.click(); });
+  const player0 = M.players.find((p) => p.online) || M.players[0];
+  const zoomCtx = withContext([
+    { key: 'in', icon: <ZoomInOutlined />, label: 'Zoom in' },
+    { key: 'out', icon: <ZoomOutOutlined />, label: 'Zoom out' },
+    { key: 'whole', icon: <ExpandOutlined />, label: 'Whole map' },
+    { key: 'player', icon: <UserOutlined />, label: 'Go to player', disabled: !player0 },
+  ], (key) => {
+    const c = canvas.current; if (!c) return;
+    if (key === 'in') c.zoom(1.5); else if (key === 'out') c.zoom(1 / 1.5); else if (key === 'whole') c.whole(); else if (player0) c.flyTo([player0.xy], 60);
+  });
   const pinMenu = { items: [
     { key: 'export', label: 'Export pins', icon: <DownloadOutlined />, disabled: !pins.length },
     { key: 'import', label: 'Import pins', icon: <UploadOutlined /> },
   ], onClick: ({ key }) => { if (key === 'export') downloadPins(pins, world); else fileIn.current?.click(); } };
 
-  const problemIds = useMemo(() => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
-    ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]), [M]);
+  const problemIds = useMemo(() => problemIdsOf(M), [M]);
 
   // Show on map: the target may arrive after the first render (live data comes by SSE), so it is looked up until the
   // data is there, then the view flies to it once.
@@ -243,7 +268,7 @@ export default function MapPage({ go }) {
       {LAYER_GROUPS.map(([g, opts]) => (
         <div key={g}><div className="ktitle" style={{ marginBottom: 6 }}>{g}</div>
           <Checkbox.Group value={layers} onChange={(v) => setLayers([...layers.filter((x) => !opts.some(([o]) => o === x)), ...v.filter((x) => opts.some(([o]) => o === x))])}>
-            <Flex vertical gap={4}>{opts.map(([v, l]) => <Checkbox key={v} value={v} id={`layer-${v}`}>{l}</Checkbox>)}</Flex>
+            <Flex vertical gap={4}>{opts.map(([v, l]) => <div key={v} onContextMenu={layerCtx(v, l)}><Checkbox value={v} id={`layer-${v}`}>{l}</Checkbox></div>)}</Flex>
           </Checkbox.Group>
         </div>
       ))}
@@ -268,13 +293,14 @@ export default function MapPage({ go }) {
       </AutoComplete>
       <Space.Compact>
         <Tooltip title={placing ? 'Click the map to place the pin. Escape cancels.' : 'Add a pin: click the button, then the map'}>
-          <Button icon={<PushpinOutlined />} aria-pressed={!!placing} type={placing ? 'primary' : 'default'} onClick={() => setPlacing(placing ? null : 'new')}>{placing ? 'Click the map' : 'Pin'}</Button>
+          <Button icon={<PushpinOutlined />} aria-pressed={!!placing} type={placing ? 'primary' : 'default'} onContextMenu={pinCtx} onClick={() => setPlacing(placing ? null : 'new')}>{placing ? 'Click the map' : 'Pin'}</Button>
         </Tooltip>
-        <Dropdown menu={pinMenu} trigger={['click']} placement="bottomRight"><Button icon={<DownOutlined />} aria-label="Pin options" /></Dropdown>
+        <Dropdown menu={pinMenu} trigger={['click']} placement="bottomRight"><Button icon={<DownOutlined />} aria-label="Pin options" onContextMenu={pinCtx} /></Dropdown>
       </Space.Compact>
       <input ref={fileIn} type="file" accept="application/json,.json" hidden onChange={(e) => { importPins(e.target.files?.[0]); e.target.value = ''; }} aria-label="Import pins file" />
-      <Popover trigger="click" placement="bottomLeft" title="Layers" content={layerPanel}><Button icon={<BlockOutlined />}>Layers</Button></Popover>
-      <Tooltip title="Fades everything that is fine"><Flex align="center" gap={6} className="mapswitch"><Switch size="small" id="only-problems" checked={onlyProblems} onChange={setOnlyProblems} /><label htmlFor="only-problems">Problems only</label></Flex></Tooltip>
+      <Popover trigger="click" placement="bottomLeft" title="Layers" content={layerPanel}><Button icon={<BlockOutlined />} onContextMenu={withContext([{ key: 'reset', icon: <UndoOutlined />, label: 'Reset layers' }], () => setLayers(LAYERS0))}>Layers</Button></Popover>
+      <Tooltip title="Fades everything that is fine"><Flex align="center" gap={6} className="mapswitch"
+        onContextMenu={withContext([{ key: 't', icon: onlyProblems ? <EyeOutlined /> : <EyeInvisibleOutlined />, label: onlyProblems ? 'Show everything' : 'Problems only' }], () => setOnlyProblems(!onlyProblems))}><Switch size="small" id="only-problems" checked={onlyProblems} onChange={setOnlyProblems} /><label htmlFor="only-problems">Problems only</label></Flex></Tooltip>
       <Popover trigger="click" placement="bottomLeft" title="Key" content={keyPanel}><Button icon={<InfoCircleOutlined />}>Key</Button></Popover>
     </Flex>
   );
@@ -303,12 +329,15 @@ export default function MapPage({ go }) {
           </div>
           </Dropdown>
           <Space.Compact orientation="vertical" className="mapzoom">
-            <Tooltip title="Zoom in" placement="left"><Button icon={<PlusOutlined />} aria-label="Zoom in" onClick={() => canvas.current?.zoom(1.5)} /></Tooltip>
-            <Tooltip title="Zoom out" placement="left"><Button icon={<MinusOutlined />} aria-label="Zoom out" onClick={() => canvas.current?.zoom(1 / 1.5)} /></Tooltip>
-            <Tooltip title="Whole map" placement="left"><Button icon={<ExpandOutlined />} aria-label="Whole map" onClick={() => canvas.current?.whole()} /></Tooltip>
-            <Tooltip title={player ? `Go to ${player.name}` : 'No player'} placement="left"><Button icon={<UserOutlined />} aria-label="Go to player" disabled={!player} onClick={() => player && canvas.current?.flyTo([player.xy], 60)} /></Tooltip>
+            <Tooltip title="Zoom in" placement="left"><Button icon={<PlusOutlined />} aria-label="Zoom in" onContextMenu={zoomCtx} onClick={() => canvas.current?.zoom(1.5)} /></Tooltip>
+            <Tooltip title="Zoom out" placement="left"><Button icon={<MinusOutlined />} aria-label="Zoom out" onContextMenu={zoomCtx} onClick={() => canvas.current?.zoom(1 / 1.5)} /></Tooltip>
+            <Tooltip title="Whole map" placement="left"><Button icon={<ExpandOutlined />} aria-label="Whole map" onContextMenu={zoomCtx} onClick={() => canvas.current?.whole()} /></Tooltip>
+            <Tooltip title={player ? `Go to ${player.name}` : 'No player'} placement="left"><Button icon={<UserOutlined />} aria-label="Go to player" disabled={!player} onContextMenu={zoomCtx} onClick={() => player && canvas.current?.flyTo([player.xy], 60)} /></Tooltip>
           </Space.Compact>
-          <div className="mapbg"><Segmented size="small" value={mode} onChange={setMode} options={[{ value: 'colour', label: 'Colour map' }, { value: 'dark', label: 'Dark map' }]} aria-label="Map background" /></div>
+          <div className="mapbg" onContextMenu={withContext([
+            { key: 'colour', icon: <EyeOutlined />, label: 'Colour map', disabled: mode === 'colour' },
+            { key: 'dark', icon: <EyeInvisibleOutlined />, label: 'Dark map', disabled: mode === 'dark' },
+          ], setMode)}><Segmented size="small" value={mode} onChange={setMode} options={[{ value: 'colour', label: 'Colour map' }, { value: 'dark', label: 'Dark map' }]} aria-label="Map background" /></div>
           <div className="mapscale" aria-hidden="true"><div className="bar" style={{ width: sb.px }} /><span>{sb.label}</span><span className="sub" ref={hoverEl} /></div>
           {info && !narrow ? <div className="mapfloat">{info}</div> : null}
           {pinForm ? (
