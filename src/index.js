@@ -78,6 +78,7 @@ try {
     history: cfg.history,
     forecast: cfg.forecast,
     backups: cfg.backups,
+    updates: cfg.updates,
     settingsFile: settingsFile(cfg),
     demo: opts.demo,
     demoAlerts: opts['demo-alerts'],

@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { compareVersions, cleanUpdateSettings, Updater } from '../src/updater.js';
+
+test('compareVersions follows semver, prereleases before releases', () => {
+  assert.equal(compareVersions('0.1.0-alpha.1', '0.1.0-alpha.2'), -1);
+  assert.equal(compareVersions('0.1.0-alpha.10', '0.1.0-alpha.2'), 1);
+  assert.equal(compareVersions('0.1.0', '0.1.0-rc.1'), 1);
+  assert.equal(compareVersions('v0.2.0', '0.1.9'), 1);
+  assert.equal(compareVersions('1.0.0', '1.0.0'), 0);
+  assert.equal(compareVersions('nope', '1.0.0'), null);
+});
+
+test('cleanUpdateSettings checks every key', () => {
+  assert.deepEqual(cleanUpdateSettings({ enabled: false, auto: true, repo: 'a/b', checkHours: 12 }), { enabled: false, auto: true, repo: 'a/b', checkHours: 12 });
+  assert.throws(() => cleanUpdateSettings({ enabled: 'yes' }));
+  assert.throws(() => cleanUpdateSettings({ repo: 'not a repo' }));
+  assert.throws(() => cleanUpdateSettings({ checkHours: 0 }));
+});
+
+const exeBytes = Buffer.from('fake installer');
+const sha = createHash('sha256').update(exeBytes).digest('hex');
+function release(version, { sums = true } = {}) {
+  const name = `Satiscope-Setup-${version}.exe`;
+  return {
+    tag_name: `v${version}`, draft: false, body: 'Notes', html_url: 'https://example/r', published_at: '2026-01-01T00:00:00Z',
+    assets: [{ name, url: `https://api/exe/${version}`, size: exeBytes.length }, ...(sums ? [{ name: `${name}.sha256`, url: `https://api/sum/${version}` }] : [])],
+  };
+}
+function fakeFetch(releases, { badSum = false, seen = [] } = {}) {
+  return async (url, init = {}) => {
+    seen.push({ url: String(url), auth: init.headers?.Authorization });
+    const u = String(url);
+    if (u.includes('/releases')) return new Response(JSON.stringify(releases), { status: 200 });
+    if (u.startsWith('https://api/sum/')) return new Response(`${badSum ? '0'.repeat(64) : sha}  file.exe\n`, { status: 200 });
+    if (u.startsWith('https://api/exe/')) return new Response(exeBytes, { status: 200 });
+    return new Response('', { status: 404 });
+  };
+}
+const store = (t = null) => ({ has: () => !!t, get: () => t, set(v) { t = v; } });
+
+test('check finds a newer release, sends the token, ignores older and drafts', async () => {
+  const seen = [];
+  const u = new Updater({}, { version: '0.1.0-alpha.1', tokenStore: store('ghp_' + 'x'.repeat(30)), fetchFn: fakeFetch([release('0.1.0-alpha.1'), release('0.1.0-alpha.3'), { ...release('9.9.9'), draft: true }, release('0.1.0-alpha.2')], { seen }), canInstall: true });
+  const info = await u.check();
+  assert.equal(info.available, true);
+  assert.equal(info.latest.version, '0.1.0-alpha.3');
+  assert.equal(seen[0].auth?.startsWith('Bearer '), true);
+  assert.equal(JSON.stringify(info).includes('ghp_'), false, 'the token never leaves the updater');
+});
+
+test('check reports up to date and errors without throwing', async () => {
+  const same = new Updater({}, { version: '0.1.0', tokenStore: store(), fetchFn: fakeFetch([release('0.1.0')]) });
+  assert.equal((await same.check()).available, false);
+  const denied = new Updater({}, { version: '0.1.0', tokenStore: store(), fetchFn: async () => new Response('', { status: 404 }) });
+  const info = await denied.check();
+  assert.match(info.error, /private/);
+});
+
+test('install verifies the SHA-256 and launches the installer silently', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'upd-'));
+  let launched = null;
+  const mk = (opts) => new Updater({}, { version: '0.1.0-alpha.1', tokenStore: store(), dir, canInstall: true, launch: (f, a) => { launched = { f, a }; }, ...opts });
+  const ok = mk({ fetchFn: fakeFetch([release('0.1.0-alpha.2')]) });
+  await ok.check();
+  await ok.install();
+  assert.match(launched.f, /Satiscope-Setup-0\.1\.0-alpha\.2\.exe$/);
+  assert.ok(launched.a.includes('/VERYSILENT') && launched.a.includes('/relaunch=1'));
+
+  launched = null;
+  const bad = mk({ fetchFn: fakeFetch([release('0.1.0-alpha.2')], { badSum: true }) });
+  await bad.check();
+  await assert.rejects(bad.install(), /does not match/);
+  assert.equal(launched, null);
+  assert.equal(existsSync(path.join(dir, 'Satiscope-Setup-0.1.0-alpha.2.exe')), false);
+
+  const nosum = mk({ fetchFn: fakeFetch([release('0.1.0-alpha.2', { sums: false })]) });
+  await nosum.check();
+  await assert.rejects(nosum.install(), /sha256/);
+});
+
+test('install refuses outside the installed app; setToken validates', async () => {
+  const u = new Updater({}, { version: '0.1.0', tokenStore: store(), fetchFn: fakeFetch([release('0.2.0')]), canInstall: false });
+  await u.check();
+  await assert.rejects(u.install(), /installed app/);
+  assert.throws(() => u.setToken('short'));
+  assert.throws(() => u.setToken('has space ' + 'x'.repeat(30)));
+});
