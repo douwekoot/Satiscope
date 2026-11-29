@@ -12,6 +12,12 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 #root { min-height: 100vh; }
 
 .brand { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 20px; font-weight: 600; font-size: 16px; color: var(--text); flex: none; }
+/* Collapse control at the foot of the rail: a full-height bar with an icon and a label, plain Ant colours. */
+.sider .ant-layout-sider-trigger { height: 44px; line-height: 44px; background: var(--surface); color: var(--text2); border-top: 1px solid var(--border); text-align: left; padding: 0 24px; }
+.sider .ant-layout-sider-trigger:hover { background: var(--raised); color: var(--text); }
+.sider .ant-layout-sider-trigger .sider-trigger { height: 100%; font-size: 14px; }
+.sider .ant-layout-sider-trigger .anticon { font-size: 16px; }
+.ant-layout-sider-collapsed .sider-trigger { padding: 0; }
 .ant-layout-sider-collapsed .brand { padding: 0; justify-content: center; }
 .sider { border-right: 1px solid var(--border); }
 .topbar { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); }
@@ -62,7 +68,7 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .probsplit-sp .ant-splitter-panel { overflow: visible !important; }
 .dbody { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; }
 .dlead { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-.dcrop { flex: 0 0 300px; max-width: 100%; }
+.dcrop { flex: 1 1 420px; max-width: 560px; }
 .dwhere { color: var(--text3); font-size: 12px; }
 .dact { border-left: 2px solid var(--orange); padding: 2px 0 2px 12px; display: flex; flex-direction: column; gap: 4px; }
 .dacttext { font-size: 16px; line-height: 24px; color: var(--text); }
@@ -117,6 +123,9 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .mapwrap { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .mapbar { min-height: 32px; }
 .mapswitch { font-size: 14px; color: var(--text2); padding: 0 4px; }
+.content.mappage { padding: 12px 8px 8px; gap: 10px; height: 100vh; box-sizing: border-box; }
+.content.mappage > .mapwrap { flex: 1; min-height: 0; }
+.content.mappage .mapstage { height: auto; min-height: 0; flex: 1; }
 .mapstage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; height: calc(100vh - 230px); min-height: 520px; }
 .mapstage.withinfo { grid-template-columns: minmax(0, 1fr) 360px; }
 .mapview { position: relative; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--ground); min-height: 0; }
@@ -150,6 +159,18 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .ctiprow > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctiprow b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
 .history .minor { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+/* Power over time, in the look of the game's power graph (pages/Power.jsx). */
+.pgraph { display: flex; gap: 16px; align-items: stretch; flex-wrap: wrap; }
+.pmain { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.graphpanel { background: var(--ground); border: 1px solid var(--border); border-radius: 4px; padding: 8px 8px 0; }
+.plegend { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 14px; }
+.plegend > span { display: inline-flex; align-items: center; gap: 8px; }
+.plegend i { width: 12px; height: 12px; display: inline-block; }
+.gauge { flex: 0 0 96px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gauge .cells { display: flex; flex-direction: column; gap: 4px; width: 64px; padding: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); }
+.gauge .cells i { height: 28px; background: var(--raised); border: 1px solid var(--border); }
+.gauge .cells i.on { background: var(--text3); border-color: var(--text3); }
+.gauge .gpct { font-size: 20px; font-weight: 500; }
 .forecast .fval { font-size: 20px; line-height: 28px; }
 .forecast .fval small { font-size: 12px; color: var(--text3); margin-left: 4px; }
 .topgrid .ant-statistic-content-value { font-variant-numeric: tabular-nums; }
@@ -205,3 +226,40 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .pinform .ant-card-actions { background: var(--surface); }
 .pinform .ant-card-actions > li { margin: 8px 0; }
 .pinform .ant-form-item { margin-bottom: 12px; }
+
+/* The problem list and its detail are the same height; if either is taller, both grow. */
+.probsplit-sp .ant-splitter { height: auto; align-items: stretch; }
+.probsplit-sp .ant-splitter-panel { height: auto; align-self: stretch; }
+.probsplit-sp .ant-splitter-panel > div { height: 100%; }
+.probsplit-sp .ant-splitter-panel > div > .ant-card, .probsplit-sp .ant-splitter-panel > div > .plist { height: 100%; }
+
+/* Overview: items and factories (ledger), balance bar, factory list, flow chart */
+.ledger { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.ledger .facs { order: -1; }
+@media (min-width: 1180px) { .ledger { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } .ledger .facs { order: 0; } }
+.bal { position: relative; height: 8px; background: var(--raised); border-radius: 2px; min-width: 90px; }
+.bal .made { position: absolute; inset: 0 auto 0 0; background: var(--line); border-radius: 2px; }
+.bal .gap { position: absolute; top: 0; bottom: 0; border: 1.5px solid var(--orange); border-left: 0; border-radius: 0 2px 2px 0; }
+.bal .used { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); }
+.flist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.flist li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 8px 12px; border-radius: 4px; cursor: pointer; border-left: 2px solid transparent; }
+.flist li:hover, .flist li.on { background: var(--raised); }
+.flist li.on { border-left-color: var(--orange); }
+.flist li:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.flist .fn { font-weight: 500; }
+.flist .fr { text-align: right; font-size: 12px; color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.flist .fw { grid-column: 2 / 4; font-size: 12px; color: var(--text2); }
+.flist .mk { padding-top: 2px; }
+.flowcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; padding: 4px 8px 8px 28px; }
+.flowwrap { overflow-x: auto; }
+.flowsvg { display: block; width: 100%; min-width: 680px; height: auto; }
+.flowsvg text { font-family: Roboto, "Segoe UI", system-ui, sans-serif; }
+.flowsvg .lab { fill: var(--text2); font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.flowsvg .lab.dim { fill: #8f8f94; }
+.flowsvg .rate { font-size: 11px; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.flowsvg .col { fill: var(--text3); font-size: 12px; }
+.flowsvg .node { cursor: pointer; outline: none; }
+.flowsvg .node:focus-visible rect.hit { stroke: var(--text); stroke-width: 1.5; }
+.flowsvg path.link { fill: none; stroke: var(--line); stroke-opacity: .5; }
+.flowsvg path.link.on { stroke: var(--text2); stroke-opacity: .85; }
+.flowsvg path.link.off { stroke-opacity: .12; }

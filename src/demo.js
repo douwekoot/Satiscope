@@ -94,23 +94,31 @@ export function seedDemoHistory(store, { days = 3, everyMin = 1, now = Date.now(
   const factories = fx.getFactory.length || 40;
   const trains = fx.getTrains.length || 3;
   const cap = Math.max(100, Math.round(fx.getPower.reduce((a, c) => a + (Number(c.PowerCapacity) || 0), 0)) || 400);
+  // The last sample equals the live reading (fixture consumption and max consumption), so stats and graph agree.
+  const liveUsed = fx.getPower.reduce((a, c) => a + (Number(c.PowerConsumed) || 0), 0) || cap * 0.5;
+  const liveMax = fx.getPower.reduce((a, c) => a + (Number(c.PowerMaxConsumed) || 0), 0) || liveUsed * 1.25;
   const wave = (t, periodMin, phase = 0) => Math.sin((t / 60000 / periodMin) * 2 * Math.PI + phase);
   const r2 = (n) => Math.round(n * 100) / 100;
   const items = ['Iron Plate', 'Copper Ingot', 'Screw', 'Reinforced Iron Plate', 'Concrete'];
+  const rampAt = (u) => Math.max(0, (u - (now - 5400000)) / 5400000) * 0.12; // a new build lifts use over the last 90 min, so the forecast has a trend
+  const maxShape = (u) => 1 + 0.1 * wave(u, 53) + rampAt(u);
   const first = Math.floor((now - days * 86400000) / 60000) * 60000;
   store.db.exec('BEGIN');
   for (let t = first; t <= now; t += everyMin * 60000) {
     const minute = Math.floor(t / 60000);
-    const ramp = Math.max(0, (t - (now - 5400000)) / 5400000) * 0.12; // a new build lifts use over the last 90 min, so the forecast has a trend
     const old = t < now - 3600000; // the incidents are in the past, so a fresh demo starts calm
-    const day = (wave(t, 1440, -Math.PI / 2) + 1) / 2; // 0 at night, 1 in the afternoon
+    const dayAt = (u) => (wave(u, 1440, -Math.PI / 2) + 1) / 2; // 0 at night, 1 in the afternoon
+    const day = dayAt(t);
     const tripped = old && minute % 2900 < 4;
     const derailed = old && minute % 4100 < 3 ? 1 : 0;
     const stuck = minute % 997 < 2 ? 1 : 0;
     const topIdx = Math.floor(t / 3600000) % items.length;
+    const shape = (u) => 0.45 + 0.35 * dayAt(u) + 0.03 * wave(u, 37) + rampAt(u);
+    const used = r2(Math.min(cap, (liveUsed * shape(t)) / shape(now)));
     store.insertRow(t, {
-      powerUsedMW: r2(cap * (0.45 + 0.35 * day + 0.03 * wave(t, 37) + ramp)),
+      powerUsedMW: used,
       powerCapacityMW: cap,
+      powerMaxMW: r2(Math.min(cap, Math.max(used, (liveMax * maxShape(t)) / maxShape(now)))),
       batteryPct: r2(Math.min(100, Math.max(5, 55 + 40 * wave(t, 1440, Math.PI / 3)))),
       fuseTripped: tripped ? 1 : 0,
       machinesTotal: factories,

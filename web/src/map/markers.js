@@ -1,0 +1,109 @@
+// Map marker glyphs ("Beacons"): healthy things are small and quiet, problems get a larger pictogram on a stem,
+// trains are a locomotive badge and players a coloured helmet badge. Every draw function takes the canvas context and
+// the marker's screen position and returns [dy, r], the centre offset and radius a ring around the marker should use.
+// Orange only marks selection and attention (stopped train); red only no power and derailed (docs/design-system.md 4.6).
+import { C } from '../theme.js';
+
+const TAU = 6.2832;
+const halo = (ctx, w = 3) => { ctx.lineJoin = 'round'; ctx.lineWidth = w; ctx.strokeStyle = C.ground; ctx.stroke(); };
+const bolt = (ctx, x, y, r) => {
+  ctx.beginPath();
+  [[0.2, -1], [-0.7, 0.15], [-0.05, 0.15], [-0.25, 1], [0.7, -0.2], [0.05, -0.2]].forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](x + a * r, y + b * r));
+  ctx.closePath();
+};
+const mark = (ctx, ch, x, y, col) => { ctx.fillStyle = col; ctx.font = '700 13px Roboto, sans-serif'; ctx.textBaseline = 'alphabetic'; ctx.fillText(ch, x, y); };
+
+/** A pictogram on a stem: the head floats above the point so a problem stays visible among healthy dots. */
+function flag(ctx, x, y, col, glyph) {
+  const hy = y - 9;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, hy); ctx.lineWidth = 3; ctx.strokeStyle = C.ground; ctx.stroke(); ctx.lineWidth = 1.3; ctx.strokeStyle = col; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, hy, 6.5, 0, TAU); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = C.ground; ctx.stroke();
+  glyph(hy);
+  return [-9, 8];
+}
+
+/** Machine: tiny dot (running solid, idle dashed ring, blocked heavy ring); no power is a red bolt flag. */
+export function drawMachine(ctx, mc, x, y, scale) {
+  if (mc.state === 'unpowered') {
+    const r = flag(ctx, x, y, C.red, (hy) => { bolt(ctx, x, hy, 4); ctx.fillStyle = C.ink; ctx.fill(); });
+    if (scale > 0.3) mark(ctx, '†', x + 9, y - 10, C.red);
+    return r;
+  }
+  ctx.beginPath(); ctx.arc(x, y, 2.8, 0, TAU);
+  if (mc.state === 'blocked') { ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.9; ctx.strokeStyle = C.text2; ctx.stroke(); }
+  else if (mc.state === 'idle') { ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = C.text3; ctx.setLineDash([1.6, 1.6]); ctx.stroke(); ctx.setLineDash([]); }
+  else { ctx.fillStyle = C.text2; ctx.fill(); halo(ctx, 1.6); }
+  return [0, 8];
+}
+
+// Side-view locomotive facing right; fx = -1 mirrors it.
+function loco(ctx, x, y, s, fx, col) {
+  const body = [[-9, -6], [-1, -6], [-1, -2], [6, -2], [9.5, 1], [9.5, 4.5], [-9, 4.5]];
+  ctx.beginPath(); body.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](x + a * s * fx, y + (b - 1) * s)); ctx.closePath(); halo(ctx, 3.2); ctx.fillStyle = col; ctx.fill();
+  ctx.fillStyle = C.ink; ctx.fillRect(x + (fx > 0 ? -7.5 : 3.5) * s, y - 6.8 * s, 4 * s, 2.3 * s); ctx.fillRect(x - 9 * s, y + 1.2 * s, 18.5 * s, 0.9 * s);
+  for (const w of [-6, 0, 6]) { ctx.beginPath(); ctx.arc(x + w * s, y + 5.4 * s, 2 * s, 0, TAU); halo(ctx, 2.8); ctx.fillStyle = col; ctx.fill(); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x + w * s, y + 5.4 * s, 0.7 * s, 0, TAU); ctx.fill(); }
+}
+
+// Last known direction of travel per train (east or west), derived from successive positions: no heading in the data.
+const facing = new Map();
+function faceOf(id, xy) {
+  const f = facing.get(id);
+  if (!f) { facing.set(id, { x: xy[0], fx: 1 }); return 1; }
+  const dx = xy[0] - f.x;
+  if (Math.abs(dx) > 1) { f.fx = dx < 0 ? -1 : 1; f.x = xy[0]; }
+  return f.fx;
+}
+
+/** Train: moving = locomotive badge, parked = small square, stopped = orange pause flag §, derailed = red cross flag ‡. */
+export function drawTrain(ctx, t, x, y) {
+  const stopped = !t.derailed && !t.speed && !t.docked;
+  if (t.derailed) {
+    flag(ctx, x, y, C.red, (hy) => { ctx.lineWidth = 2; ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.moveTo(x - 3, hy - 3); ctx.lineTo(x + 3, hy + 3); ctx.moveTo(x + 3, hy - 3); ctx.lineTo(x - 3, hy + 3); ctx.stroke(); });
+    mark(ctx, '‡', x + 9, y - 10, C.red); return [-9, 8];
+  }
+  if (stopped) {
+    flag(ctx, x, y, C.orange, (hy) => { ctx.fillStyle = C.ink; ctx.fillRect(x - 3, hy - 3.4, 2.2, 6.8); ctx.fillRect(x + 0.8, hy - 3.4, 2.2, 6.8); });
+    mark(ctx, '§', x + 9, y - 10, C.orange); return [-9, 8];
+  }
+  if (t.speed > 0) {
+    const fx = faceOf(t.id, t.xy);
+    ctx.beginPath(); ctx.arc(x, y, 9.5, 0, TAU); ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = C.text; ctx.stroke();
+    loco(ctx, x, y - 0.5, 0.5, fx, C.text); return [0, 12];
+  }
+  ctx.beginPath(); ctx.rect(x - 3, y - 3, 6, 6); ctx.fillStyle = C.text3; ctx.fill(); halo(ctx, 1.6);
+  return [0, 8];
+}
+
+export function drawStation(ctx, x, y) {
+  ctx.beginPath(); ctx.roundRect(x - 6.5, y - 3.8, 13, 7.6, 2); ctx.fillStyle = C.surface; ctx.fill(); halo(ctx, 3); ctx.fillStyle = C.surface; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = C.text; ctx.stroke(); ctx.fillStyle = C.text; ctx.fillRect(x - 4, y - 1, 8, 2);
+  return [0, 11];
+}
+
+export function drawGenerator(ctx, g, x, y) {
+  bolt(ctx, x, y, 5.5); halo(ctx, 3);
+  if (g.state === 'producing') { ctx.fillStyle = C.text2; ctx.fill(); } else { ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = C.text3; ctx.stroke(); }
+  return [0, 10];
+}
+
+export function drawStorage(ctx, st, x, y) {
+  ctx.beginPath(); ctx.rect(x - 2, y - 2, 4, 4); ctx.fillStyle = st.full ? C.text : C.text3; ctx.fill(); halo(ctx, 1.4);
+  return [0, 7];
+}
+
+// One colour per player: solid mid tones, never the attention orange or the problem red.
+const PLAYER_COLORS = ['#2f9e6a', '#3b82c4', '#8b5cc4', '#1fa3a3', '#d4579c', '#a3892f', '#5b6fd6', '#7aa22f'];
+export const playerColor = (name = '') => { let h = 0; for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return PLAYER_COLORS[h % PLAYER_COLORS.length]; };
+
+/** Player: a round badge in the player's colour with a light rim and a helmeted head and shoulders. */
+export function drawPlayer(ctx, p, x, y) {
+  const col = playerColor(p.name); const R = 8;
+  ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = '#f1f1f1'; ctx.stroke();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, R - 0.6, 0, TAU); ctx.clip(); ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.moveTo(x - 6, y + 8); ctx.quadraticCurveTo(x - 6, y + 2.4, x, y + 2.4); ctx.quadraticCurveTo(x + 6, y + 2.4, x + 6, y + 8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y - 0.6, 2.7, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y - 1.4, 3.7, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.fillRect(x - 4.8, y - 1.5, 9.6, 1.1);
+  ctx.fillStyle = col; ctx.fillRect(x - 0.6, y - 5, 1.2, 1.6);
+  ctx.restore();
+  return [0, 11];
+}

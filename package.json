@@ -26,8 +26,11 @@
     "pretest:e2e": "npm run web:build",
     "test:e2e": "playwright test",
     "web:build": "vite build --config web/vite.config.js",
+    "dev": "node scripts/dev.js",
+    "dev:demo": "node scripts/dev.js --demo",
     "web:watch": "vite build --watch --config web/vite.config.js",
     "map:fetch": "node scripts/fetch-map.js",
+    "map:extract": "node scripts/extract-map.js",
     "model:extract": "node scripts/model-extract.js"
   },
   "engines": {

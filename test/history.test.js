@@ -49,6 +49,19 @@ test('history: metricsOf turns a Summary into a compact row', () => {
   assert.equal(empty.topItem, null);
 });
 
+test('history: a database from an older version gets the newer columns and keeps its rows', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'hist-'));
+  const file = path.join(dir, 'old.sqlite');
+  const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(file);
+  db.exec('CREATE TABLE samples (t INTEGER PRIMARY KEY, powerUsedMW REAL)');
+  db.exec(`INSERT INTO samples (t, powerUsedMW) VALUES (${T0 - MIN}, 5)`);
+  db.close();
+  const s = new HistoryStore({ file, sampleSeconds: 60, now: () => T0 });
+  s.insertRow(T0, { powerUsedMW: 6, powerMaxMW: 9 });
+  assert.deepEqual(s.db.prepare('SELECT powerMaxMW FROM samples ORDER BY t').all().map((r) => r.powerMaxMW), [null, 9]);
+  s.close?.();
+});
+
 test('history: samples at most once per sampleSeconds, even across a restart', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'hist-'));
   const file = path.join(dir, 'h.sqlite');
