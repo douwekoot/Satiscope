@@ -34,12 +34,14 @@ import {
     ControlOutlined,
     CheckOutlined,
     DeleteOutlined,
+    DownloadOutlined,
     EditOutlined,
     EllipsisOutlined,
     EyeInvisibleOutlined,
     EyeOutlined,
     PlusOutlined,
     RightOutlined,
+    UploadOutlined,
     UnorderedListOutlined, DownSquareOutlined, UpSquareOutlined,
 } from '@ant-design/icons';
 import {C} from '../theme.js';
@@ -48,6 +50,7 @@ import {buildModel} from '../model.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
 import {withContext} from '../contextmenu.jsx';
+import {EXTENSION, exportWork, mergeWork, parseWork} from '../workfile.js';
 
 // "own" is the phase of your tasks that sit in no phase.
 const PHASE_LABEL = {
@@ -489,6 +492,48 @@ export default function Work({go}) {
         if (key === 'details') setProjectOpen(p.id); else if (key === 'rename') askRename('project', p.id, p.name); else deleteProject(p);
     }];
 
+    /* Work list files (.stsc, src/workfile.js, docs/work-list-format.md): export your projects and tasks, import by merging. */
+    const fileInput = useRef(null);
+    const exportList = () => {
+        if (!userTasks.length && !projects.length) { message.info('Nothing to export yet. Add a project or a task first.'); return; }
+        const blob = new Blob([JSON.stringify(exportWork({projects, phaseMap, userTasks, extra, done}), null, 2)], {type: 'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `satiscope-work-${new Date().toISOString().slice(0, 10)}${EXTENSION}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        message.success('Work list exported.');
+    };
+    const importList = async (file) => {
+        if (!file) return;
+        if (file.size > 2_000_000) { message.error('That file is too large for a work list (over 2 MB).'); return; }
+        const res = parseWork(await file.text());
+        if (!res.ok) {
+            modal.error({
+                title: `Could not import ${file.name}`, centered: true, width: 560, okText: 'Close',
+                content: <Flex vertical gap={8}><span>Nothing was changed. Fix these and try again:</span>
+                    <ul style={{margin: 0, paddingLeft: 20, maxHeight: 240, overflow: 'auto'}}>{res.errors.slice(0, 20).map((e, i) => <li key={i}>{e}</li>)}</ul>
+                    {res.errors.length > 20 ? <span className="sub">+ {res.errors.length - 20} more</span> : null}</Flex>,
+            });
+            return;
+        }
+        const before = {projects, phaseMap, userTasks, extra, done};
+        const {state, added} = mergeWork(before, res.data);
+        setProjects(state.projects); setPhaseMap(state.phaseMap); setUserTasks(state.userTasks); setExtra(state.extra); setDone(state.done);
+        const mk = `import-${Date.now()}`;
+        message.success({
+            key: mk, duration: 8,
+            content: <span>{added.tasks ? `Added ${added.tasks} task${added.tasks === 1 ? '' : 's'}` : 'No new tasks'}{added.projects ? `, ${added.projects} project${added.projects === 1 ? '' : 's'}` : ''}{added.phases ? `, ${added.phases} phase${added.phases === 1 ? '' : 's'}` : ''}{added.skipped ? `. ${added.skipped} already there` : ''}. {added.tasks || added.projects || added.phases ? <Button size="small" type="link" onClick={() => {
+                setProjects(before.projects); setPhaseMap(before.phaseMap); setUserTasks(before.userTasks); setExtra(before.extra); setDone(before.done);
+                message.destroy(mk);
+            }}>Undo</Button> : null}</span>,
+        });
+    };
+    const fileCtx = [[
+        {key: 'import', icon: <UploadOutlined/>, label: 'Import work list'},
+        {key: 'export', icon: <DownloadOutlined/>, label: 'Export work list'},
+    ], (key) => (key === 'import' ? fileInput.current?.click() : exportList())];
+
     const toggle = (k) => {
         const n = {...done};
         if (n[k]) delete n[k]; else n[k] = Date.now();
@@ -678,7 +723,7 @@ export default function Work({go}) {
                                      }] : [])]}/>
                       </Flex>
                   )}>
-                <Flex align="center" wrap gap={8} style={{marginBottom: 8}}>
+                <Flex align="center" wrap gap={8} style={{marginBottom: 8}} onContextMenu={withContext(...fileCtx)}>
                     {cur.rules ? null : (
                         <Space.Compact size="small" block style={{flex: '1 1 240px', maxWidth: 420}}>
                             <Input size="small"
@@ -705,6 +750,12 @@ export default function Work({go}) {
                     }}>Add phase</Button> : null}
                     {narrow ? <Button size="small" icon={<PlusOutlined/>} onClick={() => setAdding(true)}>New
                         project</Button> : null}
+                    <Space.Compact size="small" style={{marginLeft: 'auto'}}>
+                        <Button size="small" icon={<UploadOutlined/>} onClick={() => fileInput.current?.click()}>Import</Button>
+                        <Button size="small" icon={<DownloadOutlined/>} onClick={exportList}>Export</Button>
+                    </Space.Compact>
+                    <input ref={fileInput} type="file" accept={`${EXTENSION},.json,application/json`} hidden aria-label="Import a work list file"
+                           onChange={(e) => { importList(e.target.files?.[0]); e.target.value = ''; }}/>
                 </Flex>
                 {groups.length ? groups.map(([title, r, pid]) => {
                     const ci = myPhases.findIndex((x) => x.id === pid);
