@@ -1,14 +1,15 @@
 // Worker for map.js: decodes the world map image and re-inks it into the sheet's palette off the main thread.
 // In: { seq, blob, size, water, lo, hi } (colours as [r, g, b]). Out: { seq, bitmap } or { seq, error }.
 'use strict';
-const cache = { blob: null, src: null }; // decoded source, kept for theme changes
+const cache = { blob: null, size: -1, src: null }; // decoded source, kept for theme changes
 
 self.onmessage = async ({ data: { seq, blob, size, water, lo, hi } }) => {
   try {
-    if (blob !== cache.blob) {
+    if (blob !== cache.blob || size !== cache.size) {
+      cache.src?.close?.();
       // size 0: keep the image's own size
       cache.src = size ? await createImageBitmap(blob, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' }) : await createImageBitmap(blob);
-      cache.blob = blob;
+      cache.blob = blob; cache.size = size;
     }
     const W = cache.src.width; const H = cache.src.height;
     const c = new OffscreenCanvas(W, H);

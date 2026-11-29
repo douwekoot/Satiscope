@@ -31,3 +31,6 @@ history.sqlite*
 
 # Local design mock-ups (Impeccable)
 .impeccable/mocks/
+
+tools/map-extract/bin/
+tools/map-extract/obj/
