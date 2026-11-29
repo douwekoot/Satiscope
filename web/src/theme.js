@@ -23,7 +23,11 @@ export const themeConfig = {
     Layout: { siderBg: C.surface, headerBg: C.surface, bodyBg: C.ground, triggerBg: C.raised, headerHeight: 48, headerPadding: '0 16px' },
     Menu: { itemBg: 'transparent', subMenuItemBg: 'transparent', itemSelectedBg: C.raised, itemSelectedColor: C.orange, itemColor: C.text2, itemHoverBg: C.raised, horizontalItemSelectedColor: C.orange, activeBarHeight: 2 },
     Card: { headerFontSize: 14, colorBgContainer: C.surface },
-    Table: { headerBg: C.raised, headerColor: C.text3, rowHoverBg: C.raised, rowExpandedBg: C.ground, headerSplitColor: 'transparent' },
+    // A sorted column keeps the header fill (text3 on the default sort fill was 4.4:1, under AA).
+    Table: { headerBg: C.raised, headerColor: C.text3, rowHoverBg: C.raised, rowExpandedBg: C.ground, headerSplitColor: 'transparent', headerSortActiveBg: C.raised, headerSortHoverBg: C.border, bodySortBg: 'transparent' },
+    // Switches and the pager are controls, not attention: light grey, never an orange fill.
+    Switch: { colorPrimary: C.text2, colorPrimaryHover: C.text, handleBg: C.ink },
+    Pagination: { colorPrimary: C.text, colorPrimaryHover: '#ffffff', itemActiveBg: C.raised },
     Segmented: { itemSelectedBg: C.border, trackBg: C.ground, itemColor: C.text3, itemSelectedColor: C.text },
     Statistic: { titleFontSize: 12, contentFontSize: 24 },
     Alert: { colorWarningBg: C.raised, colorWarningBorder: C.orange, colorErrorBg: C.raised, colorErrorBorder: C.red, colorInfoBg: C.raised, colorInfoBorder: C.line },

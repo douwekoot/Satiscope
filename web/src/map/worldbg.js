@@ -2,7 +2,9 @@
 // Colour shows it as is; dark re-inks it in a worker (public/ink.js): water #0c131b, land #19222d to #2b3542.
 import { useEffect, useState } from 'react';
 
-const SIZE = 4096;
+// The image is used at its own size (5000 px); scaling it down first cost sharpness when zoomed in.
+const SIZE = 0;
+const FALLBACK = 4096; // if the full image cannot be decoded (low memory), a smaller copy
 const INK = { water: [12, 19, 27], lo: [25, 34, 45], hi: [43, 53, 66] };
 let blobPromise = null; // null = not asked yet; resolves to a Blob, or null when the image is not there
 const bitmaps = {}; // mode -> ImageBitmap
@@ -11,7 +13,7 @@ let seq = 0;
 
 const loadBlob = () => (blobPromise ??= fetch('/assets/world-map.jpg').then((r) => (r.ok ? r.blob() : null)).catch(() => null));
 
-function ink(blob) {
+function ink(blob, size = SIZE) {
   return new Promise((resolve, reject) => {
     worker ??= new Worker('/ink.js');
     const mine = ++seq;
@@ -21,7 +23,7 @@ function ink(blob) {
       if (d.error) reject(new Error(d.error)); else resolve(d.bitmap);
     };
     worker.addEventListener('message', done);
-    worker.postMessage({ seq: mine, blob, size: SIZE, ...INK });
+    worker.postMessage({ seq: mine, blob, size, ...INK });
   });
 }
 
@@ -34,7 +36,9 @@ export function useWorldBg(mode) {
     setRes((r) => ({ bitmap: r.bitmap, state: r.state === 'missing' ? 'missing' : 'loading' }));
     loadBlob().then(async (blob) => {
       if (!blob) { if (live) setRes({ bitmap: null, state: 'missing' }); return; }
-      const bitmap = mode === 'dark' ? await ink(blob) : await createImageBitmap(blob, { resizeWidth: SIZE, resizeHeight: SIZE, resizeQuality: 'high' });
+      const decode = (size) => (mode === 'dark' ? ink(blob, size)
+        : size ? createImageBitmap(blob, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' }) : createImageBitmap(blob));
+      const bitmap = await decode(SIZE).catch(() => decode(FALLBACK));
       bitmaps[mode] = bitmap;
       if (live) setRes({ bitmap, state: 'ready' });
     }).catch(() => { if (live) setRes({ bitmap: null, state: 'missing' }); });

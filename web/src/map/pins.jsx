@@ -2,7 +2,7 @@
 // `sc-pins-<world>` (no server write). The canvas draws them (drawPins), this file holds the store, the glyphs, the
 // add/edit form, the detail card and export/import.
 import { useEffect, useState } from 'react';
-import { App as AntApp, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select, Tag } from 'antd';
+import { App as AntApp, Button, Card, Flex, Form, Input, Popconfirm, Select, Tag } from 'antd';
 import { AimOutlined, CloseOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { C } from '../theme.js';
 import { fmt } from '../common.jsx';
@@ -44,7 +44,7 @@ export function drawPins(ctx, pins, { sx, sy, inView, scale, sel, ring }) {
       ctx.font = '500 12px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.strokeText(p.title, x + 13, y - PIN_HEAD); ctx.fillStyle = C.text; ctx.fillText(p.title, x + 13, y - PIN_HEAD);
     }
-    if (sel === p.id) ring(x, y - PIN_HEAD, 10, C.text);
+    if (sel === p.id) ring(x, y - PIN_HEAD, 10, C.orange, 2.5);
   }
 }
 
@@ -105,12 +105,17 @@ export function downloadPins(pins, world) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** Add or edit form in a Modal. Mount it only while open. */
+/** Add or edit form for a pin. Mount it only while open. */
+/* The pin form: a card on the map next to the pin's point (MapPage places it through the canvas), not a dialog, so
+   the map stays in view and keeps its size. Escape cancels. */
 export function PinForm({ pin, editing, onSave, onCancel }) {
   const [form] = Form.useForm();
   const save = () => form.validateFields().then((v) => onSave({ title: v.title.trim(), note: v.note || '', kind: v.kind })).catch(() => {});
   return (
-    <Modal open title={editing ? 'Edit pin' : 'New pin'} okText={editing ? 'Save' : 'Add pin'} onOk={save} onCancel={onCancel} destroyOnHidden width={420}>
+    <Card size="small" className="pinform" role="dialog" aria-label={editing ? 'Edit pin' : 'New pin'} title={editing ? 'Edit pin' : 'New pin'}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } }}
+      extra={<Button size="small" type="text" aria-label="Cancel" icon={<CloseOutlined />} onClick={onCancel} />}
+      actions={[<Flex key="a" justify="flex-end" gap={8} style={{ paddingInline: 12 }}><Button onClick={onCancel}>Cancel</Button><Button type="primary" onClick={save}>{editing ? 'Save' : 'Add pin'}</Button></Flex>]}>
       <div className="sub" style={{ marginBottom: 12, marginLeft: 0 }}>{cellOf(pin.x, pin.y)} · {fmt(pin.x)} m, {fmt(pin.y)} m</div>
       <Form form={form} layout="vertical" initialValues={{ title: pin.title || '', note: pin.note || '', kind: pin.kind || 'Note' }} onFinish={save}>
         <Form.Item name="title" label="Title" rules={[{ required: true, whitespace: true, message: 'Give the pin a title.' }]}>
@@ -120,10 +125,10 @@ export function PinForm({ pin, editing, onSave, onCancel }) {
           <Select options={PIN_KINDS.map((k) => ({ value: k, label: <Flex align="center" gap={8}><PinGlyph kind={k} />{k}</Flex> }))} />
         </Form.Item>
         <Form.Item name="note" label="Note" style={{ marginBottom: 0 }}>
-          <Input.TextArea autoSize={{ minRows: 3, maxRows: 8 }} maxLength={4000} placeholder="Optional" />
+          <Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} maxLength={4000} placeholder="Optional" />
         </Form.Item>
       </Form>
-    </Modal>
+    </Card>
   );
 }
 

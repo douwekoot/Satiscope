@@ -70,12 +70,14 @@ export default function ForecastCard() {
       title={<Flex align="center" gap={8}><lv.Icon style={{ color: lv.color }} aria-hidden="true" />Power forecast<span className="sub">{lv.label}</span></Flex>}
       extra={<span className="sub">Trend over the last {fmt(p.windowMin)} min, {fmt(p.samples)} samples</span>}>
       <Flex vertical gap={12}>
-        {notes.length ? (
+        {/* "What to do" only when there is something to do; on track, the first note is just the trend. */}
+        {p.level !== 'ok' ? (
           <div className="dact" style={{ borderLeftColor: p.level === 'warn' ? C.orange : C.line }}>
             <div className="ktitle">What to do</div>
-            <div className="dacttext">{notes[0]}</div>
+            <div className="dacttext">{p.level === 'warn' ? 'Add power or cut load now.' : 'Plan more power soon.'}</div>
           </div>
         ) : null}
+        {notes.length ? <div className="dacttext" style={{ fontSize: 14, lineHeight: '22px', color: C.text2 }}>{notes[0]}</div> : null}
         <div className="facts">
           {fact('Used now', fmt(p.usedMW), `/ ${fmt(p.capacityMW)} MW`)}
           {fact('Headroom', fmt(p.headroomMW), 'MW')}
