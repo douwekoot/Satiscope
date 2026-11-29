@@ -675,7 +675,8 @@ export default function Work({go}) {
             ].filter(([, r]) => r.length)
             : [
             // a project shows all its own phases (empty ones too, to add to); other views show the own phases that have tasks
-            ...(isProject ? myPhases : Object.values(phaseMap).flat().filter((ph) => rows.some((t) => phaseOf(t) === ph.id)))
+            // while done tasks are hidden, a phase whose tasks are all done goes too; a phase with no tasks at all stays
+            ...(isProject ? myPhases.filter((ph) => showDone || rows.some((t) => phaseOf(t) === ph.id) || !scoped.some((t) => phaseOf(t) === ph.id)) : Object.values(phaseMap).flat().filter((ph) => rows.some((t) => phaseOf(t) === ph.id)))
                 .map((ph) => [ph.label, rows.filter((t) => phaseOf(t) === ph.id), ph.id]),
             // rule phases with tasks; "No phase" also while a task is dragged, so it can be dropped there
             ...PHASE_ORDER.map((p) => [PHASE_LABEL[p], rows.filter((t) => phaseOf(t) === p), p])
