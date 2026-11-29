@@ -185,7 +185,7 @@ function Shell() {
   }
 
   const content = (
-    <Layout.Content className="content">
+    <Layout.Content className={`content${page === 'map' ? ' mappage' : ''}`}>
       <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
         <h1>{TITLES[page]}</h1>
         <Flex align="center" gap={12} wrap>

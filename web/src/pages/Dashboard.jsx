@@ -342,13 +342,13 @@ export default function Dashboard({ go }) {
 
   return (
     <div className="stack">
-      <section id="detail-d" className="attached" aria-label="Problems">
+      {M.offline ? <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Game not running" /></Card> : <section id="detail-d" className="attached" aria-label="Problems">
         <ProblemPager sel={cur} onSel={pick} list={list} hidden={hidden} onRestore={restore} />
         <Split id="probs" cls="probsplit" bp={1100} init={38} min={22}>
           {list.length ? <ProblemList list={list} curKey={keyOf(cur)} onPick={pick} onAct={act} /> : null}
           <DetailPanel key={cur} M={M} s={s} go={go} curKey={keyOf(cur)} onAct={act} narrow={narrow} />
         </Split>
-      </section>
+      </section>}
       <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'page:power' ? go('power') : id === 'map:players' ? go('map') : pick(id))} />
     </div>
   );
