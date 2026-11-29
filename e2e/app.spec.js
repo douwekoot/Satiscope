@@ -490,3 +490,25 @@ test('Simple mode shows the top problem without the rail, is remembered, and a p
   await page.evaluate(() => localStorage.removeItem('sc-simple'));
   expect(errors).toEqual([]);
 });
+
+test('Simple mode lists the open work beside the map; the column filters, hides and remembers', async ({ page }) => {
+  const errors = await openApp(page, '#/dashboard');
+  await page.evaluate(() => { localStorage.setItem('sc-simple', 'true'); localStorage.removeItem('sc-simple-work'); localStorage.removeItem('sc-work-done'); });
+  await page.reload();
+  const col = page.getByRole('complementary', { name: 'Work list' });
+  await expect(col).toContainText('Fix factories');
+  const open0 = await col.locator('.simplework-row').count();
+  await col.getByRole('checkbox').first().click(); // done tasks leave the list
+  await expect(col.locator('.simplework-row')).toHaveCount(open0 - 1);
+  await col.getByRole('button', { name: 'Filter the work list' }).click();
+  await page.getByText('Area', { exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-simple-work')).group)).toBe('area'); // remembered
+  await page.getByRole('button', { name: 'Hide the work list' }).click();
+  await expect(col).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show the work list' }).click();
+  await expect(col).toBeVisible();
+  await page.evaluate(() => { localStorage.removeItem('sc-simple'); localStorage.removeItem('sc-simple-work'); localStorage.removeItem('sc-work-done'); });
+  expect(errors).toEqual([]);
+});

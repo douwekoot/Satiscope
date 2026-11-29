@@ -53,7 +53,7 @@ import {withContext} from '../contextmenu.jsx';
 import {EXTENSION, exportWork, mergeWork, parseWork} from '../workfile.js';
 
 // "own" is the phase of your tasks that sit in no phase.
-const PHASE_LABEL = {
+export const PHASE_LABEL = {
     own: 'No phase',
     power: 'Power circuits',
     floors: 'Clear floors and storage',
@@ -62,7 +62,7 @@ const PHASE_LABEL = {
     ore: 'Miners',
     fix: 'Fix factories'
 };
-const PHASE_ORDER = ['own', 'fix', 'power', 'floors', 'stock', 'local', 'ore'];
+export const PHASE_ORDER = ['own', 'fix', 'power', 'floors', 'stock', 'local', 'ore'];
 
 /* Impact, rule-based: machines without power first, then machines starved, then MW at stake, then machines to remove. */
 const impactOf = (a, t) => {
@@ -81,7 +81,7 @@ const impactOf = (a, t) => {
 };
 
 /* The row shows only the verb and the object of a rule sentence ("Retire 3 Coal Generators"); the full sentence is in the details. */
-const headOf = (text) => text.split(/[:.;]/)[0].trim() || text;
+export const headOf = (text) => text.split(/[:.;]/)[0].trim() || text;
 
 function TaskDrawer({
                         t,
@@ -321,9 +321,9 @@ export default function Work({go}) {
     const [over, setOver] = useState(null); // 'ph:<id>' or 'pr:<id>' under the pointer while dragging
 
     const TASKS = useMemo(() => M.areas.flatMap((a) => (a.tasks || []).map((t, i) => ({
-        key: `${a.id}:${t.phase}:${i}`,
         area: a,
         rule: true, ...t,
+        key: `${a.id}:${t.phase}:${t.key ?? i}`, // after the spread: t.key alone is only unique within its area
         impact: impactOf(a, t)
     })))
         .sort((x, y) => PHASE_ORDER.indexOf(x.phase) - PHASE_ORDER.indexOf(y.phase) || y.impact.score - x.impact.score), [M]);
