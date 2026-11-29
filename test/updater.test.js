@@ -90,3 +90,22 @@ test('install refuses outside the installed app; setToken validates', async () =
   assert.throws(() => u.setToken('short'));
   assert.throws(() => u.setToken('has space ' + 'x'.repeat(30)));
 });
+
+test('a failing or vanished installer is reported, not left on "installing"', async () => {
+  const { EventEmitter } = await import('node:events');
+  const dir = mkdtempSync(path.join(tmpdir(), 'upd-'));
+  const run = async (settle) => {
+    const child = new EventEmitter();
+    const u = new Updater({}, { version: '0.1.0-alpha.1', tokenStore: store(), dir, canInstall: true, logFile: null, installTimeoutMs: 50, launch: () => { setTimeout(() => settle(child), 5); return child; }, fetchFn: fakeFetch([release('0.1.0-alpha.2')]) });
+    await u.check();
+    await u.install();
+    assert.equal(u.info().busy, 'installing');
+    await new Promise((r) => setTimeout(r, 120));
+    return u.info();
+  };
+  assert.match((await run((c) => c.emit('exit', 3, null))).error, /code 3/);
+  assert.match((await run((c) => c.emit('error', new Error('EPERM')))).error, /could not start/);
+  const hung = await run(() => {});
+  assert.equal(hung.busy, null);
+  assert.match(hung.error, /did not finish/);
+});
