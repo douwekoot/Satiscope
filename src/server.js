@@ -3,6 +3,7 @@ import http from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fetchEndpoint } from './frm.js';
 import { staticLayers, liveLayers } from './geometry.js';
 import { areasOf, stockList, phasesOf, StorageWatch } from './areas.js';
@@ -399,7 +400,15 @@ export class CompanionServer {
     if (PAGES[p] || ASSET.test(p)) {
       const file = PAGES[p] || p.slice(1);
       try {
-        return send(res, 200, TYPES[path.extname(file)], await readAsset(file));
+        const body = await readAsset(file);
+        if (file.startsWith('assets/')) {
+          // The world map images are big (HD: 8 MB): the browser keeps them and only asks whether they changed.
+          const etag = `"${createHash('sha1').update(body).digest('hex').slice(0, 20)}"`;
+          if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); return res.end(); }
+          res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)], 'X-Content-Type-Options': 'nosniff', ETag: etag, 'Cache-Control': 'no-cache' });
+          return res.end(body);
+        }
+        return send(res, 200, TYPES[path.extname(file)], body);
       } catch {
         return send(res, 404, 'text/plain', 'Not found');
       }

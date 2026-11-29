@@ -57,37 +57,52 @@ export function batteryText(b, short) {
   return short ? `batteries ${pct}` : `Idle, ${pct}`;
 }
 
-export default function ForecastCard() {
+/* One line for the whole forecast, in one duration format: "limit in 13 h 19 min, batteries full in 14 h 38 min". */
+export function forecastClause(f) {
+  const p = f.power; const b = f.battery;
+  const parts = [];
+  if (p.headroomMW <= 0) parts.push('at the limit');
+  else { const d = duration(p.minutesToLimit); parts.push(d ? `limit in ${d}` : 'no limit on this trend'); }
+  if (b && b.state === 'draining') { const d = duration(b.minutesLeft); parts.push(d ? `batteries empty in ${d}` : `batteries draining, ${fmt(b.pct)}%`); }
+  else if (b && b.state === 'charging') { const d = duration(b.minutesToFull); parts.push(d ? `batteries full in ${d}` : `batteries charging, ${fmt(b.pct)}%`); }
+  else if (b && b.state === 'idle') parts.push(`batteries ${fmt(b.pct)}%`);
+  return parts.join(', ');
+}
+
+/* lead: the page already states the forecast in its lead sentence, so an on-track forecast adds no second line. */
+export default function ForecastCard({ lead }) {
   const f = useForecast();
   if (!f) return null;
   const p = f.power; const lv = LEVEL[p.level] || LEVEL.ok;
+  if (p.level === 'ok') {
+    if (lead) return null;
+    return (
+      <Card size="small" className="forecast" aria-label="Power forecast">
+        <Flex align="center" gap={8}><lv.Icon style={{ color: lv.color }} aria-hidden="true" /><b>Power forecast</b>
+          <span>{lv.label}, {forecastClause(f)}</span></Flex>
+      </Card>
+    );
+  }
   const notes = f.notes || [];
   const fact = (label, value, small) => (
     <div className="fact"><div className="ktitle">{label}</div><div className="fval num">{value}{small ? <small>{small}</small> : null}</div></div>
   );
   return (
     <Card size="small" className="forecast" aria-label="Power forecast"
-      title={<Flex align="center" gap={8}><lv.Icon style={{ color: lv.color }} aria-hidden="true" />Power forecast<span className="sub">{lv.label}</span></Flex>}
-      extra={<span className="sub">Trend over the last {fmt(p.windowMin)} min, {fmt(p.samples)} samples</span>}>
+      title={<Flex align="center" gap={8}><lv.Icon style={{ color: lv.color }} aria-hidden="true" />Power forecast<span className="sub">{lv.label}</span></Flex>}>
       <Flex vertical gap={12}>
-        {/* "What to do" only when there is something to do; on track, the first note is just the trend. */}
-        {p.level !== 'ok' ? (
-          <div className="dact" style={{ borderLeftColor: p.level === 'warn' ? C.orange : C.line }}>
-            <div className="ktitle">What to do</div>
-            <div className="dacttext">{p.level === 'warn' ? 'Add power or cut load now.' : 'Plan more power soon.'}</div>
-          </div>
-        ) : null}
+        <div className="dact" style={{ borderLeftColor: p.level === 'warn' ? C.orange : C.line }}>
+          <div className="ktitle">What to do</div>
+          <div className="dacttext">{p.level === 'warn' ? 'Add power or cut load now.' : 'Plan more power soon.'}</div>
+        </div>
         {notes.length ? <div className="dacttext" style={{ fontSize: 14, lineHeight: '22px', color: C.text2 }}>{notes[0]}</div> : null}
         <div className="facts">
-          {fact('Used now', fmt(p.usedMW), `/ ${fmt(p.capacityMW)} MW`)}
-          {fact('Headroom', fmt(p.headroomMW), 'MW')}
-          {fact('Use trend', signed(p.trendMWPerHour), 'MW/h')}
-          {fact('Capacity trend', signed(p.capacityTrendMWPerHour), 'MW/h')}
-          {fact('Limit in', limitText(p))}
+          {fact('Consumption trend', signed(p.trendMWPerHour), 'MW/h')}
+          {p.capacityTrendMWPerHour ? fact('Capacity trend', signed(p.capacityTrendMWPerHour), 'MW/h') : null}
+          {fact('Capacity reached in', limitText(p))}
           {fact('Batteries', batteryText(f.battery))}
         </div>
         {notes.slice(1).map((n) => <Typography.Text key={n} type="secondary">{n}</Typography.Text>)}
-        <span className="sub">Forecasts assume the recent trend goes on. A trip, a new factory or a pause changes them.</span>
       </Flex>
     </Card>
   );

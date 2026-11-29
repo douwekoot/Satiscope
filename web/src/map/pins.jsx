@@ -3,7 +3,8 @@
 // add/edit form, the detail card and export/import.
 import { useEffect, useState } from 'react';
 import { App as AntApp, Button, Card, Flex, Form, Input, Popconfirm, Select, Tag } from 'antd';
-import { AimOutlined, CloseOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
+import { AimOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
+import { withContext } from '../contextmenu.jsx';
 import { C } from '../theme.js';
 import { fmt } from '../common.jsx';
 import { cellOf } from './MapCanvas.jsx';
@@ -114,6 +115,10 @@ export function PinForm({ pin, editing, onSave, onCancel }) {
   return (
     <Card size="small" className="pinform" role="dialog" aria-label={editing ? 'Edit pin' : 'New pin'} title={editing ? 'Edit pin' : 'New pin'}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } }}
+      onContextMenu={withContext([
+        { key: 'save', icon: <CheckOutlined />, label: editing ? 'Save' : 'Add pin' },
+        { key: 'cancel', icon: <CloseOutlined />, label: 'Cancel' },
+      ], (key) => { if (key === 'save') save(); else onCancel(); })}
       extra={<Button size="small" type="text" aria-label="Cancel" icon={<CloseOutlined />} onClick={onCancel} />}
       actions={[<Flex key="a" justify="flex-end" gap={8} style={{ paddingInline: 12 }}><Button onClick={onCancel}>Cancel</Button><Button type="primary" onClick={save}>{editing ? 'Save' : 'Add pin'}</Button></Flex>]}>
       <div className="sub" style={{ marginBottom: 12, marginLeft: 0 }}>{cellOf(pin.x, pin.y)} · {fmt(pin.x)} m, {fmt(pin.y)} m</div>
@@ -136,6 +141,13 @@ export function PinForm({ pin, editing, onSave, onCancel }) {
 export function PinInfo({ pin, onClose, onEdit, onMove, onDelete }) {
   return (
     <Card size="small" className="mapinfo detail" title={<Flex align="center" gap={8}><PinGlyph kind={pin.kind} />{pin.title}</Flex>}
+      onContextMenu={withContext([
+        { key: 'edit', icon: <EditOutlined />, label: 'Edit' },
+        { key: 'move', icon: <AimOutlined />, label: 'Move' },
+        { key: 'delete', icon: <DeleteOutlined />, label: 'Delete', danger: true },
+        { type: 'divider' },
+        { key: 'close', icon: <CloseOutlined />, label: 'Close details' },
+      ], (key) => ({ edit: onEdit, move: onMove, delete: onDelete, close: onClose })[key]?.())}
       extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined />} onClick={onClose} />}>
       <div className="dlead">
         <div className="dwhere"><Tag>{pin.kind}</Tag>Your pin · {cellOf(pin.x, pin.y)}</div>

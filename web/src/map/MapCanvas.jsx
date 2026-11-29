@@ -4,6 +4,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { C } from '../theme.js';
 import { PIN_HEAD, drawPins } from './pins.jsx';
+import { drawGenerator, drawMachine, drawPlayer, drawStation, drawStorage, drawTrain } from './markers.js';
 
 export const WORLD = { x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750 };
 const WW = WORLD.x1 - WORLD.x0; const WH = WORLD.y1 - WORLD.y0;
@@ -50,6 +51,157 @@ export function prepStatic(st) {
   return { belts: lines(st?.belts), rails: lines(st?.rails), cables: lines(st?.powerLines), nodes };
 }
 
+/* The whole scene (world image, grid lines, lines, markers, area labels, pins) for view v on a w x h px surface.
+   It is drawn into the cache, not the screen: see frame() below. */
+export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
+  const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList } = P;
+  const sx = (x) => (x - v.cx) * v.scale + w / 2; const sy = (y) => (y - v.cy) * v.scale + h / 2;
+  const vx0 = v.cx - w / 2 / v.scale - 5; const vx1 = v.cx + w / 2 / v.scale + 5; const vy0 = v.cy - h / 2 / v.scale - 5; const vy1 = v.cy + h / 2 / v.scale + 5;
+  const inView = (xy) => xy[0] >= vx0 && xy[0] <= vx1 && xy[1] >= vy0 && xy[1] <= vy1;
+  if (part !== 'overlay') { ctx.fillStyle = md === 'dark' ? 'rgb(12,19,27)' : C.ground; ctx.fillRect(0, 0, w, h); }
+  if (part !== 'overlay' && back?.bitmap) {
+    // Only the visible part of the image is copied (scaling the whole 5000 px image to tens of thousands of px was slow).
+    const bmp = back.bitmap; const kx = bmp.width / WW; const ky = bmp.height / WH;
+    const x0 = Math.max(WORLD.x0, vx0); const x1 = Math.min(WORLD.x1, vx1); const y0 = Math.max(WORLD.y0, vy0); const y1 = Math.min(WORLD.y1, vy1);
+    if (x1 > x0 && y1 > y0) {
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bmp, (x0 - WORLD.x0) * kx, (y0 - WORLD.y0) * ky, (x1 - x0) * kx, (y1 - y0) * ky, sx(x0), sy(y0), (x1 - x0) * v.scale, (y1 - y0) * v.scale);
+    }
+  }
+  if (part === 'bg') return;
+  // With problems around, healthy markers fade (less than with Problems only) and problem markers grow and get a label.
+  const anyProblem = pids.size > 0;
+  const dim = (id) => (pids.has(id) ? 1 : only ? 0.22 : anyProblem ? 0.45 : 1);
+  const big = (x, y, k) => { ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y); };
+  const labels = []; const taken = []; // problem labels, drawn after the markers; overlapping ones are left out
+  const label = (text, x, y) => {
+    if (labels.length >= 80) return;
+    ctx.font = '500 11px Roboto, sans-serif'; const wd = ctx.measureText(text).width;
+    const b = [x - 2, y - 8, x + wd + 2, y + 8];
+    if (taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) return;
+    taken.push(b); labels.push([text, x, y]);
+  };
+  // grid
+  if (L.has('grid')) {
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(245,245,245,.1)'; ctx.beginPath();
+    for (let i = 0; i <= 8; i++) {
+      const x = Math.round(sx(WORLD.x0 + (WW * i) / 8)) + 0.5; const y = Math.round(sy(WORLD.y0 + (WH * i) / 8)) + 0.5;
+      ctx.moveTo(x, sy(WORLD.y0)); ctx.lineTo(x, sy(WORLD.y1)); ctx.moveTo(sx(WORLD.x0), y); ctx.lineTo(sx(WORLD.x1), y);
+    }
+    ctx.stroke();
+  }
+  // resource nodes
+  if (L.has('nodes')) {
+    ctx.globalAlpha = only ? 0.25 : 0.95;
+    for (const n of s.nodes) {
+      if (!inView(n.xy)) continue;
+      const r = PURITY_R[n.purity];
+      ctx.beginPath(); ctx.arc(sx(n.xy[0]), sy(n.xy[1]), r, 0, 6.2832); ctx.fillStyle = RES[n.type] || C.text3; ctx.fill();
+      ctx.lineWidth = 0.8; ctx.strokeStyle = C.ground; ctx.stroke();
+      if (n.used) { ctx.beginPath(); ctx.arc(sx(n.xy[0]), sy(n.xy[1]), 1.1, 0, 6.2832); ctx.fillStyle = C.ground; ctx.fill(); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  // lines: one path per layer, points closer than MIN_STEP px to the last drawn one are skipped
+  const lineLayer = (list, alpha, width, color, dash, casing) => {
+    const path = new Path2D(); let any = false;
+    for (const l of list) {
+      const [x0, y0, x1, y1] = l.box;
+      if (x1 < vx0 || x0 > vx1 || y1 < vy0 || y0 > vy1) continue;
+      const p = l.p; const n = p.length; let lx = sx(p[0]); let ly = sy(p[1]); path.moveTo(lx, ly); any = true;
+      for (let i = 2; i < n; i += 2) {
+        const x = sx(p[i]); const y = sy(p[i + 1]);
+        if (i < n - 2 && Math.abs(x - lx) + Math.abs(y - ly) < MIN_STEP) continue;
+        path.lineTo(x, y); lx = x; ly = y;
+      }
+    }
+    if (!any) return;
+    ctx.globalAlpha = only ? 0.25 : alpha; ctx.setLineDash(dash || []);
+    if (casing && md !== 'dark') { ctx.lineWidth = width + 2; ctx.strokeStyle = C.ground; ctx.globalAlpha = (only ? 0.25 : alpha) * 0.7; ctx.stroke(path); ctx.globalAlpha = only ? 0.25 : alpha; }
+    ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(path); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  };
+  if (L.has('cables')) lineLayer(s.cables, 1, 1, C.text3, [2, 3], true);
+  if (L.has('rails')) lineLayer(s.rails, 0.9, 2, C.text3, [7, 3], true);
+  if (L.has('belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
+  // markers
+  const ring = (x, y, r, col, w = 1.5) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+  // The current selection: a heavier orange ring, outside any highlight ring.
+  const selRing = (x, y, r) => ring(x, y, r, C.orange, 2.5);
+  if (L.has('stations')) {
+    for (const st of m.stations) {
+      if (!inView(st.xy)) continue; const x = sx(st.xy[0]); const y = sy(st.xy[1]);
+      ctx.globalAlpha = only ? 0.25 : 1; const [dy, r] = drawStation(ctx, x, y);
+      if (v.scale > 0.05 && L.has('areas')) { ctx.fillStyle = C.text2; ctx.font = '11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(st.name, x + 11, y); }
+      ctx.globalAlpha = 1; if (sel === `st-${st.name}`) selRing(x, y + dy, r);
+    }
+  }
+  if (L.has('storage')) {
+    for (const st of m.storage) {
+      if (!inView(st.xy)) continue; const x = sx(st.xy[0]); const y = sy(st.xy[1]); ctx.globalAlpha = dim(st.id);
+      const [dy, r] = drawStorage(ctx, st, x, y); ctx.globalAlpha = 1;
+      if (sel === st.id) selRing(x, y + dy, r);
+    }
+  }
+  if (L.has('generators')) {
+    m.generators.forEach((g, i) => {
+      if (!inView(g.xy)) return; const x = sx(g.xy[0]); const y = sy(g.xy[1]); ctx.globalAlpha = dim(`gen-${i}`);
+      const [dy, r] = drawGenerator(ctx, g, x, y);
+      ctx.globalAlpha = 1; if (sel === `gen-${i}`) selRing(x, y + dy, r);
+    });
+  }
+  if (L.has('machines')) {
+    for (const mc of m.machines) {
+      if (!inView(mc.xy)) continue; const x = sx(mc.xy[0]); const y = sy(mc.xy[1]); ctx.globalAlpha = dim(mc.id);
+      ctx.save(); if (pids.has(mc.id)) { big(x, y, 1.5); if (v.scale > 0.12) label(mc.name, x + 12, y + 16); }
+      const [dy, r] = drawMachine(ctx, mc, x, y, v.scale);
+      ctx.restore(); ctx.globalAlpha = 1;
+      if (rings.has(mc.id)) ring(x, y + dy, r + 2, C.orange);
+      if (sel === mc.id) selRing(x, y + dy, r + 5);
+    }
+  }
+  if (L.has('trains')) {
+    for (const t of m.trains) {
+      if (!inView(t.xy)) continue; const x = sx(t.xy[0]); const y = sy(t.xy[1]); ctx.globalAlpha = dim(t.id);
+      ctx.save(); if (pids.has(t.id)) { big(x, y, 1.4); label(t.name, x + 16, y + 16); }
+      const [dy, r] = drawTrain(ctx, t, x, y);
+      ctx.restore(); ctx.globalAlpha = 1;
+      if (rings.has(t.id)) ring(x, y + dy, r + 2, C.orange);
+      if (sel === t.id) selRing(x, y + dy, r + 5);
+    }
+  }
+  if (labels.length) {
+    ctx.font = '500 11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5;
+    for (const [t, x, y] of labels) { ctx.strokeStyle = C.ground; ctx.strokeText(t, x, y); ctx.fillStyle = C.text; ctx.fillText(t, x, y); }
+  }
+  if (L.has('areas')) {
+    ctx.font = '500 12px Roboto, sans-serif'; ctx.textBaseline = 'middle';
+    // A label that would overlap one already drawn is left out; bigger areas and the selected one go first.
+    const taken = [];
+    const order = [...m.areas].sort((p, q) => (sel === `area-${q.id}`) - (sel === `area-${p.id}`) || (q.machines || 0) - (p.machines || 0));
+    for (const a of order) {
+      if (!(v.scale > 0.04 || a.machines >= 4 || a.role === 'power')) continue;
+      const cx = (a.box[0] + a.box[2]) / 2; const cy = (a.box[1] + a.box[3]) / 2; if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1) continue;
+      const x = sx(a.box[2]) + 10; const y = sy(cy);
+      const box = [x - 2, y - 9, x + ctx.measureText(a.name).width + 2, y + 9];
+      if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      taken.push(box);
+      ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.lineJoin = 'round'; ctx.strokeText(a.name, x, y); ctx.fillStyle = C.text; ctx.fillText(a.name, x, y);
+      if (sel === `area-${a.id}`) { ctx.strokeStyle = C.orange; ctx.lineWidth = 2; ctx.strokeRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12); }
+    }
+  }
+  if (L.has('players')) {
+    for (const p of m.players.filter((q) => q.online)) {
+      if (!inView(p.xy)) continue; const x = sx(p.xy[0]); const y = sy(p.xy[1]);
+      drawPlayer(ctx, p, x, y);
+      if (v.scale > 0.1) { ctx.font = '500 11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.strokeText(p.name, x + 12, y); ctx.fillStyle = C.text; ctx.fillText(p.name, x + 12, y); }
+    }
+  }
+  if (L.has('pins') && pinList.length) drawPins(ctx, pinList, { sx, sy, inView, scale: v.scale, sel, ring });
+}
+
+export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
+  ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]);
+
 const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, pins = [], placing, onPlace, onContext, anchor }, ref) {
   const canvas = useRef(null); const wrap = useRef(null);
   const view = useRef({ cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
@@ -67,9 +219,9 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
   };
   const flyTo = (pts, padM = 40) => {
     const xs = pts.map((p) => p[0]); const ys = pts.map((p) => p[1]);
-    // At least 240 x 160 m in view, so a single target keeps its belts and neighbours around it.
-    const bw = Math.max(Math.max(...xs) - Math.min(...xs) + 2 * padM, 240); const bh = Math.max(Math.max(...ys) - Math.min(...ys) + 2 * padM, 160);
-    view.current = { cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, scale: Math.min(size.current.w / bw, size.current.h / bh, 2) };
+    // Fit the targets' box plus padding, but never tighter than 150 x 100 m, so a single target keeps its belts and neighbours around it.
+    const bw = Math.max(Math.max(...xs) - Math.min(...xs) + 2 * padM, 150); const bh = Math.max(Math.max(...ys) - Math.min(...ys) + 2 * padM, 100);
+    view.current = { cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, scale: Math.min(size.current.w / bw, size.current.h / bh, MAX_SCALE) };
     fitted.current = true; clampView(); dirty.current = true;
   };
   const whole = () => { fitted.current = true; view.current = { cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: fitScale() }; dirty.current = true; };
@@ -81,153 +233,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
   };
   useImperativeHandle(ref, () => ({ flyTo, zoom: (f) => zoom(f), whole, view: () => view.current }));
 
-  /* The whole scene (world image, grid lines, lines, markers, area labels, pins) for view v on a w x h px surface.
-     It is drawn into the cache, not the screen: see frame() below. */
-  const scene = (ctx, v, w, h) => {
-    const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList } = props.current;
-    const sx = (x) => (x - v.cx) * v.scale + w / 2; const sy = (y) => (y - v.cy) * v.scale + h / 2;
-    const vx0 = v.cx - w / 2 / v.scale - 5; const vx1 = v.cx + w / 2 / v.scale + 5; const vy0 = v.cy - h / 2 / v.scale - 5; const vy1 = v.cy + h / 2 / v.scale + 5;
-    const inView = (xy) => xy[0] >= vx0 && xy[0] <= vx1 && xy[1] >= vy0 && xy[1] <= vy1;
-    ctx.fillStyle = md === 'dark' ? 'rgb(12,19,27)' : C.ground; ctx.fillRect(0, 0, w, h);
-    if (back?.bitmap) {
-      // Only the visible part of the image is copied (scaling the whole 5000 px image to tens of thousands of px was slow).
-      const bmp = back.bitmap; const kx = bmp.width / WW; const ky = bmp.height / WH;
-      const x0 = Math.max(WORLD.x0, vx0); const x1 = Math.min(WORLD.x1, vx1); const y0 = Math.max(WORLD.y0, vy0); const y1 = Math.min(WORLD.y1, vy1);
-      if (x1 > x0 && y1 > y0) {
-        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(bmp, (x0 - WORLD.x0) * kx, (y0 - WORLD.y0) * ky, (x1 - x0) * kx, (y1 - y0) * ky, sx(x0), sy(y0), (x1 - x0) * v.scale, (y1 - y0) * v.scale);
-      }
-    }
-    const dim = (id) => (only && !pids.has(id) ? 0.22 : 1);
-    // grid
-    if (L.has('grid')) {
-      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(245,245,245,.1)'; ctx.beginPath();
-      for (let i = 0; i <= 8; i++) {
-        const x = Math.round(sx(WORLD.x0 + (WW * i) / 8)) + 0.5; const y = Math.round(sy(WORLD.y0 + (WH * i) / 8)) + 0.5;
-        ctx.moveTo(x, sy(WORLD.y0)); ctx.lineTo(x, sy(WORLD.y1)); ctx.moveTo(sx(WORLD.x0), y); ctx.lineTo(sx(WORLD.x1), y);
-      }
-      ctx.stroke();
-    }
-    // resource nodes
-    if (L.has('nodes')) {
-      ctx.globalAlpha = only ? 0.25 : 0.95;
-      for (const n of s.nodes) {
-        if (!inView(n.xy)) continue;
-        const r = PURITY_R[n.purity];
-        ctx.beginPath(); ctx.arc(sx(n.xy[0]), sy(n.xy[1]), r, 0, 6.2832); ctx.fillStyle = RES[n.type] || C.text3; ctx.fill();
-        ctx.lineWidth = 0.8; ctx.strokeStyle = C.ground; ctx.stroke();
-        if (n.used) { ctx.beginPath(); ctx.arc(sx(n.xy[0]), sy(n.xy[1]), 1.1, 0, 6.2832); ctx.fillStyle = C.ground; ctx.fill(); }
-      }
-      ctx.globalAlpha = 1;
-    }
-    // lines: one path per layer, points closer than MIN_STEP px to the last drawn one are skipped
-    const lineLayer = (list, alpha, width, color, dash, casing) => {
-      const path = new Path2D(); let any = false;
-      for (const l of list) {
-        const [x0, y0, x1, y1] = l.box;
-        if (x1 < vx0 || x0 > vx1 || y1 < vy0 || y0 > vy1) continue;
-        const p = l.p; const n = p.length; let lx = sx(p[0]); let ly = sy(p[1]); path.moveTo(lx, ly); any = true;
-        for (let i = 2; i < n; i += 2) {
-          const x = sx(p[i]); const y = sy(p[i + 1]);
-          if (i < n - 2 && Math.abs(x - lx) + Math.abs(y - ly) < MIN_STEP) continue;
-          path.lineTo(x, y); lx = x; ly = y;
-        }
-      }
-      if (!any) return;
-      ctx.globalAlpha = only ? 0.25 : alpha; ctx.setLineDash(dash || []);
-      if (casing && md !== 'dark') { ctx.lineWidth = width + 2; ctx.strokeStyle = C.ground; ctx.globalAlpha = (only ? 0.25 : alpha) * 0.7; ctx.stroke(path); ctx.globalAlpha = only ? 0.25 : alpha; }
-      ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(path); ctx.setLineDash([]); ctx.globalAlpha = 1;
-    };
-    if (L.has('cables')) lineLayer(s.cables, 1, 1, C.text3, [2, 3], true);
-    if (L.has('rails')) lineLayer(s.rails, 0.9, 2, C.text3, [7, 3], true);
-    if (L.has('belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
-    // markers
-    const ring = (x, y, r, col, w = 1.5) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
-    // The current selection: a heavier orange ring, outside any highlight ring.
-    const selRing = (x, y, r) => ring(x, y, r, C.orange, 2.5);
-    if (L.has('stations')) {
-      for (const st of m.stations) {
-        if (!inView(st.xy)) continue; const x = sx(st.xy[0]); const y = sy(st.xy[1]);
-        ctx.globalAlpha = only ? 0.25 : 1; ctx.fillStyle = C.surface; ctx.strokeStyle = C.text2; ctx.lineWidth = 1.2; ctx.fillRect(x - 4.5, y - 4.5, 9, 9); ctx.strokeRect(x - 4.5, y - 4.5, 9, 9);
-        if (v.scale > 0.05 && L.has('areas')) { ctx.fillStyle = C.text2; ctx.font = '11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(st.name, x + 8, y); }
-        ctx.globalAlpha = 1; if (sel === `st-${st.name}`) selRing(x, y, 10);
-      }
-    }
-    if (L.has('storage')) {
-      for (const st of m.storage) {
-        if (!inView(st.xy)) continue; ctx.globalAlpha = dim(st.id) * (only ? 1 : 1); ctx.fillStyle = st.full ? C.text3 : C.line;
-        ctx.fillRect(sx(st.xy[0]) - 2.5, sy(st.xy[1]) - 2.5, 5, 5); ctx.globalAlpha = 1;
-        if (sel === st.id) selRing(sx(st.xy[0]), sy(st.xy[1]), 8);
-      }
-    }
-    if (L.has('generators')) {
-      m.generators.forEach((g, i) => {
-        if (!inView(g.xy)) return; const x = sx(g.xy[0]); const y = sy(g.xy[1]); ctx.globalAlpha = dim(`gen-${i}`);
-        ctx.lineWidth = 1.2; ctx.strokeStyle = C.text2;
-        if (g.state === 'producing') { ctx.fillStyle = C.text2; ctx.fillRect(x - 4, y - 4, 8, 8); } else { ctx.fillStyle = C.ground; ctx.fillRect(x - 4, y - 4, 8, 8); ctx.setLineDash([2, 2]); ctx.strokeRect(x - 4, y - 4, 8, 8); ctx.setLineDash([]); }
-        ctx.globalAlpha = 1; if (sel === `gen-${i}`) selRing(x, y, 10);
-      });
-    }
-    if (L.has('machines')) {
-      for (const mc of m.machines) {
-        if (!inView(mc.xy)) continue; const x = sx(mc.xy[0]); const y = sy(mc.xy[1]); ctx.globalAlpha = dim(mc.id);
-        if (mc.state === 'unpowered') {
-          ctx.fillStyle = C.red; ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y + 4.5); ctx.lineTo(x - 6, y + 4.5); ctx.closePath(); ctx.fill();
-          if (v.scale > 0.3) { ctx.fillStyle = C.red; ctx.font = '700 12px Roboto, sans-serif'; ctx.textBaseline = 'alphabetic'; ctx.fillText('†', x + 7, y - 2); }
-        } else if (mc.state === 'blocked') {
-          ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.2832); ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = C.text2; ctx.stroke();
-          ctx.beginPath(); ctx.arc(x, y, 1.4, 0, 6.2832); ctx.fillStyle = C.text2; ctx.fill();
-        } else if (mc.state === 'idle') {
-          ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.2832); ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = C.text3; ctx.setLineDash([2, 2]); ctx.stroke(); ctx.setLineDash([]);
-        } else {
-          ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.2832); ctx.fillStyle = C.text2; ctx.fill(); ctx.lineWidth = 0.8; ctx.strokeStyle = C.ground; ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-        if (rings.has(mc.id)) ring(x, y, 10, C.orange);
-        if (sel === mc.id) selRing(x, y, 13);
-      }
-    }
-    if (L.has('trains')) {
-      for (const t of m.trains) {
-        if (!inView(t.xy)) continue; const x = sx(t.xy[0]); const y = sy(t.xy[1]); ctx.globalAlpha = dim(t.id);
-        const stopped = !t.derailed && !t.speed && !t.docked;
-        if (t.derailed) { ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 6.2832); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x - 3, y - 3); ctx.lineTo(x + 3, y + 3); ctx.moveTo(x + 3, y - 3); ctx.lineTo(x - 3, y + 3); ctx.stroke(); ctx.fillStyle = C.red; ctx.font = '700 13px Roboto, sans-serif'; ctx.textBaseline = 'alphabetic'; ctx.fillText('‡', x + 9, y - 3); }
-        else if (t.speed > 0) { ctx.fillStyle = C.text; ctx.beginPath(); ctx.moveTo(x - 6, y - 5); ctx.lineTo(x + 6, y); ctx.lineTo(x - 6, y + 5); ctx.closePath(); ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = C.ground; ctx.stroke(); }
-        else if (stopped) {
-          ctx.fillStyle = C.surface; ctx.fillRect(x - 6, y - 6, 12, 12); ctx.strokeStyle = C.orange; ctx.lineWidth = 1.5; ctx.beginPath();
-          for (let i = -12; i <= 12; i += 4) { ctx.moveTo(x - 6 + Math.max(0, i), y - 6 + Math.max(0, -i)); ctx.lineTo(x - 6 + Math.min(12, 12 + i), y - 6 + Math.min(12, 12 - i)); }
-          ctx.stroke(); ctx.strokeRect(x - 6, y - 6, 12, 12); ctx.fillStyle = C.orange; ctx.font = '700 13px Roboto, sans-serif'; ctx.textBaseline = 'alphabetic'; ctx.fillText('§', x + 9, y - 3);
-        } else { ctx.fillStyle = C.text3; ctx.fillRect(x - 5, y - 5, 10, 10); ctx.lineWidth = 1; ctx.strokeStyle = C.ground; ctx.strokeRect(x - 5, y - 5, 10, 10); }
-        ctx.globalAlpha = 1;
-        if (rings.has(t.id)) ring(x, y, 13, C.orange);
-        if (sel === t.id) selRing(x, y, 16);
-      }
-    }
-    if (L.has('areas')) {
-      ctx.font = '500 12px Roboto, sans-serif'; ctx.textBaseline = 'middle';
-      // A label that would overlap one already drawn is left out; bigger areas and the selected one go first.
-      const taken = [];
-      const order = [...m.areas].sort((p, q) => (sel === `area-${q.id}`) - (sel === `area-${p.id}`) || (q.machines || 0) - (p.machines || 0));
-      for (const a of order) {
-        if (!(v.scale > 0.04 || a.machines >= 4 || a.role === 'power')) continue;
-        const cx = (a.box[0] + a.box[2]) / 2; const cy = (a.box[1] + a.box[3]) / 2; if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1) continue;
-        const x = sx(a.box[2]) + 10; const y = sy(cy);
-        const box = [x - 2, y - 9, x + ctx.measureText(a.name).width + 2, y + 9];
-        if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-        taken.push(box);
-        ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.lineJoin = 'round'; ctx.strokeText(a.name, x, y); ctx.fillStyle = C.text; ctx.fillText(a.name, x, y);
-        if (sel === `area-${a.id}`) { ctx.strokeStyle = C.orange; ctx.lineWidth = 2; ctx.strokeRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12); }
-      }
-    }
-    if (L.has('players')) {
-      for (const p of m.players.filter((q) => q.online)) {
-        if (!inView(p.xy)) continue; const x = sx(p.xy[0]); const y = sy(p.xy[1]);
-        ring(x, y, 7, C.text); ctx.fillStyle = C.text; ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 3, y + 3); ctx.lineTo(x - 3, y + 3); ctx.closePath(); ctx.fill();
-        if (v.scale > 0.1) { ctx.font = '11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.text2; ctx.fillText(p.name, x + 10, y - 6); }
-      }
-    }
-    if (L.has('pins') && pinList.length) drawPins(ctx, pinList, { sx, sy, inView, scale: v.scale, sel, ring });
-  };
+  const scene = (ctx, v, w, h, part) => drawScene(ctx, v, w, h, props.current, part);
 
   /* Grid labels stick to the window edge while their cell is partly out of view, so they are drawn per frame. */
   const gridLabels = (ctx, v, w, h) => {
@@ -250,11 +256,12 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
   const stale = useRef(true);
   const rebuild = (v, w, h, dpr) => {
     const W = Math.ceil(w * (1 + 2 * MARGIN)); const H = Math.ceil(h * (1 + 2 * MARGIN));
-    const old = cache.current; const cv = old?.cv || document.createElement('canvas');
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    scene(ctx, { cx: v.cx, cy: v.cy, scale: v.scale }, W, H);
-    cache.current = { cv, scale: v.scale, cx: v.cx, cy: v.cy, W, H, w, h, dpr };
+    const old = cache.current; const cv = old?.cv || document.createElement('canvas'); const ov = old?.ov || document.createElement('canvas');
+    for (const e of [cv, ov]) if (e.width !== Math.round(W * dpr) || e.height !== Math.round(H * dpr)) { e.width = Math.round(W * dpr); e.height = Math.round(H * dpr); }
+    const view2 = { cx: v.cx, cy: v.cy, scale: v.scale };
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); scene(ctx, view2, W, H, 'bg');
+    const octx = ov.getContext('2d'); octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, ov.width, ov.height); octx.setTransform(dpr, 0, 0, dpr, 0, 0); scene(octx, view2, W, H, 'overlay');
+    cache.current = { cv, ov, scale: v.scale, cx: v.cx, cy: v.cy, W, H, w, h, dpr };
     stale.current = false;
   };
   const frame = () => {
@@ -265,13 +272,23 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
     let c = cache.current;
     const same = c && c.scale === v.scale && c.w === w && c.h === h && c.dpr === dpr;
     const inside = same && Math.abs(v.cx - c.cx) * v.scale <= (c.W - w) / 2 && Math.abs(v.cy - c.cy) * v.scale <= (c.H - h) / 2;
-    const zooming = c && !same && c.w === w && c.h === h && performance.now() - zoomedAt.current < ZOOM_IDLE;
+    // The scaled cache may only stand in for the scene while it still covers the whole window. Zooming out quickly
+    // shrinks it below the window (a boxed map with dark around it), so then the scene is drawn again at once.
+    const covers = (() => {
+      if (!c) return false; const k0 = v.scale / c.scale;
+      const l = (c.cx - v.cx) * v.scale + w / 2 - (c.W * k0) / 2; const t = (c.cy - v.cy) * v.scale + h / 2 - (c.H * k0) / 2;
+      return l <= 0 && t <= 0 && l + c.W * k0 >= w && t + c.H * k0 >= h;
+    })();
+    const zooming = c && !same && covers && c.w === w && c.h === h && performance.now() - zoomedAt.current < ZOOM_IDLE;
     if (!c || stale.current || (!inside && !zooming)) { rebuild(v, w, h, dpr); c = cache.current; }
     else if (zooming) dirty.current = true; // look again next frame: redraw sharp once the wheel rests
     ctx.fillStyle = props.current.mode === 'dark' ? 'rgb(12,19,27)' : C.ground; ctx.fillRect(0, 0, w, h);
     const k = v.scale / c.scale;
+    const at = (img) => ctx.drawImage(img, (c.cx - v.cx) * v.scale + w / 2 - (c.W * k) / 2, (c.cy - v.cy) * v.scale + h / 2 - (c.H * k) / 2, c.W * k, c.H * k);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
-    ctx.drawImage(c.cv, (c.cx - v.cx) * v.scale + w / 2 - (c.W * k) / 2, (c.cy - v.cy) * v.scale + h / 2 - (c.H * k) / 2, c.W * k, c.H * k);
+    at(c.cv);
+    // While zooming only the ground is scaled; markers and lines keep their pixel sizes, so they are drawn live at the real scale.
+    if (k !== 1) scene(ctx, v, w, h, 'overlay'); else at(c.ov);
     gridLabels(ctx, v, w, h);
     // An element pinned to a map point (the pin form) follows the view without a React render.
     const a = props.current.anchor;
