@@ -22,7 +22,7 @@ export default function Storage({ go }) {
   const M = useMemo(() => buildModel(live, status), [live, status]);
   const [filter, setFilter] = useStore('sc-st-filter', 'all');
   const [view, setView] = useStore('sc-storage-view', 'containers');
-  const [area, setArea] = useState(undefined);
+  const [area, setArea] = useStore('sc-st-area', undefined);
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState(null);
   const stores = useMemo(() => M.storage.map((st) => {

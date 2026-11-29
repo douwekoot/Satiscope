@@ -39,7 +39,12 @@ const PAGES = { dashboard: Dashboard, overview: Overview, map: MapPage, trains: 
 
 function useHashPage() {
   const read = () => { const k0 = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; const k = k0 === 'history' ? 'power' : k0; /* History became charts on Power and Overview */ return TITLES[k] ? k : 'dashboard'; };
-  const [page, setPage] = useState(read);
+  // The app opens on the page it was left on (an explicit link, like a toast click, wins).
+  const [page, setPage] = useState(() => {
+    if (!window.location.hash.replace(/^#\/?/, '')) { const last = localStorage.getItem('sc-page'); if (last && TITLES[last]) window.location.hash = `/${last}`; }
+    return read();
+  });
+  useEffect(() => { localStorage.setItem('sc-page', page); }, [page]);
   useEffect(() => { const f = () => setPage(read()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   // go('map', 'np-A9') opens the Map tab with that target ringed (#/map?show=...)
   return [page, (p, show) => { window.location.hash = `/${p}${show ? `?show=${encodeURIComponent(show)}` : ''}`; }];
