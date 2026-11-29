@@ -59,7 +59,7 @@ function TopBar({ M, sel, onSel }) {
     areas: <Statistic title="Areas with problems" value={probAreas} suffix={`/ ${M.areas.length}`} />,
     players: <Statistic title={<span>Players online <ArrowRightOutlined aria-label="opens the map" style={{ fontSize: 10, marginLeft: 2 }} /></span>} value={online} suffix={`/ ${M.players.length}`} />,
   };
-  const target = { power: trip ? trip.key : 'power', forecast: 'history', generators: 'power', areas: M.ORDER[0]?.key ?? 'machines', players: 'map:players' };
+  const target = { power: trip ? trip.key : 'power', forecast: 'page:power', generators: 'power', areas: M.ORDER[0]?.key ?? 'machines', players: 'map:players' };
   const cell = (id) => {
     const to = target[id] || id; const on = sel === to;
     return (
@@ -329,7 +329,7 @@ export default function Dashboard({ go }) {
 
   return (
     <div className="stack">
-      <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'history' ? go('history') : id === 'map:players' ? go('map') : pick(id))} />
+      <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'page:power' ? go('power') : id === 'map:players' ? go('map') : pick(id))} />
       <section id="detail-d" className="attached" aria-label="Problems">
         <ProblemPager sel={cur} onSel={pick} list={list} hidden={hidden} onRestore={restore} />
         <Split id="probs" cls="probsplit" bp={1600} init={35} min={22}>

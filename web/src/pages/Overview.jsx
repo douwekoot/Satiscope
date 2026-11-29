@@ -8,6 +8,8 @@ import { useCompanion } from '../companion.jsx';
 import { buildModel, needsAttn } from '../model.jsx';
 import { Mark, Split, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
+import { Legend, TimeChart } from '../chart.jsx';
+import { HistoryGate, RangePick, S, gapOf, lastOf, useHistory, useRange } from '../history.jsx';
 
 const RAW = /Ore$|^Coal$|^Limestone$|^Water$|^Crude Oil$|^Sulfur$|^Raw Quartz$|^Bauxite$|^Uranium$|^SAM$|^Nitrogen Gas$/;
 const ST_TEXT = { red: 'Machines without power', orange: 'Machines starved', producing: 'Running' };
@@ -18,6 +20,22 @@ function itemRows(items) {
     // Short as the Dashboard counts it (made < used); orange only where it needs attention (needsAttn), as there.
     return { key: it.name, ...it, net, raw: RAW.test(it.name), attn: needsAttn(it), st: it.made < it.used ? 'short' : net > Math.max(1, it.made * 0.15) ? 'surplus' : 'even' };
   });
+}
+
+/* Per minute, summed over a factory's areas (area.flows from src/areas.js): net outputs, net inputs, and the raw part of the inputs. */
+function flowSums(as, key, onlyRaw) {
+  const t = {};
+  for (const a of as) for (const x of a.flows?.[key] || []) if (!onlyRaw || x.raw) t[x.name] = (t[x.name] || 0) + (x.perMin || 0);
+  return Object.entries(t).map(([name, perMin]) => ({ name, perMin: Math.round(perMin * 10) / 10 })).sort((a, b) => b.perMin - a.perMin);
+}
+function RateList({ list }) {
+  if (!list.length) return <span className="sub">–</span>;
+  return (
+    <div>
+      {list.slice(0, 3).map((x) => <div key={x.name} className="num" style={{ whiteSpace: 'nowrap' }}>{x.name} <span className="sub">{fmt(x.perMin, 1)}/min</span></div>)}
+      {list.length > 3 ? <div className="sub">+ {list.length - 3} more</div> : null}
+    </div>
+  );
 }
 
 function factoryStats(f, M) {
@@ -33,7 +51,7 @@ function factoryStats(f, M) {
   const st = by('unpowered') ? 'red' : starved ? 'orange' : 'producing';
   const pct = ms.length ? Math.round(ms.reduce((s, x) => s + (x.prod || 0), 0) / ms.length) : 0;
   return {
-    ms, as, recipes, n: ms.length, producing: by('producing'), unpowered: by('unpowered'), st, pct,
+    ms, as, recipes, out: flowSums(as, 'out'), inp: flowSums(as, 'in'), raw: flowSums(as, 'in', true), n: ms.length, producing: by('producing'), unpowered: by('unpowered'), st, pct,
     mw: as.reduce((s, a) => s + (a.mw || 0), 0), peak: as.reduce((s, a) => s + (a.peakMw || 0), 0),
   };
 }
@@ -97,7 +115,42 @@ function NewFactory({ open, M, onClose, onAdd }) {
   );
 }
 
+/* Machines, biggest net rate and storage over time, from saved history. */
+function OverTime({ data, info, hover, setHover }) {
+  const { t } = data; const v = data.series;
+  const common = { t, from: data.from, to: data.to, gapMs: gapOf(data, info), hover, onHover: setHover };
+  const total = Math.max(0, ...(v.machinesTotal || []).filter((x) => x != null));
+  const mach = [
+    S('prod', 'Producing', v.machinesProducing, C.text2, 'solid', 'circle', { digits: 0 }),
+    S('blk', 'Backed up', v.machinesBlocked, C.text3, 'dashed', 'ring'),
+    S('idle', 'Idle', v.machinesIdle, '#7d7d83', 'dotted', 'square'),
+    S('unp', 'No power †', v.machinesUnpowered, C.red, 'solid', 'triangle'),
+  ];
+  const top = [S('top', 'Net', v.topItemNetPerMin, C.text2, 'solid', 'circle', { unit: '/min', signed: true, name: (i) => v.topItem?.[i] || 'Net' })];
+  const store = [S('full', 'Full', v.storageFull, C.text2, 'solid', 'square', { step: true })];
+  const ti = lastOf(v.topItemNetPerMin);
+  return (
+    <Split id="overtime" cls="wide2" bp={1600} init={60} min={30}>
+      <div>
+        <Flex justify="space-between" align="baseline" wrap gap={8}><span className="ktitle">Machines</span><Legend series={mach} /></Flex>
+        <TimeChart id="mach" label="Machines producing, backed up, idle and without power over time" series={mach} yMax={total || undefined} digits={0} height={220} {...common} />
+        <div className="minor">
+          <span className="ktitle">Biggest net rate{ti >= 0 ? <span className="sub"> · now {v.topItem?.[ti]} {v.topItemNetPerMin[ti] > 0 ? '+' : ''}{fmt(v.topItemNetPerMin[ti], 1)}/min</span> : null}</span>
+          <TimeChart id="top" label="Net rate of the item with the biggest surplus or shortfall, per minute" series={top} symmetric digits={1} height={110} {...common} />
+        </div>
+      </div>
+      <div>
+        <span className="ktitle">Storage full</span>
+        <TimeChart id="store" label="Storage containers full over time" series={store} digits={0} height={220} {...common} />
+      </div>
+    </Split>
+  );
+}
+
 export default function Overview({ go }) {
+  const [range, setRange] = useRange();
+  const res = useHistory(range);
+  const [hover, setHover] = useState(null);
   const narrow = !Grid.useBreakpoint().md;
   const { live, status } = useCompanion();
   const M = useMemo(() => buildModel(live, status), [live, status]);
@@ -115,13 +168,10 @@ export default function Overview({ go }) {
   const factories = [...custom.map((f) => ({ ...f, areas: f.areas.filter((id) => known.has(id)) })).filter((f) => f.areas.length), ...auto];
   const facRows = factories.map((f) => ({ key: f.id, f, ...factoryStats(f, M) }));
   const rows = items.filter((it) => (filter === 'all' || (filter === 'raw' ? it.raw : !it.raw && it.st === filter)) && it.name.toLowerCase().includes(q.toLowerCase()));
-  const made = items.filter((i) => !i.raw);
   const short = items.filter((i) => i.st === 'short');
-  const attn = items.filter((i) => i.attn);
-  const s = M.summary;
 
   const prodCard = (
-    <Card size="small" title="Production" extra={<span className="sub">Per minute, right now</span>}>
+    <Card size="small" title="Production">
       <Flex gap={8} wrap style={{ marginBottom: 12 }}>
         <Segmented value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'short', label: `Short ${short.length}` }, { value: 'surplus', label: 'Surplus' }, { value: 'raw', label: 'Raw' }]} />
         <Input allowClear prefix={<SearchOutlined style={{ color: C.text3 }} />} placeholder="Find an item" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: narrow ? '100%' : 200 }} />
@@ -135,7 +185,6 @@ export default function Overview({ go }) {
           { title: 'Net', dataIndex: 'net', align: 'right', sorter: (a, b) => a.net - b.net, render: (v, r) => <span className="num" style={{ color: r.attn ? C.orange : C.text2, fontWeight: r.attn ? 600 : 400 }}>{v > 0 ? '+' : v < 0 ? '−' : ''}{fmt(Math.abs(v), 1)}</span> },
           { title: 'Covered', key: 'u', responsive: ['lg'], width: 160, render: (_, r) => <Progress size="small" percent={r.used ? Math.min(100, Math.round((r.made / r.used) * 1000) / 10) : 100} showInfo={false} strokeColor={r.attn ? C.orange : C.text3} /> },
         ]} />
-      <div className="sub foot">Short: used faster than made, so stock runs down. Orange: under 95% covered and at least 1/min short, as on the Dashboard.</div>
     </Card>
   );
 
@@ -146,28 +195,23 @@ export default function Overview({ go }) {
         columns={[
           { title: 'Factory', key: 'name', render: (_, r) => <Flex align="center" gap={8}><Mark sev={r.st} size={10} title={ST_TEXT[r.st]} /><div>{r.f.name}{r.f.auto ? null : <div className="sub">Your factory · {r.as.length} area{r.as.length > 1 ? 's' : ''}</div>}</div></Flex> },
           { title: 'Producing', key: 'p', align: 'right', sorter: (a, b) => a.producing / (a.n || 1) - b.producing / (b.n || 1), render: (_, r) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{r.producing} of {r.n}</span> },
-          { title: 'Productivity', key: 'pct', width: 140, responsive: ['md'], sorter: (a, b) => a.pct - b.pct, render: (_, r) => <Progress size="small" percent={r.pct} strokeColor={C.text3} format={(p) => <span className="num">{p}%</span>} /> },
+          { title: 'Output', key: 'out', responsive: ['md'], render: (_, r) => <RateList list={r.out} /> },
+          { title: 'Input', key: 'inp', responsive: ['md'], render: (_, r) => <RateList list={r.inp} /> },
+          { title: 'Resource cost', key: 'raw', responsive: ['lg'], render: (_, r) => <RateList list={r.raw} /> },
+          { title: 'Productivity', key: 'pct', width: 140, responsive: ['lg'], sorter: (a, b) => a.pct - b.pct, render: (_, r) => <Progress size="small" percent={r.pct} strokeColor={C.text3} format={(p) => <span className="num">{p}%</span>} /> },
           { title: 'Power', key: 'mw', align: 'right', sorter: (a, b) => a.mw - b.mw, render: (_, r) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{fmt(r.mw)} MW</span> },
         ]} />
-      <div className="sub foot">Every production area counts as a factory. Add your own to group areas into one.</div>
     </Card>
   );
 
   return (
     <div className="stack">
-      <Card size="small">
-        <Flex wrap gap={32}>
-          <Statistic title="Items made" value={made.length} suffix="kinds" />
-          <Statistic title="Items short" value={attn.length} suffix={short.length > attn.length ? `+ ${short.length - attn.length} small` : undefined} styles={attn.length ? { content: { color: C.orange }, suffix: { color: C.text3 } } : undefined} />
-          <Statistic title="Machines producing" value={s.producing} suffix={`/ ${s.machines}`} />
-          {M.power ? <Statistic title="Power used" value={M.power.used} suffix={`/ ${fmt(M.power.cap)} MW`} /> : null}
-          <Statistic title="Factories" value={factories.length} />
-        </Flex>
-      </Card>
       <Split id="overview" cls="wide2" bp={1600} init={55} min={30}>{prodCard}{facCard}</Split>
+      <Card size="small" title="Over time" className="history" extra={<RangePick range={range} setRange={setRange} />}>
+        <HistoryGate res={res} range={range} go={go}><OverTime data={res.data} info={res.info} hover={hover} setHover={setHover} /></HistoryGate>
+      </Card>
       {open ? <FactoryDrawer f={open} M={M} go={go} onClose={() => setOpen(null)} onDelete={(id) => { setCustom(custom.filter((x) => x.id !== id)); setOpen(null); message.info('Factory removed.'); }} /> : null}
       <NewFactory open={adding} M={M} onClose={() => setAdding(false)} onAdd={(f) => { setCustom([f, ...custom]); setAdding(false); message.success(`${f.name} added.`); }} />
-      {narrow ? <Typography.Text type="secondary" className="sub">Tap a factory for its lines.</Typography.Text> : null}
     </div>
   );
 }
