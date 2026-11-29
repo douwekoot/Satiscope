@@ -193,6 +193,18 @@ export function healthOf(s, { paused = false, world = null } = {}) {
           capacityMW: Math.round(p.capacityMW),
           peakMW: Math.round(p.maxConsumedMW),
           fuse: p.anyFuseTripped,
+          // Circuits with a tripped fuse or batteries, so the app can raise them as Power problems.
+          circuits: p.circuits
+            .filter((c) => c.fuseTripped || c.batteryCapacity > 0)
+            .map((c) => ({
+              id: c.id,
+              fuse: c.fuseTripped,
+              batteryPct: c.batteryCapacity > 0 ? Math.round(c.batteryPct) : null,
+              draining: c.batteryOutputMW > c.batteryInputMW,
+              minutesLeft: c.batteryEmptySec > 0 ? Math.round(c.batteryEmptySec / 60) : null,
+              short: c.consumedMW > c.productionMW,
+              circuits: c.circuits?.length ? c.circuits : [c.id],
+            })),
         }
       : null,
     // Every item with its made and used rate per minute (the app's Items table).

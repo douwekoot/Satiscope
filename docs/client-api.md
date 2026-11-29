@@ -18,7 +18,7 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 
 | Endpoint | Returns |
 |---|---|
-| `GET /api/status` | `{ online, summary, health, save }`. `summary` is the terminal text, `health` the compact structured summary (`world`, `paused`, `power {usedMW, capacityMW, peakMW, fuse}`, `items`, `short`, `trains`, `storageFull`, ...), `save` is `{ file, time }` when the data comes from a save, else null. |
+| `GET /api/status` | `{ online, summary, health, save }`. `summary` is the terminal text, `health` the compact structured summary (`world`, `paused`, `power {usedMW, capacityMW, peakMW, fuse, circuits}` where `circuits` lists only circuits with a tripped fuse or batteries as `{ id, fuse, batteryPct|null, draining, minutesLeft|null, short, circuits }` (the app's fuse and battery problems), `items`, `short`, `trains`, `storageFull`, ...), `save` is `{ file, time }` when the data comes from a save, else null. |
 | `GET /api/live` | Live layers from the last poll: machines (state, power, circuit), generators, storage, trains, stations, players, `areas`, `stock`, `phases`. `{}` before the first poll. Large; prefer SSE `live` while connected. |
 | `GET /api/static` | Slow layers (belts, pipes, rails, hypertubes, power lines, poles, resource nodes). About 1 MB, cached 60 s (stale-while-revalidate). `503` `{error}` when neither FRM nor a save can supply it. |
 | `GET /api/refresh` | Reload the static layers now. `{ at, fromSave }`; open clients then get SSE `static`. |

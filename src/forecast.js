@@ -117,7 +117,13 @@ export function forecastOf({ data, summary = null, opts = {}, now = Date.now() }
   }
 
   const battery = batteryOf(summary, series, t);
-  if (battery.state === 'draining' && battery.minutesLeft !== null) notes.push(`Batteries drain empty in ${clock(battery.minutesLeft)}`);
+  if (battery.state === 'draining' && battery.minutesLeft !== null) {
+    notes.push(`Batteries drain empty in ${clock(battery.minutesLeft)}`);
+    // Draining batteries raise the level by the same thresholds: once they are empty the fuse trips.
+    const bl = battery.minutesLeft < o.warnMinutes ? 'warn' : battery.minutesLeft < o.watchMinutes ? 'watch' : 'ok';
+    const rank = { ok: 0, watch: 1, warn: 2 };
+    if (rank[bl] > rank[power.level]) power.level = bl;
+  }
   else if (battery.state === 'charging' && battery.minutesToFull !== null) notes.push(`Batteries are full in ${clock(battery.minutesToFull)}`);
 
   return { at: now, power, battery, notes };

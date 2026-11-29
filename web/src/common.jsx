@@ -2,24 +2,46 @@
 import { Children, useEffect, useMemo, useState } from 'react';
 import { Splitter } from 'antd';
 import {
-  CheckCircleFilled, ExclamationCircleFilled, MinusCircleOutlined, PauseCircleFilled, PauseOutlined, StopFilled, WarningFilled,
+  CheckCircleFilled, ClockCircleOutlined, CloseCircleFilled, ExclamationCircleFilled, MinusCircleOutlined, PauseCircleFilled, PauseOutlined, StopFilled, WarningFilled,
 } from '@ant-design/icons';
 import { C } from './theme.js';
 import { useStaticLayers } from './companion.jsx';
 
 export const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
 
+/* A grey filled square: a docked train, as the map draws it. */
+const DockedIcon = ({ style, ...p }) => (
+  <svg viewBox="0 0 14 14" width="1em" height="1em" style={{ ...style, display: 'inline-block', verticalAlign: '-0.125em' }} {...p}><rect x="2" y="2" width="10" height="10" fill="currentColor" /></svg>
+);
+
 /* Status icons: shape differs per state, not only colour. Red only for no power and derailed. */
 const MARKS = {
-  red: [WarningFilled, C.red, 'No power'], hatch: [StopFilled, C.orange, 'Stopped'], orange: [ExclamationCircleFilled, C.orange, 'Needs attention'],
+  red: [WarningFilled, C.red, 'No power'], derailed: [CloseCircleFilled, C.red, 'Derailed'], hatch: [StopFilled, C.orange, 'Stopped'], orange: [ExclamationCircleFilled, C.orange, 'Needs attention'],
   producing: [CheckCircleFilled, C.text2, 'Producing'], blocked: [PauseCircleFilled, C.text3, 'Backed up'], idle: [MinusCircleOutlined, C.text3, 'Idle'],
+  docked: [DockedIcon, C.text3, 'Docked'], stale: [ClockCircleOutlined, C.text3, 'Unchanged'],
   paused: [PauseOutlined, C.text3, 'Paused'], grey: [MinusCircleOutlined, C.text3, 'None'],
 };
+/* Red states: no power (†) and derailed (‡). Everything else that needs attention is orange. */
+export const isRed = (sev) => sev === 'red' || sev === 'derailed';
 export function Mark({ sev, size = 12, title }) {
   const [Icon, color, label] = MARKS[sev] || [MinusCircleOutlined, C.text3, sev];
   return <Icon style={{ color, fontSize: size + 2, flex: 'none' }} aria-label={title || label} role="img" />;
 }
-export const RefMark = ({ m, sev }) => (m ? <span className="ref" style={{ color: sev === 'red' ? C.red : C.orange }}>{m}</span> : null);
+export const RefMark = ({ m, sev }) => (m ? <span className="ref" style={{ color: isRed(sev) ? C.red : C.orange }}>{m}</span> : null);
+
+/* The lead of every detail panel (Dashboard, Trains, Map): the place, "What to do" with its rule (red for no power and
+   derailed, else orange), then the facts as label-over-value pairs. s: { where, rule, ruleSev, sev, items, note }. */
+export function DetailLead({ s }) {
+  const col = isRed(s.ruleSev || s.sev) ? C.red : C.orange;
+  return (
+    <div className="dlead">
+      {s.where ? <div className="dwhere">{s.where}</div> : null}
+      {s.rule ? <div className="dact" style={{ borderLeftColor: col }}><div className="ktitle">What to do</div><div className="dacttext">{s.rule}</div></div> : null}
+      {s.items?.length ? <div className="facts">{s.items.map((it) => <div key={it.key} className="fact"><div className="ktitle">{it.label}</div><div>{it.children}</div></div>)}</div> : null}
+      {s.note ? <div className="sub">{s.note}</div> : null}
+    </div>
+  );
+}
 
 /* Two columns side by side. From bp px up they sit in an antd Splitter (drag the bar, double-click it to reset);
    narrower they stack. Sizes survive page changes. */
@@ -74,7 +96,7 @@ export function MapCrop({ M, focus = [], trains = [], box, picked, label }) {
       {layers.cables.map((l) => <path key={'c' + l.i} d={l.d} stroke={C.line} strokeWidth={k} strokeDasharray={`${k} ${3 * k}`} fill="none" />)}
       {layers.rails.map((l) => <path key={'r' + l.i} d={l.d} stroke={C.text3} strokeWidth={1.2 * k} strokeDasharray={`${6 * k} ${3 * k}`} fill="none" />)}
       {layers.belts.map((l) => <path key={'b' + l.i} d={l.d} stroke={C.line} strokeWidth={1.6 * k} fill="none" />)}
-      {M.storage.filter((s) => inView(s.xy)).map((s) => <rect key={s.id} x={s.xy[0] - 2.5 * k} y={s.xy[1] - 2.5 * k} width={5 * k} height={5 * k} fill={s.used >= s.slots ? C.text3 : C.line} />)}
+      {M.storage.filter((s) => inView(s.xy)).map((s) => <rect key={s.id} x={s.xy[0] - 2.5 * k} y={s.xy[1] - 2.5 * k} width={5 * k} height={5 * k} fill={s.full ? C.text3 : C.line} />)}
       {M.generators.filter((g) => inView(g.xy)).map((g, i) => <rect key={'g' + i} x={g.xy[0] - r} y={g.xy[1] - r} width={2 * r} height={2 * r} fill={g.state === 'producing' ? C.text2 : 'none'} stroke={C.text2} strokeDasharray={g.state === 'producing' ? undefined : `${2 * k} ${2 * k}`} />)}
       {M.machines.filter((x) => inView(x.xy)).map((x) => {
         const [px, py] = x.xy; const sel = picked && picked.id === x.id; const on = focusSet.has(x.id);
@@ -87,7 +109,7 @@ export function MapCrop({ M, focus = [], trains = [], box, picked, label }) {
       })}
       {M.trains.filter((t) => inView(t.xy)).map((t) => {
         const [px, py] = t.xy; const ring = trains.some((x) => x.id === t.id);
-        const shape = t.derailed ? <polygon points={`${px},${py - 6 * k} ${px + 6 * k},${py + 5 * k} ${px - 6 * k},${py + 5 * k}`} fill={C.red} />
+        const shape = t.derailed ? <g><circle cx={px} cy={py} r={6 * k} fill={C.red} /><path d={`M${px - 3 * k} ${py - 3 * k}L${px + 3 * k} ${py + 3 * k}M${px + 3 * k} ${py - 3 * k}L${px - 3 * k} ${py + 3 * k}`} stroke={C.ink} strokeWidth={1.6 * k} /></g>
           : t.speed > 0 ? <polygon points={`${px - 6 * k},${py - 5 * k} ${px + 6 * k},${py} ${px - 6 * k},${py + 5 * k}`} fill={C.text} />
           : t.docked ? <rect x={px - 5 * k} y={py - 5 * k} width={10 * k} height={10 * k} fill={C.text3} />
           : <rect x={px - 6 * k} y={py - 6 * k} width={12 * k} height={12 * k} fill="url(#hatch)" stroke={C.orange} strokeWidth={1.5 * k} />;

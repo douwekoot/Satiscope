@@ -58,7 +58,7 @@ Rules:
 - The One Attention Colour Rule. Orange means "look here" or "this is selected". It is never a button fill.
 - The Red Is Power Rule. Red is only for no power and derailed trains.
 - The Primary Button Rule. Primary buttons are `#f5f5f5` with `#1d1d1d` text, no shadow.
-- The State Shape Rule. Every state has its own icon shape and a text label, never colour alone. Reference marks stay: † no power, § stopped train, on the sheet and on the map.
+- The State Shape Rule. Every state has its own icon shape and a text label, never colour alone. Reference marks stay: † no power, ‡ derailed, § stopped train, on the sheet and on the map.
 - The Tabular Figures Rule. Every figure uses tabular numbers and is right-aligned in tables.
 - The Flat Rule. Flat surfaces and thin borders. No gradients, glows, shadows or hero-plus-cards layouts. Hatching is allowed only where it carries meaning (stopped train).
 - The Favourites Rule. The top bar holds user-chosen dashboard figures, edited on the bar. Each figure leads to its problem, each problem leads to the map.

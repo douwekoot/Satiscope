@@ -10,7 +10,7 @@ import dayjs from 'dayjs';
 import { C } from '../theme.js';
 import { useCompanion } from '../companion.jsx';
 import { buildModel, keyOf, needsAttn, selection, stateLabel } from '../model.jsx';
-import { MapCrop, Mark, RefMark, Split, cropBox, fmt } from '../common.jsx';
+import { DetailLead, MapCrop, Mark, RefMark, Split, cropBox, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
 import { ForecastFigure } from '../forecast.jsx';
 
@@ -34,10 +34,11 @@ function TopBar({ M, sel, onSel }) {
   const probAreas = new Set(M.issues.filter((i) => i.area).map((i) => i.area)).size;
   const online = M.players.filter((x) => x.online).length;
   const nShort = M.short.length;
+  const trip = M.issues.find((i) => i.key.startsWith('fuse-'));
   const BODY = {
     power: p ? (
       <>
-        <Statistic title="Power used" value={p.used} suffix={`/ ${fmt(p.cap)} MW`} />
+        <Statistic title={trip ? <Flex align="center" gap={6}><Mark sev="red" size={10} /><span>Power used<span style={{ color: C.red }}>, fuse tripped †</span></span></Flex> : 'Power used'} value={p.used} suffix={`/ ${fmt(p.cap)} MW`} />
         <Tooltip title={`Peak ${fmt(p.peak)} MW`}>
           <Progress percent={(p.peak / p.cap) * 100} success={{ percent: (p.used / p.cap) * 100, strokeColor: C.text2 }} strokeColor={C.line} showInfo={false} size="small" />
         </Tooltip>
@@ -50,15 +51,15 @@ function TopBar({ M, sel, onSel }) {
         <Progress percent={s.machines ? ((s.producing + s.backed) / s.machines) * 100 : 0} success={{ percent: s.machines ? (s.producing / s.machines) * 100 : 0, strokeColor: C.text2 }} strokeColor={C.line} showInfo={false} size="small" />
       </>
     ),
-    supply: <Statistic title="Items short" value={M.attnShort.length} suffix={`+ ${nShort - M.attnShort.length} minor`} />,
-    trains: <Statistic title={<span>Trains moving <ArrowRightOutlined aria-label="opens the map" style={{ fontSize: 10, marginLeft: 2 }} /></span>} value={s.moving} suffix={`/ ${s.trains}`} />,
+    supply: <Statistic title="Items short" value={M.attnShort.length} suffix={nShort > M.attnShort.length ? `+ ${nShort - M.attnShort.length} small` : undefined} />,
+    trains: <Statistic title="Trains moving" value={s.moving} suffix={`/ ${s.trains}`} />,
     storage: <Statistic title="Storage full" value={s.storageFull} suffix={`/ ${s.storage}`} />,
     forecast: <ForecastFigure />,
     generators: <Statistic title="Generators running" value={gensOn} suffix={`/ ${M.generators.length}`} />,
     areas: <Statistic title="Areas with problems" value={probAreas} suffix={`/ ${M.areas.length}`} />,
     players: <Statistic title={<span>Players online <ArrowRightOutlined aria-label="opens the map" style={{ fontSize: 10, marginLeft: 2 }} /></span>} value={online} suffix={`/ ${M.players.length}`} />,
   };
-  const target = { forecast: 'history', generators: 'power', areas: M.ORDER[0]?.key ?? 'machines', players: 'map:players' };
+  const target = { power: trip ? trip.key : 'power', forecast: 'history', generators: 'power', areas: M.ORDER[0]?.key ?? 'machines', players: 'map:players' };
   const cell = (id) => {
     const to = target[id] || id; const on = sel === to;
     return (
@@ -194,35 +195,33 @@ function ProblemList({ list, group, curKey, onPick, onAct }) {
 function DetailPanel({ M, s, go, curKey, onAct, narrow }) {
   const [mPick, setMPick] = useState(null);
   const pts = s.machines?.length ? s.machines.map((m) => m.xy) : s.train ? [s.train.xy] : null;
-  const box = pts && !s.byType ? cropBox(pts, s.train ? 45 : 20) : null;
-  const sevCol = (s.ruleSev || s.sev) === 'red' ? C.red : C.orange;
+  const box = pts && !s.byType && !s.mapKey?.startsWith('fuse-') && !s.mapKey?.startsWith('battery-') ? cropBox(pts, s.train ? 45 : 20) : null;
   const isIssue = M.issues.some((i) => i.key === curKey);
-  const fullStore = M.storage.filter((x) => x.used >= x.slots);
+  const fullStore = M.storage.filter((x) => x.full);
+  const mapTo = s.train ? `train-${s.train.id}` : s.mapKey || (s.machines ? curKey : null);
+  const actions = (
+    <Space size={4} wrap>
+      {onAct && isIssue ? <ProblemActions key={curKey} onAct={onAct} /> : null}
+      {mapTo ? <Button size="small" type="primary" icon={<AimOutlined />} onClick={() => go('map', mapTo)} aria-label={`Show ${s.title.toLowerCase()} on the map`}>Show on map</Button> : null}
+    </Space>
+  );
   const mrow = (m) => (
     <List.Item key={m.id} className={`mrow${mPick && mPick.id === m.id ? ' picked' : ''}`} onClick={() => setMPick(mPick && mPick.id === m.id ? null : m)}>
       <Flex align="center" gap={12} style={{ width: '100%', minWidth: 0 }}>
         <Mark sev={m.state === 'unpowered' ? 'red' : m.state} size={10} />
         <b>{m.name}</b>
         <span className="sub" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.recipe}{narrow || !m.area ? '' : ` · ${M.areaName(m.area)}`}</span>
-        <span>{stateLabel(m.state)}</span><span className="num sub">{m.speed}%</span>
+        <span>{stateLabel(m.state)}</span><span className="num sub" title="Clock speed">Clock {m.speed}%</span>
       </Flex>
     </List.Item>
   );
   return (
-    <Card size="small" className="detail" title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev} /> : null}{s.title}<RefMark m={s.mark} sev={s.sev === 'red' ? 'red' : 'orange'} /></Flex>}
-      extra={(
-        <Space size={4} wrap>
-          {onAct && isIssue ? <ProblemActions key={curKey} onAct={onAct} /> : null}
-          {s.machines || s.train ? <Button size="small" type="primary" icon={<AimOutlined />} onClick={() => go('map', s.train ? `train-${s.train.id}` : curKey)} aria-label={`Show ${s.title.toLowerCase()} on the map`}>Show on map</Button> : null}
-        </Space>
-      )}>
+    <Card size="small" className="detail" title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev} /> : null}{s.title}<RefMark m={s.mark} sev={s.sev} /></Flex>}
+      extra={narrow ? null : actions}>
+      {/* On a phone the actions go under the title, so the title keeps its room. */}
+      {narrow ? <div style={{ marginBottom: 12 }}>{actions}</div> : null}
       <div className="dbody">
-        <div className="dlead">
-          <div className="dwhere">{s.where}</div>
-          {s.rule ? <div className="dact" style={{ borderLeftColor: sevCol }}><div className="ktitle">What to do</div><div className="dacttext">{s.rule}</div></div> : null}
-          {s.items ? <div className="facts">{s.items.map((it) => <div key={it.key} className="fact"><div className="ktitle">{it.label}</div><div>{it.children}</div></div>)}</div> : null}
-          {s.note ? <div className="sub">{s.note}</div> : null}
-        </div>
+        <DetailLead s={s} />
         {box ? <div className="crop dcrop"><MapCrop M={M} focus={s.machines || []} trains={s.train ? [s.train] : []} box={box} picked={mPick} /></div> : null}
       </div>
       {s.byType ? (
@@ -279,7 +278,8 @@ export default function Dashboard({ go }) {
   const narrow = !Grid.useBreakpoint().md;
   const { live, status } = useCompanion();
   const M = useMemo(() => buildModel(live, status), [live, status]);
-  const [sel, setSel] = useState(null);
+  // Other pages can open a problem here: #/dashboard?show=<problem key> (Power's "Open in problems").
+  const [sel, setSel] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
   /* Hidden problems are remembered: { [key]: { how: 'fixed' | 'snoozed' | 'hidden', until: 'HH:mm', at: epoch ms } }.
      A snooze ends at its time. Mark fixed ends when the game stops reporting the problem, so it shows again if it comes back.
      Hide for good stays until you show it again. */
@@ -329,7 +329,7 @@ export default function Dashboard({ go }) {
 
   return (
     <div className="stack">
-      <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'trains' ? go('map', 'trains') : id === 'history' ? go('history') : id === 'map:players' ? go('map') : pick(id))} />
+      <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur} onSel={(id) => (id === 'history' ? go('history') : id === 'map:players' ? go('map') : pick(id))} />
       <section id="detail-d" className="attached" aria-label="Problems">
         <ProblemPager sel={cur} onSel={pick} list={list} hidden={hidden} onRestore={restore} />
         <Split id="probs" cls="probsplit" bp={1600} init={35} min={22}>

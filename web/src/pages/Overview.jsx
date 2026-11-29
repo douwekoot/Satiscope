@@ -5,17 +5,18 @@ import { Alert, App as AntApp, Button, Card, Drawer, Empty, Flex, Form, Grid, In
 import { DeleteOutlined, EnvironmentOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { C } from '../theme.js';
 import { useCompanion } from '../companion.jsx';
-import { buildModel } from '../model.jsx';
+import { buildModel, needsAttn } from '../model.jsx';
 import { Mark, Split, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
 
 const RAW = /Ore$|^Coal$|^Limestone$|^Water$|^Crude Oil$|^Sulfur$|^Raw Quartz$|^Bauxite$|^Uranium$|^SAM$|^Nitrogen Gas$/;
-const ST_TEXT = { red: 'Machines without power', orange: 'Many machines waiting', producing: 'Running' };
+const ST_TEXT = { red: 'Machines without power', orange: 'Machines starved', producing: 'Running' };
 
 function itemRows(items) {
   return items.map((it) => {
     const net = Math.round((it.made - it.used) * 10) / 10;
-    return { key: it.name, ...it, net, raw: RAW.test(it.name), st: it.used > it.made + 0.05 ? 'short' : net > Math.max(1, it.made * 0.15) ? 'surplus' : 'even' };
+    // Short as the Dashboard counts it (made < used); orange only where it needs attention (needsAttn), as there.
+    return { key: it.name, ...it, net, raw: RAW.test(it.name), attn: needsAttn(it), st: it.made < it.used ? 'short' : net > Math.max(1, it.made * 0.15) ? 'surplus' : 'even' };
   });
 }
 
@@ -27,7 +28,9 @@ function factoryStats(f, M) {
     const r = acc[x.recipe] || (acc[x.recipe] = { key: x.recipe || x.name, recipe: x.recipe || 'No recipe', machine: x.name, n: 0, producing: 0, blocked: 0, idle: 0, unpowered: 0 });
     r.n++; r[x.state] = (r[x.state] || 0) + 1; return acc;
   }, {})).sort((a, b) => b.n - a.n);
-  const st = by('unpowered') ? 'red' : by('blocked') + by('idle') > ms.length / 3 ? 'orange' : 'producing';
+  // Backed up is normal (overproduction), so only no power (red) and a starved-area problem (orange) mark a factory.
+  const starved = f.areas.some((id) => M.issues.some((i) => i.key === 'starved-' + id));
+  const st = by('unpowered') ? 'red' : starved ? 'orange' : 'producing';
   const pct = ms.length ? Math.round(ms.reduce((s, x) => s + (x.prod || 0), 0) / ms.length) : 0;
   return {
     ms, as, recipes, n: ms.length, producing: by('producing'), unpowered: by('unpowered'), st, pct,
@@ -114,6 +117,7 @@ export default function Overview({ go }) {
   const rows = items.filter((it) => (filter === 'all' || (filter === 'raw' ? it.raw : !it.raw && it.st === filter)) && it.name.toLowerCase().includes(q.toLowerCase()));
   const made = items.filter((i) => !i.raw);
   const short = items.filter((i) => i.st === 'short');
+  const attn = items.filter((i) => i.attn);
   const s = M.summary;
 
   const prodCard = (
@@ -125,13 +129,13 @@ export default function Overview({ go }) {
       <Table size="small" pagination={false} dataSource={rows} scroll={{ y: 520 }}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No items match." /> }}
         columns={[
-          { title: 'Item', dataIndex: 'name', render: (v, r) => <Flex align="center" gap={8}>{r.st === 'short' ? <Mark sev="orange" size={10} title="Short" /> : null}<span>{v}</span>{r.raw ? <Tag bordered={false}>Raw</Tag> : null}</Flex> },
+          { title: 'Item', dataIndex: 'name', render: (v, r) => <Flex align="center" gap={8}>{r.attn ? <Mark sev="orange" size={10} title="Needs attention" /> : <span style={{ width: 12, flex: 'none' }} />}<span>{v}</span>{r.raw ? <Tag bordered={false}>Raw</Tag> : null}</Flex> },
           { title: 'Made', dataIndex: 'made', align: 'right', sorter: (a, b) => a.made - b.made, defaultSortOrder: 'descend', render: (v) => <span className="num">{fmt(v, 1)}</span> },
           { title: 'Used', dataIndex: 'used', align: 'right', sorter: (a, b) => a.used - b.used, render: (v) => <span className="num">{fmt(v, 1)}</span> },
-          { title: 'Net', dataIndex: 'net', align: 'right', sorter: (a, b) => a.net - b.net, render: (v, r) => <span className="num" style={{ color: r.st === 'short' ? C.orange : C.text2 }}>{v > 0 ? '+' : ''}{fmt(v, 1)}</span> },
-          { title: 'Use of output', key: 'u', responsive: ['lg'], width: 160, render: (_, r) => <Progress size="small" percent={Math.min(100, r.made ? (r.used / r.made) * 100 : 100)} showInfo={false} strokeColor={r.st === 'short' ? C.orange : C.text3} /> },
+          { title: 'Net', dataIndex: 'net', align: 'right', sorter: (a, b) => a.net - b.net, render: (v, r) => <span className="num" style={{ color: r.attn ? C.orange : C.text2, fontWeight: r.attn ? 600 : 400 }}>{v > 0 ? '+' : v < 0 ? '−' : ''}{fmt(Math.abs(v), 1)}</span> },
+          { title: 'Covered', key: 'u', responsive: ['lg'], width: 160, render: (_, r) => <Progress size="small" percent={r.used ? Math.min(100, Math.round((r.made / r.used) * 1000) / 10) : 100} showInfo={false} strokeColor={r.attn ? C.orange : C.text3} /> },
         ]} />
-      <div className="sub foot">Short: used faster than made, so stock runs down. Totals over time come with saved history.</div>
+      <div className="sub foot">Short: used faster than made, so stock runs down. Orange: under 95% covered and at least 1/min short, as on the Dashboard.</div>
     </Card>
   );
 
@@ -154,7 +158,7 @@ export default function Overview({ go }) {
       <Card size="small">
         <Flex wrap gap={32}>
           <Statistic title="Items made" value={made.length} suffix="kinds" />
-          <Statistic title="Items short" value={short.length} styles={short.length ? { content: { color: C.orange } } : undefined} />
+          <Statistic title="Items short" value={attn.length} suffix={short.length > attn.length ? `+ ${short.length - attn.length} small` : undefined} styles={attn.length ? { content: { color: C.orange }, suffix: { color: C.text3 } } : undefined} />
           <Statistic title="Machines producing" value={s.producing} suffix={`/ ${s.machines}`} />
           {M.power ? <Statistic title="Power used" value={M.power.used} suffix={`/ ${fmt(M.power.cap)} MW`} /> : null}
           <Statistic title="Factories" value={factories.length} />

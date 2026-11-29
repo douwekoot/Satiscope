@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, App as AntApp, Badge, Button, ConfigProvider, Empty, Flex, Grid, Layout, Menu, Typography } from 'antd';
+import { Alert, App as AntApp, Badge, Button, ConfigProvider, Drawer, Empty, Flex, Grid, Layout, Menu, Tooltip, Typography } from 'antd';
 import {
-  AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, ContainerOutlined, InboxOutlined,
-  LineChartOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
+  AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, CompressOutlined, ContainerOutlined, ExpandOutlined, InboxOutlined,
+  LineChartOutlined, MenuOutlined, PauseOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
 } from '@ant-design/icons';
 import { C, themeConfig } from './theme.js';
 import { CompanionProvider, gameState, useCompanion } from './companion.jsx';
@@ -15,6 +15,8 @@ import Overview from './pages/Overview.jsx';
 import Storage from './pages/Storage.jsx';
 import Settings from './pages/Settings.jsx';
 import History from './pages/History.jsx';
+import Simple from './pages/Simple.jsx';
+import { useStore } from './store.js';
 import './styles.css';
 
 const NAV = [
@@ -84,7 +86,8 @@ function StatusLine() {
   }[gs];
   return (
     <Flex align="center" gap={8} className="status">
-      <Badge status={gs === 'live' ? 'success' : gs === 'paused' ? 'warning' : 'default'} text={<b>{m[0]}</b>} />
+      {/* Paused is a normal state (text3, pause shape), not attention. */}
+      {gs === 'paused' ? <Flex align="center" gap={6}><PauseOutlined style={{ color: C.text3 }} aria-hidden="true" /><b>{m[0]}</b></Flex> : <Badge status={gs === 'live' ? 'success' : 'default'} text={<b>{m[0]}</b>} />}
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>{m[1]}</Typography.Text>
     </Flex>
   );
@@ -92,7 +95,7 @@ function StatusLine() {
 
 function Banner({ go }) {
   const gs = gameState(useCompanion());
-  if (gs === 'paused') return <Alert type="warning" showIcon={false} title="Game paused" description="Figures are frozen. Tips and alerts wait until you unpause." />;
+  if (gs === 'paused') return <Alert type="info" showIcon={false} title="Game paused" description="Figures are frozen. Tips and alerts wait until you unpause." />;
   if (gs === 'closed') {
     return <Alert type="info" showIcon={false} title="Satisfactory is not running" description="Live figures need the game. The map still works from your newest save."
       action={<Button onClick={() => go('map')}>Open map</Button>} />;
@@ -103,7 +106,7 @@ function Banner({ go }) {
 function Placeholder({ page }) {
   return (
     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`${TITLES[page]} is not ported to the new app yet.`}>
-      <Button href="/">Open the current map</Button>
+      <Button href="/map">Open the old map</Button>
     </Empty>
   );
 }
@@ -138,11 +141,37 @@ function Shell() {
   const setCollapsedStored = (v) => { setCollapsed(v); try { localStorage.setItem('sc-rail-collapsed', v ? '1' : '0'); } catch { /* ignore */ } };
   const Page = PAGES[page];
 
+  const [navOpen, setNavOpen] = useState(false);
+  // On a phone a horizontal menu collapsed to one page and "…"; the pages go in a drawer instead.
   const menu = useMemo(() => (
-    <Menu mode={narrow ? 'horizontal' : 'inline'} selectedKeys={[page]} items={NAV} onClick={(e) => go(e.key)}
+    <Menu mode="inline" selectedKeys={[page]} items={NAV} onClick={(e) => { setNavOpen(false); go(e.key); }}
       style={{ borderInlineEnd: 0, flex: 1, minWidth: 0, background: 'transparent' }} />
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [page, narrow]);
+  ), [page]);
+
+  /* Simple mode (Dashboard only, remembered as sc-simple): no rail, just the problems and a few figures for a window
+     beside the game. Leaving it, or clicking a problem in it, opens the full app. */
+  const [simple, setSimple] = useStore('sc-simple', false);
+  if (simple && page === 'dashboard') {
+    const open = (p, show) => { setSimple(false); go(p, show); };
+    return (
+      <Layout style={{ minHeight: '100vh' }}>
+        <Layout.Content className="content simple">
+          <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
+            <Flex align="center" gap={10}><Logo /><h1>Satiscope</h1></Flex>
+            <Flex align="center" gap={12} wrap>
+              <StatusLine />
+              <Tooltip title="Back to the full app with every page">
+                <Button icon={<ExpandOutlined />} onClick={() => setSimple(false)}>Full view</Button>
+              </Tooltip>
+            </Flex>
+          </Flex>
+          <Banner go={open} />
+          <Simple open={open} />
+        </Layout.Content>
+      </Layout>
+    );
+  }
 
   const content = (
     <Layout.Content className="content">
@@ -150,6 +179,11 @@ function Shell() {
         <h1>{TITLES[page]}</h1>
         <Flex align="center" gap={12} wrap>
           <StatusLine />
+          {page === 'dashboard' ? (
+            <Tooltip title="Only the problems and a few figures, for a window beside the game">
+              <Button icon={<CompressOutlined />} onClick={() => setSimple(true)}>Simple</Button>
+            </Tooltip>
+          ) : null}
           <Button icon={<ReloadOutlined />} loading={c.refreshing} onClick={c.refresh} aria-label="Refresh">Refresh</Button>
         </Flex>
       </Flex>
@@ -159,7 +193,17 @@ function Shell() {
   );
 
   return narrow
-    ? <Layout style={{ minHeight: '100vh' }}><Layout.Header className="topbar"><Brand />{menu}</Layout.Header>{content}</Layout>
+    ? (
+      <Layout style={{ minHeight: '100vh' }}>
+        <Layout.Header className="topbar">
+          <Brand /><span style={{ flex: 1 }} />
+          <Button icon={<MenuOutlined />} onClick={() => setNavOpen(true)} aria-label="Open pages" aria-expanded={navOpen}>Pages</Button>
+        </Layout.Header>
+        <Drawer open={navOpen} onClose={() => setNavOpen(false)} placement="left" width={240} title={<Brand />} closable={{ 'aria-label': 'Close pages' }}
+          styles={{ body: { padding: 4 } }}>{menu}</Drawer>
+        {content}
+      </Layout>
+    )
     : (
       <Layout style={{ minHeight: '100vh' }}>
         <Layout.Sider collapsible collapsed={collapsed} onCollapse={setCollapsedStored} width={200} collapsedWidth={64} className="sider">
