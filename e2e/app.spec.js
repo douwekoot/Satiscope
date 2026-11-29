@@ -490,3 +490,27 @@ test('Simple mode shows the top problem without the rail, is remembered, and a p
   await page.evaluate(() => localStorage.removeItem('sc-simple'));
   expect(errors).toEqual([]);
 });
+
+// ---- Map layers, filters and remembered state ----
+test('the Layers panel has pipes, hypertubes and filters, and the map remembers its state after a reload', async ({ page }) => {
+  await withMapImage(page);
+  await openApp(page, '#/map');
+  await page.evaluate(() => { ['sc-map-layers', 'sc-map-layers-v', 'sc-map-filters', 'sc-map-only-problems', 'sc-map-view'].forEach((k) => localStorage.removeItem(k)); });
+  await page.reload();
+  await page.getByRole('button', { name: /Layers/ }).click();
+  await expect(page.locator('#layer-pipes')).toBeChecked();
+  await expect(page.locator('#layer-hypertubes')).toBeChecked();
+  await page.getByText('Resource nodes').last().click(); // opens the node filter
+  await page.getByRole('checkbox', { name: /Copper Ore/ }).uncheck();
+  await page.keyboard.press('Escape');
+  await page.locator('#only-problems').click();
+  await page.reload();
+  await expect(page.locator('#only-problems')).toBeChecked();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-filters')).nodes.res)).toContain('Copper Ore');
+});
+
+test('the app opens on the page it was left on', async ({ page }) => {
+  await openApp(page, '#/power');
+  await page.goto('/');
+  await expect(page).toHaveURL(/#\/power/);
+});

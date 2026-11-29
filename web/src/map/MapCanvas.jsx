@@ -4,7 +4,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { C } from '../theme.js';
 import { PIN_HEAD, drawPins } from './pins.jsx';
-import { drawGenerator, drawMachine, drawPlayer, drawStation, drawStorage, drawTrain } from './markers.js';
+import { drawGenerator, drawHyperEntrance, drawMachine, drawNode, drawPlayer, drawStation, drawStorage, drawTrain } from './markers.js';
 
 export const WORLD = { x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750 };
 const WW = WORLD.x1 - WORLD.x0; const WH = WORLD.y1 - WORLD.y0;
@@ -14,15 +14,31 @@ export const cellOf = (x, y) => {
   const r = Math.max(0, Math.min(7, Math.floor(((y - WORLD.y0) / WH) * 8)));
   return `${COLS[c]}${r + 1}`;
 };
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax; const dy = by - ay; const l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
 const MIN_STEP = 0.7; // px: line points closer than this to the previous drawn point are skipped (thousands share a pixel zoomed out)
 const MAX_SCALE = 6; // px per metre
 const MARGIN = 0.4; // the scene cache reaches this share of the window past each edge, so short drags never redraw it
 const ZOOM_IDLE = 140; // ms after the last zoom step before the scene is drawn again at the new scale
 
 export const RES = {
-  'Iron Ore': '#8d9db1', 'Copper Ore': '#b39182', Limestone: '#cbc2aa', Coal: '#77777d', 'Caterium Ore': '#c8ac5a', 'Raw Quartz': '#c4a0b8',
-  Sulfur: '#c9c36c', Bauxite: '#a37466', 'Crude Oil': '#8a7aa0', Uranium: '#86a872', SAM: '#9d8cc8', Water: '#7a9db2',
+  'Iron Ore': '#8fa8c8', 'Copper Ore': '#c9886a', Limestone: '#d6cfb4', Coal: '#7b7b86', 'Caterium Ore': '#e3c04d', 'Raw Quartz': '#e58fd0',
+  Sulfur: '#b6cf3f', Bauxite: '#a8665a', 'Crude Oil': '#8b6b4a', Uranium: '#5fc46f', SAM: '#8f78d9', Thorium: '#4fb8a8', Water: '#4aa3d9',
+  'Nitrogen Gas': '#6a8cf0', Deanium: '#7fd0e8', Geyser: '#e0a0a0', 'Water Dam Node': '#2a6f9a', 'Water Turbine Node': '#3a8fb8',
 };
+// Two-letter codes drawn in the marker when zoomed in.
+export const RES_CODE = {
+  'Iron Ore': 'Fe', 'Copper Ore': 'Cu', Limestone: 'Ls', Coal: 'C', 'Caterium Ore': 'Ca', 'Raw Quartz': 'Q', Sulfur: 'S', Bauxite: 'Bx', 'Crude Oil': 'Oi', Uranium: 'U', SAM: 'Sm',
+  Thorium: 'Th', Water: 'W', 'Nitrogen Gas': 'N', Deanium: 'D', Geyser: 'Gy', 'Water Dam Node': 'Dm', 'Water Turbine Node': 'Tb',
+};
+// Hydro sites are hundreds of points; they start hidden (Layers, Resource nodes).
+export const NODE_HIDDEN0 = ['Water Dam Node', 'Water Turbine Node'];
+export const PIPE_COLOR = '#5f93b8';
+export const TUBE_COLOR = '#a58fd0';
+export const PURITIES = ['Pure', 'Normal', 'Impure'];
 // FRM's node names ("Desc_OreIron_C") to the names above.
 const NODE_NAMES = { OreIron: 'Iron Ore', OreCopper: 'Copper Ore', Stone: 'Limestone', Coal: 'Coal', OreGold: 'Caterium Ore', RawQuartz: 'Raw Quartz', Sulfur: 'Sulfur', OreBauxite: 'Bauxite', OreUranium: 'Uranium', SAM: 'SAM', LiquidOil: 'Crude Oil', Water: 'Water' };
 export const nodeName = (t) => {
@@ -33,28 +49,43 @@ export const nodeName = (t) => {
   const hit = Object.keys(RES).find((n) => low.includes(n.toLowerCase().replace(' ore', '').replace('raw ', '').replace('crude ', '')));
   return hit || t || 'Resource';
 };
-const PURITY_R = { Impure: 2.6, Normal: 3.5, Pure: 4.5 };
+export const PURITY_R = { Impure: 3, Normal: 4, Pure: 5 };
 const purityOf = (p) => { const s = String(p || ''); return /pure/i.test(s) && !/im/i.test(s) ? 'Pure' : /impure|poor/i.test(s) ? 'Impure' : 'Normal'; };
+
+const LAYER_NAME = { belts: 'Conveyor belt', rails: 'Railway', cables: 'Power line', pipes: 'Pipeline', hypertubes: 'Hypertube' };
+
+/** Filters (Layers panel): what the user hid, per kind. Hidden lists, so a new type or state shows up by default. */
+export const FILTERS0 = { nodes: { res: NODE_HIDDEN0, purity: [], miner: 'all' }, machines: { state: [], type: [] }, generators: { state: [], type: [] } };
+export const mergeFilters = (f) => ({ nodes: { ...FILTERS0.nodes, ...f?.nodes }, machines: { ...FILTERS0.machines, ...f?.machines }, generators: { ...FILTERS0.generators, ...f?.generators } });
+export const nodeShown = (n, f) => !f.nodes.res.includes(n.type) && !f.nodes.purity.includes(n.purity) && (f.nodes.miner === 'all' || (f.nodes.miner === 'used') === n.used);
+export const unitShown = (o, f) => !f.state.includes(o.state) && !f.type.includes(o.name);
+export const filtersActive = (f) => f.nodes.res.length !== NODE_HIDDEN0.length || f.nodes.res.some((r) => !NODE_HIDDEN0.includes(r)) || f.nodes.purity.length > 0 || f.nodes.miner !== 'all'
+  || f.machines.state.length > 0 || f.machines.type.length > 0 || f.generators.state.length > 0 || f.generators.type.length > 0;
 
 /** Static layers (cm) into what the canvas draws: metre paths with boxes, and resource nodes. */
 export function prepStatic(st) {
-  const lines = (list) => (list || []).map((l) => {
+  const lines = (list, layer) => (list || []).map((l, li) => {
     const p = l.path || []; const out = new Float32Array(p.length);
     let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
     for (let i = 0; i + 1 < p.length; i += 2) {
       const x = p[i] / 100; const y = p[i + 1] / 100; out[i] = x; out[i + 1] = y;
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
-    return { p: out, box: [x0, y0, x1, y1] };
+    let len = 0; for (let i = 2; i + 1 < out.length; i += 2) len += Math.hypot(out[i] - out[i - 2], out[i + 1] - out[i - 1]);
+    return { id: l.id || `${layer}-${li}`, kind: 'line', layer, name: l.name || LAYER_NAME[layer], ipm: l.ipm, len, p: out, box: [x0, y0, x1, y1] };
   });
-  const nodes = (st?.resourceNodes || []).map((n, i) => ({ id: `node-${i}`, kind: 'node', type: nodeName(n.type), purity: purityOf(n.purity), xy: [n.x / 100, n.y / 100], used: !!n.exploited }));
-  return { belts: lines(st?.belts), rails: lines(st?.rails), cables: lines(st?.powerLines), nodes };
+  const nodes = (st?.resourceNodes || []).map((n, i) => ({ id: `node-${i}`, kind: 'node', type: nodeName(n.type), purity: purityOf(n.purity), form: n.form || null, nodeType: n.nodeType || null, xy: [n.x / 100, n.y / 100], used: !!n.exploited }));
+  const entrances = (st?.hyperEntrances || []).map((e, i) => ({ id: `hyper-${i}`, kind: 'entrance', name: e.name || 'Hypertube entrance', xy: [e.x / 100, e.y / 100] }));
+  const out = { belts: lines(st?.belts, 'belts'), rails: lines(st?.rails, 'rails'), cables: lines(st?.powerLines, 'cables'), pipes: lines(st?.pipes, 'pipes'), hypertubes: lines(st?.hypertubes, 'hypertubes'), nodes, entrances };
+  out.lineById = new Map([...out.belts, ...out.rails, ...out.cables, ...out.pipes, ...out.hypertubes].map((l) => [l.id, l]));
+  return out;
 }
 
 /* The whole scene (world image, grid lines, lines, markers, area labels, pins) for view v on a w x h px surface.
    It is drawn into the cache, not the screen: see frame() below. */
 export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
   const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList } = P;
+  const flt = mergeFilters(P.filters);
   const sx = (x) => (x - v.cx) * v.scale + w / 2; const sy = (y) => (y - v.cy) * v.scale + h / 2;
   const vx0 = v.cx - w / 2 / v.scale - 5; const vx1 = v.cx + w / 2 / v.scale + 5; const vy0 = v.cy - h / 2 / v.scale - 5; const vy1 = v.cy + h / 2 / v.scale + 5;
   const inView = (xy) => xy[0] >= vx0 && xy[0] <= vx1 && xy[1] >= vy0 && xy[1] <= vy1;
@@ -90,15 +121,17 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     }
     ctx.stroke();
   }
-  // resource nodes
+  const ring = (x, y, r, col, w = 1.5) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+  // The current selection: a heavier orange ring, outside any highlight ring.
+  const selRing = (x, y, r) => ring(x, y, r, C.orange, 2.5);
+  // resource nodes: colour per resource, shape per form, size per purity; a code appears when zoomed in
   if (L.has('nodes')) {
     ctx.globalAlpha = only ? 0.25 : 0.95;
     for (const n of s.nodes) {
-      if (!inView(n.xy)) continue;
-      const r = PURITY_R[n.purity];
-      ctx.beginPath(); ctx.arc(sx(n.xy[0]), sy(n.xy[1]), r, 0, 6.2832); ctx.fillStyle = RES[n.type] || C.text3; ctx.fill();
-      ctx.lineWidth = 0.8; ctx.strokeStyle = C.ground; ctx.stroke();
-      if (n.used) { ctx.beginPath(); ctx.arc(sx(n.xy[0]), sy(n.xy[1]), 1.1, 0, 6.2832); ctx.fillStyle = C.ground; ctx.fill(); }
+      if (!inView(n.xy) || !nodeShown(n, flt)) continue;
+      const x = sx(n.xy[0]); const y = sy(n.xy[1]);
+      const r = drawNode(ctx, n, x, y, v.scale, RES[n.type] || C.text3, PURITY_R[n.purity], RES_CODE[n.type]);
+      if (sel === n.id) selRing(x, y, r + 4);
     }
     ctx.globalAlpha = 1;
   }
@@ -120,13 +153,21 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     if (casing && md !== 'dark') { ctx.lineWidth = width + 2; ctx.strokeStyle = C.ground; ctx.globalAlpha = (only ? 0.25 : alpha) * 0.7; ctx.stroke(path); ctx.globalAlpha = only ? 0.25 : alpha; }
     ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(path); ctx.setLineDash([]); ctx.globalAlpha = 1;
   };
+  if (L.has('pipes')) lineLayer(s.pipes, 0.85, 2.2, PIPE_COLOR, null, true);
   if (L.has('cables')) lineLayer(s.cables, 1, 1, C.text3, [2, 3], true);
   if (L.has('rails')) lineLayer(s.rails, 0.9, 2, C.text3, [7, 3], true);
   if (L.has('belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
+  if (L.has('hypertubes')) lineLayer(s.hypertubes, 0.95, 2.4, TUBE_COLOR, [1, 3.5], true);
+  const selLine = sel && s.lineById?.get(sel);
+  if (selLine && L.has(selLine.layer)) {
+    const p = selLine.p; ctx.beginPath(); ctx.moveTo(sx(p[0]), sy(p[1])); for (let i = 2; i < p.length; i += 2) ctx.lineTo(sx(p[i]), sy(p[i + 1]));
+    ctx.lineWidth = 4; ctx.strokeStyle = C.ground; ctx.stroke(); ctx.lineWidth = 2.4; ctx.strokeStyle = C.orange; ctx.stroke();
+  }
+  if (L.has('hypertubes')) for (const e of s.entrances) {
+    if (!inView(e.xy)) continue; const x = sx(e.xy[0]); const y = sy(e.xy[1]); ctx.globalAlpha = only ? 0.25 : 1;
+    const r = drawHyperEntrance(ctx, x, y, TUBE_COLOR); ctx.globalAlpha = 1; if (sel === e.id) selRing(x, y, r + 4);
+  }
   // markers
-  const ring = (x, y, r, col, w = 1.5) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
-  // The current selection: a heavier orange ring, outside any highlight ring.
-  const selRing = (x, y, r) => ring(x, y, r, C.orange, 2.5);
   if (L.has('stations')) {
     for (const st of m.stations) {
       if (!inView(st.xy)) continue; const x = sx(st.xy[0]); const y = sy(st.xy[1]);
@@ -144,14 +185,14 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
   }
   if (L.has('generators')) {
     m.generators.forEach((g, i) => {
-      if (!inView(g.xy)) return; const x = sx(g.xy[0]); const y = sy(g.xy[1]); ctx.globalAlpha = dim(`gen-${i}`);
+      if (!inView(g.xy) || !unitShown(g, flt.generators)) return; const x = sx(g.xy[0]); const y = sy(g.xy[1]); ctx.globalAlpha = dim(`gen-${i}`);
       const [dy, r] = drawGenerator(ctx, g, x, y);
       ctx.globalAlpha = 1; if (sel === `gen-${i}`) selRing(x, y + dy, r);
     });
   }
   if (L.has('machines')) {
     for (const mc of m.machines) {
-      if (!inView(mc.xy)) continue; const x = sx(mc.xy[0]); const y = sy(mc.xy[1]); ctx.globalAlpha = dim(mc.id);
+      if (!inView(mc.xy) || !unitShown(mc, flt.machines)) continue; const x = sx(mc.xy[0]); const y = sy(mc.xy[1]); ctx.globalAlpha = dim(mc.id);
       ctx.save(); if (pids.has(mc.id)) { big(x, y, 1.5); if (v.scale > 0.12) label(mc.name, x + 12, y + 16); }
       const [dy, r] = drawMachine(ctx, mc, x, y, v.scale);
       ctx.restore(); ctx.globalAlpha = 1;
@@ -192,7 +233,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
   if (L.has('players')) {
     for (const p of m.players.filter((q) => q.online)) {
       if (!inView(p.xy)) continue; const x = sx(p.xy[0]); const y = sy(p.xy[1]);
-      drawPlayer(ctx, p, x, y);
+      drawPlayer(ctx, p, x, y); if (sel === `player-${p.name}`) selRing(x, y, 14);
       if (v.scale > 0.1) { ctx.font = '500 11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.strokeText(p.name, x + 12, y); ctx.fillStyle = C.text; ctx.fillText(p.name, x + 12, y); }
     }
   }
@@ -202,14 +243,14 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
   ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]);
 
-const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, pins = [], placing, onPlace, onContext, anchor }, ref) {
+const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, pins = [], placing, onPlace, onContext, anchor, initialView }, ref) {
   const canvas = useRef(null); const wrap = useRef(null);
-  const view = useRef({ cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
+  const view = useRef(initialView?.scale ? { cx: initialView.cx, cy: initialView.cy, scale: initialView.scale } : { cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
   const size = useRef({ w: 800, h: 600 });
   const dirty = useRef(true);
   const props = useRef({});
-  props.current = { M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, placing, anchor };
-  const fitted = useRef(false);
+  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, placing, anchor };
+  const fitted = useRef(!!initialView?.scale);
   const zoomedAt = useRef(0); // last wheel or button zoom step (see frame)
 
   const fitScale = () => Math.min(size.current.w / WW, size.current.h / WH);
@@ -310,7 +351,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
     return () => cancelAnimationFrame(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins]);
+  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins]);
   useEffect(() => { dirty.current = true; }, [anchor?.el, anchor?.xy?.[0], anchor?.xy?.[1]]);
 
   // size
@@ -351,12 +392,30 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
     const near = (xy, r) => { const dx = (xy[0] - wx) * v.scale; const dy = (xy[1] - wy) * v.scale; return dx * dx + dy * dy <= r * r; };
     let best = null; let bd = Infinity;
     const consider = (xy, r, o) => { const dx = (xy[0] - wx) * v.scale; const dy = (xy[1] - wy) * v.scale; const d = dx * dx + dy * dy; if (d <= r * r && d < bd) { bd = d; best = o; } };
+    const flt = mergeFilters(props.current.filters);
     if (L.has('trains')) for (const t of m.trains) consider(t.xy, 12, { ...t, kind: 'train' });
-    if (L.has('machines')) for (const x of m.machines) consider(x.xy, 9, { ...x, kind: 'machine' });
-    if (L.has('generators')) m.generators.forEach((g, i) => consider(g.xy, 9, { ...g, id: `gen-${i}`, kind: 'generator' }));
+    if (L.has('players')) for (const p of m.players) if (p.online) consider(p.xy, 12, { ...p, id: `player-${p.name}`, kind: 'player' });
+    if (L.has('machines')) for (const x of m.machines) if (unitShown(x, flt.machines)) consider(x.xy, 9, { ...x, kind: 'machine' });
+    if (L.has('generators')) m.generators.forEach((g, i) => { if (unitShown(g, flt.generators)) consider(g.xy, 9, { ...g, id: `gen-${i}`, kind: 'generator' }); });
     if (L.has('storage')) for (const x of m.storage) consider(x.xy, 7, { ...x, kind: 'storage' });
     if (L.has('stations')) for (const x of m.stations) consider(x.xy, 9, { ...x, id: `st-${x.name}`, kind: 'station' });
-    if (L.has('nodes')) for (const n of s.nodes) consider(n.xy, 7, n);
+    if (L.has('hypertubes')) for (const e of s.entrances) consider(e.xy, 8, e);
+    if (L.has('nodes')) for (const n of s.nodes) if (nodeShown(n, flt)) consider(n.xy, 7, n);
+    // lines: the nearest one within 6 px of the click
+    if (!best) {
+      const tol = 6 / v.scale; let ld = Infinity;
+      for (const layer of ['pipes', 'hypertubes', 'belts', 'rails', 'cables']) {
+        if (!L.has(layer)) continue;
+        for (const l of s[layer]) {
+          const b = l.box; if (wx < b[0] - tol || wx > b[2] + tol || wy < b[1] - tol || wy > b[3] + tol) continue;
+          const p = l.p;
+          for (let i = 0; i + 3 < p.length; i += 2) {
+            const d = segDist(wx, wy, p[i], p[i + 1], p[i + 2], p[i + 3]);
+            if (d <= tol && d < ld) { ld = d; best = { ...l, at: [wx, wy] }; }
+          }
+        }
+      }
+    }
     if (!best && L.has('areas')) for (const a of m.areas) { if (wx >= a.box[0] - 6 / v.scale && wx <= a.box[2] + 6 / v.scale && wy >= a.box[1] - 6 / v.scale && wy <= a.box[3] + 6 / v.scale) { best = { ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' }; break; } }
     void near;
     return best;
