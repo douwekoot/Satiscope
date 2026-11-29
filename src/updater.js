@@ -10,7 +10,7 @@
 // SATISCOPE_UPDATE_TOKEN in the environment overrides the stored token.
 import { createHash } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, createWriteStream, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, createWriteStream, readdirSync, appendFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
@@ -112,8 +112,23 @@ export class Updater {
     this.tokens = deps.tokenStore ?? dpapiTokenStore();
     this.fetchFn = deps.fetchFn ?? globalThis.fetch;
     this.dir = deps.dir ?? (USER_DIR && path.join(USER_DIR, 'updates'));
-    this.launch = deps.launch ?? ((file, args) => spawn(file, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref());
-    this.log = deps.log ?? (() => {});
+    // The setup must not inherit ELECTRON_RUN_AS_NODE (this process runs as Node): it would start Satiscope.exe as Node too.
+    this.launch = deps.launch ?? ((file, args) => {
+      const env = { ...process.env };
+      delete env.ELECTRON_RUN_AS_NODE;
+      const child = spawn(file, args, { detached: true, stdio: 'ignore', env });
+      child.unref();
+      return child;
+    });
+    this.logFile = deps.logFile === undefined ? USER_DIR && path.join(USER_DIR, 'logs', 'update.log') : deps.logFile;
+    this.installTimeoutMs = deps.installTimeoutMs ?? 5 * 60 * 1000;
+    const out = deps.log ?? (() => {});
+    this.log = (m) => {
+      out(m);
+      if (!this.logFile) return;
+      try { mkdirSync(path.dirname(this.logFile), { recursive: true }); appendFileSync(this.logFile, `[${new Date().toISOString()}] ${m}
+`); } catch { /* the log is a help, not a need */ }
+    };
     // Installed app: Satiscope.exe sits two folders above the app files (resources/app).
     this.canInstall = deps.canInstall ?? (process.platform === 'win32' && existsSync(path.join(ROOT, '..', '..', 'Satiscope.exe')));
     this.state = { checkedAt: null, error: null, latest: null, busy: null };
@@ -237,13 +252,42 @@ export class Updater {
       this.state.busy = 'installing';
       this.emit();
       // /relaunch=1: the installer starts the app again when it is done (see build/satiscope.iss).
-      this.launch(file, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/relaunch=1']);
+      const setupLog = this.logFile && path.join(path.dirname(this.logFile), 'update-setup.log');
+      const args = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/relaunch=1'];
+      if (setupLog) args.push(`/LOG=${setupLog}`);
+      const child = this.launch(file, args);
+      this.log(`Started the installer${child?.pid ? ` (pid ${child.pid})` : ''}${setupLog ? `, its log: ${setupLog}` : ''}`);
+      this.#watchInstall(child, setupLog);
     } catch (e) {
       this.state.busy = null;
       this.state.error = e.message;
       this.emit();
       throw e;
     }
+  }
+
+  // The installer closes this app when it works. Anything else (it could not start, it exited with an error, it exited
+  // and we are still here, or it hangs) is reported instead of showing "installing" forever.
+  #watchInstall(child, setupLog) {
+    let settled = false;
+    const fail = (msg) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      this.log(`Update failed: ${msg}`);
+      this.state.busy = null;
+      this.state.error = `${msg}${setupLog ? ` Details: ${setupLog}` : ''}`;
+      this.emit();
+    };
+    const timer = setTimeout(() => fail(`The installer did not finish within ${Math.round(this.installTimeoutMs / 60000)} minutes.`), this.installTimeoutMs);
+    timer.unref?.();
+    child?.once?.('error', (e) => fail(`The installer could not start (${e.message}).`));
+    child?.once?.('exit', (code, signal) => {
+      this.log(`The installer exited (${signal ?? `code ${code}`})`);
+      if (code !== 0) return fail(`The installer stopped with ${signal ?? `code ${code}`}.`);
+      // Success: the installer replaces this app and restarts it, so we should be closed within seconds.
+      setTimeout(() => fail('The installer finished, but this app is still the old version. Close Satiscope and open it again.'), 30000).unref?.();
+    });
   }
 
   setToken(token) {
