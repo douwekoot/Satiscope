@@ -30,6 +30,7 @@
     "dev:demo": "node scripts/dev.js --demo",
     "web:watch": "vite build --watch --config web/vite.config.js",
     "map:fetch": "node scripts/fetch-map.js",
+    "map:extract": "node scripts/extract-map.js",
     "model:extract": "node scripts/model-extract.js"
   },
   "engines": {
