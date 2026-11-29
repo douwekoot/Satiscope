@@ -67,8 +67,7 @@ export default function ForecastCard() {
   );
   return (
     <Card size="small" className="forecast" aria-label="Power forecast"
-      title={<Flex align="center" gap={8}><lv.Icon style={{ color: lv.color }} aria-hidden="true" />Power forecast<span className="sub">{lv.label}</span></Flex>}
-      extra={<span className="sub">Trend over the last {fmt(p.windowMin)} min, {fmt(p.samples)} samples</span>}>
+      title={<Flex align="center" gap={8}><lv.Icon style={{ color: lv.color }} aria-hidden="true" />Power forecast<span className="sub">{lv.label}</span></Flex>}>
       <Flex vertical gap={12}>
         {/* "What to do" only when there is something to do; on track, the first note is just the trend. */}
         {p.level !== 'ok' ? (
@@ -79,15 +78,12 @@ export default function ForecastCard() {
         ) : null}
         {notes.length ? <div className="dacttext" style={{ fontSize: 14, lineHeight: '22px', color: C.text2 }}>{notes[0]}</div> : null}
         <div className="facts">
-          {fact('Used now', fmt(p.usedMW), `/ ${fmt(p.capacityMW)} MW`)}
-          {fact('Headroom', fmt(p.headroomMW), 'MW')}
-          {fact('Use trend', signed(p.trendMWPerHour), 'MW/h')}
+          {fact('Consumption trend', signed(p.trendMWPerHour), 'MW/h')}
           {fact('Capacity trend', signed(p.capacityTrendMWPerHour), 'MW/h')}
-          {fact('Limit in', limitText(p))}
+          {fact('Capacity reached in', limitText(p))}
           {fact('Batteries', batteryText(f.battery))}
         </div>
         {notes.slice(1).map((n) => <Typography.Text key={n} type="secondary">{n}</Typography.Text>)}
-        <span className="sub">Forecasts assume the recent trend goes on. A trip, a new factory or a pause changes them.</span>
       </Flex>
     </Card>
   );

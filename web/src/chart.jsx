@@ -27,6 +27,7 @@ const longTime = (t) => new Date(t).toLocaleString([], { weekday: 'short', day: 
 
 /* End and legend markers: circle, ring, square, triangle (triangle is kept for "No power", as on the map). */
 export function Marker({ kind, x, y, color, r = 4 }) {
+  if (kind === 'none') return null;
   const bg = C.surface;
   if (kind === 'ring') return <circle cx={x} cy={y} r={r} fill={bg} stroke={color} strokeWidth={2} />;
   if (kind === 'square') return <rect x={x - r} y={y - r} width={2 * r} height={2 * r} fill={color} stroke={bg} strokeWidth={1.5} />;
@@ -158,7 +159,7 @@ export function TimeChart({ id, t, series, from, to, gapMs, height = 200, yMin =
           return (
             <g key={s.key}>
               <path d={d} fill="none" stroke={s.color} strokeWidth={st.width} strokeDasharray={st.dash} strokeLinejoin="round" />
-              {last ? <Marker kind={s.marker} x={last.x} y={last.y} color={s.color} /> : null}
+              {last && s.marker !== 'none' ? <Marker kind={s.marker} x={last.x} y={last.y} color={s.color} /> : null}
             </g>
           );
         })}

@@ -43,12 +43,79 @@ test('Undo brings the problem back', async ({ page }) => {
 
 test('the pages open from the rail', async ({ page }) => {
   const errors = await openApp(page);
-  for (const name of ['Trains', 'Power', 'Work']) {
+  for (const name of ['Transport', 'Power', 'Work']) {
     await page.getByRole('menuitem', { name }).click();
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
   await page.getByRole('menuitem', { name: 'Map' }).click();
   await expect(page.locator('canvas.bigmap')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('right click opens the app menu, Go to changes page, and text fields keep the browser menu', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.mouse.click(700, 500, { button: 'right' });
+  const menu = page.locator('.ant-dropdown:visible');
+  await expect(menu.getByText('Refresh data')).toBeVisible();
+  await expect(menu.getByText('Copy link to this page')).toBeVisible();
+  await menu.getByText('Go to').hover();
+  await page.locator('.ant-dropdown-menu-submenu-popup:visible').getByText('Power', { exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Power' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.goto('/#/work');
+  await page.getByPlaceholder(/Add a task/).click({ button: 'right' });
+  await expect(page.locator('.ant-dropdown:visible')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('right click on a Work task and phase adds their actions to the menu', async ({ page }) => {
+  const errors = await openApp(page, '#/work');
+  await page.evaluate(() => localStorage.setItem('sc-work-show-suggested', 'true'));
+  await page.reload();
+  await page.locator('.taskrow').first().click({ button: 'right' });
+  const menu = page.locator('.ant-dropdown:visible');
+  await expect(menu.getByText('Open details', { exact: true })).toBeVisible();
+  await expect(menu.getByText('Open phase details')).toBeVisible();
+  await expect(menu.getByText('Move to phase')).toBeVisible();
+  await expect(menu.getByText('Move to project')).toBeVisible();
+  await expect(menu.getByText('Refresh data')).toHaveCount(0); // an element's own menu replaces the app-wide items
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
+  expect(errors).toEqual([]);
+});
+
+test('Work: a project has a right-click menu with details, rename and delete in centred windows', async ({ page }) => {
+  const errors = await openApp(page, '#/work');
+  await page.evaluate(() => localStorage.setItem('sc-work-projects', JSON.stringify([{ id: 'p-1', name: 'Copper expansion', areas: [] }])));
+  await page.reload();
+  await page.getByRole('menuitem', { name: /Copper expansion/ }).click({ button: 'right' });
+  const menu = page.locator('.ant-dropdown:visible');
+  await expect(menu.getByText('Open details')).toBeVisible();
+  await expect(menu.getByText('Rename')).toBeVisible();
+  await expect(menu.getByText('Delete project')).toBeVisible();
+  await menu.getByText('Open details').click();
+  await expect(page.locator('.ant-modal')).toContainText('Copper expansion');
+  await expect(page.locator('.ant-drawer')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('menuitem', { name: /Copper expansion/ }).click({ button: 'right' });
+  await page.locator('.ant-dropdown:visible').getByText('Rename').click();
+  await page.locator('.ant-modal').getByRole('textbox').fill('Copper phase 2');
+  await page.locator('.ant-modal').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('menuitem', { name: /Copper phase 2/ })).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('sc-work-projects'));
+  expect(errors).toEqual([]);
+});
+
+test('Work: All tasks hides suggested tasks until Show suggested is ticked', async ({ page }) => {
+  const errors = await openApp(page, '#/work');
+  await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
+  await page.reload();
+  const box = page.getByRole('button', { name: /Show suggested/ });
+  await expect(box).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.ruletag')).toHaveCount(0);
+  await box.click();
+  await expect(page.locator('.ruletag').first()).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
   expect(errors).toEqual([]);
 });
 
@@ -60,6 +127,31 @@ test('Work: adding a task shows it in the list', async ({ page }) => {
   await page.getByPlaceholder(/Add a task to/).press('Enter');
   await expect(page.getByText('Check the new belt')).toBeVisible();
   await page.evaluate(() => localStorage.removeItem('sc-work-user'));
+});
+
+test('Work: tasks can be grouped by project', async ({ page }) => {
+  await openApp(page, '#/work');
+  await page.evaluate(() => {
+    localStorage.setItem('sc-work-projects', JSON.stringify([
+      { id: 'p-one', name: 'Project One', areas: [] },
+      { id: 'p-two', name: 'Project Two', areas: [] },
+    ]));
+    localStorage.setItem('sc-work-user', JSON.stringify([
+      { key: 'u-one', text: 'Task one', phase: 'own', project: 'p-one', area: null },
+      { key: 'u-two', text: 'Task two', phase: 'own', project: 'p-two', area: null },
+      { key: 'u-none', text: 'Unassigned task', phase: 'own', project: 'none', area: null },
+    ]));
+  });
+  await page.reload();
+  await page.getByText('By project', { exact: true }).click();
+  const groupOf = (name) => page.locator('.phasegroup').filter({ has: page.locator('.taskgroup b', { hasText: name }) });
+  await expect(groupOf('Project One')).toContainText('Task one');
+  await expect(groupOf('Project Two')).toContainText('Task two');
+  await expect(groupOf('Uncategorized')).toContainText('Unassigned task');
+  await page.locator('.projnav').getByText('Project One', { exact: true }).click();
+  await expect(page.getByText('By project', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.phasegroup')).not.toHaveCount(0);
+  await page.evaluate(() => ['sc-work-projects', 'sc-work-user'].forEach((k) => localStorage.removeItem(k)));
 });
 
 test('Work: a task added under a phase, dragged to another phase, then moved to Uncategorized from its menu', async ({ page }) => {
@@ -273,7 +365,7 @@ test('deleting a pin shows a message, and Undo brings it back', async ({ page })
   await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
 });
 
-/* History page. /api/forecast is routed in these tests, so they do not depend on the server side of the forecast. */
+/* History charts on Power and Overview. /api/forecast is routed in these tests, so they do not depend on the server side of the forecast. */
 const FORECAST = {
   at: Date.now(),
   power: { usedMW: 1842, capacityMW: 2400, headroomMW: 558, trendMWPerHour: 38, capacityTrendMWPerHour: 0, minutesToLimit: 880, level: 'warn', windowMin: 60, samples: 60 },
@@ -282,16 +374,15 @@ const FORECAST = {
 };
 const routeForecast = (page, body) => page.route('**/api/forecast', (r) => (body ? r.fulfill({ json: body }) : r.fulfill({ status: 404, json: { error: 'Not found' } })));
 
-test('History draws the demo charts, remembers the range and shows values on hover', async ({ page }) => {
+test('Power draws the demo power graph, remembers the range and shows values on hover', async ({ page }) => {
   await routeForecast(page, null);
-  const errors = await openApp(page, '#/history');
+  const errors = await openApp(page, '#/power');
   await page.evaluate(() => localStorage.removeItem('sc-history-range'));
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
-  const power = page.getByRole('img', { name: 'Power used and capacity in MW over time' });
+  await expect(page.getByRole('heading', { name: 'Power' })).toBeVisible();
+  const power = page.getByRole('img', { name: 'Power consumption and capacity in MW over time' });
   await expect(power).toBeVisible();
-  await expect(page.getByRole('img', { name: /Machines producing/ })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Storage containers full over time' })).toBeVisible();
+  await expect(page.locator('.plegend')).toContainText('Consumption');
   await expect(page.getByText('Power forecast')).toHaveCount(0); // no forecast endpoint: the card stays hidden
   const box = await power.boundingBox();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
@@ -304,19 +395,30 @@ test('History draws the demo charts, remembers the range and shows values on hov
   expect(errors).toEqual([]);
 });
 
-test('History says when history is off and points to Settings', async ({ page }) => {
+test('Overview draws machines and storage over time, and the old History address opens Power', async ({ page }) => {
+  await routeForecast(page, null);
+  const errors = await openApp(page, '#/overview');
+  await expect(page.getByRole('img', { name: /Machines producing/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Storage containers full over time' })).toBeVisible();
+  await page.goto('/#/history');
+  await expect(page.getByRole('heading', { name: 'Power' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'History' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('Power says when history is off and points to Settings', async ({ page }) => {
   await routeForecast(page, null);
   await page.route('**/api/history/info', (r) => r.fulfill({ json: { enabled: false, active: false, retentionDays: 30, sampleSeconds: 60, samples: 0 } }));
   await page.route('**/api/history?*', (r) => r.fulfill({ json: { from: 0, to: 0, stepSeconds: 300, t: [], series: {} } }));
-  await openApp(page, '#/history');
+  await openApp(page, '#/power');
   await expect(page.getByText('History is off.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Open Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });
 
-test('the power forecast shows on History and as a Dashboard favourite', async ({ page }) => {
+test('the power forecast shows on Power and as a Dashboard favourite', async ({ page }) => {
   await routeForecast(page, FORECAST);
-  const errors = await openApp(page, '#/history');
+  const errors = await openApp(page, '#/power');
   const card = page.locator('.forecast');
   await expect(card).toContainText('Needs attention');
   await expect(card).toContainText('14 h 40 min');
@@ -327,7 +429,8 @@ test('the power forecast shows on History and as a Dashboard favourite', async (
   await expect(tile).toContainText('to limit');
   await expect(tile).toContainText('batteries 2 h 10 min left');
   await tile.click();
-  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Power' })).toBeVisible();
+  await expect(page.locator('.forecast')).toBeVisible();
   await page.evaluate(() => localStorage.removeItem('sc-favs'));
   expect(errors).toEqual([]);
 });

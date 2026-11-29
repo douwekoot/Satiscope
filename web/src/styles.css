@@ -150,6 +150,18 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .ctiprow > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctiprow b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
 .history .minor { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+/* Power over time, in the look of the game's power graph (pages/Power.jsx). */
+.pgraph { display: flex; gap: 16px; align-items: stretch; flex-wrap: wrap; }
+.pmain { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.graphpanel { background: var(--ground); border: 1px solid var(--border); border-radius: 4px; padding: 8px 8px 0; }
+.plegend { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 14px; }
+.plegend > span { display: inline-flex; align-items: center; gap: 8px; }
+.plegend i { width: 12px; height: 12px; display: inline-block; }
+.gauge { flex: 0 0 96px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gauge .cells { display: flex; flex-direction: column; gap: 4px; width: 64px; padding: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); }
+.gauge .cells i { height: 28px; background: var(--raised); border: 1px solid var(--border); }
+.gauge .cells i.on { background: var(--text3); border-color: var(--text3); }
+.gauge .gpct { font-size: 20px; font-weight: 500; }
 .forecast .fval { font-size: 20px; line-height: 28px; }
 .forecast .fval small { font-size: 12px; color: var(--text3); margin-left: 4px; }
 .topgrid .ant-statistic-content-value { font-variant-numeric: tabular-nums; }

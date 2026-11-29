@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, App as AntApp, Badge, Button, ConfigProvider, Drawer, Empty, Flex, Grid, Layout, Menu, Tooltip, Typography } from 'antd';
 import {
   AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, CompressOutlined, ContainerOutlined, ExpandOutlined, InboxOutlined,
-  LineChartOutlined, MenuOutlined, PauseOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
+  MenuOutlined, PauseOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
 } from '@ant-design/icons';
 import { C, themeConfig } from './theme.js';
 import { CompanionProvider, gameState, useCompanion } from './companion.jsx';
@@ -14,9 +14,9 @@ import Work from './pages/Work.jsx';
 import Overview from './pages/Overview.jsx';
 import Storage from './pages/Storage.jsx';
 import Settings from './pages/Settings.jsx';
-import History from './pages/History.jsx';
 import Simple from './pages/Simple.jsx';
 import { useStore } from './store.js';
+import AppContextMenu from './contextmenu.jsx';
 import './styles.css';
 
 const NAV = [
@@ -24,22 +24,21 @@ const NAV = [
   { key: 'overview', icon: <BarChartOutlined />, label: 'Overview' },
   { key: 'map', icon: <CompassOutlined />, label: 'Map' },
   { key: 'work', icon: <CheckSquareOutlined />, label: 'Work' },
-  { key: 'trains', icon: <ContainerOutlined />, label: 'Trains' },
   { key: 'power', icon: <ThunderboltOutlined />, label: 'Power' },
+  { key: 'trains', icon: <ContainerOutlined />, label: 'Transport' }, // trains today; drones and trucks later
   { key: 'storage', icon: <InboxOutlined />, label: 'Storage' },
-  { key: 'history', icon: <LineChartOutlined />, label: 'History' },
   { type: 'divider' },
   { key: 'mp', icon: <TeamOutlined />, label: 'Multiplayer', disabled: true },
   { key: 'server', icon: <CloudServerOutlined />, label: 'Server', disabled: true },
   { key: 'settings', icon: <SettingOutlined />, label: 'Settings' },
 ];
-const TITLES = { overview: 'Overview', dashboard: 'Dashboard', map: 'Map', work: 'Work', trains: 'Trains', power: 'Power', storage: 'Storage', history: 'History', settings: 'Settings' };
+const TITLES = { overview: 'Overview', dashboard: 'Dashboard', map: 'Map', work: 'Work', trains: 'Transport', power: 'Power', storage: 'Storage', settings: 'Settings' };
 
 // Pages register here as the port goes on. Until a page exists it shows a placeholder.
-const PAGES = { dashboard: Dashboard, overview: Overview, map: MapPage, trains: Trains, power: Power, work: Work, storage: Storage, history: History, settings: Settings };
+const PAGES = { dashboard: Dashboard, overview: Overview, map: MapPage, trains: Trains, power: Power, work: Work, storage: Storage, settings: Settings };
 
 function useHashPage() {
-  const read = () => { const k = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; return TITLES[k] ? k : 'dashboard'; };
+  const read = () => { const k0 = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; const k = k0 === 'history' ? 'power' : k0; /* History became charts on Power and Overview */ return TITLES[k] ? k : 'dashboard'; };
   const [page, setPage] = useState(read);
   useEffect(() => { const f = () => setPage(read()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   // go('map', 'np-A9') opens the Map tab with that target ringed (#/map?show=...)
@@ -214,11 +213,18 @@ function Shell() {
     );
 }
 
+function RightClickMenu() {
+  const [page, go] = useHashPage();
+  const c = useCompanion();
+  const pages = useMemo(() => NAV.filter((n) => !n.type && !n.disabled), []);
+  return <AppContextMenu page={page} pages={pages} go={go} refresh={c.refresh} />;
+}
+
 export default function App() {
   return (
     <ConfigProvider theme={themeConfig}>
       <AntApp message={{ maxCount: 3 }} notification={{ placement: 'bottomRight' }}>
-        <CompanionProvider><Shell /></CompanionProvider>
+        <CompanionProvider><Shell /><RightClickMenu /></CompanionProvider>
       </AntApp>
     </ConfigProvider>
   );
