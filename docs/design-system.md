@@ -115,7 +115,7 @@ Hand-drawn SVG in `chart.jsx` (`TimeChart`). Thin lines, recessive grid on borde
 - States: Skeleton loading, Empty with "Open Settings" when history is off, info Alert under 3 samples (`HistoryGate`).
 
 ### 4.6 Map
-Drawn on one canvas in metres, cached per `MapCanvas.jsx` (keep per-frame work cheap, no React state on pointer moves). Marks: filled circle producing, ringed dot backed up, dashed ring idle, red triangle † no power; train filled arrow moving, grey square docked, hatched orange square § stopped. Selection is a heavy orange ring. Detail card floats over the map and never resizes it.
+Drawn on one canvas in metres, cached per `MapCanvas.jsx` (keep per-frame work cheap, no React state on pointer moves). Marks (`web/src/map/markers.js`, "Beacons"): healthy things are small and quiet, problems get a larger pictogram on a stem. Machine: small solid dot running, dashed ring idle, heavy ring blocked, red bolt flag † no power. Train: locomotive badge (round dark disc, light rim, side locomotive facing its east/west travel) moving, small grey square parked, orange pause flag § stopped, red cross flag ‡ derailed. Station: rounded bar; generator: bolt (solid on, outlined off); storage: tiny square. Player: round badge in the player's own colour (never orange or red) with a light rim and a helmeted head and shoulders. Selection is a heavy orange ring. Detail card floats over the map and never resizes it.
 
 ### 4.7 Pages
 Full width, no maximum, 16 px gaps. Page head: title left, status line and Refresh right. Dashboard order: figure bar, problem pager and detail, Items table. Simple mode is one window high with no scroll. Tables and lists scroll inside their card, problems never do.

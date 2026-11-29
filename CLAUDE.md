@@ -16,6 +16,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `README.md` | User-facing: run flags, autostart, map usage, tips. Keep it in sync with behaviour. |
 | `docs/design-system.md` | **Read before any UI work in `web/`.** The design system rulebook: tokens, component rules, patterns, writing rules, do and don't, checklist. Also available as the `satiscope-design` skill. |
 | `PRODUCT.md` | Users, purpose, constraints and product principles (Impeccable product context). |
+| `docs/work-list-format.md` | The `.stsc` work list file format (export/import of the Work page, `web/src/workfile.js`). Update with it. |
 | `docs/client-api.md` | The client API: every `/api/*` endpoint, SSE events, settings, history. Update with `src/server.js`. |
 | `docs/design-language.md` | The redesign direction (mock-up D): tokens, layout, components, notification and Work rules. The new app in `web/` follows it. |
 | `DESIGN.md` | Design system map: tokens, named rules, do's and don'ts (compact; read first). Target design: dark, Ant Design, Roboto, one orange attention colour. |
@@ -38,6 +39,7 @@ npm run web:build          # new app (web/, React + Ant Design + Vite) into publ
 npm run web:watch          # rebuild public/app on every change while working on web/
 npm run dev                # web:watch plus the companion (scripts/dev.js): edit, press F5, no restart; dev:demo uses the recorded data; flags pass through
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
+npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
 npm run watch              # autostart watcher (src/autostart.js)
 npm run app                # desktop app: Electron window on the map, starts or reuses the companion

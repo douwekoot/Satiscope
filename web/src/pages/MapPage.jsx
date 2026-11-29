@@ -9,7 +9,7 @@ import {
 import { withContext } from '../contextmenu.jsx';
 import { C } from '../theme.js';
 import { useCompanion, useStaticLayers } from '../companion.jsx';
-import { RULES, buildModel, plural, stateLabel } from '../model.jsx';
+import { RULES, buildModel, plural, stateLabel, trainWhere } from '../model.jsx';
 import { DetailLead, Mark, RefMark, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
 import MapCanvas, { RES, cellOf, prepStatic, problemIdsOf } from '../map/MapCanvas.jsx';
@@ -59,9 +59,9 @@ function infoOf(o, M) {
   if (o.kind === 'train') {
     const st = o.derailed ? 'derailed' : o.speed > 0 ? 'moving' : o.docked ? 'docked' : 'stopped';
     const sev = { derailed: 'derailed', stopped: 'hatch', docked: 'docked', moving: 'producing' }[st];
-    return { sev, mark: st === 'stopped' ? '§' : st === 'derailed' ? '‡' : null, title: o.name, where: `To ${o.to} · ${cell}`,
+    return { sev, mark: st === 'stopped' ? '§' : st === 'derailed' ? '‡' : null, title: o.name, where: o.to ? `To ${o.to} · ${cell}` : cell,
       rule: st === 'stopped' ? RULES.stopped : st === 'derailed' ? RULES.derailed : null,
-      items: [{ key: 's', label: 'State', children: { derailed: 'Derailed', stopped: 'Stopped', docked: 'Docked', moving: 'Moving' }[st] }, { key: 'v', label: 'Speed', children: `${Math.round(o.speed)} km/h` }, { key: 't', label: 'Heading to', children: o.to }] };
+      items: [{ key: 's', label: 'State', children: { derailed: 'Derailed', stopped: 'Stopped', docked: 'Docked', moving: 'Moving' }[st] }, { key: 'v', label: 'Speed', children: `${Math.round(o.speed)} km/h` }, { key: 't', label: 'Heading to', children: o.to || 'Unknown' }] };
   }
   if (o.kind === 'station') {
     const n = M.trains.filter((t) => t.to === o.name).length;
@@ -134,7 +134,7 @@ function showTarget(show, M) {
     return pts.length ? mk(i.machines.map((x) => x.id), pts, `${i.title} on circuit ${i.circuit.id}: ${plural(i.machines.length, 'machine', 'machines')} on it.`) : null;
   }
   const train = show.startsWith('train-') ? M.trains.find((t) => `train-${t.id}` === show) : null;
-  if (train) return mk([train.id], [train.xy], `${train.name} on the way to ${train.to}.`, { ...train, kind: 'train' });
+  if (train) return mk([train.id], [train.xy], `${trainWhere(train)}.`, { ...train, kind: 'train' });
   const pre = show.match(/^(np|starved|area)[-:](.+)$/);
   if (pre) {
     const a = M.areaById[pre[2]]; if (!a) return null;
@@ -250,7 +250,7 @@ export default function MapPage({ go }) {
   const searchOpts = useMemo(() => [
     ...(pins.length ? [{ label: 'Pins', options: pins.map((p) => ({ value: `pin:${p.id}`, label: `${p.title} (${p.kind.toLowerCase()} pin)`, search: `${p.title} ${p.note}` })) }] : []),
     { label: 'Areas', options: M.areas.map((a) => ({ value: `area:${a.id}`, label: a.name })) },
-    { label: 'Trains and stations', options: [...M.trains.map((t) => ({ value: `train:${t.id}`, label: `${t.name} to ${t.to}` })), ...M.stations.map((s) => ({ value: `station:${s.name}`, label: `${s.name} station` }))] },
+    { label: 'Trains and stations', options: [...M.trains.map((t) => ({ value: `train:${t.id}`, label: t.to ? `${t.name} to ${t.to}` : t.name })), ...M.stations.map((s) => ({ value: `station:${s.name}`, label: `${s.name} station` }))] },
     { label: 'Machines', options: Object.values(M.machines.reduce((acc, m) => { const key = `${m.name}|${m.area}`; acc[key] = acc[key] || { value: `m:${m.id}`, label: `${m.name}, ${m.area ? M.areaName(m.area) : 'outside any area'}` }; return acc; }, {})) },
   ], [M, pins]);
   const onFind = (v) => {
