@@ -16,11 +16,13 @@ export function CompanionProvider({ children }) {
   const [updatedAt, setUpdatedAt] = useState(null);
   const [staticAt, setStaticAt] = useState(0); // changes when the companion has reloaded the static layers
   const [refreshing, setRefreshing] = useState(false);
+  const [update, setUpdate] = useState(null); // /api/update: { current, available, latest, error, busy, tokenSet, canInstall }; null when not offered
   const alertListeners = useRef(new Set());
 
   useEffect(() => {
     let closed = false;
     getJson('/api/live').then((d) => { if (!closed && d && Object.keys(d).length) { setLive(d); setUpdatedAt(Date.now()); } }).catch(() => {});
+    getJson('/api/update').then((d) => !closed && setUpdate(d)).catch(() => {});
     getJson('/api/alerts').then((d) => !closed && setAlerts(d)).catch(() => {});
     const es = new EventSource('/api/events');
     es.onopen = () => setConnected(true);
@@ -35,6 +37,7 @@ export function CompanionProvider({ children }) {
     }));
     on('alerts', (d) => { setAlerts((old) => [...old, ...d].slice(-30)); alertListeners.current.forEach((fn) => fn(d)); });
     on('static', (d) => setStaticAt(d.at));
+    on('update', (d) => setUpdate(d));
     return () => { closed = true; es.close(); };
   }, []);
 
@@ -46,8 +49,8 @@ export function CompanionProvider({ children }) {
   const onAlerts = useCallback((fn) => { alertListeners.current.add(fn); return () => alertListeners.current.delete(fn); }, []);
 
   const value = useMemo(
-    () => ({ status, live, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts }),
-    [status, live, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts],
+    () => ({ status, live, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update }),
+    [status, live, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

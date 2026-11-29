@@ -12,6 +12,7 @@ import { ALERT_DEFAULTS, cleanAlertSettings } from './alerts.js';
 import { HISTORY_DEFAULTS, cleanHistorySettings } from './history.js';
 import { FORECAST_DEFAULTS, cleanForecastSettings, forecastOf } from './forecast.js';
 import { BACKUP_DEFAULTS, cleanBackupSettings } from './backups.js';
+import { UPDATE_DEFAULTS, cleanUpdateSettings } from './updater.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
@@ -67,9 +68,11 @@ export class CompanionServer {
     settingsFile = null, // where changed settings are saved; null = only until the companion stops
     history = null, // HistoryStore behind /api/history (null: those endpoints answer 503)
     forecast = {}, // forecast thresholds (src/forecast.js FORECAST_DEFAULTS)
+    updater = null, // Updater (src/updater.js): /api/update and the updates settings; null under --demo
     backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
   } = {}) {
-    Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history, backups });
+    Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history, backups, updater });
+    updater?.setOnChange?.(() => this.#broadcast('update', updater.info()));
     this.forecastOpts = { ...FORECAST_DEFAULTS, ...forecast };
     this.summary = null; // newest Summary (analysis.analyze), for the forecast's live battery flow
     this.alerts = []; // recent alerts, newest last (the desktop app shows them as toasts)
@@ -245,7 +248,8 @@ export class CompanionServer {
       history: this.history ? { ...this.history.opts } : null,
       forecast: { ...this.forecastOpts },
       backups: this.backups ? { ...this.backups.opts } : null,
-      defaults: { alerts: { ...ALERT_DEFAULTS }, history: { ...HISTORY_DEFAULTS }, forecast: { ...FORECAST_DEFAULTS }, backups: { ...BACKUP_DEFAULTS } },
+      updates: this.updater ? { ...this.updater.opts } : null,
+      defaults: { alerts: { ...ALERT_DEFAULTS }, history: { ...HISTORY_DEFAULTS }, forecast: { ...FORECAST_DEFAULTS }, backups: { ...BACKUP_DEFAULTS }, updates: { ...UPDATE_DEFAULTS } },
       saved: !!this.settingsFile,
     };
   }
@@ -272,8 +276,8 @@ export class CompanionServer {
     if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
     const body = await this.#readJson(req, res);
     if (!body) return;
-    if (!('alerts' in body) && !('history' in body) && !('forecast' in body) && !('backups' in body)) return json(res, { error: 'Nothing to change: send alerts, history, forecast and/or backups' }, 400);
-    let alerts; let historyChange; let forecastChange; let backups;
+    if (!('alerts' in body) && !('history' in body) && !('forecast' in body) && !('backups' in body) && !('updates' in body)) return json(res, { error: 'Nothing to change: send alerts, history, forecast, backups and/or updates' }, 400);
+    let alerts; let historyChange; let forecastChange; let backups; let updates;
     try {
       if ('alerts' in body) alerts = cleanAlertSettings(body.alerts);
       if ('history' in body) historyChange = cleanHistorySettings(body.history);
@@ -283,12 +287,14 @@ export class CompanionServer {
         if (m.warnMinutes > m.watchMinutes) throw new Error('warnMinutes must not be larger than watchMinutes');
       }
       if ('backups' in body) backups = cleanBackupSettings(body.backups);
+      if ('updates' in body) updates = cleanUpdateSettings(body.updates);
     } catch (e) {
       return json(res, { error: e.message }, 400);
     }
     if (alerts && !this.alertEngine) return json(res, { error: 'No alerts in this companion' }, 409);
     if (historyChange && !this.history) return json(res, { error: 'No history in this companion' }, 409);
     if (backups && !this.backups) return json(res, { error: 'No backups in this companion' }, 409);
+    if (updates && !this.updater) return json(res, { error: 'No updates in this companion' }, 409);
     const saves = [];
     if (alerts) {
       const next = { ...this.alertEngine.opts, ...alerts };
@@ -309,6 +315,10 @@ export class CompanionServer {
       const next = { ...this.backups.opts, ...backups };
       this.backups.setOptions(next);
       saves.push(['backups', next]);
+    }
+    if (updates) {
+      this.updater.setOptions(updates);
+      saves.push(['updates', { ...this.updater.opts }]);
     }
     if (this.settingsFile) {
       try {
@@ -365,12 +375,35 @@ export class CompanionServer {
     }
   }
 
+  // POST /api/update/check | install | token  (same guard as settings; token body: { token: string | null }).
+  async #postUpdate(p, req, res) {
+    if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+    const body = await this.#readJson(req, res);
+    if (!body) return;
+    if (!this.updater) return json(res, { error: 'Updates are not available' }, 503);
+    try {
+      if (p === '/api/update/check') return json(res, await this.updater.check());
+      if (p === '/api/update/install') {
+        await this.updater.install();
+        return json(res, this.updater.info());
+      }
+      if (p === '/api/update/token') {
+        this.updater.setToken(body.token ?? null);
+        return json(res, this.updater.info());
+      }
+    } catch (e) {
+      return json(res, { error: e.message }, 409);
+    }
+    return send(res, 404, 'text/plain', 'Not found');
+  }
+
   async #handle(req, res) {
     if (!this.#hostAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
     const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
     const p = url.pathname;
     if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
     if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
+    if (req.method === 'POST' && p.startsWith('/api/update/')) return this.#postUpdate(p, req, res);
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'Method not allowed');
 
     if (VENDOR[p]) {
@@ -421,6 +454,7 @@ export class CompanionServer {
     if (p === '/api/live') return json(res, this.live ?? {});
     if (p === '/api/alerts') return json(res, this.alerts);
     if (p === '/api/settings') return json(res, this.settings());
+    if (p === '/api/update') return this.updater ? json(res, this.updater.info()) : json(res, { error: 'Updates are not available' }, 503);
     if (p === '/api/history') return this.#getHistory(url, res);
     if (p === '/api/forecast') return this.#getForecast(res);
     if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, { error: 'History is not available' }, 503);

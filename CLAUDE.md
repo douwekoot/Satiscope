@@ -45,7 +45,7 @@ npm run watch              # autostart watcher (src/autostart.js)
 npm run app                # desktop app: Electron window on the map, starts or reuses the companion
 npm run app:icon           # redraw electron/icon.png + icon.ico
 npm run app:build          # portable exe in dist/ (electron-builder, config in package.json "build", asar off)
-npm run app:installer      # release installer dist/Satiscope-Setup-<version>.exe (NSIS, build/installer.nsh)
+npm run app:installer      # release installer dist/Satiscope-Setup-<version>.exe (Inno Setup, build/satiscope.iss)
 npm run app:shortcuts      # Desktop + Start menu .lnk to dist/win-unpacked/Satiscope.exe (-- remove)
 npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 ```
@@ -108,6 +108,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - `src/index.js`: thin CLI entry: flags and config into `startCore`, console output, `--open`, signals. `--headless`: no per-poll summary, no `--open`.
 - `src/history.js`: saved history in SQLite (built-in `node:sqlite`, Node >= 22.13, CI on 24). `HistoryStore` samples compact metrics (`metricsOf`) at most once per `sampleSeconds` (paused game: none), prunes to `retentionDays` on every write (0 = off, deletes), and answers `query()` as columnar buckets for `/api/history`. File: `config.historyFile()` (`USER_DIR/history.sqlite`, gitignored in the project folder); `--demo` uses memory seeded by `demo.seedDemoHistory`. Config key `history`; changed through `POST /api/settings` (`cleanHistorySettings`). If `node:sqlite` fails to load the companion runs without history.
 - `src/forecast.js`: rule-based power forecast, `forecastOf` (least-squares trend of `powerUsedMW` over `windowMin` of history + live battery flow from the Summary: level ok/watch/warn, minutes to the limit, battery time left). Served at `GET /api/forecast`; config key `forecast` (`windowMin`, `watchMinutes`, `warnMinutes`), changed through `POST /api/settings` (`cleanForecastSettings`).
+- `src/updater.js`: update check and install. `Updater` asks GitHub Releases (`updates` config: `enabled`, `auto` off, `repo`, `checkHours`) for a newer `Satiscope-Setup-<version>.exe`, downloads it with its `.sha256` asset (refuses without or on mismatch), runs it silently (`/VERYSILENT ... /relaunch=1`). Token (fine-grained, Contents read, only while the repo is private) is stored with Windows DPAPI in `USER_DIR/update-token.dat` via `POST /api/update/token`, never returned or logged (`SATISCOPE_UPDATE_TOKEN` overrides). Public launch: make the repo public, nothing else changes. Not created under `--demo`/`--once`. Settings page Updates card, `useUpdateNotice` in App.jsx.
 - `src/demo.js`: `--demo` fetchFn for Poller and CompanionServer. Answers the fast endpoints from `test/fixtures`
   (session name "Demo world") and draws the static layers (belts, rails, power lines, poles) from the recorded
   positions. No save fallback. Imported only under `--demo`, since packaged builds leave out `test/`.
@@ -128,8 +129,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   asar off; builds leave out `public/assets/` (game art). `--watch` runs the watcher detached and exits.
   `"app": false`: no window; opens the browser and keeps a tray icon while it owns the companion (attached: tray +
   notification only, nothing over the game).
-- Installer (`npm run app:installer`): `build/installer.nsh` (per-user only, options page, choices remembered in
-  `HKCU\Software\Satiscope\Installer`, Startup shortcut `Satiscope.exe --watch`) runs `scripts/setup.js` through
+- Installer (`npm run app:installer` = `scripts/build-installer.js`: electron-builder `--win dir`, then ISCC on `build/satiscope.iss`, version from package.json, e.g. 0.1.0-alpha.1): Inno Setup, per user, no admin; ticked tasks and the world/port page are remembered by Inno for the next install or update (silent: `/VERYSILENT`, `/World=`, `/FrmPort=`, `/Port=`, `/relaunch=1` starts the app again), Startup shortcut `Satiscope.exe --watch`; it runs `scripts/setup.js` through
   Satiscope.exe as Node: merges settings into `USER_DIR/config.json`, FRM via Satisfactory Mod Manager
   (`smmanager://install?modID=FicsitRemoteMonitoring`; downloads SMM's setup only if missing, runs it only when
   checksum and SignPath signature match), FRM autostart (`FicsitRemoteMonitoring.uWS.Autostart` in the game's

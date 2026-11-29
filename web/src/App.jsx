@@ -143,9 +143,37 @@ function useDesktopAlerts(go) {
   }), [notification, onAlerts]);
 }
 
+// A new version is announced once per version (sc-update-seen), as a notification with Install (installed app) and Details.
+function useUpdateNotice(go) {
+  const { notification, message } = AntApp.useApp();
+  const { update } = useCompanion();
+  const version = update?.available ? update.latest.version : null;
+  useEffect(() => {
+    if (!version || localStorage.getItem('sc-update-seen') === version) return;
+    localStorage.setItem('sc-update-seen', version);
+    const key = `update-${version}`;
+    const install = () => {
+      notification.destroy(key);
+      fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+        .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); message.info('Installing the update. Satiscope restarts when it is done.'); })
+        .catch((e) => message.error(`Could not install the update: ${e.message}.`));
+    };
+    notification.info({
+      key, placement: 'bottomRight', duration: 0, title: `Satiscope ${version} is available`,
+      description: `You have ${update.current}.`,
+      actions: <>
+        <Button size="small" onClick={() => { go('settings'); notification.destroy(key); }}>Details</Button>
+        {update.canInstall ? <Button size="small" type="primary" style={{ marginLeft: 8 }} onClick={install}>Install now</Button> : null}
+      </>,
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
+}
+
 function Shell() {
   const [page, go] = useHashPage();
   useDesktopAlerts(go);
+  useUpdateNotice(go);
   const c = useCompanion();
   const narrow = !Grid.useBreakpoint().md;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
