@@ -34,9 +34,19 @@ export function demoStatic(fx = loadFixtures()) {
   const gens = fx.getGenerators.filter((g) => g.location);
   const powerPoles = gens.map((g, i) => ({ ID: `demo-pole-${i}`, Name: 'Power Pole Mk.1', location: g.location }));
   const cables = gens.slice(1).map((g, i) => seg(`demo-cable-${i}`, 'Power Line', at(gens[i]), at(g)));
+  // Pipes: a line from every other factory to the next one; hypertube: one run between the first two generators.
+  const pipes = factories.slice(1).filter((_, i) => i % 2 === 0).map((f, i) => seg(`demo-pipe-${i}`, 'Pipeline Mk.1', at(factories[i * 2]), at(f)));
+  const hyper = gens.length > 1 ? [seg('demo-tube-0', 'Hypertube', at(gens[0]), at(gens[1]))] : [];
+  const entrances = gens.slice(0, 2).map((g, i) => ({ ID: `demo-hyper-${i}`, Name: 'Hypertube Entrance', location: g.location }));
+  // Resource nodes: a few around the first factories, one of each kind of resource, purity and form.
+  const KINDS = [['Iron Ore', 'Pure', 'Solid', 'Node', true], ['Copper Ore', 'Normal', 'Solid', 'Node', false], ['Limestone', 'Impure', 'Solid', 'Node', false], ['Crude Oil', 'Normal', 'Liquid', 'Node', false], ['Nitrogen Gas', 'Pure', 'Gas', 'Fracking Satellite', false], ['Geyser', 'Normal', 'Invalid', 'Geyser', false]];
+  const nodes = KINDS.map(([Name, Purity, ResourceForm, NodeType, Exploited], i) => {
+    const f = factories[i % factories.length];
+    return { ID: `demo-node-${i}`, Name, Purity, ResourceForm, NodeType, Exploited, location: { x: f.location.x + 1500 + i * 400, y: f.location.y - 1500, z: 0 } };
+  });
   return {
-    getBelts: belts, getPipes: [], getTrainRails: rails, getHypertube: [],
-    getCables: cables, getPowerPoles: powerPoles, getResourceNode: [], getHyperEntrance: [],
+    getBelts: belts, getPipes: pipes, getTrainRails: rails, getHypertube: hyper,
+    getCables: cables, getPowerPoles: powerPoles, getResourceNode: nodes, getHyperEntrance: entrances,
   };
 }
 

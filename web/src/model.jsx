@@ -63,7 +63,7 @@ export function buildModel(live, status) {
   }
   const stations = (live?.stations || []).map((s) => ({ name: s.name, xy: [m(s.x), m(s.y)] }));
   const trains = (live?.trains || []).map((t, i) => ({ id: t.id, name: `Train ${i + 1}`, to: t.to, speed: t.speed, docked: t.docked, derailed: t.derailed, xy: [m(t.x), m(t.y)] }));
-  const players = (live?.players || []).map((p) => ({ name: p.name, online: p.online, xy: [m(p.x), m(p.y)] }));
+  const players = (live?.players || []).map((p) => ({ name: p.name, online: p.online, hp: p.hp, xy: [m(p.x), m(p.y)] }));
   const p = health.power;
   const power = p ? { used: p.usedMW, cap: p.capacityMW, peak: p.peakMW, fuse: p.fuse, circuits: p.circuits || [] } : null;
   const items = (health.items || []).map((i) => ({ name: i.name, made: i.made, used: i.used }));
