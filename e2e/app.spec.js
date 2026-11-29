@@ -267,7 +267,7 @@ test('Overview lists production and factories, and a new factory is remembered',
   await page.evaluate(() => localStorage.removeItem('sc-factories'));
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  await expect(page.getByText('Production', { exact: true })).toBeVisible();
+  await expect(page.getByText('Items per minute', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'New factory' }).click();
   await page.getByLabel('Name').fill('Test works');
   await page.getByLabel('Areas').click();
@@ -277,8 +277,12 @@ test('Overview lists production and factories, and a new factory is remembered',
   await expect(page.getByText('Test works').first()).toBeVisible();
   await page.reload();
   await expect(page.getByText('Test works').first()).toBeVisible();
-  await page.getByText('Test works').first().click();
+  await page.getByRole('option', { name: /Test works/ }).click();
+  await page.getByRole('button', { name: 'Open details' }).click();
   await expect(page.locator('.ant-modal')).toContainText('Lines');
+  await page.keyboard.press('Escape');
+  await page.locator('.ant-segmented-item', { hasText: 'Chart' }).click();
+  await expect(page.getByRole('group', { name: /Flow of resources/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
