@@ -9,6 +9,13 @@
   "detector": {
     "ignoreRules": [],
     "ignoreFiles": [],
-    "ignoreValues": []
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-11-29T21:00:06.783Z",
+        "reason": "project design system specifies Roboto (CLAUDE.md, DESIGN.md); not changed in this task"
+      }
+    ]
   }
 }
