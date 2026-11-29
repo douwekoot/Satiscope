@@ -10,6 +10,7 @@ import { loadSaveLayers } from './save.js';
 import { HistoryStore } from './history.js';
 import { SaveBackups, DemoBackups } from './backups.js';
 import { DEFAULTS, historyFile } from './config.js';
+import { Updater } from './updater.js';
 
 const noop = () => {};
 
@@ -72,6 +73,9 @@ export async function startCore(o = {}) {
     : new SaveBackups({ ...(o.backups || {}), saveDir: saveDir || undefined, log: (m) => log(`[${new Date().toLocaleTimeString()}] ${m}`) });
   backups?.start();
 
+  // Update check (packaged and source runs alike; the install step only works in the installed app). Not in demo.
+  const updater = once || demo || !serve ? null : new Updater(o.updates, { log: (m) => log(m) });
+
   let server = null;
   if (serve && !once) {
     server = new CompanionServer({
@@ -82,6 +86,7 @@ export async function startCore(o = {}) {
       history,
       forecast: o.forecast,
       backups,
+      updater,
       settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
       fetchFn,
       loadSave: demo ? null : () => loadSaveLayers({ dir: saveDir }),
@@ -95,6 +100,7 @@ export async function startCore(o = {}) {
       err.cause = e;
       throw err;
     }
+    updater?.start();
     server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
   }
 
@@ -153,6 +159,7 @@ export async function startCore(o = {}) {
     async stop() {
       poller.stop();
       backups?.stop();
+      updater?.stop();
       await server?.close();
       history?.close();
     },

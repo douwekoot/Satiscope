@@ -116,7 +116,11 @@ Satiscope runs locally on Windows. Use the installer or run from source.
 
 **Installer.** Download `Satiscope-Setup-<version>.exe` from the [latest release](https://github.com/douwekoot/Satiscope/releases/latest) and run it.
 
-Settings are saved in `%APPDATA%\Satiscope\config.json`. Run the installer again to change them. Windows SmartScreen may warn because the installer isn't code-signed.
+Settings are saved in `%APPDATA%\Satiscope\config.json`. Run the installer again to change them. Windows SmartScreen may warn because the installer isn't code-signed (More info, then Run anyway).
+
+**Updates.** The app looks for a newer release on GitHub every few hours and offers it (a notice and Settings, Updates). Installing downloads the new `Satiscope-Setup-<version>.exe`, checks its SHA-256 and runs it silently with your earlier choices; it needs a `.sha256` file next to the installer in the release. While the repo is private, add a read-only GitHub token in Settings; it is stored encrypted for your Windows user.
+
+Build the installer yourself with `npm run app:installer` (needs [Inno Setup](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`).
 
 **From source:**
 
