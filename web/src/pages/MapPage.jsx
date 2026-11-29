@@ -8,8 +8,8 @@ import {
 } from '@ant-design/icons';
 import { C } from '../theme.js';
 import { useCompanion, useStaticLayers } from '../companion.jsx';
-import { buildModel, stateLabel } from '../model.jsx';
-import { Mark, RefMark, fmt } from '../common.jsx';
+import { RULES, buildModel, plural, stateLabel } from '../model.jsx';
+import { DetailLead, Mark, RefMark, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
 import MapCanvas, { RES, cellOf, prepStatic } from '../map/MapCanvas.jsx';
 import { useWorldBg } from '../map/worldbg.js';
@@ -21,7 +21,7 @@ const LAYER_GROUPS = [
   ['Power', [['cables', 'Power lines']]],
   ['World', [['nodes', 'Resource nodes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins']]],
 ];
-const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
+export const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
 
 /* Marks for the key: the shapes the canvas draws. */
 function KeyMark({ sev }) {
@@ -31,7 +31,9 @@ function KeyMark({ sev }) {
     blocked: <g><circle cx="6" cy="6" r="4.5" fill="none" stroke={C.text2} strokeWidth="1.5" /><circle cx="6" cy="6" r="1.6" fill={C.text2} /></g>,
     idle: <circle cx="6" cy="6" r="4.5" fill="none" stroke={C.text3} strokeWidth="1.5" strokeDasharray="2 2" />,
     red: <polygon points="6,1 11,11 1,11" fill={C.red} />,
-    derailed: <polygon points="6,1 11,11 1,11" fill={C.red} />,
+    derailed: <g><circle cx="6" cy="6" r="5.5" fill={C.red} /><path d="M3.5 3.5L8.5 8.5M8.5 3.5L3.5 8.5" stroke={C.ink} strokeWidth="1.6" /></g>,
+    docked: <rect x="1.5" y="1.5" width="9" height="9" fill={C.text3} />,
+    moving: <polygon points="1,1.5 11,6 1,10.5" fill={C.text} />,
     hatch: <g><defs><pattern id="keyhatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill={C.surface} /><rect width="2" height="4" fill={C.orange} /></pattern></defs><rect x="1.5" y="1.5" width="9" height="9" fill="url(#keyhatch)" stroke={C.orange} strokeWidth="1.5" /></g>,
   }[sev];
   return <svg width={s} height={s} viewBox="0 0 12 12" aria-hidden="true" style={{ flex: 'none', display: 'block' }}>{g}</svg>;
@@ -43,7 +45,7 @@ function infoOf(o, M) {
   if (o.kind === 'machine') {
     const np = o.state === 'unpowered';
     return { sev: np ? 'red' : o.state, mark: np ? '†' : null, title: o.name, where: `${o.recipe || 'No recipe'} · ${o.area ? M.areaName(o.area) : 'Outside any area'} · ${cell}`,
-      rule: np ? 'No circuit. Connect it to a power pole, or remove it.' : o.state === 'blocked' ? 'Output is full. Take items out, or add a belt to storage.' : null,
+      rule: np ? RULES.machineNoPower : o.state === 'blocked' ? 'Output is full. Take items out, or add a belt to storage.' : null,
       items: [{ key: 's', label: 'State', children: stateLabel(o.state) }, { key: 'p', label: 'Productive', children: o.prod != null ? `${o.prod}%` : '–' }, { key: 'k', label: 'Clock', children: `${o.speed}%` }, { key: 'w', label: 'Power', children: np ? 'None' : `${o.mw} of ${o.maxMw} MW` }] };
   }
   if (o.kind === 'generator') {
@@ -51,14 +53,13 @@ function infoOf(o, M) {
       items: [{ key: 'l', label: 'Load', children: `${o.load}%` }, { key: 'c', label: 'Capacity', children: `${o.cap} MW` }] };
   }
   if (o.kind === 'storage') {
-    const full = o.used >= o.slots;
-    return { sev: full ? 'blocked' : 'idle', title: 'Storage container', where: cell, items: [{ key: 'u', label: 'Slots used', children: `${o.used} of ${o.slots}` }, { key: 'c', label: 'Holds', children: (o.contents || []).join(', ') || 'Empty' }] };
+    return { sev: o.full ? 'blocked' : 'idle', title: o.full ? 'Storage container, full' : 'Storage container', where: `${o.area ? M.areaName(o.area) : 'Outside any area'} · ${cell}`, items: [{ key: 'u', label: 'Slots used', children: `${o.used} of ${o.slots}` }, { key: 'c', label: 'Holds', children: (o.contents || []).join(', ') || 'Empty' }] };
   }
   if (o.kind === 'train') {
     const st = o.derailed ? 'derailed' : o.speed > 0 ? 'moving' : o.docked ? 'docked' : 'stopped';
-    const sev = { derailed: 'red', stopped: 'hatch', docked: 'blocked', moving: 'producing' }[st];
+    const sev = { derailed: 'derailed', stopped: 'hatch', docked: 'docked', moving: 'producing' }[st];
     return { sev, mark: st === 'stopped' ? '§' : st === 'derailed' ? '‡' : null, title: o.name, where: `To ${o.to} · ${cell}`,
-      rule: st === 'stopped' ? 'Stopped between stations. Check the track and the signals ahead.' : st === 'derailed' ? 'Off the track. Re-rail it or rebuild the track section.' : null,
+      rule: st === 'stopped' ? RULES.stopped : st === 'derailed' ? RULES.derailed : null,
       items: [{ key: 's', label: 'State', children: { derailed: 'Derailed', stopped: 'Stopped', docked: 'Docked', moving: 'Moving' }[st] }, { key: 'v', label: 'Speed', children: `${Math.round(o.speed)} km/h` }, { key: 't', label: 'Heading to', children: o.to }] };
   }
   if (o.kind === 'station') {
@@ -78,15 +79,10 @@ function infoOf(o, M) {
 
 function MapInfo({ o, M, onClose, onPick, go }) {
   const s = infoOf(o, M); if (!s) return null;
-  const sevCol = s.sev === 'red' ? C.red : C.orange;
   return (
-    <Card size="small" className="mapinfo detail" title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev} /> : s.node ? <span className="nodedot" style={{ background: RES[o.type] }} /> : null}{s.title}<RefMark m={s.mark} sev={s.sev === 'red' ? 'red' : 'orange'} /></Flex>}
+    <Card size="small" className="mapinfo detail" title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev} /> : s.node ? <span className="nodedot" style={{ background: RES[o.type] }} /> : null}{s.title}<RefMark m={s.mark} sev={s.sev} /></Flex>}
       extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined />} onClick={onClose} />}>
-      <div className="dlead">
-        <div className="dwhere">{s.where}</div>
-        {s.rule ? <div className="dact" style={{ borderLeftColor: sevCol }}><div className="ktitle">What to do</div><div className="dacttext">{s.rule}</div></div> : null}
-        <div className="facts">{s.items.map((it) => <div key={it.key} className="fact"><div className="ktitle">{it.label}</div><div>{it.children}</div></div>)}</div>
-      </div>
+      <DetailLead s={s} />
       {s.machines?.length ? (
         <div className="dlist"><div className="ktitle">Machines <b className="num">{s.machines.length}</b></div>
           <List size="small" dataSource={s.machines.slice(0, 40)} renderItem={(m) => (
@@ -114,11 +110,21 @@ function showTarget(show, M) {
     if (t.type === 'circuit') {
       const cs = new Set(t.circuits || [t.id]); const ms = M.machines.filter((x) => cs.has(x.circuit)); const gs = M.generators.filter((x) => cs.has(x.circuit));
       const pts = [...ms.map((x) => x.xy), ...gs.map((x) => x.xy)];
-      return pts.length ? mk(ms.map((x) => x.id), pts, `${a.title || 'Circuit'}: ${ms.length} machines on it.`) : null;
+      return pts.length ? mk(ms.map((x) => x.id), pts, `${a.title || 'Circuit'}: ${plural(ms.length, 'machine', 'machines')} on it.`) : null;
     }
     return null;
   }
   if (show.startsWith('store:')) { const st = M.storage.find((x) => x.id === show.slice(6)); return st ? mk([st.id], [st.xy], `Storage in ${M.areaName(st.area)}: ${st.used} of ${st.slots} slots used.`, { ...st, kind: 'storage' }) : null; }
+  if (show.startsWith('station:')) {
+    const s = M.stations.find((x) => x.name === show.slice(8)); if (!s) return null;
+    return mk([], [s.xy], `${s.name} station.`, { ...s, id: `st-${s.name}`, kind: 'station' });
+  }
+  if (/^(fuse|battery)-/.test(show)) {
+    const i = M.issues.find((x) => x.key === show); if (!i) return null;
+    const gs = M.generators.filter((g) => (i.circuit.circuits || [i.circuit.id]).includes(g.circuit));
+    const pts = [...i.machines.map((x) => x.xy), ...gs.map((g) => g.xy)];
+    return pts.length ? mk(i.machines.map((x) => x.id), pts, `${i.title} on circuit ${i.circuit.id}: ${plural(i.machines.length, 'machine', 'machines')} on it.`) : null;
+  }
   const train = show.startsWith('train-') ? M.trains.find((t) => `train-${t.id}` === show) : null;
   if (train) return mk([train.id], [train.xy], `${train.name} on the way to ${train.to}.`, { ...train, kind: 'train' });
   const pre = show.match(/^(np|starved|area)[-:](.+)$/);
@@ -126,9 +132,9 @@ function showTarget(show, M) {
     const a = M.areaById[pre[2]]; if (!a) return null;
     const ms = pre[1] === 'np' ? M.machinesOf(a.id, 'unpowered') : M.machinesOf(a.id);
     const c = [(a.box[0] + a.box[2]) / 2, (a.box[1] + a.box[3]) / 2];
-    return mk(ms.map((x) => x.id), ms.length ? ms.map((x) => x.xy) : [c], pre[1] === 'np' ? `${ms.length} machines without power in ${a.name}.` : `${a.name}: ${ms.length} machines.`, { ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' });
+    return mk(ms.map((x) => x.id), ms.length ? ms.map((x) => x.xy) : [c], pre[1] === 'np' ? `${plural(ms.length, 'machine', 'machines')} without power in ${a.name}.` : `${a.name}: ${plural(ms.length, 'machine', 'machines')}.`, { ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' });
   }
-  if (show.startsWith('short-')) { const name = show.slice(6); const ms = M.machines.filter((x) => x.recipe === name); return ms.length ? mk(ms.map((x) => x.id), ms.map((x) => x.xy), `${name} is made here by ${ms.length} machines.`) : null; }
+  if (show.startsWith('short-')) { const name = show.slice(6); const ms = M.machines.filter((x) => x.recipe === name); return ms.length ? mk(ms.map((x) => x.id), ms.map((x) => x.xy), `${name} is made here by ${plural(ms.length, 'machine', 'machines')}.`) : null; }
   return null;
 }
 
@@ -148,7 +154,8 @@ export default function MapPage({ go }) {
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [picked, setPicked] = useState(null);
   const [view, setView] = useState({ scale: 0.1 });
-  const [hover, setHover] = useState('');
+  const hoverEl = useRef(null); // the cursor readout is written straight to the DOM: a React render per mouse move made dragging slow
+  const [anchorEl, setAnchorEl] = useState(null); // the pin form, pinned to its map point by the canvas
   const [q, setQ] = useState('');
   const bg = useWorldBg(mode);
   const canvas = useRef(null);
@@ -201,7 +208,8 @@ export default function MapPage({ go }) {
     { key: 'import', label: 'Import pins', icon: <UploadOutlined /> },
   ], onClick: ({ key }) => { if (key === 'export') downloadPins(pins, world); else fileIn.current?.click(); } };
 
-  const problemIds = useMemo(() => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]), [M]);
+  const problemIds = useMemo(() => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
+    ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]), [M]);
 
   // Show on map: the target may arrive after the first render (live data comes by SSE), so it is looked up until the
   // data is there, then the view flies to it once.
@@ -244,7 +252,7 @@ export default function MapPage({ go }) {
   );
   const keyPanel = (
     <Flex vertical gap={8} style={{ width: 230 }}>
-      {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['derailed', 'Train derailed ‡'], ['hatch', 'Train stopped §']].map(([s, l]) => <Flex key={s} align="center" gap={8}><KeyMark sev={s} />{l}</Flex>)}
+      {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['moving', 'Train moving'], ['docked', 'Train docked'], ['hatch', 'Train stopped §'], ['derailed', 'Train derailed ‡']].map(([s, l]) => <Flex key={s} align="center" gap={8}><KeyMark sev={s} />{l}</Flex>)}
       <Divider style={{ margin: '2px 0' }} /><div className="ktitle">Resource nodes</div>
       <div className="nodekey">{Object.keys(RES).map((n) => <span key={n}><span className="nodedot" style={{ background: RES[n] }} />{n}</span>)}</div>
       <div className="sub">Bigger dot: purer node. Dot with a centre: has a miner.</div>
@@ -280,17 +288,18 @@ export default function MapPage({ go }) {
   return (
     <div className="mapwrap">
       {toolbar}
-      {pinForm ? <PinForm pin={pinForm.pin} editing={pinForm.editing} onSave={savePin} onCancel={() => setPinForm(null)} /> : null}
       {target ? <Alert type="info" showIcon={false} title={target.text} closable={{ 'aria-label': 'Stop highlighting' }} onClose={() => setTarget(null)} /> : null}
       {bg.state === 'missing' ? <Alert type="warning" showIcon={false} title="World map not downloaded" description={<span>Run <code>npm run map:fetch</code> to download it. The map shows the plain ground until then.</span>} /> : null}
-      <div className={`mapstage${info && !narrow ? ' withinfo' : ''}`}>
-        <div className="mapview">
+      {/* The detail card and the pin form float over the map, so the canvas keeps its size when they open. */}
+      <div className="mapstage">
+        <div className={`mapview${info && !narrow ? ' withinfo' : ''}`}>
           <Dropdown trigger={['contextMenu']} menu={{ items: [{ key: 'pin', label: 'Add pin here', icon: <PushpinOutlined /> }], onClick: () => ctxAt.current && startPin(...ctxAt.current) }}>
           <div className="bigmapwrap">
           <MapCanvas ref={canvas} M={M} S={S} layers={L} pins={pins} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
             ringIds={target ? target.ids : new Set()} selId={picked?.id} onPick={setPicked}
             onView={(v) => setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? { scale: v.scale } : o))}
-            onHover={(x, y) => setHover(x == null ? '' : `${cellOf(x, y)} · ${fmt(x)} m, ${fmt(y)} m`)} />
+            anchor={pinForm ? { el: anchorEl, xy: [pinForm.pin.x, pinForm.pin.y] } : null}
+            onHover={(x, y) => { if (hoverEl.current) hoverEl.current.textContent = x == null ? '' : `${cellOf(x, y)} · ${fmt(x)} m, ${fmt(y)} m`; }} />
           </div>
           </Dropdown>
           <Space.Compact orientation="vertical" className="mapzoom">
@@ -300,9 +309,14 @@ export default function MapPage({ go }) {
             <Tooltip title={player ? `Go to ${player.name}` : 'No player'} placement="left"><Button icon={<UserOutlined />} aria-label="Go to player" disabled={!player} onClick={() => player && canvas.current?.flyTo([player.xy], 60)} /></Tooltip>
           </Space.Compact>
           <div className="mapbg"><Segmented size="small" value={mode} onChange={setMode} options={[{ value: 'colour', label: 'Colour map' }, { value: 'dark', label: 'Dark map' }]} aria-label="Map background" /></div>
-          <div className="mapscale" aria-hidden="true"><div className="bar" style={{ width: sb.px }} /><span>{sb.label}</span>{hover ? <span className="sub">{hover}</span> : null}</div>
+          <div className="mapscale" aria-hidden="true"><div className="bar" style={{ width: sb.px }} /><span>{sb.label}</span><span className="sub" ref={hoverEl} /></div>
+          {info && !narrow ? <div className="mapfloat">{info}</div> : null}
+          {pinForm ? (
+            <div className="mapanchor" ref={setAnchorEl}>
+              <PinForm pin={pinForm.pin} editing={pinForm.editing} onSave={savePin} onCancel={() => setPinForm(null)} />
+            </div>
+          ) : null}
         </div>
-        {info && !narrow ? info : null}
       </div>
       {info && narrow ? <Drawer open placement="bottom" height="60%" onClose={() => setPicked(null)} closable={false}>{info}</Drawer> : null}
     </div>

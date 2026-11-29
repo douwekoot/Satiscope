@@ -62,6 +62,35 @@ test('Work: adding a task shows it in the list', async ({ page }) => {
   await page.evaluate(() => localStorage.removeItem('sc-work-user'));
 });
 
+test('Work: a task added under a phase, dragged to another phase, then moved to Uncategorized from its menu', async ({ page }) => {
+  await openApp(page, '#/work');
+  await page.evaluate(() => {
+    localStorage.setItem('sc-work-projects', JSON.stringify([{ id: 'p-test', name: 'Test project', areas: [] }]));
+    localStorage.setItem('sc-work-phases', JSON.stringify({ 'p-test': [{ id: 'ph-a', label: 'Foundations' }, { id: 'ph-b', label: 'Walls' }] }));
+    localStorage.removeItem('sc-work-user'); localStorage.removeItem('sc-work-extra');
+  });
+  await page.reload();
+  await page.locator('.projnav').getByText('Test project').click();
+  const groupOf = (name) => page.locator('.phasegroup').filter({ has: page.locator('.taskgroup b', { hasText: name }) });
+  // add directly under Foundations
+  await groupOf('Foundations').getByRole('button', { name: 'Add task' }).click();
+  await page.getByLabel('New task in Foundations').fill('Pour the floor');
+  await page.getByLabel('New task in Foundations').press('Enter');
+  await expect(groupOf('Foundations')).toContainText('Pour the floor');
+  // drag it to Walls
+  await groupOf('Foundations').locator('.taskrow', { hasText: 'Pour the floor' }).dragTo(groupOf('Walls').locator('.taskgroup'));
+  await expect(groupOf('Walls')).toContainText('Pour the floor');
+  await expect(page.locator('.ant-message')).toContainText('Moved to Walls');
+  // the … menu moves it to the Uncategorized project
+  await page.getByRole('button', { name: 'Move Pour the floor' }).click();
+  await page.locator('.ant-dropdown').getByRole('menuitem', { name: 'Move to project' }).hover();
+  await page.locator('.ant-dropdown-menu-sub').getByRole('menuitem', { name: 'Uncategorized' }).click();
+  await expect(page.locator('.taskrow', { hasText: 'Pour the floor' })).toHaveCount(0);
+  await page.locator('.projnav').getByText('Uncategorized').click();
+  await expect(page.getByText('Pour the floor')).toBeVisible();
+  await page.evaluate(() => ['sc-work-projects', 'sc-work-phases', 'sc-work-user', 'sc-work-extra'].forEach((k) => localStorage.removeItem(k)));
+});
+
 test('the old map is still at /map', async ({ page }) => {
   await page.goto('/map');
   await page.waitForFunction(() => typeof data !== 'undefined' && data.live?.factories?.length > 0);
@@ -69,7 +98,7 @@ test('the old map is still at /map', async ({ page }) => {
 
 // ---- Map tab ----
 // A 1x1 PNG stands in for the world map (the real image is never in the repo); createImageBitmap resizes it.
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==', 'base64');
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64'); // a valid 1x1 grey PNG (the old one did not decode)
 const withMapImage = (page) => page.route('**/assets/world-map.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
 
 test('the Map tab draws the map and finds a machine through the search', async ({ page }) => {
@@ -312,5 +341,24 @@ test('Settings saves a forecast threshold and resets it', async ({ page }) => {
   await expect(page.locator('.ant-message')).toContainText('Applied');
   await page.getByRole('button', { name: 'Reset forecast to recommended' }).click();
   await expect(warn).toHaveValue('60');
+  expect(errors).toEqual([]);
+});
+
+test('Simple mode shows the top problem without the rail, is remembered, and a problem opens the full Dashboard', async ({ page }) => {
+  const errors = await openApp(page, '#/dashboard');
+  await page.evaluate(() => { localStorage.removeItem('sc-hidden'); localStorage.removeItem('sc-simple'); });
+  await page.reload();
+  await page.getByRole('button', { name: 'Simple' }).click();
+  await expect(page.getByRole('button', { name: 'Full view' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Overview' })).toHaveCount(0); // no rail
+  await expect(page.locator('.simple-now')).toContainText('What to do');
+  await expect(page.getByText('Power used')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Full view' })).toBeVisible(); // remembered
+  await page.locator('.simple-row').first().click();
+  await expect(page).toHaveURL(/#\/dashboard\?show=/);
+  await expect(page.getByRole('button', { name: 'Simple' })).toBeVisible();
+  await expect(page.locator('#detail-d .detail')).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('sc-simple'));
   expect(errors).toEqual([]);
 });
