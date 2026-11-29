@@ -9,7 +9,21 @@ const m = (cm) => Math.round(cm) / 100;
 export const stateLabel = (s) => ({ producing: 'Producing', blocked: 'Backed up', idle: 'Idle', unpowered: 'No power', paused: 'Paused' }[s] || s);
 /* Attention only when an item is clearly short: under 95% covered and at least 1/min missing. */
 export const needsAttn = (i) => i.used - i.made >= 1 && i.made / i.used < 0.95;
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/* The "What to do" sentences, one place for every page (Dashboard, Trains, Map). Rule-based, plain words. */
+export const RULES = {
+  noPower: (n) => `${plural(n, 'machine', 'machines')} without power: connect or remove.`,
+  machineNoPower: 'No circuit. Connect it to a power pole, or remove it.',
+  derailed: 'Off the track. Re-rail it or rebuild the track section.',
+  stopped: 'Stopped between stations. Check the track and the signals ahead.',
+  fuse: 'Machines on this circuit have stopped. Reduce load or add power, then reset the fuse.',
+  batteryEmpty: 'The circuit uses more than it makes. The fuse trips next: add power or cut load.',
+  batteryLow: (min) => `Empty in about ${min} min. Add power or cut load before then.`,
+  short: (name, by) => `${name} is short by ${fmt(by, 1)}/min: build more production.`,
+};
+/* Batteries draining with less than this left become a Power problem. */
+const BATTERY_MINUTES = 30;
 const PLURAL = { Refinery: 'Refineries', Foundry: 'Foundries' };
 
 export function buildModel(live, status) {
@@ -30,7 +44,12 @@ export function buildModel(live, status) {
     if (hit) x.area = hit.id;
   }
   const generators = (live?.generators || []).map((g) => ({ name: g.name, state: g.state, load: g.load, cap: g.capMw, circuit: g.circuit, xy: [m(g.x), m(g.y)] }));
-  const storage = (live?.storage || []).map((s) => ({ id: s.id, name: s.name, used: s.used, slots: s.slots, contents: s.contents || [], use: s.use || null, unchangedMin: s.unchangedMin ?? null, area: null, xy: [m(s.x), m(s.y)] }));
+  // Full means what the companion counts as full (95% of slots, health.storageFullIds), so every page agrees.
+  const fullIds = Array.isArray(health.storageFullIds) ? new Set(health.storageFullIds) : null;
+  const storage = (live?.storage || []).map((s) => ({
+    id: s.id, name: s.name, used: s.used, slots: s.slots, contents: s.contents || [], use: s.use || null, unchangedMin: s.unchangedMin ?? null, area: null, xy: [m(s.x), m(s.y)],
+    full: fullIds ? fullIds.has(s.id) : !!s.slots && s.used >= s.slots,
+  }));
   // Storage belongs to the smallest area whose box holds it.
   for (const x of storage) {
     const hit = areas.filter((a) => a.box[0] - 2 <= x.xy[0] && x.xy[0] <= a.box[2] + 2 && a.box[1] - 2 <= x.xy[1] && x.xy[1] <= a.box[3] + 2)
@@ -41,12 +60,12 @@ export function buildModel(live, status) {
   const trains = (live?.trains || []).map((t, i) => ({ id: t.id, name: `Train ${i + 1}`, to: t.to, speed: t.speed, docked: t.docked, derailed: t.derailed, xy: [m(t.x), m(t.y)] }));
   const players = (live?.players || []).map((p) => ({ name: p.name, online: p.online, xy: [m(p.x), m(p.y)] }));
   const p = health.power;
-  const power = p ? { used: p.usedMW, cap: p.capacityMW, peak: p.peakMW, fuse: p.fuse } : null;
+  const power = p ? { used: p.usedMW, cap: p.capacityMW, peak: p.peakMW, fuse: p.fuse, circuits: p.circuits || [] } : null;
   const items = (health.items || []).map((i) => ({ name: i.name, made: i.made, used: i.used }));
   const count = (s) => machines.filter((x) => x.state === s).length;
   const summary = {
     machines: machines.length, producing: count('producing'), backed: count('blocked'), idle: count('idle'), unpowered: count('unpowered'),
-    storage: storage.length, storageFull: health.storageFull ?? 0,
+    storage: storage.length, storageFull: fullIds ? health.storageFull ?? fullIds.size : storage.filter((s) => s.full).length,
     trains: trains.length, moving: trains.filter((t) => t.speed > 0).length, stuck: trains.filter((t) => !t.speed && !t.docked && !t.derailed).length,
   };
   const machinesOf = (areaId, state) => machines.filter((x) => x.area === areaId && (!state || x.state === state));
@@ -54,23 +73,44 @@ export function buildModel(live, status) {
   const attnShort = short.filter(needsAttn);
   const fixRule = (a) => (a.tasks || []).find((t) => t.phase === 'fix')?.text;
 
+  // Circuits: a tripped fuse is no power (red, †); batteries empty or running out are a warning (orange).
+  const onCircuit = (c) => { const ids = new Set(c.circuits || [c.id]); return machines.filter((x) => ids.has(x.circuit)); };
+  const circuitIssues = (power?.circuits || []).flatMap((c) => {
+    const ms = onCircuit(c);
+    const facts = [{ key: 'c', label: 'Circuit', children: `${c.id}` }, { key: 'm', label: 'Machines on it', children: `${ms.length}` }];
+    if (c.fuse) {
+      return [{ key: 'fuse-' + c.id, sev: 'red', mark: '†', group: 'Power', title: 'Fuse tripped', where: `Circuit ${c.id}`, value: plural(ms.length, 'machine', 'machines') + ' stopped',
+        machines: ms, circuit: c, rule: RULES.fuse, items: [...facts, { key: 'f', label: 'Fuse', children: 'Tripped' }] }];
+    }
+    if (c.batteryPct == null) return [];
+    const bat = { key: 'b', label: 'Batteries', children: `${c.batteryPct}%${c.minutesLeft != null && c.draining ? `, about ${c.minutesLeft} min left` : ''}` };
+    if (c.batteryPct < 1 && c.short) {
+      return [{ key: 'battery-' + c.id, sev: 'orange', group: 'Power', title: 'Batteries empty', where: `Circuit ${c.id}`, value: 'Empty', machines: ms, circuit: c, rule: RULES.batteryEmpty, items: [...facts, bat] }];
+    }
+    if (c.draining && c.minutesLeft != null && c.minutesLeft <= BATTERY_MINUTES) {
+      return [{ key: 'battery-' + c.id, sev: 'orange', group: 'Power', title: 'Batteries draining', where: `Circuit ${c.id}`, value: `${c.minutesLeft} min left`, machines: ms, circuit: c, rule: RULES.batteryLow(c.minutesLeft), items: [...facts, bat] }];
+    }
+    return [];
+  });
+
   const issues = [
+    ...circuitIssues,
     ...areas.filter((a) => a.counts?.unpowered).map((a) => ({
       key: 'np-' + a.id, sev: 'red', mark: '†', group: 'Power', title: 'No power', where: a.name,
       value: plural(a.counts.unpowered, 'machine', 'machines'), area: a.id, machines: machinesOf(a.id, 'unpowered'),
-      rule: `${plural(a.counts.unpowered, 'machine', 'machines')} without power: connect or remove.`,
+      rule: RULES.noPower(a.counts.unpowered),
     })),
     ...trains.filter((t) => t.derailed).map((t) => ({
-      key: 'train-' + t.id, sev: 'red', mark: '‡', group: 'Trains', title: 'Train derailed', where: `${t.name}, on the way to ${t.to}`, value: 'Derailed', train: t,
-      rule: 'Off the track. Re-rail it or rebuild the track section.',
+      key: 'train-' + t.id, sev: 'derailed', mark: '‡', group: 'Trains', title: 'Train derailed', where: `${t.name}, on the way to ${t.to}`, value: 'Derailed', train: t,
+      rule: RULES.derailed,
     })),
     ...trains.filter((t) => !t.derailed && !t.speed && !t.docked).map((t) => ({
-      key: 'train-' + t.id, sev: 'orange', mark: '§', group: 'Trains', title: 'Train stopped', where: `${t.name}, on the way to ${t.to}`, value: '0 km/h', train: t,
-      rule: 'Stopped between stations. Check the track and the signals ahead.',
+      key: 'train-' + t.id, sev: 'hatch', mark: '§', group: 'Trains', title: 'Train stopped', where: `${t.name}, on the way to ${t.to}`, value: '0 km/h', train: t,
+      rule: RULES.stopped,
     })),
     ...attnShort.map((i) => ({
       key: 'short-' + i.name, sev: 'orange', group: 'Supply', title: `${i.name} short`, where: `Made ${fmt(i.made, 1)}, used ${fmt(i.used, 1)} /min`,
-      value: `−${fmt(i.used - i.made, 1)} /min`, item: i, rule: `${i.name} is short by ${fmt(i.used - i.made, 1)}/min: build more production.`,
+      value: `−${fmt(i.used - i.made, 1)} /min`, item: i, rule: RULES.short(i.name, i.used - i.made),
     })),
     ...areas.filter((a) => a.pct != null && a.pct < 50 && a.starved).map((a) => ({
       key: 'starved-' + a.id, sev: 'orange', group: 'Supply', title: 'Machines starved', where: a.name, value: `${a.pct}% productive`, area: a.id,
@@ -96,11 +136,16 @@ export const keyOf = (sel) => (sel.startsWith('item:') ? 'short-' + sel.slice(5)
 export function selection(sel, M) {
   if (!M) return null;
   const { areaById, summary: S, power } = M;
+  if (sel.startsWith('fuse-') || sel.startsWith('battery-')) {
+    const i = M.issues.find((x) => x.key === sel); if (!i) return null;
+    // A circuit can hold the whole factory, so the detail gives the count and Show on map rings them all; no long list.
+    return { sev: i.sev, mark: i.mark, title: i.title, where: i.where, machines: null, items: i.items, rule: i.rule, mapKey: sel };
+  }
   if (sel.startsWith('np-')) {
     const a = areaById[sel.slice(3)]; if (!a) return null; const ms = M.machinesOf(a.id, 'unpowered');
     return { sev: 'red', mark: '†', title: 'No power', where: a.name, machines: ms,
-      items: [{ key: 'a', label: 'Area', children: a.name }, { key: 'm', label: 'Without power', children: `${ms.length} of ${a.machines} machines` }, { key: 'c', label: 'Circuit', children: 'None' }],
-      rule: `${plural(ms.length, 'machine', 'machines')} without power: connect or remove.` };
+      items: [{ key: 'a', label: 'Area', children: a.name }, { key: 'm', label: 'Without power', children: `${ms.length} of ${plural(a.machines, 'machine', 'machines')}` }, { key: 'c', label: 'Circuit', children: 'None' }],
+      rule: RULES.noPower(ms.length) };
   }
   if (sel.startsWith('starved-')) {
     const a = areaById[sel.slice(8)]; if (!a) return null; const ms = M.machinesOf(a.id);
@@ -115,20 +160,21 @@ export function selection(sel, M) {
   }
   if (sel === 'trains') {
     const t = M.issues.find((i) => i.train)?.train;
-    if (!t) return { sev: null, title: 'Trains', where: `${S.moving} of ${S.trains} moving`,
+    if (!t) return { sev: null, title: 'Trains', where: `${S.moving} of ${S.trains} moving`, mapKey: 'trains',
       items: [{ key: 'm', label: 'Moving', children: `${S.moving}` }, { key: 'd', label: 'Docked', children: `${M.trains.filter((x) => x.docked).length}` }, { key: 't', label: 'Total', children: `${S.trains}` }], note: 'No train needs attention.' };
     sel = 'train-' + t.id;
   }
   if (sel.startsWith('train-')) {
     const t = M.trains.find((x) => 'train-' + x.id === sel); if (!t) return null; const derailed = t.derailed;
-    return { sev: derailed ? 'red' : 'hatch', mark: derailed ? '‡' : '§', title: derailed ? 'Train derailed' : 'Train stopped', where: `${t.name}, on the way to ${t.to}`, train: t,
+    return { sev: derailed ? 'derailed' : 'hatch', mark: derailed ? '‡' : '§', title: derailed ? 'Train derailed' : 'Train stopped', where: `${t.name}, on the way to ${t.to}`, train: t,
       items: [{ key: 't', label: 'Heading to', children: t.to }, { key: 's', label: 'Speed', children: `${Math.round(t.speed)} km/h` }, { key: 'd', label: 'Docked', children: t.docked ? 'Yes' : 'No' }, { key: 'o', label: 'Other trains', children: `${S.moving} moving, ${M.trains.filter((x) => x.docked).length} docked` }],
-      rule: derailed ? 'Off the track. Re-rail it or rebuild the track section.' : 'Stopped between stations. Check the track and the signals ahead.' };
+      rule: derailed ? RULES.derailed : RULES.stopped };
   }
   if (sel === 'power') {
     if (!power) return { sev: null, title: 'Power', where: 'No power data yet', items: [] };
     const coal = M.generators.filter((g) => g.state === 'producing').length;
-    return { sev: null, title: 'Power', where: 'Power grid', power: true,
+    const trip = M.issues.find((i) => i.key.startsWith('fuse-'));
+    return { sev: trip ? 'red' : null, mark: trip ? '†' : null, title: 'Power', where: 'Power grid', power: true, rule: trip ? RULES.fuse : null,
       items: [{ key: 'h', label: 'Headroom', children: `${fmt(power.cap - power.used)} MW` }, { key: 'p', label: 'Peak', children: `${fmt(power.peak)} MW` },
         { key: 'g', label: 'Generators running', children: `${coal} of ${M.generators.length}` }, { key: 'f', label: 'Fuse', children: power.fuse ? 'Tripped' : 'Fine' }] };
   }
@@ -145,7 +191,7 @@ export function selection(sel, M) {
       where: makers.length ? `Made by ${plural(makers.length, 'machine', 'machines')}` : 'Not made by a mapped machine', item: i, machines: makers.length ? makers : null,
       items: [{ key: 'm', label: 'Made', children: `${fmt(i.made, 1)} /min` }, { key: 'u', label: 'Used', children: `${fmt(i.used, 1)} /min` },
         { key: 'n', label: net < 0 ? 'Short by' : 'Surplus', children: <b style={{ color: attn ? C.orange : C.text }}>{fmt(Math.abs(net), 1)} /min</b> }],
-      rule: attn ? `${i.name} is short by ${fmt(-net, 1)}/min: build more production.` : null,
+      rule: attn ? RULES.short(i.name, -net) : null,
       note: net < 0 && !attn ? `Short by ${fmt(-net, 1)}/min, ${fmt((i.made / i.used) * 100, 1)}% covered. Small enough to leave for now.` : null };
   }
   return null;

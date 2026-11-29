@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { Alert, Button, Card, Empty, Flex, Grid, Progress, Statistic, Table, Typography } from 'antd';
+import { Alert, Button, Card, Empty, Flex, Grid, Progress, Statistic, Table } from 'antd';
 import { C } from '../theme.js';
 import { useCompanion } from '../companion.jsx';
-import { buildModel } from '../model.jsx';
-import { Mark, Split, fmt } from '../common.jsx';
+import { RULES, buildModel, plural } from '../model.jsx';
+import { Mark, Split, fmt, isRed } from '../common.jsx';
 
 export function PowerMeter({ power, compact }) {
   const p = power; const pct = (p.used / p.cap) * 100; const peak = (p.peak / p.cap) * 100;
@@ -27,23 +27,23 @@ export default function Power({ go }) {
     const t = acc[g.name] || (acc[g.name] = { key: g.name, type: g.name, n: 0, on: 0, mw: 0, cap: 0 });
     t.n++; if (g.state === 'producing') t.on++; t.mw += (g.load / 100) * g.cap; t.cap += g.cap; return acc;
   }, {}));
-  const areas = M.areas.filter((a) => a.mw || a.peakMw).map((a) => ({
-    key: a.id, name: a.name, mw: a.mw, peak: a.peakMw,
-    own: !(a.tasks || []).some((t) => /Own circuit/.test(t.text)),
-  })).sort((a, b) => b.peak - a.peak);
+  const areas = M.areas.filter((a) => a.mw || a.peakMw).map((a) => ({ key: a.id, name: a.name, mw: a.mw, peak: a.peakMw })).sort((a, b) => b.peak - a.peak);
   const maxPeak = Math.max(1, ...areas.map((a) => a.peak));
   const mwCol = (title, key) => ({ title, dataIndex: key, align: 'right', sorter: (a, b) => a[key] - b[key], render: (v) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{fmt(v)} MW</span> });
   return (
     <div className="stack">
-      {unpowered.length ? (
-        <Alert type="error" showIcon={false} title={(
+      {/* Power problems first, in the Dashboard's words; each opens its problem there. */}
+      {[...M.issues.filter((i) => /^(fuse|battery)-/.test(i.key)),
+        ...(unpowered.length ? [{ key: M.issues.find((i) => i.key.startsWith('np-'))?.key, sev: 'red', mark: '†', title: 'No power', where: plural(new Set(unpowered.map((x) => x.area)).size, 'area', 'areas'), rule: RULES.noPower(unpowered.length) }] : []),
+      ].map((i) => (
+        <Alert key={i.key} type={isRed(i.sev) ? 'error' : 'warning'} showIcon={false} title={(
           <Flex align="center" justify="space-between" wrap gap={8}>
-            <span><b>No power. </b>{unpowered.length} machines have no circuit. Connect or remove them.</span>
-            <Button size="small" onClick={() => go('dashboard')}>Open in problems</Button>
+            <Flex align="center" gap={8}><Mark sev={i.sev} /><span><b>{i.title}{i.mark ? ` ${i.mark}` : ''}, {i.where}. </b>{i.rule}</span></Flex>
+            <Button size="small" onClick={() => go('dashboard', i.key)}>Open in problems</Button>
           </Flex>
         )} />
-      ) : null}
-      <Card size="small" title="Grid" extra={<span className="sub">{p.fuse ? 'A fuse has tripped' : `${unpowered.length} machines on no circuit`}</span>}>
+      ))}
+      <Card size="small" title="Grid" extra={<span className="sub">{p.fuse ? 'A fuse has tripped' : unpowered.length ? `${plural(unpowered.length, 'machine', 'machines')} on no circuit` : 'Every machine is on a circuit'}</span>}>
         <Flex wrap gap={24} style={{ marginBottom: 12 }}>
           <Statistic title="Used now" value={p.used} suffix="MW" />
           <Statistic title="Peak" value={p.peak} suffix="MW" />
@@ -51,7 +51,10 @@ export default function Power({ go }) {
           <Statistic title="Headroom at peak" value={p.cap - p.peak} suffix="MW" />
         </Flex>
         <PowerMeter power={p} compact={narrow} />
-        <div className="sub foot">Fuse risk starts when the peak reaches capacity. A chart over time needs saved history, which comes after the redesign.</div>
+        <Flex className="foot" align="center" justify="space-between" wrap gap={8}>
+          <span className="sub">Fuse risk starts when the peak reaches capacity.</span>
+          <Button size="small" type="link" onClick={() => go('history')}>Power over time and forecast</Button>
+        </Flex>
       </Card>
       <Split id="power" cls="wide2" bp={1600} init={42} min={25}>
         <Card size="small" title="Generators">
@@ -71,7 +74,6 @@ export default function Power({ go }) {
                 <span className="num" style={{ whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right' }}>{fmt(a.peak)} MW</span>
               </Flex>
             ) },
-            { title: 'Circuit', key: 'c', responsive: ['md'], render: (_, a) => <Typography.Text type="secondary">{a.own ? 'Main grid' : 'Main grid, own circuit planned'}</Typography.Text> },
           ]} />
         </Card>
       </Split>

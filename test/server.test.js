@@ -160,7 +160,16 @@ test('analysis: healthOf keeps the sheet compact', async () => {
     trains: { total: 3, moving: 1, derailed: [{ id: 'a' }], stuck: [{ id: 'b' }] },
     storage: { full: [{}, {}] },
   }, { paused: true, world: 'W' });
-  assert.deepEqual(h.power, { usedMW: 100, capacityMW: 200, peakMW: 150, fuse: false });
+  assert.deepEqual(h.power, { usedMW: 100, capacityMW: 200, peakMW: 150, fuse: false, circuits: [] });
+  const f = healthOf({ power: { circuits: [
+    { id: 3, fuseTripped: true, batteryCapacity: 0, circuits: [3, 4] },
+    { id: 5, fuseTripped: false, batteryCapacity: 400, batteryPct: 17.6, batteryOutputMW: 240, batteryInputMW: 0, batteryEmptySec: 360, consumedMW: 10, productionMW: 5, circuits: [] },
+    { id: 6, fuseTripped: false, batteryCapacity: 0 },
+  ] } });
+  assert.deepEqual(f.power.circuits, [
+    { id: 3, fuse: true, batteryPct: null, draining: false, minutesLeft: null, short: false, circuits: [3, 4] },
+    { id: 5, fuse: false, batteryPct: 18, draining: true, minutesLeft: 6, short: true, circuits: [5] },
+  ]);
   assert.equal(h.short.length, 6);
   assert.deepEqual(h.trains, { total: 3, moving: 1, derailed: ['a'], stuck: ['b'] });
   assert.equal(h.storageFull, 2);

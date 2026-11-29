@@ -45,12 +45,15 @@ Antd theme: colorPrimary orange for focus and selection tokens, but Button overr
 | Producing | filled check circle | text2 | Producing |
 | Backed up | filled pause circle | text3 | Backed up |
 | Idle | outlined minus circle | text3 | Idle |
-| No power | filled warning triangle | red | No power † |
+| No power, fuse tripped | filled warning triangle | red | No power †, Fuse tripped † |
+| Derailed | filled close circle (map: red disc with a cross) | red | Derailed ‡ |
 | Train stopped | filled stop | orange | Train stopped § |
+| Train docked | grey filled square | text3 | Docked |
+| Storage unchanged | outlined clock | text3 | Unchanged |
 | Needs attention | filled exclamation circle | orange | Short, starved |
 | Paused game | pause | text3 | Paused |
 
-Reference marks stay: † no power, § stopped train. They appear on the sheet and on the map so the two can be matched. Orange is not used for "ok".
+Reference marks stay: † no power, ‡ derailed, § stopped train. They appear on the sheet and on the map so the two can be matched. Orange is not used for "ok".
 
 ## 4. Layout
 
@@ -59,6 +62,7 @@ Reference marks stay: † no power, § stopped train. They appear on the sheet a
 - Banner area under the head for game states (paused, closed). Ant Alert, no icon.
 - Page body: full screen width, 16 px gaps, no maximum width. Comparable sections sit side by side from 1600 px and stack below that. Where two sections sit side by side they share an Ant Splitter: drag the bar to resize, double-click it to reset. The Dashboard puts the problem list left and its detail right from 1600 px, Trains from 1100 px, Power's two tables from 1600 px.
 - Dashboard order, top to bottom: figure bar, then problem pager attached to the problem list and detail, then the full-width Items table.
+- Simple mode (Dashboard header button, remembered): no rail and no tables, for a window beside the game or a second monitor. Exactly one window high, no scroll. The map fills the free space (fitted to the factory, the top problem ringed, zoom and whole-factory buttons). A strip under it holds the most urgent problem (What to do at 20 px, Open in Dashboard and Show on map), the Next problems as one-line rows (as many as fit, then "N more in the Dashboard") and the figures (power with its meter, machines, trains, items short, storage full). Below 900 px the strip stacks; in a small window the figures give way to the map. Any click leaves Simple mode and opens the full app at that problem. Full storage and backed-up machines are grey with their own shape everywhere; orange stays for problems on the Dashboard list.
 - Problems have a fixed minimum height and never scroll inside; the section grows when a list is longer.
 
 ## 5. Components and patterns
@@ -79,11 +83,11 @@ Coverage bars. Ant Progress, small. Grey while covered, orange when below 100%.
 
 Figure and filter controls. Segmented, small, for view switches (Short, Surplus, All). Counts go inside the label.
 
-Map page. A toolbar above the map: an AutoComplete search grouped by Areas, Trains and stations, and Machines (selecting flies to the result), a Layers Popover with grouped checkboxes (Factory, Transport, Power, World), a "Problems only" Switch and a Key Popover. The map fills the rest of the window. Vertical zoom buttons (+, −, whole map, go to player) top right, a scale bar with the grid cell and metre readout bottom left, and a "Colour map / Dark map" Segmented bottom right. A 360 px detail card sits on the right (a bottom Drawer on narrow screens), built like the Dashboard detail: action sentence, facts, machine rows. A dismissible info Alert says what is being shown when the map was opened from a figure ("2 machines without power in Concrete factory."). Highlighted things get an orange ring. Without the world image an Alert says "World map not downloaded".
+Map page. A toolbar above the map: an AutoComplete search grouped by Areas, Trains and stations, and Machines (selecting flies to the result), a Layers Popover with grouped checkboxes (Factory, Transport, Power, World), a "Problems only" Switch and a Key Popover. The map fills the rest of the window. Vertical zoom buttons (+, −, whole map, go to player) top right, a scale bar with the grid cell and metre readout bottom left, and a "Colour map / Dark map" Segmented bottom right. A 360 px detail card floats over the right of the map, the zoom buttons stepping left of it, so the map keeps its size (a bottom Drawer on narrow screens); it is built like the Dashboard detail: action sentence, facts, machine rows. Adding or editing a pin opens a small form card next to the pin's point on the map, not a dialog. Selection is an orange ring, heavier than the highlight ring. A dismissible info Alert says what is being shown when the map was opened from a figure ("2 machines without power in Concrete factory."). Highlighted things get an orange ring. Without the world image an Alert says "World map not downloaded".
 
 Notifications. Two kinds, never mixed. In-app feedback (Mark fixed, Snooze, Hide for good, bulk actions) uses the Ant message API, at most 3 stacked, about 6 seconds, with Undo as a small link-style Button inside the message (message has no action slot). Mark fixed is message.success, the others message.info. Alerts raised while the Satiscope window is not focused (fuse blown, batteries low or empty, train derailed, storage full) use the Ant notification API at the bottom right with a "Show" action, and stay until closed. A minimised or hidden window gets Electron's Windows toast instead.
 
-Work page. Projects on the left (All tasks, your projects, Uncategorized, then Suggested for rule tasks, set apart by a divider), the task list on the right. One row above the list: a small add-task input in a Space.Compact with an "Add" button (max 420 px, Enter also adds), then Show done and Add phase buttons. Tasks group by phase or by area. Rule phases are fixed; inside a project you can add, rename, reorder and delete your own phases from the "…" menu on each phase header, and pick a task's phase in its side panel. Suggested tasks carry a dashed "Rule" tag. A task opens an Ant Drawer with phase, why, project and subtasks.
+Work page. Projects on the left (All tasks, your projects, Uncategorized, then Suggested for rule tasks, set apart by a divider), the task list on the right. One row above the list: a small add-task input in a Space.Compact with an "Add" button (max 420 px, Enter also adds), then Show done and Add phase buttons. Tasks group by phase or by area. Rule phases are fixed; inside a project you can add, rename, reorder and delete your own phases from the "…" menu on each phase header, and pick a task's phase in its side panel. Suggested tasks carry a dashed "Rule" tag. A task opens an Ant Drawer with phase, why, project and subtasks. Each phase ends in a quiet "Add task" text button that opens an input for a task straight in that phase (Enter adds and stays open, Escape closes). Tasks move by dragging a row onto another phase or onto a project in the list on the left (valid targets get a dashed outline, the one under the pointer the raised fill), or through the "…" button on each row (Move to phase, split into this project's phases, No phase and the rule phases; Move to project, including Uncategorized). Every move shows a message with Undo. Your tasks can sit in any phase or in "No phase"; a rule task stays in its rule phase or one of its project's own phases.
 
 History page and charts (mock-up: https://claude.ai/artifact/Q2yC2DP9x693bRrmn36GNk). A Segmented range (1 h, 24 h, 7 d) above the cards, then the Power forecast card, then Power (used and capacity, battery charge below it as its own small chart, never a second y-axis), then Machines (producing, backed up, idle, no power, with the biggest item net rate below it) beside Storage full from 1600 px. Charts are the second custom surface after the map: hand-drawn SVG, thin lines, a recessive grid on border, axis text in text3, tabular figures. Series never differ by colour alone: each has a dash pattern (solid, dashed, dotted) and its own end marker (circle, ring, square, triangle), a legend in the card header and a direct label at the right end. Greys for ordinary series (text2, text3, #7d7d83), red only for No power † and fuse trips (red triangles on the baseline). Lines break at gaps (game closed or paused). One crosshair is shared by every chart on the page; the hovered chart shows a raised tooltip with the time and each value. Arrow keys step the crosshair on a focused chart. States: Skeleton while loading, Empty with "Open Settings" when history is off, an info Alert when there are fewer than 3 samples.
 
@@ -127,7 +131,7 @@ Text contrast at least 4.5:1 on ground and surface (text3 on raised needs a chec
 - Chart pattern: drafted for the History page (section 5); not yet reviewed against mock-up D.
 - No alert history pattern (the Notification and message rules above cover live feedback only).
 - No keyboard map of shortcuts, no focus order spec.- Copy rules (tone, number and unit formats, naming) are only implied. Proposed: sentence case, "No power" not "Unpowered", units after the number with a space.
-- Second-monitor layout (a stripped, always-on view) is not designed.
+- Second-monitor layout: built as the Dashboard's Simple mode (section 4).
 
 ## 10. Next steps
 

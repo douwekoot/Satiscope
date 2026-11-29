@@ -6,13 +6,15 @@ const cache = { blob: null, src: null }; // decoded source, kept for theme chang
 self.onmessage = async ({ data: { seq, blob, size, water, lo, hi } }) => {
   try {
     if (blob !== cache.blob) {
-      cache.src = await createImageBitmap(blob, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
+      // size 0: keep the image's own size
+      cache.src = size ? await createImageBitmap(blob, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' }) : await createImageBitmap(blob);
       cache.blob = blob;
     }
-    const c = new OffscreenCanvas(size, size);
+    const W = cache.src.width; const H = cache.src.height;
+    const c = new OffscreenCanvas(W, H);
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(cache.src, 0, 0);
-    const img = g.getImageData(0, 0, size, size);
+    const img = g.getImageData(0, 0, W, H);
     ink(new Uint32Array(img.data.buffer), water, lo, hi);
     g.putImageData(img, 0, 0);
     const bitmap = c.transferToImageBitmap();

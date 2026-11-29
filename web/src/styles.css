@@ -25,7 +25,7 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 
 @media (max-width: 767px) {
   .content { padding: 12px; }
-  .pagehead h1 { font-size: 18px; }
+  .pagehead h1 { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
@@ -56,7 +56,8 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .map .sect { fill: var(--orange); font: 700 13px var(--font); }
 .map .pick { cursor: pointer; }
 .foot { margin-top: 8px; }
-#detail-d .plist { min-height: 232px; }
+/* The list keeps a steady height only beside the detail; stacked above it, it is as tall as its rows. */
+#detail-d .probsplit-sp .plist { min-height: 232px; }
 #detail-d .detail { min-height: 360px; }
 .probsplit-sp .ant-splitter-panel { overflow: visible !important; }
 .dbody { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; }
@@ -100,6 +101,16 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .taskrow:hover { background: var(--raised); }
 @media (max-width: 767px) { .workgrid { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
 .taskgroup { padding: 12px 0 4px; border-bottom: 1px solid var(--border); }
+/* Moving tasks: a dragged row fades; phases and projects that can take it get a dashed outline, the one under the
+   pointer the raised fill. The add line under each phase stays quiet until used. */
+.taskrow[draggable="true"] { cursor: grab; }
+.taskrow.dragging { opacity: .45; }
+.phasegroup { border-radius: 4px; }
+.phasegroup.dropok { outline: 1px dashed var(--line); outline-offset: 2px; }
+.phasegroup.dropon, .projnav .ant-menu-item.dropon { background: var(--raised); outline: 1px dashed var(--text3); outline-offset: 2px; }
+.phaseadd { color: var(--text3); margin: 4px 0 8px -7px; }
+.phaseadd-open { margin: 6px 0 10px; max-width: 420px; }
+.taskmenu { color: var(--text3); }
 .nextup .ant-card-body { padding: 16px; }
 
 /* Map page: toolbar, then the map filling the rest of the window, details docked on the right. */
@@ -119,7 +130,7 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .nodedot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; margin-right: 6px; vertical-align: -1px; }
 .nodekey { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; color: var(--text2); }
 @media (max-width: 767px) { .mapstage { height: 70vh; min-height: 420px; } }
-.mapbg { position: absolute; right: 12px; bottom: 12px; z-index: 2; background: var(--surface, #202023); border: 1px solid #303034; border-radius: 8px; padding: 2px; }
+.mapbg { position: absolute; right: 12px; bottom: 12px; z-index: 2; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 2px; }
 .bigmapwrap { position: absolute; inset: 0; }
 .bigmap { outline-offset: -2px; }
 .bigmap.placing, .bigmap.placing:active { cursor: crosshair; }
@@ -140,6 +151,57 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .ctiprow b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
 .history .minor { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
 .forecast .fval { font-size: 20px; line-height: 28px; }
-.forecast .fval small { font-size: 13px; color: var(--text3); margin-left: 4px; }
+.forecast .fval small { font-size: 12px; color: var(--text3); margin-left: 4px; }
 .topgrid .ant-statistic-content-value { font-variant-numeric: tabular-nums; }
 .ant-statistic.nowrap .ant-statistic-content { white-space: nowrap; }
+
+/* Settings: option cards two by two up to 900 px (docs/design-language.md section 5), backups full width below. */
+.setgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; max-width: 900px; align-items: start; }
+.settings > .ant-card { max-width: 900px; }
+
+/* Simple mode (pages/Simple.jsx): the page is exactly one window high, no scroll. The map takes the free space; a strip
+   under it holds the top problem, the next problems (as many rows as fit) and the figures. Below 900 px the strip
+   stacks the problem over Next and the figures. */
+.content.simple { height: 100vh; box-sizing: border-box; overflow: hidden; gap: 12px; }
+.simple .pagehead h1 { font-size: 20px; }
+.simplebody { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.simplemap { position: relative; flex: 1; min-height: 160px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--ground); }
+.simplestrip { flex: none; height: clamp(196px, 30vh, 260px); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(220px, 3fr); gap: 12px; }
+.simplecell { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+.simplehead { min-width: 0; font-size: 14px; }
+.simplehead b { font-weight: 600; white-space: nowrap; }
+.simple-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 4px; }
+.simple-now .dact { flex: 1; min-height: 0; overflow: hidden; }
+.simple-now .dacttext { font-size: 20px; line-height: 28px; }
+.simple-ok { font-size: 20px; line-height: 28px; font-weight: 600; }
+.simplerows { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.simple-row { height: 36px; flex: none; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 8px; margin: 0 -8px; border-radius: 4px; cursor: pointer; }
+.simple-row:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.simple-rowtitle { white-space: nowrap; color: var(--text); }
+.simple-rowwhere { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 0; }
+.simplemore { padding-inline: 0; align-self: flex-start; height: auto; }
+.simple-figs { justify-content: space-between; gap: 6px; }
+.simplepower { display: flex; flex-direction: column; gap: 6px; }
+.simple-figs b { font-weight: 500; font-size: 16px; }
+.simplefig { border-top: 1px solid var(--border); padding-top: 6px; }
+@media (max-width: 899px) {
+  .simplestrip { height: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .simple-now { grid-column: 1 / -1; }
+  .simple-next { height: 172px; }
+}
+@media (max-width: 899px) and (max-height: 700px), (max-width: 520px) {
+  /* A small window: the figures give way so the map keeps some room. */
+  .simple-figs { display: none; }
+  .simplestrip { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Map overlays: the detail card floats over the right of the map and the zoom buttons step left of it; the pin form
+   sits next to its point (MapCanvas moves it with the view). Neither changes the canvas size. */
+.mapfloat { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 360px; max-width: calc(100% - 24px); z-index: 3; display: flex; flex-direction: column; pointer-events: none; }
+.mapfloat > .ant-card { pointer-events: auto; max-height: 100%; overflow-y: auto; border-color: var(--line); }
+.mapview.withinfo .mapzoom { right: 384px; }
+.mapanchor { position: absolute; left: 0; top: 0; z-index: 4; width: 320px; max-width: calc(100% - 16px); will-change: transform; }
+.pinform { border-color: var(--line); }
+.pinform .ant-card-actions { background: var(--surface); }
+.pinform .ant-card-actions > li { margin: 8px 0; }
+.pinform .ant-form-item { margin-bottom: 12px; }

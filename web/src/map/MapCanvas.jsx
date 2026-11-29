@@ -15,6 +15,8 @@ export const cellOf = (x, y) => {
 };
 const MIN_STEP = 0.7; // px: line points closer than this to the previous drawn point are skipped (thousands share a pixel zoomed out)
 const MAX_SCALE = 6; // px per metre
+const MARGIN = 0.4; // the scene cache reaches this share of the window past each edge, so short drags never redraw it
+const ZOOM_IDLE = 140; // ms after the last zoom step before the scene is drawn again at the new scale
 
 export const RES = {
   'Iron Ore': '#8d9db1', 'Copper Ore': '#b39182', Limestone: '#cbc2aa', Coal: '#77777d', 'Caterium Ore': '#c8ac5a', 'Raw Quartz': '#c4a0b8',
@@ -48,14 +50,15 @@ export function prepStatic(st) {
   return { belts: lines(st?.belts), rails: lines(st?.rails), cables: lines(st?.powerLines), nodes };
 }
 
-const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, pins = [], placing, onPlace, onContext }, ref) {
+const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, pins = [], placing, onPlace, onContext, anchor }, ref) {
   const canvas = useRef(null); const wrap = useRef(null);
   const view = useRef({ cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
   const size = useRef({ w: 800, h: 600 });
   const dirty = useRef(true);
   const props = useRef({});
-  props.current = { M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, placing };
+  props.current = { M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, placing, anchor };
   const fitted = useRef(false);
+  const zoomedAt = useRef(0); // last wheel or button zoom step (see frame)
 
   const fitScale = () => Math.min(size.current.w / WW, size.current.h / WH);
   const clampView = () => {
@@ -64,30 +67,37 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
   };
   const flyTo = (pts, padM = 40) => {
     const xs = pts.map((p) => p[0]); const ys = pts.map((p) => p[1]);
-    const bw = Math.max(Math.max(...xs) - Math.min(...xs) + 2 * padM, 120); const bh = Math.max(Math.max(...ys) - Math.min(...ys) + 2 * padM, 80);
-    view.current = { cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, scale: Math.min(size.current.w / bw, size.current.h / bh, 3) };
+    // At least 240 x 160 m in view, so a single target keeps its belts and neighbours around it.
+    const bw = Math.max(Math.max(...xs) - Math.min(...xs) + 2 * padM, 240); const bh = Math.max(Math.max(...ys) - Math.min(...ys) + 2 * padM, 160);
+    view.current = { cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, scale: Math.min(size.current.w / bw, size.current.h / bh, 2) };
     fitted.current = true; clampView(); dirty.current = true;
   };
   const whole = () => { fitted.current = true; view.current = { cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: fitScale() }; dirty.current = true; };
   const zoom = (f, at) => {
     const v = view.current; const { w, h } = size.current; const ax = at ? at[0] : w / 2; const ay = at ? at[1] : h / 2;
     const wx = (ax - w / 2) / v.scale + v.cx; const wy = (ay - h / 2) / v.scale + v.cy;
-    v.scale = Math.max(fitScale() * 0.9, Math.min(MAX_SCALE, v.scale * f));
+    v.scale = Math.max(fitScale() * 0.9, Math.min(MAX_SCALE, v.scale * f)); zoomedAt.current = performance.now();
     v.cx = wx - (ax - w / 2) / v.scale; v.cy = wy - (ay - h / 2) / v.scale; dirty.current = true;
   };
   useImperativeHandle(ref, () => ({ flyTo, zoom: (f) => zoom(f), whole, view: () => view.current }));
 
-  const draw = () => {
-    const cv = canvas.current; if (!cv) return;
+  /* The whole scene (world image, grid lines, lines, markers, area labels, pins) for view v on a w x h px surface.
+     It is drawn into the cache, not the screen: see frame() below. */
+  const scene = (ctx, v, w, h) => {
     const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList } = props.current;
-    const dpr = window.devicePixelRatio || 1; const { w, h } = size.current;
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const v = view.current; const sx = (x) => (x - v.cx) * v.scale + w / 2; const sy = (y) => (y - v.cy) * v.scale + h / 2;
+    const sx = (x) => (x - v.cx) * v.scale + w / 2; const sy = (y) => (y - v.cy) * v.scale + h / 2;
     const vx0 = v.cx - w / 2 / v.scale - 5; const vx1 = v.cx + w / 2 / v.scale + 5; const vy0 = v.cy - h / 2 / v.scale - 5; const vy1 = v.cy + h / 2 / v.scale + 5;
     const inView = (xy) => xy[0] >= vx0 && xy[0] <= vx1 && xy[1] >= vy0 && xy[1] <= vy1;
     ctx.fillStyle = md === 'dark' ? 'rgb(12,19,27)' : C.ground; ctx.fillRect(0, 0, w, h);
-    if (back?.bitmap) ctx.drawImage(back.bitmap, sx(WORLD.x0), sy(WORLD.y0), WW * v.scale, WH * v.scale);
+    if (back?.bitmap) {
+      // Only the visible part of the image is copied (scaling the whole 5000 px image to tens of thousands of px was slow).
+      const bmp = back.bitmap; const kx = bmp.width / WW; const ky = bmp.height / WH;
+      const x0 = Math.max(WORLD.x0, vx0); const x1 = Math.min(WORLD.x1, vx1); const y0 = Math.max(WORLD.y0, vy0); const y1 = Math.min(WORLD.y1, vy1);
+      if (x1 > x0 && y1 > y0) {
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bmp, (x0 - WORLD.x0) * kx, (y0 - WORLD.y0) * ky, (x1 - x0) * kx, (y1 - y0) * ky, sx(x0), sy(y0), (x1 - x0) * v.scale, (y1 - y0) * v.scale);
+      }
+    }
     const dim = (id) => (only && !pids.has(id) ? 0.22 : 1);
     // grid
     if (L.has('grid')) {
@@ -97,15 +107,6 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
         ctx.moveTo(x, sy(WORLD.y0)); ctx.lineTo(x, sy(WORLD.y1)); ctx.moveTo(sx(WORLD.x0), y); ctx.lineTo(sx(WORLD.x1), y);
       }
       ctx.stroke();
-      ctx.fillStyle = C.text3; ctx.font = '11px Roboto, sans-serif'; ctx.textBaseline = 'top';
-      for (let i = 0; i < 8; i++) {
-        // a column or row label sticks to the window edge while its cell is partly out of view, and goes when too little is left
-        const x0 = sx(WORLD.x0 + (WW * i) / 8); const x1 = sx(WORLD.x0 + (WW * (i + 1)) / 8); const y0 = sy(WORLD.y0 + (WH * i) / 8); const y1 = sy(WORLD.y0 + (WH * (i + 1)) / 8);
-        const tx = Math.max(x0 + 6, 6); const ty = Math.max(sy(WORLD.y0) + 6, 6);
-        if (x1 - tx > 18 && tx < w) ctx.fillText(COLS[i], tx, ty);
-        const lx = Math.max(sx(WORLD.x0) + 6, 6); const ly = Math.max(y0 + 6, 6);
-        if (y1 - ly > 18 && ly < h) ctx.fillText(String(i + 1), lx, ly);
-      }
     }
     // resource nodes
     if (L.has('nodes')) {
@@ -141,20 +142,22 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
     if (L.has('rails')) lineLayer(s.rails, 0.9, 2, C.text3, [7, 3], true);
     if (L.has('belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
     // markers
-    const ring = (x, y, r, col) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.lineWidth = 1.5; ctx.strokeStyle = col; ctx.stroke(); };
+    const ring = (x, y, r, col, w = 1.5) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+    // The current selection: a heavier orange ring, outside any highlight ring.
+    const selRing = (x, y, r) => ring(x, y, r, C.orange, 2.5);
     if (L.has('stations')) {
       for (const st of m.stations) {
         if (!inView(st.xy)) continue; const x = sx(st.xy[0]); const y = sy(st.xy[1]);
         ctx.globalAlpha = only ? 0.25 : 1; ctx.fillStyle = C.surface; ctx.strokeStyle = C.text2; ctx.lineWidth = 1.2; ctx.fillRect(x - 4.5, y - 4.5, 9, 9); ctx.strokeRect(x - 4.5, y - 4.5, 9, 9);
         if (v.scale > 0.05 && L.has('areas')) { ctx.fillStyle = C.text2; ctx.font = '11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(st.name, x + 8, y); }
-        ctx.globalAlpha = 1; if (sel === `st-${st.name}`) ring(x, y, 10, C.text);
+        ctx.globalAlpha = 1; if (sel === `st-${st.name}`) selRing(x, y, 10);
       }
     }
     if (L.has('storage')) {
       for (const st of m.storage) {
-        if (!inView(st.xy)) continue; ctx.globalAlpha = dim(st.id) * (only ? 1 : 1); ctx.fillStyle = st.used >= st.slots ? C.text3 : C.line;
+        if (!inView(st.xy)) continue; ctx.globalAlpha = dim(st.id) * (only ? 1 : 1); ctx.fillStyle = st.full ? C.text3 : C.line;
         ctx.fillRect(sx(st.xy[0]) - 2.5, sy(st.xy[1]) - 2.5, 5, 5); ctx.globalAlpha = 1;
-        if (sel === st.id) ring(sx(st.xy[0]), sy(st.xy[1]), 8, C.text);
+        if (sel === st.id) selRing(sx(st.xy[0]), sy(st.xy[1]), 8);
       }
     }
     if (L.has('generators')) {
@@ -162,7 +165,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
         if (!inView(g.xy)) return; const x = sx(g.xy[0]); const y = sy(g.xy[1]); ctx.globalAlpha = dim(`gen-${i}`);
         ctx.lineWidth = 1.2; ctx.strokeStyle = C.text2;
         if (g.state === 'producing') { ctx.fillStyle = C.text2; ctx.fillRect(x - 4, y - 4, 8, 8); } else { ctx.fillStyle = C.ground; ctx.fillRect(x - 4, y - 4, 8, 8); ctx.setLineDash([2, 2]); ctx.strokeRect(x - 4, y - 4, 8, 8); ctx.setLineDash([]); }
-        ctx.globalAlpha = 1; if (sel === `gen-${i}`) ring(x, y, 10, C.text);
+        ctx.globalAlpha = 1; if (sel === `gen-${i}`) selRing(x, y, 10);
       });
     }
     if (L.has('machines')) {
@@ -181,14 +184,14 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
         }
         ctx.globalAlpha = 1;
         if (rings.has(mc.id)) ring(x, y, 10, C.orange);
-        if (sel === mc.id) ring(x, y, 12, C.text);
+        if (sel === mc.id) selRing(x, y, 13);
       }
     }
     if (L.has('trains')) {
       for (const t of m.trains) {
         if (!inView(t.xy)) continue; const x = sx(t.xy[0]); const y = sy(t.xy[1]); ctx.globalAlpha = dim(t.id);
         const stopped = !t.derailed && !t.speed && !t.docked;
-        if (t.derailed) { ctx.fillStyle = C.red; ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y + 5); ctx.lineTo(x - 6, y + 5); ctx.closePath(); ctx.fill(); ctx.font = '700 13px Roboto, sans-serif'; ctx.textBaseline = 'alphabetic'; ctx.fillText('‡', x + 9, y - 3); }
+        if (t.derailed) { ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 6.2832); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x - 3, y - 3); ctx.lineTo(x + 3, y + 3); ctx.moveTo(x + 3, y - 3); ctx.lineTo(x - 3, y + 3); ctx.stroke(); ctx.fillStyle = C.red; ctx.font = '700 13px Roboto, sans-serif'; ctx.textBaseline = 'alphabetic'; ctx.fillText('‡', x + 9, y - 3); }
         else if (t.speed > 0) { ctx.fillStyle = C.text; ctx.beginPath(); ctx.moveTo(x - 6, y - 5); ctx.lineTo(x + 6, y); ctx.lineTo(x - 6, y + 5); ctx.closePath(); ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = C.ground; ctx.stroke(); }
         else if (stopped) {
           ctx.fillStyle = C.surface; ctx.fillRect(x - 6, y - 6, 12, 12); ctx.strokeStyle = C.orange; ctx.lineWidth = 1.5; ctx.beginPath();
@@ -197,17 +200,23 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
         } else { ctx.fillStyle = C.text3; ctx.fillRect(x - 5, y - 5, 10, 10); ctx.lineWidth = 1; ctx.strokeStyle = C.ground; ctx.strokeRect(x - 5, y - 5, 10, 10); }
         ctx.globalAlpha = 1;
         if (rings.has(t.id)) ring(x, y, 13, C.orange);
-        if (sel === t.id) ring(x, y, 15, C.text);
+        if (sel === t.id) selRing(x, y, 16);
       }
     }
     if (L.has('areas')) {
       ctx.font = '500 12px Roboto, sans-serif'; ctx.textBaseline = 'middle';
-      for (const a of m.areas) {
+      // A label that would overlap one already drawn is left out; bigger areas and the selected one go first.
+      const taken = [];
+      const order = [...m.areas].sort((p, q) => (sel === `area-${q.id}`) - (sel === `area-${p.id}`) || (q.machines || 0) - (p.machines || 0));
+      for (const a of order) {
         if (!(v.scale > 0.04 || a.machines >= 4 || a.role === 'power')) continue;
         const cx = (a.box[0] + a.box[2]) / 2; const cy = (a.box[1] + a.box[3]) / 2; if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1) continue;
         const x = sx(a.box[2]) + 10; const y = sy(cy);
+        const box = [x - 2, y - 9, x + ctx.measureText(a.name).width + 2, y + 9];
+        if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+        taken.push(box);
         ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.lineJoin = 'round'; ctx.strokeText(a.name, x, y); ctx.fillStyle = C.text; ctx.fillText(a.name, x, y);
-        if (sel === `area-${a.id}`) { ctx.strokeStyle = C.text; ctx.lineWidth = 1.5; ctx.strokeRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12); }
+        if (sel === `area-${a.id}`) { ctx.strokeStyle = C.orange; ctx.lineWidth = 2; ctx.strokeRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12); }
       }
     }
     if (L.has('players')) {
@@ -218,18 +227,74 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
       }
     }
     if (L.has('pins') && pinList.length) drawPins(ctx, pinList, { sx, sy, inView, scale: v.scale, sel, ring });
+  };
+
+  /* Grid labels stick to the window edge while their cell is partly out of view, so they are drawn per frame. */
+  const gridLabels = (ctx, v, w, h) => {
+    if (!props.current.layers.has('grid')) return;
+    const sx = (x) => (x - v.cx) * v.scale + w / 2; const sy = (y) => (y - v.cy) * v.scale + h / 2;
+    ctx.fillStyle = C.text3; ctx.font = '11px Roboto, sans-serif'; ctx.textBaseline = 'top';
+    for (let i = 0; i < 8; i++) {
+      const x0 = sx(WORLD.x0 + (WW * i) / 8); const x1 = sx(WORLD.x0 + (WW * (i + 1)) / 8); const y0 = sy(WORLD.y0 + (WH * i) / 8); const y1 = sy(WORLD.y0 + (WH * (i + 1)) / 8);
+      const tx = Math.max(x0 + 6, 6); const ty = Math.max(sy(WORLD.y0) + 6, 6);
+      if (x1 - tx > 18 && tx < w) ctx.fillText(COLS[i], tx, ty);
+      const lx = Math.max(sx(WORLD.x0) + 6, 6); const ly = Math.max(y0 + 6, 6);
+      if (y1 - ly > 18 && ly < h) ctx.fillText(String(i + 1), lx, ly);
+    }
+  };
+
+  /* The scene is drawn once into a cache a margin larger than the window. Dragging only shifts that picture; zooming
+     scales it until the wheel rests (ZOOM_IDLE ms), then the scene is drawn again, sharp, at the new scale. The cache
+     is also redrawn when the data, layers or selection change (stale) or the view leaves the margin. */
+  const cache = useRef(null); // { cv, scale, cx, cy, W, H, w, h, dpr }
+  const stale = useRef(true);
+  const rebuild = (v, w, h, dpr) => {
+    const W = Math.ceil(w * (1 + 2 * MARGIN)); const H = Math.ceil(h * (1 + 2 * MARGIN));
+    const old = cache.current; const cv = old?.cv || document.createElement('canvas');
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    scene(ctx, { cx: v.cx, cy: v.cy, scale: v.scale }, W, H);
+    cache.current = { cv, scale: v.scale, cx: v.cx, cy: v.cy, W, H, w, h, dpr };
+    stale.current = false;
+  };
+  const frame = () => {
+    const cv = canvas.current; if (!cv) return;
+    const dpr = window.devicePixelRatio || 1; const { w, h } = size.current; const v = view.current;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let c = cache.current;
+    const same = c && c.scale === v.scale && c.w === w && c.h === h && c.dpr === dpr;
+    const inside = same && Math.abs(v.cx - c.cx) * v.scale <= (c.W - w) / 2 && Math.abs(v.cy - c.cy) * v.scale <= (c.H - h) / 2;
+    const zooming = c && !same && c.w === w && c.h === h && performance.now() - zoomedAt.current < ZOOM_IDLE;
+    if (!c || stale.current || (!inside && !zooming)) { rebuild(v, w, h, dpr); c = cache.current; }
+    else if (zooming) dirty.current = true; // look again next frame: redraw sharp once the wheel rests
+    ctx.fillStyle = props.current.mode === 'dark' ? 'rgb(12,19,27)' : C.ground; ctx.fillRect(0, 0, w, h);
+    const k = v.scale / c.scale;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+    ctx.drawImage(c.cv, (c.cx - v.cx) * v.scale + w / 2 - (c.W * k) / 2, (c.cy - v.cy) * v.scale + h / 2 - (c.H * k) / 2, c.W * k, c.H * k);
+    gridLabels(ctx, v, w, h);
+    // An element pinned to a map point (the pin form) follows the view without a React render.
+    const a = props.current.anchor;
+    if (a?.el && a.xy) {
+      const ax = (a.xy[0] - v.cx) * v.scale + w / 2; const ay = (a.xy[1] - v.cy) * v.scale + h / 2;
+      const ew = a.el.offsetWidth; const eh = a.el.offsetHeight;
+      const left = ax + 16 + ew > w - 8 ? Math.max(8, ax - 16 - ew) : ax + 16;
+      const top = Math.min(Math.max(8, ay - 24), Math.max(8, h - eh - 8));
+      a.el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    }
     onView?.({ scale: v.scale, w, h, cx: v.cx, cy: v.cy });
   };
 
   // frame loop: draw when something changed
   useEffect(() => {
     let id = 0;
-    const loop = () => { if (dirty.current) { dirty.current = false; draw(); } id = requestAnimationFrame(loop); };
+    const loop = () => { if (dirty.current) { dirty.current = false; frame(); } id = requestAnimationFrame(loop); };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { dirty.current = true; }, [M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins]);
+  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins]);
+  useEffect(() => { dirty.current = true; }, [anchor?.el, anchor?.xy?.[0], anchor?.xy?.[1]]);
 
   // size
   useEffect(() => {
@@ -294,7 +359,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, layers, onlyProblems, pr
   const onUp = (e) => {
     const d = drag.current; drag.current = null; if (!d || d.moved) return;
     if (props.current.placing) { const [x, y] = toWorld(e); onPlace?.(x, y); return; }
-    const r = canvas.current.getBoundingClientRect(); onPick(hit(e.clientX - r.left, e.clientY - r.top));
+    const r = canvas.current.getBoundingClientRect(); onPick?.(hit(e.clientX - r.left, e.clientY - r.top));
   };
   const onKey = (e) => {
     const step = 60 / view.current.scale; const v = view.current;

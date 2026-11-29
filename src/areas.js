@@ -361,7 +361,7 @@ function tasksOf(a, { o, machineCircuitAreas, batteryOn, stockFloor, supplied, h
     const shared = a.circuits.some((c) => (machineCircuitAreas.get(c) || 0) > 1);
     const battery = a.circuits.length === 1 && batteryOn(a.circuits[0]);
     if (a.peakMw >= o.ownCircuitMw && (shared || !battery)) {
-      add('power', `Own circuit behind a battery bank (fig. 1), sized for ${a.peakMw} MW peak${shared ? '; now shares the main grid' : ''}.`, 'own-circuit');
+      add('power', `Own circuit behind a battery bank, sized for ${a.peakMw} MW peak${shared ? '; now shares the main grid' : ''}.`, 'own-circuit');
     }
     if ((a.machines >= o.splitMachines || a.floors.length >= 2) && !a.switches) {
       add('power', `Split into switched sections${a.floors.length >= 2 ? ` (one per floor, ${a.floors.length} floors)` : ''} with a control room.`, 'split');

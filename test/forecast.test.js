@@ -83,6 +83,8 @@ test('forecast: battery draining, charging, idle, none', () => {
   const dr = run(d, summaryOf(40, 100, bat(0, 25)));
   assert.deepEqual(dr.battery, { state: 'draining', pct: 50, netMW: -25, minutesLeft: 120, minutesToFull: null });
   assert.match(dr.notes.join(' '), /drain empty in 2 h/);
+  assert.equal(dr.power.level, 'watch'); // 120 min left, under the 240 min watch line
+  assert.equal(run(d, summaryOf(40, 100, bat(0, 25)), { warnMinutes: 180 }).power.level, 'warn');
   // net +50 MW, 50 MWh missing -> 60 min
   const ch = run(d, summaryOf(40, 100, bat(50, 0))).battery;
   assert.deepEqual(ch, { state: 'charging', pct: 50, netMW: 50, minutesLeft: null, minutesToFull: 60 });

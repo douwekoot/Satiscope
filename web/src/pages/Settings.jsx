@@ -2,12 +2,14 @@
 // the backups list comes from GET /api/backups and "Back up now" posts /api/backups/now.
 // Alert options live in the old map's Settings sheet until they are ported.
 import { useCallback, useEffect, useState } from 'react';
-import { App as AntApp, Button, Card, Empty, Flex, InputNumber, Switch, Table, Typography } from 'antd';
-import { SaveOutlined } from '@ant-design/icons';
+import { App as AntApp, Button, Card, Empty, Flex, InputNumber, Popconfirm, Switch, Table, Typography } from 'antd';
+import { BellOutlined, SaveOutlined } from '@ant-design/icons';
 
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `${r.status}`); return d; });
 
+/* Errors say what failed and what to try: the companion is local, so "not running" is the usual cause. */
+const NO_ANSWER = 'The companion did not answer. Check that it is still running, then try again.';
 const mb = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 const when = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -17,7 +19,7 @@ function HistoryCard() {
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const load = () => fetch('/api/settings').then((r) => r.json()).then((s) => { setSaved(s); setDraft(s.history); }).catch(() => message.error('Could not read the settings.'));
+  const load = () => fetch('/api/settings').then((r) => r.json()).then((s) => { setSaved(s); setDraft(s.history); }).catch(() => message.error(`Could not read the settings. ${NO_ANSWER}`));
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!saved) return <Card size="small" loading />;
@@ -32,15 +34,15 @@ function HistoryCard() {
     try {
       const res = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ history }) });
       const body = await res.json();
-      if (!res.ok) { message.error(body.error || 'Not saved.'); return; }
+      if (!res.ok) { message.error(`Not saved: ${body.error || res.status}.`); return; }
       setSaved(body); setDraft(body.history);
       message.success(body.saved ? 'Saved.' : 'Applied until the companion stops.');
-    } catch { message.error('Not saved.'); } finally { setBusy(false); }
+    } catch { message.error(`Not saved. ${NO_ANSWER}`); } finally { setBusy(false); }
   };
 
   return (
       <Card size="small" title="History" extra={<span className="sub">Power, machines, storage and trains, sampled over time</span>}>
-        <Flex vertical gap={16} style={{ maxWidth: 480 }}>
+        <Flex vertical gap={16}>
           <Flex align="center" justify="space-between" gap={16}>
             <label htmlFor="hist-on">Save history</label>
             <Switch id="hist-on" checked={draft.enabled} onChange={(enabled) => setDraft({ ...draft, enabled })} />
@@ -55,7 +57,12 @@ function HistoryCard() {
             {days ? `Older samples are deleted after ${days} days. Recommended: ${d.retentionDays} days.` : 'Nothing is recorded. Turning history off deletes what is stored.'}
           </Typography.Text>
           <Flex gap={8}>
-            <Button type="primary" disabled={!changed} loading={busy} onClick={() => save({ enabled: draft.enabled, retentionDays: draft.retentionDays || d.retentionDays })}>Save</Button>
+            {saved.history.enabled && !draft.enabled ? (
+              <Popconfirm title="Turn history off?" description="This deletes every stored sample. It cannot be undone." okText="Turn off and delete" okButtonProps={{ danger: true }} cancelText="Keep history"
+                onConfirm={() => save({ enabled: false, retentionDays: draft.retentionDays || d.retentionDays })}>
+                <Button type="primary" loading={busy}>Save</Button>
+              </Popconfirm>
+            ) : <Button type="primary" disabled={!changed} loading={busy} onClick={() => save({ enabled: draft.enabled, retentionDays: draft.retentionDays || d.retentionDays })}>Save</Button>}
             <Button disabled={busy} onClick={() => save({ enabled: d.enabled, retentionDays: d.retentionDays })}>Reset to recommended</Button>
           </Flex>
         </Flex>
@@ -71,7 +78,7 @@ function ForecastCard() {
 
   useEffect(() => {
     fetch('/api/settings').then((r) => r.json()).then((s) => { setSaved(s); setDraft(s.forecast); })
-      .catch(() => message.error('Could not read the settings.'));
+      .catch(() => message.error(`Could not read the settings. ${NO_ANSWER}`));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!saved) return <Card size="small" loading />;
@@ -87,7 +94,7 @@ function ForecastCard() {
       const body = await post('/api/settings', { forecast });
       setSaved(body); setDraft(body.forecast);
       message.success(body.saved ? 'Saved.' : 'Applied until the companion stops.');
-    } catch (e) { message.error(e.message || 'Not saved.'); } finally { setBusy(false); }
+    } catch (e) { message.error(e.message ? `Not saved: ${e.message}.` : `Not saved. ${NO_ANSWER}`); } finally { setBusy(false); }
   };
   const num = (id, label, key, min, max) => (
     <Flex align="center" justify="space-between" gap={16}>
@@ -99,7 +106,7 @@ function ForecastCard() {
 
   return (
     <Card size="small" title="Power forecast" extra={<span className="sub">When use is heading for the capacity limit</span>}>
-      <Flex vertical gap={16} style={{ maxWidth: 480 }}>
+      <Flex vertical gap={16}>
         {num('fc-window', 'Trend window', 'windowMin', 10, 1440)}
         {num('fc-watch', 'Watch when the limit is within', 'watchMinutes', 1, 10080)}
         {num('fc-warn', 'Warn when the limit is within', 'warnMinutes', 1, 10080)}
@@ -122,7 +129,7 @@ function BackupsCard() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => fetch('/api/backups').then((r) => r.json()).then((d) => { setInfo(d); setErr(null); })
-    .catch((e) => setErr(e.message)), []);
+    .catch(() => setErr(NO_ANSWER)), []);
   useEffect(() => { load(); }, [load]);
 
   const change = async (patch) => {
@@ -132,7 +139,7 @@ function BackupsCard() {
       setInfo((old) => ({ ...old, ...d.backups, dir: old?.dir }));
       if (d.error) message.warning(d.error);
     } catch (e) {
-      message.error(`Not saved: ${e.message}`);
+      message.error(`Not saved: ${e.message}.`);
       load();
     }
   };
@@ -171,7 +178,7 @@ function BackupsCard() {
           <span>copies per save</span>
         </Flex>
       </Flex>
-      {err ? <Typography.Text type="secondary">Could not load the backups: {err}</Typography.Text> : null}
+      {err ? <Typography.Text type="secondary">Could not load the backups. {err}</Typography.Text> : null}
       {info?.problem ? <Typography.Paragraph type="secondary">{info.problem}.</Typography.Paragraph> : null}
       <Table size="small" rowKey={(b) => `${b.save}/${b.file}`} loading={!info && !err} dataSource={info?.items || []}
         pagination={{ pageSize: 10, hideOnSinglePage: true }}
@@ -189,11 +196,26 @@ function BackupsCard() {
   );
 }
 
+/* Alert options are still on the old map's Settings sheet; this card says so and opens it. */
+function AlertsCard() {
+  return (
+    <Card size="small" title={<Flex align="center" gap={8}><BellOutlined aria-hidden="true" />Alerts</Flex>}>
+      <Flex vertical gap={12} align="flex-start">
+        <Typography.Text type="secondary">Which alerts you get (fuse, batteries, derailed trains, full storage), reminders and quiet hours. They move here later. For now they are in the Settings sheet of the old map.</Typography.Text>
+        <Button href="/map" target="_blank">Open the old map</Button>
+      </Flex>
+    </Card>
+  );
+}
+
 export default function Settings() {
   return (
-    <div className="stack">
-      <HistoryCard />
-      <ForecastCard />
+    <div className="stack settings">
+      <div className="setgrid">
+        <HistoryCard />
+        <ForecastCard />
+        <AlertsCard />
+      </div>
       <BackupsCard />
     </div>
   );
