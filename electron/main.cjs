@@ -67,7 +67,7 @@ const USE_WINDOW = CFG.app !== false;
 
 let companion = null; // child process, only when this app started it
 let win = null;
-let tray = null; // browser mode only
+let tray = null; // browser mode, and window mode once the map is up
 
 // ---- companion ----
 function getStatus(timeoutMs = 1500) {
@@ -269,6 +269,31 @@ function listenForAlerts() {
 // ---- browser mode ("app": false) ----
 const openInBrowser = () => shell.openExternal(`${ORIGIN}/`);
 
+// Stops every Satiscope process of this install: the window, the companion and the autostart watcher (they are all
+// Satiscope.exe). Ending only the window from the taskbar leaves the watcher and companion running.
+function quitEverything() {
+  const dir = path.dirname(process.execPath).replace(/'/g, "''");
+  const cmd = `Start-Sleep -Milliseconds 300; Get-Process Satiscope -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${dir}\*' } | Stop-Process -Force`;
+  try {
+    spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', cmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch { /* fall back to a plain quit */ }
+  app.quit();
+}
+
+// Window mode: a tray icon with a way to quit everything, since closing the window leaves the watcher running.
+function createWindowTray() {
+  if (tray) return;
+  tray = new Tray(ICON);
+  tray.setToolTip(TITLE);
+  const show = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: `Open ${TITLE}`, click: show },
+    { type: 'separator' },
+    { label: `Quit ${TITLE} completely`, click: quitEverything },
+  ]));
+  tray.on('click', show);
+}
+
 function createTray(ownCompanion) {
   tray = new Tray(ICON);
   tray.setToolTip(`${TITLE}: map at ${ORIGIN}`);
@@ -276,6 +301,7 @@ function createTray(ownCompanion) {
     { label: 'Open map in browser', click: openInBrowser },
     { type: 'separator' },
     { label: ownCompanion ? `Quit ${TITLE}` : 'Hide this icon', click: () => app.quit() },
+    ...(ownCompanion ? [] : [{ label: `Quit ${TITLE} completely`, click: quitEverything }]),
   ]));
   tray.on('click', openInBrowser);
   tray.on('balloon-click', openInBrowser);
@@ -363,6 +389,7 @@ if (!app.requestSingleInstanceLock()) {
     if (!win) return; // closed while the companion started
     win.loadURL(`${ORIGIN}/`);
     listenForAlerts();
+    createWindowTray();
     if (ATTACH) followCompanion();
   });
   // Closing the map closes the app (and the companion, if this app started it).

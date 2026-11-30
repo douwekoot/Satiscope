@@ -69,9 +69,14 @@ Name: "map"; Description: "Download the world map background from the Satisfacto
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{userprograms}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: startmenu
-Name: "{userdesktop}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: desktopicon
-Name: "{userstartup}\Satiscope"; Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart
+Name: "{userprograms}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: startmenu; AppUserModelID: "local.satiscope"
+Name: "{userdesktop}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: desktopicon; AppUserModelID: "local.satiscope"
+Name: "{userstartup}\Satiscope"; Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; AppUserModelID: "local.satiscope"
+
+[Registry]
+; The taskbar button and its jump list take their name and icon from the app's AppUserModelID (set in electron/main.cjs).
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\local.satiscope"; ValueType: string; ValueName: "DisplayName"; ValueData: "Satiscope"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\local.satiscope"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\Satiscope.exe"; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; Flags: nowait runhidden
@@ -142,6 +147,29 @@ begin
       '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Sleep(1500);
   end;
+end;
+
+{ Stops every Satiscope.exe that runs from the installed folder: the app window, the companion, the autostart watcher
+  and Electron's helper processes. Ending the app from the taskbar leaves the watcher and companion running, and an
+  update over running files then keeps the old version alive. }
+procedure StopSatiscope;
+var
+  Dir: String;
+  ResultCode: Integer;
+begin
+  Dir := InstalledAppDir;
+  if Dir = '' then Exit;
+  StringChangeEx(Dir, '''', '''''', True);
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -Command "Get-Process Satiscope -ErrorAction SilentlyContinue | ' +
+    'Where-Object { $_.Path -like ''' + Dir + '\*'' } | Stop-Process -Force"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(1000);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then StopSatiscope;
 end;
 
 procedure InitializeWizard;
