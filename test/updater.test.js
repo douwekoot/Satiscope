@@ -119,3 +119,17 @@ test('--demo-update offers the next alpha of the running version, fixed', () => 
   assert.equal(a.state.latest.version, '0.1.0-alpha.2');
   assert.equal(b.state.latest.version, a.state.latest.version);
 });
+
+test('the demo update plays a successful install: restarting, then the new version with no update left', async () => {
+  const u = new DemoUpdater({}, { version: '0.1.0-alpha.1', logFile: null, stepMs: 5 });
+  const seen = [];
+  u.setOnChange(() => seen.push(u.state.busy));
+  const next = u.info().latest.version;
+  await u.install();
+  await new Promise((r) => setTimeout(r, 100));
+  assert.ok(seen.includes('restarting'));
+  const i = u.info();
+  assert.equal(i.current, next);
+  assert.equal(i.available, false);
+  assert.equal(i.busy, null);
+});

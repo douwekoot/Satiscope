@@ -316,6 +316,7 @@ export class DemoUpdater extends Updater {
       version: nextAlpha(this.version), page: 'https://github.com/douwekoot/Satiscope/releases', size: 96 * 1024 * 1024, published: new Date().toISOString(),
       notes: ['Demo release notes.', '- Doctor follow-ups', '- Settings in sections', '- Update button in the rail'].join('\n'),
     };
+    this.stepMs = deps.stepMs ?? 3000;
     this.state.checkedAt = Date.now();
   }
   start() {}
@@ -323,9 +324,11 @@ export class DemoUpdater extends Updater {
   async install() {
     if (this.state.busy) throw new Error(`Busy: ${this.state.busy}`);
     const step = (busy, ms) => new Promise((r) => { this.state.busy = busy; this.emit(); setTimeout(r, ms); });
-    step('downloading', 3000).then(() => step('installing', 3000)).then(() => {
+    // Plays a successful install: progress, a short restart, then this "app" is the new version and no update is left.
+    step('downloading', this.stepMs).then(() => step('installing', this.stepMs)).then(() => step('restarting', this.stepMs * 0.8)).then(() => {
+      this.version = this.state.latest.version;
+      this.state.latest = null;
       this.state.busy = null;
-      this.state.error = 'Demo: nothing was installed.';
       this.emit();
     });
   }
