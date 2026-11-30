@@ -15,7 +15,7 @@ let seq = 0;
 const grab = (url) => fetch(url).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
 const loadBlob = () => (blobPromise ??= grab('/assets/world-map-hd.jpg').then((b) => b || grab('/assets/world-map.jpg')));
 
-function ink(blob, size = SIZE) {
+function ink(blob, size = SIZE, raw = false) {
   return new Promise((resolve, reject) => {
     worker ??= new Worker('/ink.js');
     const mine = ++seq;
@@ -25,7 +25,7 @@ function ink(blob, size = SIZE) {
       if (d.error) reject(new Error(d.error)); else resolve(d.bitmap);
     };
     worker.addEventListener('message', done);
-    worker.postMessage({ seq: mine, blob, size, ...INK });
+    worker.postMessage({ seq: mine, blob, size, raw, ...INK });
   });
 }
 
@@ -40,8 +40,7 @@ export function useWorldBg(mode) {
     setRes((r) => ({ bitmap: r.bitmap, state: r.state === 'missing' ? 'missing' : 'loading' }));
     loadBlob().then(async (blob) => {
       if (!blob) { if (live) setRes({ bitmap: null, state: 'missing' }); return; }
-      const decode = (size) => (mode === 'dark' ? ink(blob, size)
-        : size ? createImageBitmap(blob, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' }) : createImageBitmap(blob));
+      const decode = (size) => ink(blob, size, mode !== 'dark'); // colour: the image as it is, through the same canvas path as the dark one
       // Preview first (not kept as the final copy), then the full image; a failed full decode falls back to 4096 px.
       const preview = await decode(PREVIEW).catch(() => null);
       if (preview && live && !bitmaps[mode]) setRes({ bitmap: preview, state: 'ready' });

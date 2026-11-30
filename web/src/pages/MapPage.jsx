@@ -16,7 +16,7 @@ import MapCanvas, { FILTERS0, NODE_HIDDEN0, PIPE_COLOR, PURITIES, PURITY_R, RES,
 import { useWorldBg } from '../map/worldbg.js';
 import { useNodeIcons, nodeIconNames } from '../map/nodeicons.js';
 import { Tabler } from '../tabler.jsx';
-import { NET_LAYERS, ManageNetworks, NetworkBlock, networkOf, resolveNetworks, useNetworks } from '../map/networks.jsx';
+import { NET_LAYERS, ManageNetworks, NetworkBlock, NewNetwork, linesInBox, networkOf, newNetId, optOf, resolveNetworks, useNetworks } from '../map/networks.jsx';
 import { CategoryPick, ManageCategories, NO_CAT, areaKey, useCategories } from '../map/cats.jsx';
 import { DrawForm, SHAPE_NAMES } from '../map/draw.jsx';
 import { hasPin, pinsOf } from '../links.js';
@@ -94,6 +94,10 @@ function infoOf(o, M, S) {
     return { sev: np ? 'red' : o.state, mark: np ? '†' : null, title: o.name, where: `${o.recipe || 'Extractor'} · ${cell}`,
       rule: np ? RULES.machineNoPower : null,
       items: [{ key: 's', label: 'State', children: stateLabel(o.state) }, ...(o.maxRate ? [{ key: 'o', label: 'Output', children: `${fmt(o.rate, 1)} of ${fmt(o.maxRate, 1)} /min ${o.recipe || ''}`.trim() }] : []), { key: 'p', label: 'Productive', children: o.prod != null ? `${o.prod}%` : '–' }, ...(o.speed ? [{ key: 'c', label: 'Clock speed', children: `${o.speed}%` }] : []), ...(o.shards ? [{ key: 'h', label: 'Power shards', children: o.shards }] : []), { key: 'w', label: 'Power', children: np ? 'None' : `${o.mw} of ${o.maxMw} MW` }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
+  }
+  if (o.kind === 'switch') {
+    return { sev: null, title: o.name || (o.priority ? 'Priority power switch' : 'Power switch'), where: `${o.priority ? `Priority power switch${o.priorityNo != null ? ` ${o.priorityNo}` : ''}` : 'Power switch'} · ${cell}`,
+      items: [{ key: 's', label: 'State', children: o.on ? 'On: the two sides are joined' : 'Off: the two sides are apart' }, { key: 'a', label: 'Side A', children: o.sideA != null ? `Circuit ${o.sideA}` : '–' }, { key: 'b', label: 'Side B', children: o.sideB != null ? `Circuit ${o.sideB}` : '–' }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   }
   if (o.kind === 'generator') {
     return { sev: o.state === 'producing' ? 'producing' : 'idle', title: o.name, where: cell, rule: o.state === 'producing' ? null : 'Idle: no fuel. Feed it, or retire it.',
@@ -284,8 +288,24 @@ export default function MapPage({ go }) {
   const N = useNetworks(world);
   const [manageNets, setManageNets] = useState(false);
   const machinePts = useMemo(() => [...M.machines, ...M.generators, ...M.extractors, ...M.storage].map((x) => x.xy), [M]);
-  const resolvedNets = useMemo(() => resolveNetworks(S, N.nets, machinePts), [S, N.nets, machinePts]);
-  const netDraw = useMemo(() => resolvedNets.filter((n) => !N.hidden.includes(n.id)), [resolvedNets, N.hidden]);
+  const netCtx = useMemo(() => ({ machines: machinePts, switches: M.switches }), [machinePts, M.switches]);
+  const resolvedNets = useMemo(() => resolveNetworks(S, N.nets, netCtx), [S, N.nets, netCtx]);
+  // Editing a network by hand: its lines are a set you add to and remove from; Done saves it as a custom network.
+  const [edit, setEdit] = useState(null); // { id, name, color, layer, lines: Set, flags, original }
+  const [newNet, setNewNet] = useState(false);
+  const editLines = useMemo(() => (edit ? [...edit.lines].map((id) => S.lineById?.get(id)).filter(Boolean) : []), [edit, S]);
+  const netDraw = useMemo(() => {
+    const shown = resolvedNets.filter((n) => !N.hidden.includes(n.id) && n.id !== edit?.id);
+    return edit && editLines.length ? [...shown, { id: edit.id, name: edit.name, color: edit.color, layer: edit.layer, lines: editLines, at: [0, 0] }] : shown;
+  }, [resolvedNets, N.hidden, edit, editLines]);
+  const editToggle = (l) => setEdit((e) => { if (!e || l.layer !== e.layer) return e; const n = new Set(e.lines); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); return { ...e, lines: n }; });
+  const editBox = (box, remove) => setEdit((e) => { if (!e) return e; const n = new Set(e.lines); for (const l of linesInBox(S, e.layer, box)) { if (remove) n.delete(l.id); else n.add(l.id); } return { ...e, lines: n }; });
+  const finishEdit = () => {
+    if (!edit.lines.size) { msg.warning('Pick at least one line, or cancel.'); return; }
+    N.save({ id: edit.id, name: edit.name, color: edit.color, layer: edit.layer, custom: true, lines: [...edit.lines], seeds: editLines.slice(0, 6).map((l) => l.id), ...(edit.flags || {}) });
+    setEdit(null);
+  };
+  useEffect(() => { if (!edit) return undefined; const f = (e) => { if (e.key === 'Escape') setEdit(null); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [edit]);
   const [manageCats, setManageCats] = useState(false);
   // Areas of hidden categories are left off the map; the labels carry the category name.
   const areaHidden = useMemo(() => new Set([...M.areas.map((a) => areaKey(a.id)), ...pins.filter((p) => p.box && !p.shape).map((p) => p.id)].filter((k) => CATS.isHidden(k))), [M.areas, pins, CATS.hiddenList, CATS.cats, CATS.of]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -341,6 +361,7 @@ export default function MapPage({ go }) {
     if (linkTask) { setUserTasks(userTasks.map((t) => (t.key === linkTask ? { ...t, pins: [...pinsOf(t), pin.id], pin: undefined } : t))); setLinkTask(null); }
     setPins((l) => [...l, pin]); showPins(); setPicked({ id: pin.id, kind: 'pin', xy: [pin.x, pin.y] });
   };
+  const resizePin = (id, box) => setPins((l) => l.map((p) => (p.id === id ? { ...p, box, ...(p.shape === 'line' || p.shape === 'arrow' ? { x: box[0], y: box[1] } : { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2 }) } : p)));
   const deletePin = (pin) => {
     const at = pins.findIndex((p) => p.id === pin.id);
     setPins((l) => l.filter((p) => p.id !== pin.id)); setPicked(null);
@@ -472,7 +493,7 @@ export default function MapPage({ go }) {
           <Checkbox key={id} checked={!CATS.hiddenList.includes(id)} onChange={() => CATS.setHidden(CATS.hiddenList.includes(id) ? CATS.hiddenList.filter((h) => h !== id) : [...CATS.hiddenList, id])}>{label} <span className="sub">{n}</span></Checkbox>
         ))}</Flex></div>
       <div><Flex justify="space-between" align="center" style={{ marginBottom: 6 }}><div className="ktitle">Networks</div>
-        <span className="allnone"><Button size="small" type="text" onClick={() => N.setHidden([])}>All</Button><span aria-hidden="true">|</span><Button size="small" type="text" onClick={() => N.setHidden(N.nets.map((n) => n.id))}>None</Button><span aria-hidden="true">|</span><Button size="small" type="text" onClick={() => setManageNets(true)}>Manage</Button></span></Flex>
+        <span className="allnone"><Button size="small" type="text" onClick={() => setNewNet(true)}>New</Button><span aria-hidden="true">|</span><Button size="small" type="text" onClick={() => N.setHidden([])}>All</Button><span aria-hidden="true">|</span><Button size="small" type="text" onClick={() => N.setHidden(N.nets.map((n) => n.id))}>None</Button><span aria-hidden="true">|</span><Button size="small" type="text" onClick={() => setManageNets(true)}>Manage</Button></span></Flex>
         {N.nets.length ? <Flex vertical gap={4}>{N.nets.map((n) => (
           <Checkbox key={n.id} checked={!N.hidden.includes(n.id)} onChange={() => N.setHidden(N.hidden.includes(n.id) ? N.hidden.filter((h) => h !== n.id) : [...N.hidden, n.id])}>
             <span className="linedot" style={{ background: n.color }} />{n.name || `${NET_LAYERS[n.layer]} network`}
@@ -522,18 +543,23 @@ export default function MapPage({ go }) {
   const hiNet = useMemo(() => {
     if (picked?.kind !== 'line' || !NET_LAYERS[picked.layer]) return null;
     const mine = resolvedNets.find((n) => n.lines.some((l) => l.id === picked.id));
-    return new Set(networkOf(S, picked.layer, picked.id, mine?.through ? machinePts : null).map((l) => l.id));
-  }, [picked, S, resolvedNets, machinePts]);
+    return new Set((mine ? mine.lines : networkOf(S, picked.layer, picked.id, optOf(null, netCtx))).map((l) => l.id));
+  }, [picked, S, resolvedNets, netCtx]);
   const info = pickedPin ? (
     <PinInfo pin={pickedPin} onClose={() => setPicked(null)} onEdit={() => setPinForm({ pin: pickedPin, editing: true })}
       onMove={() => { setPlacing(pickedPin.id); msg.info({ key: 'pin-move', content: 'Click the map where the pin goes. Escape cancels.' }); }} onDelete={() => deletePin(pickedPin)}
       tasks={<>{pickedPin.box && !pickedPin.shape ? <CategoryPick areaKey={pickedPin.id} C={CATS} /> : null}<TaskBlock tasks={userTasks.filter((t) => hasPin(t, pickedPin.id))} done={doneMap} toggle={toggleDone} from={`pin:${pickedPin.id}`} onCreate={(text) => addTask(text, { pin: pickedPin.id })} /></>} />
   ) : picked && picked.kind !== 'pin' ? <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onPick={(m) => { setPicked({ ...m, kind: 'machine' }); canvas.current?.flyTo([m.xy], 20); }} go={go}
-    tasks={picked.kind === 'line' && NET_LAYERS[picked.layer] ? <NetworkBlock key={picked.id} S={S} line={picked} machines={machinePts} N={N} resolved={resolvedNets} /> : picked.kind === 'area' ? <><CategoryPick areaKey={areaKey(picked.areaId)} C={CATS} /><TaskBlock tasks={userTasks.filter((t) => t.area === picked.areaId)} done={doneMap} toggle={toggleDone} from={`area:${picked.areaId}`} onCreate={(text) => addTask(text, { area: picked.areaId })} /></> : null} /> : null;
+    tasks={picked.kind === 'line' && NET_LAYERS[picked.layer] ? <NetworkBlock key={picked.id} S={S} line={picked} ctx={netCtx} N={N} resolved={resolvedNets} onEdit={(e) => { setPicked(null); setEdit(e); }} /> : picked.kind === 'area' ? <><CategoryPick areaKey={areaKey(picked.areaId)} C={CATS} /><TaskBlock tasks={userTasks.filter((t) => t.area === picked.areaId)} done={doneMap} toggle={toggleDone} from={`area:${picked.areaId}`} onCreate={(text) => addTask(text, { area: picked.areaId })} /></> : null} /> : null;
 
   return (
     <div className="mapwrap">
       {toolbar}
+      {edit ? (
+        <Alert type="info" showIcon={false} title={<Flex align="center" justify="space-between" wrap gap={8}>
+          <span><b>Editing {edit.name ? `"${edit.name}"` : `a ${NET_LAYERS[edit.layer].toLowerCase()} network`}</b>, <span className="num">{edit.lines.size}</span> lines. Click a line to add or remove it. Drag a box to add every line in it; Shift-drag removes. Alt-drag moves the map.</span>
+          <Flex gap={8}><Button size="small" type="primary" onClick={finishEdit}>Done</Button><Button size="small" onClick={() => setEdit(null)}>Cancel</Button></Flex></Flex>} />
+      ) : null}
       {target ? <Alert type="info" showIcon={false} title={target.text} closable={{ 'aria-label': 'Stop highlighting' }} onClose={() => setTarget(null)} /> : null}
       {bg.state === 'missing' ? <Alert type="warning" showIcon={false} title="World map not downloaded" description={<span>Run <code>npm run map:fetch</code> to download it. The map shows the plain ground until then.</span>} /> : null}
       {/* The detail card and the pin form float over the map, so the canvas keeps its size when they open. */}
@@ -541,7 +567,7 @@ export default function MapPage({ go }) {
         <div className={`mapview${info ? ' withinfo' : ''}`}>
           <Dropdown trigger={['contextMenu']} menu={{ items: [{ key: 'pin', label: 'Add pin here', icon: <PushpinOutlined /> }], onClick: () => ctxAt.current && startPin(...ctxAt.current) }}>
           <div className="bigmapwrap">
-          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} nets={netDraw} hiLines={hiNet} icons={nodeIcons} areaHidden={areaHidden} areaCats={areaCats} pins={pins} pinTasks={pinTasks} pinRings={pinRings} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
+          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} nets={netDraw} edit={edit ? { layer: edit.layer, onLine: editToggle, onBox: editBox } : null} onResizePin={resizePin} hiLines={hiNet} icons={nodeIcons} areaHidden={areaHidden} areaCats={areaCats} pins={pins} pinTasks={pinTasks} pinRings={pinRings} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
             ringIds={target ? target.ids : new Set()} selId={picked?.id} onPick={setPicked}
             onView={(v) => {
               setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? { scale: v.scale } : o));
@@ -563,6 +589,7 @@ export default function MapPage({ go }) {
           ], setMode)}><Segmented size="small" value={mode} onChange={setMode} options={[{ value: 'colour', label: 'Colour map' }, { value: 'dark', label: 'Dark map' }]} aria-label="Map background" /></div>
           <div className="mapscale" aria-hidden="true"><div className="bar" style={{ width: sb.px }} /><span>{sb.label}</span><span className="sub" ref={hoverEl} /></div>
           {info ? <div className="mapfloat">{info}</div> : null}
+          <NewNetwork open={newNet} onClose={() => setNewNet(false)} onStart={({ layer, name }) => { setNewNet(false); setPicked(null); setEdit({ id: newNetId(), name, color: '#e3c04d', layer, lines: new Set(), flags: {}, original: null }); showLayer(layer); }} />
           <ManageNetworks open={manageNets} onClose={() => setManageNets(false)} N={N} message={msg} flyTo={(n) => canvas.current?.flyTo([n.at], 25)} />
           <ManageCategories open={manageCats} onClose={() => setManageCats(false)} C={CATS} message={msg} />
           {pinForm ? (

@@ -142,6 +142,15 @@ export function liveLayers(d = {}) {
       used: num(s.SlotsUsed),
       contents: invText(s.Inventory),
     })),
+    // Power switches: the two sides (Primary and Secondary circuit) of a switch are separate networks until it is on.
+    switches: points(d.getSwitches, (s) => ({
+      name: s.SwitchTag || s.Name,
+      priority: num(s.Priority) >= 0 || /priority/i.test(`${s.ClassName || ''} ${s.Name || ''}`),
+      priorityNo: num(s.Priority) >= 0 ? num(s.Priority) : null,
+      on: !!s.IsOn,
+      sideA: Number.isFinite(Number(s.Primary)) ? Number(s.Primary) : null,
+      sideB: Number.isFinite(Number(s.Secondary)) ? Number(s.Secondary) : null,
+    })),
     stations: points(d.getTrainStation, (s) => ({ contents: [] })),
     trains: points(d.getTrains, (t) => ({
       to: t.TrainStation,

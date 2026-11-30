@@ -27,8 +27,23 @@ function plate(ctx, text, x, y, col, size) {
   return [w, h];
 }
 
-/** Draws one drawing. sx/sy map metres to screen px; `on` is selected or ringed (orange). */
-export function drawShapePin(ctx, p, { sx, sy, on }) {
+/** The resize handles of a selected rectangle, ellipse, line or arrow, in screen px: four corners, or the two ends. */
+export function handlesOf(p, sx, sy) {
+  if (!p.box || !p.shape || p.shape === 'text') return [];
+  const [x0, y0, x1, y1] = p.box;
+  if (p.shape === 'line' || p.shape === 'arrow') return [[sx(x0), sy(y0)], [sx(x1), sy(y1)]];
+  return [[sx(x0), sy(y0)], [sx(x1), sy(y0)], [sx(x1), sy(y1)], [sx(x0), sy(y1)]];
+}
+/** The new box when handle `i` of `p` is dragged to world position (wx, wy). */
+export function resizedBox(p, i, wx, wy) {
+  const b = [...p.box];
+  if (p.shape === 'line' || p.shape === 'arrow') { if (i === 0) { b[0] = wx; b[1] = wy; } else { b[2] = wx; b[3] = wy; } return b; }
+  b[i === 0 || i === 3 ? 0 : 2] = wx; b[i === 0 || i === 1 ? 1 : 3] = wy;
+  return b;
+}
+
+/** Draws one drawing. sx/sy map metres to screen px; `on` is selected or ringed (orange); `handles` draws the resize handles. */
+export function drawShapePin(ctx, p, { sx, sy, on, handles }) {
   const col = on ? C.orange : colorOf(p);
   const [a, b, c, d] = p.box ? [sx(p.box[0]), sy(p.box[1]), sx(p.box[2]), sy(p.box[3])] : [sx(p.x), sy(p.y), sx(p.x), sy(p.y)];
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -52,6 +67,7 @@ export function drawShapePin(ctx, p, { sx, sy, on }) {
     if (on) { ctx.strokeStyle = C.orange; ctx.lineWidth = 2.4; ctx.strokeRect(a - 3, b - 3, w + 6, h + 6); }
   }
   ctx.restore();
+  if (handles) for (const [hx, hy] of handlesOf(p, sx, sy)) { ctx.fillStyle = C.text; ctx.strokeStyle = C.ground; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.rect(hx - 4.5, hy - 4.5, 9, 9); ctx.fill(); ctx.stroke(); }
 }
 
 /** Does a click at screen (px, py) hit this drawing: its outline (6 px band), its name plate, or the whole text box. */
