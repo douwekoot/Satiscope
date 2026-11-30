@@ -28,6 +28,7 @@
     "web:build": "vite build --config web/vite.config.js",
     "dev": "node scripts/dev.js",
     "dev:demo": "node scripts/dev.js --demo",
+    "testing": "node scripts/dev.js --demo --demo-update",
     "web:watch": "vite build --watch --config web/vite.config.js",
     "map:fetch": "node scripts/fetch-map.js",
     "map:extract": "node scripts/extract-map.js",
