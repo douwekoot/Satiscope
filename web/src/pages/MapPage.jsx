@@ -341,6 +341,7 @@ export default function MapPage({ go }) {
     if (linkTask) { setUserTasks(userTasks.map((t) => (t.key === linkTask ? { ...t, pins: [...pinsOf(t), pin.id], pin: undefined } : t))); setLinkTask(null); }
     setPins((l) => [...l, pin]); showPins(); setPicked({ id: pin.id, kind: 'pin', xy: [pin.x, pin.y] });
   };
+  const resizePin = (id, box) => setPins((l) => l.map((p) => (p.id === id ? { ...p, box, ...(p.shape === 'line' || p.shape === 'arrow' ? { x: box[0], y: box[1] } : { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2 }) } : p)));
   const deletePin = (pin) => {
     const at = pins.findIndex((p) => p.id === pin.id);
     setPins((l) => l.filter((p) => p.id !== pin.id)); setPicked(null);
@@ -541,7 +542,7 @@ export default function MapPage({ go }) {
         <div className={`mapview${info ? ' withinfo' : ''}`}>
           <Dropdown trigger={['contextMenu']} menu={{ items: [{ key: 'pin', label: 'Add pin here', icon: <PushpinOutlined /> }], onClick: () => ctxAt.current && startPin(...ctxAt.current) }}>
           <div className="bigmapwrap">
-          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} nets={netDraw} hiLines={hiNet} icons={nodeIcons} areaHidden={areaHidden} areaCats={areaCats} pins={pins} pinTasks={pinTasks} pinRings={pinRings} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
+          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} nets={netDraw} onResizePin={resizePin} hiLines={hiNet} icons={nodeIcons} areaHidden={areaHidden} areaCats={areaCats} pins={pins} pinTasks={pinTasks} pinRings={pinRings} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
             ringIds={target ? target.ids : new Set()} selId={picked?.id} onPick={setPicked}
             onView={(v) => {
               setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? { scale: v.scale } : o));
