@@ -13,7 +13,7 @@ const prepped = new WeakMap();
 const prepOnce = (st) => { if (!st) return prepStatic(null); if (!prepped.has(st)) prepped.set(st, prepStatic(st)); return prepped.get(st); };
 
 /* box = [x, y, w, h] in metres; focus = machines and trains = trains to ring; picked = the selected machine. */
-export default function MiniMap({ M, focus = [], trains = [], box, picked, label }) {
+export default function MiniMap({ M, focus = [], trains = [], box, picked, label, hiLines }) {
   const canvas = useRef(null); const wrap = useRef(null);
   const st = useStaticLayers();
   const S = useMemo(() => prepOnce(st), [st]);
@@ -23,7 +23,7 @@ export default function MiniMap({ M, focus = [], trains = [], box, picked, label
   const L = useMemo(() => new Set(layers.filter((l) => l !== 'grid' && l !== 'areas' && l !== 'pins' && l !== 'players')), [layers]);
   const problemIds = useMemo(() => problemIdsOf(M), [M]);
   const ringIds = useMemo(() => new Set([...focus.map((x) => x.id), ...trains.map((x) => x.id)]), [focus, trains]);
-  const props = { M, S, layers: L, onlyProblems: false, problemIds, bg, mode, ringIds, selId: picked?.id ?? null, pins: [] };
+  const props = { M, S, layers: L, onlyProblems: false, problemIds, bg, mode, ringIds, selId: picked?.id ?? null, pins: [], hiLines };
 
   // The view starts fitted to the box; wheel and buttons zoom, dragging pans. It resets when the box changes.
   const view = useRef({ f: 1, dx: 0, dy: 0 }); const boxKey = box.join(',');

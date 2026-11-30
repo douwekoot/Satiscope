@@ -298,13 +298,14 @@ test('Storage lists containers, filters full ones, and shows one on the map', as
 
 test('Settings shows the history retention and saves a change', async ({ page }) => {
   const errors = await openApp(page, '#/settings');
+  await page.getByRole('menuitem', { name: 'History' }).click();
   await expect(page.getByText('Save history')).toBeVisible();
-  const days = page.getByLabel('Keep for (days)');
+  const days = page.getByLabel('Keep for');
   await expect(days).toHaveValue('30');
   await days.fill('14');
   await days.press('Enter');
   await expect(page.locator('.ant-message')).toContainText('Applied');
-  await page.getByRole('button', { name: 'Reset to recommended' }).click();
+  await page.getByRole('button', { name: 'Reset history to recommended' }).click();
   await expect(days).toHaveValue('30');
   expect(errors).toEqual([]);
 });
@@ -312,7 +313,8 @@ test('Settings shows the history retention and saves a change', async ({ page })
 test('Settings lists the demo backups and Back up now adds one', async ({ page }) => {
   const errors = await openApp(page, '#/settings');
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByText('Backups', { exact: true })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Backups' }).click();
+  await expect(page.getByRole('heading', { name: 'Backups' })).toBeVisible();
   const rows = page.locator('.ant-table-tbody tr.ant-table-row');
   const before = await rows.count();
   expect(before).toBeGreaterThan(0);
@@ -462,12 +464,13 @@ test('the power forecast shows on Power and as a Dashboard favourite', async ({ 
 
 test('Settings saves a forecast threshold and resets it', async ({ page }) => {
   const errors = await openApp(page, '#/settings');
+  await page.getByRole('menuitem', { name: 'Power forecast' }).click();
   const warn = page.getByLabel('Warn when the limit is within');
   await expect(warn).toHaveValue('60');
   await warn.fill('30');
   await warn.press('Enter');
   await expect(page.locator('.ant-message')).toContainText('Applied');
-  await page.getByRole('button', { name: 'Reset forecast to recommended' }).click();
+  await page.getByRole('button', { name: 'Reset power forecast to recommended' }).click();
   await expect(warn).toHaveValue('60');
   expect(errors).toEqual([]);
 });
@@ -565,10 +568,13 @@ test('Doctor lists diagnoses with exact fixes, adds a fix to Work, filters by ty
   await page.locator('.ant-table-row', { hasText: 'Belt limit' }).click();
   await expect(page.locator('.dacttext')).toContainText('belt limit');
   await page.getByRole('button', { name: 'Add to Work' }).first().click();
-  await expect(page.locator('.ant-message')).toContainText('Added to Work');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-work-user')).length)).toBe(1);
-  await page.locator('.ant-message').getByRole('button', { name: 'Undo' }).click();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-work-user')).length)).toBe(0);
+  await expect(page.getByRole('button', { name: /Task added/ }).first()).toBeVisible();
+  const mine = () => page.evaluate(() => JSON.parse(localStorage.getItem('sc-work-user') || '[]'));
+  expect((await mine()).length).toBe(1);
+  expect((await mine())[0].doctor).toBeTruthy();
+  // Added tasks are removed with one click, no confirmation.
+  await page.getByRole('button', { name: /Task added/ }).first().click();
+  expect((await mine()).length).toBe(0);
   // Type filter and the factory view.
   await page.locator('.ant-segmented-item', { hasText: /^Supply/ }).click();
   await expect(page.locator('.ant-table-row', { hasText: 'Belt limit' })).toHaveCount(0);
@@ -579,6 +585,30 @@ test('Doctor lists diagnoses with exact fixes, adds a fix to Work, filters by ty
   await page.getByRole('button', { name: 'Show on map' }).click();
   await expect(page).toHaveURL(/#\/map\?show=doc-/);
   await expect(page.locator('canvas.bigmap')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Doctor resolves, snoozes and dismisses, and ticking every fix resolves the diagnosis', async ({ page }) => {
+  const errors = await openApp(page, '#/doctor');
+  await page.evaluate(() => { localStorage.removeItem('sc-hidden'); localStorage.removeItem('sc-work-done'); localStorage.removeItem('sc-doc-auto'); });
+  await page.reload();
+  const row = page.locator('.ant-table-row', { hasText: 'Belt limit' });
+  await row.click();
+  await expect(page.locator('.crop canvas').first()).toBeVisible();
+  const hidden = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('sc-hidden') || '{}')).filter((k) => k.startsWith('doc-')));
+  await page.getByRole('button', { name: 'Snooze 1 hour' }).click();
+  expect((await hidden()).length).toBe(1);
+  await page.locator('.ant-message').getByRole('button', { name: 'Undo' }).first().click();
+  expect((await hidden()).length).toBe(0);
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  expect((await hidden()).length).toBe(1);
+  await page.getByRole('button', { name: 'Restore' }).click();
+  expect((await hidden()).length).toBe(0);
+  // Every fix ticked: the diagnosis resolves by itself.
+  const boxes = page.locator('.dfix .ant-checkbox-input');
+  const n = await boxes.count();
+  for (let i = 0; i < n; i += 1) await boxes.nth(i).check();
+  await expect.poll(hidden).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 

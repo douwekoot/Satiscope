@@ -148,6 +148,17 @@ export function buildModel(live, status) {
   return { offline, areas, areaById, areaName, machines, generators, doctor, docPoints, storage, stations, trains, players, power, items, summary, issues, ORDER, short, attnShort, byType, machinesOf, world: health.world };
 }
 
+// The doctor diagnosis behind a problem, for "Open in Doctor": a doctor problem is its own, an item that is short
+// world-wide maps to the diagnosis of a line starved of it, a starved area to its first diagnosis. Null when none.
+export function doctorKeyFor(key, M) {
+  if (!key || !M?.doctor?.length) return null;
+  if (key.startsWith('doc-')) return key.slice(4);
+  const pick = (list) => (list.find((d) => d.root) || list[0])?.key ?? null;
+  if (key.startsWith('short-')) return pick(M.doctor.filter((d) => d.item === key.slice(6)));
+  if (key.startsWith('starved-')) return pick(M.doctor.filter((d) => d.area === key.slice(8)));
+  return null;
+}
+
 // Issue key <-> the key the favourites bar and the Items table select with.
 export const keyOf = (sel) => (sel.startsWith('item:') ? 'short-' + sel.slice(5) : sel);
 

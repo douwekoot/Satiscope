@@ -10,7 +10,7 @@ import { loadSaveLayers } from './save.js';
 import { HistoryStore } from './history.js';
 import { SaveBackups, DemoBackups } from './backups.js';
 import { DEFAULTS, historyFile } from './config.js';
-import { Updater } from './updater.js';
+import { Updater, DemoUpdater } from './updater.js';
 
 const noop = () => {};
 
@@ -29,7 +29,7 @@ const noop = () => {};
 export async function startCore(o = {}) {
   const {
     host, intervalS = DEFAULTS.interval, historySize = 10, port = DEFAULTS.port, serve = true,
-    saveDir, areas = {}, settingsFile = null, demo = false, demoAlerts = false, once = false,
+    saveDir, areas = {}, settingsFile = null, demo = false, demoAlerts = false, demoUpdate = false, once = false,
     log = noop, printSummary = false,
   } = o;
   let fetchFn = o.fetchFn; // undefined: the real FRM client
@@ -73,8 +73,8 @@ export async function startCore(o = {}) {
     : new SaveBackups({ ...(o.backups || {}), saveDir: saveDir || undefined, log: (m) => log(`[${new Date().toLocaleTimeString()}] ${m}`) });
   backups?.start();
 
-  // Update check (packaged and source runs alike; the install step only works in the installed app). Not in demo.
-  const updater = once || demo || !serve ? null : new Updater(o.updates, { log: (m) => log(m) });
+  // Update check (packaged and source runs alike; the install step only works in the installed app). Demo: only with --demo-update (a made-up release).
+  const updater = once || !serve ? null : demo ? (demoUpdate ? new DemoUpdater(o.updates) : null) : new Updater(o.updates, { log: (m) => log(m) });
 
   let server = null;
   if (serve && !once) {

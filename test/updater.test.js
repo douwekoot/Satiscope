@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { compareVersions, cleanUpdateSettings, Updater } from '../src/updater.js';
+import { compareVersions, cleanUpdateSettings, Updater, DemoUpdater, nextAlpha } from '../src/updater.js';
 
 test('compareVersions follows semver, prereleases before releases', () => {
   assert.equal(compareVersions('0.1.0-alpha.1', '0.1.0-alpha.2'), -1);
@@ -108,4 +108,28 @@ test('a failing or vanished installer is reported, not left on "installing"', as
   const hung = await run(() => {});
   assert.equal(hung.busy, null);
   assert.match(hung.error, /did not finish/);
+});
+
+test('--demo-update offers the next alpha of the running version, fixed', () => {
+  assert.equal(nextAlpha('0.1.0-alpha.1'), '0.1.0-alpha.2');
+  assert.equal(nextAlpha('0.1.0-alpha.9'), '0.1.0-alpha.10');
+  assert.equal(nextAlpha('0.1.2'), '0.1.3');
+  const a = new DemoUpdater({}, { version: '0.1.0-alpha.1', logFile: null });
+  const b = new DemoUpdater({}, { version: '0.1.0-alpha.1', logFile: null });
+  assert.equal(a.state.latest.version, '0.1.0-alpha.2');
+  assert.equal(b.state.latest.version, a.state.latest.version);
+});
+
+test('the demo update plays a successful install: restarting, then the new version with no update left', async () => {
+  const u = new DemoUpdater({}, { version: '0.1.0-alpha.1', logFile: null, stepMs: 5 });
+  const seen = [];
+  u.setOnChange(() => seen.push(u.state.busy));
+  const next = u.info().latest.version;
+  await u.install();
+  await new Promise((r) => setTimeout(r, 100));
+  assert.ok(seen.includes('restarting'));
+  const i = u.info();
+  assert.equal(i.current, next);
+  assert.equal(i.available, false);
+  assert.equal(i.busy, null);
 });
