@@ -273,7 +273,7 @@ const openInBrowser = () => shell.openExternal(`${ORIGIN}/`);
 // Satiscope.exe). Ending only the window from the taskbar leaves the watcher and companion running.
 function quitEverything() {
   const dir = path.dirname(process.execPath).replace(/'/g, "''");
-  const cmd = `Start-Sleep -Milliseconds 300; Get-Process Satiscope -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${dir}\**' } | Stop-Process -Force`;
+  const cmd = `Start-Sleep -Milliseconds 300; Get-Process Satiscope -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${dir}\\*' } | Stop-Process -Force`;
   try {
     spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', cmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   } catch { /* fall back to a plain quit */ }
