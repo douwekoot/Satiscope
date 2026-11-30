@@ -19,7 +19,7 @@ import { PIN_KINDS, PinForm, PinGlyph, PinInfo, downloadPins, mergePins, newPinI
 const LAYER_GROUPS = [
   ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['storage', 'Storage']]],
   ['Transport', [['belts', 'Belts'], ['pipes', 'Pipes'], ['rails', 'Rails'], ['hypertubes', 'Hypertubes'], ['trains', 'Trains'], ['stations', 'Stations']]],
-  ['Power', [['cables', 'Power lines']]],
+  ['Power', [['cables', 'Power lines'], ['poles', 'Power poles']]],
   ['World', [['nodes', 'Resource nodes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins']]],
 ];
 export const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
@@ -80,6 +80,7 @@ function infoOf(o, M, S) {
         ...(o.form && o.form !== 'Invalid' ? [{ key: 'f', label: 'Form', children: o.form }] : []), { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` },
         ...(same.length ? [{ key: 's', label: `All ${o.type}`, children: `${plural(same.length, "node", "nodes")}, ${same.filter((n) => !n.used).length} without a miner` }] : [])] };
   }
+  if (o.kind === 'pole') return { sev: null, title: o.name, where: `Power pole · ${cell}`, items: [{ key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   if (o.kind === 'entrance') return { sev: null, title: 'Hypertube entrance', where: cell, items: [{ key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   if (o.kind === 'player') return { sev: null, title: o.name, where: `Player · ${cell}`, items: [{ key: 'h', label: 'Health', children: o.hp != null ? `${Math.round(o.hp)}%` : '–' }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   if (o.kind === 'line') {
