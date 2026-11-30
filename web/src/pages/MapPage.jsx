@@ -127,7 +127,7 @@ function MapInfo({ o, M, S, onClose, onPick, go, onOnly }) {
   );
 }
 
-/* What Show on map opens: an issue key (np-A9, starved-A1, train-<id>, short-<item>), area:<id>, trains, or an alert (JSON). */
+/* What Show on map opens: an issue key (np-A9, starved-A1, train-<id>, short-<item>, doc-<diagnosis>), area:<id>, trains, or an alert (JSON). */
 function showTarget(show, M) {
   if (!show) return null;
   const mk = (ids, pts, text, pick) => ({ ids: new Set(ids), pts, text, pick });
@@ -154,6 +154,11 @@ function showTarget(show, M) {
     const gs = M.generators.filter((g) => (i.circuit.circuits || [i.circuit.id]).includes(g.circuit));
     const pts = [...i.machines.map((x) => x.xy), ...gs.map((g) => g.xy)];
     return pts.length ? mk(i.machines.map((x) => x.id), pts, `${i.title} on circuit ${i.circuit.id}: ${plural(i.machines.length, 'machine', 'machines')} on it.`) : null;
+  }
+  if (show.startsWith('doc-')) {
+    const d = M.doctor.find((x) => 'doc-' + x.key === show); if (!d) return null;
+    const pts = M.docPoints(d);
+    return pts.length ? mk(d.machines.map((x) => x.id), pts, `${d.title}: ${d.areaName}, ${d.where}.`) : null;
   }
   const train = show.startsWith('train-') ? M.trains.find((t) => `train-${t.id}` === show) : null;
   if (train) return mk([train.id], [train.xy], `${trainWhere(train)}.`, { ...train, kind: 'train' });
