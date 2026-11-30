@@ -321,3 +321,6 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .setrow .setpath { max-width: 420px; overflow-wrap: anywhere; text-align: right; }
 .settable { margin-top: 16px; }
 @media (max-width: 767px) { .setlay { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+/* One line per row in narrow lists: long text is cut with an ellipsis and carries the full text as its tooltip. */
+.cut { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oneline .ant-table-cell { overflow: hidden; white-space: nowrap; }

@@ -202,7 +202,7 @@ function ProblemList({ list, curKey, onPick, onAct }) {
             <Flex align="center" gap={6} style={{ padding: '8px 0 4px' }}>
               <Mark sev={sev} size={10} /><Text type="secondary" style={{ fontSize: 12 }}>{GROUP_LABEL[g] || g} <span className="num">{grows.length}</span></Text>
             </Flex>
-            <Table size="small" pagination={false} rowKey="key" dataSource={grows} showHeader={false}
+            <Table size="small" pagination={false} rowKey="key" dataSource={grows} showHeader={false} tableLayout="fixed" className="oneline"
               rowSelection={selecting ? { selectedRowKeys: keys.filter((k) => gkeys.includes(k)), onChange: (ks) => setPicked([...picked.filter((k) => !gkeys.includes(k)), ...ks]) } : undefined}
               onRow={(r) => ({
                 onClick: (e) => { if (e.target.closest('.ant-table-selection-column')) return; if (selecting) setPicked(keys.includes(r.key) ? keys.filter((k) => k !== r.key) : [...keys, r.key]); else onPick(r.key); },
@@ -215,9 +215,9 @@ function ProblemList({ list, curKey, onPick, onAct }) {
                 },
               })}
               columns={[
-                { title: 'Problem', dataIndex: 'title', render: (t, r) => <Flex align="center" gap={6}><Mark sev={r.sev} size={10} /><span style={{ fontWeight: r.key === curKey ? 600 : 400 }}>{t}</span></Flex> },
-                { title: 'Where', dataIndex: 'where', responsive: ['md'], render: (w, r) => (r.item ? null : <Text type="secondary">{w}</Text>) },
-                { title: 'How bad', key: 'v', align: 'right', render: (_, r) => <span className="num">{r.item ? `−${fmt(r.item.used - r.item.made, 1)} /min` : r.value}</span> },
+                { title: 'Problem', dataIndex: 'title', width: '38%', render: (t, r) => <Flex align="center" gap={6} style={{ minWidth: 0 }}><Mark sev={r.sev} size={10} /><span className="cut" title={t} style={{ fontWeight: r.key === curKey ? 600 : 400 }}>{t}</span></Flex> },
+                { title: 'Where', dataIndex: 'where', width: '32%', responsive: ['md'], render: (w, r) => (r.item ? null : <Text type="secondary" className="cut" title={w}>{w}</Text>) },
+                { title: 'How bad', key: 'v', width: '30%', align: 'right', render: (_, r) => { const v = r.item ? `−${fmt(r.item.used - r.item.made, 1)} /min` : r.value; return <span className="num cut" title={v}>{v}</span>; } },
               ]} />
           </div>
         );
