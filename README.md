@@ -101,40 +101,23 @@ Not affiliated with Coffee Stain Studios.
 <!-- GETTING STARTED -->
 ## Getting Started
 
-Satiscope runs locally on Windows. Use the installer or run from source.
+Satiscope runs locally on Windows. Use the installer.
 
 ### Prerequisites
 
 * Windows 10 or 11 with Satisfactory 1.0 or later
 * [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (the installer can install it)
-* From source only: [Node.js](https://nodejs.org/) 22.13 or later (24 recommended)
-  ```sh
-  node --version
-  ```
 
 ### Installation
 
-**Installer.** Download `Satiscope-Setup-<version>.exe` from the [latest release](https://github.com/douwekoot/Satiscope/releases/latest) and run it. It installs per user, without admin rights, and can set up FRM, its autostart, a firewall rule and the world map.
+**Installer.** Download `Satiscope-Setup-<version>.exe` from the [latest release](https://github.com/douwekoot/Satiscope/releases/latest) and run it. It installs per user, without admin rights, and can set up FRM, its autostart, a firewall rule and the world map if you tick them.
 
 > [!NOTE]
 > The installer is not code-signed. If SmartScreen warns, choose More info, then Run anyway.
 
 **Updates.** The app checks GitHub Releases every 6 hours and offers new versions in Settings > Updates. While the repo is private, add a read-only GitHub token there. It is stored encrypted.
 
-**From source:**
-
-1. Clone the repo and install packages:
-   ```sh
-   git clone https://github.com/douwekoot/Satiscope.git
-   npm install
-   ```
-2. Enable FRM's web server autostart in the game, or run `/frm http start` after loading a world.
-3. FRM listens on all network interfaces, so block its port inbound in an administrator PowerShell:
-   ```powershell
-   New-NetFirewallRule -DisplayName "Block FRM 8080 inbound" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Block
-   ```
-4. *(optional)* Copy `companion.config.example.json` to `companion.config.json` or `%APPDATA%\Satiscope\config.json`. It lists every setting.
-5. *(optional)* `npm run map:fetch` downloads the world map. `npm run map:extract` builds a sharper one from your game install (needs the .NET 10 SDK).
+**Firewall.** FRM listens on all network interfaces. Tick the installer's firewall option to block its port (8080) inbound.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -143,17 +126,10 @@ Satiscope runs locally on Windows. Use the installer or run from source.
 <!-- USAGE EXAMPLES -->
 ## Usage
 
-```sh
-npm start        # app at http://127.0.0.1:8091/
-npm run app      # desktop window
-npm run demo     # recorded data, no game needed
-```
-
-Useful flags: `--port`, `--interval`, `--headless` (no window). When the game isn't running, the map uses the newest save.
+Start Satiscope from the Start menu, with FRM running in the game. When the game isn't running, the map uses your newest save.
 
 * **Work** suggests tasks per area and takes your own. **Export** and **Import** use a `.stsc` file ([format](docs/work-list-format.md)).
 * **Backups** copy your newest saves to `%APPDATA%\Satiscope\backups`. To restore, copy one back into your save folder.
-* The local HTTP API is in [docs/client-api.md](docs/client-api.md).
 * The server binds to `127.0.0.1` only. Satiscope never reads or sends the FRM auth token.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
