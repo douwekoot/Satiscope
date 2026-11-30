@@ -7,7 +7,7 @@ import { analyze, formatSummary, healthOf } from './analysis.js';
 import { TipEngine } from './tips.js';
 import { AlertEngine } from './alerts.js';
 import { CompanionServer } from './server.js';
-import { loadSaveLayers } from './save.js';
+import { loadSaveLayers, loadWireNets } from './save.js';
 import { HistoryStore } from './history.js';
 import { SaveBackups, DemoBackups } from './backups.js';
 import { DEFAULTS, historyFile } from './config.js';
@@ -94,6 +94,7 @@ export async function startCore(o = {}) {
       cacheFile: demo ? null : o.cacheFile ?? lastStateFile(),
       gameWatch: !demo && !once,
       loadSave: demo ? null : () => loadSaveLayers({ dir: saveDir }),
+      loadWires: demo ? null : () => loadWireNets({ dir: saveDir }),
     });
     try {
       await server.listen();

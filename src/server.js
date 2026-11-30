@@ -65,6 +65,7 @@ export class CompanionServer {
     frmHost,
     staticTtlMs = 60 * 1000,
     fetchFn = fetchEndpoint,
+    loadWires = null, // async () => ({ file, time, wires }): which power lines the newest save wires together
     loadSave = null, // async () => ({ static, live, file, time }) when the game is not running
     maxFeed = 30,
     areaOpts = {}, // Work layer options (companion.config.json "areas")
@@ -78,7 +79,7 @@ export class CompanionServer {
     cacheFile = null, // last-state file (src/laststate.js); null = no caching (demo, tests)
     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
   } = {}) {
-    Object.assign(this, { gameWatch, cacheFile, port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history, backups, updater });
+    Object.assign(this, { gameWatch, cacheFile, port, frmHost, staticTtlMs, fetchFn, loadSave, loadWires, maxFeed, areaOpts, alertEngine, settingsFile, history, backups, updater });
     updater?.setOnChange?.(() => this.#broadcast('update', updater.info()));
     this.forecastOpts = { ...FORECAST_DEFAULTS, ...forecast };
     this.summary = null; // newest Summary (analysis.analyze), for the forecast's live battery flow
@@ -246,6 +247,7 @@ export class CompanionServer {
       this.static = staticLayers(data);
       this.staticFromSave = false;
       this.staticAt = Date.now();
+      this.#annotateWires(this.static);
       this.#broadcast('static', { at: this.staticAt }); // open maps fetch the new layers
       return this.static;
     }
@@ -267,6 +269,29 @@ export class CompanionServer {
     }
     if (this.static) return this.static; // keep the last good copy
     throw new Error('FRM unreachable and no save fallback available');
+  }
+
+  // The save knows which power lines are wired together (FRM does not): lines it lists get `n` (network) and `s` (switch ends).
+  // Lines it does not know yet (built since the last autosave) keep the distance rule until a save lists them.
+  #applyWires(st) {
+    const w = this.wireNets?.wires;
+    if (!w || !st?.powerLines) return false;
+    let any = false;
+    for (const l of st.powerLines) { const e = w[l.id]; if (e) { l.n = e.n; if (e.s) l.s = e.s; any = true; } }
+    return any;
+  }
+
+  #annotateWires(st) {
+    if (!this.loadWires) return;
+    if (this.#applyWires(st)) { this.staticJsonOf = null; }
+    if (this.wireLoading || Date.now() - (this.wireAt || 0) < 120000) return;
+    this.wireLoading = this.loadWires().then((r) => {
+      this.wireAt = Date.now();
+      if (r && r.file !== this.wireNets?.file || r && r.time !== this.wireNets?.time) {
+        this.wireNets = r;
+        if (this.#applyWires(this.static)) { this.staticJsonOf = null; this.#broadcast('static', { at: this.staticAt }); }
+      }
+    }).catch(() => { this.wireAt = Date.now(); }).finally(() => (this.wireLoading = null));
   }
 
   // --- HTTP ---
