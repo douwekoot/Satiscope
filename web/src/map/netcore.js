@@ -4,6 +4,9 @@
 //   switches: [{ xy, priority }] the power switches; the two sides of a switch are NOT joined unless `throughSwitches` (regular
 //             switches) or `throughPriority` (priority switches) is set
 const JOIN = { cables: 3, belts: 4.5, pipes: 4.5, rails: 2.5, hypertubes: 4.5 }; // metres between two line ends
+// Power lines that carry their end heights (`z`, metres) join only when the ends are this close in 3D: poles and outlets stacked
+// on one wall are within 3 m on the map but belong to different circuits.
+const JOIN_3D = 0.8;
 const THROUGH = 14; // metres from a machine's middle to a line end, for "Through machines"
 const SWITCH_R = 5; // metres: a line end this close to a switch belongs to that switch
 export const NET_LAYERS = { cables: 'Power', belts: 'Belts', pipes: 'Pipes', rails: 'Rails', hypertubes: 'Hypertubes' };
@@ -63,6 +66,8 @@ export function components(S, layer, opt) {
   lines.forEach((l, i) => {
     const p = l.p; const n = p.length;
     [[p[0], p[1]], [p[n - 2], p[n - 1]]].forEach(([x, y], e) => near(g, tol, x, y, tol, (j, jx, jy, je) => {
+      const zi = l.z?.[e]; const zj = lines[j].z?.[je];
+      if (zi != null && zj != null && Math.hypot(x - jx, y - jy, zi - zj) > JOIN_3D) return;
       if (side.size) { const si = side.get(`${i}:${e}`); const sj = side.get(`${j}:${je}`); if (si && sj && si.split(':')[0] === sj.split(':')[0] && si !== sj) return; }
       dsu.union(i, j);
     }));

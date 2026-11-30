@@ -60,7 +60,7 @@ export function staticLayers(d = {}) {
     pipes: lines(d.getPipes),
     rails: lines(d.getTrainRails),
     hypertubes: lines(d.getHypertube),
-    powerLines: lines(d.getCables),
+    powerLines: lines(d.getCables, (e) => (e.location0 && e.location1 ? { z: [r(e.location0.z), r(e.location1.z)] } : {})),
     powerPoles: points(d.getPowerPoles),
     resourceNodes: points(d.getResourceNode, (e) => ({
       purity: e.Purity,
