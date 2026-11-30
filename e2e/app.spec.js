@@ -256,7 +256,7 @@ test('layer choices and the background switch are remembered', async ({ page }) 
 });
 
 test('without the world image the map says so and still works', async ({ page }) => {
-  await page.route('**/assets/world-map.jpg', (r) => r.fulfill({ status: 404, body: 'Not found' }));
+  await page.route(/\/assets\/world-map(-hd)?\.jpg$/, (r) => r.fulfill({ status: 404, body: 'Not found' }));
   await openApp(page, '#/map');
   await expect(page.getByText('World map not downloaded')).toBeVisible();
   await expect(page.locator('canvas.bigmap')).toBeVisible();
@@ -530,6 +530,22 @@ test('the Layers panel has pipes, hypertubes and filters, and the map remembers 
   await page.reload();
   await expect(page.locator('#only-problems')).toBeChecked();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-filters')).nodes.res)).toContain('Copper Ore');
+});
+
+test('the Layers panel has a Power poles layer that is off by default and remembered', async ({ page }) => {
+  await withMapImage(page);
+  const errors = await openApp(page, '#/map');
+  await page.evaluate(() => { ['sc-map-layers', 'sc-map-layers-v'].forEach((k) => localStorage.removeItem(k)); });
+  await page.reload();
+  await page.getByRole('button', { name: /Layers/ }).click();
+  await expect(page.locator('#layer-poles')).not.toBeChecked();
+  await page.locator('#layer-poles').check();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-layers')))).toContain('poles');
+  await page.reload();
+  await page.getByRole('button', { name: /Layers/ }).click();
+  await expect(page.locator('#layer-poles')).toBeChecked();
+  await page.evaluate(() => { localStorage.removeItem('sc-map-layers'); });
+  expect(errors).toEqual([]);
 });
 
 test('the app opens on the page it was left on', async ({ page }) => {
