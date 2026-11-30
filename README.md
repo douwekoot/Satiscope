@@ -129,11 +129,10 @@ Satiscope runs locally on Windows. Use the installer or run from source.
    npm install
    ```
 2. Enable FRM's web server autostart in the game, or run `/frm http start` after loading a world.
-3. > [!IMPORTANT]
-   > FRM listens on all network interfaces. Block port 8080 inbound in an administrator PowerShell:
-   > ```powershell
-   > New-NetFirewallRule -DisplayName "Block FRM 8080 inbound" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Block
-   > ```
+3. FRM listens on all network interfaces, so block its port inbound in an administrator PowerShell:
+   ```powershell
+   New-NetFirewallRule -DisplayName "Block FRM 8080 inbound" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Block
+   ```
 4. *(optional)* Copy `companion.config.example.json` to `companion.config.json` or `%APPDATA%\Satiscope\config.json`. It lists every setting.
 5. *(optional)* `npm run map:fetch` downloads the world map. `npm run map:extract` builds a sharper one from your game install (needs the .NET 10 SDK).
 
