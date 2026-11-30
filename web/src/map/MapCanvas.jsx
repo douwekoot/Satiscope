@@ -86,7 +86,7 @@ export function prepStatic(st) {
 /* The whole scene (world image, grid lines, lines, markers, area labels, pins) for view v on a w x h px surface.
    It is drawn into the cache, not the screen: see frame() below. */
 export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
-  const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList } = P;
+  const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList, pinTasks } = P;
   const flt = mergeFilters(P.filters);
   const sx = (x) => (x - v.cx) * v.scale + w / 2; const sy = (y) => (y - v.cy) * v.scale + h / 2;
   const vx0 = v.cx - w / 2 / v.scale - 5; const vx1 = v.cx + w / 2 / v.scale + 5; const vy0 = v.cy - h / 2 / v.scale - 5; const vy1 = v.cy + h / 2 / v.scale + 5;
@@ -257,19 +257,19 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
       if (v.scale > 0.1) { ctx.font = '500 11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.strokeText(p.name, x + 12, y); ctx.fillStyle = C.text; ctx.fillText(p.name, x + 12, y); }
     }
   }
-  if (L.has('pins') && pinList.length) drawPins(ctx, pinList, { sx, sy, inView, scale: v.scale, sel, ring });
+  if (L.has('pins') && pinList.length) drawPins(ctx, pinList, { sx, sy, inView, scale: v.scale, sel, ring, tasks: pinTasks });
 }
 
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
   ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]);
 
-const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, pins = [], placing, onPlace, onContext, anchor, initialView }, ref) {
+const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, pins = [], pinTasks, placing, onPlace, onContext, anchor, initialView }, ref) {
   const canvas = useRef(null); const wrap = useRef(null);
   const view = useRef(initialView?.scale ? { cx: initialView.cx, cy: initialView.cy, scale: initialView.scale } : { cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
   const size = useRef({ w: 800, h: 600 });
   const dirty = useRef(true);
   const props = useRef({});
-  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, placing, anchor };
+  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, placing, anchor };
   const fitted = useRef(!!initialView?.scale);
   const zoomedAt = useRef(0); // last wheel or button zoom step (see frame)
 
@@ -371,7 +371,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     return () => cancelAnimationFrame(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins]);
+  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks]);
   useEffect(() => { dirty.current = true; }, [anchor?.el, anchor?.xy?.[0], anchor?.xy?.[1]]);
 
   // size
@@ -401,7 +401,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     const wx = (px - w / 2) / v.scale + v.cx; const wy = (py - h / 2) / v.scale + v.cy;
     // pins sit on top: the head (above the point) or the point itself wins over anything under it
     if (L.has('pins')) {
-      let pb = null; let pd = 100;
+      let pb = null; let pd = 144;
       for (const p of pl) {
         const x = (p.x - v.cx) * v.scale + w / 2; const y = (p.y - v.cy) * v.scale + h / 2;
         const d = Math.min((x - px) ** 2 + (y - PIN_HEAD - py) ** 2, (x - px) ** 2 + (y - py) ** 2 * 4);

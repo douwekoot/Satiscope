@@ -138,6 +138,8 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .mapfloat > .ant-card.mapinfo { border: 1px solid var(--line); }
 .mapview.withinfo .mapfloat { bottom: 56px; }
 .linedot { display: inline-block; width: 14px; height: 3px; border-radius: 2px; flex: none; margin-right: 2px; }
+.allnone { display: inline-flex; align-items: center; color: var(--line); font-size: 12px; }
+.allnone .ant-btn { padding-inline: 6px; color: var(--text2); text-decoration: underline; text-underline-offset: 2px; font-size: 12px; }
 .fltlist .ant-checkbox-wrapper { font-size: 13px; }
 .fltcollapse .ant-collapse-header { padding: 6px 0 !important; }
 .fltcollapse .ant-collapse-body { padding: 4px 0 8px 4px !important; }
