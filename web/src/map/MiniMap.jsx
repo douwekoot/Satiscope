@@ -8,7 +8,7 @@ import { useStore } from '../store.js';
 import { useWorldBg } from './worldbg.js';
 import { drawScene, prepStatic, problemIdsOf } from './MapCanvas.jsx';
 
-const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'rails', 'trains', 'stations', 'nodes', 'pipes', 'hypertubes'];
+const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'rails', 'trains', 'stations', 'nodes', 'pipes', 'hypertubes'];
 const prepped = new WeakMap();
 const prepOnce = (st) => { if (!st) return prepStatic(null); if (!prepped.has(st)) prepped.set(st, prepStatic(st)); return prepped.get(st); };
 
