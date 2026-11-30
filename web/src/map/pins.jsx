@@ -11,7 +11,8 @@ import { cellOf } from './MapCanvas.jsx';
 import { tablerPaths } from '../tabler.jsx';
 
 export const PIN_KINDS = ['Note', 'To build', 'Resource', 'Danger', 'Base'];
-const KINDS_ALL = [...PIN_KINDS, 'Area']; // Area is a pin with a box (`box: [x0, y0, x1, y1]`, metres), drawn as a rectangle
+const SHAPE_IDS = ['rect', 'ellipse', 'line', 'arrow', 'text']; // map drawings (map/draw.jsx) are pins with a `shape`
+const KINDS_ALL = [...PIN_KINDS, 'Area', 'Drawing']; // Area is a pin with a box (`box: [x0, y0, x1, y1]`, metres), drawn as a rectangle
 const pinsKey = (world) => `sc-pins-${world || 'default'}`;
 
 /* Head shapes in unit coordinates; the shape and a Tabler glyph tell the kind apart, not only the colour.
@@ -91,6 +92,7 @@ export function hitAreaPin(p, px, py, { sx, sy }) {
 
 /** The same glyph as SVG, for the key, the form and the detail card. */
 export function PinGlyph({ kind, size = 18 }) {
+  if (kind === 'Drawing') return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flex: 'none', display: 'block' }}><ellipse cx="12" cy="12" rx="9" ry="6" fill="none" stroke={C.text} strokeWidth="2" /></svg>;
   if (kind === 'Area') return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flex: 'none', display: 'block' }}><rect x="3" y="5" width="18" height="14" fill="none" stroke={C.text} strokeWidth="2" strokeDasharray="4 2.5" /></svg>;
   const pts = SHAPES[kind]; const fill = fillOf(kind);
   const head = pts ? <polygon points={pts.map(([x, y]) => `${12 + x * 9},${12 + y * 9}`).join(' ')} fill={fill} stroke={C.ground} strokeWidth="1.6" strokeLinejoin="round" />
@@ -107,10 +109,12 @@ export function cleanPin(p) {
   if (!p || typeof p !== 'object') return null;
   const x = Number(p.x); const y = Number(p.y);
   if (typeof p.id !== 'string' || !p.id || !Number.isFinite(x) || !Number.isFinite(y)) return null;
-  const title = typeof p.title === 'string' ? p.title.trim().slice(0, 120) : '';
-  if (!title) return null;
+  const shape = SHAPE_IDS.includes(p.shape) ? p.shape : null;
+  const title = typeof p.title === 'string' ? p.title.trim().slice(0, shape === 'text' ? 500 : 120) : '';
+  if (!title && !(shape && shape !== 'text')) return null; // a rectangle, ellipse, line or arrow may have no name
   return { id: p.id.slice(0, 64), x, y, title, note: typeof p.note === 'string' ? p.note.slice(0, 4000) : '',
-    kind: KINDS_ALL.includes(p.kind) ? p.kind : 'Note',
+    kind: shape ? 'Drawing' : KINDS_ALL.includes(p.kind) ? p.kind : 'Note',
+    ...(shape ? { shape, color: typeof p.color === 'string' ? p.color.slice(0, 9) : undefined, dash: !!p.dash, fill: !!p.fill, size: ['s', 'm', 'l'].includes(p.size) ? p.size : 'm' } : {}),
     ...(Array.isArray(p.box) && p.box.length === 4 && p.box.every((n) => Number.isFinite(Number(n))) ? { box: p.box.map(Number) } : {}), created: Number.isFinite(Number(p.created)) ? Number(p.created) : Date.now() };
 }
 const read = (key) => { try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v.map(cleanPin).filter(Boolean) : []; } catch { return []; } };
@@ -185,18 +189,19 @@ export function PinForm({ pin, editing, onSave, onCancel }) {
 
 /** The detail card of a selected pin. */
 export function PinInfo({ pin, onClose, onEdit, onMove, onDelete, tasks }) {
+  const movable = !pin.box; // areas and drawings keep their shape: edit or delete and draw again
   return (
     <Card size="small" variant="borderless" className="mapinfo detail" title={<Flex align="center" gap={8}><PinGlyph kind={pin.kind} />{pin.title}</Flex>}
       onContextMenu={withContext([
         { key: 'edit', icon: <EditOutlined />, label: 'Edit' },
-        { key: 'move', icon: <AimOutlined />, label: 'Move' },
+        ...(movable ? [{ key: 'move', icon: <AimOutlined />, label: 'Move' }] : []),
         { key: 'delete', icon: <DeleteOutlined />, label: 'Delete', danger: true },
         { type: 'divider' },
         { key: 'close', icon: <CloseOutlined />, label: 'Close details' },
       ], (key) => ({ edit: onEdit, move: onMove, delete: onDelete, close: onClose })[key]?.())}
       extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined />} onClick={onClose} />}>
       <div className="dlead">
-        <div className="dwhere"><Tag>{pin.kind}</Tag>Your pin · {cellOf(pin.x, pin.y)}</div>
+        <div className="dwhere"><Tag>{pin.shape ? 'Drawing' : pin.kind}</Tag>Your {pin.shape ? 'drawing' : pin.box ? 'area' : 'pin'} · {cellOf(pin.x, pin.y)}</div>
         {pin.note ? <div className="pinnote">{pin.note}</div> : <div className="sub" style={{ marginLeft: 0 }}>No note.</div>}
         <div className="facts">
           <div className="fact"><div className="ktitle">Grid cell</div><div>{cellOf(pin.x, pin.y)}</div></div>
@@ -207,7 +212,7 @@ export function PinInfo({ pin, onClose, onEdit, onMove, onDelete, tasks }) {
       {tasks}
       <Flex gap={8} wrap style={{ marginTop: 12 }}>
         <Button size="small" icon={<EditOutlined />} onClick={onEdit}>Edit</Button>
-        <Button size="small" icon={<AimOutlined />} onClick={onMove}>Move</Button>
+        {movable ? <Button size="small" icon={<AimOutlined />} onClick={onMove}>Move</Button> : null}
         <Popconfirm title="Delete this pin?" okText="Delete" cancelText="Keep" onConfirm={onDelete}>
           <Button size="small" icon={<DeleteOutlined />}>Delete</Button>
         </Popconfirm>
