@@ -5,10 +5,9 @@
 // Saved per world in localStorage `sc-nets-<world>`: [{ id, name, color, layer, seeds: [lineId], through }], hidden ones in
 // `sc-nets-hidden-<world>`. A saved network follows the lines by position, so new pieces built onto it take its colour.
 import { useState } from 'react';
-import { Button, Flex, Input, List, Modal, Popconfirm, Select, Space, Switch, Typography } from 'antd';
+import { Button, ColorPicker, Flex, Input, List, Modal, Popconfirm, Select, Space, Switch, Typography } from 'antd';
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { useStore } from '../store.js';
-import { C } from '../theme.js';
 import { DRAW_COLORS } from './draw.jsx';
 import { NET_LAYERS, networkOf, optOf } from './netcore.js';
 export { NET_LAYERS, linesInBox, networkOf, optOf, resolveNetworks } from './netcore.js';
@@ -27,14 +26,12 @@ export function useNetworks(world) {
 }
 export const newNetId = () => `net-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
+// Any colour: Ant's ColorPicker with the five preset colours as swatches, saved as a hex string.
 function Swatches({ value, onChange }) {
   return (
-    <Flex gap={8} role="radiogroup" aria-label="Colour">
-      {DRAW_COLORS.map(([name, col]) => (
-        <button key={col} type="button" role="radio" aria-checked={value === col} aria-label={name} title={name} onClick={() => onChange(col)}
-          style={{ width: 24, height: 24, borderRadius: 4, border: `1px solid ${C.line}`, background: col, cursor: 'pointer', padding: 0, outline: value === col ? `2px solid ${C.text}` : 'none', outlineOffset: 2 }} />
-      ))}
-    </Flex>
+    <ColorPicker value={value} disabledAlpha showText format="hex" aria-label="Colour"
+      presets={[{ label: 'Presets', colors: DRAW_COLORS.map(([, c]) => c) }]}
+      onChangeComplete={(c) => onChange(c.toHexString())} />
   );
 }
 
