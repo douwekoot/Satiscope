@@ -20,10 +20,30 @@ export async function fetchWorldMap(out = PUBLIC_MAP) {
   return buf.length;
 }
 
+// Resource icons (the game's item images) for the map's resource nodes, from the same wiki: assets/res/<name>.png.
+export const RESOURCE_ICONS = ['Iron_Ore', 'Copper_Ore', 'Limestone', 'Coal', 'Caterium_Ore', 'Raw_Quartz', 'Sulfur', 'Bauxite', 'Crude_Oil', 'Uranium', 'SAM', 'Water', 'Nitrogen_Gas'];
+export const PUBLIC_RES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'res');
+
+/** Downloads the resource icons into `dir`; returns how many were saved. A missing or failed icon is skipped (the map draws a plain disc). */
+export async function fetchResourceIcons(dir = PUBLIC_RES) {
+  await mkdir(dir, { recursive: true });
+  let n = 0;
+  for (const name of RESOURCE_ICONS) {
+    try {
+      const res = await fetch(`https://satisfactory.wiki.gg/images/${name}.png`, { headers: { 'User-Agent': 'satiscope/0.1' } });
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (!res.ok || buf[0] !== 0x89 || buf[1] !== 0x50) continue; // not a PNG
+      await writeFile(path.join(dir, `${name}.png`), buf); n++;
+    } catch { /* skip */ }
+  }
+  return n;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   try {
     const size = await fetchWorldMap();
     console.log(`Saved ${(size / 1e6).toFixed(1)} MB to ${path.relative(process.cwd(), PUBLIC_MAP)}`);
+    console.log(`Saved ${await fetchResourceIcons()} resource icons to ${path.relative(process.cwd(), PUBLIC_RES)}`);
   } catch (e) {
     console.error(e.message);
     process.exit(1);

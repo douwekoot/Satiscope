@@ -14,6 +14,8 @@ import { DetailLead, Mark, RefMark, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
 import MapCanvas, { FILTERS0, NODE_HIDDEN0, PIPE_COLOR, PURITIES, PURITY_R, RES, TUBE_COLOR, cellOf, filtersActive, mergeFilters, prepStatic, problemIdsOf } from '../map/MapCanvas.jsx';
 import { useWorldBg } from '../map/worldbg.js';
+import { useNodeIcons, nodeIconNames } from '../map/nodeicons.js';
+import { Tabler } from '../tabler.jsx';
 import { hasPin, pinsOf } from '../links.js';
 import { TaskBlock, pinTaskCounts } from '../map/tasks.jsx';
 import { PIN_KINDS, PinForm, PinGlyph, PinInfo, downloadPins, mergePins, newPinId, parsePinsFile, usePinUndo, usePins } from '../map/pins.jsx';
@@ -22,9 +24,9 @@ const LAYER_GROUPS = [
   ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['extractors', 'Extractors'], ['storage', 'Storage']]],
   ['Transport', [['belts', 'Belts'], ['pipes', 'Pipes'], ['rails', 'Rails'], ['hypertubes', 'Hypertubes'], ['trains', 'Trains'], ['stations', 'Stations']]],
   ['Power', [['cables', 'Power lines'], ['poles', 'Poles and towers']]],
-  ['World', [['nodes', 'Resource nodes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins']]],
+  ['World', [['nodes', 'Resource nodes'], ['areaboxes', 'Area boxes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins']]],
 ];
-export const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
+export const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areaboxes', 'areas', 'grid', 'players', 'pins'];
 
 /* Icons for the key (resource nodes, extractors, poles, power lines): the shapes the canvas draws. */
 function KeyShape({ k }) {
@@ -43,6 +45,12 @@ function KeyShape({ k }) {
     high: <path d="M0 9H18" stroke={C.text} strokeWidth="2.4" strokeDasharray="8 3.5" />,
   }[k];
   return <svg width={s} height={s} viewBox="0 0 18 18" aria-hidden="true" style={{ flex: 'none' }}>{body}</svg>;
+}
+/* The game's image of a resource (when downloaded), else its coloured dot. */
+function ResIcon({ n }) {
+  const [bad, setBad] = useState(false);
+  if (bad || !nodeIconNames.has(n)) return <span className="nodedot" style={{ background: RES[n] }} />;
+  return <img src={`/assets/res/${n.replace(/ /g, '_')}.png`} alt="" width="16" height="16" onError={() => setBad(true)} style={{ marginRight: 6, verticalAlign: '-3px' }} />;
 }
 const KeyGroup = ({ title, items }) => (
   <div><div className="ktitle" style={{ marginBottom: 6 }}>{title}</div>
@@ -136,7 +144,7 @@ function MapInfo({ o, M, S, onClose, onPick, go, onOnly, tasks }) {
   const area = o.kind === 'area' ? M.areaById[o.areaId] : null;
   const starved = !!(area && area.pct != null && area.pct < 50 && area.starved);
   return (
-    <Card size="small" variant="borderless" className="mapinfo detail" title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev} /> : s.node ? <span className="nodedot" style={{ background: RES[o.type] }} /> : s.line ? <span className="linedot" style={{ background: s.line === 'pipes' ? PIPE_COLOR : s.line === 'hypertubes' ? TUBE_COLOR : C.text2 }} /> : null}{s.title}<RefMark m={s.mark} sev={s.sev} /></Flex>}
+    <Card size="small" variant="borderless" className="mapinfo detail" title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev} /> : s.node ? <ResIcon n={o.type} /> : s.line ? <span className="linedot" style={{ background: s.line === 'pipes' ? PIPE_COLOR : s.line === 'hypertubes' ? TUBE_COLOR : C.text2 }} /> : null}{s.title}<RefMark m={s.mark} sev={s.sev} /></Flex>}
       onContextMenu={withContext([
         ...(o.kind === 'train' ? [{ key: 'trains', icon: <AimOutlined />, label: 'Open in Trains' }] : []),
         { key: 'close', icon: <CloseOutlined />, label: 'Close details' },
@@ -246,7 +254,7 @@ export default function MapPage({ go }) {
   const S = useMemo(() => prepStatic(st), [st]);
   const [layers, setLayers] = useStore('sc-map-layers', LAYERS0);
   // Pipes and hypertubes are new: a layer list saved before they existed gets them once.
-  useEffect(() => { if (localStorage.getItem('sc-map-layers-v') !== '3') { localStorage.setItem('sc-map-layers-v', '3'); setLayers([...new Set([...layers, 'pipes', 'hypertubes', 'extractors'])]); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (localStorage.getItem('sc-map-layers-v') !== '4') { localStorage.setItem('sc-map-layers-v', '4'); setLayers([...new Set([...layers, 'pipes', 'hypertubes', 'extractors', 'areaboxes'])]); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [mode, setMode] = useStore('sc-map-bg', 'dark');
   const [onlyProblems, setOnlyProblems] = useStore('sc-map-only-problems', false);
@@ -260,6 +268,7 @@ export default function MapPage({ go }) {
   const [anchorEl, setAnchorEl] = useState(null); // the pin form, pinned to its map point by the canvas
   const [q, setQ] = useState('');
   const bg = useWorldBg(mode);
+  const nodeIcons = useNodeIcons();
   const canvas = useRef(null);
   const initialShow = useMemo(() => { const qs = window.location.hash.split('?')[1] || ''; return new URLSearchParams(qs).get('show'); }, []);
   const [target, setTarget] = useState(() => showTarget(initialShow, M));
@@ -292,14 +301,21 @@ export default function MapPage({ go }) {
   }, [placing]);
   const showPins = () => { if (!layers.includes('pins')) setLayers([...layers, 'pins']); };
   const startPin = (x, y) => { setPlacing(null); setPinForm({ pin: { x, y, title: linkTask ? linkTitle : '' }, editing: false }); };
+  const [areaStart, setAreaStart] = useState(null); // first corner of an area being drawn (two clicks)
+  useEffect(() => { if (placing !== 'area') setAreaStart(null); }, [placing]);
   const onPlace = (x, y) => {
+    if (placing === 'area') {
+      if (!areaStart) { setAreaStart([x, y]); msg.info({ key: 'area-draw', content: 'Click the opposite corner of the area. Escape cancels.' }); return; }
+      const box = [Math.min(areaStart[0], x), Math.min(areaStart[1], y), Math.max(areaStart[0], x), Math.max(areaStart[1], y)];
+      setPlacing(null); setPinForm({ pin: { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, box, kind: 'Area', title: '' }, editing: false }); return;
+    }
     if (placing && placing !== 'new') { setPins((l) => l.map((p) => (p.id === placing ? { ...p, x, y } : p))); setPlacing(null); showPins(); return; }
     startPin(x, y);
   };
   const savePin = (v) => {
     const f = pinForm; setPinForm(null);
     if (f.editing) { setPins((l) => l.map((p) => (p.id === f.pin.id ? { ...p, ...v } : p))); return; }
-    const pin = { id: newPinId(), x: f.pin.x, y: f.pin.y, ...v, created: Date.now() };
+    const pin = { id: newPinId(), x: f.pin.x, y: f.pin.y, ...(f.pin.box ? { box: f.pin.box } : {}), ...v, ...(f.pin.box ? { kind: 'Area' } : {}), created: Date.now() };
     if (linkTask) { setUserTasks(userTasks.map((t) => (t.key === linkTask ? { ...t, pins: [...pinsOf(t), pin.id], pin: undefined } : t))); setLinkTask(null); }
     setPins((l) => [...l, pin]); showPins(); setPicked({ id: pin.id, kind: 'pin', xy: [pin.x, pin.y] });
   };
@@ -335,9 +351,11 @@ export default function MapPage({ go }) {
     if (key === 'in') c.zoom(1.5); else if (key === 'out') c.zoom(1 / 1.5); else if (key === 'whole') c.whole(); else if (player0) c.flyTo([player0.xy], 60);
   });
   const pinMenu = { items: [
+    { key: 'area', label: 'Add area', icon: <Tabler name="map-2" /> },
+    { type: 'divider' },
     { key: 'export', label: 'Export pins', icon: <DownloadOutlined />, disabled: !pins.length },
     { key: 'import', label: 'Import pins', icon: <UploadOutlined /> },
-  ], onClick: ({ key }) => { if (key === 'export') downloadPins(pins, world); else fileIn.current?.click(); } };
+  ], onClick: ({ key }) => { if (key === 'area') { setPlacing('area'); msg.info({ key: 'area-draw', content: 'Click one corner of the area. Escape cancels.' }); } else if (key === 'export') downloadPins(pins, world); else fileIn.current?.click(); } };
 
   const problemIds = useMemo(() => problemIdsOf(M), [M]);
 
@@ -429,12 +447,12 @@ export default function MapPage({ go }) {
     </Flex>
   );
   const keyPanel = (
-    <Flex vertical gap={8} style={{ width: 230 }}>
+    <Flex vertical gap={8} style={{ width: 250, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }}>
       {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['moving', 'Train moving'], ['docked', 'Train docked'], ['hatch', 'Train stopped §'], ['derailed', 'Train derailed ‡']].map(([s, l]) => <Flex key={s} align="center" gap={8}><KeyMark sev={s} />{l}</Flex>)}
       <Divider style={{ margin: '2px 0' }} /><div className="ktitle">Lines</div>
       <Flex align="center" gap={8}><KeyMark sev="pipe" />Pipeline</Flex><Flex align="center" gap={8}><KeyMark sev="tube" />Hypertube</Flex>
       <Divider style={{ margin: '2px 0' }} /><div className="ktitle">Resource nodes</div>
-      <div className="nodekey">{Object.keys(RES).map((n) => <span key={n}><span className="nodedot" style={{ background: RES[n] }} />{n}</span>)}</div>
+      <div className="nodekey">{Object.keys(RES).map((n) => <span key={n}><ResIcon n={n} />{n}</span>)}</div>
       <KeyGroup title="Node shape" items={[['solid', 'Solid'], ['liquid', 'Liquid'], ['gas', 'Gas'], ['geyser', 'Geyser, hydro']]} />
       <KeyGroup title="Purity and miner" items={[['impure', 'Impure'], ['normal', 'Normal'], ['pure', 'Pure'], ['miner', 'Miner built']]} />
       <Divider style={{ margin: '2px 0' }} />
@@ -482,7 +500,7 @@ export default function MapPage({ go }) {
         <div className={`mapview${info ? ' withinfo' : ''}`}>
           <Dropdown trigger={['contextMenu']} menu={{ items: [{ key: 'pin', label: 'Add pin here', icon: <PushpinOutlined /> }], onClick: () => ctxAt.current && startPin(...ctxAt.current) }}>
           <div className="bigmapwrap">
-          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} pins={pins} pinTasks={pinTasks} pinRings={pinRings} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
+          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} icons={nodeIcons} pins={pins} pinTasks={pinTasks} pinRings={pinRings} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
             ringIds={target ? target.ids : new Set()} selId={picked?.id} onPick={setPicked}
             onView={(v) => {
               setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? { scale: v.scale } : o));

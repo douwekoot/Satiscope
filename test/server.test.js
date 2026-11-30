@@ -320,3 +320,17 @@ test('server: the last known state is kept on disk and shown without the game, u
   assert.equal(c.live.factories.length, 0);
   assert.equal(c.status().last, null);
 });
+
+test('server: the game launch endpoint refuses foreign posts and a running game', async () => {
+  const srv = new CompanionServer({ port: 0, fetchFn: async () => { throw new Error('offline'); } });
+  await srv.listen();
+  const port = srv.http.address().port; srv.port = port;
+  const post = (headers) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, path: '/api/game/launch', method: 'POST', headers: { Host: `127.0.0.1:${port}`, ...headers } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    r.on('error', reject); r.end('{}');
+  });
+  assert.equal(await post({ 'Content-Type': 'application/json', Origin: 'http://evil.example' }), 403);
+  srv.setOnline(true);
+  assert.equal(await post({ 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` }), 409);
+  await srv.close();
+});

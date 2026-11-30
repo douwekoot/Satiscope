@@ -148,7 +148,7 @@ export function drawPlayer(ctx, p, x, y) {
 /** Resource node: colour per resource, shape per form (solid circle, liquid diamond, gas square, other triangle), size per
  *  purity (Pure also gets an outer ring), a dot when a miner stands on it. A two-letter code shows once zoomed in.
  *  Returns the radius. */
-export function drawNode(ctx, n, x, y, scale, col, r0, code) {
+export function drawNode(ctx, n, x, y, scale, col, r0, code, img) {
   const big = scale > 0.22; const r = big ? r0 * 1.9 : r0;
   ctx.beginPath();
   if (n.form === 'Liquid') { ctx.moveTo(x, y - r * 1.25); ctx.lineTo(x + r * 1.1, y); ctx.lineTo(x, y + r * 1.25); ctx.lineTo(x - r * 1.1, y); ctx.closePath(); }
@@ -157,6 +157,7 @@ export function drawNode(ctx, n, x, y, scale, col, r0, code) {
   else ctx.arc(x, y, r, 0, TAU);
   ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 0.9; ctx.strokeStyle = C.ground; ctx.stroke();
   if (n.purity === 'Pure') { ctx.beginPath(); ctx.arc(x, y, r + 2, 0, TAU); ctx.lineWidth = 1; ctx.strokeStyle = col; ctx.stroke(); }
+  if (big && img) { const k = r * 1.75; ctx.drawImage(img, x - k, y - k, k * 2, k * 2); code = null; } // the game's item image over the shape
   if (big && code) { ctx.fillStyle = C.ink; ctx.font = '700 9px Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(code, x, y + 0.5); ctx.textAlign = 'start'; }
   if (n.used) { ctx.beginPath(); ctx.arc(x, y - (big && code ? r + 5 : 0), big && code ? 1.8 : 1.1, 0, TAU); ctx.fillStyle = big && code ? C.text : C.ground; ctx.fill(); }
   return r;
