@@ -183,8 +183,6 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .ant-statistic.nowrap .ant-statistic-content { white-space: nowrap; }
 
 /* Settings: option cards two by two up to 900 px (docs/design-language.md section 5), backups full width below. */
-.setgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; max-width: 900px; align-items: start; }
-.settings > .ant-card { max-width: 900px; }
 
 /* Simple mode (pages/Simple.jsx): the page is exactly one window high, no scroll. The map takes the free space; a strip
    under it holds the top problem, the next problems (as many rows as fit) and the figures. Below 900 px the strip
@@ -296,3 +294,26 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .fdiag { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--border); }
 .fdiag:first-child { border-top: 0; padding-top: 0; }
 .fdiag-rule { padding-left: 22px; color: var(--text2); }
+
+/* Rail: pages on top, then the update (when available) and Settings above the collapse control. */
+.sider .ant-layout-sider-children { display: flex; flex-direction: column; height: calc(100% - 44px); }
+.railbody { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.railfoot { flex: none; margin-top: auto; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
+.railfoot .railupdate { margin: 4px 8px 0; width: calc(100% - 16px); justify-content: flex-start; }
+.ant-layout-sider-collapsed .railupdate { padding: 0; justify-content: center; }
+.sider.ant-layout-sider { position: sticky; top: 0; height: 100vh; align-self: flex-start; }
+.railfoot .railupdate { padding-inline: 12px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Settings: section list left, one section's rows right (pages/Settings.jsx). */
+.setlay { display: grid; grid-template-columns: 208px minmax(0, 720px); gap: 24px; align-items: start; }
+.setnav.ant-menu { background: transparent; border-inline-end: 0; position: sticky; top: 16px; }
+.setnav.ant-menu-horizontal { grid-column: 1 / -1; position: static; border-bottom: 1px solid var(--border); }
+.setbody { min-width: 0; }
+.setsec .sethead { min-height: 40px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.setsec .sethead h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 24px; }
+.setrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.setrow > label { flex: 1 1 auto; }
+.setrow.wide { flex-direction: column; align-items: stretch; gap: 8px; }
+.setrow .setpath { max-width: 420px; overflow-wrap: anywhere; text-align: right; }
+.settable { margin-top: 16px; }
+@media (max-width: 767px) { .setlay { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
