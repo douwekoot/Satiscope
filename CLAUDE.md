@@ -16,7 +16,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `README.md` | User-facing: run flags, autostart, map usage, tips. Keep it in sync with behaviour. |
 | `docs/design-system.md` | **Read before any UI work in `web/`.** The design system rulebook: tokens, component rules, patterns, writing rules, do and don't, checklist. Also available as the `satiscope-design` skill. |
 | `PRODUCT.md` | Users, purpose, constraints and product principles (Impeccable product context). |
-| `docs/versioning.md` | Version numbers (`0.1.0a2`, `0.1.0b1`, `0.1.0`), when they go up, release tags, dev build tags, the demo fake update. |
+| `docs/versioning.md` | Version numbers: SemVer stored form and short display form (`0.1-a2`, `0.1-b1`, `0.1`), when they go up, release tags, dev build tags, the demo fake update. |
 | `docs/work-list-format.md` | The `.stsc` work list file format (export/import of the Work page, `web/src/workfile.js`). Update with it. |
 | `docs/client-api.md` | The client API: every `/api/*` endpoint, SSE events, settings, history. Update with `src/server.js`. |
 | `docs/design-language.md` | The redesign direction (mock-up D): tokens, layout, components, notification and Work rules. The new app in `web/` follows it. |

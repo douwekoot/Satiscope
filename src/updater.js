@@ -299,13 +299,21 @@ export class Updater {
   }
 }
 
+/** The next alpha after a running version: 0.1.0-alpha.1 -> 0.1.0-alpha.2. Other versions go to the next patch. Fixed, no clock. */
+export function nextAlpha(v) {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-alpha\.(\d+))?$/i.exec(String(v));
+  if (!m) return v;
+  if (m[4] !== undefined) return `${m[1]}.${m[2]}.${m[3]}-alpha.${Number(m[4]) + 1}`;
+  return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`;
+}
+
 /** --demo-update: an update that is always available, with no network, token or installer. Installing only plays the progress. */
 export class DemoUpdater extends Updater {
   constructor(opts = {}, deps = {}) {
     let token = null;
-    super(opts, { logFile: null, canInstall: true, version: deps.version ?? '0.1.0-alpha.2', tokenStore: { has: () => !!token, set: (t) => { token = t; } }, ...deps });
+    super(opts, { logFile: null, canInstall: true, tokenStore: { has: () => !!token, set: (t) => { token = t; } }, ...deps });
     this.state.latest = {
-      version: `0.1.0-alpha.${3 + Math.floor(Date.now() / 60000) % 90}`, page: 'https://github.com/douwekoot/Satiscope/releases', size: 96 * 1024 * 1024, published: new Date().toISOString(),
+      version: nextAlpha(this.version), page: 'https://github.com/douwekoot/Satiscope/releases', size: 96 * 1024 * 1024, published: new Date().toISOString(),
       notes: ['Demo release notes.', '- Doctor follow-ups', '- Settings in sections', '- Update button in the rail'].join('\n'),
     };
     this.state.checkedAt = Date.now();
