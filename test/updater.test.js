@@ -45,7 +45,7 @@ const store = (t = null) => ({ has: () => !!t, get: () => t, set(v) { t = v; } }
 
 test('check finds a newer release, sends the token, ignores older and drafts', async () => {
   const seen = [];
-  const u = new Updater({}, { version: '0.1.0-alpha.1', tokenStore: store('ghp_' + 'x'.repeat(30)), fetchFn: fakeFetch([release('0.1.0-alpha.1'), release('0.1.0-alpha.3'), { ...release('9.9.9'), draft: true }, release('0.1.0-alpha.2')], { seen }), canInstall: true });
+  const u = new Updater({}, { version: '0.1.0-alpha.1', logFile: null, tokenStore: store('ghp_' + 'x'.repeat(30)), fetchFn: fakeFetch([release('0.1.0-alpha.1'), release('0.1.0-alpha.3'), { ...release('9.9.9'), draft: true }, release('0.1.0-alpha.2')], { seen }), canInstall: true });
   const info = await u.check();
   assert.equal(info.available, true);
   assert.equal(info.latest.version, '0.1.0-alpha.3');
@@ -54,9 +54,9 @@ test('check finds a newer release, sends the token, ignores older and drafts', a
 });
 
 test('check reports up to date and errors without throwing', async () => {
-  const same = new Updater({}, { version: '0.1.0', tokenStore: store(), fetchFn: fakeFetch([release('0.1.0')]) });
+  const same = new Updater({}, { version: '0.1.0', logFile: null, tokenStore: store(), fetchFn: fakeFetch([release('0.1.0')]) });
   assert.equal((await same.check()).available, false);
-  const denied = new Updater({}, { version: '0.1.0', tokenStore: store(), fetchFn: async () => new Response('', { status: 404 }) });
+  const denied = new Updater({}, { version: '0.1.0', logFile: null, tokenStore: store(), fetchFn: async () => new Response('', { status: 404 }) });
   const info = await denied.check();
   assert.match(info.error, /private/);
 });
@@ -64,7 +64,7 @@ test('check reports up to date and errors without throwing', async () => {
 test('install verifies the SHA-256 and launches the installer silently', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'upd-'));
   let launched = null;
-  const mk = (opts) => new Updater({}, { version: '0.1.0-alpha.1', tokenStore: store(), dir, canInstall: true, launch: (f, a) => { launched = { f, a }; }, ...opts });
+  const mk = (opts) => new Updater({}, { version: '0.1.0-alpha.1', logFile: null, tokenStore: store(), dir, canInstall: true, launch: (f, a) => { launched = { f, a }; }, ...opts });
   const ok = mk({ fetchFn: fakeFetch([release('0.1.0-alpha.2')]) });
   await ok.check();
   await ok.install();
@@ -84,7 +84,7 @@ test('install verifies the SHA-256 and launches the installer silently', async (
 });
 
 test('install refuses outside the installed app; setToken validates', async () => {
-  const u = new Updater({}, { version: '0.1.0', tokenStore: store(), fetchFn: fakeFetch([release('0.2.0')]), canInstall: false });
+  const u = new Updater({}, { version: '0.1.0', logFile: null, tokenStore: store(), fetchFn: fakeFetch([release('0.2.0')]), canInstall: false });
   await u.check();
   await assert.rejects(u.install(), /installed app/);
   assert.throws(() => u.setToken('short'));
@@ -96,7 +96,7 @@ test('a failing or vanished installer is reported, not left on "installing"', as
   const dir = mkdtempSync(path.join(tmpdir(), 'upd-'));
   const run = async (settle) => {
     const child = new EventEmitter();
-    const u = new Updater({}, { version: '0.1.0-alpha.1', tokenStore: store(), dir, canInstall: true, logFile: null, installTimeoutMs: 50, launch: () => { setTimeout(() => settle(child), 5); return child; }, fetchFn: fakeFetch([release('0.1.0-alpha.2')]) });
+    const u = new Updater({}, { version: '0.1.0-alpha.1', logFile: null, tokenStore: store(), dir, canInstall: true, installTimeoutMs: 50, launch: () => { setTimeout(() => settle(child), 5); return child; }, fetchFn: fakeFetch([release('0.1.0-alpha.2')]) });
     await u.check();
     await u.install();
     assert.equal(u.info().busy, 'installing');

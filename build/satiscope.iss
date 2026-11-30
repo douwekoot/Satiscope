@@ -39,7 +39,7 @@ OutputBaseFilename=Satiscope-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+CloseApplications=force
 CloseApplicationsFilter=*.exe,*.dll,*.node
 RestartApplications=no
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -94,6 +94,21 @@ end;
 function ParamOr(const Name, Fallback: String): String;
 begin
   Result := ExpandConstant('{param:' + Name + '|' + Fallback + '}');
+end;
+
+{ Silent update from inside the app: the running app, its companion and the autostart watcher are console-less or
+  hidden Electron processes that Restart Manager cannot shut down ("Setup was unable to close all applications",
+  exit code 5). Stop them here. A manual (wizard) run asks the user instead. }
+function InitializeSetup: Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := True;
+  if WizardSilent then
+  begin
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM Satiscope.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(1500);
+  end;
 end;
 
 procedure InitializeWizard;
