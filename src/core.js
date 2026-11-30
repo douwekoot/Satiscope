@@ -92,6 +92,7 @@ export async function startCore(o = {}) {
       doctor: demo ? { persistMs: 0 } : {}, // demo: the recorded data never changes, so show diagnoses at once
       fetchFn,
       cacheFile: demo ? null : o.cacheFile ?? lastStateFile(),
+      gameWatch: !demo && !once,
       loadSave: demo ? null : () => loadSaveLayers({ dir: saveDir }),
     });
     try {
@@ -104,6 +105,7 @@ export async function startCore(o = {}) {
       throw err;
     }
     updater?.start();
+    server.startGameWatch();
     server.loadCached(); // the last known state, until the game answers
     server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
   }

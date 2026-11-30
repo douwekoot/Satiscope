@@ -15,6 +15,7 @@ import { BACKUP_DEFAULTS, cleanBackupSettings } from './backups.js';
 import { UPDATE_DEFAULTS, cleanUpdateSettings } from './updater.js';
 import { Doctor } from './doctor.js';
 import { loadLastState, saveLastState } from './laststate.js';
+import { gameLauncher, gameRunning, launchGame } from './game.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
@@ -29,13 +30,14 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.jpg': 'image/jpeg',
+  '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
 };
 // Flat file names only (no slashes, so no path traversal): page scripts, fonts, optional world map.
 // 3D models: public/models/<slug>/{as-built,rebuild}.json and notes.md.
-const ASSET = /^\/(?:[\w-]+\.(?:js|css)|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|models\/[\w-]+\/(?:as-built\.json|rebuild\.json|notes\.md))$/;
+const ASSET = /^\/(?:[\w-]+\.(?:js|css)|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png|models\/[\w-]+\/(?:as-built\.json|rebuild\.json|notes\.md))$/;
 // Bundle files of the new app (public/app/assets): one flat name each, hashed by the build.
 const APP_ASSET = /^\/app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg)$/;
 // three.js for the 3D model page, a fixed list from node_modules (no path from the request reaches the disk).
@@ -72,10 +74,11 @@ export class CompanionServer {
     forecast = {}, // forecast thresholds (src/forecast.js FORECAST_DEFAULTS)
     updater = null, // Updater (src/updater.js): /api/update and the updates settings; null under --demo
     backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
+    gameWatch = false, // look for the game process while FRM is unreachable (the Play Satisfactory button); off for tests and --demo
     cacheFile = null, // last-state file (src/laststate.js); null = no caching (demo, tests)
     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
   } = {}) {
-    Object.assign(this, { cacheFile, port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history, backups, updater });
+    Object.assign(this, { gameWatch, cacheFile, port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history, backups, updater });
     updater?.setOnChange?.(() => this.#broadcast('update', updater.info()));
     this.forecastOpts = { ...FORECAST_DEFAULTS, ...forecast };
     this.summary = null; // newest Summary (analysis.analyze), for the forecast's live battery flow
@@ -92,6 +95,8 @@ export class CompanionServer {
     this.save = null; // { file, time } when layers come from a save
     this.cached = null; // { time, world } when the live layers are the last known state from a previous run
     this.cacheWrittenAt = 0;
+    this.game = null; // { running, launcher } while the game watch is on
+    this.launcher = undefined;
     this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
     this.storageWatch = new StorageWatch();
     this.doctor = new Doctor(doctor);
@@ -179,8 +184,21 @@ export class CompanionServer {
     this.#broadcast('alerts', list);
   }
 
+  /** Is the game process running? Only looked at while FRM is unreachable, every 10 s. */
+  startGameWatch() {
+    if (!this.gameWatch) return;
+    this.launcher = gameLauncher();
+    const look = async () => {
+      if (this.online) { if (this.game?.running !== true) this.game = { running: true, launcher: this.launcher?.kind ?? null }; return; }
+      const running = await gameRunning();
+      if (this.game?.running !== running) { this.game = { running, launcher: this.launcher?.kind ?? null }; this.#broadcast('status', this.status()); }
+    };
+    look();
+    this.gameTimer = setInterval(look, 10000); this.gameTimer.unref?.();
+  }
+
   status() {
-    return { online: this.online, summary: this.summaryText, health: this.health, save: this.save, last: this.cached };
+    return { online: this.online, summary: this.summaryText, health: this.health, save: this.save, last: this.cached, game: this.game };
   }
 
   // --- layers ---
@@ -436,6 +454,11 @@ export class CompanionServer {
     const p = url.pathname;
     if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
     if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
+    if (req.method === 'POST' && p === '/api/game/launch') {
+      if (!this.#writeAllowed(req)) return json(res, { error: 'Not allowed' }, 403);
+      if (this.online || this.game?.running) return json(res, { error: 'The game is already running.' }, 409);
+      try { return json(res, { started: launchGame(this.launcher ?? gameLauncher()) }); } catch (e) { return json(res, { error: e.message }, 404); }
+    }
     if (req.method === 'POST' && p.startsWith('/api/update/')) return this.#postUpdate(p, req, res);
     if (req.method !== 'GET') return send(res, 405, 'text/plain', 'Method not allowed');
 
@@ -533,6 +556,7 @@ export class CompanionServer {
   }
 
   close() {
+    clearInterval(this.gameTimer);
     for (const res of this.clients.keys()) res.end();
     this.clients.clear();
     return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));

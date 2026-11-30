@@ -245,11 +245,11 @@ test('layer choices and the background switch are remembered', async ({ page }) 
   await page.reload();
   await page.getByRole('button', { name: 'Layers' }).click();
   await page.getByLabel('Belts').uncheck();
-  await page.locator('.mapbg').getByText('Dark map').click();
+  await page.locator('.mapbg').getByText('Colour map').click(); // the dark map is the default
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-layers')))).not.toContain('belts');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-bg')))).toBe('dark');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-bg')))).toBe('colour');
   await page.reload();
-  await expect(page.locator('.mapbg .ant-segmented-item-selected')).toHaveText('Dark map');
+  await expect(page.locator('.mapbg .ant-segmented-item-selected')).toHaveText('Colour map');
   await page.getByRole('button', { name: 'Layers' }).click();
   await expect(page.getByLabel('Belts')).not.toBeChecked();
   await page.evaluate(() => { localStorage.removeItem('sc-map-layers'); localStorage.removeItem('sc-map-bg'); });

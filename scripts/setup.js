@@ -24,7 +24,7 @@ import {
   findGameDirs, frmInstalledIn, smmInstalled, withFrmAutostart,
   FRM_INSTALL_URI, SMM_RELEASE_API, SMM_SETUP_ASSET, SMM_SIGNER,
 } from '../src/deps.js';
-import { fetchWorldMap } from './fetch-map.js';
+import { fetchWorldMap, fetchResourceIcons } from './fetch-map.js';
 
 const { values: opts } = parseArgs({
   options: {
@@ -133,9 +133,9 @@ function frmAutostart() {
 // ---- extras ----
 async function worldMap() {
   const out = path.join(USER_DIR, 'assets', 'world-map.jpg');
-  if (existsSync(out)) return log('World map: already downloaded.');
-  const size = await fetchWorldMap(out);
-  log(`World map: saved ${(size / 1e6).toFixed(1)} MB.`);
+  if (!existsSync(out)) { const size = await fetchWorldMap(out); log(`World map: saved ${(size / 1e6).toFixed(1)} MB.`); } else log('World map: already downloaded.');
+  const res = path.join(USER_DIR, 'assets', 'res');
+  if (!existsSync(path.join(res, 'Iron_Ore.png'))) log(`Resource icons: saved ${await fetchResourceIcons(res)}.`);
 }
 
 function firewall() {

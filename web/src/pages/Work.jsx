@@ -48,6 +48,7 @@ import {
 import {C} from '../theme.js';
 import {useCompanion} from '../companion.jsx';
 import {usePins} from '../map/pins.jsx';
+import {pinsOf} from '../links.js';
 import {Tabler} from '../tabler.jsx';
 import {ArrowLeftOutlined} from '@ant-design/icons';
 import {buildModel} from '../model.jsx';
@@ -117,11 +118,11 @@ function TaskDrawer({
     return (
         <Modal open onCancel={onClose} footer={null} centered width={560} title={t.area ? t.area.name : 'Task'}>
             <Flex vertical gap={20}>
-                {back || t.area || pin || !t.rule ? <Flex gap={8} wrap>
+                {back || t.area || pin.length || !t.rule ? <Flex gap={8} wrap>
                     {back ? <Button size="small" icon={<ArrowLeftOutlined/>} onClick={back}>Back</Button> : null}
                     {t.area ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `area:${t.area.id}`)}>View on map</Button> : null}
-                    {pin ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `pin:${pin.id}`)}>View pin on map</Button> : null}
-                    {!t.rule && !pin ? <Button size="small" icon={<Tabler name="map-pin"/>} onClick={() => go('map', `newpin:${t.key}`)}>Add pin on map</Button> : null}
+                    {pin.length ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `taskpins:${t.key}`)}>{pin.length === 1 ? 'View pin on map' : `View ${pin.length} pins on map`}</Button> : null}
+                    {!t.rule ? <Button size="small" icon={<Tabler name="map-pin"/>} onClick={() => { window.location.hash = `/map?show=${encodeURIComponent(`newpin:${t.key}`)}&title=${encodeURIComponent(t.text)}`; }}>{pin.length ? 'Add another pin' : 'Add pin on map'}</Button> : null}
                 </Flex> : null}
                 <Flex gap={12} align="flex-start">
                     <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label="Task done"
@@ -635,6 +636,7 @@ export default function Work({go}) {
                                                                             icon={<ControlOutlined/>}>Suggested</Tag></Tooltip> : null}
                         {t.doctor ? <Tooltip title="Added from the Doctor"><Tag className="ruletag" style={{margin: 0}}
                                                                               icon={<MedicineBoxOutlined/>}>Doctor</Tag></Tooltip> : null}
+                        {pinsOf(t).length ? <Tooltip title="Has a pin on the map"><Tag style={{margin: 0}} icon={<Tabler name="map-pin" size={12}/>}>{pinsOf(t).length > 1 ? `${pinsOf(t).length} pins` : 'Pin'}</Tag></Tooltip> : null}
                         {group !== 'area' && t.area ? <span>{t.area.name}</span> : null}
                         {group !== 'phase' ? <Tag style={{margin: 0}}>{phaseName(phaseOf(t))}</Tag> : null}
                         {t.impact ? <Flex align="center" gap={4}>{t.impact.sev ?
@@ -851,7 +853,7 @@ export default function Work({go}) {
                                  onPhase={(id) => setPhase(openT, id)}
                                  projectId={projectOf(openT)} onProject={(p) => setProject(openT, p)}
                                  onClose={() => setOpenKey(null)} done={done} toggle={toggle} go={go}
-                                 pin={pins.find((p) => p.id === openT.pin) || null} back={backToMap}/> : null}
+                                 pin={pinsOf(openT).map((id) => pins.find((p) => p.id === id)).filter(Boolean)} back={backToMap}/> : null}
             {projectOpen && (projects.some((p) => p.id === projectOpen) || ['all', 'none', 'rules'].includes(projectOpen)) ? (() => {
                 const p = projects.find((x) => x.id === projectOpen) || {id: projectOpen, name: projectOpen === 'all' ? 'All tasks' : projectOpen === 'none' ? 'Uncategorized' : 'Suggested', system: true};
                 return <ProjectDetails key={p.id} p={p} tasks={ALL.filter((t) => (p.id === 'all' ? inAll(t) : projectOf(t) === p.id))} done={done} phases={phaseMap[p.id] || []}
