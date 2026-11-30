@@ -145,7 +145,7 @@ export function layersFromObjects(objects) {
     const id = o.instanceName;
     if (/Build_PowerLine/i.test(cls)) {
       const pts = wirePoints(o);
-      if (pts) st.powerLines.push({ id, name: 'Power Line', path: flattenPath(pts) });
+      if (pts) st.powerLines.push({ id, name: 'Power Line', path: flattenPath(pts), z: [Math.round(pts[0].z ?? 0), Math.round(pts[pts.length - 1].z ?? 0)] });
       continue;
     }
     const line = LINE_CLASSES.find(([re]) => re.test(cls));

@@ -53,3 +53,11 @@ test('networks: a custom network is exactly its lines, and linesInBox finds line
   S.belts.forEach((l) => { l.box = [Math.min(l.p[0], l.p[l.p.length - 2]), Math.min(l.p[1], l.p[l.p.length - 1]), Math.max(l.p[0], l.p[l.p.length - 2]), Math.max(l.p[1], l.p[l.p.length - 1])]; });
   assert.deepEqual(linesInBox(S, 'belts', [-10, -10, 120, 10]).map((l) => l.id).sort(), ['a', 'b', 'c']);
 });
+
+test('networks: power lines with end heights join only when close in 3D (stacked wall outlets stay apart)', () => {
+  const cab = (id, pts, z) => ({ ...line(id, pts), z });
+  const cables = [cab('a', [[0, 0], [10, 0]], [0, 5]), cab('b', [[10, 0], [20, 0]], [5, 5]), cab('above', [[10, 1], [20, 1]], [8, 8])];
+  const S = { cables, lineById: new Map(cables.map((l) => [l.id, l])) };
+  assert.deepEqual(networkOf(S, 'cables', 'a').map((l) => l.id).sort(), ['a', 'b']);
+  assert.deepEqual(networkOf(S, 'cables', 'above').map((l) => l.id), ['above']);
+});

@@ -75,7 +75,7 @@ export function prepStatic(st) {
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
     let len = 0; for (let i = 2; i + 1 < out.length; i += 2) len += Math.hypot(out[i] - out[i - 2], out[i + 1] - out[i - 1]);
-    return { id: l.id || `${layer}-${li}`, kind: 'line', layer, name: l.name || LAYER_NAME[layer], ipm: l.ipm, len, p: out, box: [x0, y0, x1, y1] };
+    return { id: l.id || `${layer}-${li}`, kind: 'line', layer, name: l.name || LAYER_NAME[layer], ipm: l.ipm, len, p: out, box: [x0, y0, x1, y1], ...(l.z ? { z: [l.z[0] / 100, l.z[1] / 100] } : {}) };
   });
   const nodes = (st?.resourceNodes || []).map((n, i) => ({ id: `node-${i}`, kind: 'node', type: nodeName(n.type), purity: purityOf(n.purity), form: n.form || null, nodeType: n.nodeType || null, xy: [n.x / 100, n.y / 100], used: !!n.exploited }));
   const entrances = (st?.hyperEntrances || []).map((e, i) => ({ id: `hyper-${i}`, kind: 'entrance', name: e.name || 'Hypertube entrance', xy: [e.x / 100, e.y / 100] }));
