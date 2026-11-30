@@ -1,6 +1,7 @@
 // Headless core: poller, summary, tips, alerts, saved history, save backups and the local HTTP API, with no UI of its own.
 // index.js (CLI), the Electron app, the browser and a phone are all clients of this: they read the HTTP API on
 // 127.0.0.1 (see docs/client-api.md). startCore() does not touch process.exit or the console unless `log` says so.
+import { lastStateFile } from './laststate.js';
 import { Poller } from './poller.js';
 import { analyze, formatSummary, healthOf } from './analysis.js';
 import { TipEngine } from './tips.js';
@@ -90,6 +91,7 @@ export async function startCore(o = {}) {
       settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
       doctor: demo ? { persistMs: 0 } : {}, // demo: the recorded data never changes, so show diagnoses at once
       fetchFn,
+      cacheFile: demo ? null : o.cacheFile ?? lastStateFile(),
       loadSave: demo ? null : () => loadSaveLayers({ dir: saveDir }),
     });
     try {
@@ -102,6 +104,7 @@ export async function startCore(o = {}) {
       throw err;
     }
     updater?.start();
+    server.loadCached(); // the last known state, until the game answers
     server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
   }
 
@@ -120,12 +123,18 @@ export async function startCore(o = {}) {
     log(`[${ts()}] FRM unreachable (${err.message}). Is the game running and did you run "/frm http start"?`);
     if (once) finish();
   });
-  poller.on('retry', ({ delayMs }) => log(`[${ts()}] Retrying in ${Math.round(delayMs / 1000)} s`));
+  let retries = 0;
+  let lastPrint = 0;
+  poller.on('retry', ({ delayMs }) => { if (retries++ % 12 === 0) log(`[${ts()}] Retrying every ${Math.round(delayMs / 1000)} s`); }); // not every probe: a closed game retries for hours
 
   poller.on('snapshot', (snap, hist) => {
     const summary = analyze(hist);
     const text = formatSummary(summary);
-    if (printSummary) {
+    retries = 0;
+    // The full summary at most once a minute: with a poll every few seconds it would fill the log.
+    const printNow = printSummary && (once || snap.time - lastPrint >= 60000);
+    if (printNow) lastPrint = snap.time;
+    if (printNow) {
       log(`[${ts()}] poll ${snap.durationMs} ms | history ${hist.length}`);
       log(text);
       for (const [e, msg] of Object.entries(snap.errors)) log(`  ! ${e}: ${msg}`);
@@ -139,7 +148,7 @@ export async function startCore(o = {}) {
     for (const a of raised) log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
     server?.addAlerts(raised);
     if (paused) {
-      if (printSummary) log('  (game paused: tips on hold)');
+      if (printNow) log('  (game paused: tips on hold)');
       server?.updateSnapshot(snap, `${text}\n(game paused)`, health);
       if (once) finish();
       return;

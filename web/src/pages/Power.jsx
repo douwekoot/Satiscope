@@ -21,7 +21,7 @@ export function PowerMeter({ power, compact }) {
           <div className="scale"><span>0</span><span>Capacity {fmt(p.cap)} MW</span></div>
           {/* Own row under the scale so the label never meets Capacity; it sits left of its marker when the marker is far right. */}
           <div className="scale" style={{ marginTop: 0, height: 18 }}>
-            <span className="peaklabel" style={{ left: `${Math.min(peak, 100)}%`, transform: peak > 50 ? 'translateX(-100%)' : 'none' }}>Max consumption {fmt(p.peak)} MW</span>
+            <span className="peaklabel" style={peak > 50 ? { right: `${Math.max(0, 100 - Math.min(peak, 100))}%`, transform: 'none' } : { left: `${peak}%`, transform: 'none' }}>Max consumption {fmt(p.peak)} MW</span>
           </div>
         </>
       )}

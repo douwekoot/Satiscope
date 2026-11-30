@@ -47,6 +47,9 @@ import {
 } from '@ant-design/icons';
 import {C} from '../theme.js';
 import {useCompanion} from '../companion.jsx';
+import {usePins} from '../map/pins.jsx';
+import {Tabler} from '../tabler.jsx';
+import {ArrowLeftOutlined} from '@ant-design/icons';
 import {buildModel} from '../model.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
@@ -97,7 +100,9 @@ function TaskDrawer({
                         onClose,
                         done,
                         toggle,
-                        go
+                        go,
+                        pin,
+                        back
                     }) {
     const [draft, setDraft] = useState('');
     const x = extra[t.key] || {};
@@ -112,8 +117,12 @@ function TaskDrawer({
     return (
         <Modal open onCancel={onClose} footer={null} centered width={560} title={t.area ? t.area.name : 'Task'}>
             <Flex vertical gap={20}>
-                {t.area ? <div><Button size="small" icon={<AimOutlined/>}
-                                       onClick={() => go('map', `area:${t.area.id}`)}>Show on map</Button></div> : null}
+                {back || t.area || pin || !t.rule ? <Flex gap={8} wrap>
+                    {back ? <Button size="small" icon={<ArrowLeftOutlined/>} onClick={back}>Back</Button> : null}
+                    {t.area ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `area:${t.area.id}`)}>View on map</Button> : null}
+                    {pin ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `pin:${pin.id}`)}>View pin on map</Button> : null}
+                    {!t.rule && !pin ? <Button size="small" icon={<Tabler name="map-pin"/>} onClick={() => go('map', `newpin:${t.key}`)}>Add pin on map</Button> : null}
+                </Flex> : null}
                 <Flex gap={12} align="flex-start">
                     <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label="Task done"
                               style={{marginTop: 3}}/>
@@ -317,7 +326,12 @@ export default function Work({go}) {
     }, [scope, projects]);
     const [showDone, setShowDone] = useStore('sc-work-show-done', false);
     const [showSug, setShowSug] = useStore('sc-work-show-suggested', true); // All tasks shows the rule-based suggestions unless switched off
-    const [openKey, setOpenKey] = useState(null);
+    // Opened from the Map ("Work →" under a pin or area): #/work?show=task:<key>&from=<map target>. Back returns there.
+    const hashQ = useMemo(() => new URLSearchParams(window.location.hash.split('?')[1] || ''), []);
+    const from = hashQ.get('from');
+    const [openKey, setOpenKey] = useState(() => { const s = hashQ.get('show'); return s && s.startsWith('task:') ? s.slice(5) : null; });
+    const [pins] = usePins(status?.health?.world || 'default');
+    const backToMap = from ? () => go('map', from) : null;
     const [adding, setAdding] = useState(false);
     const [renameFor, setRenameFor] = useState(null); // { kind: 'task' | 'project', id } while the rename window is open
     const [renameForm] = Form.useForm();
@@ -709,6 +723,8 @@ export default function Work({go}) {
         );
 
     return (
+        <>
+        {backToMap ? <Button type="text" icon={<ArrowLeftOutlined/>} onClick={backToMap} style={{alignSelf: 'flex-start', marginBottom: 8}}>Back to map</Button> : null}
         <div className="workgrid">
             {nav}
             <Card size="small" title={<Flex align="center" gap={8}><span>{cur.name}</span>{cur.areas?.length ?
@@ -834,7 +850,8 @@ export default function Work({go}) {
                                  phaseId={phaseOf(openT)} phaseChoices={phaseChoices(openT)}
                                  onPhase={(id) => setPhase(openT, id)}
                                  projectId={projectOf(openT)} onProject={(p) => setProject(openT, p)}
-                                 onClose={() => setOpenKey(null)} done={done} toggle={toggle} go={go}/> : null}
+                                 onClose={() => setOpenKey(null)} done={done} toggle={toggle} go={go}
+                                 pin={pins.find((p) => p.id === openT.pin) || null} back={backToMap}/> : null}
             {projectOpen && (projects.some((p) => p.id === projectOpen) || ['all', 'none', 'rules'].includes(projectOpen)) ? (() => {
                 const p = projects.find((x) => x.id === projectOpen) || {id: projectOpen, name: projectOpen === 'all' ? 'All tasks' : projectOpen === 'none' ? 'Uncategorized' : 'Suggested', system: true};
                 return <ProjectDetails key={p.id} p={p} tasks={ALL.filter((t) => (p.id === 'all' ? inAll(t) : projectOf(t) === p.id))} done={done} phases={phaseMap[p.id] || []}
@@ -875,5 +892,6 @@ export default function Work({go}) {
                 setAdding(false);
             }}/>
         </div>
+        </>
     );
 }

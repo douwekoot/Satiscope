@@ -14,15 +14,16 @@ import { DetailLead, Mark, RefMark, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
 import MapCanvas, { FILTERS0, NODE_HIDDEN0, PIPE_COLOR, PURITIES, PURITY_R, RES, TUBE_COLOR, cellOf, filtersActive, mergeFilters, prepStatic, problemIdsOf } from '../map/MapCanvas.jsx';
 import { useWorldBg } from '../map/worldbg.js';
+import { TaskBlock, pinTaskCounts } from '../map/tasks.jsx';
 import { PIN_KINDS, PinForm, PinGlyph, PinInfo, downloadPins, mergePins, newPinId, parsePinsFile, usePinUndo, usePins } from '../map/pins.jsx';
 
 const LAYER_GROUPS = [
-  ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['storage', 'Storage']]],
+  ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['extractors', 'Extractors'], ['storage', 'Storage']]],
   ['Transport', [['belts', 'Belts'], ['pipes', 'Pipes'], ['rails', 'Rails'], ['hypertubes', 'Hypertubes'], ['trains', 'Trains'], ['stations', 'Stations']]],
   ['Power', [['cables', 'Power lines'], ['poles', 'Power poles']]],
   ['World', [['nodes', 'Resource nodes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins']]],
 ];
-export const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
+export const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
 
 /* Marks for the key: the shapes the canvas draws. */
 function KeyMark({ sev }) {
@@ -52,6 +53,12 @@ function infoOf(o, M, S) {
     return { sev: np ? 'red' : o.state, mark: np ? '†' : null, title: o.name, where: `${o.recipe || 'No recipe'} · ${o.area ? M.areaName(o.area) : 'Outside any area'} · ${cell}`,
       rule: np ? RULES.machineNoPower : o.state === 'blocked' ? 'Output is full. Take items out, or add a belt to storage.' : null,
       items: [{ key: 's', label: 'State', children: stateLabel(o.state) }, { key: 'p', label: 'Productive', children: o.prod != null ? `${o.prod}%` : '–' }, { key: 'k', label: 'Clock', children: `${o.speed}%` }, { key: 'w', label: 'Power', children: np ? 'None' : `${o.mw} of ${o.maxMw} MW` }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
+  }
+  if (o.kind === 'extractor') {
+    const np = o.state === 'unpowered';
+    return { sev: np ? 'red' : o.state, mark: np ? '†' : null, title: o.name, where: `${o.recipe || 'Extractor'} · ${cell}`,
+      rule: np ? RULES.machineNoPower : null,
+      items: [{ key: 's', label: 'State', children: stateLabel(o.state) }, { key: 'p', label: 'Productive', children: o.prod != null ? `${o.prod}%` : '–' }, { key: 'w', label: 'Power', children: np ? 'None' : `${o.mw} of ${o.maxMw} MW` }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   }
   if (o.kind === 'generator') {
     return { sev: o.state === 'producing' ? 'producing' : 'idle', title: o.name, where: cell, rule: o.state === 'producing' ? null : 'Idle: no fuel. Feed it, or retire it.',
@@ -99,7 +106,7 @@ function infoOf(o, M, S) {
   return null;
 }
 
-function MapInfo({ o, M, S, onClose, onPick, go, onOnly }) {
+function MapInfo({ o, M, S, onClose, onPick, go, onOnly, tasks }) {
   const s = infoOf(o, M, S); if (!s) return null;
   // Same verdict as the problem list (model.jsx 'starved'): a machine in a starved area is not shown as producing.
   const area = o.kind === 'area' ? M.areaById[o.areaId] : null;
@@ -121,6 +128,7 @@ function MapInfo({ o, M, S, onClose, onPick, go, onOnly }) {
           )} />
         </div>
       ) : null}
+      {tasks}
       {o.kind === 'train' ? <Button size="small" style={{ marginTop: 12 }} onClick={() => go('trains')}>Open in Trains</Button> : null}
       {o.kind === 'node' ? <Button size="small" style={{ marginTop: 12 }} onClick={() => onOnly(o.type)}>Show only {o.type} nodes</Button> : null}
     </Card>
@@ -177,9 +185,18 @@ const STATE_NAMES = { producing: 'Producing', blocked: 'Backed up', idle: 'Idle'
 const flip = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 /* Filter checkboxes: ticked = shown. The saved lists hold what is hidden, so new types and states show by default. */
-function ShownList({ options, hidden, onChange, render }) {
+/* All / None next to a group title: one click shows or hides the whole group. */
+function AllNone({ onAll, onNone, label }) {
+  return (
+    <span className="allnone"><Button size="small" type="text" onClick={onAll} aria-label={`Show all ${label}`}>All</Button><span aria-hidden="true">|</span><Button size="small" type="text" onClick={onNone} aria-label={`Hide all ${label}`}>None</Button></span>
+  );
+}
+
+function ShownList({ options, hidden, onChange, render, title }) {
+  const keys = options.map((o) => o[0]);
   return (
     <Flex vertical gap={2} className="fltlist">
+      {title != null ? <Flex justify="space-between" align="center" style={{ marginBottom: 2 }}><div className="ktitle" style={{ margin: 0 }}>{title}</div><AllNone label={String(title).toLowerCase()} onAll={() => onChange(hidden.filter((h) => !keys.includes(h)))} onNone={() => onChange([...new Set([...hidden, ...keys])])} /></Flex> : null}
       {options.map(([v, label, n]) => (
         <Checkbox key={v} checked={!hidden.includes(v)} onChange={() => onChange(flip(hidden, v))}>{render ? render(v, label) : label}{n != null ? <span className="sub"> {n}</span> : null}</Checkbox>
       ))}
@@ -205,7 +222,7 @@ export default function MapPage({ go }) {
   const S = useMemo(() => prepStatic(st), [st]);
   const [layers, setLayers] = useStore('sc-map-layers', LAYERS0);
   // Pipes and hypertubes are new: a layer list saved before they existed gets them once.
-  useEffect(() => { if (localStorage.getItem('sc-map-layers-v') !== '2') { localStorage.setItem('sc-map-layers-v', '2'); setLayers([...new Set([...layers, 'pipes', 'hypertubes'])]); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (localStorage.getItem('sc-map-layers-v') !== '3') { localStorage.setItem('sc-map-layers-v', '3'); setLayers([...new Set([...layers, 'pipes', 'hypertubes', 'extractors'])]); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [mode, setMode] = useStore('sc-map-bg', 'colour');
   const [onlyProblems, setOnlyProblems] = useStore('sc-map-only-problems', false);
@@ -232,6 +249,14 @@ export default function MapPage({ go }) {
   const ctxAt = useRef(null);
   const fileIn = useRef(null);
   const pinUndo = usePinUndo();
+  // Work tasks linked to pins and areas (the Work page's own tasks; a pin task has `pin`, an area task `area`).
+  const [userTasks, setUserTasks] = useStore('sc-work-user', []);
+  const [doneMap, setDoneMap] = useStore('sc-work-done', {});
+  const [workProjects] = useStore('sc-work-projects', []);
+  const pinTasks = useMemo(() => pinTaskCounts(userTasks, doneMap), [userTasks, doneMap]);
+  const toggleDone = (k) => { const n = { ...doneMap }; if (n[k]) delete n[k]; else n[k] = Date.now(); setDoneMap(n); };
+  const addTask = (text, link) => setUserTasks([...userTasks, { key: `u-${Date.now()}`, text, phase: 'own', project: link.area ? (workProjects.find((p) => (p.areas || []).includes(link.area))?.id ?? 'none') : 'none', area: link.area || null, pin: link.pin || null }]);
+  const [linkTask, setLinkTask] = useState(null); // key of a Work task that gets the next pin placed (View on map from Work: "Add pin on map")
   const pickedPin = picked?.kind === 'pin' ? pins.find((p) => p.id === picked.id) : null;
 
   useEffect(() => {
@@ -249,6 +274,7 @@ export default function MapPage({ go }) {
     const f = pinForm; setPinForm(null);
     if (f.editing) { setPins((l) => l.map((p) => (p.id === f.pin.id ? { ...p, ...v } : p))); return; }
     const pin = { id: newPinId(), x: f.pin.x, y: f.pin.y, ...v, created: Date.now() };
+    if (linkTask) { setUserTasks(userTasks.map((t) => (t.key === linkTask ? { ...t, pin: pin.id } : t))); setLinkTask(null); }
     setPins((l) => [...l, pin]); showPins(); setPicked({ id: pin.id, kind: 'pin', xy: [pin.x, pin.y] });
   };
   const deletePin = (pin) => {
@@ -300,6 +326,21 @@ export default function MapPage({ go }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [M, target]);
 
+  useEffect(() => { if (!placing && !pinForm) setLinkTask(null); }, [placing, pinForm]);
+  // Show on map from Work: a pin of a task (pin:<id>), or "add a pin for this task" (newpin:<task key>).
+  const pinShown = useRef(false);
+  useEffect(() => {
+    if (pinShown.current || !initialShow) return;
+    if (initialShow.startsWith('newpin:')) {
+      pinShown.current = true; setLinkTask(initialShow.slice(7)); setPlacing('new');
+      msg.info({ key: 'pin-for-task', content: 'Click the map where the pin for this task goes. Escape cancels.' }); return;
+    }
+    if (!initialShow.startsWith('pin:') || !canvas.current) return;
+    const p = pins.find((x) => x.id === initialShow.slice(4)); if (!p) return;
+    pinShown.current = true; showPins(); canvas.current.flyTo([[p.x, p.y]], 40); setPicked({ id: p.id, kind: 'pin', xy: [p.x, p.y] });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pins, M]);
+
   const searchOpts = useMemo(() => [
     ...(pins.length ? [{ label: 'Pins', options: pins.map((p) => ({ value: `pin:${p.id}`, label: `${p.title} (${p.kind.toLowerCase()} pin)`, search: `${p.title} ${p.note}` })) }] : []),
     { label: 'Areas', options: M.areas.map((a) => ({ value: `area:${a.id}`, label: a.name })) },
@@ -325,20 +366,17 @@ export default function MapPage({ go }) {
   const filterItems = [
     { key: 'nodes', label: <Flex gap={8} align="center">Resource nodes{fltN ? <Badge count={fltN} color={C.text3} /> : null}</Flex>, children: (
       <Flex vertical gap={10}>
-        <ShownList options={nodeCounts} hidden={flt.nodes.res} onChange={(res) => setNodes({ res })} render={(v) => <span><span className="nodedot" style={{ background: RES[v] || C.text3 }} />{v}</span>} />
-        <div><div className="ktitle" style={{ marginBottom: 4 }}>Purity</div>
-          <ShownList options={PURITIES.map((p) => [p, p])} hidden={flt.nodes.purity} onChange={(purity) => setNodes({ purity })} /></div>
+        <ShownList title="Resource" options={nodeCounts} hidden={flt.nodes.res} onChange={(res) => setNodes({ res })} render={(v) => <span><span className="nodedot" style={{ background: RES[v] || C.text3 }} />{v}</span>} />
+        <div><ShownList title="Purity" options={PURITIES.map((p) => [p, p])} hidden={flt.nodes.purity} onChange={(purity) => setNodes({ purity })} /></div>
         <div><div className="ktitle" style={{ marginBottom: 4 }}>Miner</div>
           <Segmented size="small" block value={flt.nodes.miner} onChange={(miner) => setNodes({ miner })} options={[{ value: 'all', label: 'All' }, { value: 'free', label: 'Free' }, { value: 'used', label: 'With miner' }]} /></div>
       </Flex>) },
-    ...[['machines', 'Machines', M.machines], ['generators', 'Generators', M.generators]].map(([k, label, list]) => {
+    ...[['machines', 'Machines', M.machines], ['generators', 'Generators', M.generators], ['extractors', 'Extractors', M.extractors]].map(([k, label, list]) => {
       const n = flt[k].state.length + flt[k].type.length;
       return { key: k, label: <Flex gap={8} align="center">{label}{n ? <Badge count={n} color={C.text3} /> : null}</Flex>, children: (
         <Flex vertical gap={10}>
-          <div><div className="ktitle" style={{ marginBottom: 4 }}>State</div>
-            <ShownList options={countBy(list, 'state').map(([v, , c]) => [v, STATE_NAMES[v] || v, c])} hidden={flt[k].state} onChange={(state) => setUnit(k, { state })} /></div>
-          <div><div className="ktitle" style={{ marginBottom: 4 }}>Type</div>
-            <ShownList options={countBy(list, 'name')} hidden={flt[k].type} onChange={(type) => setUnit(k, { type })} /></div>
+          <div><ShownList title="State" options={countBy(list, 'state').map(([v, , c]) => [v, STATE_NAMES[v] || v, c])} hidden={flt[k].state} onChange={(state) => setUnit(k, { state })} /></div>
+          <div><ShownList title="Type" options={countBy(list, 'name')} hidden={flt[k].type} onChange={(type) => setUnit(k, { type })} /></div>
         </Flex>) };
     }),
   ];
@@ -346,7 +384,7 @@ export default function MapPage({ go }) {
   const layerPanel = (
     <Flex vertical gap={12} style={{ width: 240, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }}>
       {LAYER_GROUPS.map(([g, opts]) => (
-        <div key={g}><div className="ktitle" style={{ marginBottom: 6 }}>{g}</div>
+        <div key={g}><Flex justify="space-between" align="center" style={{ marginBottom: 6 }}><div className="ktitle">{g}</div><AllNone label={g.toLowerCase()} onAll={() => setLayers([...new Set([...layers, ...opts.map(([o]) => o)])])} onNone={() => setLayers(layers.filter((x) => !opts.some(([o]) => o === x)))} /></Flex>
           <Checkbox.Group value={layers} onChange={(v) => setLayers([...layers.filter((x) => !opts.some(([o]) => o === x)), ...v.filter((x) => opts.some(([o]) => o === x))])}>
             <Flex vertical gap={4}>{opts.map(([v, l]) => <div key={v} onContextMenu={layerCtx(v, l)}><Checkbox value={v} id={`layer-${v}`}>{l}</Checkbox></div>)}</Flex>
           </Checkbox.Group>
@@ -392,8 +430,10 @@ export default function MapPage({ go }) {
   const player = M.players.find((p) => p.online) || M.players[0];
   const info = pickedPin ? (
     <PinInfo pin={pickedPin} onClose={() => setPicked(null)} onEdit={() => setPinForm({ pin: pickedPin, editing: true })}
-      onMove={() => { setPlacing(pickedPin.id); msg.info({ key: 'pin-move', content: 'Click the map where the pin goes. Escape cancels.' }); }} onDelete={() => deletePin(pickedPin)} />
-  ) : picked && picked.kind !== 'pin' ? <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onPick={(m) => { setPicked({ ...m, kind: 'machine' }); canvas.current?.flyTo([m.xy], 20); }} go={go} /> : null;
+      onMove={() => { setPlacing(pickedPin.id); msg.info({ key: 'pin-move', content: 'Click the map where the pin goes. Escape cancels.' }); }} onDelete={() => deletePin(pickedPin)}
+      tasks={<TaskBlock tasks={userTasks.filter((t) => t.pin === pickedPin.id)} done={doneMap} toggle={toggleDone} from={`pin:${pickedPin.id}`} onCreate={(text) => addTask(text, { pin: pickedPin.id })} />} />
+  ) : picked && picked.kind !== 'pin' ? <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onPick={(m) => { setPicked({ ...m, kind: 'machine' }); canvas.current?.flyTo([m.xy], 20); }} go={go}
+    tasks={picked.kind === 'area' ? <TaskBlock tasks={userTasks.filter((t) => t.area === picked.areaId)} done={doneMap} toggle={toggleDone} from={`area:${picked.areaId}`} onCreate={(text) => addTask(text, { area: picked.areaId })} /> : null} /> : null;
 
   return (
     <div className="mapwrap">
@@ -405,7 +445,7 @@ export default function MapPage({ go }) {
         <div className={`mapview${info ? ' withinfo' : ''}`}>
           <Dropdown trigger={['contextMenu']} menu={{ items: [{ key: 'pin', label: 'Add pin here', icon: <PushpinOutlined /> }], onClick: () => ctxAt.current && startPin(...ctxAt.current) }}>
           <div className="bigmapwrap">
-          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} pins={pins} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
+          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} pins={pins} pinTasks={pinTasks} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
             ringIds={target ? target.ids : new Set()} selId={picked?.id} onPick={setPicked}
             onView={(v) => {
               setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? { scale: v.scale } : o));

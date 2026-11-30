@@ -92,7 +92,7 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .meter .fill { position: absolute; inset: 0 auto 0 0; background: var(--text2); border-radius: 2px; }
 .meter .peak { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
 .meter .scale { position: relative; display: flex; justify-content: space-between; font-size: 12px; color: var(--text3); margin-top: 6px; height: 18px; font-variant-numeric: tabular-nums; }
-.meter .peaklabel { position: absolute; transform: translateX(-50%); color: var(--text2); }
+.meter .peaklabel { position: absolute; color: var(--text2); white-space: nowrap; }
 .split, .wide2 { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
 /* Work page */
@@ -138,6 +138,8 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .mapfloat > .ant-card.mapinfo { border: 1px solid var(--line); }
 .mapview.withinfo .mapfloat { bottom: 56px; }
 .linedot { display: inline-block; width: 14px; height: 3px; border-radius: 2px; flex: none; margin-right: 2px; }
+.allnone { display: inline-flex; align-items: center; color: var(--line); font-size: 12px; }
+.allnone .ant-btn { padding-inline: 6px; color: var(--text2); text-decoration: underline; text-underline-offset: 2px; font-size: 12px; }
 .fltlist .ant-checkbox-wrapper { font-size: 13px; }
 .fltcollapse .ant-collapse-header { padding: 6px 0 !important; }
 .fltcollapse .ant-collapse-body { padding: 4px 0 8px 4px !important; }
@@ -234,7 +236,7 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 
 /* Map overlays: the detail card floats over the right of the map and the zoom buttons step left of it; the pin form
    sits next to its point (MapCanvas moves it with the view). Neither changes the canvas size. */
-.mapfloat { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 360px; max-width: calc(100% - 24px); z-index: 3; display: flex; flex-direction: column; pointer-events: none; }
+.mapfloat { position: absolute; top: 12px; left: 12px; bottom: 12px; width: 360px; max-width: calc(100% - 24px); z-index: 3; display: flex; flex-direction: column; pointer-events: none; }
 .mapfloat > .ant-card { pointer-events: auto; max-height: 100%; overflow-y: auto; border-color: var(--line); }
 .mapview.withinfo .mapzoom { right: 384px; }
 .mapanchor { position: absolute; left: 0; top: 0; z-index: 4; width: 320px; max-width: calc(100% - 16px); will-change: transform; }

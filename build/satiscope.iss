@@ -41,6 +41,8 @@ DefaultGroupName=Satiscope
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 UninstallDisplayIcon={app}\Satiscope.exe
+; Tells Explorer at the end of setup to refresh its icon cache, so an update shows the new icon on the exe, shortcuts and taskbar.
+ChangesAssociations=yes
 SetupIconFile=..\electron\icon.ico
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputBase}

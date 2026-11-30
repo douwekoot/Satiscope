@@ -72,7 +72,7 @@ function useWidth() {
  */
 export function TimeChart({ id, t, series, from, to, gapMs, height = 200, yMin = 0, yMax, symmetric, unit = '', digits = 1, events = [], hover, onHover, label, labels = true }) {
   const [ref, W] = useWidth();
-  const padL = 48; const padR = labels && W > 480 ? 112 : 12; const padT = 10; const padB = 22;
+  const padL = unit.trim().length > 1 ? 68 : 48; const padR = labels && W > 480 ? 112 : 12; const padT = 10; const padB = 22;
   const pw = Math.max(10, W - padL - padR); const ph = height - padT - padB;
   const span = Math.max(1, to - from);
 
