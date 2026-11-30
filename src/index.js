@@ -32,6 +32,7 @@ const { values: opts } = parseArgs({
     'save-dir': { type: 'string' },
     demo: { type: 'boolean', default: false },
     'demo-alerts': { type: 'boolean', default: false },
+    'demo-update': { type: 'boolean', default: false },
   },
 });
 
@@ -53,8 +54,8 @@ if (!(intervalS >= 5)) {
   console.error('--interval must be a number of seconds >= 5');
   process.exit(1);
 }
-if (opts['demo-alerts'] && !opts.demo) {
-  console.error('--demo-alerts needs --demo.');
+if ((opts['demo-alerts'] || opts['demo-update']) && !opts.demo) {
+  console.error('--demo-alerts and --demo-update need --demo.');
   process.exit(1);
 }
 if (opts.headless && opts['no-serve']) {
@@ -82,6 +83,7 @@ try {
     settingsFile: settingsFile(cfg),
     demo: opts.demo,
     demoAlerts: opts['demo-alerts'],
+    demoUpdate: opts['demo-update'],
     printSummary: !opts.headless,
     log: (line) => console.log(line),
   });
