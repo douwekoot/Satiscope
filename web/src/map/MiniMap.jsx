@@ -8,9 +8,9 @@ import { useStore } from '../store.js';
 import { useWorldBg } from './worldbg.js';
 import { drawScene, prepStatic, problemIdsOf } from './MapCanvas.jsx';
 
-const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'rails', 'trains', 'stations', 'nodes'];
+const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'rails', 'trains', 'stations', 'nodes', 'pipes', 'hypertubes'];
 const prepped = new WeakMap();
-const prepOnce = (st) => { if (!st) return { belts: [], rails: [], cables: [], nodes: [] }; if (!prepped.has(st)) prepped.set(st, prepStatic(st)); return prepped.get(st); };
+const prepOnce = (st) => { if (!st) return prepStatic(null); if (!prepped.has(st)) prepped.set(st, prepStatic(st)); return prepped.get(st); };
 
 /* box = [x, y, w, h] in metres; focus = machines and trains = trains to ring; picked = the selected machine. */
 export default function MiniMap({ M, focus = [], trains = [], box, picked, label }) {

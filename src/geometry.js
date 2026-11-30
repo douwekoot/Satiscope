@@ -65,7 +65,8 @@ export function staticLayers(d = {}) {
     resourceNodes: points(d.getResourceNode, (e) => ({
       purity: e.Purity,
       form: e.ResourceForm,
-      type: e.NodeType,
+      type: e.Name || e.ClassName, // FRM: Name is the resource ("Iron Ore"); NodeType is only "Node" or a fracking kind
+      nodeType: e.NodeType,
       exploited: !!e.Exploited,
     })),
     hyperEntrances: points(d.getHyperEntrance),

@@ -304,12 +304,15 @@ export default function Work({go}) {
     const [newText, setNewText] = useState('');
     const [phaseModal, setPhaseModal] = useState(null);
     const [phaseForm] = Form.useForm();
-    const [scope, setScope] = useState('all');
-    const [group, setGroup] = useState('phase');
+    const [scope, setScope] = useStore('sc-work-scope', 'all');
+    const [group, setGroup] = useStore('sc-work-group', 'phase');
     useEffect(() => {
         if (scope !== 'all' && group === 'project') setGroup('phase');
     }, [scope, group]);
-    const [showDone, setShowDone] = useState(false);
+    useEffect(() => { // a remembered project that was deleted since falls back to All tasks
+        if (!['all', 'none', 'rules'].includes(scope) && !projects.some((p) => p.id === scope)) setScope('all');
+    }, [scope, projects]);
+    const [showDone, setShowDone] = useStore('sc-work-show-done', false);
     const [showSug, setShowSug] = useStore('sc-work-show-suggested', true); // All tasks shows the rule-based suggestions unless switched off
     const [openKey, setOpenKey] = useState(null);
     const [adding, setAdding] = useState(false);

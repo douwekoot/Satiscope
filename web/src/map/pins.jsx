@@ -140,7 +140,7 @@ export function PinForm({ pin, editing, onSave, onCancel }) {
 /** The detail card of a selected pin. */
 export function PinInfo({ pin, onClose, onEdit, onMove, onDelete }) {
   return (
-    <Card size="small" className="mapinfo detail" title={<Flex align="center" gap={8}><PinGlyph kind={pin.kind} />{pin.title}</Flex>}
+    <Card size="small" variant="borderless" className="mapinfo detail" title={<Flex align="center" gap={8}><PinGlyph kind={pin.kind} />{pin.title}</Flex>}
       onContextMenu={withContext([
         { key: 'edit', icon: <EditOutlined />, label: 'Edit' },
         { key: 'move', icon: <AimOutlined />, label: 'Move' },

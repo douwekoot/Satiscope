@@ -9,7 +9,7 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 - Base URL: `http://127.0.0.1:<port>` (default port 8091, config key `port`, flag `--port`). The server binds to
   `127.0.0.1` only, never `0.0.0.0`.
 - Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` get `403` (DNS rebinding guard).
-- Everything is JSON unless noted. `GET` is the only method except two writes: `POST /api/settings` and `POST /api/backups/now`.
+- Everything is JSON unless noted. `GET` is the only method except these writes: `POST /api/settings`, `POST /api/backups/now` and `POST /api/update/{check,install,token}`.
 - No authentication: reaching the port means being on this machine. The FRM token is never part of any response.
 - The data is a snapshot of the last poll (default every 30 s). Offline: `status.online` is false and the map layers
   fall back to the newest save (`status.save`).
@@ -31,6 +31,8 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 | `GET /api/history/info` | What the history holds; see below. |
 | `GET /api/forecast` | Rule-based power and battery outlook; see Forecast below. |
 | `GET /api/backups` | Save backups: the options plus `dir`, `problem` (why backups can't run, else null), `lastRun` and `items` (`[{ save, file, time, size }]`); see below. |
+| `GET /api/update` | Update state: `{ current, available, latest: { version, notes, url, size, published } or null, checkedAt, error, busy ('checking' / 'downloading' / 'installing' / null), tokenSet, canInstall }`. `503` under `--demo`. SSE event `update` carries the same body. |
+| `POST /api/update/check`, `/install`, `/token` | Same guard as settings. `check` looks now; `install` downloads, verifies the SHA-256 and runs the installer silently (installed app only, `409` otherwise); `token` takes `{ token: string or null }` (a read-only GitHub token, stored encrypted, never returned). Options are the `updates` block of `POST /api/settings` (`enabled`, `auto`, `repo`, `checkHours`). |
 | `POST /api/backups/now` | Back up the changed saves now; see below. |
 | `GET /api/events` | Server-sent events; see below. |
 

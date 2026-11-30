@@ -39,7 +39,12 @@ const PAGES = { dashboard: Dashboard, overview: Overview, map: MapPage, trains: 
 
 function useHashPage() {
   const read = () => { const k0 = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; const k = k0 === 'history' ? 'power' : k0; /* History became charts on Power and Overview */ return TITLES[k] ? k : 'dashboard'; };
-  const [page, setPage] = useState(read);
+  // The app opens on the page it was left on (an explicit link, like a toast click, wins).
+  const [page, setPage] = useState(() => {
+    if (!window.location.hash.replace(/^#\/?/, '')) { const last = localStorage.getItem('sc-page'); if (last && TITLES[last]) window.location.hash = `/${last}`; }
+    return read();
+  });
+  useEffect(() => { localStorage.setItem('sc-page', page); }, [page]);
   useEffect(() => { const f = () => setPage(read()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   // go('map', 'np-A9') opens the Map tab with that target ringed (#/map?show=...)
   return [page, (p, show) => { window.location.hash = `/${p}${show ? `?show=${encodeURIComponent(show)}` : ''}`; }];
@@ -143,9 +148,37 @@ function useDesktopAlerts(go) {
   }), [notification, onAlerts]);
 }
 
+// A new version is announced once per version (sc-update-seen), as a notification with Install (installed app) and Details.
+function useUpdateNotice(go) {
+  const { notification, message } = AntApp.useApp();
+  const { update } = useCompanion();
+  const version = update?.available ? update.latest.version : null;
+  useEffect(() => {
+    if (!version || localStorage.getItem('sc-update-seen') === version) return;
+    localStorage.setItem('sc-update-seen', version);
+    const key = `update-${version}`;
+    const install = () => {
+      notification.destroy(key);
+      fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+        .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); message.info('Installing the update. Satiscope restarts when it is done.'); })
+        .catch((e) => message.error(`Could not install the update: ${e.message}.`));
+    };
+    notification.info({
+      key, placement: 'bottomRight', duration: 0, title: `Satiscope ${version} is available`,
+      description: `You have ${update.current}.`,
+      actions: <>
+        <Button size="small" onClick={() => { go('settings'); notification.destroy(key); }}>Details</Button>
+        {update.canInstall ? <Button size="small" type="primary" style={{ marginLeft: 8 }} onClick={install}>Install now</Button> : null}
+      </>,
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
+}
+
 function Shell() {
   const [page, go] = useHashPage();
   useDesktopAlerts(go);
+  useUpdateNotice(go);
   const c = useCompanion();
   const narrow = !Grid.useBreakpoint().md;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
