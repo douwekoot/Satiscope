@@ -60,7 +60,7 @@ Use the Ant component, then set the token in `theme.js`, then (last) a small CSS
 | Figures | `Card` + `Statistic` | Selected cell: raised fill + 2 px orange underline. |
 | Coverage, meters | `Progress size="small"` | Grey while covered, orange below 100%. `role="meter"` with value text. |
 | Two sections side by side | `Splitter` via `Split` in `common.jsx` | Side by side from 1600 px (Trains 1100), stacked below. |
-| Details of a task, phase, project, alert | `Modal`, centred | Never a side `Drawer`. |
+| Details of a task, phase, project, alert | `Modal`, centred | Never a side `Drawer`. A map object's details are the exception: a small card floating top right over the map (`.mapfloat`), never a blocking window. |
 | Banners (paused, closed, map info) | `Alert`, `showIcon={false}` for game states | Dismissible only when it explains a map filter. |
 | Search | `AutoComplete` grouped | Select flies to the result. |
 | Forms | `Form` + `Form.Item` | Settings in a two-column Card grid, max 900 px. |
@@ -98,7 +98,7 @@ Orange is allowed on: the selection underline or edge, map rings, "What to do" r
 - Never mix the two. Never use `Modal.confirm` for something Undo can fix.
 
 ### 4.3 Details windows
-Details of a task, phase, project or alert open in a centred `Modal`. Edit in place where the row allows it. Footer buttons: secondary left of primary, Cancel as text.
+Details of a task, phase, project or alert open in a centred `Modal`. Map object details (marker, line, node, pin) float as a card top right over the map instead, so the map stays usable. Edit in place where the row allows it. Footer buttons: secondary left of primary, Cancel as text.
 
 ### 4.4 Right-click menus
 One menu, `contextmenu.jsx`. Plain Ant menu items with icons, no colour, nothing destructive on plain background.
@@ -118,7 +118,7 @@ Hand-drawn SVG in `chart.jsx` (`TimeChart`). Thin lines, recessive grid on borde
 Drawn on one canvas in metres, cached per `MapCanvas.jsx` (keep per-frame work cheap, no React state on pointer moves). Marks (`web/src/map/markers.js`, "Beacons"): healthy things are small and quiet, problems get a larger pictogram on a stem. Machine: small solid dot running, dashed ring idle, heavy ring blocked, red bolt flag † no power. Train: locomotive badge (round dark disc, light rim, side locomotive facing its east/west travel) moving, small grey square parked, orange pause flag § stopped, red cross flag ‡ derailed. Station: rounded bar; generator: bolt (solid on, outlined off); storage: tiny square. Player: round badge in the player's own colour (never orange or red) with a light rim and a helmeted head and shoulders. Selection is a heavy orange ring. Detail card floats over the map and never resizes it.
 
 ### 4.6a Factory doctor
-Doctor page (`pages/Doctor.jsx`, parts in `doctor.jsx`): diagnoses list beside the picked one's detail (Split from 1100 px), one row per diagnosis with its loss. Detail order: place, What to do, needed vs arrives meter (`Progress`, orange below 100%, grey for backed up), facts, Fixes (each with Add to Work), Chain (`Timeline`, Root cause `Tag`), Machines (`Table`), then Show on map. Guesses carry a grey "Likely" `Tag` with a tooltip. Backed up is grey (`blocked` mark) and stays off the Dashboard. Factory windows list their diagnoses with Open in Doctor.
+Doctor page (`pages/Doctor.jsx`, parts in `doctor.jsx`): diagnoses list beside the picked one's detail (Split from 1100 px), one row per diagnosis with its loss. Detail order: place, What to do, needed vs arrives meter (`Progress`, orange below 100%, grey for backed up), facts, Map preview (zoomed to fit the machines, belts and pipes at them in orange), Fixes (each with a tick, the Work check-off, and Add to Work as a toggle: Task added, then grey, hover shows Remove from tasks), Chain (`Timeline`, Root cause `Tag`), Machines (`Table`), then Resolve, Snooze (time set in Settings, default 1 hour) and Dismiss with Show on map; hidden diagnoses are listed under Hidden with Restore. Ticking every fix resolves it. Guesses carry a grey "Likely" `Tag` with a tooltip. Backed up is grey (`blocked` mark) and stays off the Dashboard. Factory windows list their diagnoses with Open in Doctor.
 
 ### 4.7 Pages
 Full width, no maximum, 16 px gaps. Page head: title left, status line and Refresh right. Dashboard order: figure bar, problem pager and detail, Items table. Simple mode is one window high with no scroll. Tables and lists scroll inside their card, problems never do.

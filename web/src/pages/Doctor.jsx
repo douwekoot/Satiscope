@@ -10,8 +10,9 @@ import { Mark, Split } from '../common.jsx';
 import { useStore } from '../store.js';
 import { withContext } from '../contextmenu.jsx';
 import { DiagDetail, DiagTitle, TYPES } from '../doctor.jsx';
+import { HOW_LABEL, hidKey, hiddenNow } from '../doctorstate.jsx';
 
-function DiagTable({ list, picked, onPick, onOpen, go }) {
+function DiagTable({ list, picked, onPick, onOpen, go, hid }) {
   const ctx = (d) => withContext([
     { key: 'open', icon: <EyeOutlined />, label: 'Open details' },
     { key: 'map', icon: <AimOutlined />, label: 'Show on map' },
@@ -28,7 +29,7 @@ function DiagTable({ list, picked, onPick, onOpen, go }) {
         { title: 'Diagnosis', key: 'd', render: (_, d) => (
           <div style={{ minWidth: 0 }}>
             <DiagTitle d={d} strong={d.key === picked} />
-            <div className="sub" style={{ paddingLeft: 22, marginTop: 2 }}>{d.areaName} · {d.where}</div>
+            <div className="sub" style={{ paddingLeft: 22, marginTop: 2 }}>{d.areaName} · {d.where}{hid[hidKey(d.key)] ? ` · ${HOW_LABEL[hid[hidKey(d.key)].how]}` : ''}</div>
           </div>
         ) },
         { title: 'Type', dataIndex: 'type', key: 't', width: 96, responsive: ['md'] },
@@ -67,10 +68,15 @@ export default function Doctor({ go }) {
   const [type, setType] = useStore('sc-doc-type', 'All');
   const [rootsOnly, setRootsOnly] = useStore('sc-doc-roots', true);
   const [showFill, setShowFill] = useStore('sc-doc-filling', false);
+  const [showHid, setShowHid] = useStore('sc-doc-hidden', false);
+  const [hid] = useStore('sc-hidden', {});
   const [picked, setPicked] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
   const [open, setOpen] = useState(null);
 
-  const all = doc?.diagnoses || [];
+  const every = doc?.diagnoses || [];
+  const nHidden = every.filter((d) => hiddenNow(hid[hidKey(d.key)])).length;
+  // Resolved, snoozed and dismissed diagnoses stay out of the list unless "Hidden" is ticked (or one is opened by link).
+  const all = showHid ? every : every.filter((d) => !hiddenNow(hid[hidKey(d.key)]) || d.key === picked);
   const base = useMemo(() => (rootsOnly && !all.find((d) => d.key === picked && !d.root) ? all.filter((d) => d.root) : all), [all, rootsOnly, picked]);
   const count = (t) => base.filter((d) => t === 'All' || d.type === t).length;
   const list = base.filter((d) => type === 'All' || d.type === type);
@@ -80,7 +86,7 @@ export default function Doctor({ go }) {
     if (d && type !== 'All' && d.type !== type) setType('All');
     setPicked(k);
   };
-  const opened = all.find((d) => d.key === open);
+  const opened = every.find((d) => d.key === open);
 
   if (state === 'loading') return <Card size="small"><Skeleton active /></Card>;
   if (state === 'closed' || !doc) return <Card size="small"><Empty description="The game is closed. The doctor needs live data." /></Card>;
@@ -93,6 +99,7 @@ export default function Doctor({ go }) {
         <>
           <Segmented value={type} onChange={setType} options={['All', ...TYPES].map((t) => ({ value: t, label: `${t} ${count(t)}` }))} />
           <Checkbox checked={rootsOnly} onChange={(e) => setRootsOnly(e.target.checked)}>Root causes only</Checkbox>
+          {nHidden ? <Checkbox checked={showHid} onChange={(e) => setShowHid(e.target.checked)}>Hidden ({nHidden})</Checkbox> : null}
           {doc.filling?.length ? <Checkbox checked={showFill} onChange={(e) => setShowFill(e.target.checked)}>Filling up ({doc.filling.length})</Checkbox> : null}
         </>
       ) : null}
@@ -102,14 +109,14 @@ export default function Doctor({ go }) {
   if (view === 'factories') {
     return (
       <div className="stack">{banner}{tools}
-        <Card size="small" title="Factories" styles={{ body: { padding: 0 } }}><FactoryTable areas={c.live?.areas || []} diagnoses={all} go={go} /></Card>
+        <Card size="small" title="Factories" styles={{ body: { padding: 0 } }}><FactoryTable areas={c.live?.areas || []} diagnoses={every} go={go} /></Card>
       </div>
     );
   }
 
   if (!all.length) {
     return (
-      <div className="stack">{banner}
+      <div className="stack">{banner}{tools}
         <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No problems. Every line runs as set." /></Card>
         {doc.filling?.length ? <Typography.Text type="secondary">{doc.filling.length} {doc.filling.length === 1 ? 'line is' : 'lines are'} still filling up.</Typography.Text> : null}
       </div>
@@ -129,7 +136,7 @@ export default function Doctor({ go }) {
       {tools}
       <Split id="doctor" cls="wide2" bp={1100} init={44} min={28}>
         <Card size="small" title={`Diagnoses ${list.length}`} styles={{ body: { padding: 0 } }}>
-          <DiagTable list={list} picked={cur?.key} onPick={pick} onOpen={setOpen} go={go} />
+          <DiagTable list={list} picked={cur?.key} onPick={pick} onOpen={setOpen} go={go} hid={hid} />
           {fillRows}
         </Card>
         {cur ? (

@@ -298,3 +298,38 @@ export class Updater {
     this.emit();
   }
 }
+
+/** The next alpha after a running version: 0.1.0-alpha.1 -> 0.1.0-alpha.2. Other versions go to the next patch. Fixed, no clock. */
+export function nextAlpha(v) {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-alpha\.(\d+))?$/i.exec(String(v));
+  if (!m) return v;
+  if (m[4] !== undefined) return `${m[1]}.${m[2]}.${m[3]}-alpha.${Number(m[4]) + 1}`;
+  return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`;
+}
+
+/** --demo-update: an update that is always available, with no network, token or installer. Installing only plays the progress. */
+export class DemoUpdater extends Updater {
+  constructor(opts = {}, deps = {}) {
+    let token = null;
+    super(opts, { logFile: null, canInstall: true, tokenStore: { has: () => !!token, set: (t) => { token = t; } }, ...deps });
+    this.state.latest = {
+      version: nextAlpha(this.version), page: 'https://github.com/douwekoot/Satiscope/releases', size: 96 * 1024 * 1024, published: new Date().toISOString(),
+      notes: ['Demo release notes.', '- Doctor follow-ups', '- Settings in sections', '- Update button in the rail'].join('\n'),
+    };
+    this.stepMs = deps.stepMs ?? 3000;
+    this.state.checkedAt = Date.now();
+  }
+  start() {}
+  async check() { this.state.checkedAt = Date.now(); this.emit(); return this.info(); }
+  async install() {
+    if (this.state.busy) throw new Error(`Busy: ${this.state.busy}`);
+    const step = (busy, ms) => new Promise((r) => { this.state.busy = busy; this.emit(); setTimeout(r, ms); });
+    // Plays a successful install: progress, a short restart, then this "app" is the new version and no update is left.
+    step('downloading', this.stepMs).then(() => step('installing', this.stepMs)).then(() => step('restarting', this.stepMs * 0.8)).then(() => {
+      this.version = this.state.latest.version;
+      this.state.latest = null;
+      this.state.busy = null;
+      this.emit();
+    });
+  }
+}

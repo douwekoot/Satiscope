@@ -1,11 +1,17 @@
 // Factory doctor parts shared by the Doctor page, the Overview factory window and the Dashboard: the diagnosis title,
 // its full detail (What to do, needed vs arrives, fixes, chain, machines) and a compact list for a factory window.
 // The diagnoses come from the companion (live.doctor, src/doctor.js); this file only shows them.
-import { App as AntApp, Button, Flex, Progress, Table, Tag, Timeline, Tooltip } from 'antd';
-import { AimOutlined, PlusOutlined } from '@ant-design/icons';
+import { useEffect, useMemo, useState } from 'react';
+import { Button, Checkbox, Dropdown, Flex, Progress, Space, Table, Tag, Timeline, Tooltip } from 'antd';
+import { AimOutlined, CheckCircleFilled, CheckOutlined, ClockCircleOutlined, CloseOutlined, DownOutlined, EyeInvisibleOutlined, PlusOutlined, UndoOutlined } from '@ant-design/icons';
 import { C } from './theme.js';
-import { Mark, RefMark, fmt } from './common.jsx';
+import { Mark, RefMark, cropBox, fmt } from './common.jsx';
 import { useStore } from './store.js';
+import { useCompanion, useStaticLayers } from './companion.jsx';
+import { buildModel } from './model.jsx';
+import MiniMap from './map/MiniMap.jsx';
+import { prepStatic } from './map/MapCanvas.jsx';
+import { SNOOZE_OPTIONS, HOW_LABEL, fixKey, hidKey, hiddenNow, minLabel, useDoctorActions } from './doctorstate.jsx';
 
 export const TYPES = ['Power', 'Transport', 'Supply'];
 const STATE = { producing: 'Producing', idle: 'Idle', blocked: 'Backed up' };
@@ -92,23 +98,102 @@ function Machines({ d }) {
   return <Table size="small" pagination={false} rowKey="id" columns={cols} dataSource={d.machines} scroll={{ y: 248, x: 640 }} />;
 }
 
-/* "Add to Work": one of your own tasks in the Fix phase, with Undo. */
-function useAddToWork() {
-  const { message } = AntApp.useApp();
+/* "Add to Work" as a toggle: add (the plus becomes a check with "Task added", then the button goes grey), and on
+   hover or focus the grey button offers "Remove from tasks" with a cross. No confirmation; removing is one click. */
+function WorkToggle({ d, i, what }) {
   const [userTasks, setUserTasks] = useStore('sc-work-user', []);
-  return (text, area) => {
-    const before = userTasks;
-    setUserTasks([...userTasks, { key: `u-${Date.now()}`, text, phase: 'fix', project: 'none', area: area || null }]);
-    const undo = () => { setUserTasks(before); message.destroy('work'); };
-    message.success({ key: 'work', content: <span>Added to Work, phase Fix. <Button type="link" size="small" onClick={undo}>Undo</Button></span> });
+  const [done, setDone] = useStore('sc-work-done', {});
+  const key = fixKey(d.key, i);
+  const added = userTasks.some((t) => t.key === key);
+  const [fresh, setFresh] = useState(false);
+  const [hover, setHover] = useState(false);
+  useEffect(() => { if (!fresh) return undefined; const id = setTimeout(() => setFresh(false), 1200); return () => clearTimeout(id); }, [fresh]);
+  const add = () => {
+    const text = `${what.replace(/^Or /, '').replace(/\.$/, '')} (${d.areaName})`;
+    setUserTasks([...userTasks, { key, text, phase: 'fix', project: 'none', area: d.area || null, doctor: d.key }]);
+    setFresh(true);
   };
+  const remove = () => {
+    setUserTasks(userTasks.filter((t) => t.key !== key));
+    if (done[key]) { const n = { ...done }; delete n[key]; setDone(n); }
+    setFresh(false);
+  };
+  const handlers = { onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false), onFocus: () => setHover(true), onBlur: () => setHover(false) };
+  if (!added) return <Button size="small" icon={<PlusOutlined />} onClick={add}>Add to Work</Button>;
+  if (fresh) {
+    return <Button size="small" className="checking" icon={<CheckCircleFilled className="checkpop" />} onClick={remove} aria-label="Task added. Remove from tasks">Task added</Button>;
+  }
+  return (
+    <Button size="small" className="docadded" {...handlers} onClick={remove} icon={hover ? <CloseOutlined /> : <CheckOutlined />}
+      aria-label="Task added. Remove from tasks">{hover ? 'Remove from tasks' : 'Task added'}</Button>
+  );
+}
+
+/* Belts and pipes that end at the diagnosis' machines (within 8 m), to highlight on the small map. */
+function linesNear(S, pts) {
+  const ids = new Set();
+  if (!S || !pts.length) return ids;
+  for (const layer of ['belts', 'pipes']) {
+    for (const l of S[layer] || []) {
+      const p = l.p; if (p.length < 4) continue;
+      const ends = [[p[0], p[1]], [p[p.length - 2], p[p.length - 1]]];
+      if (pts.some((q) => ends.some((e) => Math.abs(e[0] - q[0]) < 8 && Math.abs(e[1] - q[1]) < 8))) ids.add(l.id);
+    }
+  }
+  return ids;
+}
+
+/* The map preview of a diagnosis: the area zoomed to fit its machines, which are ringed, with the belts and pipes at them highlighted. */
+function DiagMap({ d }) {
+  const c = useCompanion();
+  const st = useStaticLayers();
+  const M = useMemo(() => buildModel(c.live, c.status), [c.live, c.status]);
+  const S = useMemo(() => prepStatic(st), [st]);
+  const pts = useMemo(() => M.docPoints(d), [M, d]);
+  const machines = useMemo(() => (d.machines || []).map((x) => M.machines.find((m) => m.id === x.id)).filter(Boolean), [M, d]);
+  const hi = useMemo(() => linesNear(S, pts), [S, pts]);
+  if (!pts.length) return null;
+  const box = cropBox(pts, 20);
+  return <div className="crop" style={{ maxWidth: 560 }}><MiniMap M={M} focus={machines} box={box} hiLines={hi} label={`Map around ${d.title}`} /></div>;
+}
+
+/* Resolve, Snooze (the time set in Settings, other times in the arrow) and Dismiss, or Restore while it is hidden. */
+export function DiagActions({ d, size = 'small' }) {
+  const a = useDoctorActions();
+  const h = a.hid[hidKey(d.key)];
+  if (hiddenNow(h)) {
+    return (
+      <Flex gap={8} align="center" wrap>
+        <span className="sub">{HOW_LABEL[h.how]}{h.how === 'snoozed' && h.until ? ` until ${h.until}` : ''}</span>
+        <Button size={size} icon={<UndoOutlined />} onClick={() => a.restore(d)}>Restore</Button>
+      </Flex>
+    );
+  }
+  return (
+    <Space size={4} wrap>
+      <Tooltip title="Hides it now. It comes back if the doctor still finds it.">
+        <Button size={size} icon={<CheckOutlined />} onClick={() => a.resolve(d)}>Resolve</Button>
+      </Tooltip>
+      <Space.Compact>
+        <Button size={size} icon={<ClockCircleOutlined />} onClick={() => a.snooze(d)}>Snooze {minLabel(a.snoozeMin)}</Button>
+        <Dropdown trigger={['click']} menu={{ items: SNOOZE_OPTIONS.map(([m, l]) => ({ key: m, label: `For ${l}` })), onClick: ({ key }) => a.snooze(d, +key) }}>
+          <Button size={size} icon={<DownOutlined style={{ fontSize: 10 }} />} aria-label="Snooze for another time" />
+        </Dropdown>
+      </Space.Compact>
+      <Tooltip title="Hides it until you restore it.">
+        <Button size={size} icon={<EyeInvisibleOutlined />} onClick={() => a.dismiss(d)}>Dismiss</Button>
+      </Tooltip>
+    </Space>
+  );
 }
 
 /* The whole detail of one diagnosis. onPick opens another diagnosis (a chain step); go opens the map. */
 export function DiagDetail({ d, onPick, go, actions }) {
-  const add = useAddToWork();
+  const [done, setDone] = useStore('sc-work-done', {});
   const since = sinceText(d.since);
   const facts = [...(d.facts || []), ...(since ? [['Since', since]] : [])];
+  const tick = (i) => { const k = fixKey(d.key, i); const n = { ...done }; if (n[k]) delete n[k]; else n[k] = Date.now(); setDone(n); };
+  const nDone = d.fixes.filter((_, i) => done[fixKey(d.key, i)]).length;
   return (
     <div className="dlead" style={{ gap: 20 }}>
       <div className="dwhere">{d.areaName} · {d.where} · {d.type}</div>
@@ -116,22 +201,29 @@ export function DiagDetail({ d, onPick, go, actions }) {
         <div className="ktitle">What to do</div>
         <div className="dacttext">{d.rule}</div>
       </div>
+      <DiagMap d={d} />
       <Coverage d={d} />
       <div className="facts">{facts.map(([k, v]) => <div key={k} className="fact"><div className="ktitle">{k}</div><div className="num">{v}</div></div>)}</div>
       <div className="dsect">
-        <div className="dsect-h">Fixes</div>
+        <Flex justify="space-between" align="baseline"><div className="dsect-h">Fixes</div><span className="sub num">{nDone} of {d.fixes.length} done</span></Flex>
         {d.fixes.map(([what, eff], i) => (
-          <Flex key={i} className="dfix" justify="space-between" align="flex-start" gap={12}>
-            <div style={{ minWidth: 0 }}><div style={{ color: C.text }}>{what}</div><div className="sub">{eff}</div></div>
-            <Button size="small" icon={<PlusOutlined />} onClick={() => add(`${what.replace(/^Or /, '').replace(/\.$/, '')} (${d.areaName})`, d.area)}>Add to Work</Button>
+          <Flex key={i} className={`dfix${done[fixKey(d.key, i)] ? ' taskdone' : ''}`} justify="space-between" align="flex-start" gap={12}>
+            <Flex gap={12} align="flex-start" style={{ minWidth: 0 }}>
+              <Checkbox checked={!!done[fixKey(d.key, i)]} onChange={() => tick(i)} aria-label={`Done: ${what}`} style={{ marginTop: 1 }} />
+              <div style={{ minWidth: 0 }}><div className="tasktext" style={{ color: done[fixKey(d.key, i)] ? C.text3 : C.text }}>{what}</div><div className="sub">{eff}</div></div>
+            </Flex>
+            <WorkToggle d={d} i={i} what={what} />
           </Flex>
         ))}
       </div>
       <div className="dsect"><div className="dsect-h">{d.chain.length > 1 ? 'Chain' : 'Cause'}</div><Chain d={d} onPick={onPick} /></div>
       <div className="dsect"><div className="dsect-h">Machines</div><Machines d={d} /></div>
-      <Flex justify="flex-end" gap={8} wrap>
-        {actions}
-        {go ? <Button type="primary" size="small" icon={<AimOutlined />} onClick={() => go('map', 'doc-' + d.key)}>Show on map</Button> : null}
+      <Flex justify="space-between" align="center" gap={8} wrap>
+        <DiagActions d={d} />
+        <Flex gap={8} wrap>
+          {actions}
+          {go ? <Button type="primary" size="small" icon={<AimOutlined />} onClick={() => go('map', 'doc-' + d.key)}>Show on map</Button> : null}
+        </Flex>
       </Flex>
     </div>
   );

@@ -2,7 +2,7 @@
 // switch, and a centred details window. Show on map from the Dashboard and Work
 // arrives as #/map?show=<target> and rings the target.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, App as AntApp, AutoComplete, Badge, Button, Card, Checkbox, Collapse, Divider, Dropdown, Flex, Grid, Input, List, Modal, Popover, Segmented, Space, Switch, Tooltip } from 'antd';
+import { Alert, App as AntApp, AutoComplete, Badge, Button, Card, Checkbox, Collapse, Divider, Dropdown, Flex, Grid, Input, List, Popover, Segmented, Space, Switch, Tooltip } from 'antd';
 import {
   AimOutlined, BlockOutlined, CloseOutlined, DownloadOutlined, DownOutlined, ExpandOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, MinusOutlined, PlusOutlined, PushpinOutlined, SearchOutlined, UndoOutlined, UploadOutlined, UserOutlined, ZoomInOutlined, ZoomOutOutlined,
 } from '@ant-design/icons';
@@ -402,7 +402,7 @@ export default function MapPage({ go }) {
       {bg.state === 'missing' ? <Alert type="warning" showIcon={false} title="World map not downloaded" description={<span>Run <code>npm run map:fetch</code> to download it. The map shows the plain ground until then.</span>} /> : null}
       {/* The detail card and the pin form float over the map, so the canvas keeps its size when they open. */}
       <div className="mapstage">
-        <div className="mapview">
+        <div className={`mapview${info ? ' withinfo' : ''}`}>
           <Dropdown trigger={['contextMenu']} menu={{ items: [{ key: 'pin', label: 'Add pin here', icon: <PushpinOutlined /> }], onClick: () => ctxAt.current && startPin(...ctxAt.current) }}>
           <div className="bigmapwrap">
           <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} pins={pins} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
@@ -426,6 +426,7 @@ export default function MapPage({ go }) {
             { key: 'dark', icon: <EyeInvisibleOutlined />, label: 'Dark map', disabled: mode === 'dark' },
           ], setMode)}><Segmented size="small" value={mode} onChange={setMode} options={[{ value: 'colour', label: 'Colour map' }, { value: 'dark', label: 'Dark map' }]} aria-label="Map background" /></div>
           <div className="mapscale" aria-hidden="true"><div className="bar" style={{ width: sb.px }} /><span>{sb.label}</span><span className="sub" ref={hoverEl} /></div>
+          {info ? <div className="mapfloat">{info}</div> : null}
           {pinForm ? (
             <div className="mapanchor" ref={setAnchorEl}>
               <PinForm pin={pinForm.pin} editing={pinForm.editing} onSave={savePin} onCancel={() => setPinForm(null)} />
@@ -433,8 +434,6 @@ export default function MapPage({ go }) {
           ) : null}
         </div>
       </div>
-      {/* Details open in a centred window, like every other detail in the app. */}
-      <Modal open={!!info} centered footer={null} closable={false} width={440} destroyOnHidden styles={{ container: { padding: 0 }, body: { maxHeight: '70vh', overflowY: 'auto' } }} onCancel={() => setPicked(null)}>{info}</Modal>
     </div>
   );
 }

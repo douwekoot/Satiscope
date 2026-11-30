@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, App as AntApp, Badge, Button, ConfigProvider, Drawer, Empty, Flex, Grid, Layout, Menu, Tooltip, Typography } from 'antd';
 import {
   AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, CompressOutlined, NodeIndexOutlined, ExpandOutlined, InboxOutlined,
   MedicineBoxOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PauseOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
+  DownloadOutlined, SyncOutlined,
 } from '@ant-design/icons';
 import { C, themeConfig } from './theme.js';
 import { CompanionProvider, gameState, useCompanion } from './companion.jsx';
@@ -13,6 +14,7 @@ import Power from './pages/Power.jsx';
 import Work from './pages/Work.jsx';
 import Overview from './pages/Overview.jsx';
 import Doctor from './pages/Doctor.jsx';
+import { useDoctorLifecycle } from './doctorstate.jsx';
 import Storage from './pages/Storage.jsx';
 import Settings from './pages/Settings.jsx';
 import Simple from './pages/Simple.jsx';
@@ -32,8 +34,8 @@ const NAV = [
   { type: 'divider' },
   { key: 'mp', icon: <TeamOutlined />, label: 'Multiplayer', disabled: true },
   { key: 'server', icon: <CloudServerOutlined />, label: 'Server', disabled: true },
-  { key: 'settings', icon: <SettingOutlined />, label: 'Settings' },
 ];
+const FOOT = [{ key: 'settings', icon: <SettingOutlined />, label: 'Settings' }];
 const TITLES = { overview: 'Overview', doctor: 'Doctor', dashboard: 'Dashboard', map: 'Map', work: 'Work', trains: 'Transport', power: 'Power', storage: 'Storage', settings: 'Settings' };
 
 // Pages register here as the port goes on. Until a page exists it shows a placeholder.
@@ -150,37 +152,53 @@ function useDesktopAlerts(go) {
   }), [notification, onAlerts]);
 }
 
-// A new version is announced once per version (sc-update-seen), as a notification with Install (installed app) and Details.
-function useUpdateNotice(go) {
-  const { notification, message } = AntApp.useApp();
+// Install from the rail button. The progress shows as the button's state (update.busy comes from the companion); only a failure is announced.
+function startInstall(message) {
+  return fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); })
+    .catch((e) => message.error(`Could not install the update: ${e.message}.`));
+}
+const isBusy = (update) => ['downloading', 'installing', 'restarting'].includes(update?.busy);
+
+/* Short display form of a SemVer version (docs/versioning.md): x.y.0-alpha.N -> x.y-aN, x.y.0-beta.N -> x.y-bN,
+   x.y.0 -> x.y, x.y.Z (Z >= 1) -> x.y.Z. Anything else is shown as it is. */
+export function displayVersion(v) {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.(\d+))?$/i.exec(String(v));
+  if (!m) return String(v);
+  const [, x, y, z, stage, n] = m;
+  if (stage) return z === '0' ? `${x}.${y}-${stage[0].toLowerCase()}${n}` : String(v);
+  return z === '0' ? `${x}.${y}` : `${x}.${y}.${z}`;
+}
+
+/* Foot of the rail, above the collapse control: the update (when one is available) and Settings. Clicking the update installs it
+   in the installed app, else opens the release page. */
+function RailFoot({ page, go, collapsed, onPick }) {
+  const { message } = AntApp.useApp();
   const { update } = useCompanion();
-  const version = update?.available ? update.latest.version : null;
-  useEffect(() => {
-    if (!version || localStorage.getItem('sc-update-seen') === version) return;
-    localStorage.setItem('sc-update-seen', version);
-    const key = `update-${version}`;
-    const install = () => {
-      notification.destroy(key);
-      fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-        .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); message.info('Installing the update. Satiscope restarts when it is done.'); })
-        .catch((e) => message.error(`Could not install the update: ${e.message}.`));
-    };
-    notification.info({
-      key, placement: 'bottomRight', duration: 0, title: `Satiscope ${version} is available`,
-      description: `You have ${update.current}.`,
-      actions: <>
-        <Button size="small" onClick={() => { go('settings'); notification.destroy(key); }}>Details</Button>
-        {update.canInstall ? <Button size="small" type="primary" style={{ marginLeft: 8 }} onClick={install}>Install now</Button> : null}
-      </>,
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version]);
+  const working = isBusy(update);
+  const install = () => {
+    if (!update.canInstall) { window.open(update.latest.url, '_blank', 'noopener'); return; }
+    startInstall(message);
+  };
+  const label = working ? 'Installing update' : `Update to ${displayVersion(update?.latest?.version || '')}`;
+  return (
+    <div className="railfoot">
+      {update?.available ? (
+        <Tooltip title={collapsed ? label : null} placement="right">
+          <Button className="railupdate" icon={working ? <SyncOutlined spin /> : <DownloadOutlined />} disabled={working} onClick={install} aria-label={label}>
+            {collapsed ? null : label}
+          </Button>
+        </Tooltip>
+      ) : null}
+      <Menu mode="inline" selectedKeys={[page]} items={FOOT} onClick={(e) => { onPick?.(); go(e.key); }} style={{ borderInlineEnd: 0, background: 'transparent' }} />
+    </div>
+  );
 }
 
 function Shell() {
   const [page, go] = useHashPage();
   useDesktopAlerts(go);
-  useUpdateNotice(go);
+  useDoctorLifecycle();
   const c = useCompanion();
   const narrow = !Grid.useBreakpoint().md;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
@@ -191,7 +209,7 @@ function Shell() {
   // On a phone a horizontal menu collapsed to one page and "…"; the pages go in a drawer instead.
   const menu = useMemo(() => (
     <Menu mode="inline" selectedKeys={[page]} items={NAV} onClick={(e) => { setNavOpen(false); go(e.key); }}
-      style={{ borderInlineEnd: 0, flex: 1, minWidth: 0, background: 'transparent' }} />
+      style={{ borderInlineEnd: 0, flex: 'none', minWidth: 0, background: 'transparent' }} />
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [page]);
 
@@ -246,7 +264,7 @@ function Shell() {
           <Button icon={<MenuOutlined />} onClick={() => setNavOpen(true)} aria-label="Open pages" aria-expanded={navOpen}>Pages</Button>
         </Layout.Header>
         <Drawer open={navOpen} onClose={() => setNavOpen(false)} placement="left" width={240} title={<Brand />} closable={{ 'aria-label': 'Close pages' }}
-          styles={{ body: { padding: 4 } }}>{menu}</Drawer>
+          styles={{ body: { padding: 4, display: 'flex', flexDirection: 'column' } }}>{menu}<RailFoot page={page} go={go} onPick={() => setNavOpen(false)} /></Drawer>
         {content}
       </Layout>
     )
@@ -254,7 +272,8 @@ function Shell() {
       <Layout style={{ minHeight: '100vh' }}>
         <Layout.Sider collapsible collapsed={collapsed} onCollapse={setCollapsedStored} width={200} collapsedWidth={64} className="sider"
                       trigger={<SiderTrigger collapsed={collapsed} />}>
-          <Brand collapsed={collapsed} />{menu}
+          <Brand collapsed={collapsed} />
+          <div className="railbody">{menu}<RailFoot page={page} go={go} collapsed={collapsed} /></div>
         </Layout.Sider>
         <Layout>{content}</Layout>
       </Layout>
@@ -268,11 +287,31 @@ function RightClickMenu() {
   return <AppContextMenu page={page} pages={pages} go={go} refresh={c.refresh} />;
 }
 
+/* The installer closes Satiscope and starts the new version. The companion reports busy 'restarting' (the demo plays it), the
+   page covers the app with a plain message and loads again when that ends, so it runs as the new version. */
+function RestartOverlay() {
+  const { update } = useCompanion();
+  const restarting = update?.busy === 'restarting';
+  const was = useRef(false);
+  useEffect(() => {
+    if (restarting) was.current = true;
+    else if (was.current) window.location.reload();
+  }, [restarting]);
+  if (!restarting) return null;
+  return (
+    <Flex className="restarting" role="alert" align="center" justify="center" vertical gap={12}>
+      <SyncOutlined spin aria-hidden="true" style={{ fontSize: 24 }} />
+      <Typography.Text strong>Restarting Satiscope…</Typography.Text>
+      <Typography.Text type="secondary">Installing {displayVersion(update.latest?.version || '')}. This takes a moment.</Typography.Text>
+    </Flex>
+  );
+}
+
 export default function App() {
   return (
     <ConfigProvider theme={themeConfig}>
       <AntApp message={{ maxCount: 3 }} notification={{ placement: 'bottomRight' }}>
-        <CompanionProvider><Shell /><RightClickMenu /></CompanionProvider>
+        <CompanionProvider><Shell /><RightClickMenu /><RestartOverlay /></CompanionProvider>
       </AntApp>
     </ConfigProvider>
   );

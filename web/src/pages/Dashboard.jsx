@@ -12,7 +12,7 @@ import dayjs from 'dayjs';
 import { withContext } from '../contextmenu.jsx';
 import { C } from '../theme.js';
 import { useCompanion } from '../companion.jsx';
-import { buildModel, keyOf, selection, stateLabel } from '../model.jsx';
+import { buildModel, doctorKeyFor, keyOf, selection, stateLabel } from '../model.jsx';
 import { DetailLead, Mark, RefMark, Split, cropBox, fmt } from '../common.jsx';
 import MapCrop from '../map/MiniMap.jsx';
 import { useStore } from '../store.js';
@@ -239,7 +239,7 @@ function DetailPanel({ M, s, go, curKey, onAct, narrow }) {
   const actions = (
     <Space size={4} wrap>
       {onAct && isIssue ? <ProblemActions key={curKey} onAct={onAct} /> : null}
-      {curKey?.startsWith('doc-') ? <Button size="small" icon={<MedicineBoxOutlined />} onClick={() => go('doctor', curKey.slice(4))}>Open in Doctor</Button> : null}
+      {doctorKeyFor(curKey, M) ? <Button size="small" icon={<MedicineBoxOutlined />} onClick={() => go('doctor', doctorKeyFor(curKey, M))}>Open in Doctor</Button> : null}
       {mapTo ? <Button size="small" icon={<AimOutlined />} onClick={() => go('map', mapTo)} aria-label={`Show ${s.title.toLowerCase()} on the map`}>Show on map</Button> : null}
     </Space>
   );
@@ -307,7 +307,7 @@ export default function Dashboard({ go }) {
     const prune = () => {
       const now = Date.now(); const keys = new Set(M.issues.map((i) => i.key)); let changed = false; const n = { ...hid };
       for (const [k, v] of Object.entries(hid)) {
-        if ((v.how === 'snoozed' && v.at && v.at <= now) || (v.how === 'fixed' && !keys.has(k))) { delete n[k]; changed = true; }
+        if ((v.how === 'snoozed' && v.at && v.at <= now) || (v.how === 'fixed' && !keys.has(k) && !M.doctor.some((d) => 'doc-' + d.key === k))) { delete n[k]; changed = true; }
       }
       if (changed) setHid(n);
     };
