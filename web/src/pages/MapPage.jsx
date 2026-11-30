@@ -17,12 +17,12 @@ import { useWorldBg } from '../map/worldbg.js';
 import { PIN_KINDS, PinForm, PinGlyph, PinInfo, downloadPins, mergePins, newPinId, parsePinsFile, usePinUndo, usePins } from '../map/pins.jsx';
 
 const LAYER_GROUPS = [
-  ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['storage', 'Storage']]],
+  ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['extractors', 'Extractors'], ['storage', 'Storage']]],
   ['Transport', [['belts', 'Belts'], ['pipes', 'Pipes'], ['rails', 'Rails'], ['hypertubes', 'Hypertubes'], ['trains', 'Trains'], ['stations', 'Stations']]],
   ['Power', [['cables', 'Power lines'], ['poles', 'Power poles']]],
   ['World', [['nodes', 'Resource nodes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins']]],
 ];
-export const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
+export const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
 
 /* Marks for the key: the shapes the canvas draws. */
 function KeyMark({ sev }) {
@@ -52,6 +52,12 @@ function infoOf(o, M, S) {
     return { sev: np ? 'red' : o.state, mark: np ? '†' : null, title: o.name, where: `${o.recipe || 'No recipe'} · ${o.area ? M.areaName(o.area) : 'Outside any area'} · ${cell}`,
       rule: np ? RULES.machineNoPower : o.state === 'blocked' ? 'Output is full. Take items out, or add a belt to storage.' : null,
       items: [{ key: 's', label: 'State', children: stateLabel(o.state) }, { key: 'p', label: 'Productive', children: o.prod != null ? `${o.prod}%` : '–' }, { key: 'k', label: 'Clock', children: `${o.speed}%` }, { key: 'w', label: 'Power', children: np ? 'None' : `${o.mw} of ${o.maxMw} MW` }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
+  }
+  if (o.kind === 'extractor') {
+    const np = o.state === 'unpowered';
+    return { sev: np ? 'red' : o.state, mark: np ? '†' : null, title: o.name, where: `${o.recipe || 'Extractor'} · ${cell}`,
+      rule: np ? RULES.machineNoPower : null,
+      items: [{ key: 's', label: 'State', children: stateLabel(o.state) }, { key: 'p', label: 'Productive', children: o.prod != null ? `${o.prod}%` : '–' }, { key: 'w', label: 'Power', children: np ? 'None' : `${o.mw} of ${o.maxMw} MW` }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   }
   if (o.kind === 'generator') {
     return { sev: o.state === 'producing' ? 'producing' : 'idle', title: o.name, where: cell, rule: o.state === 'producing' ? null : 'Idle: no fuel. Feed it, or retire it.',
@@ -205,7 +211,7 @@ export default function MapPage({ go }) {
   const S = useMemo(() => prepStatic(st), [st]);
   const [layers, setLayers] = useStore('sc-map-layers', LAYERS0);
   // Pipes and hypertubes are new: a layer list saved before they existed gets them once.
-  useEffect(() => { if (localStorage.getItem('sc-map-layers-v') !== '2') { localStorage.setItem('sc-map-layers-v', '2'); setLayers([...new Set([...layers, 'pipes', 'hypertubes'])]); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (localStorage.getItem('sc-map-layers-v') !== '3') { localStorage.setItem('sc-map-layers-v', '3'); setLayers([...new Set([...layers, 'pipes', 'hypertubes', 'extractors'])]); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [mode, setMode] = useStore('sc-map-bg', 'colour');
   const [onlyProblems, setOnlyProblems] = useStore('sc-map-only-problems', false);
@@ -331,7 +337,7 @@ export default function MapPage({ go }) {
         <div><div className="ktitle" style={{ marginBottom: 4 }}>Miner</div>
           <Segmented size="small" block value={flt.nodes.miner} onChange={(miner) => setNodes({ miner })} options={[{ value: 'all', label: 'All' }, { value: 'free', label: 'Free' }, { value: 'used', label: 'With miner' }]} /></div>
       </Flex>) },
-    ...[['machines', 'Machines', M.machines], ['generators', 'Generators', M.generators]].map(([k, label, list]) => {
+    ...[['machines', 'Machines', M.machines], ['generators', 'Generators', M.generators], ['extractors', 'Extractors', M.extractors]].map(([k, label, list]) => {
       const n = flt[k].state.length + flt[k].type.length;
       return { key: k, label: <Flex gap={8} align="center">{label}{n ? <Badge count={n} color={C.text3} /> : null}</Flex>, children: (
         <Flex vertical gap={10}>

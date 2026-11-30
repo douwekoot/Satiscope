@@ -4,7 +4,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { C } from '../theme.js';
 import { PIN_HEAD, drawPins } from './pins.jsx';
-import { drawGenerator, drawHyperEntrance, drawMachine, drawNode, drawPlayer, drawStation, drawStorage, drawTrain } from './markers.js';
+import { drawExtractor, drawGenerator, drawHyperEntrance, drawMachine, drawNode, drawPlayer, drawStation, drawStorage, drawTrain } from './markers.js';
 
 export const WORLD = { x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750 };
 const WW = WORLD.x1 - WORLD.x0; const WH = WORLD.y1 - WORLD.y0;
@@ -56,12 +56,12 @@ const POLE_MIN_SCALE = 0.08; // px per metre: poles are drawn and clickable from
 const LAYER_NAME = { belts: 'Conveyor belt', rails: 'Railway', cables: 'Power line', pipes: 'Pipeline', hypertubes: 'Hypertube' };
 
 /** Filters (Layers panel): what the user hid, per kind. Hidden lists, so a new type or state shows up by default. */
-export const FILTERS0 = { nodes: { res: NODE_HIDDEN0, purity: [], miner: 'all' }, machines: { state: [], type: [] }, generators: { state: [], type: [] } };
-export const mergeFilters = (f) => ({ nodes: { ...FILTERS0.nodes, ...f?.nodes }, machines: { ...FILTERS0.machines, ...f?.machines }, generators: { ...FILTERS0.generators, ...f?.generators } });
+export const FILTERS0 = { nodes: { res: NODE_HIDDEN0, purity: [], miner: 'all' }, machines: { state: [], type: [] }, generators: { state: [], type: [] }, extractors: { state: [], type: [] } };
+export const mergeFilters = (f) => ({ nodes: { ...FILTERS0.nodes, ...f?.nodes }, machines: { ...FILTERS0.machines, ...f?.machines }, generators: { ...FILTERS0.generators, ...f?.generators }, extractors: { ...FILTERS0.extractors, ...f?.extractors } });
 export const nodeShown = (n, f) => !f.nodes.res.includes(n.type) && !f.nodes.purity.includes(n.purity) && (f.nodes.miner === 'all' || (f.nodes.miner === 'used') === n.used);
 export const unitShown = (o, f) => !f.state.includes(o.state) && !f.type.includes(o.name);
 export const filtersActive = (f) => f.nodes.res.length !== NODE_HIDDEN0.length || f.nodes.res.some((r) => !NODE_HIDDEN0.includes(r)) || f.nodes.purity.length > 0 || f.nodes.miner !== 'all'
-  || f.machines.state.length > 0 || f.machines.type.length > 0 || f.generators.state.length > 0 || f.generators.type.length > 0;
+  || f.machines.state.length > 0 || f.machines.type.length > 0 || f.generators.state.length > 0 || f.generators.type.length > 0 || f.extractors.state.length > 0 || f.extractors.type.length > 0;
 
 /** Static layers (cm) into what the canvas draws: metre paths with boxes, and resource nodes. */
 export function prepStatic(st) {
@@ -202,6 +202,13 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
       const [dy, r] = drawGenerator(ctx, g, x, y);
       ctx.globalAlpha = 1; if (sel === `gen-${i}`) selRing(x, y + dy, r);
     });
+  }
+  if (L.has('extractors')) {
+    for (const ex of m.extractors) {
+      if (!inView(ex.xy) || !unitShown(ex, flt.extractors)) continue; const x = sx(ex.xy[0]); const y = sy(ex.xy[1]); ctx.globalAlpha = dim(ex.id);
+      const [dy, r] = drawExtractor(ctx, ex, x, y); ctx.globalAlpha = 1;
+      if (sel === ex.id) selRing(x, y + dy, r + 4);
+    }
   }
   if (L.has('machines')) {
     for (const mc of m.machines) {
@@ -409,6 +416,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     if (L.has('trains')) for (const t of m.trains) consider(t.xy, 12, { ...t, kind: 'train' });
     if (L.has('players')) for (const p of m.players) if (p.online) consider(p.xy, 12, { ...p, id: `player-${p.name}`, kind: 'player' });
     if (L.has('machines')) for (const x of m.machines) if (unitShown(x, flt.machines)) consider(x.xy, 9, { ...x, kind: 'machine' });
+    if (L.has('extractors')) for (const x of m.extractors) if (unitShown(x, flt.extractors)) consider(x.xy, 9, { ...x, kind: 'extractor' });
     if (L.has('generators')) m.generators.forEach((g, i) => { if (unitShown(g, flt.generators)) consider(g.xy, 9, { ...g, id: `gen-${i}`, kind: 'generator' }); });
     if (L.has('storage')) for (const x of m.storage) consider(x.xy, 7, { ...x, kind: 'storage' });
     if (L.has('stations')) for (const x of m.stations) consider(x.xy, 9, { ...x, id: `st-${x.name}`, kind: 'station' });
