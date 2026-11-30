@@ -38,6 +38,7 @@ if (process.argv.includes('--watch')) {
 }
 
 app.setName('Satiscope'); // userData folder: %APPDATA%/Satiscope (same for dev and packaged runs)
+if (process.env.SATISCOPE_USER_DATA) app.setPath('userData', process.env.SATISCOPE_USER_DATA); // tests: a second instance with its own window state and single-instance lock
 const INK = '#10151c';
 const TITLE = 'Satiscope';
 const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');

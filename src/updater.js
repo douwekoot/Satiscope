@@ -253,7 +253,7 @@ export class Updater {
       this.emit();
       // /relaunch=1: the installer starts the app again when it is done (see build/satiscope.iss).
       const setupLog = this.logFile && path.join(path.dirname(this.logFile), 'update-setup.log');
-      const args = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/relaunch=1'];
+      const args = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/relaunch=1'];
       if (setupLog) args.push(`/LOG=${setupLog}`);
       const child = this.launch(file, args);
       this.log(`Started the installer${child?.pid ? ` (pid ${child.pid})` : ''}${setupLog ? `, its log: ${setupLog}` : ''}`);
