@@ -20,7 +20,7 @@ export default function MiniMap({ M, focus = [], trains = [], box, picked, label
   const [layers] = useStore('sc-map-layers', LAYERS0);
   const [mode] = useStore('sc-map-bg', 'colour');
   const bg = useWorldBg(mode);
-  const L = useMemo(() => new Set(layers.filter((l) => l !== 'grid' && l !== 'areas' && l !== 'areaboxes' && l !== 'pins' && l !== 'players')), [layers]);
+  const L = useMemo(() => new Set(layers.filter((l) => l !== 'grid' && l !== 'areas' && l !== 'areaboxes' && l !== 'drawings' && l !== 'pins' && l !== 'players')), [layers]);
   const problemIds = useMemo(() => problemIdsOf(M), [M]);
   const ringIds = useMemo(() => new Set([...focus.map((x) => x.id), ...trains.map((x) => x.id)]), [focus, trains]);
   const props = { M, S, layers: L, onlyProblems: false, problemIds, bg, mode, ringIds, selId: picked?.id ?? null, pins: [], hiLines };

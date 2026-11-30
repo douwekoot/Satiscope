@@ -4,6 +4,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { C } from '../theme.js';
 import { PIN_HEAD, drawPins, hitAreaPin } from './pins.jsx';
+import { drawShapePin, hitShapePin } from './draw.jsx';
 import { drawPole, drawExtractor, drawGenerator, drawHyperEntrance, drawMachine, drawNode, drawPlayer, drawStation, drawStorage, drawTrain } from './markers.js';
 
 export const WORLD = { x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750 };
@@ -276,7 +277,8 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
       if (v.scale > 0.1) { ctx.font = '500 11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.strokeText(p.name, x + 12, y); ctx.fillStyle = C.text; ctx.fillText(p.name, x + 12, y); }
     }
   }
-  if (L.has('pins') && pinList.length) drawPins(ctx, pinList, { sx, sy, inView, scale: v.scale, sel, ring, tasks: pinTasks, rings: pinRings });
+  if (L.has('drawings')) for (const p of pinList) if (p.shape) drawShapePin(ctx, p, { sx, sy, on: sel === p.id || !!pinRings?.has(p.id) });
+  if (L.has('pins') && pinList.length) drawPins(ctx, pinList.filter((p) => !p.shape), { sx, sy, inView, scale: v.scale, sel, ring, tasks: pinTasks, rings: pinRings });
 }
 
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
@@ -419,10 +421,13 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     const { M: m, S: s, layers: L, pins: pl } = props.current; const v = view.current; const { w, h } = size.current;
     const wx = (px - w / 2) / v.scale + v.cx; const wy = (py - h / 2) / v.scale + v.cy;
     // pins sit on top: the head (above the point) or the point itself wins over anything under it
+    const toX = (X) => (X - v.cx) * v.scale + w / 2; const toY = (Y) => (Y - v.cy) * v.scale + h / 2;
+    if (L.has('drawings')) for (const p of pl) if (p.shape && hitShapePin(p, px, py, { sx: toX, sy: toY }, segDist)) return { id: p.id, kind: 'pin', xy: [p.x, p.y] };
     if (L.has('pins')) {
       let pb = null; let pd = 144;
-      const toX = (X) => (X - v.cx) * v.scale + w / 2; const toY = (Y) => (Y - v.cy) * v.scale + h / 2;
+      
       for (const p of pl) {
+        if (p.shape) continue;
         if (p.box) { if (hitAreaPin(p, px, py, { sx: toX, sy: toY }) && 100 < pd) { pb = p; } continue; }
         const x = (p.x - v.cx) * v.scale + w / 2; const y = (p.y - v.cy) * v.scale + h / 2;
         const d = Math.min((x - px) ** 2 + (y - PIN_HEAD - py) ** 2, (x - px) ** 2 + (y - py) ** 2 * 4);

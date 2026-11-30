@@ -16,6 +16,7 @@ import MapCanvas, { FILTERS0, NODE_HIDDEN0, PIPE_COLOR, PURITIES, PURITY_R, RES,
 import { useWorldBg } from '../map/worldbg.js';
 import { useNodeIcons, nodeIconNames } from '../map/nodeicons.js';
 import { Tabler } from '../tabler.jsx';
+import { DrawForm, SHAPE_NAMES } from '../map/draw.jsx';
 import { hasPin, pinsOf } from '../links.js';
 import { TaskBlock, pinTaskCounts } from '../map/tasks.jsx';
 import { PIN_KINDS, PinForm, PinGlyph, PinInfo, downloadPins, mergePins, newPinId, parsePinsFile, usePinUndo, usePins } from '../map/pins.jsx';
@@ -24,9 +25,9 @@ const LAYER_GROUPS = [
   ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['extractors', 'Extractors'], ['storage', 'Storage']]],
   ['Transport', [['belts', 'Belts'], ['pipes', 'Pipes'], ['rails', 'Rails'], ['hypertubes', 'Hypertubes'], ['trains', 'Trains'], ['stations', 'Stations']]],
   ['Power', [['cables', 'Power lines'], ['poles', 'Poles and towers']]],
-  ['World', [['nodes', 'Resource nodes'], ['areaboxes', 'Area boxes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins']]],
+  ['World', [['nodes', 'Resource nodes'], ['areaboxes', 'Area boxes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins'], ['drawings', 'Drawings']]],
 ];
-export const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areaboxes', 'areas', 'grid', 'players', 'pins'];
+export const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areaboxes', 'areas', 'grid', 'players', 'pins', 'drawings'];
 
 /* Icons for the key (resource nodes, extractors, poles, power lines): the shapes the canvas draws. */
 function KeyShape({ k }) {
@@ -254,7 +255,7 @@ export default function MapPage({ go }) {
   const S = useMemo(() => prepStatic(st), [st]);
   const [layers, setLayers] = useStore('sc-map-layers', LAYERS0);
   // Pipes and hypertubes are new: a layer list saved before they existed gets them once.
-  useEffect(() => { if (localStorage.getItem('sc-map-layers-v') !== '4') { localStorage.setItem('sc-map-layers-v', '4'); setLayers([...new Set([...layers, 'pipes', 'hypertubes', 'extractors', 'areaboxes'])]); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (localStorage.getItem('sc-map-layers-v') !== '5') { localStorage.setItem('sc-map-layers-v', '5'); setLayers([...new Set([...layers, 'pipes', 'hypertubes', 'extractors', 'areaboxes', 'drawings'])]); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [mode, setMode] = useStore('sc-map-bg', 'dark');
   const [onlyProblems, setOnlyProblems] = useStore('sc-map-only-problems', false);
@@ -301,9 +302,18 @@ export default function MapPage({ go }) {
   }, [placing]);
   const showPins = () => { if (!layers.includes('pins')) setLayers([...layers, 'pins']); };
   const startPin = (x, y) => { setPlacing(null); setPinForm({ pin: { x, y, title: linkTask ? linkTitle : '' }, editing: false }); };
-  const [areaStart, setAreaStart] = useState(null); // first corner of an area being drawn (two clicks)
-  useEffect(() => { if (placing !== 'area') setAreaStart(null); }, [placing]);
+  const [areaStart, setAreaStart] = useState(null); // first corner of an area or drawing being placed (two clicks)
+  useEffect(() => { if (placing !== 'area' && !String(placing).startsWith('shape:')) setAreaStart(null); }, [placing]);
+  const showDrawings = () => { if (!layers.includes('drawings')) setLayers([...layers, 'drawings']); };
+  const startShape = (id) => { setPlacing(`shape:${id}`); msg.info({ key: 'shape-draw', content: id === 'text' ? 'Click where the text box goes. Escape cancels.' : `Click the start of the ${SHAPE_NAMES[id].toLowerCase()}. Escape cancels.` }); };
   const onPlace = (x, y) => {
+    if (String(placing).startsWith('shape:')) {
+      const shape = placing.slice(6); showDrawings();
+      if (shape === 'text') { setPlacing(null); setPinForm({ pin: { x, y, shape, title: '', size: 'm', color: '#f5f5f5' }, editing: false }); return; }
+      if (!areaStart) { setAreaStart([x, y]); msg.info({ key: 'shape-draw', content: `Click the ${shape === 'line' || shape === 'arrow' ? 'end' : 'opposite corner'}. Escape cancels.` }); return; }
+      const box = [areaStart[0], areaStart[1], x, y];
+      setPlacing(null); setPinForm({ pin: { x: areaStart[0], y: areaStart[1], box, shape, title: '', color: '#f5f5f5' }, editing: false }); return;
+    }
     if (placing === 'area') {
       if (!areaStart) { setAreaStart([x, y]); msg.info({ key: 'area-draw', content: 'Click the opposite corner of the area. Escape cancels.' }); return; }
       const box = [Math.min(areaStart[0], x), Math.min(areaStart[1], y), Math.max(areaStart[0], x), Math.max(areaStart[1], y)];
@@ -315,7 +325,7 @@ export default function MapPage({ go }) {
   const savePin = (v) => {
     const f = pinForm; setPinForm(null);
     if (f.editing) { setPins((l) => l.map((p) => (p.id === f.pin.id ? { ...p, ...v } : p))); return; }
-    const pin = { id: newPinId(), x: f.pin.x, y: f.pin.y, ...(f.pin.box ? { box: f.pin.box } : {}), ...v, ...(f.pin.box ? { kind: 'Area' } : {}), created: Date.now() };
+    const pin = { id: newPinId(), x: f.pin.x, y: f.pin.y, ...(f.pin.box ? { box: f.pin.box } : {}), ...v, ...(f.pin.shape ? { shape: f.pin.shape, kind: 'Drawing' } : f.pin.box ? { kind: 'Area' } : {}), created: Date.now() };
     if (linkTask) { setUserTasks(userTasks.map((t) => (t.key === linkTask ? { ...t, pins: [...pinsOf(t), pin.id], pin: undefined } : t))); setLinkTask(null); }
     setPins((l) => [...l, pin]); showPins(); setPicked({ id: pin.id, kind: 'pin', xy: [pin.x, pin.y] });
   };
@@ -352,10 +362,12 @@ export default function MapPage({ go }) {
   });
   const pinMenu = { items: [
     { key: 'area', label: 'Add area', icon: <Tabler name="map-2" /> },
+    { key: 'shape', label: 'Add shape', icon: <Tabler name="shape" />, children: ['rect', 'ellipse', 'line', 'arrow'].map((k) => ({ key: `shape:${k}`, label: SHAPE_NAMES[k] })) },
+    { key: 'shape:text', label: 'Add text box', icon: <Tabler name="text-size" /> },
     { type: 'divider' },
     { key: 'export', label: 'Export pins', icon: <DownloadOutlined />, disabled: !pins.length },
     { key: 'import', label: 'Import pins', icon: <UploadOutlined /> },
-  ], onClick: ({ key }) => { if (key === 'area') { setPlacing('area'); msg.info({ key: 'area-draw', content: 'Click one corner of the area. Escape cancels.' }); } else if (key === 'export') downloadPins(pins, world); else fileIn.current?.click(); } };
+  ], onClick: ({ key }) => { if (key.startsWith('shape:')) startShape(key.slice(6)); else if (key === 'area') { setPlacing('area'); msg.info({ key: 'area-draw', content: 'Click one corner of the area. Escape cancels.' }); } else if (key === 'export') downloadPins(pins, world); else fileIn.current?.click(); } };
 
   const problemIds = useMemo(() => problemIdsOf(M), [M]);
 
@@ -393,7 +405,7 @@ export default function MapPage({ go }) {
   }, [pins, M]);
 
   const searchOpts = useMemo(() => [
-    ...(pins.length ? [{ label: 'Pins', options: pins.map((p) => ({ value: `pin:${p.id}`, label: `${p.title} (${p.kind.toLowerCase()} pin)`, search: `${p.title} ${p.note}` })) }] : []),
+    ...(pins.length ? [{ label: 'Pins', options: pins.filter((p) => p.title).map((p) => ({ value: `pin:${p.id}`, label: `${p.title} (${p.kind.toLowerCase()} pin)`, search: `${p.title} ${p.note}` })) }] : []),
     { label: 'Areas', options: M.areas.map((a) => ({ value: `area:${a.id}`, label: a.name })) },
     { label: 'Trains and stations', options: [...M.trains.map((t) => ({ value: `train:${t.id}`, label: t.to ? `${t.name} to ${t.to}` : t.name })), ...M.stations.map((s) => ({ value: `station:${s.name}`, label: `${s.name} station` }))] },
     { label: 'Machines', options: Object.values(M.machines.reduce((acc, m) => { const key = `${m.name}|${m.area}`; acc[key] = acc[key] || { value: `m:${m.id}`, label: `${m.name}, ${m.area ? M.areaName(m.area) : 'outside any area'}` }; return acc; }, {})) },
@@ -524,7 +536,8 @@ export default function MapPage({ go }) {
           {info ? <div className="mapfloat">{info}</div> : null}
           {pinForm ? (
             <div className="mapanchor" ref={setAnchorEl}>
-              <PinForm pin={pinForm.pin} editing={pinForm.editing} onSave={savePin} onCancel={() => setPinForm(null)} />
+              {pinForm.pin.shape ? <DrawForm pin={pinForm.pin} editing={pinForm.editing} onSave={savePin} onCancel={() => setPinForm(null)} />
+                : <PinForm pin={pinForm.pin} editing={pinForm.editing} onSave={savePin} onCancel={() => setPinForm(null)} />}
             </div>
           ) : null}
         </div>
