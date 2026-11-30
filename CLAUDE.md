@@ -101,6 +101,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   (`public/models/` is gitignored; the repo ships none). The feature is early and due to grow.
   `public/model.html/js/css` is the three.js viewer at `/model?f=<slug>` (As built / Rebuild, required inputs, `notes.md`);
   `&embed=1` is the narrow-sheet variant the Section view shows in an iframe.
+- `src/laststate.js`: last known state. `CompanionServer` writes `live` + `health` to `USER_DIR/last-state.json` (at most every 20 s, and once when FRM goes away); `loadCached()` (called by `core.js`) reads it at start so the app shows the last known factory before or without the game (`status.last`, header "Last known state, <time>"). A save only replaces it when the save is more than a minute newer. Not under `--demo`. Poll interval is 10 s by default; offline probing retries every 2-10 s, so a loading world shows up within seconds.
 - `src/server.js`: static pages plus `/api/static`, `/api/live`, `/api/status`, `/api/tips`, `/api/alerts`, `/api/settings`, `/api/history`, `/api/history/info`, `/api/backups` (list of copies, options, folder), `POST /api/backups/now` (same guard as settings), `/api/models`
   (local models in `public/models/`), `/api/refresh` (reload layers now; the map's Refresh button), `/api/events` (SSE;
   `?only=alerts,status` limits the events).

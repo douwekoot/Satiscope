@@ -144,7 +144,7 @@ Build the installer yourself with `npm run app:installer` (needs [Inno Setup](ht
    | `world` | `null` | Limit autostart to a world |
    | `host` | `http://127.0.0.1:8080` | FRM address |
    | `port` | 8091 | Local map port |
-   | `interval` | 30 | Poll interval in seconds (minimum 5) |
+   | `interval` | 10 | Poll interval in seconds (minimum 5) |
    | `saveDir` | `null` | Save folder (defaults to the game save directory) |
    | `app` | `true` | Open in desktop app; false opens browser and tray |
    | `areas` | | Work layer options |
@@ -169,7 +169,7 @@ npm start
 | Flag | Default | What it does |
 |---|---|---|
 | `--config <file>` | see Installation | Settings file |
-| `--interval <s>` | 30 | Poll interval (minimum 5 seconds) |
+| `--interval <s>` | 10 | Poll interval (minimum 5 seconds) |
 | `--host <url>` | `http://127.0.0.1:8080` | FRM address |
 | `--port <n>` | 8091 | Local map port |
 | `--no-serve` | off | Disable the map server |
