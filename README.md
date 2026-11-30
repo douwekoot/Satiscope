@@ -75,7 +75,7 @@
 
 [![Product Name Screen Shot][product-screenshot]](https://github.com/douwekoot/Satiscope)
 
-Satiscope is a local [Satisfactory](https://www.satisfactorygame.com/) companion. It uses [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (FRM) for live summaries, tips and an interactive map. The map uses the latest save when the game isn't running.
+Satiscope is a local [Satisfactory](https://www.satisfactorygame.com/) companion. It uses [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (FRM) for a live dashboard, tips, alerts, a work list and an interactive map. The map uses the latest save when the game isn't running.
 
 Compatible with any world and any mod list with FRM installed.
 
@@ -114,13 +114,16 @@ Satiscope runs locally on Windows. Use the installer or run from source.
 
 ### Installation
 
-**Installer.** Download `Satiscope-Setup-<version>.exe` from the [latest release](https://github.com/douwekoot/Satiscope/releases/latest) and run it.
+**Installer.** Download `Satiscope-Setup-<version>.exe` from the [latest release](https://github.com/douwekoot/Satiscope/releases/latest) and run it. It installs for your Windows user and needs no admin rights. It can also set up FRM, FRM autostart, a firewall rule and the world map.
 
-Settings are saved in `%APPDATA%\Satiscope\config.json`. Run the installer again to change them. Windows SmartScreen may warn because the installer isn't code-signed (More info, then Run anyway).
+> [!NOTE]
+> The installer is not code-signed, so Windows SmartScreen may warn. Choose More info, then Run anyway.
 
-**Updates.** The app looks for a newer release on GitHub every few hours and offers it (a notice and Settings, Updates). Installing downloads the new `Satiscope-Setup-<version>.exe`, checks its SHA-256 and runs it silently with your earlier choices; it needs a `.sha256` file next to the installer in the release. While the repo is private, add a read-only GitHub token in Settings; it is stored encrypted for your Windows user.
+Your choices are saved in `%APPDATA%\Satiscope\config.json`. Run the installer again to change them.
 
-Build the installer yourself with `npm run app:installer` (needs [Inno Setup](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`).
+**Updates.** The app checks GitHub Releases every 6 hours and offers a newer version in a notice and in Settings > Updates. Installing downloads the new installer, checks its SHA-256 and runs it silently. Each release needs a `.sha256` file next to the installer. While the repo is private, paste a read-only GitHub token in Settings > Updates. It is stored encrypted for your Windows user.
+
+To build the installer yourself, run `npm run app:installer` (needs [Inno Setup](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`).
 
 **From source:**
 
@@ -143,15 +146,16 @@ Build the installer yourself with `npm run app:installer` (needs [Inno Setup](ht
    |---|---|---|
    | `world` | `null` | Limit autostart to a world |
    | `host` | `http://127.0.0.1:8080` | FRM address |
-   | `port` | 8091 | Local map port |
+   | `port` | 8091 | Local app port |
    | `interval` | 30 | Poll interval in seconds (minimum 5) |
    | `saveDir` | `null` | Save folder (defaults to the game save directory) |
    | `app` | `true` | Open in desktop app; false opens browser and tray |
-   | `areas` | | Work layer options |
-6. *(optional)* Download the Satisfactory map image:
+   | `areas` | | Work options |
+6. *(optional)* Download the world map image:
    ```sh
    npm run map:fetch
    ```
+   For a sharper map when zoomed in, run `npm run map:extract` (needs the .NET 10 SDK). It reads the 8192 px map from your own game install and saves it locally. The map uses it automatically.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -160,95 +164,44 @@ Build the installer yourself with `npm run app:installer` (needs [Inno Setup](ht
 <!-- USAGE EXAMPLES -->
 ## Usage
 
-**Run:**
-
 ```sh
 npm start
 ```
+
+Open `http://127.0.0.1:8091/`. The desktop app opens it too.
 
 | Flag | Default | What it does |
 |---|---|---|
 | `--config <file>` | see Installation | Settings file |
 | `--interval <s>` | 30 | Poll interval (minimum 5 seconds) |
 | `--host <url>` | `http://127.0.0.1:8080` | FRM address |
-| `--port <n>` | 8091 | Local map port |
-| `--no-serve` | off | Disable the map server |
-| `--headless` | off | Core only: no per-poll console summary, no `--open`, no window. Clients (the app, a browser, a script) use the HTTP API |
+| `--port <n>` | 8091 | Local app port |
+| `--no-serve` | off | Disable the server |
+| `--headless` | off | Core only: no console summary, no window |
 | `--save-dir <dir>` | game save directory | Offline map save location |
 | `--demo` | off | Replay recorded FRM data instead of the game (`npm run demo`) |
-| `--demo-alerts` | off | With `--demo`: raise each alert in turn, to try the Windows notifications |
+| `--demo-alerts` | off | With `--demo`: raise each alert in turn |
 
-**Demo mode.** `npm run demo` runs the map, tips and Work layer on recorded FRM data from `test/fixtures`. It needs no game and runs on any OS. Belts, rails and power lines are drawn between the recorded machines, so they are not a real world's layout. It only works from a source checkout.
+**Pages.**
 
-**History.** The companion saves a compact sample of power, machine counts, full storages, trains and the biggest item rate about once a minute, so graphs can look back. It is stored in `history.sqlite` next to your settings (`%APPDATA%Satiscope`) and nothing leaves your computer. By default it keeps 30 days; change it in the `history` block of your settings file (`enabled`, `retentionDays`, `sampleSeconds`; 0 days turns it off and deletes it). It needs Node 22.13 or later when run from source.
+* **Dashboard:** favourites, problems (Mark fixed, Snooze) and items. **Simple** shrinks it to one screen for a window beside the game: the map, the top problem, the next few, key figures and your open tasks. Click anything to open it in the full view.
+* **Overview:** items per minute, your factories and what each makes and uses, and charts over time.
+* **Map:** see below.
+* **Work:** tasks, see below.
+* **Power:** consumption, max consumption and capacity as in the game, a forecast, and power over time.
+* **Transport:** trains for now.
+* **Storage:** every container (full, unchanged or empty) and stock per item.
+* **Settings:** history, backups and updates.
 
-**API.** Everything the app shows comes from a local HTTP API on `127.0.0.1`. It is documented in [docs/client-api.md](docs/client-api.md), for your own scripts or a different front end. Run `npm start -- --headless` for the core without any window.
+Charts show 1 h, 24 h or 7 d. A tripped fuse or low batteries show as Power problems. While the window is not in front, alerts appear as notifications. The first map page is still at `/map`.
 
-**Tips.** Satiscope reports power and production issues, idle machines, stopped or derailed trains, full storage and shortages. It limits repeats and holds tips while the game is paused.
+**Map.** Search for an area, machine, train or station and the map flies to it. **Layers** shows or hides machines, generators, storage, belts, pipes, rails, hypertubes, trains, stations, power lines, resource nodes, area names, the grid, players and pins. **Filters** narrow resource nodes (resource, purity, miner) and machines and generators (state, type). **Problems only** fades everything that is fine. Click any icon, line or node for its details. Layers, filters and the view are remembered. The switch at the bottom right changes between the Colour map and the Dark map.
 
-**Alerts.** The desktop app shows a Windows notification when something breaks while you play. This works in the app window and in tray mode. The alerts are:
+When the game isn't running, the map uses the newest save. Save mode shows structures and connections, but not live states or power.
 
-- Fuse tripped on a circuit.
-- Batteries running low: they will be empty within 10 minutes.
-- Batteries empty while the circuit uses more power than it makes.
-- Train derailed.
-- Storage just filled up. This one is off by default.
+**Pins.** Click **Pin**, then the map, or right-click the map and choose **Add pin here**. Each pin has a title, a note and a kind. Pins are kept per world in this browser or app window. The arrow next to **Pin** exports them to JSON and imports them.
 
-Each problem shows once, with one reminder every 30 minutes while it lasts. There are no alerts while the map window has focus or while the game is paused. Clicking a notification opens the map on the train, the storage or the circuit's machines. Change all of this under Settings in the map. Changes are saved in the `alerts` block of your settings file. To try the notifications without the game, run `npm run app -- --demo --demo-alerts`. Windows only shows notifications for the installed app, because it needs the Start menu shortcut.
-
-**Backups.** While the companion runs, it copies your newest world saves (the three most recently played worlds) to `%APPDATA%\Satiscope\backups\<save name>\`, at startup and then every 30 minutes. A save is copied only when it changed since its last copy, and the newest 20 copies per save are kept; older copies are deleted from the backups folder only. Nothing in your game's save folder is ever changed or deleted. In the app, Settings > Backups lists the copies, has **Back up now**, and lets you turn backups off or change the interval and the number kept. These options are saved in the `backups` block of your settings file, where `dir` sets another folder (it must be outside the save folder). To restore, close the game and copy a backup back into your save folder.
-
-**Desktop app**
-
-```sh
-npm run app                        # map in its own window
-npm run app -- --port 8092         # any companion flags
-npm run app:build                  # portable dist/Satiscope-<version>-portable.exe (no install needed)
-npm run app:installer              # installer dist/Satiscope-Setup-<version>.exe (for releases)
-npm run app:shortcuts              # Desktop + Start menu shortcuts to the built app (-- remove to undo)
-```
-
-`npm run app` opens the map in Electron and starts or reuses the companion. Closing the app stops only the companion it started. Set `"app": false` to use the browser and tray instead.
-
-The portable build needs no Node.js. The installer and shortcut commands are intended for releases and Windows installs.
-
-**Start automatically**
-
-```sh
-npm run autostart:install     # hidden watcher at Windows logon (also starts it now)
-npm run autostart:uninstall   # remove it and stop the running watcher
-```
-
-The watcher starts the companion when a world loads and stops it when you quit or FRM becomes unresponsive. Use `--session "<world>"` to select a world or `--no-app` to skip the map app. Enable FRM autostart in the game.
-
-**New app.** Open `http://127.0.0.1:8091/` (the desktop app opens it too). It has a Dashboard (favourites, problems with Mark fixed and Snooze, items; **Simple** in its header switches to a stripped view for a window beside the game or a second monitor that always fits one screen: the map, and under it the most urgent problem and what to do, the next few, and the key figures, remembered until you choose **Full view**), Overview (production per minute, your factories with what each makes, takes in and costs in raw resources per minute, and machines, biggest item rate and full storage over time), Map, Work, Power (consumption, max consumption and capacity as in the game, a power forecast you can also pin as a Dashboard favourite, and power over time in the look of the in-game power graph), Transport (trains for now; drones and trucks later) and Storage (every container, what is full, unchanged or empty, and stock per item) pages. Charts show 1 h, 24 h or 7 d; one choice is shared and remembered. `npm start`, `npm run demo` and `npm run app` build it first with `npm run web:build`. While changing the code, use `npm run dev` (your game) or `npm run dev:demo` (recorded data): it rebuilds on every edit, so a refresh (F5) shows the change without restarting. A tripped fuse and batteries running low show as Power problems on the Dashboard and the Power page. While the window is not in front, alerts appear as notifications in the app. The old map page is still at `http://127.0.0.1:8091/map`.
-
-**Map tab.** Search for an area, machine, train or station and the map flies to it. **Layers** shows or hides machines, generators, storage, belts, pipes, rails, hypertubes, trains, stations, power lines, resource nodes, area names, the grid, players and pins. Under **Filters** you can narrow resource nodes (by resource, purity and miner) and machines and generators (by state and type); hydro sites start hidden. Layers, filters, Problems only, the map view and the page you were on are remembered. **Problems only** fades everything that is fine. **Key** explains the shapes. Click any icon, line or node for its details in a window in the middle; **Show on map** from the Dashboard, Trains or Work rings the target. The switch at the bottom right of the map changes between the **Colour map** and the **Dark map** (remembered). The world image comes from `npm run map:fetch` or the installer; without it the map shows the plain ground and says so. For a sharper map at deep zoom run `npm run map:extract` (needs the .NET 10 SDK): it reads the 8192 px map from your own game install and saves it locally; the map uses it automatically.
-
-**Pins.** Mark your own places: click **Pin** in the toolbar, then the map (Escape cancels), or right-click the map and choose **Add pin here**. Give the pin a title, an optional note and a kind (Note, To build, Resource, Danger, Base; each has its own shape, Danger is orange). Click a pin for its details, with **Edit**, **Move** (then click the new spot) and **Delete** (with Undo). The search finds pins by title and note, and **Layers** > **Pins** shows or hides them. Pins are kept per world in this browser or app window; the arrow next to **Pin** exports them to a JSON file and imports one (pins with the same id are replaced, the rest added).
-
-**Old map.** `http://127.0.0.1:8091/map` is the first map page, kept until the Map tab replaces it for good. The sheet summarizes power, machines, trains, storage and shortages. Reference marks connect exceptions to map locations:
-
-| Mark | Meaning |
-|---|---|
-| † | No power, fuse tripped, or power near the limit |
-| ‡ | Idle machines (no input), drawn as hollow rings |
-| § | Train stopped or derailed |
-| ¶ | Storage full |
-| * | Item in short supply |
-
-Machine states use distinct shapes and colours. Pan, zoom and select map items for details; **Layers** filters the display.
-
-Live data refreshes each poll. When the game isn't running, the map uses the newest save file. Save mode shows structures and connections, but not live machine states or power.
-
-**Work.** **Work** shows factory tasks and groups nearby machines (within 150 m) into areas.
-
-1. Power: a battery-backed circuit of its own and switched sections for every large factory; retire Biomass Burners, fuel idle generators.
-2. Clear unused floors and storage.
-3. Outposts: remove ones where nothing produces (and, with a stock floor set, deliver their products to it).
-4. *(optional)* Each hub floor makes the parts it uses.
-5. Connect idle miners and replace Mk.1 miners.
-6. Fix factories that are short of input or backed up.
+**Work.** Groups machines within 150 m into areas and suggests tasks for them. You can add your own projects, phases and tasks, drag tasks between them and check them off. Suggestions are hidden on All tasks until you tick **Show suggested**. **Export** and **Import** save your own work as a `.stsc` file ([format](docs/work-list-format.md)).
 
 The largest production area is the **hub**. Configure it under `areas`:
 
@@ -260,41 +213,62 @@ The largest production area is the **hub**. Configure it under `areas`:
 | `halls` | `[]` | Elevator stops that group storage across a floor |
 | `localParts` | `false` | Add tasks to produce supplied parts on hub floors |
 
-Floors are based on Personnel Elevator stops. Machines and storage belong to the nearest stop below them.
+Floors follow Personnel Elevator stops. Storage counts as unused when it is empty or unchanged for 30 active game minutes.
 
-Storage is marked unused when empty or unchanged for 30 active game minutes. Floors with mostly unused storage get cleanup tasks.
+**Tips.** Satiscope reports power and production issues, idle machines, stopped or derailed trains, full storage and shortages. Tips are rule-based. Repeats are limited, and tips pause with the game.
 
-**Floor stack** shows buildings and their elevator floors from the side. Select a floor to highlight it on the map.
+**Alerts.** The desktop app shows a Windows notification for:
 
-With `stockFloor` set, **Building stock** lists outpost products and delivery status.
+- Fuse tripped on a circuit.
+- Batteries empty within 10 minutes, or already empty.
+- Train derailed.
+- Storage full (off by default).
 
-Select a task or area to zoom to it. Tasks clear when completed.
+Each problem shows once, with a reminder every 30 minutes. There are no alerts while the app has focus or the game is paused. Clicking a notification opens the problem on the map. Change this in Settings. To try alerts without the game, run `npm run app -- --demo --demo-alerts`. Windows shows notifications only for the installed app.
 
-You can check tasks off manually. Checks are saved in the browser; completed tasks are removed so they reappear if the issue returns.
+**History.** About once a minute the companion saves power, machine counts, full storage, trains and the biggest item rate to `history.sqlite` in `%APPDATA%\Satiscope`. Nothing leaves your computer. It keeps 30 days by default. Change this in Settings or in the `history` block of your settings file (0 days turns it off and deletes it).
 
-**Section.** Open a full-screen side view of the selected area or hub. Choose a side and select floors to focus the map.
+**Backups.** The companion copies the newest save of your three most recent worlds to `%APPDATA%\Satiscope\backups\<save name>\` at startup and every 30 minutes. It copies only changed saves and keeps the newest 20 per world. It never changes your game's save folder. Settings > Backups lists copies and has **Back up now**. To restore, close the game and copy a backup into your save folder.
 
-**3D models** lists available factory models below the section view.
+**API.** The app reads a local HTTP API on `127.0.0.1`, described in [docs/client-api.md](docs/client-api.md). Use it for scripts or another front end. `npm start -- --headless` runs the core alone.
 
-**3D models.** Open a model at `http://127.0.0.1:8091/model?f=<slug>`; the slug is the area name in lowercase with dashes. As built models come from the save file.
+**Desktop app**
 
-With the game and companion running, save the game, then:
+```sh
+npm run app                        # own window; starts or reuses the companion
+npm run app:build                  # portable exe, no install needed
+npm run app:installer              # installer for releases
+npm run app:shortcuts              # Desktop and Start menu shortcuts (-- remove to undo)
+```
+
+Set `"app": false` to use the browser and a tray icon instead.
+
+**Start automatically.** The installer can add this. From source:
+
+```sh
+npm run autostart:install     # watcher at Windows logon
+npm run autostart:uninstall   # remove it
+```
+
+The watcher starts the companion when a world loads and stops it when you quit. Use `--session "<world>"` to pick a world or `--no-app` to skip the window.
+
+**Development.** `npm run dev` rebuilds the app on every edit (`npm run dev:demo` uses recorded data). Press F5 to see changes.
+
+**3D models.** Open `http://127.0.0.1:8091/model?f=<slug>`; the slug is the area name in lowercase with dashes. With the game and companion running, save the game, then:
 
 ```sh
 npm run model:extract -- --list            # slugs of the production areas
 npm run model:extract -- rotor-factory     # writes public/models/rotor-factory/as-built.json
 ```
 
-The extractor uses the newest save and live data. Use `--save` and `--live-file` to select specific files.
-
-**Rebuild** designs go in `public/models/<slug>/rebuild.json`; `npm test` checks their balance. Models stay on your machine: `public/models/` is gitignored.
+Rebuild designs go in `public/models/<slug>/rebuild.json`; `npm test` checks their balance. Models stay on your machine.
 
 **Security.**
 
 * The local server binds to `127.0.0.1` and accepts only `127.0.0.1` or `localhost` hosts.
 * FRM listens on all interfaces. Block it in Windows Firewall (see Installation).
-* Satiscope uses read-only endpoints. It never reads or sends the FRM auth token.
-* Electron uses a sandboxed page with no Node.js or preload. It loads only `http://127.0.0.1:<port>`; other http(s) links open externally.
+* Satiscope uses read-only FRM endpoints. It never reads or sends the FRM auth token.
+* Electron uses a sandboxed page with no Node.js or preload. It loads only `http://127.0.0.1:<port>`.
 
 _For all settings keys, please refer to [companion.config.example.json](companion.config.example.json)_
 
@@ -310,6 +284,9 @@ _For all settings keys, please refer to [companion.config.example.json](companio
 - [x] Work areas, Floor stack and Section view
 - [x] 3D models (as built and rebuild designs)
 - [x] Desktop app and autostart
+- [x] Installer and updates through GitHub Releases
+- [x] Saved history, power forecast and save backups
+- [x] Work list import and export
 
 See the [open issues](https://github.com/douwekoot/Satiscope/issues) for a full list of proposed features (and known issues).
 
@@ -367,7 +344,8 @@ Project Link: [https://github.com/douwekoot/Satiscope](https://github.com/douwek
 * [@etothepii/satisfactory-file-parser](https://www.npmjs.com/package/@etothepii/satisfactory-file-parser)
 * [three.js](https://threejs.org/)
 * [Satisfactory Wiki](https://satisfactory.wiki.gg/) (world map image)
-* [Archivo](https://fonts.google.com/specimen/Archivo) (SIL Open Font License)
+* [Roboto](https://fonts.google.com/specimen/Roboto) (Apache License 2.0)
+* [Archivo](https://fonts.google.com/specimen/Archivo) (SIL Open Font License, old map page)
 * [Best-README-Template](https://github.com/othneildrew/Best-README-Template)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
