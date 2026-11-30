@@ -160,6 +160,16 @@ function startInstall(message) {
 }
 const isBusy = (update) => ['downloading', 'installing'].includes(update?.busy);
 
+/* Short display form of a SemVer version (docs/versioning.md): x.y.0-alpha.N -> x.y-aN, x.y.0-beta.N -> x.y-bN,
+   x.y.0 -> x.y, x.y.Z (Z >= 1) -> x.y.Z. Anything else is shown as it is. */
+export function displayVersion(v) {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.(\d+))?$/i.exec(String(v));
+  if (!m) return String(v);
+  const [, x, y, z, stage, n] = m;
+  if (stage) return z === '0' ? `${x}.${y}-${stage[0].toLowerCase()}${n}` : String(v);
+  return z === '0' ? `${x}.${y}` : `${x}.${y}.${z}`;
+}
+
 /* Foot of the rail, above the collapse control: the update (when one is available) and Settings. Clicking the update installs it
    in the installed app, else opens the release page. */
 function RailFoot({ page, go, collapsed, onPick }) {
@@ -170,7 +180,7 @@ function RailFoot({ page, go, collapsed, onPick }) {
     if (!update.canInstall) { window.open(update.latest.url, '_blank', 'noopener'); return; }
     startInstall(message);
   };
-  const label = working ? 'Installing update' : `Update to ${update?.latest?.version}`;
+  const label = working ? 'Installing update' : `Update to ${displayVersion(update?.latest?.version || '')}`;
   return (
     <div className="railfoot">
       {update?.available ? (
