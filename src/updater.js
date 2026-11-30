@@ -298,3 +298,27 @@ export class Updater {
     this.emit();
   }
 }
+
+/** --demo-update: an update that is always available, with no network, token or installer. Installing only plays the progress. */
+export class DemoUpdater extends Updater {
+  constructor(opts = {}, deps = {}) {
+    let token = null;
+    super(opts, { logFile: null, canInstall: true, version: deps.version ?? '0.1.0-alpha.2', tokenStore: { has: () => !!token, set: (t) => { token = t; } }, ...deps });
+    this.state.latest = {
+      version: `0.1.0-alpha.${3 + Math.floor(Date.now() / 60000) % 90}`, page: 'https://github.com/douwekoot/Satiscope/releases', size: 96 * 1024 * 1024, published: new Date().toISOString(),
+      notes: ['Demo release notes.', '- Doctor follow-ups', '- Settings in sections', '- Update button in the rail'].join('\n'),
+    };
+    this.state.checkedAt = Date.now();
+  }
+  start() {}
+  async check() { this.state.checkedAt = Date.now(); this.emit(); return this.info(); }
+  async install() {
+    if (this.state.busy) throw new Error(`Busy: ${this.state.busy}`);
+    const step = (busy, ms) => new Promise((r) => { this.state.busy = busy; this.emit(); setTimeout(r, ms); });
+    step('downloading', 3000).then(() => step('installing', 3000)).then(() => {
+      this.state.busy = null;
+      this.state.error = 'Demo: nothing was installed.';
+      this.emit();
+    });
+  }
+}

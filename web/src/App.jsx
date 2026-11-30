@@ -152,46 +152,23 @@ function useDesktopAlerts(go) {
   }), [notification, onAlerts]);
 }
 
-// A new version is announced once per version (sc-update-seen), as a notification with Install (installed app) and Details.
-function useUpdateNotice(go) {
-  const { notification, message } = AntApp.useApp();
-  const { update } = useCompanion();
-  const version = update?.available ? update.latest.version : null;
-  useEffect(() => {
-    if (!version || localStorage.getItem('sc-update-seen') === version) return;
-    localStorage.setItem('sc-update-seen', version);
-    const key = `update-${version}`;
-    const install = () => {
-      notification.destroy(key);
-      fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-        .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); message.info('Installing the update. Satiscope restarts when it is done.'); })
-        .catch((e) => message.error(`Could not install the update: ${e.message}.`));
-    };
-    notification.info({
-      key, placement: 'bottomRight', duration: 0, title: `Satiscope ${version} is available`,
-      description: `You have ${update.current}.`,
-      actions: <>
-        <Button size="small" onClick={() => { go('settings'); notification.destroy(key); }}>Details</Button>
-        {update.canInstall ? <Button size="small" type="primary" style={{ marginLeft: 8 }} onClick={install}>Install now</Button> : null}
-      </>,
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version]);
+// Install from the rail button. The progress shows as the button's state (update.busy comes from the companion); only a failure is announced.
+function startInstall(message) {
+  return fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); })
+    .catch((e) => message.error(`Could not install the update: ${e.message}.`));
 }
+const isBusy = (update) => ['downloading', 'installing'].includes(update?.busy);
 
 /* Foot of the rail, above the collapse control: the update (when one is available) and Settings. Clicking the update installs it
    in the installed app, else opens the release page. */
 function RailFoot({ page, go, collapsed, onPick }) {
   const { message } = AntApp.useApp();
   const { update } = useCompanion();
-  const [busy, setBusy] = useState(false);
-  const working = busy || ['downloading', 'installing'].includes(update?.busy);
+  const working = isBusy(update);
   const install = () => {
     if (!update.canInstall) { window.open(update.latest.url, '_blank', 'noopener'); return; }
-    setBusy(true);
-    fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); message.info('Installing the update. Satiscope restarts when it is done.'); })
-      .catch((e) => { setBusy(false); message.error(`Could not install the update: ${e.message}.`); });
+    startInstall(message);
   };
   const label = working ? 'Installing update' : `Update to ${update?.latest?.version}`;
   return (
@@ -211,7 +188,6 @@ function RailFoot({ page, go, collapsed, onPick }) {
 function Shell() {
   const [page, go] = useHashPage();
   useDesktopAlerts(go);
-  useUpdateNotice(go);
   useDoctorLifecycle();
   const c = useCompanion();
   const narrow = !Grid.useBreakpoint().md;

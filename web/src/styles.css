@@ -296,9 +296,10 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .fdiag-rule { padding-left: 22px; color: var(--text2); }
 
 /* Rail: pages on top, then the update (when available) and Settings above the collapse control. */
-.sider .ant-layout-sider-children { display: flex; flex-direction: column; height: calc(100% - 44px); }
+.sider .ant-layout-sider-children { display: flex; flex-direction: column; height: calc(100vh - 44px); }
 .railbody { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
-.railfoot { flex: none; margin-top: auto; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
+.railfoot { flex: none; margin-top: auto; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; padding: 4px 0 0; }
+.railfoot .ant-menu-inline > .ant-menu-item { margin-bottom: 0; }
 .railfoot .railupdate { margin: 4px 8px 0; width: calc(100% - 16px); justify-content: flex-start; }
 .ant-layout-sider-collapsed .railupdate { padding: 0; justify-content: center; }
 .sider.ant-layout-sider { position: sticky; top: 0; height: 100vh; align-self: flex-start; }
