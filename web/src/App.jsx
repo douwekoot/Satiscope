@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, App as AntApp, Badge, Button, ConfigProvider, Drawer, Empty, Flex, Grid, Layout, Menu, Tooltip, Typography } from 'antd';
 import {
   AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, CompressOutlined, NodeIndexOutlined, ExpandOutlined, InboxOutlined,
@@ -158,7 +158,7 @@ function startInstall(message) {
     .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); })
     .catch((e) => message.error(`Could not install the update: ${e.message}.`));
 }
-const isBusy = (update) => ['downloading', 'installing'].includes(update?.busy);
+const isBusy = (update) => ['downloading', 'installing', 'restarting'].includes(update?.busy);
 
 /* Short display form of a SemVer version (docs/versioning.md): x.y.0-alpha.N -> x.y-aN, x.y.0-beta.N -> x.y-bN,
    x.y.0 -> x.y, x.y.Z (Z >= 1) -> x.y.Z. Anything else is shown as it is. */
@@ -287,11 +287,31 @@ function RightClickMenu() {
   return <AppContextMenu page={page} pages={pages} go={go} refresh={c.refresh} />;
 }
 
+/* The installer closes Satiscope and starts the new version. The companion reports busy 'restarting' (the demo plays it), the
+   page covers the app with a plain message and loads again when that ends, so it runs as the new version. */
+function RestartOverlay() {
+  const { update } = useCompanion();
+  const restarting = update?.busy === 'restarting';
+  const was = useRef(false);
+  useEffect(() => {
+    if (restarting) was.current = true;
+    else if (was.current) window.location.reload();
+  }, [restarting]);
+  if (!restarting) return null;
+  return (
+    <Flex className="restarting" role="alert" align="center" justify="center" vertical gap={12}>
+      <SyncOutlined spin aria-hidden="true" style={{ fontSize: 24 }} />
+      <Typography.Text strong>Restarting Satiscope…</Typography.Text>
+      <Typography.Text type="secondary">Installing {displayVersion(update.latest?.version || '')}. This takes a moment.</Typography.Text>
+    </Flex>
+  );
+}
+
 export default function App() {
   return (
     <ConfigProvider theme={themeConfig}>
       <AntApp message={{ maxCount: 3 }} notification={{ placement: 'bottomRight' }}>
-        <CompanionProvider><Shell /><RightClickMenu /></CompanionProvider>
+        <CompanionProvider><Shell /><RightClickMenu /><RestartOverlay /></CompanionProvider>
       </AntApp>
     </ConfigProvider>
   );
