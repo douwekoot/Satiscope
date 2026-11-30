@@ -170,6 +170,7 @@ the DOM directly). The Map page's detail card and pin form float over the map, s
   attention colour (orange, selection and attention only, never button fills), red only for no power / derailed,
   states differ by shape too, exceptions carry reference marks († §) on sheet and map. No gradients, glows or
   hero-plus-cards layouts. The shipped `public/` map still uses the older amber look until it is migrated.
+- Icons: Ant Design Icons stay for every icon already in use; new icons come from Tabler Icons (`@tabler/icons-react`, a devDependency like the other bundled libraries). Never swap an existing icon for a Tabler one.
 - Git: commit only when asked. `.impeccable/` local state (mocks, review,
   audit, questions, caches, `config.local.json`) is ignored by Impeccable's own `.gitignore` files.
 
