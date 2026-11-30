@@ -49,6 +49,7 @@ import {C} from '../theme.js';
 import {useCompanion} from '../companion.jsx';
 import {usePins} from '../map/pins.jsx';
 import {pinsOf} from '../links.js';
+import {areaKey, useCategories} from '../map/cats.jsx';
 import {Tabler} from '../tabler.jsx';
 import {ArrowLeftOutlined} from '@ant-design/icons';
 import {buildModel} from '../model.jsx';
@@ -333,6 +334,10 @@ export default function Work({go}) {
     const [openKey, setOpenKey] = useState(() => { const s = hashQ.get('show'); return s && s.startsWith('task:') ? s.slice(5) : null; });
     const [pins] = usePins(status?.health?.world || 'default');
     const backToMap = from ? () => go('map', from) : null;
+    const CATS = useCategories(status?.health?.world || 'default');
+    // A task's area category: its area's, else that of the first pin of an area you drew.
+    useEffect(() => { if (group === 'category' && !CATS.cats.length) setGroup('phase'); }, [group, CATS.cats.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    const catIdOf = (t) => (t.area ? CATS.of[areaKey(t.area.id)] : pinsOf(t).map((id) => CATS.of[id]).find(Boolean)) || null;
     const [adding, setAdding] = useState(false);
     const [renameFor, setRenameFor] = useState(null); // { kind: 'task' | 'project', id } while the rename window is open
     const [renameForm] = Form.useForm();
@@ -682,7 +687,9 @@ export default function Work({go}) {
             okText: 'Delete phase', okButtonProps: {danger: true}, cancelText: 'Keep it', onOk: () => setMy(myPhases.filter((x) => x.id !== pid)),
         });
     }];
-    const groups = group === 'area'
+    const groups = group === 'category'
+        ? [...CATS.cats.map((c) => [c.name, rows.filter((t) => catIdOf(t) === c.id)]), ['No category', rows.filter((t) => !CATS.cats.some((c) => c.id === catIdOf(t)))]].filter(([, r]) => r.length)
+        : group === 'area'
         ? [...M.areas.map((a) => [a.name, rows.filter((t) => t.area === a)]), ['No area', rows.filter((t) => !t.area)]].filter(([, r]) => r.length)
         : group === 'project' && scope === 'all'
             ? [
@@ -740,7 +747,9 @@ export default function Work({go}) {
                                          value: 'phase',
                                          label: 'By phase'}, {
                                          value: 'area',
-                                         label: 'By area'}, ...(scope === 'all' ? [{
+                                         label: 'By area'}, ...(CATS.cats.length ? [{
+                                         value: 'category',
+                                         label: 'By category'}] : []), ...(scope === 'all' ? [{
                                          value: 'project',
                                          label: 'By project'
                                      }] : [])]}/>
