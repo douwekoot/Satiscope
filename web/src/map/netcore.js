@@ -7,6 +7,8 @@ const JOIN = { cables: 3, belts: 4.5, pipes: 4.5, rails: 2.5, hypertubes: 4.5 };
 // Power lines that carry their end heights (`z`, metres) join only when the ends are this close in 3D: poles and outlets stacked
 // on one wall are within 3 m on the map but belong to different circuits.
 const JOIN_3D = 0.8;
+const TOWER_R = 1.5; // metres across and
+const TOWER_H = 35; // metres up from a Power Tower Platform's middle where its wires end
 const THROUGH = 14; // metres from a machine's middle to a line end, for "Through machines"
 const SWITCH_R = 5; // metres: a line end this close to a switch belongs to that switch
 export const NET_LAYERS = { cables: 'Power', belts: 'Belts', pipes: 'Pipes', rails: 'Rails', hypertubes: 'Hypertubes' };
@@ -66,12 +68,43 @@ export function components(S, layer, opt) {
   lines.forEach((l, i) => {
     const p = l.p; const n = p.length;
     [[p[0], p[1]], [p[n - 2], p[n - 1]]].forEach(([x, y], e) => near(g, tol, x, y, tol, (j, jx, jy, je) => {
+      if (l.n != null && lines[j].n != null) return; // both known from the save: joined by net below, not by distance
       const zi = l.z?.[e]; const zj = lines[j].z?.[je];
       if (zi != null && zj != null && Math.hypot(x - jx, y - jy, zi - zj) > JOIN_3D) return;
       if (side.size) { const si = side.get(`${i}:${e}`); const sj = side.get(`${j}:${je}`); if (si && sj && si.split(':')[0] === sj.split(':')[0] && si !== sj) return; }
       dsu.union(i, j);
     }));
   });
+  // Power lines the save lists carry `n` (network: the real wiring, switches cut) and `s` (ends on a switch). Same `n` = joined; the
+  // two sides of a switch are joined only when that kind of switch is set to go through. Lines without `n` (new since the last
+  // autosave) use the distance rules above until a save lists them.
+  if (layer === 'cables') {
+    const firstOf = new Map(); const sw = new Map();
+    lines.forEach((l, i) => {
+      if (l.n == null) return;
+      if (firstOf.has(l.n)) dsu.union(firstOf.get(l.n), i); else firstOf.set(l.n, i);
+      (l.s || []).forEach((x) => { if (x) { const o = sw.get(x[0]) || sw.set(x[0], { prio: x[2], sides: [[], []] }).get(x[0]); o.sides[x[1]].push(i); } });
+    });
+    for (const o of sw.values()) if ((o.prio ? opt.throughPriority : opt.throughSwitches) && o.sides[0].length && o.sides[1].length) dsu.union(o.sides[0][0], o.sides[1][0]);
+  }
+  // Power: wires of a Power Tower Platform end up to 28 m above its middle (same x and y), so the 3D rule alone would split them.
+  // An end directly above a tower (TOWER_R metres across, 0 to TOWER_H metres up) belongs to that tower, and all ends of one tower join.
+  if (layer === 'cables' && S.poles?.length) {
+    const towers = S.poles.filter((q) => q.form === 'tower' && q.z != null);
+    if (towers.length) {
+      const first = new Map();
+      lines.forEach((l, i) => {
+        const p = l.p; const n = p.length;
+        [[p[0], p[1]], [p[n - 2], p[n - 1]]].forEach(([x, y], e) => {
+          const z = l.z?.[e]; if (z == null || l.n != null) return;
+          let best = null; let bd = TOWER_R;
+          for (const q of towers) { const dz = z - q.z; if (dz < -1 || dz > TOWER_H) continue; const d = Math.hypot(q.xy[0] - x, q.xy[1] - y); if (d <= bd) { bd = d; best = q; } }
+          if (!best) return;
+          if (first.has(best.id)) dsu.union(first.get(best.id), i); else first.set(best.id, i);
+        });
+      });
+    }
+  }
   if (opt.machines) {
     const g2 = endGrid(lines, THROUGH);
     for (const [mx, my] of opt.machines) { let first = -1; near(g2, THROUGH, mx, my, THROUGH, (j) => { if (first < 0) first = j; else dsu.union(first, j); }); }

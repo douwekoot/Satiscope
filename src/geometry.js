@@ -61,7 +61,7 @@ export function staticLayers(d = {}) {
     rails: lines(d.getTrainRails),
     hypertubes: lines(d.getHypertube),
     powerLines: lines(d.getCables, (e) => (e.location0 && e.location1 ? { z: [r(e.location0.z), r(e.location1.z)] } : {})),
-    powerPoles: points(d.getPowerPoles),
+    powerPoles: points(d.getPowerPoles, (e) => ({ z: r(e.location?.z) })),
     resourceNodes: points(d.getResourceNode, (e) => ({
       purity: e.Purity,
       form: e.ResourceForm,

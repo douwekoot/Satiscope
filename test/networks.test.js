@@ -61,3 +61,34 @@ test('networks: power lines with end heights join only when close in 3D (stacked
   assert.deepEqual(networkOf(S, 'cables', 'a').map((l) => l.id).sort(), ['a', 'b']);
   assert.deepEqual(networkOf(S, 'cables', 'above').map((l) => l.id), ['above']);
 });
+
+test('networks: power lines the save lists join by their real net, whatever the distance; switch sides join only when set', () => {
+  const cab = (id, pts, extra) => ({ ...line(id, pts), ...extra });
+  const cables = [
+    cab('a', [[0, 0], [100, 0]], { n: 1 }), cab('b', [[500, 500], [600, 500]], { n: 1 }), // far apart, same net
+    cab('c', [[101, 0], [200, 0]], { n: 2 }), // next to 'a' but another circuit
+    cab('p1', [[1000, 0], [1010, 0]], { n: 3, s: [0, ['sw', 0, 1]] }), cab('p2', [[1011, 0], [1020, 0]], { n: 4, s: [0, ['sw', 1, 1]] }),
+    cab('new', [[200, 1], [250, 0]]), // not in the save: distance rule, joins 'c'
+  ];
+  const S = { cables, lineById: new Map(cables.map((l) => [l.id, l])) };
+  assert.deepEqual(networkOf(S, 'cables', 'a').map((l) => l.id).sort(), ['a', 'b']);
+  assert.deepEqual(networkOf(S, 'cables', 'c').map((l) => l.id).sort(), ['c', 'new']);
+  assert.deepEqual(networkOf(S, 'cables', 'p1').map((l) => l.id), ['p1']);
+  assert.deepEqual(networkOf(S, 'cables', 'p1', { throughPriority: true }).map((l) => l.id).sort(), ['p1', 'p2']);
+});
+
+test('save: wireNetsFromObjects joins wires by shared connector and building, and keeps switch sides apart', async () => {
+  const { wireNetsFromObjects } = await import('../src/save.js');
+  const P = 'Persistent_Level:PersistentLevel.';
+  const comp = (name, wires) => ({ typePath: '/Script/FactoryGame.FGPowerConnectionComponent', instanceName: P + name, properties: { mWires: { values: wires.map((w) => ({ pathName: P + w })) } } });
+  const objs = [
+    comp('Pole1.PowerConnection', ['W1']), comp('Outlet.PowerConnection', ['W1', 'W2']), comp('Outlet.PowerConnection2', ['W3']), // double outlet: W1..W3 one net
+    comp('M.PowerInput', ['W2']), comp('Q.PowerConnection', ['W3']),
+    comp('Build_PriorityPowerSwitch_C_1.PowerConnection1', ['W4']), comp('Build_PriorityPowerSwitch_C_1.PowerConnection2', ['W5']),
+    comp('R.PowerConnection', ['W4']), comp('S.PowerConnection', ['W5']),
+  ];
+  const w = wireNetsFromObjects(objs);
+  assert.equal(w.W1.n, w.W2.n); assert.equal(w.W2.n, w.W3.n);
+  assert.notEqual(w.W4.n, w.W5.n);
+  assert.deepEqual(w.W4.s[0], ['Build_PriorityPowerSwitch_C_1', 0, 1]); assert.deepEqual(w.W5.s[0], ['Build_PriorityPowerSwitch_C_1', 1, 1]);
+});

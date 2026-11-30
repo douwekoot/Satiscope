@@ -159,6 +159,7 @@ export function layersFromObjects(objects) {
     if (!pt) continue;
     const item = { id, name: niceName(cls), x: Math.round(t.x), y: Math.round(t.y) };
     const key = pt[1];
+    if (key === 'powerPoles') item.z = Math.round(t.z ?? 0);
     if (key in st) st[key].push(item);
     else {
       if (['factories', 'extractors', 'generators'].includes(key)) Object.assign(item, { kind: item.name, state: 'off' });
@@ -190,4 +191,60 @@ export async function loadSaveLayers({ dir, prefix = '' } = {}) {
     }
   }
   throw new Error(`could not read a save (${errors.join('; ')})`);
+}
+
+/**
+ * Which power lines are really wired together, read from the newest save.
+ * Returns { file, time, wires: { <line id>: { n, s? } } }: `n` is the network number (lines sharing a connector, or two connectors
+ * of one building such as a double outlet or a Power Tower Platform, share it; the two sides of a power switch do not), `s` is
+ * [end0, end1] where an end that sits on a switch is [switch id, side 0|1, priority 0|1] and any other end is 0.
+ * The ids are the ones FRM uses (`Build_PowerLine_C_<n>`), so a line FRM knows but the save does not simply has no entry.
+ */
+export function wireNetsFromObjects(objects) {
+  const short = (p) => String(p).replace(/^Persistent_Level:PersistentLevel\./, '');
+  const comps = objects.filter((o) => /FGPowerConnectionComponent/.test(o.typePath));
+  const parent = new Map();
+  const find = (a) => { let r = a; while (parent.get(r) !== r) r = parent.get(r); while (parent.get(a) !== r) { const n = parent.get(a); parent.set(a, r); a = n; } return r; };
+  const union = (a, b) => { const x = find(a); const y = find(b); if (x !== y) parent.set(x, y); };
+  const ends = new Map(); // wire -> [component, component]
+  const byBuilding = new Map();
+  for (const c of comps) {
+    const name = short(c.instanceName);
+    parent.set(name, name);
+    const b = name.split('.')[0];
+    (byBuilding.get(b) || byBuilding.set(b, []).get(b)).push(name);
+    for (const w of c.properties?.mWires?.values || []) { const k = short(w.pathName); (ends.get(k) || ends.set(k, []).get(k)).push(name); }
+  }
+  for (const [b, cs] of byBuilding) if (!/PowerSwitch/.test(b)) for (let i = 1; i < cs.length; i++) union(cs[0], cs[i]);
+  for (const e of ends.values()) if (e.length === 2) union(e[0], e[1]);
+  const swEnd = (c) => {
+    const [b, conn] = c.split('.');
+    if (!/PowerSwitch/.test(b)) return 0;
+    return [b, /2$/.test(conn) ? 1 : 0, /PriorityPowerSwitch/.test(b) ? 1 : 0];
+  };
+  const num = new Map();
+  const wires = {};
+  for (const [w, e] of ends) {
+    if (e.length !== 2) continue;
+    const r = find(e[0]);
+    if (!num.has(r)) num.set(r, num.size);
+    const s = [swEnd(e[0]), swEnd(e[1])];
+    wires[w] = s[0] || s[1] ? { n: num.get(r), s } : { n: num.get(r) };
+  }
+  return wires;
+}
+
+/** Parse the newest save (as loadSaveLayers does) for wireNetsFromObjects. Null if nothing could be read. */
+export async function loadWireNets({ dir, prefix = '' } = {}) {
+  let Parser;
+  try { ({ Parser } = await import('@etothepii/satisfactory-file-parser')); } catch { return null; }
+  for (const { file, time } of (await saveFiles(dir, prefix)).slice(0, 3)) {
+    try {
+      const buf = await readFile(file);
+      const save = Parser.ParseSave(path.basename(file, '.sav'), new Uint8Array(buf).buffer);
+      const levels = Array.isArray(save.levels) ? save.levels : Object.values(save.levels || {});
+      return { file, time, wires: wireNetsFromObjects(levels.flatMap((l) => l?.objects || [])) };
+    } catch { /* try the next one */ }
+  }
+  return null;
 }
