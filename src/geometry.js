@@ -122,6 +122,10 @@ export function liveLayers(d = {}) {
       recipe: m.Recipe,
       state: machineState(m),
       productivity: Math.round(num(m.Productivity)),
+      speed: Math.round(num(m.ManuSpeed)),
+      shards: num(m.PowerShards),
+      rate: Math.round(arr(parseMaybe(m.production)).reduce((a, p) => a + num(p?.CurrentProd), 0) * 10) / 10,
+      maxRate: Math.round(arr(parseMaybe(m.production)).reduce((a, p) => a + num(p?.MaxProd), 0) * 10) / 10,
       ...machineExtra(m),
     })),
     generators: points(d.getGenerators, (g) => ({

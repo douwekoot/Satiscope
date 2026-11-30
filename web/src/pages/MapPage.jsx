@@ -14,16 +14,40 @@ import { DetailLead, Mark, RefMark, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
 import MapCanvas, { FILTERS0, NODE_HIDDEN0, PIPE_COLOR, PURITIES, PURITY_R, RES, TUBE_COLOR, cellOf, filtersActive, mergeFilters, prepStatic, problemIdsOf } from '../map/MapCanvas.jsx';
 import { useWorldBg } from '../map/worldbg.js';
+import { hasPin, pinsOf } from '../links.js';
 import { TaskBlock, pinTaskCounts } from '../map/tasks.jsx';
 import { PIN_KINDS, PinForm, PinGlyph, PinInfo, downloadPins, mergePins, newPinId, parsePinsFile, usePinUndo, usePins } from '../map/pins.jsx';
 
 const LAYER_GROUPS = [
   ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['extractors', 'Extractors'], ['storage', 'Storage']]],
   ['Transport', [['belts', 'Belts'], ['pipes', 'Pipes'], ['rails', 'Rails'], ['hypertubes', 'Hypertubes'], ['trains', 'Trains'], ['stations', 'Stations']]],
-  ['Power', [['cables', 'Power lines'], ['poles', 'Power poles']]],
+  ['Power', [['cables', 'Power lines'], ['poles', 'Poles and towers']]],
   ['World', [['nodes', 'Resource nodes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins']]],
 ];
 export const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
+
+/* Icons for the key (resource nodes, extractors, poles, power lines): the shapes the canvas draws. */
+function KeyShape({ k }) {
+  const s = 18; const c = C.text2; const P = { fill: C.ground, stroke: c, strokeWidth: 1.5 };
+  const node = (shape, r, extra) => <g>{shape === 'circle' ? <circle cx="9" cy="9" r={r} fill={c} /> : shape === 'diamond' ? <polygon points={`9,${9 - r * 1.25} ${9 + r * 1.1},9 9,${9 + r * 1.25} ${9 - r * 1.1},9`} fill={c} /> : shape === 'square' ? <rect x={9 - r * 0.9} y={9 - r * 0.9} width={r * 1.8} height={r * 1.8} fill={c} /> : <polygon points={`9,${9 - r * 1.2} ${9 + r * 1.1},${9 + r * 0.8} ${9 - r * 1.1},${9 + r * 0.8}`} fill={c} />}{extra}</g>;
+  const body = {
+    solid: node('circle', 5), liquid: node('diamond', 5), gas: node('square', 5), geyser: node('tri', 5),
+    impure: node('circle', 3), normal: node('circle', 4.5), pure: node('circle', 4.5, <circle cx="9" cy="9" r="7.3" fill="none" stroke={c} strokeWidth="1" />),
+    miner: node('circle', 5, <circle cx="9" cy="9" r="1.8" fill={C.ground} />),
+    xminer: <g><rect x="2.5" y="2.5" width="13" height="13" rx="3" fill={c} /><path d="M9 5v5.5M6.5 8.5L9 11l2.5-2.5M6 13h6" stroke={C.ink} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></g>,
+    xpump: <g><rect x="2.5" y="2.5" width="13" height="13" rx="3" fill={c} /><path d="M9 4.6c-2 2.4-3 3.8-3 5.2a3 3 0 0 0 6 0c0-1.4-1-2.8-3-5.2z" fill="none" stroke={C.ink} strokeWidth="1.4" strokeLinejoin="round" /></g>,
+    pole: <g><circle cx="9" cy="9" r="4.2" {...P} /><circle cx="9" cy="9" r="1.3" fill={c} /></g>,
+    outlet: <rect x="6" y="6" width="6" height="6" fill={C.text3} stroke={C.ground} />,
+    tower: <g><polygon points="9,2 15,14 3,14" fill={C.ground} stroke={C.text} strokeWidth="2" strokeLinejoin="round" /><path d="M6 10h6M9 6v8" stroke={C.text} strokeWidth="1.3" /></g>,
+    low: <path d="M0 9H18" stroke={C.text3} strokeWidth="1.4" strokeDasharray="2 3" />,
+    high: <path d="M0 9H18" stroke={C.text} strokeWidth="2.4" strokeDasharray="8 3.5" />,
+  }[k];
+  return <svg width={s} height={s} viewBox="0 0 18 18" aria-hidden="true" style={{ flex: 'none' }}>{body}</svg>;
+}
+const KeyGroup = ({ title, items }) => (
+  <div><div className="ktitle" style={{ marginBottom: 6 }}>{title}</div>
+    <div className="keygrid">{items.map(([k, l]) => <Flex key={k} align="center" gap={6}><KeyShape k={k} />{l}</Flex>)}</div></div>
+);
 
 /* Marks for the key: the shapes the canvas draws. */
 function KeyMark({ sev }) {
@@ -58,7 +82,7 @@ function infoOf(o, M, S) {
     const np = o.state === 'unpowered';
     return { sev: np ? 'red' : o.state, mark: np ? '†' : null, title: o.name, where: `${o.recipe || 'Extractor'} · ${cell}`,
       rule: np ? RULES.machineNoPower : null,
-      items: [{ key: 's', label: 'State', children: stateLabel(o.state) }, { key: 'p', label: 'Productive', children: o.prod != null ? `${o.prod}%` : '–' }, { key: 'w', label: 'Power', children: np ? 'None' : `${o.mw} of ${o.maxMw} MW` }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
+      items: [{ key: 's', label: 'State', children: stateLabel(o.state) }, ...(o.maxRate ? [{ key: 'o', label: 'Output', children: `${fmt(o.rate, 1)} of ${fmt(o.maxRate, 1)} /min ${o.recipe || ''}`.trim() }] : []), { key: 'p', label: 'Productive', children: o.prod != null ? `${o.prod}%` : '–' }, ...(o.speed ? [{ key: 'c', label: 'Clock speed', children: `${o.speed}%` }] : []), ...(o.shards ? [{ key: 'h', label: 'Power shards', children: o.shards }] : []), { key: 'w', label: 'Power', children: np ? 'None' : `${o.mw} of ${o.maxMw} MW` }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   }
   if (o.kind === 'generator') {
     return { sev: o.state === 'producing' ? 'producing' : 'idle', title: o.name, where: cell, rule: o.state === 'producing' ? null : 'Idle: no fuel. Feed it, or retire it.',
@@ -87,7 +111,7 @@ function infoOf(o, M, S) {
         ...(o.form && o.form !== 'Invalid' ? [{ key: 'f', label: 'Form', children: o.form }] : []), { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` },
         ...(same.length ? [{ key: 's', label: `All ${o.type}`, children: `${plural(same.length, "node", "nodes")}, ${same.filter((n) => !n.used).length} without a miner` }] : [])] };
   }
-  if (o.kind === 'pole') return { sev: null, title: o.name, where: `Power pole · ${cell}`, items: [{ key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
+  if (o.kind === 'pole') return { sev: null, title: o.name, where: `${o.form === 'tower' ? 'Power tower' : o.form === 'outlet' ? 'Wall outlet' : 'Power pole'} · ${cell}`, items: [{ key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   if (o.kind === 'entrance') return { sev: null, title: 'Hypertube entrance', where: cell, items: [{ key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   if (o.kind === 'player') return { sev: null, title: o.name, where: `Player · ${cell}`, items: [{ key: 'h', label: 'Health', children: o.hp != null ? `${Math.round(o.hp)}%` : '–' }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   if (o.kind === 'line') {
@@ -224,7 +248,7 @@ export default function MapPage({ go }) {
   // Pipes and hypertubes are new: a layer list saved before they existed gets them once.
   useEffect(() => { if (localStorage.getItem('sc-map-layers-v') !== '3') { localStorage.setItem('sc-map-layers-v', '3'); setLayers([...new Set([...layers, 'pipes', 'hypertubes', 'extractors'])]); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [mode, setMode] = useStore('sc-map-bg', 'colour');
+  const [mode, setMode] = useStore('sc-map-bg', 'dark');
   const [onlyProblems, setOnlyProblems] = useStore('sc-map-only-problems', false);
   const [fltRaw, setFlt] = useStore('sc-map-filters', FILTERS0);
   const flt = useMemo(() => mergeFilters(fltRaw), [fltRaw]);
@@ -255,7 +279,9 @@ export default function MapPage({ go }) {
   const [workProjects] = useStore('sc-work-projects', []);
   const pinTasks = useMemo(() => pinTaskCounts(userTasks, doneMap), [userTasks, doneMap]);
   const toggleDone = (k) => { const n = { ...doneMap }; if (n[k]) delete n[k]; else n[k] = Date.now(); setDoneMap(n); };
-  const addTask = (text, link) => setUserTasks([...userTasks, { key: `u-${Date.now()}`, text, phase: 'own', project: link.area ? (workProjects.find((p) => (p.areas || []).includes(link.area))?.id ?? 'none') : 'none', area: link.area || null, pin: link.pin || null }]);
+  const addTask = (text, link) => setUserTasks([...userTasks, { key: `u-${Date.now()}`, text, phase: 'own', project: link.area ? (workProjects.find((p) => (p.areas || []).includes(link.area))?.id ?? 'none') : 'none', area: link.area || null, pins: link.pin ? [link.pin] : [] }]);
+  const [pinRings, setPinRings] = useState(() => new Set()); // pins ringed by View pins on map (all pins of one task)
+  const [linkTitle, setLinkTitle] = useState('');
   const [linkTask, setLinkTask] = useState(null); // key of a Work task that gets the next pin placed (View on map from Work: "Add pin on map")
   const pickedPin = picked?.kind === 'pin' ? pins.find((p) => p.id === picked.id) : null;
 
@@ -265,7 +291,7 @@ export default function MapPage({ go }) {
     window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f);
   }, [placing]);
   const showPins = () => { if (!layers.includes('pins')) setLayers([...layers, 'pins']); };
-  const startPin = (x, y) => { setPlacing(null); setPinForm({ pin: { x, y }, editing: false }); };
+  const startPin = (x, y) => { setPlacing(null); setPinForm({ pin: { x, y, title: linkTask ? linkTitle : '' }, editing: false }); };
   const onPlace = (x, y) => {
     if (placing && placing !== 'new') { setPins((l) => l.map((p) => (p.id === placing ? { ...p, x, y } : p))); setPlacing(null); showPins(); return; }
     startPin(x, y);
@@ -274,7 +300,7 @@ export default function MapPage({ go }) {
     const f = pinForm; setPinForm(null);
     if (f.editing) { setPins((l) => l.map((p) => (p.id === f.pin.id ? { ...p, ...v } : p))); return; }
     const pin = { id: newPinId(), x: f.pin.x, y: f.pin.y, ...v, created: Date.now() };
-    if (linkTask) { setUserTasks(userTasks.map((t) => (t.key === linkTask ? { ...t, pin: pin.id } : t))); setLinkTask(null); }
+    if (linkTask) { setUserTasks(userTasks.map((t) => (t.key === linkTask ? { ...t, pins: [...pinsOf(t), pin.id], pin: undefined } : t))); setLinkTask(null); }
     setPins((l) => [...l, pin]); showPins(); setPicked({ id: pin.id, kind: 'pin', xy: [pin.x, pin.y] });
   };
   const deletePin = (pin) => {
@@ -332,8 +358,15 @@ export default function MapPage({ go }) {
   useEffect(() => {
     if (pinShown.current || !initialShow) return;
     if (initialShow.startsWith('newpin:')) {
-      pinShown.current = true; setLinkTask(initialShow.slice(7)); setPlacing('new');
+      pinShown.current = true; setLinkTask(initialShow.slice(7)); setLinkTitle(decodeURIComponent(new URLSearchParams(window.location.hash.split('?')[1] || '').get('title') || '')); setPlacing('new');
       msg.info({ key: 'pin-for-task', content: 'Click the map where the pin for this task goes. Escape cancels.' }); return;
+    }
+    if (initialShow.startsWith('taskpins:')) {
+      if (!canvas.current) return;
+      const t = userTasks.find((x) => x.key === initialShow.slice(9)); const ps = pins.filter((p) => hasPin(t, p.id)); if (!ps.length) return;
+      pinShown.current = true; showPins(); setPinRings(new Set(ps.map((p) => p.id))); canvas.current.flyTo(ps.map((p) => [p.x, p.y]), 40);
+      if (ps.length === 1) setPicked({ id: ps[0].id, kind: 'pin', xy: [ps[0].x, ps[0].y] });
+      msg.info({ key: 'task-pins', content: `Showing ${ps.length === 1 ? 'the pin' : `all ${ps.length} pins`} of this task.` }); return;
     }
     if (!initialShow.startsWith('pin:') || !canvas.current) return;
     const p = pins.find((x) => x.id === initialShow.slice(4)); if (!p) return;
@@ -383,6 +416,7 @@ export default function MapPage({ go }) {
   const anyFilter = filtersActive(flt);
   const layerPanel = (
     <Flex vertical gap={12} style={{ width: 240, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }}>
+      <Flex gap={8}><Button size="small" onClick={() => setLayers(LAYERS0)}>Reset layers</Button><Button size="small" disabled={!anyFilter} onClick={() => setFlt(FILTERS0)}>Reset filters</Button></Flex>
       {LAYER_GROUPS.map(([g, opts]) => (
         <div key={g}><Flex justify="space-between" align="center" style={{ marginBottom: 6 }}><div className="ktitle">{g}</div><AllNone label={g.toLowerCase()} onAll={() => setLayers([...new Set([...layers, ...opts.map(([o]) => o)])])} onNone={() => setLayers(layers.filter((x) => !opts.some(([o]) => o === x)))} /></Flex>
           <Checkbox.Group value={layers} onChange={(v) => setLayers([...layers.filter((x) => !opts.some(([o]) => o === x)), ...v.filter((x) => opts.some(([o]) => o === x))])}>
@@ -392,7 +426,6 @@ export default function MapPage({ go }) {
       ))}
       <div><div className="ktitle" style={{ marginBottom: 2 }}>Filters</div>
         <Collapse ghost size="small" items={filterItems} className="fltcollapse" /></div>
-      <Divider style={{ margin: 0 }} /><Flex gap={8}><Button size="small" type="text" onClick={() => setLayers(LAYERS0)}>Reset layers</Button><Button size="small" type="text" disabled={!anyFilter} onClick={() => setFlt(FILTERS0)}>Reset filters</Button></Flex>
     </Flex>
   );
   const keyPanel = (
@@ -402,7 +435,11 @@ export default function MapPage({ go }) {
       <Flex align="center" gap={8}><KeyMark sev="pipe" />Pipeline</Flex><Flex align="center" gap={8}><KeyMark sev="tube" />Hypertube</Flex>
       <Divider style={{ margin: '2px 0' }} /><div className="ktitle">Resource nodes</div>
       <div className="nodekey">{Object.keys(RES).map((n) => <span key={n}><span className="nodedot" style={{ background: RES[n] }} />{n}</span>)}</div>
-      <div className="sub">Circle: solid. Diamond: liquid. Square: gas. Triangle: geyser or hydro site. Bigger: purer. Pure has an outer ring. Dot: has a miner.</div>
+      <KeyGroup title="Node shape" items={[['solid', 'Solid'], ['liquid', 'Liquid'], ['gas', 'Gas'], ['geyser', 'Geyser, hydro']]} />
+      <KeyGroup title="Purity and miner" items={[['impure', 'Impure'], ['normal', 'Normal'], ['pure', 'Pure'], ['miner', 'Miner built']]} />
+      <Divider style={{ margin: '2px 0' }} />
+      <KeyGroup title="Extractors" items={[['xminer', 'Miner'], ['xpump', 'Pump, well']]} />
+      <KeyGroup title="Power" items={[['pole', 'Pole'], ['outlet', 'Wall outlet'], ['tower', 'Tower'], ['low', 'Power line'], ['high', 'Tower line']]} />
       <Divider style={{ margin: '2px 0' }} /><div className="ktitle">Your pins</div>
       <div className="nodekey">{PIN_KINDS.map((k) => <Flex key={k} align="center" gap={6}><PinGlyph kind={k} />{k}</Flex>)}</div>
     </Flex>
@@ -431,7 +468,7 @@ export default function MapPage({ go }) {
   const info = pickedPin ? (
     <PinInfo pin={pickedPin} onClose={() => setPicked(null)} onEdit={() => setPinForm({ pin: pickedPin, editing: true })}
       onMove={() => { setPlacing(pickedPin.id); msg.info({ key: 'pin-move', content: 'Click the map where the pin goes. Escape cancels.' }); }} onDelete={() => deletePin(pickedPin)}
-      tasks={<TaskBlock tasks={userTasks.filter((t) => t.pin === pickedPin.id)} done={doneMap} toggle={toggleDone} from={`pin:${pickedPin.id}`} onCreate={(text) => addTask(text, { pin: pickedPin.id })} />} />
+      tasks={<TaskBlock tasks={userTasks.filter((t) => hasPin(t, pickedPin.id))} done={doneMap} toggle={toggleDone} from={`pin:${pickedPin.id}`} onCreate={(text) => addTask(text, { pin: pickedPin.id })} />} />
   ) : picked && picked.kind !== 'pin' ? <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onPick={(m) => { setPicked({ ...m, kind: 'machine' }); canvas.current?.flyTo([m.xy], 20); }} go={go}
     tasks={picked.kind === 'area' ? <TaskBlock tasks={userTasks.filter((t) => t.area === picked.areaId)} done={doneMap} toggle={toggleDone} from={`area:${picked.areaId}`} onCreate={(text) => addTask(text, { area: picked.areaId })} /> : null} /> : null;
 
@@ -445,7 +482,7 @@ export default function MapPage({ go }) {
         <div className={`mapview${info ? ' withinfo' : ''}`}>
           <Dropdown trigger={['contextMenu']} menu={{ items: [{ key: 'pin', label: 'Add pin here', icon: <PushpinOutlined /> }], onClick: () => ctxAt.current && startPin(...ctxAt.current) }}>
           <div className="bigmapwrap">
-          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} pins={pins} pinTasks={pinTasks} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
+          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} pins={pins} pinTasks={pinTasks} pinRings={pinRings} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
             ringIds={target ? target.ids : new Set()} selId={picked?.id} onPick={setPicked}
             onView={(v) => {
               setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? { scale: v.scale } : o));

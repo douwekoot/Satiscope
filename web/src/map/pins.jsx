@@ -49,7 +49,7 @@ function glyph(ctx, kind, x, y, tasks) {
 }
 
 /** Draws the pins in view; the title sits on a dark plate from a low zoom. sx/sy map metres to screen px. tasks: { [pinId]: open task count }. */
-export function drawPins(ctx, pins, { sx, sy, inView, scale, sel, ring, tasks = {} }) {
+export function drawPins(ctx, pins, { sx, sy, inView, scale, sel, ring, tasks = {}, rings }) {
   for (const p of pins) {
     if (!inView([p.x, p.y])) continue;
     const x = sx(p.x); const y = sy(p.y);
@@ -60,7 +60,7 @@ export function drawPins(ctx, pins, { sx, sy, inView, scale, sel, ring, tasks = 
       ctx.globalAlpha = 0.92; ctx.fillStyle = C.ground; ctx.beginPath(); ctx.roundRect(x + 14, y - PIN_HEAD - 9, w + 10, 18, 3); ctx.fill(); ctx.globalAlpha = 1;
       ctx.fillStyle = C.text; ctx.fillText(p.title, x + 19, y - PIN_HEAD);
     }
-    if (sel === p.id) ring(x, y - PIN_HEAD, 15, C.orange, 2.5);
+    if (sel === p.id || rings?.has(p.id)) ring(x, y - PIN_HEAD, 15, C.orange, 2.5);
   }
 }
 

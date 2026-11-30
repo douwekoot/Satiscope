@@ -50,7 +50,7 @@ export function buildModel(live, status) {
     if (hit) x.area = hit.id;
   }
   // Miners, oil and water extractors, resource well extractors: their own layer on the map.
-  const extractors = (live?.extractors || []).map((e) => ({ id: e.id, name: e.name, recipe: e.recipe, state: e.state, circuit: e.circuit, mw: e.mw, maxMw: e.maxMw, prod: e.productivity, xy: [m(e.x), m(e.y)] }));
+  const extractors = (live?.extractors || []).map((e) => ({ id: e.id, name: e.name, recipe: e.recipe, state: e.state, circuit: e.circuit, mw: e.mw, maxMw: e.maxMw, prod: e.productivity, speed: e.speed, shards: e.shards, rate: e.rate, maxRate: e.maxRate, xy: [m(e.x), m(e.y)] }));
   const generators = (live?.generators || []).map((g) => ({ id: g.id, name: g.name, state: g.state, load: g.load, cap: g.capMw, circuit: g.circuit, xy: [m(g.x), m(g.y)] }));
   // Full means what the companion counts as full (95% of slots, health.storageFullIds), so every page agrees.
   const fullIds = Array.isArray(health.storageFullIds) ? new Set(health.storageFullIds) : null;

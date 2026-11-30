@@ -145,6 +145,7 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .fltcollapse .ant-collapse-body { padding: 4px 0 8px 4px !important; }
 .mapinfo .dlead { gap: 12px; }
 .nodedot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; margin-right: 6px; vertical-align: -1px; }
+.keygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 12px; color: var(--text2); }
 .nodekey { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; color: var(--text2); }
 @media (max-width: 767px) { .mapstage { height: 70vh; min-height: 420px; } }
 .mapbg { position: absolute; right: 12px; bottom: 12px; z-index: 2; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 2px; }
@@ -238,7 +239,6 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
    sits next to its point (MapCanvas moves it with the view). Neither changes the canvas size. */
 .mapfloat { position: absolute; top: 12px; left: 12px; bottom: 12px; width: 360px; max-width: calc(100% - 24px); z-index: 3; display: flex; flex-direction: column; pointer-events: none; }
 .mapfloat > .ant-card { pointer-events: auto; max-height: 100%; overflow-y: auto; border-color: var(--line); }
-.mapview.withinfo .mapzoom { right: 384px; }
 .mapanchor { position: absolute; left: 0; top: 0; z-index: 4; width: 320px; max-width: calc(100% - 16px); will-change: transform; }
 .pinform { border-color: var(--line); }
 .pinform .ant-card-actions { background: var(--surface); }
