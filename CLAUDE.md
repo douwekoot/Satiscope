@@ -38,6 +38,7 @@ npm run test:e2e           # Playwright map tests in e2e/ against --demo on port
 npm run web:build          # new app (web/, React + Ant Design + Vite) into public/app/ (gitignored); start, demo, app, the packaged builds and test:e2e run it first
 npm run web:watch          # rebuild public/app on every change while working on web/
 npm run dev                # web:watch plus the companion (scripts/dev.js): edit, press F5, no restart; dev:demo uses the recorded data; flags pass through
+npm run testing            # dev:demo plus --demo-update (a made-up newer release shows the rail update button); for the testing branch
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file

@@ -176,6 +176,7 @@ npm start
 | `--headless` | off | Core only: no per-poll console summary, no `--open`, no window. Clients (the app, a browser, a script) use the HTTP API |
 | `--save-dir <dir>` | game save directory | Offline map save location |
 | `--demo` | off | Replay recorded FRM data instead of the game (`npm run demo`) |
+| `--demo-update` | off | With `--demo`: also show a made-up newer release (rail update button). `npm run testing` = rebuild on change, demo data and this flag |
 | `--demo-alerts` | off | With `--demo`: raise each alert in turn, to try the Windows notifications |
 
 **Demo mode.** `npm run demo` runs the map, tips and Work layer on recorded FRM data from `test/fixtures`. It needs no game and runs on any OS. Belts, rails and power lines are drawn between the recorded machines, so they are not a real world's layout. It only works from a source checkout.
