@@ -5,11 +5,12 @@ import { useState } from 'react';
 import { Button, Checkbox, Flex, Input, List, Space } from 'antd';
 import { ArrowRightOutlined, CloseOutlined } from '@ant-design/icons';
 import { Tabler } from '../tabler.jsx';
+import { pinsOf } from '../links.js';
 
 /** { [pinId]: open task count } for the pin badge. */
 export const pinTaskCounts = (userTasks, done) => {
   const n = {};
-  for (const t of userTasks) if (t.pin && !done[t.key]) n[t.pin] = (n[t.pin] || 0) + 1;
+  for (const t of userTasks) if (!done[t.key]) for (const id of pinsOf(t)) n[id] = (n[id] || 0) + 1;
   return n;
 };
 

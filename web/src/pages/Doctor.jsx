@@ -89,7 +89,7 @@ export default function Doctor({ go }) {
   const opened = every.find((d) => d.key === open);
 
   if (state === 'loading') return <Card size="small"><Skeleton active /></Card>;
-  if (state === 'closed' || !doc) return <Card size="small"><Empty description="The game is closed. The doctor needs live data." /></Card>;
+  if ((state === 'closed' && !c.status?.last) || !doc) return <Card size="small"><Empty description="The game is closed. The doctor needs live data." /></Card>;
 
   const banner = doc.paused ? <Alert type="info" showIcon={false} title="Game paused. Diagnoses show the last check." /> : null;
   const tools = (
