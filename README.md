@@ -114,48 +114,28 @@ Satiscope runs locally on Windows. Use the installer or run from source.
 
 ### Installation
 
-**Installer.** Download `Satiscope-Setup-<version>.exe` from the [latest release](https://github.com/douwekoot/Satiscope/releases/latest) and run it. It installs for your Windows user and needs no admin rights. It can also set up FRM, FRM autostart, a firewall rule and the world map.
+**Installer.** Download `Satiscope-Setup-<version>.exe` from the [latest release](https://github.com/douwekoot/Satiscope/releases/latest) and run it. It installs per user, without admin rights, and can set up FRM, its autostart, a firewall rule and the world map.
 
 > [!NOTE]
-> The installer is not code-signed, so Windows SmartScreen may warn. Choose More info, then Run anyway.
+> The installer is not code-signed. If SmartScreen warns, choose More info, then Run anyway.
 
-Your choices are saved in `%APPDATA%\Satiscope\config.json`. Run the installer again to change them.
-
-**Updates.** The app checks GitHub Releases every 6 hours and offers a newer version in a notice and in Settings > Updates. Installing downloads the new installer, checks its SHA-256 and runs it silently. Each release needs a `.sha256` file next to the installer. While the repo is private, paste a read-only GitHub token in Settings > Updates. It is stored encrypted for your Windows user.
-
-To build the installer yourself, run `npm run app:installer` (needs [Inno Setup](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`).
+**Updates.** The app checks GitHub Releases every 6 hours and offers new versions in Settings > Updates. While the repo is private, add a read-only GitHub token there. It is stored encrypted.
 
 **From source:**
 
-1. Clone the repo:
+1. Clone the repo and install packages:
    ```sh
    git clone https://github.com/douwekoot/Satiscope.git
-   ```
-2. Install NPM packages:
-   ```sh
    npm install
    ```
-3. Enable FRM's web server autostart in the game, or run `/frm http start` after loading a world. FRM uses port 8080.
-4. FRM listens on all network interfaces. Block it from your network in an administrator PowerShell:
-   ```powershell
-   New-NetFirewallRule -DisplayName "Block FRM 8080 inbound" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Block
-   ```
-5. *(optional)* Copy `companion.config.example.json` to `companion.config.json` or `%APPDATA%\Satiscope\config.json` and edit settings.
-
-   | Key | Default | Function |
-   |---|---|---|
-   | `world` | `null` | Limit autostart to a world |
-   | `host` | `http://127.0.0.1:8080` | FRM address |
-   | `port` | 8091 | Local app port |
-   | `interval` | 30 | Poll interval in seconds (minimum 5) |
-   | `saveDir` | `null` | Save folder (defaults to the game save directory) |
-   | `app` | `true` | Open in desktop app; false opens browser and tray |
-   | `areas` | | Work options |
-6. *(optional)* Download the world map image:
-   ```sh
-   npm run map:fetch
-   ```
-   For a sharper map when zoomed in, run `npm run map:extract` (needs the .NET 10 SDK). It reads the 8192 px map from your own game install and saves it locally. The map uses it automatically.
+2. Enable FRM's web server autostart in the game, or run `/frm http start` after loading a world.
+3. > [!IMPORTANT]
+   > FRM listens on all network interfaces. Block port 8080 inbound in an administrator PowerShell:
+   > ```powershell
+   > New-NetFirewallRule -DisplayName "Block FRM 8080 inbound" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Block
+   > ```
+4. *(optional)* Copy `companion.config.example.json` to `companion.config.json` or `%APPDATA%\Satiscope\config.json`. It lists every setting.
+5. *(optional)* `npm run map:fetch` downloads the world map. `npm run map:extract` builds a sharper one from your game install (needs the .NET 10 SDK).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -165,112 +145,17 @@ To build the installer yourself, run `npm run app:installer` (needs [Inno Setup]
 ## Usage
 
 ```sh
-npm start
+npm start        # app at http://127.0.0.1:8091/
+npm run app      # desktop window
+npm run demo     # recorded data, no game needed
 ```
 
-Open `http://127.0.0.1:8091/`. The desktop app opens it too.
+Useful flags: `--port`, `--interval`, `--headless` (no window). When the game isn't running, the map uses the newest save.
 
-| Flag | Default | What it does |
-|---|---|---|
-| `--config <file>` | see Installation | Settings file |
-| `--interval <s>` | 30 | Poll interval (minimum 5 seconds) |
-| `--host <url>` | `http://127.0.0.1:8080` | FRM address |
-| `--port <n>` | 8091 | Local app port |
-| `--no-serve` | off | Disable the server |
-| `--headless` | off | Core only: no console summary, no window |
-| `--save-dir <dir>` | game save directory | Offline map save location |
-| `--demo` | off | Replay recorded FRM data instead of the game (`npm run demo`) |
-| `--demo-alerts` | off | With `--demo`: raise each alert in turn |
-
-**Pages.**
-
-* **Dashboard:** favourites, problems (Mark fixed, Snooze) and items. **Simple** shrinks it to one screen for a window beside the game: the map, the top problem, the next few, key figures and your open tasks. Click anything to open it in the full view.
-* **Overview:** items per minute, your factories and what each makes and uses, and charts over time.
-* **Map:** see below.
-* **Work:** tasks, see below.
-* **Power:** consumption, max consumption and capacity as in the game, a forecast, and power over time.
-* **Transport:** trains for now.
-* **Storage:** every container (full, unchanged or empty) and stock per item.
-* **Settings:** history, backups and updates.
-
-Charts show 1 h, 24 h or 7 d. A tripped fuse or low batteries show as Power problems. While the window is not in front, alerts appear as notifications. The first map page is still at `/map`.
-
-**Map.** Search for an area, machine, train or station and the map flies to it. **Layers** shows or hides machines, generators, storage, belts, pipes, rails, hypertubes, trains, stations, power lines, resource nodes, area names, the grid, players and pins. **Filters** narrow resource nodes (resource, purity, miner) and machines and generators (state, type). **Problems only** fades everything that is fine. Click any icon, line or node for its details. Layers, filters and the view are remembered. The switch at the bottom right changes between the Colour map and the Dark map.
-
-When the game isn't running, the map uses the newest save. Save mode shows structures and connections, but not live states or power.
-
-**Pins.** Click **Pin**, then the map, or right-click the map and choose **Add pin here**. Each pin has a title, a note and a kind. Pins are kept per world in this browser or app window. The arrow next to **Pin** exports them to JSON and imports them.
-
-**Work.** Groups machines within 150 m into areas and suggests tasks for them. You can add your own projects, phases and tasks, drag tasks between them and check them off. Suggestions are hidden on All tasks until you tick **Show suggested**. **Export** and **Import** save your own work as a `.stsc` file ([format](docs/work-list-format.md)).
-
-The largest production area is the **hub**. Configure it under `areas`:
-
-| Key | Default | What it does |
-|---|---|---|
-| `hubName` | `"Main factory"` | Hub name |
-| `stockFloor` | `null` | Hub floor for outpost deliveries; enables stock tasks and table |
-| `suppliers` | `[]` | Outposts supplying the hub or power plants |
-| `halls` | `[]` | Elevator stops that group storage across a floor |
-| `localParts` | `false` | Add tasks to produce supplied parts on hub floors |
-
-Floors follow Personnel Elevator stops. Storage counts as unused when it is empty or unchanged for 30 active game minutes.
-
-**Tips.** Satiscope reports power and production issues, idle machines, stopped or derailed trains, full storage and shortages. Tips are rule-based. Repeats are limited, and tips pause with the game.
-
-**Alerts.** The desktop app shows a Windows notification for:
-
-- Fuse tripped on a circuit.
-- Batteries empty within 10 minutes, or already empty.
-- Train derailed.
-- Storage full (off by default).
-
-Each problem shows once, with a reminder every 30 minutes. There are no alerts while the app has focus or the game is paused. Clicking a notification opens the problem on the map. Change this in Settings. To try alerts without the game, run `npm run app -- --demo --demo-alerts`. Windows shows notifications only for the installed app.
-
-**History.** About once a minute the companion saves power, machine counts, full storage, trains and the biggest item rate to `history.sqlite` in `%APPDATA%\Satiscope`. Nothing leaves your computer. It keeps 30 days by default. Change this in Settings or in the `history` block of your settings file (0 days turns it off and deletes it).
-
-**Backups.** The companion copies the newest save of your three most recent worlds to `%APPDATA%\Satiscope\backups\<save name>\` at startup and every 30 minutes. It copies only changed saves and keeps the newest 20 per world. It never changes your game's save folder. Settings > Backups lists copies and has **Back up now**. To restore, close the game and copy a backup into your save folder.
-
-**API.** The app reads a local HTTP API on `127.0.0.1`, described in [docs/client-api.md](docs/client-api.md). Use it for scripts or another front end. `npm start -- --headless` runs the core alone.
-
-**Desktop app**
-
-```sh
-npm run app                        # own window; starts or reuses the companion
-npm run app:build                  # portable exe, no install needed
-npm run app:installer              # installer for releases
-npm run app:shortcuts              # Desktop and Start menu shortcuts (-- remove to undo)
-```
-
-Set `"app": false` to use the browser and a tray icon instead.
-
-**Start automatically.** The installer can add this. From source:
-
-```sh
-npm run autostart:install     # watcher at Windows logon
-npm run autostart:uninstall   # remove it
-```
-
-The watcher starts the companion when a world loads and stops it when you quit. Use `--session "<world>"` to pick a world or `--no-app` to skip the window.
-
-**Development.** `npm run dev` rebuilds the app on every edit (`npm run dev:demo` uses recorded data). Press F5 to see changes.
-
-**3D models.** Open `http://127.0.0.1:8091/model?f=<slug>`; the slug is the area name in lowercase with dashes. With the game and companion running, save the game, then:
-
-```sh
-npm run model:extract -- --list            # slugs of the production areas
-npm run model:extract -- rotor-factory     # writes public/models/rotor-factory/as-built.json
-```
-
-Rebuild designs go in `public/models/<slug>/rebuild.json`; `npm test` checks their balance. Models stay on your machine.
-
-**Security.**
-
-* The local server binds to `127.0.0.1` and accepts only `127.0.0.1` or `localhost` hosts.
-* FRM listens on all interfaces. Block it in Windows Firewall (see Installation).
-* Satiscope uses read-only FRM endpoints. It never reads or sends the FRM auth token.
-* Electron uses a sandboxed page with no Node.js or preload. It loads only `http://127.0.0.1:<port>`.
-
-_For all settings keys, please refer to [companion.config.example.json](companion.config.example.json)_
+* **Work** suggests tasks per area and takes your own. **Export** and **Import** use a `.stsc` file ([format](docs/work-list-format.md)).
+* **Backups** copy your newest saves to `%APPDATA%\Satiscope\backups`. To restore, copy one back into your save folder.
+* The local HTTP API is in [docs/client-api.md](docs/client-api.md).
+* The server binds to `127.0.0.1` only. Satiscope never reads or sends the FRM auth token.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
