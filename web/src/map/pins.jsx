@@ -11,6 +11,7 @@ import { cellOf } from './MapCanvas.jsx';
 import { tablerPaths } from '../tabler.jsx';
 
 export const PIN_KINDS = ['Note', 'To build', 'Resource', 'Danger', 'Base'];
+const KINDS_ALL = [...PIN_KINDS, 'Area']; // Area is a pin with a box (`box: [x0, y0, x1, y1]`, metres), drawn as a rectangle
 const pinsKey = (world) => `sc-pins-${world || 'default'}`;
 
 /* Head shapes in unit coordinates; the shape and a Tabler glyph tell the kind apart, not only the colour.
@@ -30,6 +31,7 @@ const pathOf = (kind) => paths[kind] ??= tablerPaths(ICON[kind] || ICON.Note).ma
 
 /** One pin glyph on a canvas: a stem down to the point, a light head shaped by kind with its icon inside. */
 function glyph(ctx, kind, x, y, tasks) {
+  if (kind === 'Area') kind = 'Base';
   const hy = y - PIN_HEAD; const fill = fillOf(kind);
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, hy); ctx.lineCap = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = C.ground; ctx.stroke();
   ctx.lineWidth = 1.8; ctx.strokeStyle = fill; ctx.stroke();
@@ -51,6 +53,7 @@ function glyph(ctx, kind, x, y, tasks) {
 /** Draws the pins in view; the title sits on a dark plate from a low zoom. sx/sy map metres to screen px. tasks: { [pinId]: open task count }. */
 export function drawPins(ctx, pins, { sx, sy, inView, scale, sel, ring, tasks = {}, rings }) {
   for (const p of pins) {
+    if (p.box) { drawAreaPin(ctx, p, { sx, sy, sel, ring, tasks, rings }); continue; }
     if (!inView([p.x, p.y])) continue;
     const x = sx(p.x); const y = sy(p.y);
     glyph(ctx, p.kind, x, y, tasks[p.id]);
@@ -64,8 +67,31 @@ export function drawPins(ctx, pins, { sx, sy, inView, scale, sel, ring, tasks = 
   }
 }
 
+/** An area you drew: a dashed rectangle with its name on a plate at the top left corner. */
+function drawAreaPin(ctx, p, { sx, sy, sel, ring, tasks, rings }) {
+  const x0 = sx(p.box[0]); const y0 = sy(p.box[1]); const x1 = sx(p.box[2]); const y1 = sy(p.box[3]);
+  const on = sel === p.id || rings?.has(p.id);
+  ctx.save(); ctx.setLineDash([8, 4]);
+  if (on) { ctx.fillStyle = 'rgba(255,111,0,0.10)'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  ctx.lineWidth = on ? 2.4 : 1.6; ctx.strokeStyle = on ? C.orange : C.text; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.restore();
+  ctx.font = '500 12px Roboto, sans-serif'; ctx.textBaseline = 'middle';
+  const n = tasks?.[p.id] ? `  ${tasks[p.id]}` : '';
+  const w = ctx.measureText(p.title + n).width;
+  ctx.fillStyle = C.ground; ctx.globalAlpha = 0.92; ctx.beginPath(); ctx.roundRect(x0, y0 - 18, w + 10, 18, 3); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.fillStyle = C.text; ctx.fillText(p.title + n, x0 + 5, y0 - 9);
+}
+
+/** Does a click at screen (px, py) hit this area pin: its name plate or a 6 px band around its edge. */
+export function hitAreaPin(p, px, py, { sx, sy }) {
+  const x0 = sx(p.box[0]); const y0 = sy(p.box[1]); const x1 = sx(p.box[2]); const y1 = sy(p.box[3]);
+  const inPlate = px >= x0 && px <= x0 + Math.max(60, p.title.length * 7 + 14) && py >= y0 - 18 && py <= y0;
+  const inOuter = px >= x0 - 6 && px <= x1 + 6 && py >= y0 - 6 && py <= y1 + 6; const inInner = px > x0 + 6 && px < x1 - 6 && py > y0 + 6 && py < y1 - 6;
+  return inPlate || (inOuter && !inInner);
+}
+
 /** The same glyph as SVG, for the key, the form and the detail card. */
 export function PinGlyph({ kind, size = 18 }) {
+  if (kind === 'Area') return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flex: 'none', display: 'block' }}><rect x="3" y="5" width="18" height="14" fill="none" stroke={C.text} strokeWidth="2" strokeDasharray="4 2.5" /></svg>;
   const pts = SHAPES[kind]; const fill = fillOf(kind);
   const head = pts ? <polygon points={pts.map(([x, y]) => `${12 + x * 9},${12 + y * 9}`).join(' ')} fill={fill} stroke={C.ground} strokeWidth="1.6" strokeLinejoin="round" />
     : <circle cx="12" cy="12" r="9" fill={fill} stroke={C.ground} strokeWidth="1.6" />;
@@ -84,7 +110,8 @@ export function cleanPin(p) {
   const title = typeof p.title === 'string' ? p.title.trim().slice(0, 120) : '';
   if (!title) return null;
   return { id: p.id.slice(0, 64), x, y, title, note: typeof p.note === 'string' ? p.note.slice(0, 4000) : '',
-    kind: PIN_KINDS.includes(p.kind) ? p.kind : 'Note', created: Number.isFinite(Number(p.created)) ? Number(p.created) : Date.now() };
+    kind: KINDS_ALL.includes(p.kind) ? p.kind : 'Note',
+    ...(Array.isArray(p.box) && p.box.length === 4 && p.box.every((n) => Number.isFinite(Number(n))) ? { box: p.box.map(Number) } : {}), created: Number.isFinite(Number(p.created)) ? Number(p.created) : Date.now() };
 }
 const read = (key) => { try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v.map(cleanPin).filter(Boolean) : []; } catch { return []; } };
 
@@ -132,7 +159,7 @@ export function PinForm({ pin, editing, onSave, onCancel }) {
   const [form] = Form.useForm();
   const save = () => form.validateFields().then((v) => onSave({ title: v.title.trim(), note: v.note || '', kind: v.kind })).catch(() => {});
   return (
-    <Card size="small" className="pinform" role="dialog" aria-label={editing ? 'Edit pin' : 'New pin'} title={editing ? 'Edit pin' : 'New pin'}
+    <Card size="small" className="pinform" role="dialog" aria-label={editing ? 'Edit pin' : 'New pin'} title={pin.box ? (editing ? 'Edit area' : 'New area') : editing ? 'Edit pin' : 'New pin'}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } }}
       onContextMenu={withContext([
         { key: 'save', icon: <CheckOutlined />, label: editing ? 'Save' : 'Add pin' },
@@ -142,12 +169,12 @@ export function PinForm({ pin, editing, onSave, onCancel }) {
       actions={[<Flex key="a" justify="flex-end" gap={8} style={{ paddingInline: 12 }}><Button onClick={onCancel}>Cancel</Button><Button type="primary" onClick={save}>{editing ? 'Save' : 'Add pin'}</Button></Flex>]}>
       <div className="sub" style={{ marginBottom: 12, marginLeft: 0 }}>{cellOf(pin.x, pin.y)} · {fmt(pin.x)} m, {fmt(pin.y)} m</div>
       <Form form={form} layout="vertical" initialValues={{ title: pin.title || '', note: pin.note || '', kind: pin.kind || 'Note' }} onFinish={save}>
-        <Form.Item name="title" label="Title" rules={[{ required: true, whitespace: true, message: 'Give the pin a title.' }]}>
-          <Input autoFocus maxLength={120} placeholder="What is here" onPressEnter={save} />
+        <Form.Item name="title" label={pin.box ? 'Name' : 'Title'} rules={[{ required: true, whitespace: true, message: pin.box ? 'Give the area a name.' : 'Give the pin a title.' }]}>
+          <Input autoFocus maxLength={120} placeholder={pin.box ? 'Name of the area' : 'What is here'} onPressEnter={save} />
         </Form.Item>
-        <Form.Item name="kind" label="Kind">
+        {pin.box ? null : <Form.Item name="kind" label="Kind">
           <Select options={PIN_KINDS.map((k) => ({ value: k, label: <Flex align="center" gap={8}><PinGlyph kind={k} />{k}</Flex> }))} />
-        </Form.Item>
+        </Form.Item>}
         <Form.Item name="note" label="Note" style={{ marginBottom: 0 }}>
           <Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} maxLength={4000} placeholder="Optional" />
         </Form.Item>

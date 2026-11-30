@@ -3,7 +3,7 @@
 // Coordinates are metres (the game sends centimetres), y down, like the map image.
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { C } from '../theme.js';
-import { PIN_HEAD, drawPins } from './pins.jsx';
+import { PIN_HEAD, drawPins, hitAreaPin } from './pins.jsx';
 import { drawPole, drawExtractor, drawGenerator, drawHyperEntrance, drawMachine, drawNode, drawPlayer, drawStation, drawStorage, drawTrain } from './markers.js';
 
 export const WORLD = { x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750 };
@@ -52,6 +52,7 @@ export const nodeName = (t) => {
 export const PURITY_R = { Impure: 3, Normal: 4, Pure: 5 };
 const purityOf = (p) => { const s = String(p || ''); return /pure/i.test(s) && !/im/i.test(s) ? 'Pure' : /impure|poor/i.test(s) ? 'Impure' : 'Normal'; };
 
+const measure = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null; // text width for hit-testing labels
 const POLE_MIN_SCALE = 0.08; // px per metre: poles are drawn and clickable from here
 const LAYER_NAME = { belts: 'Conveyor belt', rails: 'Railway', cables: 'Power line', pipes: 'Pipeline', hypertubes: 'Hypertube' };
 
@@ -140,7 +141,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     for (const n of s.nodes) {
       if (!inView(n.xy) || !nodeShown(n, flt)) continue;
       const x = sx(n.xy[0]); const y = sy(n.xy[1]);
-      const r = drawNode(ctx, n, x, y, v.scale, RES[n.type] || C.text3, PURITY_R[n.purity], RES_CODE[n.type]);
+      const r = drawNode(ctx, n, x, y, v.scale, RES[n.type] || C.text3, PURITY_R[n.purity], RES_CODE[n.type], P.icons?.get(n.type));
       if (sel === n.id) selRing(x, y, r + 4);
     }
     ctx.globalAlpha = 1;
@@ -243,6 +244,15 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     ctx.font = '500 11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5;
     for (const [t, x, y] of labels) { ctx.strokeStyle = C.ground; ctx.strokeText(t, x, y); ctx.fillStyle = C.text; ctx.fillText(t, x, y); }
   }
+  if (L.has('areaboxes')) { // the boxes the areas are made of: dashed outlines, so an area can be seen and clicked
+    ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = C.text3; ctx.globalAlpha = only ? 0.25 : 0.8;
+    for (const a of m.areas) {
+      if (a.box[2] < vx0 || a.box[0] > vx1 || a.box[3] < vy0 || a.box[1] > vy1) continue;
+      if (sel === `area-${a.id}`) continue;
+      ctx.strokeRect(sx(a.box[0]), sy(a.box[1]), (a.box[2] - a.box[0]) * v.scale, (a.box[3] - a.box[1]) * v.scale);
+    }
+    ctx.restore();
+  }
   if (L.has('areas')) {
     ctx.font = '500 12px Roboto, sans-serif'; ctx.textBaseline = 'middle';
     // A label that would overlap one already drawn is left out; bigger areas and the selected one go first.
@@ -256,7 +266,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
       if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
       taken.push(box);
       ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.lineJoin = 'round'; ctx.strokeText(a.name, x, y); ctx.fillStyle = C.text; ctx.fillText(a.name, x, y);
-      if (sel === `area-${a.id}`) { ctx.strokeStyle = C.orange; ctx.lineWidth = 2; ctx.strokeRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12); }
+      if (sel === `area-${a.id}`) { ctx.fillStyle = 'rgba(255,111,0,0.10)'; ctx.fillRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12); ctx.strokeStyle = C.orange; ctx.lineWidth = 2; ctx.strokeRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12); }
     }
   }
   if (L.has('players')) {
@@ -272,13 +282,13 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
   ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]);
 
-const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, pins = [], pinTasks, pinRings, placing, onPlace, onContext, anchor, initialView }, ref) {
+const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, icons, pins = [], pinTasks, pinRings, placing, onPlace, onContext, anchor, initialView }, ref) {
   const canvas = useRef(null); const wrap = useRef(null);
   const view = useRef(initialView?.scale ? { cx: initialView.cx, cy: initialView.cy, scale: initialView.scale } : { cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
   const size = useRef({ w: 800, h: 600 });
   const dirty = useRef(true);
   const props = useRef({});
-  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, placing, anchor };
+  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, placing, anchor, icons };
   const fitted = useRef(!!initialView?.scale);
   const zoomedAt = useRef(0); // last wheel or button zoom step (see frame)
 
@@ -380,7 +390,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     return () => cancelAnimationFrame(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings]);
+  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, icons, icons?.size]);
   useEffect(() => { dirty.current = true; }, [anchor?.el, anchor?.xy?.[0], anchor?.xy?.[1]]);
 
   // size
@@ -411,7 +421,9 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     // pins sit on top: the head (above the point) or the point itself wins over anything under it
     if (L.has('pins')) {
       let pb = null; let pd = 144;
+      const toX = (X) => (X - v.cx) * v.scale + w / 2; const toY = (Y) => (Y - v.cy) * v.scale + h / 2;
       for (const p of pl) {
+        if (p.box) { if (hitAreaPin(p, px, py, { sx: toX, sy: toY }) && 100 < pd) { pb = p; } continue; }
         const x = (p.x - v.cx) * v.scale + w / 2; const y = (p.y - v.cy) * v.scale + h / 2;
         const d = Math.min((x - px) ** 2 + (y - PIN_HEAD - py) ** 2, (x - px) ** 2 + (y - py) ** 2 * 4);
         if (d < pd) { pd = d; pb = p; }
@@ -447,7 +459,14 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
         }
       }
     }
-    if (!best && L.has('areas')) for (const a of m.areas) { if (wx >= a.box[0] - 6 / v.scale && wx <= a.box[2] + 6 / v.scale && wy >= a.box[1] - 6 / v.scale && wy <= a.box[3] + 6 / v.scale) { best = { ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' }; break; } }
+    if (!best && L.has('areas')) { // the name beside a factory is clickable too
+      measure.font = '500 12px Roboto, sans-serif';
+      for (const a of m.areas) {
+        const lx = (a.box[2] - v.cx) * v.scale + w / 2 + 8; const ly = ((a.box[1] + a.box[3]) / 2 - v.cy) * v.scale + h / 2;
+        if (px >= lx && px <= lx + measure.measureText(a.name).width + 14 && Math.abs(py - ly) <= 10) { best = { ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' }; break; }
+      }
+    }
+    if (!best && (L.has('areas') || L.has('areaboxes'))) for (const a of m.areas) { if (wx >= a.box[0] - 6 / v.scale && wx <= a.box[2] + 6 / v.scale && wy >= a.box[1] - 6 / v.scale && wy <= a.box[3] + 6 / v.scale) { best = { ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' }; break; } }
     void near;
     return best;
   };

@@ -11,9 +11,10 @@ import listCheck from '@tabler/icons/outline/list-check.svg?raw';
 import clipboardPlus from '@tabler/icons/outline/clipboard-plus.svg?raw';
 import droplet from '@tabler/icons/outline/droplet.svg?raw';
 import arrowBarDown from '@tabler/icons/outline/arrow-bar-down.svg?raw';
+import playerPlay from '@tabler/icons/outline/player-play.svg?raw';
 import map2 from '@tabler/icons/outline/map-2.svg?raw';
 
-const RAW = { notes: notes, hammer, diamond, 'alert-triangle': alertTriangle, home, 'map-pin': mapPin, 'list-check': listCheck, 'clipboard-plus': clipboardPlus, 'map-2': map2, droplet, 'arrow-bar-down': arrowBarDown };
+const RAW = { notes: notes, hammer, diamond, 'alert-triangle': alertTriangle, home, 'map-pin': mapPin, 'list-check': listCheck, 'clipboard-plus': clipboardPlus, 'map-2': map2, 'player-play': playerPlay, droplet, 'arrow-bar-down': arrowBarDown };
 const cache = {};
 
 /** Path data (24 x 24 box, stroke 2) of an icon, without the empty bounding path. */
