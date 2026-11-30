@@ -279,3 +279,16 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .flowsvg path.link { fill: none; stroke: var(--line); stroke-opacity: .5; }
 .flowsvg path.link.on { stroke: var(--text2); stroke-opacity: .85; }
 .flowsvg path.link.off { stroke-opacity: .12; }
+
+/* Factory doctor (doctor.jsx, pages/Doctor.jsx) */
+.dcover { display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
+.dcover .ant-progress { margin: 0; }
+.dsect { display: flex; flex-direction: column; gap: 8px; }
+.dsect-h { font-size: 14px; font-weight: 500; color: var(--text2); }
+.dfix { padding: 8px 0; border-top: 1px solid var(--border); }
+.dfix:first-of-type { border-top: 0; padding-top: 0; }
+.chainstep { display: flex; flex-direction: column; gap: 2px; }
+.dsect .ant-timeline { margin-top: 4px; }
+.fdiag { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--border); }
+.fdiag:first-child { border-top: 0; padding-top: 0; }
+.fdiag-rule { padding-left: 22px; color: var(--text2); }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, App as AntApp, Badge, Button, ConfigProvider, Drawer, Empty, Flex, Grid, Layout, Menu, Tooltip, Typography } from 'antd';
 import {
   AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, CompressOutlined, NodeIndexOutlined, ExpandOutlined, InboxOutlined,
-  MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PauseOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
+  MedicineBoxOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PauseOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
 } from '@ant-design/icons';
 import { C, themeConfig } from './theme.js';
 import { CompanionProvider, gameState, useCompanion } from './companion.jsx';
@@ -12,6 +12,7 @@ import Trains from './pages/Trains.jsx';
 import Power from './pages/Power.jsx';
 import Work from './pages/Work.jsx';
 import Overview from './pages/Overview.jsx';
+import Doctor from './pages/Doctor.jsx';
 import Storage from './pages/Storage.jsx';
 import Settings from './pages/Settings.jsx';
 import Simple from './pages/Simple.jsx';
@@ -22,6 +23,7 @@ import './styles.css';
 const NAV = [
   { key: 'dashboard', icon: <AppstoreOutlined />, label: 'Dashboard' },
   { key: 'overview', icon: <BarChartOutlined />, label: 'Overview' },
+  { key: 'doctor', icon: <MedicineBoxOutlined />, label: 'Doctor' },
   { key: 'map', icon: <CompassOutlined />, label: 'Map' },
   { key: 'work', icon: <CheckSquareOutlined />, label: 'Work' },
   { key: 'power', icon: <ThunderboltOutlined />, label: 'Power' },
@@ -32,10 +34,10 @@ const NAV = [
   { key: 'server', icon: <CloudServerOutlined />, label: 'Server', disabled: true },
   { key: 'settings', icon: <SettingOutlined />, label: 'Settings' },
 ];
-const TITLES = { overview: 'Overview', dashboard: 'Dashboard', map: 'Map', work: 'Work', trains: 'Transport', power: 'Power', storage: 'Storage', settings: 'Settings' };
+const TITLES = { overview: 'Overview', doctor: 'Doctor', dashboard: 'Dashboard', map: 'Map', work: 'Work', trains: 'Transport', power: 'Power', storage: 'Storage', settings: 'Settings' };
 
 // Pages register here as the port goes on. Until a page exists it shows a placeholder.
-const PAGES = { dashboard: Dashboard, overview: Overview, map: MapPage, trains: Trains, power: Power, work: Work, storage: Storage, settings: Settings };
+const PAGES = { dashboard: Dashboard, overview: Overview, doctor: Doctor, map: MapPage, trains: Trains, power: Power, work: Work, storage: Storage, settings: Settings };
 
 function useHashPage() {
   const read = () => { const k0 = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; const k = k0 === 'history' ? 'power' : k0; /* History became charts on Power and Overview */ return TITLES[k] ? k : 'dashboard'; };
