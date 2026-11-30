@@ -125,7 +125,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - `electron/main.cjs`: desktop app (Electron, devDependency). Reuses a companion that answers `/api/status` on
   `--port`, else spawns `src/index.js` with the given flags via Electron's binary with
   `ELECTRON_RUN_AS_NODE`, and stops only the one it started. Window state in `%APPDATA%/Satiscope/window-state.json`.
-  Icon from `scripts/app-icon.js` (pure Node PNG/ICO, ink ground, paper roundel, amber tick). Packaged with
+  Icon from `scripts/app-icon.js` (pure Node PNG/ICO, raised grey ground, white roundel, orange tick). Packaged with
   asar off; builds leave out `public/assets/` (game art). `--watch` runs the watcher detached and exits.
   `"app": false`: no window; opens the browser and keeps a tray icon while it owns the companion (attached: tray +
   notification only, nothing over the game).

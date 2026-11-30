@@ -1,6 +1,7 @@
-// Draws the desktop app icon (electron/icon.png + electron/icon.ico) in the map's design language:
-// ink ground, paper mark. The mark is a timetable roundel: a paper ring crossed by a rule, with an amber
-// tick for the one attention colour. No game art. Pure Node (zlib), no dependencies.
+// Draws the desktop app icon (electron/icon.png + electron/icon.ico) in the app's design language:
+// raised grey ground, white mark. The mark is a timetable roundel: a white ring crossed by a rule, with an
+// orange tick for the one attention colour. Keep in step with web/logo.svg and Logo in web/src/App.jsx.
+// No game art. Pure Node (zlib), no dependencies.
 // Usage: node scripts/app-icon.js
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -8,9 +9,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'electron');
-const INK = [0x10, 0x15, 0x1c];
-const PAPER = [0xe8, 0xe4, 0xda];
-const AMBER = [0xf0, 0xa7, 0x3a];
+const GROUND = [0x28, 0x28, 0x2c]; // raised #28282c
+const WHITE = [0xf5, 0xf5, 0xf5]; // text #f5f5f5
+const ORANGE = [0xff, 0x6f, 0x00]; // orange #ff6f00
 
 // Shape in unit coordinates (0..1). Returns the colour at a point, or null for transparent.
 function shade(x, y) {
@@ -18,10 +19,10 @@ function shade(x, y) {
   const cx = Math.min(Math.max(x, r), 1 - r), cy = Math.min(Math.max(y, r), 1 - r);
   if (Math.hypot(x - cx, y - cy) > r) return null;
   const d = Math.hypot(x - 0.5, y - 0.5);
-  if (d > 0.27 && d < 0.355) return PAPER; // ring
-  if (Math.abs(y - 0.5) < 0.045 && x > 0.12 && x < 0.88) return PAPER; // rule through it
-  if (Math.abs(x - 0.5) < 0.045 && y > 0.6 && y < 0.72) return AMBER; // amber tick below the rule
-  return INK;
+  if (d > 0.27 && d < 0.355) return WHITE; // ring
+  if (Math.abs(y - 0.5) < 0.045 && x > 0.12 && x < 0.88) return WHITE; // rule through it
+  if (Math.abs(x - 0.5) < 0.045 && y > 0.6 && y < 0.72) return ORANGE; // orange tick below the rule
+  return GROUND;
 }
 
 function render(size, ss = 4) {
