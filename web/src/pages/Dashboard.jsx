@@ -4,7 +4,7 @@ import {
   App as AntApp, Button, Card, Checkbox, Divider, Empty, Flex, Grid, List, Popover, Progress, Space, Statistic, Table, TimePicker, Tooltip, Typography,
 } from 'antd';
 import {
-  AimOutlined, ArrowRightOutlined, CheckCircleFilled, CheckOutlined, CheckSquareOutlined, ClockCircleOutlined, DownOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined,
+  AimOutlined, ArrowRightOutlined, CheckCircleFilled, CheckOutlined, CheckSquareOutlined, ClockCircleOutlined, DownOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined, MedicineBoxOutlined,
 } from '@ant-design/icons';
 // Slim favourites: one line of small figures.
 const FAV_STAT = { content: { fontSize: 16 }, title: { fontSize: 12, marginBottom: 0 } };
@@ -168,6 +168,8 @@ function ProblemActions({ onAct, count }) {
 }
 
 const GROUPS = [['Power', 'red'], ['Trains', 'hatch'], ['Supply', 'orange']];
+/* Trains plus the factory doctor's belt, pipe and backed up problems: the Transport group. */
+const GROUP_LABEL = { Trains: 'Transport' };
 function ProblemList({ list, curKey, onPick, onAct }) {
   const [picked, setPicked] = useState([]);
   const [selecting, setSelecting] = useState(false);
@@ -198,7 +200,7 @@ function ProblemList({ list, curKey, onPick, onAct }) {
         return (
           <div key={g}>
             <Flex align="center" gap={6} style={{ padding: '8px 0 4px' }}>
-              <Mark sev={sev} size={10} /><Text type="secondary" style={{ fontSize: 12 }}>{g} <span className="num">{grows.length}</span></Text>
+              <Mark sev={sev} size={10} /><Text type="secondary" style={{ fontSize: 12 }}>{GROUP_LABEL[g] || g} <span className="num">{grows.length}</span></Text>
             </Flex>
             <Table size="small" pagination={false} rowKey="key" dataSource={grows} showHeader={false}
               rowSelection={selecting ? { selectedRowKeys: keys.filter((k) => gkeys.includes(k)), onChange: (ks) => setPicked([...picked.filter((k) => !gkeys.includes(k)), ...ks]) } : undefined}
@@ -237,6 +239,7 @@ function DetailPanel({ M, s, go, curKey, onAct, narrow }) {
   const actions = (
     <Space size={4} wrap>
       {onAct && isIssue ? <ProblemActions key={curKey} onAct={onAct} /> : null}
+      {curKey?.startsWith('doc-') ? <Button size="small" icon={<MedicineBoxOutlined />} onClick={() => go('doctor', curKey.slice(4))}>Open in Doctor</Button> : null}
       {mapTo ? <Button size="small" icon={<AimOutlined />} onClick={() => go('map', mapTo)} aria-label={`Show ${s.title.toLowerCase()} on the map`}>Show on map</Button> : null}
     </Space>
   );

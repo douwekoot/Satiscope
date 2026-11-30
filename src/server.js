@@ -13,6 +13,7 @@ import { HISTORY_DEFAULTS, cleanHistorySettings } from './history.js';
 import { FORECAST_DEFAULTS, cleanForecastSettings, forecastOf } from './forecast.js';
 import { BACKUP_DEFAULTS, cleanBackupSettings } from './backups.js';
 import { UPDATE_DEFAULTS, cleanUpdateSettings } from './updater.js';
+import { Doctor } from './doctor.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
@@ -70,6 +71,7 @@ export class CompanionServer {
     forecast = {}, // forecast thresholds (src/forecast.js FORECAST_DEFAULTS)
     updater = null, // Updater (src/updater.js): /api/update and the updates settings; null under --demo
     backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
+    doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
   } = {}) {
     Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history, backups, updater });
     updater?.setOnChange?.(() => this.#broadcast('update', updater.info()));
@@ -88,6 +90,7 @@ export class CompanionServer {
     this.save = null; // { file, time } when layers come from a save
     this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
     this.storageWatch = new StorageWatch();
+    this.doctor = new Doctor(doctor);
   }
 
   // --- state updates from index.js ---
@@ -122,6 +125,8 @@ export class CompanionServer {
     }, this.areaOpts);
     this.live.stock = stockList(this.live.areas, this.areaOpts);
     this.live.phases = phasesOf(this.areaOpts);
+    // Factory doctor: rule-based diagnoses of slow lines and generators (src/doctor.js), held while paused.
+    this.live.doctor = this.doctor.update(snapshot.data, this.live.areas, { paused: !!health?.paused, now });
     this.save = null;
     this.#broadcast('status', this.status());
     this.#broadcast('live', this.live);
@@ -452,6 +457,7 @@ export class CompanionServer {
       return json(res, this.feed.filter((t) => t.id > since));
     }
     if (p === '/api/live') return json(res, this.live ?? {});
+    if (p === '/api/doctor') return this.live?.doctor ? json(res, this.live.doctor) : json(res, { error: 'No live game data' }, 503);
     if (p === '/api/alerts') return json(res, this.alerts);
     if (p === '/api/settings') return json(res, this.settings());
     if (p === '/api/update') return this.updater ? json(res, this.updater.info()) : json(res, { error: 'Updates are not available' }, 503);
