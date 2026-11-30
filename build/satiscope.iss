@@ -167,11 +167,6 @@ begin
   Sleep(1000);
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
-begin
-  if CurStep = ssInstall then StopSatiscope;
-end;
-
 procedure InitializeWizard;
 begin
   TextPage := CreateInputQueryPage(wpSelectTasks, 'Satiscope settings',
@@ -232,6 +227,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
 begin
+  if CurStep = ssInstall then StopSatiscope;
   if (CurStep = ssPostInstall) and (not SkipSetup) then
   begin
     WizardForm.StatusLabel.Caption := 'Setting up Satiscope...';
