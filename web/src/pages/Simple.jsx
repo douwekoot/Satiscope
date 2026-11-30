@@ -4,7 +4,7 @@
 // hidden here. A click leaves Simple mode and opens the problem in the full Dashboard, or the thing on the full map.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Empty, Flex, Space, Tooltip, Typography } from 'antd';
-import { AimOutlined, ArrowRightOutlined, CheckCircleFilled, ExpandOutlined, EyeOutlined, MinusOutlined, PlusOutlined } from '@ant-design/icons';
+import { AimOutlined, ArrowRightOutlined, CheckCircleFilled, ExpandOutlined, EyeOutlined, MinusOutlined, PlusOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import { withContext } from '../contextmenu.jsx';
 import { C } from '../theme.js';
 import { useCompanion, useStaticLayers } from '../companion.jsx';
@@ -16,6 +16,7 @@ import MapCanvas, { prepStatic } from '../map/MapCanvas.jsx';
 import { useWorldBg } from '../map/worldbg.js';
 import { usePins } from '../map/pins.jsx';
 import { LAYERS0 } from './MapPage.jsx';
+import SimpleWork, { WORK0 } from './SimpleWork.jsx';
 
 const NONE = new Set(); // a stable empty set: a new one per render would redraw the map
 const ROW_H = 36; // px per row in the Next list; the list shows as many rows as its box holds
@@ -48,6 +49,7 @@ export default function Simple({ open }) {
   const [layers] = useStore('sc-map-layers', LAYERS0);
   const [mode] = useStore('sc-map-bg', 'colour');
   const bg = useWorldBg(mode);
+  const [wopt, setWopt] = useStore('sc-simple-work', WORK0);
   const [pins] = usePins(status?.health?.world || 'default');
   const L = useMemo(() => new Set(layers), [layers]);
   const canvas = useRef(null);
@@ -79,6 +81,8 @@ export default function Simple({ open }) {
 
   return (
     <div className="simplebody">
+     <div className="simplewrap">
+      <div className="simplemain">
       <div className="simplemap" aria-label="Factory map">
         <MapCanvas ref={canvas} M={M} S={S} layers={L} pins={pins} bg={bg} mode={mode} onlyProblems={false} problemIds={NONE}
           ringIds={rings} selId={null} onPick={(o) => { const t = mapTargetOf(o); if (t) open('map', t); }} />
@@ -87,6 +91,11 @@ export default function Simple({ open }) {
           <Tooltip title="Zoom out" placement="left"><Button icon={<MinusOutlined />} aria-label="Zoom out" onClick={() => canvas.current?.zoom(1 / 1.5)} /></Tooltip>
           <Tooltip title="Whole factory" placement="left"><Button icon={<ExpandOutlined />} aria-label="Whole factory" onClick={fitFactory} /></Tooltip>
         </Space.Compact>
+        {wopt.open ? null : (
+          <Tooltip title="Show work list" placement="right">
+            <Button className="simplework-show" icon={<UnorderedListOutlined />} aria-label="Show the work list" onClick={() => setWopt({ ...WORK0, ...wopt, open: true })} />
+          </Tooltip>
+        )}
       </div>
 
       <div className="simplestrip">
@@ -158,6 +167,9 @@ export default function Simple({ open }) {
           ))}
         </section>
       </div>
+      </div>
+      {wopt.open ? <SimpleWork M={M} open={open} onClose={() => setWopt({ ...WORK0, ...wopt, open: false })} /> : null}
+     </div>
     </div>
   );
 }
