@@ -4,7 +4,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { C } from '../theme.js';
 import { PIN_HEAD, drawPins, hitAreaPin } from './pins.jsx';
-import { drawShapePin, hitShapePin } from './draw.jsx';
+import { drawShapePin, handlesOf, hitShapePin, resizedBox } from './draw.jsx';
 import { drawPole, drawExtractor, drawGenerator, drawHyperEntrance, drawMachine, drawNode, drawPlayer, drawStation, drawStorage, drawTrain } from './markers.js';
 
 export const WORLD = { x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750 };
@@ -292,14 +292,14 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
       if (v.scale > 0.1) { ctx.font = '500 11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.strokeText(p.name, x + 12, y); ctx.fillStyle = C.text; ctx.fillText(p.name, x + 12, y); }
     }
   }
-  if (L.has('drawings')) for (const p of pinList) if (p.shape) drawShapePin(ctx, p, { sx, sy, on: sel === p.id || !!pinRings?.has(p.id) });
+  if (L.has('drawings')) for (const p of pinList) if (p.shape) drawShapePin(ctx, p, { sx, sy, on: sel === p.id || !!pinRings?.has(p.id), handles: sel === p.id });
   if (L.has('pins') && pinList.length) drawPins(ctx, pinList.filter((p) => !p.shape && !areaHidden?.has(p.id)), { sx, sy, inView, scale: v.scale, sel, ring, tasks: pinTasks, rings: pinRings });
 }
 
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
   ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]);
 
-const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, icons, areaHidden, areaCats, nets, hiLines, pins = [], pinTasks, pinRings, placing, onPlace, onContext, anchor, initialView }, ref) {
+const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, icons, areaHidden, areaCats, nets, hiLines, onResizePin, pins = [], pinTasks, pinRings, placing, onPlace, onContext, anchor, initialView }, ref) {
   const canvas = useRef(null); const wrap = useRef(null);
   const view = useRef(initialView?.scale ? { cx: initialView.cx, cy: initialView.cy, scale: initialView.scale } : { cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
   const size = useRef({ w: 800, h: 600 });
@@ -496,11 +496,25 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     const r = canvas.current.getBoundingClientRect(); const v = view.current; const { w, h } = size.current;
     return [((e.clientX - r.left - w / 2) / v.scale) + v.cx, ((e.clientY - r.top - h / 2) / v.scale) + v.cy];
   };
-  const onDown = (e) => { if (e.button !== 0) return; canvas.current.setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, cx: view.current.cx, cy: view.current.cy, moved: false }; };
+  // A selected rectangle, ellipse, line or arrow has handles: dragging one resizes it.
+  const handleAt = (e) => {
+    const P = props.current; const p = P.selId && P.layers.has('drawings') ? P.pins.find((x) => x.id === P.selId && x.shape) : null; if (!p) return null;
+    const r = canvas.current.getBoundingClientRect(); const v = view.current; const { w, h } = size.current;
+    const hs = handlesOf(p, (X) => (X - v.cx) * v.scale + w / 2, (Y) => (Y - v.cy) * v.scale + h / 2);
+    const i = hs.findIndex(([hx, hy]) => Math.hypot(hx - (e.clientX - r.left), hy - (e.clientY - r.top)) <= 9);
+    return i < 0 ? null : { p, i };
+  };
+  const onDown = (e) => {
+    if (e.button !== 0) return;
+    const hd = !props.current.placing && handleAt(e);
+    if (hd) { canvas.current.setPointerCapture?.(e.pointerId); drag.current = { resize: hd, moved: true }; return; }
+    canvas.current.setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, cx: view.current.cx, cy: view.current.cy, moved: false }; };
   const onMove = (e) => {
     const r = canvas.current.getBoundingClientRect(); const v = view.current; const { w, h } = size.current;
     onHover?.(((e.clientX - r.left - w / 2) / v.scale) + v.cx, ((e.clientY - r.top - h / 2) / v.scale) + v.cy);
-    const d = drag.current; if (!d) return; const dx = e.clientX - d.x; const dy = e.clientY - d.y;
+    const d = drag.current; if (!d) return;
+    if (d.resize) { const [wx, wy] = toWorld(e); onResizePin?.(d.resize.p.id, resizedBox(d.resize.p, d.resize.i, wx, wy)); return; }
+    const dx = e.clientX - d.x; const dy = e.clientY - d.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true; if (!d.moved) return;
     v.cx = d.cx - dx / v.scale; v.cy = d.cy - dy / v.scale; dirty.current = true;
   };
