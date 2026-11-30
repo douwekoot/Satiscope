@@ -52,6 +52,7 @@ export const nodeName = (t) => {
 export const PURITY_R = { Impure: 3, Normal: 4, Pure: 5 };
 const purityOf = (p) => { const s = String(p || ''); return /pure/i.test(s) && !/im/i.test(s) ? 'Pure' : /impure|poor/i.test(s) ? 'Impure' : 'Normal'; };
 
+const POLE_MIN_SCALE = 0.08; // px per metre: poles are drawn and clickable from here
 const LAYER_NAME = { belts: 'Conveyor belt', rails: 'Railway', cables: 'Power line', pipes: 'Pipeline', hypertubes: 'Hypertube' };
 
 /** Filters (Layers panel): what the user hid, per kind. Hidden lists, so a new type or state shows up by default. */
@@ -76,7 +77,8 @@ export function prepStatic(st) {
   });
   const nodes = (st?.resourceNodes || []).map((n, i) => ({ id: `node-${i}`, kind: 'node', type: nodeName(n.type), purity: purityOf(n.purity), form: n.form || null, nodeType: n.nodeType || null, xy: [n.x / 100, n.y / 100], used: !!n.exploited }));
   const entrances = (st?.hyperEntrances || []).map((e, i) => ({ id: `hyper-${i}`, kind: 'entrance', name: e.name || 'Hypertube entrance', xy: [e.x / 100, e.y / 100] }));
-  const out = { belts: lines(st?.belts, 'belts'), rails: lines(st?.rails, 'rails'), cables: lines(st?.powerLines, 'cables'), pipes: lines(st?.pipes, 'pipes'), hypertubes: lines(st?.hypertubes, 'hypertubes'), nodes, entrances };
+  const poles = (st?.powerPoles || []).map((e, i) => ({ id: `pole-${i}`, kind: 'pole', name: e.name || 'Power pole', xy: [e.x / 100, e.y / 100] }));
+  const out = { poles, belts: lines(st?.belts, 'belts'), rails: lines(st?.rails, 'rails'), cables: lines(st?.powerLines, 'cables'), pipes: lines(st?.pipes, 'pipes'), hypertubes: lines(st?.hypertubes, 'hypertubes'), nodes, entrances };
   out.lineById = new Map([...out.belts, ...out.rails, ...out.cables, ...out.pipes, ...out.hypertubes].map((l) => [l.id, l]));
   return out;
 }
@@ -162,6 +164,14 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
   if (selLine && L.has(selLine.layer)) {
     const p = selLine.p; ctx.beginPath(); ctx.moveTo(sx(p[0]), sy(p[1])); for (let i = 2; i < p.length; i += 2) ctx.lineTo(sx(p[i]), sy(p[i + 1]));
     ctx.lineWidth = 4; ctx.strokeStyle = C.ground; ctx.stroke(); ctx.lineWidth = 2.4; ctx.strokeStyle = C.orange; ctx.stroke();
+  }
+  // power poles: small squares, only when zoomed in (a world has thousands)
+  if (L.has('poles') && v.scale > POLE_MIN_SCALE) {
+    ctx.globalAlpha = only ? 0.25 : 0.9; ctx.fillStyle = C.text2; ctx.beginPath();
+    for (const e of s.poles) if (inView(e.xy)) ctx.rect(sx(e.xy[0]) - 2, sy(e.xy[1]) - 2, 4, 4);
+    ctx.fill(); ctx.globalAlpha = 1;
+    const sp = sel && s.poles.find((e) => e.id === sel);
+    if (sp && inView(sp.xy)) selRing(sx(sp.xy[0]), sy(sp.xy[1]), 7);
   }
   if (L.has('hypertubes')) for (const e of s.entrances) {
     if (!inView(e.xy)) continue; const x = sx(e.xy[0]); const y = sy(e.xy[1]); ctx.globalAlpha = only ? 0.25 : 1;
@@ -400,6 +410,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     if (L.has('storage')) for (const x of m.storage) consider(x.xy, 7, { ...x, kind: 'storage' });
     if (L.has('stations')) for (const x of m.stations) consider(x.xy, 9, { ...x, id: `st-${x.name}`, kind: 'station' });
     if (L.has('hypertubes')) for (const e of s.entrances) consider(e.xy, 8, e);
+    if (L.has('poles') && v.scale > POLE_MIN_SCALE) for (const e of s.poles) consider(e.xy, 6, e);
     if (L.has('nodes')) for (const n of s.nodes) if (nodeShown(n, flt)) consider(n.xy, 7, n);
     // lines: the nearest one within 6 px of the click
     if (!best) {
