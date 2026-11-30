@@ -9,6 +9,7 @@ import { RULES, buildModel, needsAttn } from '../model.jsx';
 import { Mark, Split, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
 import { withContext } from '../contextmenu.jsx';
+import { DiagnosisList } from '../doctor.jsx';
 import { Legend, TimeChart } from '../chart.jsx';
 import { HistoryGate, RangePick, S, gapOf, lastOf, useHistory, useRange } from '../history.jsx';
 
@@ -38,13 +39,15 @@ function factoryStats(f, M) {
     const r = acc[x.recipe] || (acc[x.recipe] = { key: x.recipe || x.name, recipe: x.recipe || 'No recipe', machine: x.name, n: 0, producing: 0, blocked: 0, idle: 0, unpowered: 0 });
     r.n++; r[x.state] = (r[x.state] || 0) + 1; return acc;
   }, {})).sort((a, b) => b.n - a.n);
-  // Backed up is normal (overproduction), so only no power (red) and a starved-area problem (orange) mark a factory.
-  const starved = f.areas.some((id) => M.issues.some((i) => i.key === 'starved-' + id));
+  // Backed up is normal (overproduction), so only no power (red) and a doctor diagnosis or starved-area problem (orange) mark a factory.
+  const diags = M.doctor.filter((d) => f.areas.includes(d.area));
+  const attn = diags.find((d) => d.sev !== 'blocked');
+  const starved = !!attn || f.areas.some((id) => M.issues.some((i) => i.key === 'starved-' + id));
   const st = by('unpowered') ? 'red' : starved ? 'orange' : ms.length && !by('producing') ? 'idle' : 'producing';
   const pct = ms.length ? Math.round(ms.reduce((s, x) => s + (x.prod || 0), 0) / ms.length) : 0;
   return {
-    rule: st === 'red' ? RULES.noPower(by('unpowered')) : st === 'orange' ? (f.areas.map((id) => M.issues.find((i) => i.key === 'starved-' + id)).find(Boolean)?.rule || null) : null,
-    ms, as, recipes, out: flowSums(as, 'out'), inp: flowSums(as, 'in'), raw: flowSums(as, 'in', true), n: ms.length, producing: by('producing'), unpowered: by('unpowered'), st, pct,
+    rule: st === 'red' ? RULES.noPower(by('unpowered')) : st === 'orange' ? (attn?.rule || f.areas.map((id) => M.issues.find((i) => i.key === 'starved-' + id)).find(Boolean)?.rule || null) : null,
+    diags, ms, as, recipes, out: flowSums(as, 'out'), inp: flowSums(as, 'in'), raw: flowSums(as, 'in', true), n: ms.length, producing: by('producing'), unpowered: by('unpowered'), st, pct,
     mw: as.reduce((s, a) => s + (a.mw || 0), 0), peak: as.reduce((s, a) => s + (a.peakMw || 0), 0),
   };
 }
@@ -70,6 +73,10 @@ function FactoryDrawer({ f, M, onClose, onDelete, go }) {
           <Statistic title="Peak" value={s.peak} suffix="MW" />
         </Flex>
         {s.unpowered ? <Alert type="error" showIcon={false} title={`${s.unpowered} machine${s.unpowered > 1 ? 's have' : ' has'} no power. Connect or remove ${s.unpowered > 1 ? 'them' : 'it'}.`} /> : null}
+        <div>
+          <div className="ktitle" style={{ marginBottom: 6 }}>Diagnosis</div>
+          <DiagnosisList list={s.diags} onOpen={(key) => { onClose(); go('doctor', key); }} />
+        </div>
         <div>
           <div className="ktitle" style={{ marginBottom: 6 }}>Lines</div>
           <Table size="small" pagination={false} dataSource={s.recipes} columns={[
@@ -272,6 +279,8 @@ export default function Overview({ go }) {
   const [custom, setCustom] = useStore('sc-factories', []);
   const [sel, setSel] = useState(null); // 'f:<factory key>', or 'r:<item>' / 'p:<item>' picked in the chart
   const [open, setOpen] = useState(null);
+  // #/overview?show=area:<id> (the Doctor's By factory list) opens that area's factory window.
+  const [pending, setPending] = useState(() => { const v = new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'); return v?.startsWith('area:') ? v.slice(5) : null; });
   const [adding, setAdding] = useState(false);
   const items = useMemo(() => itemRows(M.items), [M]);
   if (!M.machines.length && !items.length) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No production data yet." /></Card>;
@@ -280,6 +289,7 @@ export default function Overview({ go }) {
   const known = new Set(M.areas.map((a) => a.id));
   const factories = [...custom.map((f) => ({ ...f, areas: f.areas.filter((id) => known.has(id)) })).filter((f) => f.areas.length), ...auto];
   const facRows = factories.map((f) => ({ key: f.id, f, ...factoryStats(f, M) }));
+  const shown = open || (pending ? auto.find((f) => f.areas.includes(pending)) || null : null);
   const facSorted = [...facRows].sort((a, b) => ST_RANK[a.st] - ST_RANK[b.st] || a.pct - b.pct);
   const short = items.filter((i) => i.attn);
 
@@ -382,7 +392,7 @@ export default function Overview({ go }) {
       <Card size="small" title="Over time" className="history" extra={<RangePick range={range} setRange={setRange} />}>
         <HistoryGate res={res} range={range} go={go}><OverTime data={res.data} info={res.info} hover={hover} setHover={setHover} /></HistoryGate>
       </Card>
-      {open ? <FactoryDrawer f={open} M={M} go={go} onClose={() => setOpen(null)} onDelete={() => removeFactory(open)} /> : null}
+      {shown ? <FactoryDrawer f={shown} M={M} go={go} onClose={() => { setOpen(null); setPending(null); }} onDelete={() => removeFactory(shown)} /> : null}
       <NewFactory open={adding} M={M} onClose={() => setAdding(false)} onAdd={(f) => { setCustom([f, ...custom]); setAdding(false); message.success(`${f.name} added.`); }} />
     </div>
   );

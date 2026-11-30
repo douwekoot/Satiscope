@@ -73,7 +73,7 @@ Orange is allowed on: the selection underline or edge, map rings, "What to do" r
 ## 4. Patterns
 
 ### 4.1 Problems
-- Types: Power, Trains (page title Transport), Supply. No others.
+- Types: Power, Trains (shown as Transport: trains plus the factory doctor's belt, pipe and delivery problems), Supply. No others.
 - Detail lead is always `DetailLead`: place as grey caption, "What to do" as one large sentence with a thin left rule (red for no power and derailed, else orange), then facts as label-over-value pairs. No Alert box, no Descriptions table.
 - Actions are small buttons: Mark fixed, Snooze (Popover: 15 minutes, 1 hour, 4 hours, a time of day, Hide for good), then primary Show on map.
 - A resolved problem returns as a new one if its rule fires again.
@@ -116,6 +116,9 @@ Hand-drawn SVG in `chart.jsx` (`TimeChart`). Thin lines, recessive grid on borde
 
 ### 4.6 Map
 Drawn on one canvas in metres, cached per `MapCanvas.jsx` (keep per-frame work cheap, no React state on pointer moves). Marks (`web/src/map/markers.js`, "Beacons"): healthy things are small and quiet, problems get a larger pictogram on a stem. Machine: small solid dot running, dashed ring idle, heavy ring blocked, red bolt flag † no power. Train: locomotive badge (round dark disc, light rim, side locomotive facing its east/west travel) moving, small grey square parked, orange pause flag § stopped, red cross flag ‡ derailed. Station: rounded bar; generator: bolt (solid on, outlined off); storage: tiny square. Player: round badge in the player's own colour (never orange or red) with a light rim and a helmeted head and shoulders. Selection is a heavy orange ring. Detail card floats over the map and never resizes it.
+
+### 4.6a Factory doctor
+Doctor page (`pages/Doctor.jsx`, parts in `doctor.jsx`): diagnoses list beside the picked one's detail (Split from 1100 px), one row per diagnosis with its loss. Detail order: place, What to do, needed vs arrives meter (`Progress`, orange below 100%, grey for backed up), facts, Fixes (each with Add to Work), Chain (`Timeline`, Root cause `Tag`), Machines (`Table`), then Show on map. Guesses carry a grey "Likely" `Tag` with a tooltip. Backed up is grey (`blocked` mark) and stays off the Dashboard. Factory windows list their diagnoses with Open in Doctor.
 
 ### 4.7 Pages
 Full width, no maximum, 16 px gaps. Page head: title left, status line and Refresh right. Dashboard order: figure bar, problem pager and detail, Items table. Simple mode is one window high with no scroll. Tables and lists scroll inside their card, problems never do.
