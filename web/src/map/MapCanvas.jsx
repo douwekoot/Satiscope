@@ -96,7 +96,7 @@ export function prepStatic(st) {
 /* The whole scene (world image, grid lines, lines, markers, area labels, pins) for view v on a w x h px surface.
    It is drawn into the cache, not the screen: see frame() below. */
 export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
-  const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList, pinTasks, pinRings } = P;
+  const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList, pinTasks, pinRings, areaHidden, areaCats } = P;
   const flt = mergeFilters(P.filters);
   const sx = (x) => (x - v.cx) * v.scale + w / 2; const sy = (y) => (y - v.cy) * v.scale + h / 2;
   const vx0 = v.cx - w / 2 / v.scale - 5; const vx1 = v.cx + w / 2 / v.scale + 5; const vy0 = v.cy - h / 2 / v.scale - 5; const vy1 = v.cy + h / 2 / v.scale + 5;
@@ -249,7 +249,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = C.text3; ctx.globalAlpha = only ? 0.25 : 0.8;
     for (const a of m.areas) {
       if (a.box[2] < vx0 || a.box[0] > vx1 || a.box[3] < vy0 || a.box[1] > vy1) continue;
-      if (sel === `area-${a.id}`) continue;
+      if (sel === `area-${a.id}` || areaHidden?.has(`a:${a.id}`)) continue;
       ctx.strokeRect(sx(a.box[0]), sy(a.box[1]), (a.box[2] - a.box[0]) * v.scale, (a.box[3] - a.box[1]) * v.scale);
     }
     ctx.restore();
@@ -260,13 +260,16 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     const taken = [];
     const order = [...m.areas].sort((p, q) => (sel === `area-${q.id}`) - (sel === `area-${p.id}`) || (q.machines || 0) - (p.machines || 0));
     for (const a of order) {
+      if (areaHidden?.has(`a:${a.id}`)) continue;
       if (!(v.scale > 0.04 || a.machines >= 4 || a.role === 'power')) continue;
       const cx = (a.box[0] + a.box[2]) / 2; const cy = (a.box[1] + a.box[3]) / 2; if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1) continue;
       const x = sx(a.box[2]) + 10; const y = sy(cy);
-      const box = [x - 2, y - 9, x + ctx.measureText(a.name).width + 2, y + 9];
+      const cat = v.scale > 0.1 ? areaCats?.get(`a:${a.id}`) : null; const nameW = ctx.measureText(a.name).width;
+      const box = [x - 2, y - 9, x + nameW + (cat ? ctx.measureText(`  ${cat}`).width * 0.92 : 0) + 2, y + 9];
       if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
       taken.push(box);
       ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.lineJoin = 'round'; ctx.strokeText(a.name, x, y); ctx.fillStyle = C.text; ctx.fillText(a.name, x, y);
+      if (cat) { ctx.font = '11px Roboto, sans-serif'; ctx.fillStyle = C.text3; ctx.strokeText(`  ${cat}`, x + nameW, y); ctx.fillText(`  ${cat}`, x + nameW, y); ctx.font = '500 12px Roboto, sans-serif'; }
       if (sel === `area-${a.id}`) { ctx.fillStyle = 'rgba(255,111,0,0.10)'; ctx.fillRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12); ctx.strokeStyle = C.orange; ctx.lineWidth = 2; ctx.strokeRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12); }
     }
   }
@@ -278,19 +281,19 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     }
   }
   if (L.has('drawings')) for (const p of pinList) if (p.shape) drawShapePin(ctx, p, { sx, sy, on: sel === p.id || !!pinRings?.has(p.id) });
-  if (L.has('pins') && pinList.length) drawPins(ctx, pinList.filter((p) => !p.shape), { sx, sy, inView, scale: v.scale, sel, ring, tasks: pinTasks, rings: pinRings });
+  if (L.has('pins') && pinList.length) drawPins(ctx, pinList.filter((p) => !p.shape && !areaHidden?.has(p.id)), { sx, sy, inView, scale: v.scale, sel, ring, tasks: pinTasks, rings: pinRings });
 }
 
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
   ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]);
 
-const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, icons, pins = [], pinTasks, pinRings, placing, onPlace, onContext, anchor, initialView }, ref) {
+const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, icons, areaHidden, areaCats, pins = [], pinTasks, pinRings, placing, onPlace, onContext, anchor, initialView }, ref) {
   const canvas = useRef(null); const wrap = useRef(null);
   const view = useRef(initialView?.scale ? { cx: initialView.cx, cy: initialView.cy, scale: initialView.scale } : { cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
   const size = useRef({ w: 800, h: 600 });
   const dirty = useRef(true);
   const props = useRef({});
-  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, placing, anchor, icons };
+  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, placing, anchor, icons, areaHidden, areaCats };
   const fitted = useRef(!!initialView?.scale);
   const zoomedAt = useRef(0); // last wheel or button zoom step (see frame)
 
@@ -392,7 +395,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     return () => cancelAnimationFrame(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, icons, icons?.size]);
+  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, icons, icons?.size, areaHidden, areaCats]);
   useEffect(() => { dirty.current = true; }, [anchor?.el, anchor?.xy?.[0], anchor?.xy?.[1]]);
 
   // size
@@ -427,7 +430,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
       let pb = null; let pd = 144;
       
       for (const p of pl) {
-        if (p.shape) continue;
+        if (p.shape || (p.box && props.current.areaHidden?.has(p.id))) continue;
         if (p.box) { if (hitAreaPin(p, px, py, { sx: toX, sy: toY }) && 100 < pd) { pb = p; } continue; }
         const x = (p.x - v.cx) * v.scale + w / 2; const y = (p.y - v.cy) * v.scale + h / 2;
         const d = Math.min((x - px) ** 2 + (y - PIN_HEAD - py) ** 2, (x - px) ** 2 + (y - py) ** 2 * 4);
@@ -467,11 +470,13 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     if (!best && L.has('areas')) { // the name beside a factory is clickable too
       measure.font = '500 12px Roboto, sans-serif';
       for (const a of m.areas) {
+        if (props.current.areaHidden?.has(`a:${a.id}`)) continue;
         const lx = (a.box[2] - v.cx) * v.scale + w / 2 + 8; const ly = ((a.box[1] + a.box[3]) / 2 - v.cy) * v.scale + h / 2;
         if (px >= lx && px <= lx + measure.measureText(a.name).width + 14 && Math.abs(py - ly) <= 10) { best = { ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' }; break; }
       }
     }
-    if (!best && (L.has('areas') || L.has('areaboxes'))) for (const a of m.areas) { if (wx >= a.box[0] - 6 / v.scale && wx <= a.box[2] + 6 / v.scale && wy >= a.box[1] - 6 / v.scale && wy <= a.box[3] + 6 / v.scale) { best = { ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' }; break; } }
+    if (!best && (L.has('areas') || L.has('areaboxes'))) for (const a of m.areas) {
+      if (props.current.areaHidden?.has(`a:${a.id}`)) continue; if (wx >= a.box[0] - 6 / v.scale && wx <= a.box[2] + 6 / v.scale && wy >= a.box[1] - 6 / v.scale && wy <= a.box[3] + 6 / v.scale) { best = { ...a, id: `area-${a.id}`, areaId: a.id, kind: 'area' }; break; } }
     void near;
     return best;
   };
