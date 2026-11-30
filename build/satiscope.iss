@@ -49,8 +49,9 @@ OutputBaseFilename={#OutputBase}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=force
-CloseApplicationsFilter=*.exe,*.dll,*.node
+; Setup stops Satiscope itself (StopSatiscope below). Restart Manager's forced close failed on hidden Electron processes in a
+; silent update ("Some applications could not be shut down"), which cancelled the install and left no app running.
+CloseApplications=no
 RestartApplications=no
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
@@ -131,40 +132,48 @@ begin
     Result := RemoveBackslashUnlessRoot(S);
 end;
 
-function InitializeSetup: Boolean;
-var
-  Dir: String;
-  ResultCode: Integer;
-begin
-  Result := True;
-  Dir := InstalledAppDir;
-  if WizardSilent and (Dir <> '') then
-  begin
-    StringChangeEx(Dir, '''', '''''', True);
-    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-      '-NoProfile -NonInteractive -Command "Get-Process Satiscope -ErrorAction SilentlyContinue | ' +
-      'Where-Object { $_.Path -like ''' + Dir + '\*'' } | Stop-Process -Force"',
-      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Sleep(1500);
-  end;
-end;
-
 { Stops every Satiscope.exe that runs from the installed folder: the app window, the companion, the autostart watcher
   and Electron's helper processes. Ending the app from the taskbar leaves the watcher and companion running, and an
-  update over running files then keeps the old version alive. }
+  update over running files then keeps the old version alive. It repeats until none is left (something may start
+  another one), and does not use /T, which would also kill this Setup when the companion started it. }
 procedure StopSatiscope;
 var
   Dir: String;
-  ResultCode: Integer;
+  ResultCode, I: Integer;
 begin
   Dir := InstalledAppDir;
   if Dir = '' then Exit;
   StringChangeEx(Dir, '''', '''''', True);
-  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -NonInteractive -Command "Get-Process Satiscope -ErrorAction SilentlyContinue | ' +
-    'Where-Object { $_.Path -like ''' + Dir + '\*'' } | Stop-Process -Force"',
-    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(1000);
+  for I := 1 to 10 do
+  begin
+    { Setup is a 32-bit program: the plain system folder gives the 32-bit PowerShell, which cannot read the path of a 64-bit
+      process (Get-Process .Path comes back empty), so nothing matched and nothing was stopped. The sysnative folder
+      is the 64-bit one. }
+    Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -NonInteractive -Command "$n = 0; Get-CimInstance Win32_Process | Where-Object { $_.Name -eq ''Satiscope.exe'' -and $_.ExecutablePath -like ''' + Dir + '\*'' } | ' +
+      'ForEach-Object { $n++; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; exit $n"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if ResultCode = 0 then Break;
+    Sleep(400);
+  end;
+end;
+
+function InitializeSetup: Boolean;
+begin
+  Result := True;
+  if WizardSilent then StopSatiscope;
+end;
+
+var
+  InstallDone: Boolean;
+
+{ An update that could not finish (cancelled, rolled back) must not leave you without the app: start what is installed. }
+procedure DeinitializeSetup;
+var
+  ResultCode: Integer;
+begin
+  if Relaunch and (not InstallDone) and FileExists(ExpandConstant('{app}\Satiscope.exe')) then
+    Exec(ExpandConstant('{app}\Satiscope.exe'), '--updated', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
 
 procedure InitializeWizard;
@@ -228,6 +237,7 @@ var
   ResultCode: Integer;
 begin
   if CurStep = ssInstall then StopSatiscope;
+  if CurStep = ssDone then InstallDone := True;
   if (CurStep = ssPostInstall) and (not SkipSetup) then
   begin
     WizardForm.StatusLabel.Caption := 'Setting up Satiscope...';
