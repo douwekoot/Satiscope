@@ -16,6 +16,7 @@ import MapCanvas, { FILTERS0, NODE_HIDDEN0, PIPE_COLOR, PURITIES, PURITY_R, RES,
 import { useWorldBg } from '../map/worldbg.js';
 import { useNodeIcons, nodeIconNames } from '../map/nodeicons.js';
 import { Tabler } from '../tabler.jsx';
+import { NET_LAYERS, ManageNetworks, NetworkBlock, networkOf, resolveNetworks, useNetworks } from '../map/networks.jsx';
 import { CategoryPick, ManageCategories, NO_CAT, areaKey, useCategories } from '../map/cats.jsx';
 import { DrawForm, SHAPE_NAMES } from '../map/draw.jsx';
 import { hasPin, pinsOf } from '../links.js';
@@ -280,6 +281,11 @@ export default function MapPage({ go }) {
   const world = status?.health?.world || 'default';
   const [pins, setPins] = usePins(world);
   const CATS = useCategories(world);
+  const N = useNetworks(world);
+  const [manageNets, setManageNets] = useState(false);
+  const machinePts = useMemo(() => [...M.machines, ...M.generators, ...M.extractors, ...M.storage].map((x) => x.xy), [M]);
+  const resolvedNets = useMemo(() => resolveNetworks(S, N.nets, machinePts), [S, N.nets, machinePts]);
+  const netDraw = useMemo(() => resolvedNets.filter((n) => !N.hidden.includes(n.id)), [resolvedNets, N.hidden]);
   const [manageCats, setManageCats] = useState(false);
   // Areas of hidden categories are left off the map; the labels carry the category name.
   const areaHidden = useMemo(() => new Set([...M.areas.map((a) => areaKey(a.id)), ...pins.filter((p) => p.box && !p.shape).map((p) => p.id)].filter((k) => CATS.isHidden(k))), [M.areas, pins, CATS.hiddenList, CATS.cats, CATS.of]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -465,6 +471,12 @@ export default function MapPage({ go }) {
         <Flex vertical gap={4}>{[...CATS.cats.map((c) => [c.id, c.name, CATS.count(c.id)]), [NO_CAT, 'Uncategorised', M.areas.length + pins.filter((p) => p.box && !p.shape).length - Object.keys(CATS.of).filter((k) => CATS.catOf(k)).length]].map(([id, label, n]) => (
           <Checkbox key={id} checked={!CATS.hiddenList.includes(id)} onChange={() => CATS.setHidden(CATS.hiddenList.includes(id) ? CATS.hiddenList.filter((h) => h !== id) : [...CATS.hiddenList, id])}>{label} <span className="sub">{n}</span></Checkbox>
         ))}</Flex></div>
+      <div><Flex justify="space-between" align="center" style={{ marginBottom: 6 }}><div className="ktitle">Networks</div>
+        <span className="allnone"><Button size="small" type="text" onClick={() => N.setHidden([])}>All</Button><span aria-hidden="true">|</span><Button size="small" type="text" onClick={() => N.setHidden(N.nets.map((n) => n.id))}>None</Button><span aria-hidden="true">|</span><Button size="small" type="text" onClick={() => setManageNets(true)}>Manage</Button></span></Flex>
+        {N.nets.length ? <Flex vertical gap={4}>{N.nets.map((n) => (
+          <Checkbox key={n.id} checked={!N.hidden.includes(n.id)} onChange={() => N.setHidden(N.hidden.includes(n.id) ? N.hidden.filter((h) => h !== n.id) : [...N.hidden, n.id])}>
+            <span className="linedot" style={{ background: n.color }} />{n.name || `${NET_LAYERS[n.layer]} network`}
+          </Checkbox>))}</Flex> : <div className="sub" style={{ marginLeft: 0 }}>Click a line on the map to colour its network.</div>}</div>
       <div><div className="ktitle" style={{ marginBottom: 2 }}>Filters</div>
         <Collapse ghost size="small" items={filterItems} className="fltcollapse" /></div>
     </Flex>
@@ -506,12 +518,18 @@ export default function MapPage({ go }) {
   );
   const sb = scaleBar(view.scale);
   const player = M.players.find((p) => p.online) || M.players[0];
+  // While a line's card is open its whole network is lit (the same orange selection look as the doctor's lines).
+  const hiNet = useMemo(() => {
+    if (picked?.kind !== 'line' || !NET_LAYERS[picked.layer]) return null;
+    const mine = resolvedNets.find((n) => n.lines.some((l) => l.id === picked.id));
+    return new Set(networkOf(S, picked.layer, picked.id, mine?.through ? machinePts : null).map((l) => l.id));
+  }, [picked, S, resolvedNets, machinePts]);
   const info = pickedPin ? (
     <PinInfo pin={pickedPin} onClose={() => setPicked(null)} onEdit={() => setPinForm({ pin: pickedPin, editing: true })}
       onMove={() => { setPlacing(pickedPin.id); msg.info({ key: 'pin-move', content: 'Click the map where the pin goes. Escape cancels.' }); }} onDelete={() => deletePin(pickedPin)}
       tasks={<>{pickedPin.box && !pickedPin.shape ? <CategoryPick areaKey={pickedPin.id} C={CATS} /> : null}<TaskBlock tasks={userTasks.filter((t) => hasPin(t, pickedPin.id))} done={doneMap} toggle={toggleDone} from={`pin:${pickedPin.id}`} onCreate={(text) => addTask(text, { pin: pickedPin.id })} /></>} />
   ) : picked && picked.kind !== 'pin' ? <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onPick={(m) => { setPicked({ ...m, kind: 'machine' }); canvas.current?.flyTo([m.xy], 20); }} go={go}
-    tasks={picked.kind === 'area' ? <><CategoryPick areaKey={areaKey(picked.areaId)} C={CATS} /><TaskBlock tasks={userTasks.filter((t) => t.area === picked.areaId)} done={doneMap} toggle={toggleDone} from={`area:${picked.areaId}`} onCreate={(text) => addTask(text, { area: picked.areaId })} /></> : null} /> : null;
+    tasks={picked.kind === 'line' && NET_LAYERS[picked.layer] ? <NetworkBlock key={picked.id} S={S} line={picked} machines={machinePts} N={N} resolved={resolvedNets} /> : picked.kind === 'area' ? <><CategoryPick areaKey={areaKey(picked.areaId)} C={CATS} /><TaskBlock tasks={userTasks.filter((t) => t.area === picked.areaId)} done={doneMap} toggle={toggleDone} from={`area:${picked.areaId}`} onCreate={(text) => addTask(text, { area: picked.areaId })} /></> : null} /> : null;
 
   return (
     <div className="mapwrap">
@@ -523,7 +541,7 @@ export default function MapPage({ go }) {
         <div className={`mapview${info ? ' withinfo' : ''}`}>
           <Dropdown trigger={['contextMenu']} menu={{ items: [{ key: 'pin', label: 'Add pin here', icon: <PushpinOutlined /> }], onClick: () => ctxAt.current && startPin(...ctxAt.current) }}>
           <div className="bigmapwrap">
-          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} icons={nodeIcons} areaHidden={areaHidden} areaCats={areaCats} pins={pins} pinTasks={pinTasks} pinRings={pinRings} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
+          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} nets={netDraw} hiLines={hiNet} icons={nodeIcons} areaHidden={areaHidden} areaCats={areaCats} pins={pins} pinTasks={pinTasks} pinRings={pinRings} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
             ringIds={target ? target.ids : new Set()} selId={picked?.id} onPick={setPicked}
             onView={(v) => {
               setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? { scale: v.scale } : o));
@@ -545,6 +563,7 @@ export default function MapPage({ go }) {
           ], setMode)}><Segmented size="small" value={mode} onChange={setMode} options={[{ value: 'colour', label: 'Colour map' }, { value: 'dark', label: 'Dark map' }]} aria-label="Map background" /></div>
           <div className="mapscale" aria-hidden="true"><div className="bar" style={{ width: sb.px }} /><span>{sb.label}</span><span className="sub" ref={hoverEl} /></div>
           {info ? <div className="mapfloat">{info}</div> : null}
+          <ManageNetworks open={manageNets} onClose={() => setManageNets(false)} N={N} message={msg} flyTo={(n) => canvas.current?.flyTo([n.at], 25)} />
           <ManageCategories open={manageCats} onClose={() => setManageCats(false)} C={CATS} message={msg} />
           {pinForm ? (
             <div className="mapanchor" ref={setAnchorEl}>
