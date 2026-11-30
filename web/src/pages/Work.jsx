@@ -32,6 +32,7 @@ import {
     ArrowDownOutlined,
     ArrowUpOutlined,
     ControlOutlined,
+    MedicineBoxOutlined,
     CheckOutlined,
     DeleteOutlined,
     DownloadOutlined,
@@ -120,6 +121,8 @@ function TaskDrawer({
                         <span style={{fontSize: 15}}>{t.text}</span>
                         {t.rule ? <Tag className="ruletag" style={{margin: 0, alignSelf: 'flex-start'}}
                                        icon={<ControlOutlined/>}>Suggested</Tag> : null}
+                        {t.doctor ? <Tag className="ruletag" style={{margin: 0, alignSelf: 'flex-start'}}
+                                         icon={<MedicineBoxOutlined/>}>Doctor</Tag> : null}
                     </Flex>
                 </Flex>
                 <Descriptions size="small" column={1} items={[
@@ -142,7 +145,7 @@ function TaskDrawer({
                         label: 'From',
                         children: t.rule ?
                             <Flex align="center" gap={6}><ControlOutlined style={{color: C.text3}}/>Suggested by a fixed
-                                rule</Flex> : 'Added by you'
+                                rule</Flex> : t.doctor ? <Flex align="center" gap={6}><MedicineBoxOutlined style={{color: C.text3}}/>Added from the Doctor</Flex> : 'Added by you'
                     },
                     {
                         key: 'j', label: 'Project', children: (
@@ -608,24 +611,22 @@ export default function Work({go}) {
                            ...(narrow ? [] : [<RightOutlined key="r" style={{color: C.text3, fontSize: 12}}
                                                              aria-hidden="true"/>]),
                        ]}>
-                <Flex gap={12} align="flex-start" style={{width: '100%'}}>
-                    <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label={`Done: ${t.text}`}
-                              style={{marginTop: 2}}/>
-                    <Flex gap={8} align="center" style={{flex: 1, minWidth: 0}}>
-                        <span className="tasktext" title={t.text}
-                              style={{flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{t.rule ? headOf(t.text) : t.text}</span>
-                        <Flex gap={8} align="center" style={{fontSize: 12, color: C.text3, flex: '0 0 auto', whiteSpace: 'nowrap'}}>
-                            {t.rule && scope !== 'rules' ?
-                                <Tooltip title="Suggested by a fixed rule"><Tag className="ruletag" style={{margin: 0}}
-                                                                                icon={
-                                                                                    <ControlOutlined/>}>Suggested</Tag></Tooltip> : null}
-                            {group !== 'area' && t.area ? <span>{t.area.name}</span> : null}
-                            {group !== 'phase' ? <Tag style={{margin: 0}}>{phaseName(phaseOf(t))}</Tag> : null}
-                            {t.impact ? <Flex align="center" gap={4}>{t.impact.sev ?
-                                <Mark sev={t.impact.sev} size={10}/> : null}{t.impact.label}</Flex> : null}
-                            {subs.length ? <Tag style={{margin: 0}} icon={
-                                <UnorderedListOutlined/>}>{subs.filter((y) => y.done).length}/{subs.length}</Tag> : null}
-                        </Flex>
+                <Flex gap={12} align="center" style={{width: '100%'}}>
+                    <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label={`Done: ${t.text}`}/>
+                    <span className="tasktext" title={t.text}
+                          style={{flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{t.rule ? headOf(t.text) : t.text}</span>
+                    <Flex gap={8} align="center" justify="flex-end" style={{fontSize: 12, color: C.text3, flex: '0 0 auto', whiteSpace: 'nowrap'}}>
+                        {t.rule && scope !== 'rules' ?
+                            <Tooltip title="Suggested by a fixed rule"><Tag className="ruletag" style={{margin: 0}}
+                                                                            icon={<ControlOutlined/>}>Suggested</Tag></Tooltip> : null}
+                        {t.doctor ? <Tooltip title="Added from the Doctor"><Tag className="ruletag" style={{margin: 0}}
+                                                                              icon={<MedicineBoxOutlined/>}>Doctor</Tag></Tooltip> : null}
+                        {group !== 'area' && t.area ? <span>{t.area.name}</span> : null}
+                        {group !== 'phase' ? <Tag style={{margin: 0}}>{phaseName(phaseOf(t))}</Tag> : null}
+                        {t.impact ? <Flex align="center" gap={4}>{t.impact.sev ?
+                            <Mark sev={t.impact.sev} size={10}/> : null}{t.impact.label}</Flex> : null}
+                        {subs.length ? <Tag style={{margin: 0}} icon={
+                            <UnorderedListOutlined/>}>{subs.filter((y) => y.done).length}/{subs.length}</Tag> : null}
                     </Flex>
                 </Flex>
             </List.Item>

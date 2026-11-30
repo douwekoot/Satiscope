@@ -160,11 +160,14 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
   if (L.has('rails')) lineLayer(s.rails, 0.9, 2, C.text3, [7, 3], true);
   if (L.has('belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
   if (L.has('hypertubes')) lineLayer(s.hypertubes, 0.95, 2.4, TUBE_COLOR, [1, 3.5], true);
-  const selLine = sel && s.lineById?.get(sel);
-  if (selLine && L.has(selLine.layer)) {
-    const p = selLine.p; ctx.beginPath(); ctx.moveTo(sx(p[0]), sy(p[1])); for (let i = 2; i < p.length; i += 2) ctx.lineTo(sx(p[i]), sy(p[i + 1]));
+  const hiLine = (l) => {
+    if (!l || !L.has(l.layer) || l.box[2] < vx0 || l.box[0] > vx1 || l.box[3] < vy0 || l.box[1] > vy1) return;
+    const p = l.p; ctx.beginPath(); ctx.moveTo(sx(p[0]), sy(p[1])); for (let i = 2; i < p.length; i += 2) ctx.lineTo(sx(p[i]), sy(p[i + 1]));
     ctx.lineWidth = 4; ctx.strokeStyle = C.ground; ctx.stroke(); ctx.lineWidth = 2.4; ctx.strokeStyle = C.orange; ctx.stroke();
-  }
+  };
+  // belts and pipes a mini map is about (the doctor's lines) get the selection look
+  if (P.hiLines) for (const id of P.hiLines) hiLine(s.lineById?.get(id));
+  hiLine(sel && s.lineById?.get(sel));
   // power poles: small squares, only when zoomed in (a world has thousands)
   if (L.has('poles') && v.scale > POLE_MIN_SCALE) {
     ctx.globalAlpha = only ? 0.25 : 0.9; ctx.fillStyle = C.text2; ctx.beginPath();
