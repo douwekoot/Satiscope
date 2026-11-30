@@ -1,8 +1,8 @@
 // Map tab: toolbar (search, layers, problems only, key), the map canvas with zoom buttons, scale bar and background
-// switch, and a detail card on the right (a bottom Drawer on narrow screens). Show on map from the Dashboard and Work
+// switch, and a centred details window. Show on map from the Dashboard and Work
 // arrives as #/map?show=<target> and rings the target.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, App as AntApp, AutoComplete, Button, Card, Checkbox, Divider, Drawer, Dropdown, Flex, Grid, Input, List, Popover, Segmented, Space, Switch, Tooltip } from 'antd';
+import { Alert, App as AntApp, AutoComplete, Badge, Button, Card, Checkbox, Collapse, Divider, Dropdown, Flex, Grid, Input, List, Modal, Popover, Segmented, Space, Switch, Tooltip } from 'antd';
 import {
   AimOutlined, BlockOutlined, CloseOutlined, DownloadOutlined, DownOutlined, ExpandOutlined, EyeInvisibleOutlined, EyeOutlined, InfoCircleOutlined, MinusOutlined, PlusOutlined, PushpinOutlined, SearchOutlined, UndoOutlined, UploadOutlined, UserOutlined, ZoomInOutlined, ZoomOutOutlined,
 } from '@ant-design/icons';
@@ -12,17 +12,17 @@ import { useCompanion, useStaticLayers } from '../companion.jsx';
 import { RULES, buildModel, plural, stateLabel, trainWhere } from '../model.jsx';
 import { DetailLead, Mark, RefMark, fmt } from '../common.jsx';
 import { useStore } from '../store.js';
-import MapCanvas, { RES, cellOf, prepStatic, problemIdsOf } from '../map/MapCanvas.jsx';
+import MapCanvas, { FILTERS0, NODE_HIDDEN0, PIPE_COLOR, PURITIES, PURITY_R, RES, TUBE_COLOR, cellOf, filtersActive, mergeFilters, prepStatic, problemIdsOf } from '../map/MapCanvas.jsx';
 import { useWorldBg } from '../map/worldbg.js';
 import { PIN_KINDS, PinForm, PinGlyph, PinInfo, downloadPins, mergePins, newPinId, parsePinsFile, usePinUndo, usePins } from '../map/pins.jsx';
 
 const LAYER_GROUPS = [
   ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['storage', 'Storage']]],
-  ['Transport', [['belts', 'Belts'], ['rails', 'Rails'], ['trains', 'Trains'], ['stations', 'Stations']]],
+  ['Transport', [['belts', 'Belts'], ['pipes', 'Pipes'], ['rails', 'Rails'], ['hypertubes', 'Hypertubes'], ['trains', 'Trains'], ['stations', 'Stations']]],
   ['Power', [['cables', 'Power lines']]],
   ['World', [['nodes', 'Resource nodes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins']]],
 ];
-export const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
+export const LAYERS0 = ['machines', 'generators', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areas', 'grid', 'players', 'pins'];
 
 /* Marks for the key: the shapes the canvas draws. */
 function KeyMark({ sev }) {
@@ -35,23 +35,27 @@ function KeyMark({ sev }) {
     derailed: <g><circle cx="6" cy="6" r="5.5" fill={C.red} /><path d="M3.5 3.5L8.5 8.5M8.5 3.5L3.5 8.5" stroke={C.ink} strokeWidth="1.6" /></g>,
     docked: <rect x="1.5" y="1.5" width="9" height="9" fill={C.text3} />,
     moving: <polygon points="1,1.5 11,6 1,10.5" fill={C.text} />,
+    pipe: <path d="M0 6H12" stroke={PIPE_COLOR} strokeWidth="2.4" />,
+    tube: <path d="M0 6H12" stroke={TUBE_COLOR} strokeWidth="2.4" strokeDasharray="1 3.5" />,
     hatch: <g><defs><pattern id="keyhatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill={C.surface} /><rect width="2" height="4" fill={C.orange} /></pattern></defs><rect x="1.5" y="1.5" width="9" height="9" fill="url(#keyhatch)" stroke={C.orange} strokeWidth="1.5" /></g>,
   }[sev];
   return <svg width={s} height={s} viewBox="0 0 12 12" aria-hidden="true" style={{ flex: 'none', display: 'block' }}>{g}</svg>;
 }
 
-function infoOf(o, M) {
+const LINE_KIND = { belts: 'Conveyor belt', pipes: 'Pipeline', rails: 'Railway', hypertubes: 'Hypertube', cables: 'Power line' };
+
+function infoOf(o, M, S) {
   if (!o) return null;
   const cell = cellOf(o.xy?.[0] ?? 0, o.xy?.[1] ?? 0);
   if (o.kind === 'machine') {
     const np = o.state === 'unpowered';
     return { sev: np ? 'red' : o.state, mark: np ? '†' : null, title: o.name, where: `${o.recipe || 'No recipe'} · ${o.area ? M.areaName(o.area) : 'Outside any area'} · ${cell}`,
       rule: np ? RULES.machineNoPower : o.state === 'blocked' ? 'Output is full. Take items out, or add a belt to storage.' : null,
-      items: [{ key: 's', label: 'State', children: stateLabel(o.state) }, { key: 'p', label: 'Productive', children: o.prod != null ? `${o.prod}%` : '–' }, { key: 'k', label: 'Clock', children: `${o.speed}%` }, { key: 'w', label: 'Power', children: np ? 'None' : `${o.mw} of ${o.maxMw} MW` }] };
+      items: [{ key: 's', label: 'State', children: stateLabel(o.state) }, { key: 'p', label: 'Productive', children: o.prod != null ? `${o.prod}%` : '–' }, { key: 'k', label: 'Clock', children: `${o.speed}%` }, { key: 'w', label: 'Power', children: np ? 'None' : `${o.mw} of ${o.maxMw} MW` }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   }
   if (o.kind === 'generator') {
     return { sev: o.state === 'producing' ? 'producing' : 'idle', title: o.name, where: cell, rule: o.state === 'producing' ? null : 'Idle: no fuel. Feed it, or retire it.',
-      items: [{ key: 'l', label: 'Load', children: `${o.load}%` }, { key: 'c', label: 'Capacity', children: `${o.cap} MW` }] };
+      items: [{ key: 'l', label: 'Load', children: `${o.load}%` }, { key: 'c', label: 'Capacity', children: `${o.cap} MW` }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
   }
   if (o.kind === 'storage') {
     return { sev: o.full ? 'blocked' : 'idle', title: o.full ? 'Storage container, full' : 'Storage container', where: `${o.area ? M.areaName(o.area) : 'Outside any area'} · ${cell}`, items: [{ key: 'u', label: 'Slots used', children: `${o.used} of ${o.slots}` }, { key: 'c', label: 'Holds', children: (o.contents || []).join(', ') || 'Empty' }] };
@@ -67,7 +71,23 @@ function infoOf(o, M) {
     const n = M.trains.filter((t) => t.to === o.name).length;
     return { sev: null, title: o.name, where: `Train station · ${cell}`, items: [{ key: 'h', label: 'Trains heading here', children: `${n}` }] };
   }
-  if (o.kind === 'node') return { sev: null, title: `${o.type} node`, where: `${o.purity} · ${cell}`, items: [{ key: 'p', label: 'Purity', children: o.purity }, { key: 'u', label: 'Miner', children: o.used ? 'Yes' : 'None yet' }], node: true };
+  if (o.kind === 'node') {
+    const same = S?.nodes?.filter((n) => n.type === o.type) || [];
+    const hydro = /^Water (Dam|Turbine) Node$/.test(o.type); const geyser = o.type === 'Geyser';
+    const title = hydro || geyser ? o.type : `${o.type} ${o.nodeType === 'Fracking Satellite' ? 'fracking satellite' : 'node'}`;
+    return { sev: null, title, where: `${o.purity} purity · ${cell}`, node: true,
+      items: [{ key: 'p', label: 'Purity', children: o.purity }, { key: 'u', label: 'Miner', children: o.used ? 'Yes' : 'None yet' }, { key: 'k', label: 'Kind', children: o.nodeType || 'Node' },
+        ...(o.form && o.form !== 'Invalid' ? [{ key: 'f', label: 'Form', children: o.form }] : []), { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` },
+        ...(same.length ? [{ key: 's', label: `All ${o.type}`, children: `${plural(same.length, "node", "nodes")}, ${same.filter((n) => !n.used).length} without a miner` }] : [])] };
+  }
+  if (o.kind === 'entrance') return { sev: null, title: 'Hypertube entrance', where: cell, items: [{ key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
+  if (o.kind === 'player') return { sev: null, title: o.name, where: `Player · ${cell}`, items: [{ key: 'h', label: 'Health', children: o.hp != null ? `${Math.round(o.hp)}%` : '–' }, { key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m` }] };
+  if (o.kind === 'line') {
+    const a = [o.p[0], o.p[1]]; const b = [o.p[o.p.length - 2], o.p[o.p.length - 1]];
+    return { sev: null, title: o.name, where: `${LINE_KIND[o.layer]} · ${cellOf(...(o.at || a))}`, line: o.layer,
+      items: [{ key: 'l', label: 'Length', children: `${fmt(o.len)} m` }, ...(o.ipm ? [{ key: 'i', label: 'Capacity', children: `${fmt(o.ipm)} items/min` }] : []),
+        { key: 'a', label: 'From', children: `${cellOf(...a)} · ${fmt(a[0])}, ${fmt(a[1])} m` }, { key: 'b', label: 'To', children: `${cellOf(...b)} · ${fmt(b[0])}, ${fmt(b[1])} m` }] };
+  }
   if (o.kind === 'area') {
     const a = M.areaById[o.areaId]; if (!a) return null;
     const c = [(a.box[0] + a.box[2]) / 2, (a.box[1] + a.box[3]) / 2];
@@ -78,13 +98,13 @@ function infoOf(o, M) {
   return null;
 }
 
-function MapInfo({ o, M, onClose, onPick, go }) {
-  const s = infoOf(o, M); if (!s) return null;
+function MapInfo({ o, M, S, onClose, onPick, go, onOnly }) {
+  const s = infoOf(o, M, S); if (!s) return null;
   // Same verdict as the problem list (model.jsx 'starved'): a machine in a starved area is not shown as producing.
   const area = o.kind === 'area' ? M.areaById[o.areaId] : null;
   const starved = !!(area && area.pct != null && area.pct < 50 && area.starved);
   return (
-    <Card size="small" className="mapinfo detail" title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev} /> : s.node ? <span className="nodedot" style={{ background: RES[o.type] }} /> : null}{s.title}<RefMark m={s.mark} sev={s.sev} /></Flex>}
+    <Card size="small" variant="borderless" className="mapinfo detail" title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev} /> : s.node ? <span className="nodedot" style={{ background: RES[o.type] }} /> : s.line ? <span className="linedot" style={{ background: s.line === 'pipes' ? PIPE_COLOR : s.line === 'hypertubes' ? TUBE_COLOR : C.text2 }} /> : null}{s.title}<RefMark m={s.mark} sev={s.sev} /></Flex>}
       onContextMenu={withContext([
         ...(o.kind === 'train' ? [{ key: 'trains', icon: <AimOutlined />, label: 'Open in Trains' }] : []),
         { key: 'close', icon: <CloseOutlined />, label: 'Close details' },
@@ -101,6 +121,7 @@ function MapInfo({ o, M, onClose, onPick, go }) {
         </div>
       ) : null}
       {o.kind === 'train' ? <Button size="small" style={{ marginTop: 12 }} onClick={() => go('trains')}>Open in Trains</Button> : null}
+      {o.kind === 'node' ? <Button size="small" style={{ marginTop: 12 }} onClick={() => onOnly(o.type)}>Show only {o.type} nodes</Button> : null}
     </Card>
   );
 }
@@ -146,6 +167,25 @@ function showTarget(show, M) {
   return null;
 }
 
+const STATE_NAMES = { producing: 'Producing', blocked: 'Backed up', idle: 'Idle', unpowered: 'No power', paused: 'Paused', off: 'Off' };
+const flip = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+/* Filter checkboxes: ticked = shown. The saved lists hold what is hidden, so new types and states show by default. */
+function ShownList({ options, hidden, onChange, render }) {
+  return (
+    <Flex vertical gap={2} className="fltlist">
+      {options.map(([v, label, n]) => (
+        <Checkbox key={v} checked={!hidden.includes(v)} onChange={() => onChange(flip(hidden, v))}>{render ? render(v, label) : label}{n != null ? <span className="sub"> {n}</span> : null}</Checkbox>
+      ))}
+    </Flex>
+  );
+}
+
+function countBy(list, key) {
+  const m = new Map(); for (const o of list) m.set(o[key], (m.get(o[key]) || 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).map(([v, n]) => [v, v, n]);
+}
+
 function scaleBar(scale) {
   const step = [10, 25, 50, 100, 250, 500, 1000, 2000, 5000].find((s) => s * scale >= 70) || 5000;
   return { px: step * scale, label: step >= 1000 ? `${step / 1000} km` : `${step} m` };
@@ -158,10 +198,17 @@ export default function MapPage({ go }) {
   const st = useStaticLayers();
   const S = useMemo(() => prepStatic(st), [st]);
   const [layers, setLayers] = useStore('sc-map-layers', LAYERS0);
+  // Pipes and hypertubes are new: a layer list saved before they existed gets them once.
+  useEffect(() => { if (localStorage.getItem('sc-map-layers-v') !== '2') { localStorage.setItem('sc-map-layers-v', '2'); setLayers([...new Set([...layers, 'pipes', 'hypertubes'])]); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [mode, setMode] = useStore('sc-map-bg', 'colour');
-  const [onlyProblems, setOnlyProblems] = useState(false);
+  const [onlyProblems, setOnlyProblems] = useStore('sc-map-only-problems', false);
+  const [fltRaw, setFlt] = useStore('sc-map-filters', FILTERS0);
+  const flt = useMemo(() => mergeFilters(fltRaw), [fltRaw]);
+  const [savedView, setSavedView] = useStore('sc-map-view', null);
+  const viewSave = useRef(0);
   const [picked, setPicked] = useState(null);
-  const [view, setView] = useState({ scale: 0.1 });
+  const [view, setView] = useState({ scale: savedView?.scale || 0.1 });
   const hoverEl = useRef(null); // the cursor readout is written straight to the DOM: a React render per mouse move made dragging slow
   const [anchorEl, setAnchorEl] = useState(null); // the pin form, pinned to its map point by the canvas
   const [q, setQ] = useState('');
@@ -263,8 +310,35 @@ export default function MapPage({ go }) {
     else { const m = M.machines.find((x) => x.id === v.slice(2)); c.flyTo([m.xy], 20); setPicked({ ...m, kind: 'machine' }); }
   };
 
+  const setNodes = (patch) => setFlt({ ...flt, nodes: { ...flt.nodes, ...patch } });
+  const setUnit = (k, patch) => setFlt({ ...flt, [k]: { ...flt[k], ...patch } });
+  const onlyResource = (type) => { setNodes({ res: [...new Set([...Object.keys(RES), ...S.nodes.map((n) => n.type)])].filter((r) => r !== type) }); showLayer('nodes'); setPicked(null); };
+  const showLayer = (v) => { if (!layers.includes(v)) setLayers([...layers, v]); };
+  const nodeCounts = useMemo(() => countBy(S.nodes, 'type').filter(([r]) => RES[r] || true), [S]);
+  const fltN = (flt.nodes.res.filter((r) => !NODE_HIDDEN0.includes(r)).length + NODE_HIDDEN0.filter((r) => !flt.nodes.res.includes(r)).length) + flt.nodes.purity.length + (flt.nodes.miner !== 'all' ? 1 : 0);
+  const filterItems = [
+    { key: 'nodes', label: <Flex gap={8} align="center">Resource nodes{fltN ? <Badge count={fltN} color={C.text3} /> : null}</Flex>, children: (
+      <Flex vertical gap={10}>
+        <ShownList options={nodeCounts} hidden={flt.nodes.res} onChange={(res) => setNodes({ res })} render={(v) => <span><span className="nodedot" style={{ background: RES[v] || C.text3 }} />{v}</span>} />
+        <div><div className="ktitle" style={{ marginBottom: 4 }}>Purity</div>
+          <ShownList options={PURITIES.map((p) => [p, p])} hidden={flt.nodes.purity} onChange={(purity) => setNodes({ purity })} /></div>
+        <div><div className="ktitle" style={{ marginBottom: 4 }}>Miner</div>
+          <Segmented size="small" block value={flt.nodes.miner} onChange={(miner) => setNodes({ miner })} options={[{ value: 'all', label: 'All' }, { value: 'free', label: 'Free' }, { value: 'used', label: 'With miner' }]} /></div>
+      </Flex>) },
+    ...[['machines', 'Machines', M.machines], ['generators', 'Generators', M.generators]].map(([k, label, list]) => {
+      const n = flt[k].state.length + flt[k].type.length;
+      return { key: k, label: <Flex gap={8} align="center">{label}{n ? <Badge count={n} color={C.text3} /> : null}</Flex>, children: (
+        <Flex vertical gap={10}>
+          <div><div className="ktitle" style={{ marginBottom: 4 }}>State</div>
+            <ShownList options={countBy(list, 'state').map(([v, , c]) => [v, STATE_NAMES[v] || v, c])} hidden={flt[k].state} onChange={(state) => setUnit(k, { state })} /></div>
+          <div><div className="ktitle" style={{ marginBottom: 4 }}>Type</div>
+            <ShownList options={countBy(list, 'name')} hidden={flt[k].type} onChange={(type) => setUnit(k, { type })} /></div>
+        </Flex>) };
+    }),
+  ];
+  const anyFilter = filtersActive(flt);
   const layerPanel = (
-    <Flex vertical gap={12} style={{ width: 220 }}>
+    <Flex vertical gap={12} style={{ width: 240, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }}>
       {LAYER_GROUPS.map(([g, opts]) => (
         <div key={g}><div className="ktitle" style={{ marginBottom: 6 }}>{g}</div>
           <Checkbox.Group value={layers} onChange={(v) => setLayers([...layers.filter((x) => !opts.some(([o]) => o === x)), ...v.filter((x) => opts.some(([o]) => o === x))])}>
@@ -272,15 +346,19 @@ export default function MapPage({ go }) {
           </Checkbox.Group>
         </div>
       ))}
-      <Divider style={{ margin: 0 }} /><Button size="small" type="text" onClick={() => setLayers(LAYERS0)}>Reset</Button>
+      <div><div className="ktitle" style={{ marginBottom: 2 }}>Filters</div>
+        <Collapse ghost size="small" items={filterItems} className="fltcollapse" /></div>
+      <Divider style={{ margin: 0 }} /><Flex gap={8}><Button size="small" type="text" onClick={() => setLayers(LAYERS0)}>Reset layers</Button><Button size="small" type="text" disabled={!anyFilter} onClick={() => setFlt(FILTERS0)}>Reset filters</Button></Flex>
     </Flex>
   );
   const keyPanel = (
     <Flex vertical gap={8} style={{ width: 230 }}>
       {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['moving', 'Train moving'], ['docked', 'Train docked'], ['hatch', 'Train stopped §'], ['derailed', 'Train derailed ‡']].map(([s, l]) => <Flex key={s} align="center" gap={8}><KeyMark sev={s} />{l}</Flex>)}
+      <Divider style={{ margin: '2px 0' }} /><div className="ktitle">Lines</div>
+      <Flex align="center" gap={8}><KeyMark sev="pipe" />Pipeline</Flex><Flex align="center" gap={8}><KeyMark sev="tube" />Hypertube</Flex>
       <Divider style={{ margin: '2px 0' }} /><div className="ktitle">Resource nodes</div>
       <div className="nodekey">{Object.keys(RES).map((n) => <span key={n}><span className="nodedot" style={{ background: RES[n] }} />{n}</span>)}</div>
-      <div className="sub">Bigger dot: purer node. Dot with a centre: has a miner.</div>
+      <div className="sub">Circle: solid. Diamond: liquid. Square: gas. Triangle: geyser or hydro site. Bigger: purer. Pure has an outer ring. Dot: has a miner.</div>
       <Divider style={{ margin: '2px 0' }} /><div className="ktitle">Your pins</div>
       <div className="nodekey">{PIN_KINDS.map((k) => <Flex key={k} align="center" gap={6}><PinGlyph kind={k} />{k}</Flex>)}</div>
     </Flex>
@@ -298,7 +376,7 @@ export default function MapPage({ go }) {
         <Dropdown menu={pinMenu} trigger={['click']} placement="bottomRight"><Button icon={<DownOutlined />} aria-label="Pin options" onContextMenu={pinCtx} /></Dropdown>
       </Space.Compact>
       <input ref={fileIn} type="file" accept="application/json,.json" hidden onChange={(e) => { importPins(e.target.files?.[0]); e.target.value = ''; }} aria-label="Import pins file" />
-      <Popover trigger="click" placement="bottomLeft" title="Layers" content={layerPanel}><Button icon={<BlockOutlined />} onContextMenu={withContext([{ key: 'reset', icon: <UndoOutlined />, label: 'Reset layers' }], () => setLayers(LAYERS0))}>Layers</Button></Popover>
+      <Popover trigger="click" placement="bottomLeft" title="Layers" content={layerPanel}><Button icon={<BlockOutlined />} onContextMenu={withContext([{ key: 'reset', icon: <UndoOutlined />, label: 'Reset layers' }], () => setLayers(LAYERS0))}>Layers{anyFilter ? <Badge dot color={C.text} offset={[4, -8]} /> : null}</Button></Popover>
       <Tooltip title="Fades everything that is fine"><Flex align="center" gap={6} className="mapswitch"
         onContextMenu={withContext([{ key: 't', icon: onlyProblems ? <EyeOutlined /> : <EyeInvisibleOutlined />, label: onlyProblems ? 'Show everything' : 'Problems only' }], () => setOnlyProblems(!onlyProblems))}><Switch size="small" id="only-problems" checked={onlyProblems} onChange={setOnlyProblems} /><label htmlFor="only-problems">Problems only</label></Flex></Tooltip>
       <Popover trigger="click" placement="bottomLeft" title="Key" content={keyPanel}><Button icon={<InfoCircleOutlined />}>Key</Button></Popover>
@@ -309,7 +387,7 @@ export default function MapPage({ go }) {
   const info = pickedPin ? (
     <PinInfo pin={pickedPin} onClose={() => setPicked(null)} onEdit={() => setPinForm({ pin: pickedPin, editing: true })}
       onMove={() => { setPlacing(pickedPin.id); msg.info({ key: 'pin-move', content: 'Click the map where the pin goes. Escape cancels.' }); }} onDelete={() => deletePin(pickedPin)} />
-  ) : picked && picked.kind !== 'pin' ? <MapInfo o={picked} M={M} onClose={() => setPicked(null)} onPick={(m) => { setPicked({ ...m, kind: 'machine' }); canvas.current?.flyTo([m.xy], 20); }} go={go} /> : null;
+  ) : picked && picked.kind !== 'pin' ? <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onPick={(m) => { setPicked({ ...m, kind: 'machine' }); canvas.current?.flyTo([m.xy], 20); }} go={go} /> : null;
 
   return (
     <div className="mapwrap">
@@ -318,12 +396,15 @@ export default function MapPage({ go }) {
       {bg.state === 'missing' ? <Alert type="warning" showIcon={false} title="World map not downloaded" description={<span>Run <code>npm run map:fetch</code> to download it. The map shows the plain ground until then.</span>} /> : null}
       {/* The detail card and the pin form float over the map, so the canvas keeps its size when they open. */}
       <div className="mapstage">
-        <div className={`mapview${info && !narrow ? ' withinfo' : ''}`}>
+        <div className="mapview">
           <Dropdown trigger={['contextMenu']} menu={{ items: [{ key: 'pin', label: 'Add pin here', icon: <PushpinOutlined /> }], onClick: () => ctxAt.current && startPin(...ctxAt.current) }}>
           <div className="bigmapwrap">
-          <MapCanvas ref={canvas} M={M} S={S} layers={L} pins={pins} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
+          <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L} pins={pins} placing={placing} onPlace={onPlace} onContext={(x, y) => { ctxAt.current = [x, y]; }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
             ringIds={target ? target.ids : new Set()} selId={picked?.id} onPick={setPicked}
-            onView={(v) => setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? { scale: v.scale } : o))}
+            onView={(v) => {
+              setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? { scale: v.scale } : o));
+              clearTimeout(viewSave.current); viewSave.current = setTimeout(() => setSavedView({ cx: Math.round(v.cx), cy: Math.round(v.cy), scale: +v.scale.toFixed(5) }), 500);
+            }}
             anchor={pinForm ? { el: anchorEl, xy: [pinForm.pin.x, pinForm.pin.y] } : null}
             onHover={(x, y) => { if (hoverEl.current) hoverEl.current.textContent = x == null ? '' : `${cellOf(x, y)} · ${fmt(x)} m, ${fmt(y)} m`; }} />
           </div>
@@ -339,7 +420,6 @@ export default function MapPage({ go }) {
             { key: 'dark', icon: <EyeInvisibleOutlined />, label: 'Dark map', disabled: mode === 'dark' },
           ], setMode)}><Segmented size="small" value={mode} onChange={setMode} options={[{ value: 'colour', label: 'Colour map' }, { value: 'dark', label: 'Dark map' }]} aria-label="Map background" /></div>
           <div className="mapscale" aria-hidden="true"><div className="bar" style={{ width: sb.px }} /><span>{sb.label}</span><span className="sub" ref={hoverEl} /></div>
-          {info && !narrow ? <div className="mapfloat">{info}</div> : null}
           {pinForm ? (
             <div className="mapanchor" ref={setAnchorEl}>
               <PinForm pin={pinForm.pin} editing={pinForm.editing} onSave={savePin} onCancel={() => setPinForm(null)} />
@@ -347,7 +427,8 @@ export default function MapPage({ go }) {
           ) : null}
         </div>
       </div>
-      {info && narrow ? <Drawer open placement="bottom" height="60%" onClose={() => setPicked(null)} closable={false}>{info}</Drawer> : null}
+      {/* Details open in a centred window, like every other detail in the app. */}
+      <Modal open={!!info} centered footer={null} closable={false} width={440} destroyOnHidden styles={{ container: { padding: 0 }, body: { maxHeight: '70vh', overflowY: 'auto' } }} onCancel={() => setPicked(null)}>{info}</Modal>
     </div>
   );
 }

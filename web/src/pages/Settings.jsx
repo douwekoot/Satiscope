@@ -3,7 +3,8 @@
 // Alert options (src/alerts.js) go through the same endpoint. Every change saves at once.
 import { useCallback, useEffect, useState } from 'react';
 import { App as AntApp, Button, Card, Empty, Flex, Input, InputNumber, Popconfirm, Switch, Table, Typography } from 'antd';
-import { BellOutlined, SaveOutlined } from '@ant-design/icons';
+import { BellOutlined, SaveOutlined, SyncOutlined } from '@ant-design/icons';
+import { useCompanion } from '../companion.jsx';
 import { withContext } from '../contextmenu.jsx';
 
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -263,6 +264,64 @@ function AlertsCard() {
   );
 }
 
+/* Updates: look for a newer version on GitHub Releases (src/updater.js). Installing works only in the installed app. */
+function UpdatesCard() {
+  const { message } = AntApp.useApp();
+  const { update } = useCompanion();
+  const { data, save } = useSection('updates');
+  const [token, setToken] = useState('');
+  const [busy, setBusy] = useState(null); // 'check' | 'install' | 'token'
+  if (!update || !data?.updates) return null; // not offered (demo) or still loading
+  const o = data.updates;
+
+  const run = async (kind, fn, ok) => {
+    setBusy(kind);
+    try { await fn(); if (ok) message.success(ok); } catch (e) { message.error(e.message ? `${e.message}.` : NO_ANSWER); } finally { setBusy(null); }
+  };
+  const saveToken = () => run('token', async () => { await post('/api/update/token', { token }); setToken(''); await post('/api/update/check', {}); }, 'Token saved');
+  const working = ['downloading', 'installing'].includes(update.busy);
+  const status = update.busy === 'checking' ? 'Checking for updates.'
+    : update.busy === 'downloading' ? 'Downloading the update.'
+      : update.busy === 'installing' ? 'Installing. Satiscope restarts when it is done.'
+        : update.error ? update.error
+          : update.available ? `Version ${update.latest.version} is available.`
+            : update.checkedAt ? `Up to date. Checked ${when(update.checkedAt)}.` : 'Not checked yet.';
+
+  return (
+    <Card size="small" title="Updates">
+      <Flex vertical gap={16}>
+        <Flex align="center" justify="space-between" gap={16}>
+          <label htmlFor="upd-on">Look for updates</label>
+          <Switch id="upd-on" checked={o.enabled} onChange={(enabled) => save({ enabled })} />
+        </Flex>
+        <Flex align="center" justify="space-between" gap={16}>
+          <label htmlFor="upd-auto">Install updates without asking</label>
+          <Switch id="upd-auto" checked={o.auto} disabled={!o.enabled || !update.canInstall} onChange={(auto) => save({ auto })} />
+        </Flex>
+        <div>
+          <div>Version <span className="num">{update.current}</span></div>
+          <Typography.Text type={update.error ? 'danger' : 'secondary'} role={update.error ? 'alert' : undefined}>{status}</Typography.Text>
+        </div>
+        <Flex gap={8} wrap>
+          <Button icon={<SyncOutlined />} loading={busy === 'check' || update.busy === 'checking'} onClick={() => run('check', () => post('/api/update/check', {}))}>Check now</Button>
+          {update.available ? (update.canInstall
+            ? <Button loading={busy === 'install' || working} onClick={() => run('install', () => post('/api/update/install', {}))}>Install {update.latest.version}</Button>
+            : <Button href={update.latest.url} target="_blank">Open release page</Button>) : null}
+        </Flex>
+        <Flex vertical gap={8}>
+          <label htmlFor="upd-token">GitHub token (read-only)</label>
+          <Flex gap={8}>
+            <Input.Password id="upd-token" value={token} autoComplete="off" placeholder={update.tokenSet ? 'A token is stored' : 'For a private repo'}
+              onChange={(e) => setToken(e.target.value)} onPressEnter={() => token && saveToken()} />
+            <Button disabled={!token} loading={busy === 'token'} onClick={saveToken}>Save token</Button>
+            <Button disabled={!update.tokenSet || busy === 'token'} onClick={() => run('token', () => post('/api/update/token', { token: null }), 'Token removed')}>Remove</Button>
+          </Flex>
+        </Flex>
+      </Flex>
+    </Card>
+  );
+}
+
 export default function Settings() {
   return (
     <div className="stack settings">
@@ -270,6 +329,7 @@ export default function Settings() {
         <HistoryCard />
         <ForecastCard />
         <AlertsCard />
+        <UpdatesCard />
       </div>
       <BackupsCard />
     </div>

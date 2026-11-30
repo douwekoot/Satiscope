@@ -1,0 +1,172 @@
+; Satiscope installer (Inno Setup 6 or 7). Build with `npm run app:installer` (scripts/build-installer.js passes
+; AppVersion, AppVersionNumeric and SourceDir). The source is the unpacked Electron app in dist/win-unpacked.
+; - Per user: no administrator rights, installs to %LOCALAPPDATA%\Programs\Satiscope.
+; - Tasks page: desktop app or browser, start with the game, shortcuts, the FRM mod (with Satisfactory Mod Manager
+;   if needed), FRM's web server autostart, firewall rule, world map. Inno remembers the ticked tasks for the next
+;   install or update. A second page asks for the world name and the two ports (remembered the same way).
+; - After the files are copied, scripts/setup.js runs through Satiscope.exe as Node and applies the choices.
+; - Silent install or update (/VERYSILENT): no pages; the remembered choices apply. /World=, /FrmPort= and /Port=
+;   override the remembered text fields.
+; - Start with the game = a Startup shortcut to "Satiscope.exe --watch" (the autostart watcher), also started at once.
+
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+#ifndef AppVersionNumeric
+  #define AppVersionNumeric "0.0.0.0"
+#endif
+#ifndef SourceDir
+  #define SourceDir "..\dist\win-unpacked"
+#endif
+#ifndef OutputDir
+  #define OutputDir "..\dist"
+#endif
+
+[Setup]
+AppId={{B3C1E2A4-7D5F-4E0B-9A6C-5A71C0F3D2E8}
+AppName=Satiscope
+AppVersion={#AppVersion}
+VersionInfoVersion={#AppVersionNumeric}
+AppPublisher=Satiscope
+DefaultDirName={autopf}\Satiscope
+DefaultGroupName=Satiscope
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+UninstallDisplayIcon={app}\Satiscope.exe
+SetupIconFile=..\electron\icon.ico
+OutputDir={#OutputDir}
+OutputBaseFilename=Satiscope-Setup-{#AppVersion}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+CloseApplications=yes
+CloseApplicationsFilter=*.exe,*.dll,*.node
+RestartApplications=no
+ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed=x64compatible
+
+[Tasks]
+Name: "app"; Description: "Desktop app (untick to open the map in your web browser)"
+Name: "autostart"; Description: "Start automatically when you load a world in Satisfactory"
+Name: "startmenu"; Description: "Start menu shortcut"
+Name: "desktopicon"; Description: "Desktop shortcut"
+Name: "frm"; Description: "Install the Ficsit Remote Monitoring mod if it's missing (via Satisfactory Mod Manager)"; GroupDescription: "Game setup:"
+Name: "frmautostart"; Description: "Turn on FRM's web server when a world loads (FRM autostart)"; GroupDescription: "Game setup:"
+Name: "firewall"; Description: "Block FRM's port from your network (asks for administrator permission)"; GroupDescription: "Game setup:"
+Name: "map"; Description: "Download the world map background from the Satisfactory wiki"; GroupDescription: "Game setup:"
+
+[Files]
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Icons]
+Name: "{userprograms}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: startmenu
+Name: "{userdesktop}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: desktopicon
+Name: "{userstartup}\Satiscope"; Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart
+
+[Run]
+Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; Flags: nowait runhidden skipifsilent
+Filename: "{app}\Satiscope.exe"; Description: "Open Satiscope"; Flags: nowait postinstall skipifsilent
+; Update from inside the app (src/updater.js runs the setup silently with /relaunch=1): start the app again.
+Filename: "{app}\Satiscope.exe"; Parameters: "--updated"; Flags: nowait; Check: Relaunch
+
+[Code]
+const
+  KeyWorld = 'World';
+  KeyFrmPort = 'FrmPort';
+  KeyPort = 'Port';
+
+var
+  TextPage: TInputQueryWizardPage;
+
+function SetEnvironmentVariableW(Name, Value: String): Boolean;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
+
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
+
+function RememberedOr(const Key, Default: String): String;
+begin
+  Result := GetPreviousData(Key, Default);
+end;
+
+function ParamOr(const Name, Fallback: String): String;
+begin
+  Result := ExpandConstant('{param:' + Name + '|' + Fallback + '}');
+end;
+
+procedure InitializeWizard;
+begin
+  TextPage := CreateInputQueryPage(wpSelectTasks, 'Satiscope settings',
+    'Which world, and which ports?',
+    'Leave the world empty to start for any world. You can run this installer again to change these.');
+  TextPage.Add('Only start for world (empty = any):', False);
+  TextPage.Add('FRM port:', False);
+  TextPage.Add('Map port:', False);
+  TextPage.Values[0] := ParamOr('World', RememberedOr(KeyWorld, ''));
+  TextPage.Values[1] := ParamOr('FrmPort', RememberedOr(KeyFrmPort, '8080'));
+  TextPage.Values[2] := ParamOr('Port', RememberedOr(KeyPort, '8091'));
+end;
+
+function ValidPort(const S: String): Boolean;
+var
+  N: Integer;
+begin
+  N := StrToIntDef(S, 0);
+  Result := (N >= 1) and (N <= 65535);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID = TextPage.ID then
+  begin
+    if (not ValidPort(TextPage.Values[1])) or (not ValidPort(TextPage.Values[2])) then
+    begin
+      MsgBox('Ports are numbers from 1 to 65535.', mbError, MB_OK);
+      Result := False;
+    end
+    else if TextPage.Values[1] = TextPage.Values[2] then
+    begin
+      MsgBox('The map port has to differ from FRM''s port.', mbError, MB_OK);
+      Result := False;
+    end;
+  end;
+end;
+
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+begin
+  SetPreviousData(PreviousDataKey, KeyWorld, TextPage.Values[0]);
+  SetPreviousData(PreviousDataKey, KeyFrmPort, TextPage.Values[1]);
+  SetPreviousData(PreviousDataKey, KeyPort, TextPage.Values[2]);
+end;
+
+function SetupArgs: String;
+begin
+  if WizardIsTaskSelected('app') then Result := '--app 1' else Result := '--app 0';
+  Result := Result + ' --frm-port ' + TextPage.Values[1] + ' --port ' + TextPage.Values[2];
+  if WizardIsTaskSelected('frm') then Result := Result + ' --frm';
+  if WizardIsTaskSelected('frmautostart') then Result := Result + ' --frm-autostart';
+  if WizardIsTaskSelected('firewall') then Result := Result + ' --firewall';
+  if WizardIsTaskSelected('map') then Result := Result + ' --map';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    WizardForm.StatusLabel.Caption := 'Setting up Satiscope...';
+    { Satiscope.exe runs scripts/setup.js as plain Node; the world name goes through the environment, so quotes in
+      it can't break the command line. The step reports its own failures and never fails the install. }
+    SetEnvironmentVariableW('ELECTRON_RUN_AS_NODE', '1');
+    SetEnvironmentVariableW('SATISCOPE_SETUP_WORLD', TextPage.Values[0]);
+    Exec(ExpandConstant('{app}\Satiscope.exe'),
+      '"' + ExpandConstant('{app}\resources\app\scripts\setup.js') + '" ' + SetupArgs,
+      ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    SetEnvironmentVariableW('ELECTRON_RUN_AS_NODE', '');
+    SetEnvironmentVariableW('SATISCOPE_SETUP_WORLD', '');
+  end;
+end;

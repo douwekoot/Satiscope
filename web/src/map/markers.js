@@ -107,3 +107,27 @@ export function drawPlayer(ctx, p, x, y) {
   ctx.restore();
   return [0, 11];
 }
+
+/** Resource node: colour per resource, shape per form (solid circle, liquid diamond, gas square, other triangle), size per
+ *  purity (Pure also gets an outer ring), a dot when a miner stands on it. A two-letter code shows once zoomed in.
+ *  Returns the radius. */
+export function drawNode(ctx, n, x, y, scale, col, r0, code) {
+  const big = scale > 0.22; const r = big ? r0 * 1.9 : r0;
+  ctx.beginPath();
+  if (n.form === 'Liquid') { ctx.moveTo(x, y - r * 1.25); ctx.lineTo(x + r * 1.1, y); ctx.lineTo(x, y + r * 1.25); ctx.lineTo(x - r * 1.1, y); ctx.closePath(); }
+  else if (n.form === 'Gas') ctx.rect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8);
+  else if (n.form === 'Invalid') { ctx.moveTo(x, y - r * 1.2); ctx.lineTo(x + r * 1.1, y + r * 0.8); ctx.lineTo(x - r * 1.1, y + r * 0.8); ctx.closePath(); }
+  else ctx.arc(x, y, r, 0, TAU);
+  ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 0.9; ctx.strokeStyle = C.ground; ctx.stroke();
+  if (n.purity === 'Pure') { ctx.beginPath(); ctx.arc(x, y, r + 2, 0, TAU); ctx.lineWidth = 1; ctx.strokeStyle = col; ctx.stroke(); }
+  if (big && code) { ctx.fillStyle = C.ink; ctx.font = '700 9px Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(code, x, y + 0.5); ctx.textAlign = 'start'; }
+  if (n.used) { ctx.beginPath(); ctx.arc(x, y - (big && code ? r + 5 : 0), big && code ? 1.8 : 1.1, 0, TAU); ctx.fillStyle = big && code ? C.text : C.ground; ctx.fill(); }
+  return r;
+}
+
+/** Hypertube entrance: a ring with a chevron. */
+export function drawHyperEntrance(ctx, x, y, col) {
+  ctx.beginPath(); ctx.arc(x, y, 5.5, 0, TAU); ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = col; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 1.8, y - 2.6); ctx.lineTo(x + 1.8, y); ctx.lineTo(x - 1.8, y + 2.6); ctx.lineWidth = 1.5; ctx.stroke();
+  return 6;
+}
