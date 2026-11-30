@@ -31,7 +31,8 @@ export const trainWhere = (t) => (t.to ? `${t.name}, on the way to ${t.to}` : t.
 
 export function buildModel(live, status) {
   // No live game (closed, or only a save to show): speeds, fuses and states are unknown, so there are no problems to list.
-  const offline = !!status && !status.online;
+  // With a last known state (status.last, kept from the previous run) the pages show it, labelled as such in the header.
+  const offline = !!status && !status.online && !status.last;
   const health = status?.health || {};
   const areas = (live?.areas || []).map((a) => ({ ...a, pct: a.productivityPct ?? null, box: a.box.map(m) }));
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import path from 'node:path';
 import { CompanionServer, STATIC_ENDPOINTS } from '../src/server.js';
 import { staticLayers, liveLayers, flattenPath, parseMaybe } from '../src/geometry.js';
 import { layersFromObjects } from '../src/save.js';
@@ -295,4 +296,27 @@ test('server: / is the new app (or the old map until it is built), /map is the o
   for (const p of ['/app/assets/nothing.js', '/app/assets/../../src/server.js', '/app/assets/sub/x.js', '/app/x.js']) {
     assert.equal((await get(srv.port, p)).status, 404, p);
   }
+});
+
+test('server: the last known state is kept on disk and shown without the game, unless the save is newer', async () => {
+  const { mkdtempSync, existsSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(path.join(tmpdir(), 'sc-last-'));
+  const file = path.join(dir, 'last-state.json');
+  const down = async () => { throw new Error('offline'); };
+  const a = new CompanionServer({ cacheFile: file, fetchFn: down });
+  a.updateSnapshot({ time: Date.now(), data: { getFactory: [{ ID: 'm1', Name: 'Smelter', location: { x: 0, y: 0, z: 0 } }] } }, 'text', { world: 'W' });
+  a.setOnline(true); a.setOnline(false); // closing the game writes the cache at once
+  for (let i = 0; i < 50 && !existsSync(file); i++) await new Promise((r) => setTimeout(r, 20));
+  const b = new CompanionServer({ cacheFile: file, fetchFn: down, loadSave: async () => ({ static: {}, live: { factories: [] }, file: 'a.sav', time: 1 }) });
+  b.loadCached();
+  assert.equal(b.live.factories.length, 1);
+  assert.equal(b.status().last.world, 'W');
+  await b.getStatic(); // an older save does not replace it
+  assert.equal(b.live.factories.length, 1);
+  const c = new CompanionServer({ cacheFile: file, fetchFn: down, loadSave: async () => ({ static: {}, live: { factories: [] }, file: 'b.sav', time: Date.now() + 3600000 }) });
+  c.loadCached();
+  await c.getStatic(); // a newer save wins
+  assert.equal(c.live.factories.length, 0);
+  assert.equal(c.status().last, null);
 });

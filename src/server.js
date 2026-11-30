@@ -14,6 +14,7 @@ import { FORECAST_DEFAULTS, cleanForecastSettings, forecastOf } from './forecast
 import { BACKUP_DEFAULTS, cleanBackupSettings } from './backups.js';
 import { UPDATE_DEFAULTS, cleanUpdateSettings } from './updater.js';
 import { Doctor } from './doctor.js';
+import { loadLastState, saveLastState } from './laststate.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
@@ -71,9 +72,10 @@ export class CompanionServer {
     forecast = {}, // forecast thresholds (src/forecast.js FORECAST_DEFAULTS)
     updater = null, // Updater (src/updater.js): /api/update and the updates settings; null under --demo
     backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
+    cacheFile = null, // last-state file (src/laststate.js); null = no caching (demo, tests)
     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
   } = {}) {
-    Object.assign(this, { port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history, backups, updater });
+    Object.assign(this, { cacheFile, port, frmHost, staticTtlMs, fetchFn, loadSave, maxFeed, areaOpts, alertEngine, settingsFile, history, backups, updater });
     updater?.setOnChange?.(() => this.#broadcast('update', updater.info()));
     this.forecastOpts = { ...FORECAST_DEFAULTS, ...forecast };
     this.summary = null; // newest Summary (analysis.analyze), for the forecast's live battery flow
@@ -88,6 +90,8 @@ export class CompanionServer {
     this.staticAt = 0;
     this.staticLoading = null;
     this.save = null; // { file, time } when layers come from a save
+    this.cached = null; // { time, world } when the live layers are the last known state from a previous run
+    this.cacheWrittenAt = 0;
     this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
     this.storageWatch = new StorageWatch();
     this.doctor = new Doctor(doctor);
@@ -101,8 +105,27 @@ export class CompanionServer {
       if (this.staticFromSave) this.staticAt = 0;
       this.warm();
     }
+    if (this.online && !online && !this.cached) this.#writeCache(Date.now(), true); // the game just closed: keep the very last poll
     this.online = online;
     this.#broadcast('status', this.status());
+  }
+
+  /** Load the last known state from the previous run, so the app has something to show before (or without) the game. */
+  loadCached() {
+    if (this.cacheFile === null || this.live) return;
+    const c = loadLastState(this.cacheFile);
+    if (!c) return;
+    this.live = c.live;
+    this.health = c.health ? { ...c.health, paused: false } : null;
+    this.summaryText = c.summaryText || '';
+    this.cached = { time: c.time, world: c.world ?? null };
+  }
+
+  #writeCache(now, force = false) {
+    if (this.cacheFile === null || !this.live || (!force && now - this.cacheWrittenAt < 20000)) return;
+    this.cacheWrittenAt = now;
+    const state = { time: now, world: this.health?.world ?? null, live: this.live, health: this.health, summaryText: this.summaryText };
+    saveLastState(state, this.cacheFile).catch(() => {}); // a failed write only means a staler cache
   }
 
   setSummary(summary) {
@@ -128,6 +151,8 @@ export class CompanionServer {
     // Factory doctor: rule-based diagnoses of slow lines and generators (src/doctor.js), held while paused.
     this.live.doctor = this.doctor.update(snapshot.data, this.live.areas, { paused: !!health?.paused, now });
     this.save = null;
+    this.cached = null;
+    this.#writeCache(now);
     this.#broadcast('status', this.status());
     this.#broadcast('live', this.live);
   }
@@ -155,7 +180,7 @@ export class CompanionServer {
   }
 
   status() {
-    return { online: this.online, summary: this.summaryText, health: this.health, save: this.save };
+    return { online: this.online, summary: this.summaryText, health: this.health, save: this.save, last: this.cached };
   }
 
   // --- layers ---
@@ -212,7 +237,10 @@ export class CompanionServer {
       this.static = s.static;
       this.staticFromSave = true;
       this.staticAt = Date.now();
-      if (!this.online) {
+      // The last known state from a previous run (states, speeds, power) beats a save unless the save is newer.
+      const keepCached = this.cached && !this.online && this.cached.time >= (s.time ?? 0) - 60000;
+      if (!this.online && !keepCached) {
+        this.cached = null;
         this.live = { ...s.live, areas: areasOf(s.live, {}, this.areaOpts), phases: phasesOf(this.areaOpts) };
         this.save = { file: s.file, time: s.time };
       }

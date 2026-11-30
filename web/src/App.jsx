@@ -93,6 +93,12 @@ function useSecondsSince(t) {
   return t ? Math.max(0, Math.round((Date.now() - t) / 1000)) : null;
 }
 
+/* "17:25" today, "29 Nov, 17:25" otherwise. */
+function seenAt(t) {
+  const d = new Date(t); const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`;
+}
+
 function StatusLine() {
   const c = useCompanion();
   const gs = gameState(c);
@@ -101,7 +107,7 @@ function StatusLine() {
   const m = {
     live: ['Live', `${world}, updated ${secs ?? 0} s ago`],
     paused: ['Paused', `${world}, figures frozen`],
-    closed: ['Game closed', c.status?.save ? 'Showing the newest save' : 'Waiting for the game'],
+    closed: ['Game closed', c.status?.last ? `Last known state, ${seenAt(c.status.last.time)}` : c.status?.save ? 'Showing the newest save' : 'Waiting for the game'],
     loading: ['Connecting', 'Waiting for the companion'],
   }[gs];
   return (
@@ -114,10 +120,10 @@ function StatusLine() {
 }
 
 function Banner({ go }) {
-  const gs = gameState(useCompanion());
+  const c = useCompanion(); const gs = gameState(c);
   if (gs === 'paused') return <Alert type="info" showIcon={false} title="Game paused" description="Figures are frozen. Tips and alerts wait until you unpause." />;
   if (gs === 'closed') {
-    return <Alert type="info" showIcon={false} title="Satisfactory is not running" description="Live figures need the game. The map still works from your newest save."
+    return <Alert type="info" showIcon={false} title="Satisfactory is not running" description={c.status?.last ? `Showing the last known state from ${seenAt(c.status.last.time)}. Figures update when you load a world.` : 'Live figures need the game. The map still works from your newest save.'}
       action={<Button onClick={() => go('map')}>Open map</Button>} />;
   }
   return null;
