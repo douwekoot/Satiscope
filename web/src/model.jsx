@@ -48,7 +48,7 @@ export function buildModel(live, status) {
       .sort((a, b) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) - (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]))[0];
     if (hit) x.area = hit.id;
   }
-  const generators = (live?.generators || []).map((g) => ({ name: g.name, state: g.state, load: g.load, cap: g.capMw, circuit: g.circuit, xy: [m(g.x), m(g.y)] }));
+  const generators = (live?.generators || []).map((g) => ({ id: g.id, name: g.name, state: g.state, load: g.load, cap: g.capMw, circuit: g.circuit, xy: [m(g.x), m(g.y)] }));
   // Full means what the companion counts as full (95% of slots, health.storageFullIds), so every page agrees.
   const fullIds = Array.isArray(health.storageFullIds) ? new Set(health.storageFullIds) : null;
   const storage = (live?.storage || []).map((s) => ({
@@ -98,6 +98,19 @@ export function buildModel(live, status) {
     return [];
   });
 
+  // Factory doctor (src/doctor.js): its root causes join the problem list, except backed up lines (often buffers).
+  const doctor = offline ? [] : (live?.doctor?.diagnoses || []);
+  const machineById = Object.fromEntries(machines.map((x) => [x.id, x]));
+  const genById = Object.fromEntries(generators.filter((g) => g.id).map((g) => [g.id, g]));
+  const docMachines = (d) => (d.machines || []).map((x) => machineById[x.id]).filter(Boolean);
+  const docPoints = (d) => (d.machines || []).map((x) => (machineById[x.id] || genById[x.id])?.xy).filter(Boolean);
+  // A line starved of an item that is short world-wide is already the "<item> short" problem: not listed twice.
+  const shortNames = new Set(items.filter((i) => needsAttn(i)).map((i) => i.name));
+  const docIssues = doctor.filter((d) => d.root && d.sev !== 'blocked' && !(d.kind === 'supply' && shortNames.has(d.item))).map((d) => ({
+    key: 'doc-' + d.key, sev: d.sev, mark: d.mark, group: d.type === 'Transport' ? 'Trains' : d.type, title: d.title, where: `${d.areaName} · ${d.where}`,
+    value: d.loss, rule: d.rule, area: d.area, machines: docMachines(d), points: docPoints(d), doc: d,
+  }));
+
   const issues = offline ? [] : [
     ...circuitIssues,
     ...areas.filter((a) => a.counts?.unpowered).map((a) => ({
@@ -117,7 +130,9 @@ export function buildModel(live, status) {
       key: 'short-' + i.name, sev: 'orange', group: 'Supply', title: `${i.name} short`, where: `Made ${fmt(i.made, 1)}, used ${fmt(i.used, 1)} /min`,
       value: `−${fmt(i.used - i.made, 1)} /min`, item: i, rule: RULES.short(i.name, i.used - i.made),
     })),
-    ...areas.filter((a) => a.pct != null && a.pct < 50 && a.starved).map((a) => ({
+    ...docIssues,
+    // Without the doctor (an older companion), the area-wide starved check stands in.
+    ...(live?.doctor ? [] : areas).filter((a) => a.pct != null && a.pct < 50 && a.starved).map((a) => ({
       key: 'starved-' + a.id, sev: 'orange', group: 'Supply', title: 'Machines starved', where: a.name, value: `${a.pct}% productive`, area: a.id,
       machines: machinesOf(a.id), rule: fixRule(a),
     })),
@@ -130,7 +145,7 @@ export function buildModel(live, status) {
   }, {})).sort((a, b) => b.n - a.n);
 
   const areaName = (id) => (areaById[id] ? areaById[id].name : 'Outside any area');
-  return { offline, areas, areaById, areaName, machines, generators, storage, stations, trains, players, power, items, summary, issues, ORDER, short, attnShort, byType, machinesOf, world: health.world };
+  return { offline, areas, areaById, areaName, machines, generators, doctor, docPoints, storage, stations, trains, players, power, items, summary, issues, ORDER, short, attnShort, byType, machinesOf, world: health.world };
 }
 
 // Issue key <-> the key the favourites bar and the Items table select with.
@@ -145,6 +160,11 @@ export function selection(sel, M) {
     const i = M.issues.find((x) => x.key === sel); if (!i) return null;
     // A circuit can hold the whole factory, so the detail gives the count and Show on map rings them all; no long list.
     return { sev: i.sev, mark: i.mark, title: i.title, where: i.where, machines: null, items: i.items, rule: i.rule, mapKey: sel };
+  }
+  if (sel.startsWith('doc-')) {
+    const i = M.issues.find((x) => x.key === sel); if (!i) return null; const d = i.doc;
+    return { sev: d.sev, mark: d.mark, title: d.title, where: i.where, machines: i.machines.length ? i.machines : null, rule: d.rule, mapKey: sel, doc: d,
+      items: (d.facts || []).map(([label, v], n) => ({ key: 'f' + n, label, children: v })) };
   }
   if (sel.startsWith('np-')) {
     const a = areaById[sel.slice(3)]; if (!a) return null; const ms = M.machinesOf(a.id, 'unpowered');

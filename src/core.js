@@ -88,6 +88,7 @@ export async function startCore(o = {}) {
       backups,
       updater,
       settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
+      doctor: demo ? { persistMs: 0 } : {}, // demo: the recorded data never changes, so show diagnoses at once
       fetchFn,
       loadSave: demo ? null : () => loadSaveLayers({ dir: saveDir }),
     });

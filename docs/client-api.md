@@ -19,7 +19,7 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 | Endpoint | Returns |
 |---|---|
 | `GET /api/status` | `{ online, summary, health, save }`. `summary` is the terminal text, `health` the compact structured summary (`world`, `paused`, `power {usedMW, capacityMW, peakMW, fuse, circuits}` where `circuits` lists only circuits with a tripped fuse or batteries as `{ id, fuse, batteryPct|null, draining, minutesLeft|null, short, circuits }` (the app's fuse and battery problems), `items`, `short`, `trains`, `storageFull`, ...), `save` is `{ file, time }` when the data comes from a save, else null. |
-| `GET /api/live` | Live layers from the last poll: machines (state, power, circuit), generators, storage, trains, stations, players, `areas`, `stock`, `phases`. `{}` before the first poll. Large; prefer SSE `live` while connected. |
+| `GET /api/live` | Live layers from the last poll: machines (state, power, circuit), generators, storage, trains, stations, players, `areas`, `stock`, `phases`, `doctor` (see Factory doctor). `{}` before the first poll. Large; prefer SSE `live` while connected. |
 | `GET /api/static` | Slow layers (belts, pipes, rails, hypertubes, power lines, poles, resource nodes). About 1 MB, cached 60 s (stale-while-revalidate). `503` `{error}` when neither FRM nor a save can supply it. |
 | `GET /api/refresh` | Reload the static layers now. `{ at, fromSave }`; open clients then get SSE `static`. |
 | `GET /api/tips?since=<id>` | Rule-based tip feed (newest last): `[{ id, time, text, severity, topic }]`, only entries with `id > since`. |
@@ -30,6 +30,7 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 | `GET /api/history` | Saved metrics over time; see below. |
 | `GET /api/history/info` | What the history holds; see below. |
 | `GET /api/forecast` | Rule-based power and battery outlook; see Forecast below. |
+| `GET /api/doctor` | Factory doctor diagnoses (the same as `live.doctor`); see Factory doctor below. `503` before the first live poll. |
 | `GET /api/backups` | Save backups: the options plus `dir`, `problem` (why backups can't run, else null), `lastRun` and `items` (`[{ save, file, time, size }]`); see below. |
 | `GET /api/update` | Update state: `{ current, available, latest: { version, notes, url, size, published } or null, checkedAt, error, busy ('checking' / 'downloading' / 'installing' / null), tokenSet, canInstall }`. `503` under `--demo`. SSE event `update` carries the same body. |
 | `POST /api/update/check`, `/install`, `/token` | Same guard as settings. `check` looks now; `install` downloads, verifies the SHA-256 and runs the installer silently (installed app only, `409` otherwise); `token` takes `{ token: string or null }` (a read-only GitHub token, stored encrypted, never returned). Options are the `updates` block of `POST /api/settings` (`enabled`, `auto`, `repo`, `checkHours`). |
@@ -180,6 +181,37 @@ minutes of history, plus the newest Summary for the live battery flow. Needs the
 ```
 
 `active` is `enabled` and `retentionDays > 0`. `sizeBytes` is null for the in-memory demo store.
+
+## Factory doctor
+
+### `GET /api/doctor`
+
+Rule-based diagnoses of slow lines and generators (`src/doctor.js`), from the newest poll. A line is every machine in
+one area with the same building and recipe. A diagnosis shows once it has lasted 2 min (at once under `--demo`) and is
+held while the game is paused.
+
+```json
+{ "checkedAt": 1790000000000, "paused": false,
+  "diagnoses": [{
+    "key": "limit-a2-constructor-copper-sheet", "kind": "limit", "type": "Transport", "sev": "orange", "likely": true,
+    "title": "Belt limit", "item": "Copper Ingot", "area": "A2", "areaName": "Copper fields", "where": "Copper Sheet line",
+    "need": 320, "got": 270, "unit": "/min", "loss": "−25 /min Copper Sheet",
+    "rule": "Copper Ingot arrives at 270 /min, the Mk.3 belt limit. Upgrade the input belt to Mk.4.",
+    "fixes": [["Upgrade the input belt to Mk.4 (480 /min).", "All 16 Constructors can run: +25 /min Copper Sheet."]],
+    "facts": [["Input belt", "Mk.3, 270 /min"]],
+    "chain": [{ "key": "limit-...", "title": "Belt limit: Copper Ingot", "where": "Copper fields · 270 of 320 /min", "sev": "orange", "root": true }],
+    "root": true, "causedBy": null, "since": 1789999000000,
+    "machines": [{ "id": "Build_...", "name": "Constructor 1", "clock": 100, "productivity": 100, "slot": 150, "slotMax": 200, "state": "producing" }],
+    "slotItem": "Copper Ingot", "slotSide": "in" }],
+  "filling": [{ "key": "fill-...", "title": "Rotor line filling up", "area": "A1", "areaName": "Main factory", "where": "Rotor line", "text": "...", "ids": [] }] }
+```
+
+- `kind`: `limit` (input at a belt or pipe tier rate; `likely`, since FRM has no belt load), `supply` (the world makes too little of the input), `delivery` (enough made, too little arrives), `blocked` (output full, part of it not taken), `fuel`, `water`, `waste` (generators).
+- `type`: `Power`, `Transport` or `Supply`. `sev`: `red` (with `mark` †, the cause has no power), `orange`, `blocked` (grey, often a buffer).
+- `need` / `got`: what the line needs and what arrives (for `blocked`: made at full clock and taken; `coverLabel` names them). Null when unknown.
+- `chain`: from the first cause to what it slows further down. Steps with a `key` are diagnoses of their own. `causedBy` names the diagnosis that causes this one across factories; `root` is true when nothing does.
+- `fixes`: `[action, effect]` pairs with exact numbers (clock for the same output, machines that run, rate to add).
+- `filling`: lines that get what they need in total while the last machines still fill up. Not problems.
 
 ## Writing a client
 
