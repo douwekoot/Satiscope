@@ -13,6 +13,7 @@ import Power from './pages/Power.jsx';
 import Work from './pages/Work.jsx';
 import Overview from './pages/Overview.jsx';
 import Doctor from './pages/Doctor.jsx';
+import { useDoctorLifecycle } from './doctorstate.jsx';
 import Storage from './pages/Storage.jsx';
 import Settings from './pages/Settings.jsx';
 import Simple from './pages/Simple.jsx';
@@ -181,6 +182,7 @@ function Shell() {
   const [page, go] = useHashPage();
   useDesktopAlerts(go);
   useUpdateNotice(go);
+  useDoctorLifecycle();
   const c = useCompanion();
   const narrow = !Grid.useBreakpoint().md;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');

@@ -2,9 +2,11 @@
 // the backups list comes from GET /api/backups and "Back up now" posts /api/backups/now.
 // Alert options (src/alerts.js) go through the same endpoint. Every change saves at once.
 import { useCallback, useEffect, useState } from 'react';
-import { App as AntApp, Button, Card, Empty, Flex, Input, InputNumber, Popconfirm, Switch, Table, Typography } from 'antd';
+import { App as AntApp, Button, Card, Empty, Flex, Input, InputNumber, Popconfirm, Select, Switch, Table, Typography } from 'antd';
 import { BellOutlined, SaveOutlined, SyncOutlined } from '@ant-design/icons';
 import { useCompanion } from '../companion.jsx';
+import { useStore } from '../store.js';
+import { SNOOZE_DEFAULT, SNOOZE_OPTIONS } from '../doctorstate.jsx';
 import { withContext } from '../contextmenu.jsx';
 
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -328,6 +330,7 @@ export default function Settings() {
       <div className="setgrid">
         <HistoryCard />
         <ForecastCard />
+        <DoctorCard />
         <AlertsCard />
         <UpdatesCard />
       </div>
