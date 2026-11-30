@@ -1,9 +1,9 @@
-// Settings: saved history, forecast thresholds (src/history.js) and save backups (src/backups.js). Options go through POST /api/settings;
-// the backups list comes from GET /api/backups and "Back up now" posts /api/backups/now.
-// Alert options (src/alerts.js) go through the same endpoint. Every change saves at once.
+// Settings: a section list on the left, one section's rows on the right. Options go through POST /api/settings and save
+// at once; each section has "Reset to recommended". The backups list comes from GET /api/backups, "Back up now" posts
+// /api/backups/now, updates use /api/update/*. Doctor's snooze length is a browser setting (sc-doc-snooze).
 import { useCallback, useEffect, useState } from 'react';
-import { App as AntApp, Button, Card, Empty, Flex, Input, InputNumber, Popconfirm, Select, Switch, Table, Typography } from 'antd';
-import { BellOutlined, SaveOutlined, SyncOutlined } from '@ant-design/icons';
+import { App as AntApp, Button, Empty, Flex, Grid, Input, InputNumber, Menu, Popconfirm, Select, Skeleton, Switch, Table, Typography } from 'antd';
+import { BellOutlined, CloudDownloadOutlined, FieldTimeOutlined, MedicineBoxOutlined, SaveOutlined, SyncOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useCompanion } from '../companion.jsx';
 import { useStore } from '../store.js';
 import { SNOOZE_DEFAULT, SNOOZE_OPTIONS } from '../doctorstate.jsx';
@@ -16,6 +16,7 @@ const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Typ
 const NO_ANSWER = 'The companion did not answer. Check that it is still running, then try again.';
 const mb = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 const when = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const sameAs = (cur, rec) => !!cur && !!rec && Object.keys(rec).every((k) => cur[k] === rec[k]);
 
 /* Autosave: every change posts at once. `key` is the settings section; the answer replaces it. */
 function useSection(key) {
@@ -39,6 +40,38 @@ function useSection(key) {
   return { data, save };
 }
 
+/* One setting: label left, control right, the error under the control. Rows are divided by a thin line (.setrow). */
+function Row({ id, label, error, children, wide }) {
+  return (
+    <div className={wide ? 'setrow wide' : 'setrow'}>
+      <label htmlFor={id}>{label}</label>
+      <Flex vertical align={wide ? 'stretch' : 'flex-end'} gap={4} className="setctl">
+        {children}
+        {error ? <Typography.Text type="danger" role="alert">{error}</Typography.Text> : null}
+      </Flex>
+    </div>
+  );
+}
+
+/* The section name, its actions on the right, then the rows. `reset` is the Reset to recommended button. */
+function Section({ title, actions, reset, children }) {
+  return (
+    <section className="setsec" aria-labelledby={`sec-${title}`}>
+      <Flex align="center" justify="space-between" gap={16} wrap className="sethead">
+        <h2 id={`sec-${title}`}>{title}</h2>
+        <Flex gap={8} wrap>{actions}{reset}</Flex>
+      </Flex>
+      {children}
+    </section>
+  );
+}
+
+const ResetButton = ({ label, disabled, onClick }) => (
+  <Button size="small" aria-label={`Reset ${label} to recommended`} disabled={disabled} onClick={onClick}>Reset to recommended</Button>
+);
+
+const Missing = ({ title, text }) => <Section title={title}><Typography.Text type="secondary">{text}</Typography.Text></Section>;
+
 /* A whole-number field that saves on blur or Enter. An empty or out-of-range entry shows an error and is not saved. */
 function NumField({ id, label, value, min, max, suffix, disabled, error, onCommit }) {
   const [v, setV] = useState(value);
@@ -52,81 +85,123 @@ function NumField({ id, label, value, min, max, suffix, disabled, error, onCommi
     if (!own && v !== value) onCommit(v);
   };
   return (
-    <Flex align="flex-start" justify="space-between" gap={16}>
-      <label htmlFor={id} style={{ paddingTop: 4 }}>{label}</label>
-      <Flex vertical align="flex-end" gap={4}>
-        <InputNumber id={id} precision={0} suffix={suffix} value={v} disabled={disabled} status={shown ? 'error' : undefined}
-          onChange={(x) => { setV(x); setTouched(false); }} onBlur={commit} onPressEnter={commit} />
-        {shown ? <Typography.Text type="danger" role="alert">{shown}</Typography.Text> : null}
-      </Flex>
-    </Flex>
+    <Row id={id} label={label} error={shown}>
+      <InputNumber id={id} precision={0} suffix={suffix} value={v} disabled={disabled} status={shown ? 'error' : undefined} style={{ width: 128 }}
+        onChange={(x) => { setV(x); setTouched(false); }} onBlur={commit} onPressEnter={commit} />
+    </Row>
   );
 }
 
-function HistoryCard() {
-  const { data, save } = useSection('history');
-  if (!data) return <Card size="small" loading />;
-  if (!data.history) return <Card size="small" title="History"><Typography.Text type="secondary">Saved history is not available in this companion.</Typography.Text></Card>;
+const SwitchRow = ({ id, label, checked, disabled, onChange }) => (
+  <Row id={id} label={label}><Switch id={id} checked={checked} disabled={disabled} onChange={onChange} /></Row>
+);
 
-  const d = data.defaults.history;
-  const h = data.history;
+const ALERT_KINDS = [
+  ['fuse', 'Fuse tripped'],
+  ['batteryLow', 'Batteries running low'],
+  ['batteryEmpty', 'Batteries empty'],
+  ['derailed', 'Train derailed'],
+  ['storageFull', 'Storage just filled up'],
+];
+const QUIET_DEFAULT = ['23:00', '07:00'];
 
-  return (
-    <Card size="small" title="History">
-      <Flex vertical gap={16}>
-        <Flex align="center" justify="space-between" gap={16}>
-          <label htmlFor="hist-on">Save history</label>
-          <Popconfirm title="Turn history off?" description="This deletes every stored sample. It cannot be undone." okText="Turn off and delete" okButtonProps={{ danger: true }} cancelText="Keep history"
-            disabled={!h.enabled} onConfirm={() => save({ enabled: false, retentionDays: h.retentionDays })}>
-            <Switch id="hist-on" checked={h.enabled} onChange={h.enabled ? undefined : (enabled) => save({ enabled, retentionDays: h.retentionDays })} />
-          </Popconfirm>
-        </Flex>
-        <NumField id="hist-days" label="Keep for (days)" min={1} max={3650} value={h.retentionDays} disabled={!h.enabled}
-          onCommit={(retentionDays) => save({ enabled: h.enabled, retentionDays })} />
-        <Flex gap={8}>
-          <Button onClick={() => save({ enabled: d.enabled, retentionDays: d.retentionDays })}>Reset to recommended</Button>
-        </Flex>
-      </Flex>
-    </Card>
-  );
-}
+function AlertsSection() {
+  const { data, save } = useSection('alerts');
+  const a = data?.alerts;
+  const [quiet, setQuiet] = useState(QUIET_DEFAULT);
+  const [quietErr, setQuietErr] = useState(null);
+  useEffect(() => {
+    if (a?.quietHours) setQuiet(a.quietHours.split('-').map((t) => t.padStart(5, '0')));
+    setQuietErr(null);
+  }, [a?.quietHours]);
+  if (!data) return <Skeleton active />;
+  if (!a) return <Missing title="Alerts" text="This companion has no alerts." />;
 
-function ForecastCard() {
-  const { data, save } = useSection('forecast');
-  const [errs, setErrs] = useState({});
-  if (!data) return <Card size="small" loading />;
-  if (!data.forecast) return <Card size="small" title="Power forecast"><Typography.Text type="secondary">The forecast is not available in this companion.</Typography.Text></Card>;
-
-  const d = data.defaults.forecast;
-  const f = data.forecast;
-  const commit = (key) => async (v) => {
-    const next = { ...f, [key]: v };
-    if (next.warnMinutes > next.watchMinutes) {
-      setErrs(key === 'watchMinutes' ? { watchMinutes: 'Watch must not be shorter than warn.' } : { warnMinutes: 'Warn must not be longer than watch.' });
-      return;
-    }
-    setErrs({});
-    await save(next);
+  const off = !a.enabled;
+  const commitQuiet = () => {
+    if (!quiet[0] || !quiet[1]) { setQuietErr('Enter both times.'); return; }
+    setQuietErr(null);
+    const value = `${quiet[0]}-${quiet[1]}`;
+    if (value !== a.quietHours) save({ quietHours: value });
   };
-  const num = (id, label, key, min, max) => (
-    <NumField id={id} label={label} suffix="min" min={min} max={max} value={f[key]} error={errs[key]} onCommit={commit(key)} />
+  const time = (i, label) => (
+    <Input type="time" aria-label={label} value={quiet[i]} style={{ width: 112 }} disabled={off || !a.quietHours}
+      status={quietErr ? 'error' : undefined}
+      onChange={(e) => setQuiet(quiet.map((t, j) => (j === i ? e.target.value : t)))} onBlur={commitQuiet} onPressEnter={commitQuiet} />
   );
 
   return (
-    <Card size="small" title="Power forecast">
-      <Flex vertical gap={16}>
-        {num('fc-window', 'Trend window', 'windowMin', 10, 1440)}
-        {num('fc-watch', 'Watch when the limit is within', 'watchMinutes', 1, 10080)}
-        {num('fc-warn', 'Warn when the limit is within', 'warnMinutes', 1, 10080)}
-        <Flex gap={8}>
-          <Button aria-label="Reset forecast to recommended" onClick={async () => { setErrs({}); await save(d); }}>Reset to recommended</Button>
+    <Section title="Alerts" reset={<ResetButton label="alerts" disabled={sameAs(a, data.defaults.alerts)} onClick={() => save({ ...data.defaults.alerts })} />}>
+      <SwitchRow id="al-enabled" label="Show alerts" checked={!!a.enabled} onChange={(v) => save({ enabled: v })} />
+      {ALERT_KINDS.map(([k, l]) => <SwitchRow key={k} id={`al-${k}`} label={l} checked={!!a[k]} disabled={off} onChange={(v) => save({ [k]: v })} />)}
+      <NumField id="al-battery" label="Batteries low when empty within" suffix="min" min={1} max={120} value={a.batteryMinutes} disabled={off}
+        onCommit={(batteryMinutes) => save({ batteryMinutes })} />
+      <NumField id="al-remind" label="Remind every (0 = once)" suffix="min" min={0} max={1440} value={a.remindMin} disabled={off}
+        onCommit={(remindMin) => save({ remindMin })} />
+      <Row id="al-quiet" label="Quiet hours" error={quietErr}>
+        <Flex align="center" gap={8}>
+          {time(0, 'Quiet from')}<span>to</span>{time(1, 'Quiet until')}
+          <Switch id="al-quiet" checked={!!a.quietHours} disabled={off}
+            onChange={(v) => save({ quietHours: v ? `${quiet[0] || QUIET_DEFAULT[0]}-${quiet[1] || QUIET_DEFAULT[1]}` : null })} />
         </Flex>
-      </Flex>
-    </Card>
+      </Row>
+    </Section>
   );
 }
 
-function BackupsCard() {
+/* Updates: look for a newer version on GitHub Releases (src/updater.js). Installing works only in the installed app. */
+function UpdatesSection() {
+  const { message } = AntApp.useApp();
+  const { update } = useCompanion();
+  const { data, save } = useSection('updates');
+  const [token, setToken] = useState('');
+  const [busy, setBusy] = useState(null); // 'check' | 'install' | 'token'
+  if (!update || !data?.updates) return null;
+  const o = data.updates;
+
+  const run = async (kind, fn, ok) => {
+    setBusy(kind);
+    try { await fn(); if (ok) message.success(ok); } catch (e) { message.error(e.message ? `${e.message}.` : NO_ANSWER); } finally { setBusy(null); }
+  };
+  const saveToken = () => run('token', async () => { await post('/api/update/token', { token }); setToken(''); await post('/api/update/check', {}); }, 'Token saved');
+  const working = ['downloading', 'installing'].includes(update.busy);
+  const status = update.busy === 'checking' ? 'Checking for updates.'
+    : update.busy === 'downloading' ? 'Downloading the update.'
+      : update.busy === 'installing' ? 'Installing. Satiscope restarts when it is done.'
+        : update.error ? update.error
+          : update.available ? `Version ${update.latest.version} is available.`
+            : update.checkedAt ? `Up to date. Checked ${when(update.checkedAt)}.` : 'Not checked yet.';
+
+  const actions = [
+    <Button key="check" size="small" icon={<SyncOutlined />} loading={busy === 'check' || update.busy === 'checking'} onClick={() => run('check', () => post('/api/update/check', {}))}>Check now</Button>,
+    update.available ? (update.canInstall
+      ? <Button key="inst" size="small" type="primary" loading={busy === 'install' || working} onClick={() => run('install', () => post('/api/update/install', {}))}>Install {update.latest.version}</Button>
+      : <Button key="inst" size="small" type="primary" href={update.latest.url} target="_blank">Open release page</Button>) : null,
+  ];
+
+  return (
+    <Section title="Updates" actions={actions}>
+      <Row label="Version">
+        <Flex vertical align="flex-end">
+          <span className="num">{update.current}</span>
+          <Typography.Text type={update.error ? 'danger' : 'secondary'} role={update.error ? 'alert' : undefined}>{status}</Typography.Text>
+        </Flex>
+      </Row>
+      <SwitchRow id="upd-on" label="Look for updates" checked={o.enabled} onChange={(enabled) => save({ enabled })} />
+      <SwitchRow id="upd-auto" label="Install updates without asking" checked={o.auto} disabled={!o.enabled || !update.canInstall} onChange={(auto) => save({ auto })} />
+      <Row id="upd-token" label="GitHub token (read-only)" wide>
+        <Flex gap={8}>
+          <Input.Password id="upd-token" value={token} autoComplete="off" placeholder={update.tokenSet ? 'A token is stored' : 'For a private repo'}
+            onChange={(e) => setToken(e.target.value)} onPressEnter={() => token && saveToken()} />
+          <Button disabled={!token} loading={busy === 'token'} onClick={saveToken}>Save token</Button>
+          <Button disabled={!update.tokenSet || busy === 'token'} onClick={() => run('token', () => post('/api/update/token', { token: null }), 'Token removed')}>Remove</Button>
+        </Flex>
+      </Row>
+    </Section>
+  );
+}
+
+function BackupsSection() {
   const { message } = AntApp.useApp();
   const [info, setInfo] = useState(null);
   const [err, setErr] = useState(null);
@@ -142,6 +217,7 @@ function BackupsCard() {
       const d = await post('/api/settings', { backups: patch });
       setInfo((old) => ({ ...old, ...d.backups, dir: old?.dir }));
       if (d.error) message.warning(d.error);
+      else message.success({ key: 'set-backups', content: d.saved ? 'Saved' : 'Applied until the companion stops' });
     } catch (e) {
       message.error(`Not saved: ${e.message}.`);
       load();
@@ -162,179 +238,130 @@ function BackupsCard() {
   };
 
   const off = !info || info.enabled === false;
+  const REC = { enabled: true, intervalMin: 30, keep: 20 }; // BACKUP_DEFAULTS in src/backups.js
   return (
-    <Card size="small" title="Backups"
-      onContextMenu={withContext([{ key: 'now', icon: <SaveOutlined />, label: 'Back up now', disabled: busy || !info || !!info.problem }], () => now())}
-      extra={<Button icon={<SaveOutlined />} loading={busy} disabled={!info || !!info.problem} onClick={now}>Back up now</Button>}>
-      <Flex wrap gap={24} align="center" style={{ marginBottom: 12 }}>
-        <Flex align="center" gap={8}>
-          <Switch checked={!off} disabled={!info} onChange={(v) => change({ enabled: v })} aria-label="Back up saves" />
-          <span>Back up saves</span>
-        </Flex>
-        <Flex align="center" gap={8}>
-          <span>Check every</span>
-          <InputNumber min={5} max={1440} step={5} value={info?.intervalMin} disabled={off} suffix="min" style={{ width: 110 }}
-            aria-label="Minutes between checks" onChange={(v) => Number.isInteger(v) && change({ intervalMin: v })} />
-        </Flex>
-        <Flex align="center" gap={8}>
-          <span>Keep</span>
-          <InputNumber min={1} max={500} value={info?.keep} disabled={off} style={{ width: 90 }}
-            aria-label="Copies kept per save" onChange={(v) => Number.isInteger(v) && change({ keep: v })} />
-          <span>copies per save</span>
-        </Flex>
-      </Flex>
-      {err ? <Typography.Text type="secondary">Could not load the backups. {err}</Typography.Text> : null}
-      {info?.problem ? <Typography.Paragraph type="secondary">{info.problem}.</Typography.Paragraph> : null}
-      <Table size="small" rowKey={(b) => `${b.save}/${b.file}`} loading={!info && !err} dataSource={info?.items || []}
-        pagination={{ pageSize: 10, hideOnSinglePage: true }}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No backups yet" /> }}
-        columns={[
-          { title: 'Save', dataIndex: 'save' },
-          { title: 'Saved', dataIndex: 'time', render: (t) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{when(t)}</span>, sorter: (a, b) => a.time - b.time, defaultSortOrder: 'descend' },
-          { title: 'Size', dataIndex: 'size', align: 'right', render: (n) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{mb(n)}</span> },
-        ]} />
-      {info?.dir ? <div className="sub foot">Folder: <Typography.Text copyable={{ text: info.dir }} className="num">{info.dir}</Typography.Text></div> : null}
-    </Card>
+    <Section title="Backups"
+      actions={<Button size="small" icon={<SaveOutlined />} loading={busy} disabled={!info || !!info.problem} onClick={now}>Back up now</Button>}
+      reset={<ResetButton label="backups" disabled={!info || sameAs(info, REC)} onClick={() => change(REC)} />}>
+      <div onContextMenu={withContext([{ key: 'now', icon: <SaveOutlined />, label: 'Back up now', disabled: busy || !info || !!info.problem }], () => now())}>
+        <SwitchRow id="bk-on" label="Back up saves" checked={!off} disabled={!info} onChange={(v) => change({ enabled: v })} />
+        <Row id="bk-int" label="Check every">
+          <InputNumber id="bk-int" min={5} max={1440} step={5} precision={0} value={info?.intervalMin} disabled={off} suffix="min" style={{ width: 128 }}
+            onChange={(v) => Number.isInteger(v) && change({ intervalMin: v })} />
+        </Row>
+        <Row id="bk-keep" label="Copies kept per save">
+          <InputNumber id="bk-keep" min={1} max={500} precision={0} value={info?.keep} disabled={off} style={{ width: 128 }}
+            onChange={(v) => Number.isInteger(v) && change({ keep: v })} />
+        </Row>
+        {info?.dir ? (
+          <Row label="Folder">
+            <Typography.Text copyable={{ text: info.dir }} className="num setpath">{info.dir}</Typography.Text>
+          </Row>
+        ) : null}
+        {err ? <Typography.Text type="secondary">Could not load the backups. {err}</Typography.Text> : null}
+        {info?.problem ? <Typography.Paragraph type="secondary">{info.problem}.</Typography.Paragraph> : null}
+        <Table size="small" className="settable" rowKey={(b) => `${b.save}/${b.file}`} loading={!info && !err} dataSource={info?.items || []}
+          pagination={{ pageSize: 10, hideOnSinglePage: true }}
+          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No backups yet" /> }}
+          columns={[
+            { title: 'Save', dataIndex: 'save' },
+            { title: 'Saved', dataIndex: 'time', render: (t) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{when(t)}</span>, sorter: (a, b) => a.time - b.time, defaultSortOrder: 'descend' },
+            { title: 'Size', dataIndex: 'size', align: 'right', render: (n) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{mb(n)}</span> },
+          ]} />
+      </div>
+    </Section>
   );
 }
 
-const ALERT_KINDS = [
-  ['fuse', 'Fuse tripped'],
-  ['batteryLow', 'Batteries running low'],
-  ['batteryEmpty', 'Batteries empty'],
-  ['derailed', 'Train derailed'],
-  ['storageFull', 'Storage just filled up'],
+function HistorySection() {
+  const { data, save } = useSection('history');
+  if (!data) return <Skeleton active />;
+  if (!data.history) return <Missing title="History" text="Saved history is not available in this companion." />;
+
+  const d = data.defaults.history;
+  const h = data.history;
+  return (
+    <Section title="History" reset={<ResetButton label="history" disabled={h.enabled === d.enabled && h.retentionDays === d.retentionDays} onClick={() => save({ enabled: d.enabled, retentionDays: d.retentionDays })} />}>
+      <Row id="hist-on" label="Save history">
+        <Popconfirm title="Turn history off?" description="This deletes every stored sample. It cannot be undone." okText="Turn off and delete" okButtonProps={{ danger: true }} cancelText="Keep history"
+          disabled={!h.enabled} onConfirm={() => save({ enabled: false, retentionDays: h.retentionDays })}>
+          <Switch id="hist-on" checked={h.enabled} onChange={h.enabled ? undefined : (enabled) => save({ enabled, retentionDays: h.retentionDays })} />
+        </Popconfirm>
+      </Row>
+      <NumField id="hist-days" label="Keep for" suffix="days" min={1} max={3650} value={h.retentionDays} disabled={!h.enabled}
+        onCommit={(retentionDays) => save({ enabled: h.enabled, retentionDays })} />
+    </Section>
+  );
+}
+
+function ForecastSection() {
+  const { data, save } = useSection('forecast');
+  const [errs, setErrs] = useState({});
+  if (!data) return <Skeleton active />;
+  if (!data.forecast) return <Missing title="Power forecast" text="The forecast is not available in this companion." />;
+
+  const d = data.defaults.forecast;
+  const f = data.forecast;
+  const commit = (key) => async (v) => {
+    const next = { ...f, [key]: v };
+    if (next.warnMinutes > next.watchMinutes) {
+      setErrs(key === 'watchMinutes' ? { watchMinutes: 'Watch must not be shorter than warn.' } : { warnMinutes: 'Warn must not be longer than watch.' });
+      return;
+    }
+    setErrs({});
+    await save(next);
+  };
+  const num = (id, label, key, min, max) => (
+    <NumField id={id} label={label} suffix="min" min={min} max={max} value={f[key]} error={errs[key]} onCommit={commit(key)} />
+  );
+
+  return (
+    <Section title="Power forecast" reset={<ResetButton label="power forecast" disabled={sameAs(f, d)} onClick={async () => { setErrs({}); await save(d); }} />}>
+      {num('fc-window', 'Trend window', 'windowMin', 10, 1440)}
+      {num('fc-watch', 'Watch when the limit is within', 'watchMinutes', 1, 10080)}
+      {num('fc-warn', 'Warn when the limit is within', 'warnMinutes', 1, 10080)}
+    </Section>
+  );
+}
+
+/* Doctor: how long Snooze hides a diagnosis (the Snooze buttons on Doctor use it). A browser setting, not a companion one. */
+function DoctorSection() {
+  const [snooze, setSnooze] = useStore('sc-doc-snooze', SNOOZE_DEFAULT);
+  return (
+    <Section title="Doctor" reset={<ResetButton label="doctor" disabled={snooze === SNOOZE_DEFAULT} onClick={() => setSnooze(SNOOZE_DEFAULT)} />}>
+      <Row id="doc-snooze" label="Snooze for">
+        <Select id="doc-snooze" value={snooze} style={{ width: 160 }} options={SNOOZE_OPTIONS.map(([value, label]) => ({ value, label }))} onChange={setSnooze} />
+      </Row>
+    </Section>
+  );
+}
+
+const SECTIONS = [
+  { key: 'alerts', label: 'Alerts', icon: <BellOutlined />, View: AlertsSection },
+  { key: 'doctor', label: 'Doctor', icon: <MedicineBoxOutlined />, View: DoctorSection },
+  { key: 'updates', label: 'Updates', icon: <CloudDownloadOutlined />, View: UpdatesSection },
+  { key: 'backups', label: 'Backups', icon: <SaveOutlined />, View: BackupsSection },
+  { key: 'history', label: 'History', icon: <FieldTimeOutlined />, View: HistorySection },
+  { key: 'forecast', label: 'Power forecast', icon: <ThunderboltOutlined />, View: ForecastSection },
 ];
-const QUIET_DEFAULT = ['23:00', '07:00'];
 
-function AlertsCard() {
-  const { data, save } = useSection('alerts');
-  const a = data?.alerts;
-  const [quiet, setQuiet] = useState(QUIET_DEFAULT);
-  const [quietErr, setQuietErr] = useState(null);
-  useEffect(() => {
-    if (a?.quietHours) setQuiet(a.quietHours.split('-').map((t) => t.padStart(5, '0')));
-    setQuietErr(null);
-  }, [a?.quietHours]);
-  if (!data) return <Card size="small" loading />;
-  if (!a) return <Card size="small" title="Alerts"><Typography.Text type="secondary">This companion has no alerts.</Typography.Text></Card>;
-
-  const off = !a.enabled;
-  const row = (id, label, key) => (
-    <Flex align="center" justify="space-between" gap={16} key={key}>
-      <label htmlFor={id}>{label}</label>
-      <Switch id={id} checked={!!a[key]} disabled={key !== 'enabled' && off} onChange={(v) => save({ [key]: v })} />
-    </Flex>
-  );
-  const commitQuiet = () => {
-    if (!quiet[0] || !quiet[1]) { setQuietErr('Enter both times.'); return; }
-    setQuietErr(null);
-    const value = `${quiet[0]}-${quiet[1]}`;
-    if (value !== a.quietHours) save({ quietHours: value });
-  };
-  const time = (i, label) => (
-    <Input type="time" aria-label={label} value={quiet[i]} style={{ width: 110 }} disabled={off || !a.quietHours}
-      status={quietErr ? 'error' : undefined}
-      onChange={(e) => setQuiet(quiet.map((t, j) => (j === i ? e.target.value : t)))} onBlur={commitQuiet} onPressEnter={commitQuiet} />
-  );
-
-  return (
-    <Card size="small" title={<Flex align="center" gap={8}><BellOutlined aria-hidden="true" />Alerts</Flex>}>
-      <Flex vertical gap={16}>
-        {row('al-enabled', 'Show alerts', 'enabled')}
-        {ALERT_KINDS.map(([k, l]) => row(`al-${k}`, l, k))}
-        <NumField id="al-battery" label="Batteries low when empty within" suffix="min" min={1} max={120} value={a.batteryMinutes} disabled={off}
-          onCommit={(batteryMinutes) => save({ batteryMinutes })} />
-        <NumField id="al-remind" label="Remind every (0 = once)" suffix="min" min={0} max={1440} value={a.remindMin} disabled={off}
-          onCommit={(remindMin) => save({ remindMin })} />
-        <Flex align="flex-start" justify="space-between" gap={16}>
-          <Flex align="center" gap={8} style={{ paddingTop: 4 }}>
-            <Switch id="al-quiet" checked={!!a.quietHours} disabled={off}
-              onChange={(v) => save({ quietHours: v ? `${quiet[0] || QUIET_DEFAULT[0]}-${quiet[1] || QUIET_DEFAULT[1]}` : null })} />
-            <label htmlFor="al-quiet">Quiet hours</label>
-          </Flex>
-          <Flex vertical align="flex-end" gap={4}>
-            <Flex align="center" gap={8}>{time(0, 'Quiet from')}<span>to</span>{time(1, 'Quiet until')}</Flex>
-            {quietErr ? <Typography.Text type="danger" role="alert">{quietErr}</Typography.Text> : null}
-          </Flex>
-        </Flex>
-        <Flex gap={8}>
-          <Button aria-label="Reset alerts to recommended" onClick={() => save({ ...data.defaults.alerts })}>Reset to recommended</Button>
-        </Flex>
-      </Flex>
-    </Card>
-  );
-}
-
-/* Updates: look for a newer version on GitHub Releases (src/updater.js). Installing works only in the installed app. */
-function UpdatesCard() {
-  const { message } = AntApp.useApp();
-  const { update } = useCompanion();
-  const { data, save } = useSection('updates');
-  const [token, setToken] = useState('');
-  const [busy, setBusy] = useState(null); // 'check' | 'install' | 'token'
-  if (!update || !data?.updates) return null; // not offered (demo) or still loading
-  const o = data.updates;
-
-  const run = async (kind, fn, ok) => {
-    setBusy(kind);
-    try { await fn(); if (ok) message.success(ok); } catch (e) { message.error(e.message ? `${e.message}.` : NO_ANSWER); } finally { setBusy(null); }
-  };
-  const saveToken = () => run('token', async () => { await post('/api/update/token', { token }); setToken(''); await post('/api/update/check', {}); }, 'Token saved');
-  const working = ['downloading', 'installing'].includes(update.busy);
-  const status = update.busy === 'checking' ? 'Checking for updates.'
-    : update.busy === 'downloading' ? 'Downloading the update.'
-      : update.busy === 'installing' ? 'Installing. Satiscope restarts when it is done.'
-        : update.error ? update.error
-          : update.available ? `Version ${update.latest.version} is available.`
-            : update.checkedAt ? `Up to date. Checked ${when(update.checkedAt)}.` : 'Not checked yet.';
-
-  return (
-    <Card size="small" title="Updates">
-      <Flex vertical gap={16}>
-        <Flex align="center" justify="space-between" gap={16}>
-          <label htmlFor="upd-on">Look for updates</label>
-          <Switch id="upd-on" checked={o.enabled} onChange={(enabled) => save({ enabled })} />
-        </Flex>
-        <Flex align="center" justify="space-between" gap={16}>
-          <label htmlFor="upd-auto">Install updates without asking</label>
-          <Switch id="upd-auto" checked={o.auto} disabled={!o.enabled || !update.canInstall} onChange={(auto) => save({ auto })} />
-        </Flex>
-        <div>
-          <div>Version <span className="num">{update.current}</span></div>
-          <Typography.Text type={update.error ? 'danger' : 'secondary'} role={update.error ? 'alert' : undefined}>{status}</Typography.Text>
-        </div>
-        <Flex gap={8} wrap>
-          <Button icon={<SyncOutlined />} loading={busy === 'check' || update.busy === 'checking'} onClick={() => run('check', () => post('/api/update/check', {}))}>Check now</Button>
-          {update.available ? (update.canInstall
-            ? <Button loading={busy === 'install' || working} onClick={() => run('install', () => post('/api/update/install', {}))}>Install {update.latest.version}</Button>
-            : <Button href={update.latest.url} target="_blank">Open release page</Button>) : null}
-        </Flex>
-        <Flex vertical gap={8}>
-          <label htmlFor="upd-token">GitHub token (read-only)</label>
-          <Flex gap={8}>
-            <Input.Password id="upd-token" value={token} autoComplete="off" placeholder={update.tokenSet ? 'A token is stored' : 'For a private repo'}
-              onChange={(e) => setToken(e.target.value)} onPressEnter={() => token && saveToken()} />
-            <Button disabled={!token} loading={busy === 'token'} onClick={saveToken}>Save token</Button>
-            <Button disabled={!update.tokenSet || busy === 'token'} onClick={() => run('token', () => post('/api/update/token', { token: null }), 'Token removed')}>Remove</Button>
-          </Flex>
-        </Flex>
-      </Flex>
-    </Card>
-  );
-}
+const KEY = 'sc-settings-section';
+const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 
 export default function Settings() {
+  const { update } = useCompanion();
+  const wide = Grid.useBreakpoint().md !== false;
+  const sections = SECTIONS.filter((s) => s.key !== 'updates' || update);
+  const [key, setKey] = useState(() => (SECTIONS.some((s) => s.key === read()) ? read() : 'alerts'));
+  const pick = (k) => { setKey(k); try { localStorage.setItem(KEY, k); } catch { /* storage blocked: the choice just is not remembered */ } };
+  const current = sections.find((s) => s.key === key) || sections[0];
+  const { View } = current;
+
   return (
-    <div className="stack settings">
-      <div className="setgrid">
-        <HistoryCard />
-        <ForecastCard />
-        <DoctorCard />
-        <AlertsCard />
-        <UpdatesCard />
-      </div>
-      <BackupsCard />
+    <div className="setlay">
+      <Menu className="setnav" mode={wide ? 'inline' : 'horizontal'} selectedKeys={[current.key]} aria-label="Settings sections"
+        items={sections.map(({ key: k, label, icon }) => ({ key: k, label, icon }))} onClick={(e) => pick(e.key)} />
+      <div className="setbody"><View /></div>
     </div>
   );
 }

@@ -298,13 +298,14 @@ test('Storage lists containers, filters full ones, and shows one on the map', as
 
 test('Settings shows the history retention and saves a change', async ({ page }) => {
   const errors = await openApp(page, '#/settings');
+  await page.getByRole('menuitem', { name: 'History' }).click();
   await expect(page.getByText('Save history')).toBeVisible();
-  const days = page.getByLabel('Keep for (days)');
+  const days = page.getByLabel('Keep for');
   await expect(days).toHaveValue('30');
   await days.fill('14');
   await days.press('Enter');
   await expect(page.locator('.ant-message')).toContainText('Applied');
-  await page.getByRole('button', { name: 'Reset to recommended' }).click();
+  await page.getByRole('button', { name: 'Reset history to recommended' }).click();
   await expect(days).toHaveValue('30');
   expect(errors).toEqual([]);
 });
@@ -312,7 +313,8 @@ test('Settings shows the history retention and saves a change', async ({ page })
 test('Settings lists the demo backups and Back up now adds one', async ({ page }) => {
   const errors = await openApp(page, '#/settings');
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByText('Backups', { exact: true })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Backups' }).click();
+  await expect(page.getByRole('heading', { name: 'Backups' })).toBeVisible();
   const rows = page.locator('.ant-table-tbody tr.ant-table-row');
   const before = await rows.count();
   expect(before).toBeGreaterThan(0);
@@ -462,12 +464,13 @@ test('the power forecast shows on Power and as a Dashboard favourite', async ({ 
 
 test('Settings saves a forecast threshold and resets it', async ({ page }) => {
   const errors = await openApp(page, '#/settings');
+  await page.getByRole('menuitem', { name: 'Power forecast' }).click();
   const warn = page.getByLabel('Warn when the limit is within');
   await expect(warn).toHaveValue('60');
   await warn.fill('30');
   await warn.press('Enter');
   await expect(page.locator('.ant-message')).toContainText('Applied');
-  await page.getByRole('button', { name: 'Reset forecast to recommended' }).click();
+  await page.getByRole('button', { name: 'Reset power forecast to recommended' }).click();
   await expect(warn).toHaveValue('60');
   expect(errors).toEqual([]);
 });
