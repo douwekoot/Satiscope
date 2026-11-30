@@ -3,7 +3,7 @@
 'use strict';
 const cache = { blob: null, size: -1, src: null }; // decoded source, kept for theme changes
 
-self.onmessage = async ({ data: { seq, blob, size, water, lo, hi } }) => {
+self.onmessage = async ({ data: { seq, blob, size, water, lo, hi, raw } }) => {
   try {
     if (blob !== cache.blob || size !== cache.size) {
       cache.src?.close?.();
@@ -13,11 +13,15 @@ self.onmessage = async ({ data: { seq, blob, size, water, lo, hi } }) => {
     }
     const W = cache.src.width; const H = cache.src.height;
     const c = new OffscreenCanvas(W, H);
-    const g = c.getContext('2d', { willReadFrequently: true });
+    // raw: the colour map as it is. It still goes through a canvas, because a bitmap made by a canvas is drawn fast on the
+    // GPU, while a decoded JPEG stays a slow image: zooming the colour map was much slower than the dark one.
+    const g = c.getContext('2d', { willReadFrequently: !raw });
     g.drawImage(cache.src, 0, 0);
-    const img = g.getImageData(0, 0, W, H);
-    ink(new Uint32Array(img.data.buffer), water, lo, hi);
-    g.putImageData(img, 0, 0);
+    if (!raw) {
+      const img = g.getImageData(0, 0, W, H);
+      ink(new Uint32Array(img.data.buffer), water, lo, hi);
+      g.putImageData(img, 0, 0);
+    }
     const bitmap = c.transferToImageBitmap();
     self.postMessage({ seq, bitmap }, [bitmap]);
   } catch (e) {
