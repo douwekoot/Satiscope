@@ -1,6 +1,11 @@
 // Pure network logic (no React): which lines are connected, and saved networks resolved against the lines. See networks.jsx.
+// Two lines are joined when their ends are close. Options (`opt`) widen or narrow that:
+//   machines: [[x, y]]  join lines that end at the same machine ("Through machines")
+//   switches: [{ xy, priority }] the power switches; the two sides of a switch are NOT joined unless `throughSwitches` (regular
+//             switches) or `throughPriority` (priority switches) is set
 const JOIN = { cables: 3, belts: 4.5, pipes: 4.5, rails: 2.5, hypertubes: 4.5 }; // metres between two line ends
 const THROUGH = 14; // metres from a machine's middle to a line end, for "Through machines"
+const SWITCH_R = 5; // metres: a line end this close to a switch belongs to that switch
 export const NET_LAYERS = { cables: 'Power', belts: 'Belts', pipes: 'Pipes', rails: 'Rails', hypertubes: 'Hypertubes' };
 
 class Dsu {
@@ -14,28 +19,57 @@ function endGrid(lines, cell) {
   const g = new Map();
   lines.forEach((l, i) => {
     const p = l.p; const n = p.length; if (n < 4) return;
-    for (const [x, y] of [[p[0], p[1]], [p[n - 2], p[n - 1]]]) {
+    [[p[0], p[1]], [p[n - 2], p[n - 1]]].forEach(([x, y], e) => {
       const k = `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
-      (g.get(k) || g.set(k, []).get(k)).push([x, y, i]);
-    }
+      (g.get(k) || g.set(k, []).get(k)).push([x, y, i, e]);
+    });
   });
   return g;
 }
 const near = (g, cell, x, y, r, fn) => {
   const cx = Math.floor(x / cell); const cy = Math.floor(y / cell);
-  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const e of g.get(`${cx + dx},${cy + dy}`) || []) if (Math.hypot(e[0] - x, e[1] - y) <= r) fn(e[2]);
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const e of g.get(`${cx + dx},${cy + dy}`) || []) if (Math.hypot(e[0] - x, e[1] - y) <= r) fn(e[2], e[0], e[1], e[3]);
 };
 
-/** Components of one layer: { of: Map lineId -> component index, comps: [[line, ...]] }. machines: [[x, y]] for Through machines, else null. */
-export function components(S, layer, machines) {
-  const key = `_net_${layer}_${machines ? 'm' : 'd'}`;
+const optKey = (o) => `${o.machines ? 'm' : '-'}${o.throughSwitches ? 's' : '-'}${o.throughPriority ? 'p' : '-'}${o.switches?.length ? o.switches.length : 0}`;
+
+/** Components of one layer: { of: Map lineId -> component index, comps: [[line, ...]] }. */
+export function components(S, layer, opt) {
+  opt = opt || {};
+  const key = `_net_${layer}_${optKey(opt)}`;
   if (S[key]) return S[key];
   const lines = S[layer] || []; const tol = JOIN[layer]; const dsu = new Dsu(lines.length);
   const g = endGrid(lines, tol);
-  lines.forEach((l, i) => { const p = l.p; const n = p.length; for (const [x, y] of [[p[0], p[1]], [p[n - 2], p[n - 1]]]) near(g, tol, x, y, tol, (j) => dsu.union(i, j)); });
-  if (machines) {
+  // Power: a line end next to a switch that is not joined through is kept apart from the other side's ends.
+  // A switch has two connectors, one per side: the line ends around it are sorted into two groups by position (2-means), and
+  // ends of different groups are not joined.
+  const blocking = layer === 'cables' ? (opt.switches || []).filter((s) => (s.priority ? !opt.throughPriority : !opt.throughSwitches)) : [];
+  const side = new Map(); // `${line}:${end}` -> `${switch}:${group}`
+  blocking.forEach((sw, si) => {
+    const ends = [];
+    near(g, tol, sw.xy[0], sw.xy[1], SWITCH_R, (j, x, y, e) => ends.push([x, y, j, e]));
+    if (ends.length < 2) return;
+    let a = ends[0]; let b = ends[1]; let far = -1;
+    for (const u of ends) for (const w of ends) { const d = Math.hypot(u[0] - w[0], u[1] - w[1]); if (d > far) { far = d; a = u; b = w; } }
+    let ca = [a[0], a[1]]; let cb = [b[0], b[1]];
+    for (let it = 0; it < 6; it++) {
+      const ga = ends.filter((u) => Math.hypot(u[0] - ca[0], u[1] - ca[1]) <= Math.hypot(u[0] - cb[0], u[1] - cb[1]));
+      const gb = ends.filter((u) => !ga.includes(u));
+      if (ga.length) ca = [ga.reduce((t, u) => t + u[0], 0) / ga.length, ga.reduce((t, u) => t + u[1], 0) / ga.length];
+      if (gb.length) cb = [gb.reduce((t, u) => t + u[0], 0) / gb.length, gb.reduce((t, u) => t + u[1], 0) / gb.length];
+    }
+    for (const u of ends) side.set(`${u[2]}:${u[3]}`, `${si}:${Math.hypot(u[0] - ca[0], u[1] - ca[1]) <= Math.hypot(u[0] - cb[0], u[1] - cb[1]) ? 0 : 1}`);
+  });
+  lines.forEach((l, i) => {
+    const p = l.p; const n = p.length;
+    [[p[0], p[1]], [p[n - 2], p[n - 1]]].forEach(([x, y], e) => near(g, tol, x, y, tol, (j, jx, jy, je) => {
+      if (side.size) { const si = side.get(`${i}:${e}`); const sj = side.get(`${j}:${je}`); if (si && sj && si.split(':')[0] === sj.split(':')[0] && si !== sj) return; }
+      dsu.union(i, j);
+    }));
+  });
+  if (opt.machines) {
     const g2 = endGrid(lines, THROUGH);
-    for (const [mx, my] of machines) { let first = -1; near(g2, THROUGH, mx, my, THROUGH, (j) => { if (first < 0) first = j; else dsu.union(first, j); }); }
+    for (const [mx, my] of opt.machines) { let first = -1; near(g2, THROUGH, mx, my, THROUGH, (j) => { if (first < 0) first = j; else dsu.union(first, j); }); }
   }
   const idx = new Map(); const comps = []; const of = new Map();
   lines.forEach((l, i) => { const r = dsu.find(i); if (!idx.has(r)) { idx.set(r, comps.length); comps.push([]); } comps[idx.get(r)].push(l); of.set(l.id, idx.get(r)); });
@@ -43,8 +77,8 @@ export function components(S, layer, machines) {
 }
 
 /** The lines connected to `lineId` in `layer`. */
-export function networkOf(S, layer, lineId, machines) {
-  const c = components(S, layer, machines); const i = c.of.get(lineId);
+export function networkOf(S, layer, lineId, opt) {
+  const c = components(S, layer, opt); const i = c.of.get(lineId);
   return i == null ? [] : c.comps[i];
 }
 
@@ -53,14 +87,41 @@ export const mid = (lines) => {
   const p = best.p; const k = Math.floor(p.length / 4) * 2; return [p[k], p[k + 1]];
 };
 
-/** Saved networks resolved against the current lines: [{ ...net, lines, at }], skipping ones whose lines are gone. */
-export function resolveNetworks(S, saved, machines) {
+/** The options of a saved network, given what the map knows (machine and switch positions). */
+export const optOf = (net, ctx) => ({
+  machines: net?.through ? ctx.machines : null,
+  switches: ctx.switches, throughSwitches: !!net?.throughSwitches, throughPriority: !!net?.throughPriority,
+});
+
+/** Saved networks resolved against the current lines: [{ ...net, lines, at }], skipping ones whose lines are gone.
+    A custom network is exactly the lines it lists; an automatic one is whatever is connected to one of its seeds. */
+export function resolveNetworks(S, saved, ctx) {
   const out = [];
   for (const n of saved) {
-    const seed = n.seeds.find((id) => S.lineById?.has(id)); if (!seed) continue;
-    const lines = networkOf(S, n.layer, seed, n.through ? machines : null); if (!lines.length) continue;
+    let lines;
+    if (n.custom) lines = (n.lines || []).map((id) => S.lineById?.get(id)).filter(Boolean);
+    else {
+      const seed = (n.seeds || []).find((id) => S.lineById?.has(id)); if (!seed) continue;
+      lines = networkOf(S, n.layer, seed, optOf(n, ctx));
+    }
+    if (!lines.length) continue;
     out.push({ ...n, lines, at: mid(lines) });
   }
   return out;
 }
 
+/** Lines of `layer` with a vertex or the middle of a segment inside the box [x0, y0, x1, y1] (metres). */
+export function linesInBox(S, layer, box) {
+  const [x0, y0, x1, y1] = [Math.min(box[0], box[2]), Math.min(box[1], box[3]), Math.max(box[0], box[2]), Math.max(box[1], box[3])];
+  const hit = [];
+  for (const l of S[layer] || []) {
+    const b = l.box; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
+    const p = l.p; let inside = false;
+    for (let i = 0; i + 1 < p.length && !inside; i += 2) {
+      if (p[i] >= x0 && p[i] <= x1 && p[i + 1] >= y0 && p[i + 1] <= y1) inside = true;
+      else if (i + 3 < p.length) { const mx = (p[i] + p[i + 2]) / 2; const my = (p[i + 1] + p[i + 3]) / 2; if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1) inside = true; }
+    }
+    if (inside) hit.push(l);
+  }
+  return hit;
+}

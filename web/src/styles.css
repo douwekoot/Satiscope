@@ -322,5 +322,6 @@ html, body { margin: 0; background: var(--ground); color: var(--text); font-fami
 .settable { margin-top: 16px; }
 @media (max-width: 767px) { .setlay { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
 /* One line per row in narrow lists: long text is cut with an ellipsis and carries the full text as its tooltip. */
+.rubber { position: absolute; display: none; border: 1.5px dashed var(--text); background: rgba(245, 245, 245, .06); pointer-events: none; z-index: 2; }
 .cut { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oneline .ant-table-cell { overflow: hidden; white-space: nowrap; }

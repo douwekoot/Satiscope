@@ -10,25 +10,46 @@ const world = () => {
 
 test('networks: lines whose ends meet (within a splitter gap) are one network, others are not', () => {
   const S = world();
-  assert.deepEqual(networkOf(S, 'belts', 'a', null).map((l) => l.id).sort(), ['a', 'b', 'c']);
-  assert.deepEqual(networkOf(S, 'belts', 'far', null).map((l) => l.id), ['far']);
+  assert.deepEqual(networkOf(S, 'belts', 'a').map((l) => l.id).sort(), ['a', 'b', 'c']);
+  assert.deepEqual(networkOf(S, 'belts', 'far').map((l) => l.id), ['far']);
 });
 
 test('networks: Through machines joins lines that end at the same machine', () => {
   const S = world();
-  assert.equal(networkOf(S, 'belts', 'far', null).length, 1);
-  const withMachine = networkOf(S, 'belts', 'c', [[150, 0], [155, 5]]);
+  assert.equal(networkOf(S, 'belts', 'far').length, 1);
+  const withMachine = networkOf(S, 'belts', 'c', { machines: [[150, 0], [155, 5]] });
   assert.ok(withMachine.some((l) => l.id === 'a'));
   const S2 = world();
   // a machine between 'c' (ends at 150,0) and 'd' (starts at 1000,0) is too far from both: no join
-  assert.deepEqual(networkOf(S2, 'belts', 'd', [[600, 0]]).map((l) => l.id), ['d']);
+  assert.deepEqual(networkOf(S2, 'belts', 'd', { machines: [[600, 0]] }).map((l) => l.id), ['d']);
 });
 
 test('networks: a saved network follows its lines by position and survives a changed seed', () => {
   const S = world();
   const saved = [{ id: 'n1', name: 'Main', color: '#fff', layer: 'belts', seeds: ['gone', 'b'], through: false }, { id: 'n2', name: 'Lost', color: '#fff', layer: 'belts', seeds: ['gone'], through: false }];
-  const got = resolveNetworks(S, saved, []);
+  const got = resolveNetworks(S, saved, { machines: [], switches: [] });
   assert.equal(got.length, 1);
   assert.equal(got[0].lines.length, 3);
   assert.ok(components(S, 'belts', null).comps.length >= 3);
+});
+
+test('networks: the two sides of a power switch are separate until it is switched through', () => {
+  const cables = [line('a', [[0, 0], [99, 0]]), line('c', [[99, 2], [99, 50]]), line('b', [[101, 0], [200, 0]])];
+  const S = { cables, lineById: new Map(cables.map((l) => [l.id, l])) };
+  const sw = [{ xy: [100, 0], priority: false }, { xy: [900, 900], priority: true }];
+  const ids = (o) => networkOf(S, 'cables', 'a', o).map((l) => l.id).sort();
+  assert.deepEqual(ids({ switches: sw }), ['a', 'c']);
+  assert.deepEqual(networkOf(S, 'cables', 'b', { switches: sw }).map((l) => l.id), ['b']);
+  assert.deepEqual(ids({ switches: sw, throughSwitches: true }), ['a', 'b', 'c']);
+  assert.deepEqual(ids({ switches: [{ xy: [100, 0], priority: true }], throughSwitches: true }), ['a', 'c']); // a priority switch has its own toggle
+  assert.deepEqual(ids({ switches: [{ xy: [100, 0], priority: true }], throughPriority: true }), ['a', 'b', 'c']);
+});
+
+test('networks: a custom network is exactly its lines, and linesInBox finds lines by a box', async () => {
+  const S = world();
+  const got = resolveNetworks(S, [{ id: 'x', name: 'Mine', color: '#fff', layer: 'belts', custom: true, lines: ['a', 'far', 'missing'] }], { machines: [], switches: [] });
+  assert.deepEqual(got[0].lines.map((l) => l.id), ['a', 'far']);
+  const { linesInBox } = await import('../web/src/map/netcore.js');
+  S.belts.forEach((l) => { l.box = [Math.min(l.p[0], l.p[l.p.length - 2]), Math.min(l.p[1], l.p[l.p.length - 1]), Math.max(l.p[0], l.p[l.p.length - 2]), Math.max(l.p[1], l.p[l.p.length - 1])]; });
+  assert.deepEqual(linesInBox(S, 'belts', [-10, -10, 120, 10]).map((l) => l.id).sort(), ['a', 'b', 'c']);
 });
