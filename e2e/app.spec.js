@@ -553,3 +553,45 @@ test('the app opens on the page it was left on', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/#\/power/);
 });
+
+test('Doctor lists diagnoses with exact fixes, adds a fix to Work, filters by type and shows one on the map', async ({ page }) => {
+  const errors = await openApp(page, '#/doctor');
+  await expect(page.getByRole('heading', { name: 'Doctor' })).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('sc-work-user'));
+  await expect(page.getByText('What to do')).toBeVisible();
+  await expect(page.getByText('Belt limit').first()).toBeVisible();
+  await expect(page.getByText('Likely').first()).toBeVisible();
+  // Picking a row shows its own detail; Add to Work makes a task in the Fix phase, with Undo.
+  await page.locator('.ant-table-row', { hasText: 'Belt limit' }).click();
+  await expect(page.locator('.dacttext')).toContainText('belt limit');
+  await page.getByRole('button', { name: 'Add to Work' }).first().click();
+  await expect(page.locator('.ant-message')).toContainText('Added to Work');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-work-user')).length)).toBe(1);
+  await page.locator('.ant-message').getByRole('button', { name: 'Undo' }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-work-user')).length)).toBe(0);
+  // Type filter and the factory view.
+  await page.locator('.ant-segmented-item', { hasText: /^Supply/ }).click();
+  await expect(page.locator('.ant-table-row', { hasText: 'Belt limit' })).toHaveCount(0);
+  await page.locator('.ant-segmented-item', { hasText: /^All/ }).click();
+  await page.locator('.ant-segmented-item', { hasText: 'By factory' }).click();
+  await expect(page.getByText('Top cause')).toBeVisible();
+  await page.locator('.ant-segmented-item', { hasText: /^Diagnoses/ }).click();
+  await page.getByRole('button', { name: 'Show on map' }).click();
+  await expect(page).toHaveURL(/#\/map\?show=doc-/);
+  await expect(page.locator('canvas.bigmap')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a factory window on Overview lists its diagnoses and opens one in the Doctor', async ({ page }) => {
+  const errors = await openApp(page, '#/doctor');
+  const area = await page.evaluate(() => fetch('/api/doctor').then((r) => r.json()).then((d) => d.diagnoses.find((x) => x.kind === 'limit').area));
+  await page.goto(`/#/overview?show=area:${area}`);
+  await page.reload();
+  const win = page.locator('.ant-modal');
+  await expect(win.getByText('Diagnosis')).toBeVisible();
+  await expect(win.getByText('Belt limit', { exact: true })).toBeVisible();
+  await win.getByRole('button', { name: 'Open in Doctor' }).first().click();
+  await expect(page).toHaveURL(/#\/doctor\?show=/);
+  await expect(page.locator('.dacttext')).toBeVisible();
+  expect(errors).toEqual([]);
+});
