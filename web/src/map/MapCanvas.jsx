@@ -96,7 +96,7 @@ export function prepStatic(st) {
 /* The whole scene (world image, grid lines, lines, markers, area labels, pins) for view v on a w x h px surface.
    It is drawn into the cache, not the screen: see frame() below. */
 export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
-  const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList, pinTasks, pinRings, areaHidden, areaCats } = P;
+  const { M: m, S: s, layers: L, onlyProblems: only, problemIds: pids, bg: back, mode: md, ringIds: rings, selId: sel, pins: pinList, pinTasks, pinRings, areaHidden, areaCats, nets } = P;
   const flt = mergeFilters(P.filters);
   const sx = (x) => (x - v.cx) * v.scale + w / 2; const sy = (y) => (y - v.cy) * v.scale + h / 2;
   const vx0 = v.cx - w / 2 / v.scale - 5; const vx1 = v.cx + w / 2 / v.scale + 5; const vy0 = v.cy - h / 2 / v.scale - 5; const vy1 = v.cy + h / 2 / v.scale + 5;
@@ -170,6 +170,18 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
   if (L.has('rails')) lineLayer(s.rails, 0.9, 2, C.text3, [7, 3], true);
   if (L.has('belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
   if (L.has('hypertubes')) lineLayer(s.hypertubes, 0.95, 2.4, TUBE_COLOR, [1, 3.5], true);
+  // networks you coloured: their lines again, thicker and in the chosen colour, with the name once on the longest line
+  if (nets?.length) {
+    const W = { cables: 2.4, belts: 2.8, pipes: 3.6, rails: 3.2, hypertubes: 3.6 };
+    for (const n of nets) if (L.has(n.layer)) lineLayer(n.lines, 1, W[n.layer] || 3, n.color, null, true);
+    ctx.font = '500 12px Roboto, sans-serif'; ctx.textBaseline = 'middle';
+    for (const n of nets) {
+      if (!n.name || !L.has(n.layer) || v.scale < 0.05 || !inView(n.at)) continue;
+      const x = sx(n.at[0]); const y = sy(n.at[1]); const w = ctx.measureText(n.name).width;
+      ctx.globalAlpha = 0.92; ctx.fillStyle = C.ground; ctx.beginPath(); ctx.roundRect(x - w / 2 - 6, y - 10, w + 12, 20, 4); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.lineWidth = 1.2; ctx.strokeStyle = n.color; ctx.stroke(); ctx.fillStyle = C.text; ctx.fillText(n.name, x - w / 2, y);
+    }
+  }
   const hiLine = (l) => {
     if (!l || !L.has(l.layer) || l.box[2] < vx0 || l.box[0] > vx1 || l.box[3] < vy0 || l.box[1] > vy1) return;
     const p = l.p; ctx.beginPath(); ctx.moveTo(sx(p[0]), sy(p[1])); for (let i = 2; i < p.length; i += 2) ctx.lineTo(sx(p[i]), sy(p[i + 1]));
@@ -287,13 +299,13 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
   ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]);
 
-const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, icons, areaHidden, areaCats, pins = [], pinTasks, pinRings, placing, onPlace, onContext, anchor, initialView }, ref) {
+const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, icons, areaHidden, areaCats, nets, hiLines, pins = [], pinTasks, pinRings, placing, onPlace, onContext, anchor, initialView }, ref) {
   const canvas = useRef(null); const wrap = useRef(null);
   const view = useRef(initialView?.scale ? { cx: initialView.cx, cy: initialView.cy, scale: initialView.scale } : { cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
   const size = useRef({ w: 800, h: 600 });
   const dirty = useRef(true);
   const props = useRef({});
-  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, placing, anchor, icons, areaHidden, areaCats };
+  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, placing, anchor, icons, areaHidden, areaCats, nets, hiLines };
   const fitted = useRef(!!initialView?.scale);
   const zoomedAt = useRef(0); // last wheel or button zoom step (see frame)
 
@@ -395,7 +407,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     return () => cancelAnimationFrame(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, icons, icons?.size, areaHidden, areaCats]);
+  useEffect(() => { stale.current = true; dirty.current = true; }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, icons, icons?.size, areaHidden, areaCats, nets, hiLines]);
   useEffect(() => { dirty.current = true; }, [anchor?.el, anchor?.xy?.[0], anchor?.xy?.[1]]);
 
   // size
