@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Tabler } from './tabler.jsx';
 import { Alert, App as AntApp, Badge, Button, ConfigProvider, Drawer, Empty, Flex, Grid, Layout, Menu, Tooltip, Typography } from 'antd';
 import {
   AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, CompressOutlined, NodeIndexOutlined, ExpandOutlined, InboxOutlined,
@@ -121,10 +122,22 @@ function StatusLine() {
 
 function Banner({ go }) {
   const c = useCompanion(); const gs = gameState(c);
+  const { message } = AntApp.useApp();
+  const [starting, setStarting] = useState(false);
+  const g = c.status?.game;
+  // The game is not running at all (not "running but no world loaded"): offer to start it, like the launcher's Play button.
+  const canPlay = !!g && !g.running && !!g.launcher;
+  const play = () => {
+    setStarting(true);
+    fetch('/api/game/launch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then((r) => (r.ok ? message.success('Starting Satisfactory in your launcher.') : r.json().then((d) => Promise.reject(new Error(d.error || r.status)))))
+      .catch((e) => message.error(`Could not start Satisfactory: ${e.message}.`))
+      .finally(() => setTimeout(() => setStarting(false), 8000));
+  };
   if (gs === 'paused') return <Alert type="info" showIcon={false} title="Game paused" description="Figures are frozen. Tips and alerts wait until you unpause." />;
   if (gs === 'closed') {
     return <Alert type="info" showIcon={false} title="Satisfactory is not running" description={c.status?.last ? `Showing the last known state from ${seenAt(c.status.last.time)}. Figures update when you load a world.` : 'Live figures need the game. The map still works from your newest save.'}
-      action={<Button onClick={() => go('map')}>Open map</Button>} />;
+      action={<Flex gap={8}>{canPlay ? <Button type="primary" icon={<Tabler name="player-play" />} loading={starting} onClick={play}>Play Satisfactory</Button> : null}<Button onClick={() => go('map')}>Open map</Button></Flex>} />;
   }
   return null;
 }

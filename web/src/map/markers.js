@@ -3,6 +3,7 @@
 // the marker's screen position and returns [dy, r], the centre offset and radius a ring around the marker should use.
 // Orange only marks selection and attention (stopped train); red only no power and derailed (docs/design-system.md 4.6).
 import { C } from '../theme.js';
+import { tablerPaths } from '../tabler.jsx';
 
 const TAU = 6.2832;
 const halo = (ctx, w = 3) => { ctx.lineJoin = 'round'; ctx.lineWidth = w; ctx.strokeStyle = C.ground; ctx.stroke(); };
@@ -86,18 +87,40 @@ export function drawGenerator(ctx, g, x, y) {
   return [0, 10];
 }
 
-/** Extractor (miner, pump, well): a diamond, so it reads apart from the round machine dots. Running solid, idle hollow dashed, no power a red bolt flag. */
+/** Extractor: a small rounded badge with a glyph, so miners and pumps read as what they are. Miners point down into the
+    ground, pumps and wells are a drop. Running = light badge, idle = hollow dashed, backed up = hollow solid, no power = red bolt flag. */
+const extractorPaths = {};
+const extractorIcon = (e) => (extractorPaths[/water|oil|well|fracking|pump/i.test(e.name) ? 'drop' : 'miner'] ??= tablerPaths(/water|oil|well|fracking|pump/i.test(e.name) ? 'droplet' : 'arrow-bar-down').map((d) => new Path2D(d)));
 export function drawExtractor(ctx, e, x, y) {
   if (e.state === 'unpowered') {
     const r = flag(ctx, x, y, C.red, (hy) => { bolt(ctx, x, hy, 4); ctx.fillStyle = C.ink; ctx.fill(); });
     mark(ctx, '†', x + 9, y - 10, C.red);
     return r;
   }
-  const d = 4.2;
-  ctx.beginPath(); ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath();
-  if (e.state === 'producing') { ctx.fillStyle = C.text2; ctx.fill(); halo(ctx, 1.6); }
-  else { ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = e.state === 'blocked' ? C.text2 : C.text3; if (e.state !== 'blocked') ctx.setLineDash([1.6, 1.6]); ctx.stroke(); ctx.setLineDash([]); }
-  return [0, 8];
+  const on = e.state === 'producing';
+  ctx.beginPath(); ctx.roundRect(x - 6.5, y - 6.5, 13, 13, 3);
+  ctx.fillStyle = on ? C.text2 : C.ground; ctx.fill();
+  ctx.lineWidth = 1.4; ctx.strokeStyle = on ? C.ground : e.state === 'blocked' ? C.text2 : C.text3;
+  if (!on && e.state !== 'blocked') ctx.setLineDash([2, 1.6]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.save(); ctx.translate(x - 4.6, y - 4.6); ctx.scale(9.2 / 24, 9.2 / 24);
+  ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = on ? C.ink : C.text2;
+  for (const p of extractorIcon(e)) ctx.stroke(p);
+  ctx.restore();
+  return [0, 10];
+}
+
+/** Power poles: a pole is a small post (dot in a ring), a wall outlet a small square with a notch, a tower a larger mast. */
+export function drawPole(ctx, form, x, y) {
+  if (form === 'tower') {
+    ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 5.5, y + 5); ctx.lineTo(x - 5.5, y + 5); ctx.closePath();
+    ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.text; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 3, y + 1); ctx.lineTo(x + 3, y + 1); ctx.moveTo(x, y - 3); ctx.lineTo(x, y + 5); ctx.lineWidth = 1.3; ctx.stroke();
+  } else if (form === 'outlet') {
+    ctx.beginPath(); ctx.rect(x - 2.5, y - 2.5, 5, 5); ctx.fillStyle = C.text3; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = C.ground; ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(x, y, 3.2, 0, TAU); ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = C.text2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 1, 0, TAU); ctx.fillStyle = C.text2; ctx.fill();
+  }
 }
 
 export function drawStorage(ctx, st, x, y) {
@@ -125,7 +148,7 @@ export function drawPlayer(ctx, p, x, y) {
 /** Resource node: colour per resource, shape per form (solid circle, liquid diamond, gas square, other triangle), size per
  *  purity (Pure also gets an outer ring), a dot when a miner stands on it. A two-letter code shows once zoomed in.
  *  Returns the radius. */
-export function drawNode(ctx, n, x, y, scale, col, r0, code) {
+export function drawNode(ctx, n, x, y, scale, col, r0, code, img) {
   const big = scale > 0.22; const r = big ? r0 * 1.9 : r0;
   ctx.beginPath();
   if (n.form === 'Liquid') { ctx.moveTo(x, y - r * 1.25); ctx.lineTo(x + r * 1.1, y); ctx.lineTo(x, y + r * 1.25); ctx.lineTo(x - r * 1.1, y); ctx.closePath(); }
@@ -134,6 +157,7 @@ export function drawNode(ctx, n, x, y, scale, col, r0, code) {
   else ctx.arc(x, y, r, 0, TAU);
   ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 0.9; ctx.strokeStyle = C.ground; ctx.stroke();
   if (n.purity === 'Pure') { ctx.beginPath(); ctx.arc(x, y, r + 2, 0, TAU); ctx.lineWidth = 1; ctx.strokeStyle = col; ctx.stroke(); }
+  if (big && img) { const k = r * 1.75; ctx.drawImage(img, x - k, y - k, k * 2, k * 2); code = null; } // the game's item image over the shape
   if (big && code) { ctx.fillStyle = C.ink; ctx.font = '700 9px Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(code, x, y + 0.5); ctx.textAlign = 'start'; }
   if (n.used) { ctx.beginPath(); ctx.arc(x, y - (big && code ? r + 5 : 0), big && code ? 1.8 : 1.1, 0, TAU); ctx.fillStyle = big && code ? C.text : C.ground; ctx.fill(); }
   return r;

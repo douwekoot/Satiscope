@@ -11,11 +11,11 @@ import ForecastCard, { forecastClause, useForecast } from '../forecast.jsx';
 import { HistoryGate, RangePick, S, gapOf, lastOf, useHistory, useRange } from '../history.jsx';
 
 export function PowerMeter({ power, compact }) {
-  const p = power; const pct = (p.used / p.cap) * 100; const peak = (p.peak / p.cap) * 100;
+  const p = power; const pct = Math.min(100, (p.used / p.cap) * 100); const peak = Math.min(100, (p.peak / p.cap) * 100); // beyond capacity the marker stops at the end of the track
   return (
     <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={p.cap} aria-valuenow={p.used}
       aria-valuetext={`Consumption ${fmt(p.used)} MW of ${fmt(p.cap)} MW capacity, max consumption ${fmt(p.peak)} MW`}>
-      <div className="track"><div className="fill" style={{ width: `${pct}%` }} /><div className="peak" style={{ left: `${peak}%` }} /></div>
+      <div className="track"><div className="fill" style={{ width: `${pct}%` }} /><div className="peak" style={{ left: `calc(${peak}% - ${peak >= 100 ? 2 : 0}px)` }} /></div>
       {compact ? null : (
         <>
           <div className="scale"><span>0</span><span>Capacity {fmt(p.cap)} MW</span></div>
