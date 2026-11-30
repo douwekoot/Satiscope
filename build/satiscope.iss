@@ -22,8 +22,16 @@
   #define OutputDir "..\dist"
 #endif
 
+#ifndef AppGuid
+  #define AppGuid "B3C1E2A4-7D5F-4E0B-9A6C-5A71C0F3D2E8"
+#endif
+#define AppKey "{" + AppGuid + "}"
+#ifndef OutputBase
+  #define OutputBase "Satiscope-Setup-" + AppVersion
+#endif
+
 [Setup]
-AppId={{B3C1E2A4-7D5F-4E0B-9A6C-5A71C0F3D2E8}
+AppId={{{#AppGuid}}
 AppName=Satiscope
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersionNumeric}
@@ -35,11 +43,11 @@ PrivilegesRequired=lowest
 UninstallDisplayIcon={app}\Satiscope.exe
 SetupIconFile=..\electron\icon.ico
 OutputDir={#OutputDir}
-OutputBaseFilename=Satiscope-Setup-{#AppVersion}
+OutputBaseFilename={#OutputBase}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+CloseApplications=force
 CloseApplicationsFilter=*.exe,*.dll,*.node
 RestartApplications=no
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -64,7 +72,7 @@ Name: "{userdesktop}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: desktop
 Name: "{userstartup}\Satiscope"; Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart
 
 [Run]
-Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; Flags: nowait runhidden skipifsilent
+Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; Flags: nowait runhidden
 Filename: "{app}\Satiscope.exe"; Description: "Open Satiscope"; Flags: nowait postinstall skipifsilent
 ; Update from inside the app (src/updater.js runs the setup silently with /relaunch=1): start the app again.
 Filename: "{app}\Satiscope.exe"; Parameters: "--updated"; Flags: nowait; Check: Relaunch
@@ -86,6 +94,12 @@ begin
   Result := ExpandConstant('{param:relaunch|0}') = '1';
 end;
 
+function SkipSetup: Boolean;
+begin
+  { An update keeps the settings file as it is; /nosetup=1 is for tests. }
+  Result := Relaunch or (ExpandConstant('{param:nosetup|0}') = '1');
+end;
+
 function RememberedOr(const Key, Default: String): String;
 begin
   Result := GetPreviousData(Key, Default);
@@ -94,6 +108,38 @@ end;
 function ParamOr(const Name, Fallback: String): String;
 begin
   Result := ExpandConstant('{param:' + Name + '|' + Fallback + '}');
+end;
+
+{ Silent update from inside the app: the running app, its companion and the autostart watcher are console-less or
+  hidden Electron processes that Restart Manager cannot shut down ("Setup was unable to close all applications",
+  exit code 5). Stop the Satiscope.exe processes that run from the installed folder (and only those; no /T, which
+  would also kill this Setup, a child of the companion). A manual (wizard) run asks the user instead. }
+function InstalledAppDir: String;
+var
+  S: String;
+begin
+  Result := '';
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppKey}_is1',
+    'Inno Setup: App Path', S) then
+    Result := RemoveBackslashUnlessRoot(S);
+end;
+
+function InitializeSetup: Boolean;
+var
+  Dir: String;
+  ResultCode: Integer;
+begin
+  Result := True;
+  Dir := InstalledAppDir;
+  if WizardSilent and (Dir <> '') then
+  begin
+    StringChangeEx(Dir, '''', '''''', True);
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -NonInteractive -Command "Get-Process Satiscope -ErrorAction SilentlyContinue | ' +
+      'Where-Object { $_.Path -like ''' + Dir + '\*'' } | Stop-Process -Force"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(1500);
+  end;
 end;
 
 procedure InitializeWizard;
@@ -156,7 +202,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
 begin
-  if CurStep = ssPostInstall then
+  if (CurStep = ssPostInstall) and (not SkipSetup) then
   begin
     WizardForm.StatusLabel.Caption := 'Setting up Satiscope...';
     { Satiscope.exe runs scripts/setup.js as plain Node; the world name goes through the environment, so quotes in
