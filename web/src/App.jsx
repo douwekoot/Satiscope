@@ -142,6 +142,21 @@ function Banner({ go }) {
   return null;
 }
 
+/* After an update the new version starts, and says so once: a small friendly message ("Updated to 0.1-a7!"). The version the
+   app last ran as is remembered in localStorage; a first run only records it. */
+function UpdatedNotice() {
+  const { message } = AntApp.useApp();
+  const { update } = useCompanion();
+  const current = update?.current;
+  useEffect(() => {
+    if (!current) return;
+    const seen = localStorage.getItem('sc-seen-version');
+    if (seen && seen !== current) message.success({ key: 'updated', duration: 8, content: `Updated to ${displayVersion(current)}!` });
+    localStorage.setItem('sc-seen-version', current);
+  }, [current, message]);
+  return null;
+}
+
 function Placeholder({ page }) {
   return (
     <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`${TITLES[page]} is not ported to the new app yet.`}>
@@ -249,6 +264,7 @@ function Shell() {
               </Tooltip>
             </Flex>
           </Flex>
+          <UpdatedNotice />
           <Banner go={open} />
           <Simple open={open} />
         </Layout.Content>
@@ -270,6 +286,7 @@ function Shell() {
           <Button icon={<ReloadOutlined />} loading={c.refreshing} onClick={c.refresh} aria-label="Refresh">Refresh</Button>
         </Flex>
       </Flex>
+      <UpdatedNotice />
       <Banner go={go} />
       {Page ? <Page key={window.location.hash} go={go} /> : <Placeholder page={page} />}
     </Layout.Content>

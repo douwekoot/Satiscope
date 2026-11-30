@@ -4,8 +4,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { C } from '../theme.js';
 import { PIN_HEAD, drawPins, hitAreaPin } from './pins.jsx';
-import { drawShapePin, hitShapePin } from './draw.jsx';
-import { drawPole, drawExtractor, drawGenerator, drawHyperEntrance, drawMachine, drawNode, drawPlayer, drawStation, drawStorage, drawTrain } from './markers.js';
+import { drawShapePin, handlesOf, hitShapePin, resizedBox } from './draw.jsx';
+import { drawSwitch, drawPole, drawExtractor, drawGenerator, drawHyperEntrance, drawMachine, drawNode, drawPlayer, drawStation, drawStorage, drawTrain } from './markers.js';
 
 export const WORLD = { x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750 };
 const WW = WORLD.x1 - WORLD.x0; const WH = WORLD.y1 - WORLD.y0;
@@ -198,6 +198,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     ctx.globalAlpha = 1;
     const sp = sel && s.poles.find((e) => e.id === sel);
     if (sp && inView(sp.xy)) selRing(sx(sp.xy[0]), sy(sp.xy[1]), 7);
+    for (const sw of m.switches || []) if (inView(sw.xy)) { const [dy, r] = drawSwitch(ctx, sw, sx(sw.xy[0]), sy(sw.xy[1])); if (sel === sw.id) selRing(sx(sw.xy[0]), sy(sw.xy[1]) + dy, r + 4); }
   }
   if (L.has('hypertubes')) for (const e of s.entrances) {
     if (!inView(e.xy)) continue; const x = sx(e.xy[0]); const y = sy(e.xy[1]); ctx.globalAlpha = only ? 0.25 : 1;
@@ -292,20 +293,20 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
       if (v.scale > 0.1) { ctx.font = '500 11px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.strokeText(p.name, x + 12, y); ctx.fillStyle = C.text; ctx.fillText(p.name, x + 12, y); }
     }
   }
-  if (L.has('drawings')) for (const p of pinList) if (p.shape) drawShapePin(ctx, p, { sx, sy, on: sel === p.id || !!pinRings?.has(p.id) });
+  if (L.has('drawings')) for (const p of pinList) if (p.shape) drawShapePin(ctx, p, { sx, sy, on: sel === p.id || !!pinRings?.has(p.id), handles: sel === p.id });
   if (L.has('pins') && pinList.length) drawPins(ctx, pinList.filter((p) => !p.shape && !areaHidden?.has(p.id)), { sx, sy, inView, scale: v.scale, sel, ring, tasks: pinTasks, rings: pinRings });
 }
 
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
   ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]);
 
-const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, icons, areaHidden, areaCats, nets, hiLines, pins = [], pinTasks, pinRings, placing, onPlace, onContext, anchor, initialView }, ref) {
+const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, onPick, onView, onHover, areaFor, icons, areaHidden, areaCats, nets, hiLines, edit, onResizePin, pins = [], pinTasks, pinRings, placing, onPlace, onContext, anchor, initialView }, ref) {
   const canvas = useRef(null); const wrap = useRef(null);
   const view = useRef(initialView?.scale ? { cx: initialView.cx, cy: initialView.cy, scale: initialView.scale } : { cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, scale: 0.1 });
   const size = useRef({ w: 800, h: 600 });
   const dirty = useRef(true);
   const props = useRef({});
-  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, placing, anchor, icons, areaHidden, areaCats, nets, hiLines };
+  props.current = { M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, placing, anchor, icons, areaHidden, areaCats, nets, hiLines, edit };
   const fitted = useRef(!!initialView?.scale);
   const zoomedAt = useRef(0); // last wheel or button zoom step (see frame)
 
@@ -432,6 +433,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
 
   // pointer: drag pans, a click without a drag picks
   const drag = useRef(null);
+  const rubber = useRef(null); // the box drawn while picking lines for a network
   const hit = (px, py) => {
     const { M: m, S: s, layers: L, pins: pl } = props.current; const v = view.current; const { w, h } = size.current;
     const wx = (px - w / 2) / v.scale + v.cx; const wy = (py - h / 2) / v.scale + v.cy;
@@ -462,6 +464,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     if (L.has('storage')) for (const x of m.storage) consider(x.xy, 7, { ...x, kind: 'storage' });
     if (L.has('stations')) for (const x of m.stations) consider(x.xy, 9, { ...x, id: `st-${x.name}`, kind: 'station' });
     if (L.has('hypertubes')) for (const e of s.entrances) consider(e.xy, 8, e);
+    if (L.has('poles')) for (const sw of m.switches || []) consider(sw.xy, 10, { ...sw, kind: 'switch' });
     if (L.has('poles')) for (const e of s.poles) if (v.scale > POLE_MIN_SCALE || e.form === 'tower') consider(e.xy, e.form === 'tower' ? 9 : 6, e);
     if (L.has('nodes')) for (const n of s.nodes) if (nodeShown(n, flt)) consider(n.xy, 7, n);
     // lines: the nearest one within 6 px of the click
@@ -496,16 +499,54 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
     const r = canvas.current.getBoundingClientRect(); const v = view.current; const { w, h } = size.current;
     return [((e.clientX - r.left - w / 2) / v.scale) + v.cx, ((e.clientY - r.top - h / 2) / v.scale) + v.cy];
   };
-  const onDown = (e) => { if (e.button !== 0) return; canvas.current.setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, cx: view.current.cx, cy: view.current.cy, moved: false }; };
+  // A selected rectangle, ellipse, line or arrow has handles: dragging one resizes it.
+  const handleAt = (e) => {
+    const P = props.current; const p = P.selId && P.layers.has('drawings') ? P.pins.find((x) => x.id === P.selId && x.shape) : null; if (!p) return null;
+    const r = canvas.current.getBoundingClientRect(); const v = view.current; const { w, h } = size.current;
+    const hs = handlesOf(p, (X) => (X - v.cx) * v.scale + w / 2, (Y) => (Y - v.cy) * v.scale + h / 2);
+    const i = hs.findIndex(([hx, hy]) => Math.hypot(hx - (e.clientX - r.left), hy - (e.clientY - r.top)) <= 9);
+    return i < 0 ? null : { p, i };
+  };
+  const onDown = (e) => {
+    if (e.button !== 0) return;
+    const ed = props.current.edit;
+    if (ed && !props.current.placing && e.button === 0 && !e.altKey) { // network editing: a drag draws a box (Shift removes)
+      canvas.current.setPointerCapture?.(e.pointerId);
+      const r = canvas.current.getBoundingClientRect();
+      drag.current = { box: true, x0: e.clientX - r.left, y0: e.clientY - r.top, remove: e.shiftKey, moved: false };
+      return;
+    }
+    if (e.button === 1) e.preventDefault();
+    const hd = !props.current.placing && handleAt(e);
+    if (hd) { canvas.current.setPointerCapture?.(e.pointerId); drag.current = { resize: hd, moved: true }; return; }
+    canvas.current.setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, cx: view.current.cx, cy: view.current.cy, moved: false }; };
   const onMove = (e) => {
     const r = canvas.current.getBoundingClientRect(); const v = view.current; const { w, h } = size.current;
     onHover?.(((e.clientX - r.left - w / 2) / v.scale) + v.cx, ((e.clientY - r.top - h / 2) / v.scale) + v.cy);
-    const d = drag.current; if (!d) return; const dx = e.clientX - d.x; const dy = e.clientY - d.y;
+    const d = drag.current; if (!d) return;
+    if (d.box) {
+      const r = canvas.current.getBoundingClientRect(); const x = e.clientX - r.left; const y = e.clientY - r.top;
+      if (Math.abs(x - d.x0) + Math.abs(y - d.y0) > 4) d.moved = true;
+      if (d.moved && rubber.current) { const s = rubber.current.style; s.display = 'block'; s.left = `${Math.min(x, d.x0)}px`; s.top = `${Math.min(y, d.y0)}px`; s.width = `${Math.abs(x - d.x0)}px`; s.height = `${Math.abs(y - d.y0)}px`; s.borderColor = d.remove ? '#a3a3a3' : '#f5f5f5'; }
+      return;
+    }
+    if (d.resize) { const [wx, wy] = toWorld(e); onResizePin?.(d.resize.p.id, resizedBox(d.resize.p, d.resize.i, wx, wy)); return; }
+    const dx = e.clientX - d.x; const dy = e.clientY - d.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true; if (!d.moved) return;
     v.cx = d.cx - dx / v.scale; v.cy = d.cy - dy / v.scale; dirty.current = true;
   };
   const onUp = (e) => {
-    const d = drag.current; drag.current = null; if (!d || d.moved) return;
+    const d = drag.current; drag.current = null;
+    if (d?.box) {
+      if (rubber.current) rubber.current.style.display = 'none';
+      const ed = props.current.edit; if (!ed) return;
+      const r = canvas.current.getBoundingClientRect(); const v = view.current; const { w, h } = size.current;
+      const wx = (px) => ((px - w / 2) / v.scale) + v.cx; const wy = (py) => ((py - h / 2) / v.scale) + v.cy;
+      if (d.moved) ed.onBox?.([wx(d.x0), wy(d.y0), wx(e.clientX - r.left), wy(e.clientY - r.top)], d.remove);
+      else { const hit0 = hit(e.clientX - r.left, e.clientY - r.top); if (hit0?.kind === 'line' && hit0.layer === ed.layer) ed.onLine?.(hit0); }
+      return;
+    }
+    if (!d || d.moved) return;
     if (props.current.placing) { const [x, y] = toWorld(e); onPlace?.(x, y); return; }
     const r = canvas.current.getBoundingClientRect(); onPick?.(hit(e.clientX - r.left, e.clientY - r.top));
   };
@@ -518,6 +559,7 @@ const MapCanvas = forwardRef(function MapCanvas({ M, S, filters, layers, onlyPro
   void areaFor;
   return (
     <div className="bigmapwrap" ref={wrap}>
+      <div ref={rubber} className="rubber" aria-hidden="true" />
       <canvas ref={canvas} className={`bigmap${placing ? ' placing' : ''}`} tabIndex={0} role="application" aria-label="Factory map. Drag or use the arrow keys to pan, scroll or plus and minus to zoom, click for details."
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { drag.current = null; onHover?.(null); }} onKeyDown={onKey}
         onContextMenu={(e) => { if (onContext) { const [x, y] = toWorld(e); onContext(x, y); } }} />

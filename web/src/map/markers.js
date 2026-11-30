@@ -109,6 +109,15 @@ export function drawExtractor(ctx, e, x, y) {
   return [0, 10];
 }
 
+/** Power switch: a small box with a connector at each end (the A side and the B side); a priority switch has a bar over it.
+    Open = hollow (the two sides are apart), closed = filled. */
+export function drawSwitch(ctx, sw, x, y) {
+  ctx.beginPath(); ctx.roundRect(x - 7, y - 4.5, 14, 9, 2); ctx.fillStyle = sw.on ? C.text2 : C.ground; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = C.text; ctx.stroke();
+  ctx.fillStyle = C.text; ctx.beginPath(); ctx.arc(x - 7, y, 1.8, 0, TAU); ctx.arc(x + 7, y, 1.8, 0, TAU); ctx.fill();
+  if (sw.priority) { ctx.beginPath(); ctx.moveTo(x - 5, y - 7.5); ctx.lineTo(x + 5, y - 7.5); ctx.lineWidth = 2; ctx.strokeStyle = C.text; ctx.stroke(); }
+  return [0, 10];
+}
+
 /** Power poles: a pole is a small post (dot in a ring), a wall outlet a small square with a notch, a tower a larger mast. */
 export function drawPole(ctx, form, x, y) {
   if (form === 'tower') {

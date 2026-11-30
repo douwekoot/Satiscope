@@ -51,6 +51,8 @@ export function buildModel(live, status) {
   }
   // Miners, oil and water extractors, resource well extractors: their own layer on the map.
   const extractors = (live?.extractors || []).map((e) => ({ id: e.id, name: e.name, recipe: e.recipe, state: e.state, circuit: e.circuit, mw: e.mw, maxMw: e.maxMw, prod: e.productivity, speed: e.speed, shards: e.shards, rate: e.rate, maxRate: e.maxRate, xy: [m(e.x), m(e.y)] }));
+  // Power switches (regular and priority): points with their two sides' circuits, used by the network editor and the map.
+  const switches = (live?.switches || []).map((s, i) => ({ id: `sw-${i}`, name: s.name, priority: s.priority, priorityNo: s.priorityNo, on: s.on, sideA: s.sideA, sideB: s.sideB, xy: [m(s.x), m(s.y)] }));
   const generators = (live?.generators || []).map((g) => ({ id: g.id, name: g.name, state: g.state, load: g.load, cap: g.capMw, circuit: g.circuit, xy: [m(g.x), m(g.y)] }));
   // Full means what the companion counts as full (95% of slots, health.storageFullIds), so every page agrees.
   const fullIds = Array.isArray(health.storageFullIds) ? new Set(health.storageFullIds) : null;
@@ -148,7 +150,7 @@ export function buildModel(live, status) {
   }, {})).sort((a, b) => b.n - a.n);
 
   const areaName = (id) => (areaById[id] ? areaById[id].name : 'Outside any area');
-  return { offline, areas, areaById, areaName, machines, generators, extractors, doctor, docPoints, storage, stations, trains, players, power, items, summary, issues, ORDER, short, attnShort, byType, machinesOf, world: health.world };
+  return { offline, areas, areaById, areaName, machines, generators, extractors, switches, doctor, docPoints, storage, stations, trains, players, power, items, summary, issues, ORDER, short, attnShort, byType, machinesOf, world: health.world };
 }
 
 // The doctor diagnosis behind a problem, for "Open in Doctor": a doctor problem is its own, an item that is short

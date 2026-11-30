@@ -5,13 +5,13 @@
 // Saved per world in localStorage `sc-nets-<world>`: [{ id, name, color, layer, seeds: [lineId], through }], hidden ones in
 // `sc-nets-hidden-<world>`. A saved network follows the lines by position, so new pieces built onto it take its colour.
 import { useState } from 'react';
-import { Button, Flex, Input, List, Modal, Popconfirm, Space, Switch, Typography } from 'antd';
+import { Button, Flex, Input, List, Modal, Popconfirm, Select, Space, Switch, Typography } from 'antd';
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { useStore } from '../store.js';
 import { C } from '../theme.js';
 import { DRAW_COLORS } from './draw.jsx';
-import { NET_LAYERS, networkOf } from './netcore.js';
-export { NET_LAYERS, networkOf, resolveNetworks } from './netcore.js';
+import { NET_LAYERS, networkOf, optOf } from './netcore.js';
+export { NET_LAYERS, linesInBox, networkOf, optOf, resolveNetworks } from './netcore.js';
 
 export function useNetworks(world) {
   const w = world || 'default';
@@ -38,34 +38,64 @@ function Swatches({ value, onChange }) {
   );
 }
 
-/** The Network block under a selected line: size, name, colour, Through machines, Save / Remove colour. */
-export function NetworkBlock({ S, line, machines, N, resolved, onLines }) {
+/** The Network block under a selected line: size, name, colour, the "Through ..." switches, Save, Edit lines by hand. */
+export function NetworkBlock({ S, line, ctx, N, resolved, onEdit }) {
   const layer = line.layer;
-  const [through, setThrough] = useState(false);
   const mine = resolved.find((n) => n.lines.some((l) => l.id === line.id));
-  const th = mine ? mine.through : through;
-  const lines = networkOf(S, layer, line.id, th ? machines : null);
+  const [flags, setFlags] = useState({ through: false, throughSwitches: false, throughPriority: false });
+  const f = mine ? { through: !!mine.through, throughSwitches: !!mine.throughSwitches, throughPriority: !!mine.throughPriority } : flags;
+  const custom = !!mine?.custom;
+  const lines = custom ? mine.lines : networkOf(S, layer, line.id, optOf(f, ctx));
   const [name, setName] = useState(mine?.name || '');
   const [color, setColor] = useState(mine?.color || DRAW_COLORS[3][1]);
   const word = NET_LAYERS[layer].toLowerCase();
-  const doSave = () => {
-    const seeds = lines.slice(0, 6).map((l) => l.id);
-    N.save({ id: mine?.id || newNetId(), name: name.trim(), color, layer, seeds, through: th });
+  const hasSwitch = layer === 'cables' && ctx.switches.some((s) => !s.priority);
+  const hasPriority = layer === 'cables' && ctx.switches.some((s) => s.priority);
+  const seedsOf = (ls) => ls.slice(0, 6).map((l) => l.id);
+  const base = (ls) => ({ id: mine?.id || newNetId(), name: name.trim(), color, layer, seeds: seedsOf(ls), ...f });
+  const setFlag = (k, v) => {
+    const nf = { ...f, [k]: v };
+    if (mine && !custom) N.save({ ...mine, ...nf, seeds: seedsOf(networkOf(S, layer, line.id, optOf(nf, ctx))) }); else if (!mine) setFlags(nf);
   };
+  const flag = (k, label) => <Flex align="center" gap={8}><Switch size="small" checked={f[k]} disabled={custom} onChange={(v) => setFlag(k, v)} aria-label={label} /><span>{label}</span></Flex>;
   return (
     <div className="dlist netblock">
-      <div className="ktitle">Network <b className="num">{lines.length}</b> {lines.length === 1 ? 'line' : 'lines'}</div>
-      <div className="sub" style={{ marginLeft: 0, marginBottom: 8 }}>{th ? 'Joined through machines.' : 'Joined where lines meet (splitters, junctions, lifts, poles).'} It lights up while this card is open.</div>
+      <div className="ktitle">Network <b className="num">{lines.length}</b> {lines.length === 1 ? 'line' : 'lines'}{custom ? <span className="sub"> · Custom</span> : null}</div>
+      <div className="sub" style={{ marginLeft: 0, marginBottom: 8 }}>{custom ? 'The lines you picked.' : f.through ? 'Joined through machines.' : 'Joined where lines meet (splitters, junctions, lifts, poles).'} It lights up while this card is open.</div>
       <Flex vertical gap={10}>
         <Input value={name} maxLength={60} placeholder="Name this network (optional)" onChange={(e) => setName(e.target.value)} aria-label="Network name" />
         <Swatches value={color} onChange={setColor} />
-        <Flex align="center" gap={8}><Switch size="small" checked={th} onChange={(v) => { if (mine) N.save({ ...mine, through: v, seeds: networkOf(S, layer, line.id, v ? machines : null).slice(0, 6).map((l) => l.id) }); else setThrough(v); onLines?.(); }} aria-label="Through machines" /><span>Through machines</span></Flex>
+        {custom ? null : <>
+          {flag('through', 'Through machines')}
+          {hasSwitch ? flag('throughSwitches', 'Through power switches') : null}
+          {hasPriority ? flag('throughPriority', 'Through priority power switches') : null}
+        </>}
         <Flex gap={8} wrap>
-          <Button size="small" type="primary" onClick={doSave}>{mine ? 'Save changes' : `Colour this ${word} network`}</Button>
+          <Button size="small" type="primary" onClick={() => N.save(custom ? { ...mine, name: name.trim(), color } : base(lines))}>{mine ? 'Save changes' : `Colour this ${word} network`}</Button>
+          <Button size="small" onClick={() => onEdit({ id: mine?.id || newNetId(), name: name.trim(), color, layer, lines: new Set(lines.map((l) => l.id)), flags: f, original: mine || null })}>Edit lines by hand</Button>
+          {custom && mine.seeds?.length ? <Button size="small" onClick={() => N.save({ ...mine, custom: false, lines: undefined })}>Back to automatic</Button> : null}
           {mine ? <Button size="small" onClick={() => N.remove(mine.id)}>Remove colour</Button> : null}
         </Flex>
       </Flex>
     </div>
+  );
+}
+
+/** Asks which kind of line and a name, then the map goes into editing mode with nothing picked yet. */
+export function NewNetwork({ open, onClose, onStart }) {
+  const [layer, setLayer] = useState('pipes');
+  const [name, setName] = useState('');
+  const start = () => { onStart({ layer, name: name.trim() }); setName(''); };
+  return (
+    <Modal open={open} onCancel={onClose} onOk={start} okText="Start picking lines" centered title="New network" destroyOnHidden>
+      <Flex vertical gap={12}>
+        <div><div className="ktitle">Kind of line</div>
+          <Select style={{ width: '100%' }} value={layer} onChange={setLayer} options={Object.entries(NET_LAYERS).map(([value, label]) => ({ value, label }))} aria-label="Kind of line" /></div>
+        <div><div className="ktitle">Name (optional)</div>
+          <Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onPressEnter={start} aria-label="Network name" /></div>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>Then click lines to add them, or drag a box around them. Shift-drag removes, Alt-drag moves the map.</Typography.Text>
+      </Flex>
+    </Modal>
   );
 }
 
@@ -89,7 +119,7 @@ export function ManageNetworks({ open, onClose, N, message, flyTo }) {
           {edit?.id === n.id ? (
             <Flex vertical gap={8} style={{ width: '100%' }}><Input autoFocus value={edit.name} maxLength={60} onChange={(e) => setEdit({ ...edit, name: e.target.value })} onPressEnter={save} aria-label="Network name" /><Swatches value={edit.color} onChange={(color) => setEdit({ ...edit, color })} /></Flex>
           ) : (
-            <Flex align="center" gap={8}><span style={{ width: 18, height: 4, borderRadius: 2, background: n.color, flex: 'none' }} /><b style={{ fontWeight: 500 }}>{n.name || `${NET_LAYERS[n.layer]} network`}</b><Typography.Text type="secondary" style={{ fontSize: 12 }}>{NET_LAYERS[n.layer]}</Typography.Text></Flex>
+            <Flex align="center" gap={8}><span style={{ width: 18, height: 4, borderRadius: 2, background: n.color, flex: 'none' }} /><b style={{ fontWeight: 500 }}>{n.name || `${NET_LAYERS[n.layer]} network`}</b><Typography.Text type="secondary" style={{ fontSize: 12 }}>{NET_LAYERS[n.layer]}{n.custom ? ' · Custom' : ''}</Typography.Text></Flex>
           )}
         </List.Item>
       )} />
