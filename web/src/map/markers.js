@@ -86,6 +86,20 @@ export function drawGenerator(ctx, g, x, y) {
   return [0, 10];
 }
 
+/** Extractor (miner, pump, well): a diamond, so it reads apart from the round machine dots. Running solid, idle hollow dashed, no power a red bolt flag. */
+export function drawExtractor(ctx, e, x, y) {
+  if (e.state === 'unpowered') {
+    const r = flag(ctx, x, y, C.red, (hy) => { bolt(ctx, x, hy, 4); ctx.fillStyle = C.ink; ctx.fill(); });
+    mark(ctx, '†', x + 9, y - 10, C.red);
+    return r;
+  }
+  const d = 4.2;
+  ctx.beginPath(); ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath();
+  if (e.state === 'producing') { ctx.fillStyle = C.text2; ctx.fill(); halo(ctx, 1.6); }
+  else { ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = e.state === 'blocked' ? C.text2 : C.text3; if (e.state !== 'blocked') ctx.setLineDash([1.6, 1.6]); ctx.stroke(); ctx.setLineDash([]); }
+  return [0, 8];
+}
+
 export function drawStorage(ctx, st, x, y) {
   ctx.beginPath(); ctx.rect(x - 2, y - 2, 4, 4); ctx.fillStyle = st.full ? C.text : C.text3; ctx.fill(); halo(ctx, 1.4);
   return [0, 7];

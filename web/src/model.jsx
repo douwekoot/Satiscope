@@ -31,7 +31,8 @@ export const trainWhere = (t) => (t.to ? `${t.name}, on the way to ${t.to}` : t.
 
 export function buildModel(live, status) {
   // No live game (closed, or only a save to show): speeds, fuses and states are unknown, so there are no problems to list.
-  const offline = !!status && !status.online;
+  // With a last known state (status.last, kept from the previous run) the pages show it, labelled as such in the header.
+  const offline = !!status && !status.online && !status.last;
   const health = status?.health || {};
   const areas = (live?.areas || []).map((a) => ({ ...a, pct: a.productivityPct ?? null, box: a.box.map(m) }));
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
@@ -48,6 +49,8 @@ export function buildModel(live, status) {
       .sort((a, b) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) - (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]))[0];
     if (hit) x.area = hit.id;
   }
+  // Miners, oil and water extractors, resource well extractors: their own layer on the map.
+  const extractors = (live?.extractors || []).map((e) => ({ id: e.id, name: e.name, recipe: e.recipe, state: e.state, circuit: e.circuit, mw: e.mw, maxMw: e.maxMw, prod: e.productivity, xy: [m(e.x), m(e.y)] }));
   const generators = (live?.generators || []).map((g) => ({ id: g.id, name: g.name, state: g.state, load: g.load, cap: g.capMw, circuit: g.circuit, xy: [m(g.x), m(g.y)] }));
   // Full means what the companion counts as full (95% of slots, health.storageFullIds), so every page agrees.
   const fullIds = Array.isArray(health.storageFullIds) ? new Set(health.storageFullIds) : null;
@@ -145,7 +148,7 @@ export function buildModel(live, status) {
   }, {})).sort((a, b) => b.n - a.n);
 
   const areaName = (id) => (areaById[id] ? areaById[id].name : 'Outside any area');
-  return { offline, areas, areaById, areaName, machines, generators, doctor, docPoints, storage, stations, trains, players, power, items, summary, issues, ORDER, short, attnShort, byType, machinesOf, world: health.world };
+  return { offline, areas, areaById, areaName, machines, generators, extractors, doctor, docPoints, storage, stations, trains, players, power, items, summary, issues, ORDER, short, attnShort, byType, machinesOf, world: health.world };
 }
 
 // The doctor diagnosis behind a problem, for "Open in Doctor": a doctor problem is its own, an item that is short

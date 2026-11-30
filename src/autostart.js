@@ -68,22 +68,54 @@ export async function currentSession(host) {
 }
 
 let child = null;
+let appChild = null; // the map app this watcher opened; while it lives, never open a second one (a second Electron start only flashes the taskbar)
 let missStreak = 0;
 let lastState = '';
+let failures = 0; // companion runs that ended in the first seconds (port taken, bad settings): back off instead of restarting every check
+let nextStartAt = 0;
+
+const portOf = () => {
+  const i = companionArgs.indexOf('--port');
+  return i >= 0 ? companionArgs[i + 1] : String(cfg.port);
+};
+
+/** True when something already answers as a companion on our port (started by hand, by `npm run dev`, or by the app itself). */
+async function companionUp() {
+  try {
+    const res = await fetch(`http://127.0.0.1:${portOf()}/api/status`, { signal: AbortSignal.timeout(2000) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
 
 function startCompanion() {
   const out = path.join(logDir, 'companion.log');
   const args = [path.join(ROOT, 'src', 'index.js'), '--host', opts.host, ...companionArgs];
+  const startedAt = Date.now();
   child = spawn(process.execPath, args, { cwd: ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   const write = (d) => { try { appendFileSync(out, d); } catch { /* ignore */ } };
   child.stdout.on('data', write);
   child.stderr.on('data', write);
   child.on('exit', (code) => {
-    log(`companion exited (code ${code})`);
     child = null;
+    if (Date.now() - startedAt < 60000 && code !== null) {
+      failures++;
+      const wait = Math.min(15000 * 2 ** failures, 300000);
+      nextStartAt = Date.now() + wait;
+      log(`companion exited at once (code ${code}); trying again in ${Math.round(wait / 1000)} s (see companion.log)`);
+    } else {
+      failures = 0;
+      log(`companion exited (code ${code})`);
+    }
   });
   log(`started companion: ${companionArgs.join(' ')}`);
   if (!opts['no-app']) openApp();
+}
+
+function maybeStart() {
+  if (Date.now() < nextStartAt) return;
+  startCompanion();
 }
 
 // How to start the map app: the installed Satiscope.exe itself, else the Electron binary from the electron
@@ -101,12 +133,14 @@ function appCommand() {
 function openApp() {
   const cmd = appCommand();
   if (!cmd) return log('map app not opened: electron is not installed (npm install)');
-  const i = companionArgs.indexOf('--port');
-  const port = i >= 0 ? companionArgs[i + 1] : String(cfg.port);
+  if (appChild) return; // already open
+  const port = portOf();
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   const app = spawn(cmd.exe, [...cmd.args, '--attach', '--port', String(port)], { cwd: ROOT, env, detached: true, stdio: 'ignore' });
-  app.on('error', (e) => log(`map app failed to start: ${e.message}`));
+  appChild = app;
+  app.on('error', (e) => { appChild = null; log(`map app failed to start: ${e.message}`); });
+  app.on('exit', () => { appChild = null; });
   app.unref();
   log('opened the map app');
 }
@@ -132,7 +166,10 @@ async function tick() {
   if (session && (!opts.session || session === opts.session)) {
     missStreak = 0;
     state(`world ${session} loaded`);
-    if (!child) startCompanion();
+    if (!child) {
+      if (await companionUp()) state(`world ${session} loaded, a companion already runs on port ${portOf()}: using it`);
+      else maybeStart();
+    }
   } else if (session) {
     state(`other world loaded (${session})`);
     stopCompanion(`world changed to ${session}`);

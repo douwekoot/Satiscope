@@ -27,8 +27,8 @@ export class Poller extends EventEmitter {
     intervalMs = 30000,
     timeoutMs = 15000,
     historySize = 10,
-    backoffStartMs = 5000,
-    backoffMaxMs = 120000,
+    backoffStartMs = 2000, // FRM is on localhost: probing is cheap, and a world that finishes loading should show up within seconds
+    backoffMaxMs = 10000,
     fetchFn = fetchEndpoint,
   } = {}) {
     super();
