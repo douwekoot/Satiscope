@@ -8,53 +8,72 @@ import { withContext } from '../contextmenu.jsx';
 import { C } from '../theme.js';
 import { fmt } from '../common.jsx';
 import { cellOf } from './MapCanvas.jsx';
+import { tablerPaths } from '../tabler.jsx';
 
 export const PIN_KINDS = ['Note', 'To build', 'Resource', 'Danger', 'Base'];
 const pinsKey = (world) => `sc-pins-${world || 'default'}`;
 
-/* Head shapes in unit coordinates; the shape tells the kind apart, not only the colour. Note is a circle. */
+/* Head shapes in unit coordinates; the shape and a Tabler glyph tell the kind apart, not only the colour.
+   Pins are the only light, large marks on the map (the game's own markers stay small and grey). Danger is orange (attention). */
 const SHAPES = {
   'To build': [[-0.85, -0.85], [0.85, -0.85], [0.85, 0.85], [-0.85, 0.85]],
-  Resource: [[0, -1.2], [1.2, 0], [0, 1.2], [-1.2, 0]],
-  Danger: [[0, -1.25], [1.2, 0.95], [-1.2, 0.95]],
-  Base: [[0, -1.2], [1.1, -0.2], [1.1, 1], [-1.1, 1], [-1.1, -0.2]],
+  Resource: [[0, -1.25], [1.25, 0], [0, 1.25], [-1.25, 0]],
+  Danger: [[0, -1.3], [1.25, 1], [-1.25, 1]],
+  Base: [[0, -1.25], [1.15, -0.2], [1.15, 1], [-1.15, 1], [-1.15, -0.2]],
 };
-const fillOf = (kind) => (kind === 'Danger' ? C.orange : C.text2);
-export const PIN_HEAD = 12; // px: the head sits this far above the point the pin marks
-const HEAD_R = 5;
+const ICON = { Note: 'notes', 'To build': 'hammer', Resource: 'diamond', Danger: 'alert-triangle', Base: 'home' };
+const fillOf = (kind) => (kind === 'Danger' ? C.orange : C.text);
+export const PIN_HEAD = 14; // px: the head sits this far above the point the pin marks
+const HEAD_R = 10;
+const paths = {};
+const pathOf = (kind) => paths[kind] ??= tablerPaths(ICON[kind] || ICON.Note).map((d) => new Path2D(d));
 
-/** One pin glyph on a canvas: a stem down to the point, a head shaped by kind. */
-function glyph(ctx, kind, x, y) {
-  const hy = y - PIN_HEAD;
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, hy); ctx.lineWidth = 3; ctx.strokeStyle = C.ground; ctx.stroke();
-  ctx.lineWidth = 1.4; ctx.strokeStyle = C.text2; ctx.stroke();
+/** One pin glyph on a canvas: a stem down to the point, a light head shaped by kind with its icon inside. */
+function glyph(ctx, kind, x, y, tasks) {
+  const hy = y - PIN_HEAD; const fill = fillOf(kind);
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, hy); ctx.lineCap = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = C.ground; ctx.stroke();
+  ctx.lineWidth = 1.8; ctx.strokeStyle = fill; ctx.stroke();
   ctx.beginPath();
   const pts = SHAPES[kind];
   if (pts) { pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px * HEAD_R, hy + py * HEAD_R) : ctx.moveTo(x + px * HEAD_R, hy + py * HEAD_R))); ctx.closePath(); }
   else ctx.arc(x, hy, HEAD_R, 0, 6.2832);
-  ctx.fillStyle = fillOf(kind); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = C.ground; ctx.stroke();
+  ctx.fillStyle = fill; ctx.fill(); ctx.lineJoin = 'round'; ctx.lineWidth = 2.2; ctx.strokeStyle = C.ground; ctx.stroke();
+  ctx.save(); ctx.translate(x - 6.5, hy - 6.5 + (kind === 'Danger' ? 1.5 : 0)); ctx.scale(13 / 24, 13 / 24);
+  ctx.lineWidth = 2.4; ctx.strokeStyle = C.ink; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const p of pathOf(kind)) ctx.stroke(p);
+  ctx.restore();
+  if (tasks) { // a small number badge: open tasks linked to this pin
+    ctx.beginPath(); ctx.arc(x + 9, hy - 9, 6.5, 0, 6.2832); ctx.fillStyle = C.ground; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = C.text; ctx.stroke();
+    ctx.fillStyle = C.text; ctx.font = '700 10px Roboto, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.min(tasks, 9)), x + 9, hy - 8.5); ctx.textAlign = 'start';
+  }
 }
 
-/** Draws the pins in view; labels once zoomed in enough (like area names). sx/sy map metres to screen px. */
-export function drawPins(ctx, pins, { sx, sy, inView, scale, sel, ring }) {
+/** Draws the pins in view; the title sits on a dark plate from a low zoom. sx/sy map metres to screen px. tasks: { [pinId]: open task count }. */
+export function drawPins(ctx, pins, { sx, sy, inView, scale, sel, ring, tasks = {} }) {
   for (const p of pins) {
     if (!inView([p.x, p.y])) continue;
     const x = sx(p.x); const y = sy(p.y);
-    glyph(ctx, p.kind, x, y);
-    if (scale > 0.25) {
-      ctx.font = '500 12px Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      ctx.lineWidth = 3.5; ctx.strokeStyle = C.ground; ctx.strokeText(p.title, x + 13, y - PIN_HEAD); ctx.fillStyle = C.text; ctx.fillText(p.title, x + 13, y - PIN_HEAD);
+    glyph(ctx, p.kind, x, y, tasks[p.id]);
+    if (scale > 0.15 || sel === p.id) {
+      ctx.font = '500 12px Roboto, sans-serif'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(p.title).width;
+      ctx.globalAlpha = 0.92; ctx.fillStyle = C.ground; ctx.beginPath(); ctx.roundRect(x + 14, y - PIN_HEAD - 9, w + 10, 18, 3); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = C.text; ctx.fillText(p.title, x + 19, y - PIN_HEAD);
     }
-    if (sel === p.id) ring(x, y - PIN_HEAD, 10, C.orange, 2.5);
+    if (sel === p.id) ring(x, y - PIN_HEAD, 15, C.orange, 2.5);
   }
 }
 
 /** The same glyph as SVG, for the key, the form and the detail card. */
-export function PinGlyph({ kind, size = 14 }) {
-  const pts = SHAPES[kind];
-  const head = pts ? <polygon points={pts.map(([x, y]) => `${7 + x * 4.5},${6 + y * 4.5}`).join(' ')} fill={fillOf(kind)} stroke={C.ground} strokeWidth="1" />
-    : <circle cx="7" cy="6" r="4.5" fill={fillOf(kind)} stroke={C.ground} strokeWidth="1" />;
-  return <svg width={size} height={size} viewBox="0 0 14 14" aria-hidden="true" style={{ flex: 'none', display: 'block' }}><line x1="7" y1="6" x2="7" y2="14" stroke={C.text2} strokeWidth="1.4" />{head}</svg>;
+export function PinGlyph({ kind, size = 18 }) {
+  const pts = SHAPES[kind]; const fill = fillOf(kind);
+  const head = pts ? <polygon points={pts.map(([x, y]) => `${12 + x * 9},${12 + y * 9}`).join(' ')} fill={fill} stroke={C.ground} strokeWidth="1.6" strokeLinejoin="round" />
+    : <circle cx="12" cy="12" r="9" fill={fill} stroke={C.ground} strokeWidth="1.6" />;
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flex: 'none', display: 'block' }}>{head}
+      <g transform={`translate(5.5 ${kind === 'Danger' ? 6.5 : 5.5}) scale(${13 / 24})`} fill="none" stroke={C.ink} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">{tablerPaths(ICON[kind] || ICON.Note).map((d, i) => <path key={i} d={d} />)}</g>
+    </svg>
+  );
 }
 
 /** A pin from outside (import, localStorage) or null when its shape is wrong. */
@@ -138,7 +157,7 @@ export function PinForm({ pin, editing, onSave, onCancel }) {
 }
 
 /** The detail card of a selected pin. */
-export function PinInfo({ pin, onClose, onEdit, onMove, onDelete }) {
+export function PinInfo({ pin, onClose, onEdit, onMove, onDelete, tasks }) {
   return (
     <Card size="small" variant="borderless" className="mapinfo detail" title={<Flex align="center" gap={8}><PinGlyph kind={pin.kind} />{pin.title}</Flex>}
       onContextMenu={withContext([
@@ -158,6 +177,7 @@ export function PinInfo({ pin, onClose, onEdit, onMove, onDelete }) {
           <div className="fact"><div className="ktitle">Created</div><div>{new Date(pin.created).toLocaleString()}</div></div>
         </div>
       </div>
+      {tasks}
       <Flex gap={8} wrap style={{ marginTop: 12 }}>
         <Button size="small" icon={<EditOutlined />} onClick={onEdit}>Edit</Button>
         <Button size="small" icon={<AimOutlined />} onClick={onMove}>Move</Button>
