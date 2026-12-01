@@ -247,3 +247,21 @@ test('local: a hub floor that takes in parts gets a task to make them on the flo
     assert.match(local[0].text, /^Floor at 0 m takes in Iron Ingot 900 per min: build those lines on this floor\.$/);
     assert.equal(local[0].key, 'local:Floor at 0 m');
 });
+
+test('areas: your edits rename an area and move exactly the machines inside your box into it', async () => {
+    const {areasOf} = await import('../src/areas.js');
+    const mk = (id, x, y) => ({id, name: 'Constructor', x, y, state: 'producing', outputs: ['Iron Plate'], inputs: ['Iron Ingot']});
+    // Two clusters far apart: A at x 0..2000 cm, B at x 100000.
+    const live = {factories: [mk('a1', 0, 0), mk('a2', 1000, 0), mk('a3', 2000, 0), mk('b1', 100000, 0), mk('b2', 101000, 0)]};
+    const plain = areasOf(live);
+    assert.equal(plain.length, 2);
+    // Rename A (anchor near its centre) and give it a box that leaves a3 out (it becomes its own area).
+    const edits = [{x: 1000, y: 0, name: 'Plates', box: [-500, -500, 1500, 500]}];
+    const areas = areasOf({factories: [...live.factories, mk('c1', 1200, 300)]}, {}, {edits});
+    const plates = areas.find((a) => a.name === 'Plates');
+    assert.ok(plates, 'renamed');
+    assert.deepEqual(plates.box, [-500, -500, 1500, 500]);
+    assert.equal(plates.machines, 3); // a1, a2, c1 inside the box
+    assert.ok(plates.edited);
+    assert.equal(areas.reduce((n, a) => n + a.machines, 0), 6, 'no machine lost');
+});
