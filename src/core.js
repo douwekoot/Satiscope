@@ -3,6 +3,8 @@
 // 127.0.0.1 (see docs/client-api.md). startCore() does not touch process.exit or the console unless `log` says so.
 import {lastStateFile} from './laststate.js';
 import {Poller} from './poller.js';
+import {FrmSource} from './source.js';
+import {blameEndpoint} from './blame.js';
 import {analyze, formatSummary, healthOf} from './analysis.js';
 import {TipEngine} from './tips.js';
 import {AlertEngine} from './alerts.js';
@@ -49,6 +51,8 @@ export async function startCore(o = {}) {
             throw new Error('--demo needs the recorded data in test/fixtures (run it from the source checkout).');
         }
     }
+    // Every FRM request goes through one source: shape checks, per-endpoint health and quarantine (src/source.js).
+    const source = new FrmSource({host, ...(fetchFn ? {fetchFn} : {})});
     if (demo) log('Demo mode: replaying recorded FRM data, not the game.');
     if (demoMenu) log('Demo main menu: simulating a running game with FRM unavailable.');
     if (demoAlerts) log(`Demo alerts: a new problem every ${4 * intervalS} s, each lasting two polls.`);
@@ -115,7 +119,8 @@ export async function startCore(o = {}) {
             updater,
             settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
             doctor: demo ? {persistMs: 0} : {}, // demo: the recorded data never changes, so show diagnoses at once
-            fetchFn,
+            fetchFn: source.fetch,
+            source,
             cacheFile: demo ? null : o.cacheFile ?? lastStateFile(),
             gameWatch: !demo && !once,
             loadSave: demo ? null : () => loadSaveLayers({dir: saveDir}),
@@ -137,7 +142,7 @@ export async function startCore(o = {}) {
         server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
     }
 
-    const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn});
+    const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn: source.fetch});
     let done;
     const finished = new Promise((r) => (done = r));
     const finish = () => {
@@ -147,6 +152,7 @@ export async function startCore(o = {}) {
     const ts = () => new Date().toLocaleTimeString();
 
     poller.on('online', () => {
+        source.releaseAll(); // FRM is back (maybe a restarted game): quarantined endpoints get a new chance
         log(`[${ts()}] Connected to ${demo ? 'the demo data' : `FRM at ${host}`}`);
         server?.setOnline(true);
     });
@@ -161,7 +167,28 @@ export async function startCore(o = {}) {
         if (retries++ % 12 === 0) log(`[${ts()}] Retrying every ${Math.round(delayMs / 1000)} s`);
     }); // not every probe: a closed game retries for hours
 
-    poller.on('snapshot', (snap, hist) => {
+    // One poll's data broke processing: find the endpoint to blame, skip it for a while and process the poll without it.
+    // Nothing to blame: skip this poll and keep the last good state.
+    poller.on('process-error', (err, snap) => {
+        const found = blameEndpoint(snap.data, areas);
+        const endpoint = found?.endpoint;
+        if (!endpoint) {
+            log(`[${ts()}] Could not process this poll (${err.message}); keeping the last good state.`);
+            return;
+        }
+        source.quarantine(endpoint, `its data broke processing: ${found.error.message}`);
+        log(`[${ts()}] ${endpoint} sent data the companion cannot use (${found.error.message}); skipping it for now.`);
+        for (const s of poller.history) delete s.data[endpoint];
+        snap.errors[endpoint] = 'skipped: its data broke processing';
+        server?.sourcesChanged();
+        try {
+            onSnapshot(snap, poller.history);
+        } catch (e) {
+            log(`[${ts()}] Could not process this poll (${e.message}); keeping the last good state.`);
+        }
+    });
+
+    const onSnapshot = (snap, hist) => {
         const summary = analyze(hist);
         const text = formatSummary(summary);
         retries = 0;
@@ -197,12 +224,13 @@ export async function startCore(o = {}) {
         server?.updateSnapshot(snap, text, health);
         server?.addTips(fresh);
         if (once) finish();
-    });
+    };
+    poller.on('snapshot', onSnapshot);
 
     poller.start();
 
     return {
-        poller, server, alerts, tips, history, backups, finished,
+        poller, server, source, alerts, tips, history, backups, finished,
         /** Stop polling and backups, close the server and the history file. */
         async stop() {
             poller.stop();

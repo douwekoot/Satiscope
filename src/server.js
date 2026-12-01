@@ -92,8 +92,10 @@ export class CompanionServer {
                     mode = 'live', // 'live' or 'demo': reported in /api/status so the app can refuse a companion of the wrong kind
                     onStop = null, // POST /api/stop calls it (the desktop app closes a companion of the wrong kind); null = 404
                     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
+                    source = null, // FrmSource (src/source.js): per-endpoint health for status.sources
                 } = {}) {
         Object.assign(this, {
+            source,
             mode,
             onStop,
             gameWatch,
@@ -234,6 +236,11 @@ export class CompanionServer {
         return json(res, {edits: list});
     }
 
+    /** An FRM endpoint was quarantined or released: tell open pages. */
+    sourcesChanged() {
+        this.#broadcast('status', this.status());
+    }
+
     setSummary(summary) {
         this.summary = summary;
     }
@@ -308,6 +315,7 @@ export class CompanionServer {
             mode: this.mode,
             version: VERSION,
             online: this.online,
+            sources: this.source?.info() ?? [],
             summary: this.summaryText,
             health: this.health,
             save: this.save,
