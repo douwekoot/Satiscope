@@ -69,7 +69,8 @@ export class CompanionServer {
                     loadWires = null, // async () => ({ file, time, wires }): which power lines the newest save wires together
                     loadSave = null, // async () => ({ static, live, file, time }) when the game is not running
                     maxFeed = 30,
-                    areaOpts = {}, // Work layer options (companion.config.json "areas")
+                    floorNames = {}, // your floor names per world (settings key floorNames, POST /api/floors/name)
+                     areaOpts = {}, // Work layer options (companion.config.json "areas")
                     alertEngine = null, // AlertEngine whose options the settings panel reads and changes
                     settingsFile = null, // where changed settings are saved; null = only until the companion stops
                     history = null, // HistoryStore behind /api/history (null: those endpoints answer 503)
@@ -91,6 +92,7 @@ export class CompanionServer {
             loadWires,
             maxFeed,
             areaOpts,
+            floorNames: floorNames && typeof floorNames === 'object' ? floorNames : {},
             alertEngine,
             settingsFile,
             history,
@@ -177,11 +179,12 @@ export class CompanionServer {
         const use = this.storageWatch.update(snapshot.data?.getStorageInv, now, {paused: !!health?.paused});
         for (const st of this.live.storage) Object.assign(st, use.get(st.id) || {});
         this.live.storageWatchMin = this.storageWatch.watchedMin(now);
-        this.live.areas = areasOf(this.live, {
+        this.areaCtx = {
             circuits: snapshot.data?.getPower,
             switches: snapshot.data?.getSwitches,
             elevators: snapshot.data?.getElevators,
-        }, this.areaOpts);
+        };
+        this.live.areas = areasOf(this.live, this.areaCtx, this.#floorOptsNow());
         this.live.stock = stockList(this.live.areas, this.areaOpts);
         this.live.phases = phasesOf(this.areaOpts);
         // Factory doctor: rule-based diagnoses of slow lines and generators (src/doctor.js), held while paused.
@@ -304,7 +307,7 @@ export class CompanionServer {
             const keepCached = this.cached && !this.online && this.cached.time >= (s.time ?? 0) - 60000;
             if (!this.online && !keepCached) {
                 this.cached = null;
-                this.live = {...s.live, areas: areasOf(s.live, {}, this.areaOpts), phases: phasesOf(this.areaOpts)};
+                this.live = {...s.live, areas: areasOf(s.live, {}, this.#floorOptsNow()), phases: phasesOf(this.areaOpts)};
                 this.save = {file: s.file, time: s.time};
             }
             this.#broadcast('static', {at: this.staticAt});
@@ -391,6 +394,39 @@ export class CompanionServer {
             },
             saved: !!this.settingsFile,
         };
+    }
+
+    // Area options plus your floor names for the world in view.
+    #floorOptsNow() {
+        return {...this.areaOpts, floorNames: this.floorNames[this.health?.world || 'default'] || []};
+    }
+
+    // POST /api/floors/name { x, y, z, name } in cm: x, y, z is where the floor sits now (its centre and bottom, as listed
+    // in live.areas[].levels). An empty name resets it to the elevator stop's name or "Floor n".
+    async #postFloorName(req, res) {
+        if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+        const b = await this.#readJson(req, res);
+        if (!b) return;
+        const x = Number(b.x), y = Number(b.y), z = Number(b.z);
+        if (![x, y, z].every(Number.isFinite)) return json(res, {error: 'x, y and z are needed'}, 400);
+        const name = typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '';
+        const world = this.health?.world || 'default';
+        // The same floor (near in x, y and z) is replaced.
+        const list = (this.floorNames[world] || []).filter((n) => !(Math.hypot(n.x - x, n.y - y) <= 30000 && Math.abs(n.z - z) <= 300));
+        if (name) list.push({x: Math.round(x), y: Math.round(y), z: Math.round(z), name});
+        this.floorNames = {...this.floorNames, [world]: list};
+        if (this.settingsFile) {
+            try {
+                saveSetting(this.settingsFile, 'floorNames', this.floorNames);
+            } catch (e) {
+                return json(res, {error: `Could not save: ${e.message}`}, 500);
+            }
+        }
+        if (this.live?.factories) {
+            this.live.areas = areasOf(this.live, this.areaCtx || {}, this.#floorOptsNow());
+            this.#broadcast('live', this.live);
+        }
+        return json(res, {names: list});
     }
 
     // The request body as JSON (small bodies only); null after an error reply.
@@ -553,6 +589,7 @@ export class CompanionServer {
         const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
         const p = url.pathname;
         if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
+        if (req.method === 'POST' && p === '/api/floors/name') return this.#postFloorName(req, res);
         if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
         if (req.method === 'POST' && p === '/api/game/launch') {
             if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);

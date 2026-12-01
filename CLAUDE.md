@@ -100,6 +100,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   Each floor carries `box` and `ids`, each area `lifts` (elevator x, y, stop heights in m), for the Work
   sheet's floor-stack side view.
   `StorageWatch` (held by the server) marks storage as empty or stale (unchanged for 30+ min, paused time excluded).
+- `src/levels.js`: floors of an area, `floorLevels` (`areas[].levels`, separate from the Work layer's `floors`): one floor per Personnel Elevator stop where the area has an elevator (the stop's name), else height levels merged within 4.5 m (storage shelves stack in 4 m steps; machines on one floor share the same Z). A floor carries `id` (its bottom in m), `number`, `z0`/`z1` (m), `name` (yours, else the stop's, else empty: the client shows `Floor n`), `ids` (machines, generators, extractors, storage), counts and `few` (under 3 items). Your names are per world in settings key `floorNames` (`[{x, y, z, name}]` cm), set by `POST /api/floors/name` and matched to a floor by position (30 m, 3 m). The map's area card lists the floors (`map/floors.jsx`): click one or Select several, the rest of the map is dimmed (`floorIds` prop of `MapCanvas`), rename with the pencil. Foundations are not used: the save parser returns none.
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`
   (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).

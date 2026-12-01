@@ -16,6 +16,9 @@ import shape from '@tabler/icons/outline/shape.svg?raw';
 import textSize from '@tabler/icons/outline/text-size.svg?raw';
 import map2 from '@tabler/icons/outline/map-2.svg?raw';
 import brandGithub from '@tabler/icons/outline/brand-github.svg?raw';
+import stack2 from '@tabler/icons/outline/stack-2.svg?raw';
+import pencil from '@tabler/icons/outline/pencil.svg?raw';
+import checks from '@tabler/icons/outline/checks.svg?raw';
 import doorExit from '@tabler/icons/outline/door-exit.svg?raw';
 
 const RAW = {
@@ -34,6 +37,9 @@ const RAW = {
     droplet,
     'arrow-bar-down': arrowBarDown,
     'door-exit': doorExit,
+    'stack-2': stack2,
+    pencil,
+    checks,
     'brand-github': brandGithub
 };
 const cache = {};

@@ -106,6 +106,7 @@ export async function startCore(o = {}) {
             frmHost: host,
             areaOpts: areas,
             alertEngine: alerts,
+            floorNames: o.floorNames ?? {},
             history,
             forecast: o.forecast,
             backups,
