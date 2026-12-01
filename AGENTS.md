@@ -1,0 +1,17 @@
+# Agent Protocol
+
+Before changing anything, read the root [`CLAUDE.md`](CLAUDE.md) and follow its repository-specific instructions. Read any linked or directory-specific guidance relevant to the task. `CLAUDE.md` is the source of truth for Satiscope's architecture, security, UI, and product rules; this file adds general working practices rather than restating them.
+
+## Work carefully
+
+- Inspect the working tree and relevant files before editing. Preserve existing user changes; do not revert, overwrite, or clean up unrelated work.
+- Keep changes limited to the requested scope. Avoid opportunistic refactors and unrelated documentation or code edits.
+- For formatting-only tasks, preserve behavior and intent. Format only the requested scope; do not reformat the wider repository unless explicitly asked.
+- Use the repository's configured tooling when available. Check project scripts and configuration first; do not introduce or install a formatter or other tool casually.
+- Treat generated outputs, test fixtures, and lockfiles as protected. Do not regenerate, hand-edit, or update them unless the task requires it or explicitly requests it.
+
+## Validate and report
+
+- Run the most relevant existing tests, builds, or checks for the changes. Prefer focused validation; use broader checks when needed to establish confidence.
+- Summarize what changed and which checks ran, including any failures or checks that could not be run.
+- Do not commit changes unless explicitly asked.
