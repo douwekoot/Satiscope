@@ -49,9 +49,9 @@ export function FloorsBlock({area, ids, setIds, onError}) {
                 : <Flex vertical><Text>{floorName(f)}</Text><span className="sub">{height(f)}{f.few ? ' · few items' : ''}</span></Flex>
         },
         {
-            key: 'm', title: 'Machines', align: 'right', width: 84, render: (_, f) => <span className="num">{f.machines}</span>
+            key: 'm', title: 'Machines', align: 'right', width: 88, render: (_, f) => <span className="num">{f.machines}</span>
         },
-        {key: 's', title: 'Storage', align: 'right', width: 64, render: (_, f) => <span className="num">{f.storage}</span>},
+        {key: 's', title: 'Storage', align: 'right', width: 76, render: (_, f) => <span className="num">{f.storage}</span>},
         {
             key: 'x', width: 32, render: (_, f) => <Button type="text" size="small" aria-label={`Rename ${floorName(f)}`}
                                                            icon={<Tabler name="pencil" size={14}/>}
