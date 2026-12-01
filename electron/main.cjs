@@ -101,12 +101,67 @@ function getStatus(timeoutMs = 1500) {
 
 // A demo companion shows recorded data and a live one the game: never mix them up (e.g. the installed app finding a
 // leftover `npm run demo` on the same port).
+function wantedMode() {
+    return userArgs.includes('--demo') ? 'demo' : 'live';
+}
+
+function modeOf(status) {
+    return status.mode ?? 'live'; // companions from before this check do not report a mode
+}
+
 function checkMode(status) {
-    const want = userArgs.includes('--demo') ? 'demo' : 'live';
-    const has = status.mode ?? 'live'; // companions from before this check do not report a mode
-    if (has !== want) {
-        throw new Error(`A ${has} companion is already running on port ${PORT}, but this app needs a ${want} one. Stop it (or use another --port) and start Satiscope again.`);
+    const has = modeOf(status);
+    if (has !== wantedMode()) {
+        throw new Error(`A ${has} companion is already running on port ${PORT}, but this app needs a ${wantedMode()} one. Stop it (or use another --port) and start Satiscope again.`);
     }
+}
+
+// Ask the companion on the port to stop (POST /api/stop, same guard as the settings), then wait until the port is free.
+function askToStop() {
+    return new Promise((resolve) => {
+        const req = http.request(`${ORIGIN}/api/stop`, {
+            method: 'POST',
+            timeout: 3000,
+            headers: {'Content-Type': 'application/json', Origin: ORIGIN},
+        }, (res) => {
+            res.resume();
+            resolve(res.statusCode === 200);
+        });
+        req.on('timeout', () => req.destroy());
+        req.on('error', () => resolve(false));
+        req.end('{}');
+    });
+}
+
+async function waitUntilGone(ms = 10000) {
+    const deadline = Date.now() + ms;
+    while (Date.now() < deadline) {
+        if (!(await getStatus(1000))) return true;
+        await new Promise((r) => setTimeout(r, 200));
+    }
+    return false;
+}
+
+// A companion of the wrong kind holds the port (e.g. a leftover `npm run demo` when the installed app starts): offer to
+// close it so this app can start its own. Returns true when the port is free.
+async function offerToReplace(status) {
+    const has = modeOf(status);
+    const want = wantedMode();
+    const {response} = await dialog.showMessageBox({
+        type: 'question',
+        title: TITLE,
+        message: `A ${has} companion is already running on port ${PORT}.`,
+        detail: `This app shows the ${want === 'live' ? 'game' : 'demo data'}. Close the ${has} companion and start a ${want} one?`,
+        buttons: [`Close it and start ${want}`, 'Cancel'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+    });
+    if (response !== 0) return false;
+    if (!(await askToStop()) || !(await waitUntilGone())) {
+        throw new Error(`The ${has} companion on port ${PORT} did not stop. Close it yourself (or use another --port) and start Satiscope again.`);
+    }
+    return true;
 }
 
 function startCompanion() {
@@ -160,8 +215,9 @@ function followCompanion() {
 async function ensureCompanion() {
     if (ATTACH) return attachCompanion();
     const running = await getStatus();
-    if (running) {
-        checkMode(running);
+    if (running && modeOf(running) !== wantedMode()) {
+        if (!(await offerToReplace(running))) checkMode(running); // cancelled: the same error as before
+    } else if (running) {
         console.log(`[app] reusing the companion already running on ${ORIGIN}`);
         return;
     }

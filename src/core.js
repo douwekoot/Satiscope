@@ -32,7 +32,7 @@ export async function startCore(o = {}) {
     const {
         host, intervalS = DEFAULTS.interval, historySize = 10, port = DEFAULTS.port, serve = true,
         saveDir, areas = {}, settingsFile = null, demo = false, demoAlerts = false, demoMenu = false, demoUpdate = false, once = false,
-        log = noop, printSummary = false,
+        log = noop, printSummary = false, onStop = null,
     } = o;
     if (demoMenu && !demo) throw new Error('--demo-menu needs --demo.');
     if (demoMenu && demoAlerts) throw new Error('--demo-menu cannot be combined with --demo-alerts.');
@@ -104,6 +104,7 @@ export async function startCore(o = {}) {
         server = new CompanionServer({
             port,
             mode: demo ? 'demo' : 'live',
+            onStop,
             frmHost: host,
             areaOpts: areas,
             alertEngine: alerts,
