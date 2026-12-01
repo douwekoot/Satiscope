@@ -48,7 +48,9 @@ export function PowerMeter({power, compact}) {
    underneath, a segmented battery gauge beside it. Line colours follow the game, not the app palette (the one exception). */
 const GAME = {used: '#e8923a', max: '#5bb5c8', cap: '#c8c8c8'};
 
-function PowerGraph({data, info, hover, setHover}) {
+/* `now`: the values the page shows at the top ({ used, max, cap }), used by the legend while the chart ends at the
+   present, so the legend and the figures above it always agree. A window in the past shows its last sample instead. */
+function PowerGraph({data, info, hover, setHover, now}) {
     const {t} = data;
     const v = data.series;
     const gapMs = gapOf(data, info);
@@ -64,6 +66,7 @@ function PowerGraph({data, info, hover, setHover}) {
         [v],
     ); // max consumption is blank in samples saved before it was recorded
     const li = lastOf(v.powerUsedMW || v.powerCapacityMW);
+    const live = now && data.to >= Date.now() - 120000 ? now : null;
     const sampleAt = li >= 0
         ? new Date(t[li]).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})
         : null;
@@ -94,17 +97,18 @@ function PowerGraph({data, info, hover, setHover}) {
                 <div className="plegend">
                     {series.map((s) => {
                         const i = lastOf(s.values);
+                        const val = live && live[s.key] != null ? live[s.key] : i >= 0 ? s.values[i] : null;
                         return (
                             <span key={s.key}>
                 <i style={{background: s.color}}/>
                                 {s.label}{' '}
                                 <b className="num" style={{color: s.color}}>
-                  {i >= 0 ? fmt(s.values[i]) : '–'} MW
+                  {val != null ? fmt(val) : '–'} MW
                 </b>
               </span>
                         );
                     })}
-                    {sampleAt ? <span className="sub">Last sample {sampleAt}</span> : null}
+                    {sampleAt ? <span className="sub">{live ? 'Chart until' : 'Last sample'} {sampleAt}</span> : null}
                     {fuse.length ? <span className="sub">▲ fuse tripped</span> : null}
                 </div>
             </div>
@@ -230,7 +234,8 @@ export default function Power({go}) {
                 <PowerMeter power={p} compact={narrow}/>
                 <div style={{marginTop: 16, paddingTop: 16, borderTop: `1px solid ${C.border}`}}>
                     <HistoryGate res={res} range={range} go={go}>
-                        <PowerGraph data={res.data} info={res.info} hover={hover} setHover={setHover}/>
+                        <PowerGraph data={res.data} info={res.info} hover={hover} setHover={setHover}
+                                    now={{used: p.used, max: p.peak, cap: p.cap}}/>
                     </HistoryGate>
                 </div>
             </Card>

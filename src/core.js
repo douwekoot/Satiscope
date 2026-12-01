@@ -105,6 +105,7 @@ export async function startCore(o = {}) {
             port,
             frmHost: host,
             areaOpts: areas,
+            areaEdits: o.areaEdits ?? {},
             alertEngine: alerts,
             history,
             forecast: o.forecast,
