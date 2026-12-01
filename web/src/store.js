@@ -14,11 +14,19 @@ const read = (key, init) => {
 };
 
 export function useStore(key, init) {
-    const [v, setV] = useState(() => read(key, init));
+    // The value is held with the key it belongs to: a key that changes (per-world stores such as sc-nets-<world>, where
+    // the world name arrives after the first render) reads the new key at once instead of keeping the old key's value.
+    const [state, setState] = useState(() => ({key, v: read(key, init)}));
+    let v = state.v;
+    if (state.key !== key) {
+        v = read(key, init);
+        setState({key, v});
+    }
+    const setV = (n) => setState({key, v: n});
     const me = useRef({});
     useEffect(() => {
         const f = (k, src, n) => {
-            if (k === key && src !== me.current) setV(n);
+            if (k === key && src !== me.current) setState({key, v: n});
         };
         listeners.add(f);
         return () => listeners.delete(f);

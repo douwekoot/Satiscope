@@ -204,16 +204,23 @@ export const optOf = (net, ctx) => ({
 });
 
 /** Saved networks resolved against the current lines: [{ ...net, lines, at }], skipping ones whose lines are gone.
- A custom network is exactly the lines it lists; an automatic one is whatever is connected to one of its seeds. */
+ A custom network is exactly the lines it lists; an automatic one is whatever is connected to any of its seeds. */
 export function resolveNetworks(S, saved, ctx) {
     const out = [];
     for (const n of saved) {
         let lines;
         if (n.custom) lines = (n.lines || []).map((id) => S.lineById?.get(id)).filter(Boolean);
         else {
-            const seed = (n.seeds || []).find((id) => S.lineById?.has(id));
-            if (!seed) continue;
-            lines = networkOf(S, n.layer, seed, optOf(n, ctx));
+            // Every seed's connected lines: a network you added another one to keeps both, and both still grow.
+            const seen = new Set();
+            lines = [];
+            for (const id of n.seeds || []) {
+                if (seen.has(id) || !S.lineById?.has(id)) continue;
+                for (const l of networkOf(S, n.layer, id, optOf(n, ctx))) if (!seen.has(l.id)) {
+                    seen.add(l.id);
+                    lines.push(l);
+                }
+            }
         }
         if (!lines.length) continue;
         out.push({...n, lines, at: mid(lines)});

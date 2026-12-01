@@ -157,7 +157,8 @@ export function layersFromObjects(objects) {
     for (const o of objects) {
         const cls = className(o.typePath);
         const t = translation(o);
-        const id = o.instanceName;
+        // FRM's ids (Build_ConveyorBeltMk1_C_123), so saved networks, pins and tasks find the same thing in a save.
+        const id = String(o.instanceName ?? '').replace(/^Persistent_Level:PersistentLevel\./, '');
         if (/Build_PowerLine/i.test(cls)) {
             const pts = wirePoints(o);
             if (pts) st.powerLines.push({
