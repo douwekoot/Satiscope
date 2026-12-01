@@ -1728,3 +1728,7 @@ html, body {
     overflow: hidden;
     white-space: nowrap;
 }
+
+/* Floors block on the map's area card: the shown floors carry the selection mark (orange bar, like other selections). */
+.dlist .floor-on > td { background: #28282c !important; }
+.dlist .floor-on > td:first-child { box-shadow: inset 2px 0 0 #ff6f00; }

@@ -82,6 +82,7 @@ import {CategoryPick, ManageCategories, NO_CAT, areaKey, useCategories} from '..
 import {DrawForm, SHAPE_NAMES} from '../map/draw.jsx';
 import {hasPin, pinsOf} from '../links.js';
 import {TaskBlock, pinTaskCounts} from '../map/tasks.jsx';
+import {FloorsBlock} from '../map/floors.jsx';
 import {
     PIN_KINDS,
     PinForm,
@@ -408,7 +409,7 @@ function infoOf(o, M, S) {
     return null;
 }
 
-function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks}) {
+function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks, floors}) {
     const s = infoOf(o, M, S);
     if (!s) return null;
     // Same verdict as the problem list (model.jsx 'starved'): a machine in a starved area is not shown as producing.
@@ -429,6 +430,7 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks}) {
               extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined/>}
                              onClick={onClose}/>}>
             <DetailLead s={s}/>
+            {floors}
             {s.machines?.length ? (
                 <div className="dlist">
                     <div className="ktitle">Machines <b className="num">{s.machines.length}</b></div>
@@ -607,6 +609,17 @@ export default function MapPage({go}) {
     const [savedView, setSavedView] = useStore('sc-map-view', null);
     const viewSave = useRef(0);
     const [picked, setPicked] = useState(null);
+    // Floors of a factory shown on the map (the rest is dimmed); kept while you pick machines inside that factory.
+    const [floorPick, setFloorPick] = useState({area: null, ids: []});
+    useEffect(() => {
+        if (floorPick.area == null) return;
+        if (!picked || (picked.kind === 'area' && picked.areaId !== floorPick.area)) setFloorPick({area: null, ids: []});
+    }, [picked, floorPick.area]);
+    const floorIds = useMemo(() => {
+        const a = floorPick.area != null ? M.areaById[floorPick.area] : null;
+        if (!a || !floorPick.ids.length) return null;
+        return new Set((a.levels || []).filter((f) => floorPick.ids.includes(f.id)).flatMap((f) => f.ids));
+    }, [floorPick, M]);
     const [view, setView] = useState({scale: savedView?.scale || 0.1});
     const hoverEl = useRef(null); // the cursor readout is written straight to the DOM: a React render per mouse move made dragging slow
     const [anchorEl, setAnchorEl] = useState(null); // the pin form, pinned to its map point by the canvas
@@ -1196,7 +1209,10 @@ export default function MapPage({go}) {
                      tasks={userTasks.filter((t) => hasPin(t, pickedPin.id))} done={doneMap} toggle={toggleDone}
                      from={`pin:${pickedPin.id}`} onCreate={(text) => addTask(text, {pin: pickedPin.id})}/></>}/>
     ) : picked && picked.kind !== 'pin' ?
-        <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onPick={(m) => {
+        <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource}
+                 floors={picked.kind === 'area' ? <FloorsBlock area={M.areaById[picked.areaId] || {}} onError={msg.error}
+                                                               ids={floorPick.area === picked.areaId ? floorPick.ids : []}
+                                                               setIds={(ids) => setFloorPick({area: picked.areaId, ids})}/> : null} onPick={(m) => {
             setPicked({...m, kind: 'machine'});
             canvas.current?.flyTo([m.xy], 20);
         }} go={go}
@@ -1242,7 +1258,7 @@ export default function MapPage({go}) {
                                        placing={placing} onPlace={onPlace} onContext={(x, y) => {
                                 ctxAt.current = [x, y];
                             }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
-                                       ringIds={target ? target.ids : new Set()} selId={picked?.id} onPick={setPicked}
+                                       ringIds={target ? target.ids : new Set()} floorIds={floorIds} selId={picked?.id} onPick={setPicked}
                                        onView={(v) => {
                                            setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? {scale: v.scale} : o));
                                            clearTimeout(viewSave.current);
