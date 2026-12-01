@@ -26,7 +26,26 @@ export function useNetworks(world) {
             setHidden(hidden.filter((h) => h !== id));
         },
         restore: (net) => setNets([...list, net]),
+        // One write: save the target and drop the merged network (two writes would each start from the old list).
+        replace: (net, dropId) => setNets(list.filter((n) => n.id !== dropId || dropId === net.id).map((n) => (n.id === net.id ? net : n))
+            .concat(list.some((n) => n.id === net.id) ? [] : [net])),
     };
+}
+
+/** Fold one network into another saved network (same kind of line); the merged one, if saved on its own, is removed.
+ An automatic target stays automatic: it takes seeds from the added lines, so both parts keep growing as you build.
+ A custom target (lines picked by hand) takes the added lines. Returns the saved target. */
+export function mergeInto(N, target, targetLines, addLines, mergedId = null) {
+    const add = addLines.map((l) => l.id ?? l);
+    if (!target.custom) {
+        const next = {...target, seeds: [...new Set([...(target.seeds || []), ...add.slice(0, 6)])]};
+        N.replace(next, mergedId);
+        return next;
+    }
+    const ids = new Set([...targetLines.map((l) => l.id ?? l), ...add]);
+    const next = {...target, custom: true, lines: [...ids]};
+    N.replace(next, mergedId);
+    return next;
 }
 
 export const newNetId = () => `net-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -51,16 +70,20 @@ export function NetworkBlock({S, line, ctx, N, resolved, onEdit}) {
         throughPriority: !!mine.throughPriority
     } : flags;
     const custom = !!mine?.custom;
-    const lines = custom ? mine.lines : networkOf(S, layer, line.id, optOf(f, ctx));
+    // A saved network shows all its lines (a network you added another one to has more than the clicked part).
+    const lines = mine ? mine.lines : networkOf(S, layer, line.id, optOf(f, ctx));
     const [name, setName] = useState(mine?.name || '');
     const [color, setColor] = useState(mine?.color || DRAW_COLORS[3][1]);
     const word = NET_LAYERS[layer].toLowerCase();
+    // Saved networks of the same kind this one can be added to (Add to another network).
+    const others = resolved.filter((n) => n.layer === layer && n.id !== mine?.id);
     const hasSwitch = layer === 'cables' && ctx.switches.some((s) => !s.priority);
     const hasPriority = layer === 'cables' && ctx.switches.some((s) => s.priority);
     const seedsOf = (ls) => ls.slice(0, 6).map((l) => l.id);
-    const base = (ls) => ({id: mine?.id || newNetId(), name: name.trim(), color, layer, seeds: seedsOf(ls), ...f});
+    const base = (ls) => ({id: mine?.id || newNetId(), name: name.trim(), color, layer, seeds: mine?.seeds || seedsOf(ls), ...f});
     const setFlag = (k, v) => {
         const nf = {...f, [k]: v};
+        // New seeds from the clicked line under the new rule, so turning Through off shrinks the network again.
         if (mine && !custom) N.save({
             ...mine, ...nf,
             seeds: seedsOf(networkOf(S, layer, line.id, optOf(nf, ctx)))
@@ -108,6 +131,14 @@ export function NetworkBlock({S, line, ctx, N, resolved, onEdit}) {
                             automatic</Button> : null}
                     {mine ? <Button size="small" onClick={() => N.remove(mine.id)}>Remove colour</Button> : null}
                 </Flex>
+                {others.length ? (
+                    <Select size="small" placeholder={`Add to another ${word} network…`} value={null} aria-label="Add to another network"
+                            options={others.map((n) => ({value: n.id, label: n.name || `${NET_LAYERS[n.layer]} network`}))}
+                            onChange={(id) => {
+                                const t = resolved.find((n) => n.id === id);
+                                if (t) mergeInto(N, N.nets.find((n) => n.id === id) || t, t.lines, lines, mine?.id);
+                            }}/>
+                ) : null}
             </Flex>
         </div>
     );
@@ -142,8 +173,14 @@ export function NewNetwork({open, onClose, onStart}) {
 }
 
 /** The window that lists networks: rename, recolour, delete. */
-export function ManageNetworks({open, onClose, N, message, flyTo}) {
+export function ManageNetworks({open, onClose, N, message, flyTo, resolved = []}) {
     const [edit, setEdit] = useState(null); // { id, name, color }
+    const linesOf = (id) => resolved.find((r) => r.id === id)?.lines || [];
+    const merge = (target, fromId) => {
+        const from = N.nets.find((x) => x.id === fromId);
+        mergeInto(N, target, linesOf(target.id), linesOf(fromId), fromId);
+        message?.success?.(`${from?.name || 'Network'} added to ${target.name || 'this network'}.`);
+    };
     const save = () => {
         const n = N.nets.find((x) => x.id === edit.id);
         if (n) N.save({...n, name: edit.name.trim(), color: edit.color});
@@ -163,7 +200,7 @@ export function ManageNetworks({open, onClose, N, message, flyTo}) {
         });
     };
     return (
-        <Modal open={open} onCancel={onClose} footer={null} centered title="Networks" width={460}>
+        <Modal open={open} onCancel={onClose} footer={null} centered title="Networks" width={600}>
             <List size="small" dataSource={N.nets}
                   locale={{emptyText: 'No networks yet. Click a line on the map to colour its network.'}}
                   renderItem={(n) => (
@@ -191,11 +228,22 @@ export function ManageNetworks({open, onClose, N, message, flyTo}) {
                                                                                     aria-label="Network name"/><Swatches
                                   value={edit.color} onChange={(color) => setEdit({...edit, color})}/></Flex>
                           ) : (
-                              <Flex align="center" gap={8}><span
-                                  style={{width: 18, height: 4, borderRadius: 2, background: n.color, flex: 'none'}}/><b
-                                  style={{fontWeight: 500}}>{n.name || `${NET_LAYERS[n.layer]} network`}</b><Typography.Text
-                                  type="secondary"
-                                  style={{fontSize: 12}}>{NET_LAYERS[n.layer]}{n.custom ? ' · Custom' : ''}</Typography.Text></Flex>
+                              <Flex vertical gap={6} style={{minWidth: 0}}>
+                                  <Flex align="center" gap={8}><span
+                                      style={{width: 18, height: 4, borderRadius: 2, background: n.color, flex: 'none'}}/><b
+                                      style={{fontWeight: 500}}>{n.name || `${NET_LAYERS[n.layer]} network`}</b><Typography.Text
+                                      type="secondary"
+                                      style={{fontSize: 12}}>{NET_LAYERS[n.layer]}{n.custom ? ' · Custom' : ''}</Typography.Text></Flex>
+                                  {N.nets.some((x) => x.layer === n.layer && x.id !== n.id) ? (
+                                      <Select size="small" value={null} placeholder="Add another network to this one" style={{width: 240}}
+                                              aria-label={`Add another network to ${n.name || 'this network'}`}
+                                              options={N.nets.filter((x) => x.layer === n.layer && x.id !== n.id).map((x) => ({
+                                                  value: x.id,
+                                                  label: x.name || `${NET_LAYERS[x.layer]} network`
+                                              }))}
+                                              onChange={(id) => merge(n, id)}/>
+                                  ) : null}
+                              </Flex>
                           )}
                       </List.Item>
                   )}/>
