@@ -103,6 +103,7 @@ export async function startCore(o = {}) {
     if (serve && !once) {
         server = new CompanionServer({
             port,
+            mode: demo ? 'demo' : 'live',
             frmHost: host,
             areaOpts: areas,
             alertEngine: alerts,

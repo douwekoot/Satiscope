@@ -1,6 +1,7 @@
 // Local web server for the map and the tip page. Binds to 127.0.0.1 only (see README, Security).
 import http from 'node:http';
 import {readFile, readdir} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -17,6 +18,13 @@ import {Doctor} from './doctor.js';
 import {loadLastState, saveLastState} from './laststate.js';
 import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
 
+const VERSION = (() => {
+    try {
+        return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+    } catch {
+        return null;
+    }
+})();
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
     'getBelts', 'getPipes', 'getTrainRails', 'getHypertube',
@@ -78,9 +86,11 @@ export class CompanionServer {
                     backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
                     gameWatch = false, // look for the game process while FRM is unreachable (the Play Satisfactory button); off for tests and --demo
                     cacheFile = null, // last-state file (src/laststate.js); null = no caching (demo, tests)
+                    mode = 'live', // 'live' or 'demo': reported in /api/status so the app can refuse a companion of the wrong kind
                     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
                 } = {}) {
         Object.assign(this, {
+            mode,
             gameWatch,
             cacheFile,
             port,
@@ -234,6 +244,8 @@ export class CompanionServer {
 
     status() {
         return {
+            mode: this.mode,
+            version: VERSION,
             online: this.online,
             summary: this.summaryText,
             health: this.health,

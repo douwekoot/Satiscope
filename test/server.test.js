@@ -74,6 +74,9 @@ test('server: binds to 127.0.0.1, serves pages and APIs, rejects foreign Host', 
 
     assert.equal((await get(srv.port, '/api/status', 'evil.example:80')).status, 403);
     assert.equal((await get(srv.port, '/api/status', `localhost:${srv.port}`)).status, 200);
+    const status = JSON.parse((await get(srv.port, '/api/status')).body);
+    assert.equal(status.mode, 'live'); // the app refuses a companion of the wrong kind
+    assert.match(status.version, /^[0-9]+.[0-9]+.[0-9]+/);
 
     const st = JSON.parse((await get(srv.port, '/api/static')).body);
     assert.equal(st.belts.length, 1);

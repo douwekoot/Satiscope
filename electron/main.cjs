@@ -99,6 +99,16 @@ function getStatus(timeoutMs = 1500) {
     });
 }
 
+// A demo companion shows recorded data and a live one the game: never mix them up (e.g. the installed app finding a
+// leftover `npm run demo` on the same port).
+function checkMode(status) {
+    const want = userArgs.includes('--demo') ? 'demo' : 'live';
+    const has = status.mode ?? 'live'; // companions from before this check do not report a mode
+    if (has !== want) {
+        throw new Error(`A ${has} companion is already running on port ${PORT}, but this app needs a ${want} one. Stop it (or use another --port) and start Satiscope again.`);
+    }
+}
+
 function startCompanion() {
     // Electron's own binary runs plain Node with ELECTRON_RUN_AS_NODE, so no separate node.exe is needed.
     const child = spawn(process.execPath, [path.join(ROOT, 'src', 'index.js'), ...companionArgs], {
@@ -125,10 +135,12 @@ function stopCompanion() {
 // --attach: wait up to 2 min for the watcher's companion, then follow it.
 async function attachCompanion() {
     const deadline = Date.now() + 120000;
-    while (!(await getStatus(1000))) {
+    let found;
+    while (!(found = await getStatus(1000))) {
         if (Date.now() > deadline) throw new Error(`No companion answered on ${ORIGIN} within 2 minutes.`);
         await new Promise((r) => setTimeout(r, 1000));
     }
+    checkMode(found);
     console.log(`[app] attached to the companion on ${ORIGIN}`);
 }
 
@@ -147,7 +159,9 @@ function followCompanion() {
 
 async function ensureCompanion() {
     if (ATTACH) return attachCompanion();
-    if (await getStatus()) {
+    const running = await getStatus();
+    if (running) {
+        checkMode(running);
         console.log(`[app] reusing the companion already running on ${ORIGIN}`);
         return;
     }
