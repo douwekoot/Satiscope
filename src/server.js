@@ -79,8 +79,10 @@ export class CompanionServer {
                     gameWatch = false, // look for the game process while FRM is unreachable (the Play Satisfactory button); off for tests and --demo
                     cacheFile = null, // last-state file (src/laststate.js); null = no caching (demo, tests)
                     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
+                    source = null, // FrmSource (src/source.js): per-endpoint health for status.sources
                 } = {}) {
         Object.assign(this, {
+            source,
             gameWatch,
             cacheFile,
             port,
@@ -164,6 +166,11 @@ export class CompanionServer {
         }); // a failed write only means a staler cache
     }
 
+    /** An FRM endpoint was quarantined or released: tell open pages. */
+    sourcesChanged() {
+        this.#broadcast('status', this.status());
+    }
+
     setSummary(summary) {
         this.summary = summary;
     }
@@ -235,6 +242,7 @@ export class CompanionServer {
     status() {
         return {
             online: this.online,
+            sources: this.source?.info() ?? [],
             summary: this.summaryText,
             health: this.health,
             save: this.save,
