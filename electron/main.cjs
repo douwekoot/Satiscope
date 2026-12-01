@@ -241,6 +241,17 @@ const WEB_PREFS = {contextIsolation: true, nodeIntegration: false, sandbox: true
 
 function harden(contents) {
     contents.on('will-navigate', (e, url) => {
+        // The app's own caption buttons: /__window/minimize | maximize | close. Never a real page.
+        const act = isLocal(url) && /^\/__window\/(minimize|maximize|close)$/.exec(new URL(url).pathname)?.[1];
+        if (act) {
+            e.preventDefault();
+            const w = BrowserWindow.fromWebContents(contents);
+            if (!w) return;
+            if (act === 'minimize') w.minimize();
+            else if (act === 'maximize') (w.isMaximized() ? w.unmaximize() : w.maximize());
+            else w.close();
+            return;
+        }
         if (isLocal(url)) return;
         e.preventDefault();
         openOutside(url);
@@ -429,6 +440,9 @@ function createWindow() {
         show: false,
         backgroundColor: INK, // no white flash before the map paints
         autoHideMenuBar: true,
+        // No native frame: the app draws its own title bar and caption buttons (web/src/main.jsx, #titlebar), which ask
+        // for minimise, maximise and close through /__window/<action> (harden() below catches it).
+        frame: false,
         webPreferences: WEB_PREFS,
     });
     if (saved?.maximized) win.maximize();

@@ -214,32 +214,34 @@ function PlayGame({collapsed}) {
     const [busy, setBusy] = useState(false);
     const g = c.status?.game;
     const running = !!g?.running;
+    const starting = !running && !!g?.starting; // the launcher may update the game first: the companion waits for it
     // The game starting or stopping is the answer to the click: drop the spinner then.
-    useEffect(() => setBusy(false), [running]);
+    useEffect(() => setBusy(false), [running, starting]);
     if (!g || !g.launcher) return null;
-    const send = (path, ok, fail) => {
+    // No message on success: the button itself shows Starting, then Quit. Only a failure gets one.
+    const send = (path, fail) => {
         setBusy(true);
         fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
-            .then((r) => (r.ok ? message.success(ok) : r.json().then((d) => Promise.reject(new Error(d.error || r.status)))))
+            .then((r) => (r.ok ? null : r.json().then((d) => Promise.reject(new Error(d.error || r.status)))))
             .catch((e) => {
                 message.error(`${fail}: ${e.message}.`);
                 setBusy(false);
             });
-        // The launcher can take a while to bring the game up; do not leave the button spinning forever.
+        // Quitting: do not leave the button spinning forever. Starting is held by the companion (status.game.starting).
         setTimeout(() => setBusy(false), 30000);
     };
-    const label = running ? 'Quit Satisfactory' : 'Play Satisfactory';
+    const label = running ? 'Quit Satisfactory' : starting ? 'Starting Satisfactory' : 'Play Satisfactory';
     return (
         <Tooltip title={collapsed ? label : null} placement="right">
             {running ? (
                 <Button className="railplay railquit" icon={<Tabler name="door-exit"/>} loading={busy} aria-label={label}
-                        onClick={() => send('/api/game/quit', 'Closing Satisfactory…', 'Could not quit Satisfactory')}>
+                        onClick={() => send('/api/game/quit', 'Could not quit Satisfactory')}>
                     {collapsed ? null : label}
                 </Button>
             ) : (
-                <Button className="railplay" type="primary" icon={<Tabler name="player-play"/>} loading={busy}
+                <Button className="railplay" type="primary" icon={<Tabler name="player-play"/>} loading={busy || starting}
                         aria-label={label}
-                        onClick={() => send('/api/game/launch', 'Starting Satisfactory in your launcher.', 'Could not start Satisfactory')}>
+                        onClick={() => !starting && send('/api/game/launch', 'Could not start Satisfactory')}>
                     {collapsed ? null : label}
                 </Button>
             )}
@@ -289,11 +291,12 @@ function useDesktopAlerts(go) {
     const {notification} = AntApp.useApp();
     const {onAlerts} = useCompanion();
     useEffect(() => onAlerts((list) => {
-        if (document.hasFocus()) return;
-        for (const a of list) {
+        // A test alert (Settings, Send a test alert) shows here even when the window has focus, so it is never lost.
+        const shown = document.hasFocus() ? list.filter((a) => a.test) : list;
+        for (const a of shown) {
             const key = `alert-${a.kind}-${Date.now()}`;
             const page = ALERT_PAGE[a.kind] || 'dashboard';
-            notification[a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
+            notification[a.test ? 'info' : a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
                 key, placement: 'bottomRight', duration: 0, title: a.title, description: a.body,
                 actions: <Button size="small" onClick={() => {
                     go(page);
@@ -394,7 +397,7 @@ function Shell() {
             go(p, show);
         };
         return (
-            <Layout style={{minHeight: '100vh'}}>
+            <Layout style={{minHeight: 'var(--vh)'}}>
                 <Layout.Content className="content simple">
                     <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
                         <Flex align="center" gap={10}><Logo/><h1>Satiscope</h1></Flex>
@@ -438,7 +441,7 @@ function Shell() {
 
     return narrow
         ? (
-            <Layout style={{minHeight: '100vh'}}>
+            <Layout style={{minHeight: 'var(--vh)'}}>
                 <Layout.Header className="topbar">
                     <Brand/><span style={{flex: 1}}/>
                     <Button icon={<MenuOutlined/>} onClick={() => setNavOpen(true)} aria-label="Open pages"
@@ -452,7 +455,7 @@ function Shell() {
             </Layout>
         )
         : (
-            <Layout style={{minHeight: '100vh'}}>
+            <Layout style={{minHeight: 'var(--vh)'}}>
                 <Layout.Sider collapsible collapsed={collapsed} onCollapse={setCollapsedStored} width={200}
                               collapsedWidth={64} className="sider"
                               trigger={<SiderTrigger collapsed={collapsed}/>}>

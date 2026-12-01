@@ -17,6 +17,10 @@ import textSize from '@tabler/icons/outline/text-size.svg?raw';
 import map2 from '@tabler/icons/outline/map-2.svg?raw';
 import brandGithub from '@tabler/icons/outline/brand-github.svg?raw';
 import doorExit from '@tabler/icons/outline/door-exit.svg?raw';
+import minus from '@tabler/icons/outline/minus.svg?raw';
+import square from '@tabler/icons/outline/square.svg?raw';
+import squares from '@tabler/icons/outline/squares.svg?raw';
+import x from '@tabler/icons/outline/x.svg?raw';
 
 const RAW = {
     notes: notes,
@@ -34,7 +38,11 @@ const RAW = {
     droplet,
     'arrow-bar-down': arrowBarDown,
     'door-exit': doorExit,
-    'brand-github': brandGithub
+    'brand-github': brandGithub,
+    minus,
+    square,
+    squares,
+    x
 };
 const cache = {};
 
