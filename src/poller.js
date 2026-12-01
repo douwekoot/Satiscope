@@ -108,7 +108,12 @@ export class Poller extends EventEmitter {
         };
         this.history.push(snapshot);
         if (this.history.length > this.historySize) this.history.shift();
-        this.emit('snapshot', snapshot, this.history);
+        try {
+            this.emit('snapshot', snapshot, this.history);
+        } catch (err) {
+            // Processing broke on this poll's data: keep polling (core.js quarantines the endpoint to blame).
+            this.emit('process-error', err, snapshot);
+        }
         return this.intervalMs;
     }
 }
