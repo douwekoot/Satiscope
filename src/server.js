@@ -87,10 +87,12 @@ export class CompanionServer {
                     gameWatch = false, // look for the game process while FRM is unreachable (the Play Satisfactory button); off for tests and --demo
                     cacheFile = null, // last-state file (src/laststate.js); null = no caching (demo, tests)
                     mode = 'live', // 'live' or 'demo': reported in /api/status so the app can refuse a companion of the wrong kind
+                    onStop = null, // POST /api/stop calls it (the desktop app closes a companion of the wrong kind); null = 404
                     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
                 } = {}) {
         Object.assign(this, {
             mode,
+            onStop,
             gameWatch,
             cacheFile,
             port,
@@ -574,6 +576,12 @@ export class CompanionServer {
             } catch (e) {
                 return json(res, {error: e.message}, 404);
             }
+        }
+        if (req.method === 'POST' && p === '/api/stop' && this.onStop) {
+            if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+            json(res, {stopping: true});
+            setTimeout(() => this.onStop(), 50); // answer first, then shut down
+            return;
         }
         if (req.method === 'POST' && p === '/api/game/quit') {
             if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
