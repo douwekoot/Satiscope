@@ -150,6 +150,13 @@ export class CompanionServer {
         this.health = c.health ? {...c.health, paused: false} : null;
         this.summaryText = c.summaryText || '';
         this.cached = {time: c.time, world: c.world ?? null};
+        // A state saved before floors existed: work them out from the data in hand (no elevator names until the game answers).
+        if (this.live.factories && this.live.areas?.some((a) => !a.levels)) {
+            try {
+                const fresh = new Map(areasOf(this.live, {}, this.#floorOptsNow()).map((a) => [a.id, a.levels]));
+                for (const a of this.live.areas) a.levels ??= fresh.get(a.id) || [];
+            } catch { /* keep the cached areas */ }
+        }
     }
 
     #writeCache(now, force = false) {
