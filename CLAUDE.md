@@ -44,7 +44,9 @@ npm run map:fetch          # download world map image to public/assets/ (gitigno
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
 npm run watch              # autostart watcher (src/autostart.js)
-npm run app                # desktop app: Electron window on the map, starts or reuses the companion
+npm run app                # desktop app: Electron window on the map, starts or reuses the companion; from source it
+                           # rebuilds web/ on change (scripts/dev-app.js), reloads the window and restarts its own companion on src/ changes
+npm run app:once           # the same window without watching
 npm run app:icon           # redraw electron/icon.png + icon.ico
 npm run app:build          # portable exe in dist/ (electron-builder, config in package.json "build", asar off)
 npm run app:installer      # release installer dist/Satiscope-Setup-<version>.exe (Inno Setup, build/satiscope.iss)

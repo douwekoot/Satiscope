@@ -1550,8 +1550,49 @@ html, body {
     border-top: 1px solid var(--border);
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 4px 0 0;
+    gap: 0;
+    padding: 0;
+}
+
+/* Play Satisfactory sits just above the foot's separator; it takes over the foot's auto margin. */
+.railplay {
+    margin: auto 8px 8px;
+    width: calc(100% - 16px);
+    justify-content: flex-start;
+    flex: none;
+    padding-inline: 12px;
+}
+
+.railplay.ant-btn-primary:not(:disabled) {
+    background: #ff6f00;
+    border-color: #ff6f00;
+    color: #1d1d1d;
+}
+
+.railplay.ant-btn-primary:not(:disabled):hover {
+    background: #ff8326;
+    border-color: #ff8326;
+    color: #1d1d1d;
+}
+
+.railquit.ant-btn-default:not(:disabled) {
+    color: var(--red);
+    border-color: var(--red);
+}
+
+.railquit.ant-btn-default:not(:disabled):hover {
+    color: var(--red);
+    border-color: var(--red);
+    background: rgba(255, 77, 79, 0.12);
+}
+
+.railplay + .railfoot {
+    margin-top: 0;
+}
+
+.ant-layout-sider-collapsed .railplay {
+    padding: 0;
+    justify-content: center;
 }
 
 .railfoot .ant-menu-inline > .ant-menu-item {
