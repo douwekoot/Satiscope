@@ -9,34 +9,35 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 - Base URL: `http://127.0.0.1:<port>` (default port 8091, config key `port`, flag `--port`). The server binds to
   `127.0.0.1` only, never `0.0.0.0`.
 - Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` get `403` (DNS rebinding guard).
-- Everything is JSON unless noted. `GET` is the only method except these writes: `POST /api/settings`, `POST /api/backups/now` and `POST /api/update/{check,install,token}`.
+- Everything is JSON unless noted. `GET` is the only method except these writes: `POST /api/settings`,
+  `POST /api/backups/now` and `POST /api/update/{check,install,token}`.
 - No authentication: reaching the port means being on this machine. The FRM token is never part of any response.
 - The data is a snapshot of the last poll (default every 30 s). Offline: `status.online` is false and the map layers
   fall back to the newest save (`status.save`).
 
 ## Endpoints
 
-| Endpoint | Returns |
-|---|---|
-| `GET /api/status` | `{ online, summary, health, save, last, game }`. `game` is `{ running, launcher }` (the game process is running; `launcher` is `steam`, `epic` or null) while the companion watches for it, else null. `last` is `{ time, world }` while the live layers are the last known state kept from the previous run (`%APPDATA%/Satiscope/last-state.json`, written every 20 s while the game runs and when it closes), else null. `summary` is the terminal text, `health` the compact structured summary (`world`, `paused`, `power {usedMW, capacityMW, peakMW, fuse, circuits}` where `circuits` lists only circuits with a tripped fuse or batteries as `{ id, fuse, batteryPct|null, draining, minutesLeft|null, short, circuits }` (the app's fuse and battery problems), `items`, `short`, `trains`, `storageFull`, ...), `save` is `{ file, time }` when the data comes from a save, else null. |
-| `GET /api/live` | Live layers from the last poll: machines (state, power, circuit), generators, storage, trains, stations, players, `areas`, `stock`, `phases`, `doctor` (see Factory doctor). `{}` before the first poll. Large; prefer SSE `live` while connected. |
-| `GET /api/static` | Slow layers (belts, pipes, rails, hypertubes, power lines, poles, resource nodes). About 1 MB, cached 60 s (stale-while-revalidate). `503` `{error}` when neither FRM nor a save can supply it. |
-| `GET /api/refresh` | Reload the static layers now. `{ at, fromSave }`; open clients then get SSE `static`. |
-| `GET /api/tips?since=<id>` | Rule-based tip feed (newest last): `[{ id, time, text, severity, topic }]`, only entries with `id > since`. |
-| `GET /api/alerts` | Recent alerts (newest last) as raised by the alert engine: `kind`, `title`, `body`, `target`, `reminder`. |
-| `GET /api/models` | Local 3D models in `public/models/`: `[{ slug, name, areaId, rebuild, summary }]`. |
-| `GET /api/settings` | `{ alerts, history, forecast, backups, defaults: { alerts, history, forecast, backups }, saved }`. `saved` is true when changes are written to a settings file (false under `--demo`). |
-| `POST /api/settings` | Change settings; see below. |
-| `GET /api/history` | Saved metrics over time; see below. |
-| `GET /api/history/info` | What the history holds; see below. |
-| `GET /api/forecast` | Rule-based power and battery outlook; see Forecast below. |
-| `GET /api/doctor` | Factory doctor diagnoses (the same as `live.doctor`); see Factory doctor below. `503` before the first live poll. |
-| `GET /api/backups` | Save backups: the options plus `dir`, `problem` (why backups can't run, else null), `lastRun` and `items` (`[{ save, file, time, size }]`); see below. |
-| `GET /api/update` | Update state: `{ current, available, latest: { version, notes, url, size, published } or null, checkedAt, error, busy ('checking' / 'downloading' / 'installing' / null), tokenSet, canInstall }`. `503` under `--demo`. SSE event `update` carries the same body. |
-| `POST /api/update/check`, `/install`, `/token` | Same guard as settings. `check` looks now; `install` downloads, verifies the SHA-256 and runs the installer silently (installed app only, `409` otherwise); `token` takes `{ token: string or null }` (a read-only GitHub token, stored encrypted, never returned). Options are the `updates` block of `POST /api/settings` (`enabled`, `auto`, `repo`, `checkHours`). |
-| `POST /api/game/launch` | Starts Satisfactory through its launcher (Steam or Epic URL). Same guard as `POST /api/settings`; `409` when the game is already running, `404` when it is not installed. The app's "Play Satisfactory" button. |
-| `POST /api/backups/now` | Back up the changed saves now; see below. |
-| `GET /api/events` | Server-sent events; see below. |
+| Endpoint                                       | Returns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+|------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `GET /api/status`                              | `{ online, summary, health, save, last, game }`. `game` is `{ running, launcher }` (the game process is running; `launcher` is `steam`, `epic` or null) while the companion watches for it, else null. `last` is `{ time, world }` while the live layers are the last known state kept from the previous run (`%APPDATA%/Satiscope/last-state.json`, written every 20 s while the game runs and when it closes), else null. `summary` is the terminal text, `health` the compact structured summary (`world`, `paused`, `power {usedMW, capacityMW, peakMW, fuse, circuits}` where `circuits` lists only circuits with a tripped fuse or batteries as `{ id, fuse, batteryPct |null, draining, minutesLeft|null, short, circuits }` (the app's fuse and battery problems), `items`, `short`, `trains`, `storageFull`, ...), `save` is `{ file, time }` when the data comes from a save, else null. |
+| `GET /api/live`                                | Live layers from the last poll: machines (state, power, circuit), generators, storage, trains, stations, players, `areas`, `stock`, `phases`, `doctor` (see Factory doctor). `{}` before the first poll. Large; prefer SSE `live` while connected.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `GET /api/static`                              | Slow layers (belts, pipes, rails, hypertubes, power lines, poles, resource nodes). About 1 MB, cached 60 s (stale-while-revalidate). `503` `{error}` when neither FRM nor a save can supply it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `GET /api/refresh`                             | Reload the static layers now. `{ at, fromSave }`; open clients then get SSE `static`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `GET /api/tips?since=<id>`                     | Rule-based tip feed (newest last): `[{ id, time, text, severity, topic }]`, only entries with `id > since`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `GET /api/alerts`                              | Recent alerts (newest last) as raised by the alert engine: `kind`, `title`, `body`, `target`, `reminder`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `GET /api/models`                              | Local 3D models in `public/models/`: `[{ slug, name, areaId, rebuild, summary }]`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `GET /api/settings`                            | `{ alerts, history, forecast, backups, defaults: { alerts, history, forecast, backups }, saved }`. `saved` is true when changes are written to a settings file (false under `--demo`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `POST /api/settings`                           | Change settings; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `GET /api/history`                             | Saved metrics over time; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `GET /api/history/info`                        | What the history holds; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `GET /api/forecast`                            | Rule-based power and battery outlook; see Forecast below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `GET /api/doctor`                              | Factory doctor diagnoses (the same as `live.doctor`); see Factory doctor below. `503` before the first live poll.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `GET /api/backups`                             | Save backups: the options plus `dir`, `problem` (why backups can't run, else null), `lastRun` and `items` (`[{ save, file, time, size }]`); see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `GET /api/update`                              | Update state: `{ current, available, latest: { version, notes, url, size, published } or null, checkedAt, error, busy ('checking' / 'downloading' / 'installing' / null), tokenSet, canInstall }`. `503` under `--demo`. SSE event `update` carries the same body.                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `POST /api/update/check`, `/install`, `/token` | Same guard as settings. `check` looks now; `install` downloads, verifies the SHA-256 and runs the installer silently (installed app only, `409` otherwise); `token` takes `{ token: string or null }` (a read-only GitHub token, stored encrypted, never returned). Options are the `updates` block of `POST /api/settings` (`enabled`, `auto`, `repo`, `checkHours`).                                                                                                                                                                                                                                                                                                        |
+| `POST /api/game/launch`                        | Starts Satisfactory through its launcher (Steam or Epic URL). Same guard as `POST /api/settings`; `409` when the game is already running, `404` when it is not installed. The app's "Play Satisfactory" button.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `POST /api/backups/now`                        | Back up the changed saves now; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `GET /api/events`                              | Server-sent events; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 Pages (`/`, `/app`, `/map`, `/tips`, `/model`) and their assets are served by the same server and are not part of the
 data API.
@@ -46,20 +47,21 @@ data API.
 `text/event-stream`. Optional `?only=alerts,status` limits the events (the desktop app listens with
 `?only=alerts`). On connect the server sends `status` and `tips` (the whole feed) at once.
 
-| Event | Data | When |
-|---|---|---|
-| `status` | same as `GET /api/status` | online or offline change, after each poll |
-| `live` | same as `GET /api/live` | after each poll (large) |
-| `tips` | array of new tips (the whole feed on connect) | tips raised by a poll |
-| `alerts` | array of alerts, one batch per poll | the alert engine raised or reminded |
-| `static` | `{ at }` | new static layers are ready; refetch `/api/static` |
+| Event    | Data                                          | When                                               |
+|----------|-----------------------------------------------|----------------------------------------------------|
+| `status` | same as `GET /api/status`                     | online or offline change, after each poll          |
+| `live`   | same as `GET /api/live`                       | after each poll (large)                            |
+| `tips`   | array of new tips (the whole feed on connect) | tips raised by a poll                              |
+| `alerts` | array of alerts, one batch per poll           | the alert engine raised or reminded                |
+| `static` | `{ at }`                                      | new static layers are ready; refetch `/api/static` |
 
 A comment line (`: connected`) is sent first so the headers go out at once.
 
 ## Settings: `POST /api/settings`
 
 Same-Origin JSON only: `Content-Type: application/json` and an `Origin` of `http://127.0.0.1:<port>` or
-`http://localhost:<port>`; anything else is `403`. Body up to 16 KB. Send any of `alerts`, `history`, `forecast` and `backups`; known keys
+`http://localhost:<port>`; anything else is `403`. Body up to 16 KB. Send any of `alerts`, `history`, `forecast` and
+`backups`; known keys
 only, unknown keys are ignored, a bad value rejects the whole post with `400 { error }` and applies nothing.
 Answers with the same body as `GET /api/settings`. The changes apply at once and are saved (all keys of the block)
 to the settings file in use. If saving fails the answer is `500` with `error` and the changes stay applied until
@@ -74,31 +76,32 @@ restart.
 
 `history` keys:
 
-| Key | Default | Range | Meaning |
-|---|---|---|---|
-| `enabled` | true | boolean | Record samples. |
-| `retentionDays` | 30 | whole number 0-3650 | Keep this many days; older rows are deleted on every write. `0` turns history off and deletes what is stored. |
-| `sampleSeconds` | 60 | whole number 10-3600 | At most one sample per this many seconds. |
+| Key             | Default | Range                | Meaning                                                                                                       |
+|-----------------|---------|----------------------|---------------------------------------------------------------------------------------------------------------|
+| `enabled`       | true    | boolean              | Record samples.                                                                                               |
+| `retentionDays` | 30      | whole number 0-3650  | Keep this many days; older rows are deleted on every write. `0` turns history off and deletes what is stored. |
+| `sampleSeconds` | 60      | whole number 10-3600 | At most one sample per this many seconds.                                                                     |
 
 `forecast` keys (see Forecast below):
 
-| Key | Default | Range | Meaning |
-|---|---|---|---|
-| `windowMin` | 60 | whole number 10-1440 | Minutes of history the trend is fitted over. |
-| `watchMinutes` | 240 | whole number 1-10080 | Level `watch` when the limit is closer than this. |
-| `warnMinutes` | 60 | whole number 1-10080, at most `watchMinutes` | Level `warn` when the limit is closer than this. |
+| Key            | Default | Range                                        | Meaning                                           |
+|----------------|---------|----------------------------------------------|---------------------------------------------------|
+| `windowMin`    | 60      | whole number 10-1440                         | Minutes of history the trend is fitted over.      |
+| `watchMinutes` | 240     | whole number 1-10080                         | Level `watch` when the limit is closer than this. |
+| `warnMinutes`  | 60      | whole number 1-10080, at most `watchMinutes` | Level `warn` when the limit is closer than this.  |
 
 `backups` keys:
 
-| Key | Default | Range | Meaning |
-|---|---|---|---|
-| `enabled` | true | boolean | Back up at startup and every `intervalMin`. |
-| `intervalMin` | 30 | whole number 5-1440 | Minutes between checks. Only saves that changed since their newest copy are copied. |
-| `keep` | 20 | whole number 1-500 | Copies kept per save; older copies are deleted. |
+| Key           | Default | Range               | Meaning                                                                             |
+|---------------|---------|---------------------|-------------------------------------------------------------------------------------|
+| `enabled`     | true    | boolean             | Back up at startup and every `intervalMin`.                                         |
+| `intervalMin` | 30      | whole number 5-1440 | Minutes between checks. Only saves that changed since their newest copy are copied. |
+| `keep`        | 20      | whole number 1-500  | Copies kept per save; older copies are deleted.                                     |
 
 The backups folder (`dir`, default `%APPDATA%\Satiscope\backups`) is set only in the settings file.
 
-`409` when the companion has no alert engine, history store or backups (for example `node:sqlite` is missing, or `--once`).
+`409` when the companion has no alert engine, history store or backups (for example `node:sqlite` is missing, or
+`--once`).
 
 ## Backups: `POST /api/backups/now`
 
@@ -120,12 +123,12 @@ days of plausible data. Config:
 
 ### `GET /api/history?from&to&step&metrics`
 
-| Parameter | Default | Meaning |
-|---|---|---|
-| `from` | `to` minus 24 h | Start, ms since epoch or an ISO date. |
-| `to` | now | End, same format. |
-| `step` | `sampleSeconds` | Bucket size in seconds. Raised automatically so the answer has at most 2000 points. |
-| `metrics` | all | Comma-separated metric names. |
+| Parameter | Default         | Meaning                                                                             |
+|-----------|-----------------|-------------------------------------------------------------------------------------|
+| `from`    | `to` minus 24 h | Start, ms since epoch or an ISO date.                                               |
+| `to`      | now             | End, same format.                                                                   |
+| `step`    | `sampleSeconds` | Bucket size in seconds. Raised automatically so the answer has at most 2000 points. |
+| `metrics` | all             | Comma-separated metric names.                                                       |
 
 Answer, columnar (`t[i]` goes with `series.<name>[i]`; `t` is the bucket start in ms; `null` = no value in that bucket):
 
@@ -142,36 +145,59 @@ largest absolute net rate. Empty buckets are left out (gaps mean the game was of
 
 Metrics:
 
-| Metric | Meaning |
-|---|---|
-| `powerUsedMW`, `powerCapacityMW` | Total consumed and capacity over all circuits. |
-| `powerMaxMW` | Max consumption over all circuits: what every machine would draw at full speed. Null in samples saved before this metric existed. |
-| `batteryPct` | Battery charge, weighted by capacity; null without batteries. |
-| `fuseTripped` | 1 when any circuit's fuse is tripped. |
-| `machinesTotal`, `machinesProducing`, `machinesPaused`, `machinesBlocked`, `machinesIdle`, `machinesUnpowered` | Machine counts by state (`blocked` = output backed up). |
-| `storageFull` | Storages at or above 95 % full. |
-| `trainsMoving`, `trainsDerailed`, `trainsStuck` | Train counts. |
-| `topItem`, `topItemNetPerMin` | The item with the largest net production (positive) or shortfall (negative) per minute. |
+| Metric                                                                                                         | Meaning                                                                                                                           |
+|----------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| `powerUsedMW`, `powerCapacityMW`                                                                               | Total consumed and capacity over all circuits.                                                                                    |
+| `powerMaxMW`                                                                                                   | Max consumption over all circuits: what every machine would draw at full speed. Null in samples saved before this metric existed. |
+| `batteryPct`                                                                                                   | Battery charge, weighted by capacity; null without batteries.                                                                     |
+| `fuseTripped`                                                                                                  | 1 when any circuit's fuse is tripped.                                                                                             |
+| `machinesTotal`, `machinesProducing`, `machinesPaused`, `machinesBlocked`, `machinesIdle`, `machinesUnpowered` | Machine counts by state (`blocked` = output backed up).                                                                           |
+| `storageFull`                                                                                                  | Storages at or above 95 % full.                                                                                                   |
+| `trainsMoving`, `trainsDerailed`, `trainsStuck`                                                                | Train counts.                                                                                                                     |
+| `topItem`, `topItemNetPerMin`                                                                                  | The item with the largest net production (positive) or shortfall (negative) per minute.                                           |
 
 ## Forecast
 
 ### `GET /api/forecast`
 
 Plain rules, no models: a least-squares line through `powerUsedMW` and `powerCapacityMW` over the last `windowMin`
-minutes of history, plus the newest Summary for the live battery flow. Needs the history store (`503 { error }` without).
+minutes of history, plus the newest Summary for the live battery flow. Needs the history store (`503 { error }`without).
 
 ```json
-{ "at": 1790000000000,
-  "power": { "usedMW": 412.5, "capacityMW": 600, "headroomMW": 187.5,
-             "trendMWPerHour": 30, "capacityTrendMWPerHour": 0, "minutesToLimit": 375,
-             "level": "ok", "windowMin": 60, "samples": 60 },
-  "battery": { "state": "none", "pct": null, "netMW": 0, "minutesLeft": null, "minutesToFull": null },
-  "notes": ["Use is rising 30 MW/h over the last 60 min", "At this pace the limit is reached in 6.3 h"] }
+{
+  "at": 1790000000000,
+  "power": {
+    "usedMW": 412.5,
+    "capacityMW": 600,
+    "headroomMW": 187.5,
+    "trendMWPerHour": 30,
+    "capacityTrendMWPerHour": 0,
+    "minutesToLimit": 375,
+    "level": "ok",
+    "windowMin": 60,
+    "samples": 60
+  },
+  "battery": {
+    "state": "none",
+    "pct": null,
+    "netMW": 0,
+    "minutesLeft": null,
+    "minutesToFull": null
+  },
+  "notes": [
+    "Use is rising 30 MW/h over the last 60 min",
+    "At this pace the limit is reached in 6.3 h"
+  ]
+}
 ```
 
-- `minutesToLimit`: headroom divided by how fast it shrinks (use trend minus capacity trend); null when use is not rising or is already over capacity.
-- `level`: `warn` when over capacity or `minutesToLimit` < `warnMinutes`; `watch` when < `watchMinutes`; else `ok`. With fewer than 5 samples the level is `ok` and `notes` says "Not enough history yet".
-- `battery.state`: `none` (no batteries), `charging`, `draining` or `idle` (net flow within 0.1 MW). `netMW` is input minus output (negative = draining); `minutesLeft` / `minutesToFull` come from the capacity-weighted charge and that flow. Without a live Summary the slope of `batteryPct` is used.
+- `minutesToLimit`: headroom divided by how fast it shrinks (use trend minus capacity trend); null when use is not
+  rising or is already over capacity.
+- `level`: `warn` when over capacity or `minutesToLimit` < `warnMinutes`; `watch` when < `watchMinutes`; else `ok`. With
+  fewer than 5 samples the level is `ok` and `notes` says "Not enough history yet".
+- `battery.state`: `none` (no batteries), `charging`, `draining` or `idle` (net flow within 0.1 MW). `netMW` is input
+  minus output (negative = draining); `minutesLeft` / `minutesToFull` come from the capacity-weighted charge and that
+  flow. Without a live Summary the slope of `batteryPct` is used.
 
 ### `GET /api/history/info`
 
@@ -207,10 +233,15 @@ held while the game is paused.
   "filling": [{ "key": "fill-...", "title": "Rotor line filling up", "area": "A1", "areaName": "Main factory", "where": "Rotor line", "text": "...", "ids": [] }] }
 ```
 
-- `kind`: `limit` (input at a belt or pipe tier rate; `likely`, since FRM has no belt load), `supply` (the world makes too little of the input), `delivery` (enough made, too little arrives), `blocked` (output full, part of it not taken), `fuel`, `water`, `waste` (generators).
-- `type`: `Power`, `Transport` or `Supply`. `sev`: `red` (with `mark` †, the cause has no power), `orange`, `blocked` (grey, often a buffer).
-- `need` / `got`: what the line needs and what arrives (for `blocked`: made at full clock and taken; `coverLabel` names them). Null when unknown.
-- `chain`: from the first cause to what it slows further down. Steps with a `key` are diagnoses of their own. `causedBy` names the diagnosis that causes this one across factories; `root` is true when nothing does.
+- `kind`: `limit` (input at a belt or pipe tier rate; `likely`, since FRM has no belt load), `supply` (the world makes
+  too little of the input), `delivery` (enough made, too little arrives), `blocked` (output full, part of it not taken),
+  `fuel`, `water`, `waste` (generators).
+- `type`: `Power`, `Transport` or `Supply`. `sev`: `red` (with `mark` †, the cause has no power), `orange`, `blocked`
+  (grey, often a buffer).
+- `need` / `got`: what the line needs and what arrives (for `blocked`: made at full clock and taken; `coverLabel` names
+  them). Null when unknown.
+- `chain`: from the first cause to what it slows further down. Steps with a `key` are diagnoses of their own. `causedBy`
+  names the diagnosis that causes this one across factories; `root` is true when nothing does.
 - `fixes`: `[action, effect]` pairs with exact numbers (clock for the same output, machines that run, rate to add).
 - `filling`: lines that get what they need in total while the last machines still fill up. Not problems.
 

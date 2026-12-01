@@ -1,11 +1,13 @@
 # Satiscope design language
 
-Status: agreed in draft with Douwe on 2026-11-28, drawn from mock-up direction D. Open points are in section 8b. The shipped map still uses the older look.
+Status: agreed in draft with Douwe on 2026-11-28, drawn from mock-up direction D. Open points are in section 8b. The
+shipped map still uses the older look.
 
 ## 1. Principles
 
 1. Glanceable on a second monitor. The top of the screen answers "is anything wrong?" in one look.
-2. Problems first, then figures. Every figure leads to the problem behind it, and every problem leads to the place on the map.
+2. Problems first, then figures. Every figure leads to the problem behind it, and every problem leads to the place on
+   the map.
 3. One attention colour. Orange means "look here" or "this is selected". Red means no power or derailed, nothing else.
 4. State is never colour alone. Every state has its own icon shape and a text label.
 5. Rule-based advice only. Each problem carries one plain "What to do" sentence. No AI.
@@ -16,114 +18,215 @@ Status: agreed in draft with Douwe on 2026-11-28, drawn from mock-up direction D
 
 Colour (dark only for now)
 
-| Token | Value | Use |
-|---|---|---|
-| ground | `#1a1a1c` | page background, map background |
-| surface | `#202023` | cards, rail, header |
-| raised | `#28282c` | hover, selected row, table header, pager bar |
-| border | `#303034` | dividers, card borders |
-| line | `#6b6b70` | control borders, belts, idle marks |
-| text | `#f5f5f5` | primary text |
-| text2 | `#d4d4d4` | secondary text, producing marks |
-| text3 | `#a3a3a3` | labels, captions |
-| text4 | `#8f8f94` | tertiary, disabled |
-| orange | `#ff6f00` | attention and selection only: selection underline, selected row edge, rings on the map, problem alerts. Never a button fill. |
-| primary | `#f5f5f5` fill, `#1d1d1d` text | primary button (as in D v22) |
-| red | `#ff4d4f` | no power, derailed |
-| ink | `#1d1d1d` | text on orange fills |
+| Token   | Value                          | Use                                                                                                                          |
+|---------|--------------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| ground  | `#1a1a1c`                      | page background, map background                                                                                              |
+| surface | `#202023`                      | cards, rail, header                                                                                                          |
+| raised  | `#28282c`                      | hover, selected row, table header, pager bar                                                                                 |
+| border  | `#303034`                      | dividers, card borders                                                                                                       |
+| line    | `#6b6b70`                      | control borders, belts, idle marks                                                                                           |
+| text    | `#f5f5f5`                      | primary text                                                                                                                 |
+| text2   | `#d4d4d4`                      | secondary text, producing marks                                                                                              |
+| text3   | `#a3a3a3`                      | labels, captions                                                                                                             |
+| text4   | `#8f8f94`                      | tertiary, disabled                                                                                                           |
+| orange  | `#ff6f00`                      | attention and selection only: selection underline, selected row edge, rings on the map, problem alerts. Never a button fill. |
+| primary | `#f5f5f5` fill, `#1d1d1d` text | primary button (as in D v22)                                                                                                 |
+| red     | `#ff4d4f`                      | no power, derailed                                                                                                           |
+| ink     | `#1d1d1d`                      | text on orange fills                                                                                                         |
 
-Type: Roboto. 14 px body, 12 px labels and captions, 20 px page title (600), 24 px figures. Tabular numbers for every figure.
+Type: Roboto. 14 px body, 12 px labels and captions, 20 px page title (600), 24 px figures. Tabular numbers for every
+figure.
 Shape: radius 4 px (2 px small, 6 px for cards and frames). Control height 32 px. Spacing steps 4, 8, 12, 16, 24.
 Motion: off by default. One exception: the 150 ms check pop on Resolve. Respect reduced motion.
 Density: Comfortable or Compact, a setting (Ant compact algorithm).
-Antd theme: colorPrimary orange for focus and selection tokens, but Button overrides primary to `#f5f5f5` with `#1d1d1d` text and no shadow (as in mock-up D v22).
+Antd theme: colorPrimary orange for focus and selection tokens, but Button overrides primary to `#f5f5f5` with `#1d1d1d`
+text and no shadow (as in mock-up D v22).
 
 ## 3. Status vocabulary
 
-| State | Icon | Colour | Label |
-|---|---|---|---|
-| Producing | filled check circle | text2 | Producing |
-| Backed up | filled pause circle | text3 | Backed up |
-| Idle | outlined minus circle | text3 | Idle |
-| No power, fuse tripped | filled warning triangle | red | No power †, Fuse tripped † |
-| Derailed | filled close circle (map: red disc with a cross) | red | Derailed ‡ |
-| Train stopped | filled stop | orange | Train stopped § |
-| Train docked | grey filled square | text3 | Docked |
-| Storage unchanged | outlined clock | text3 | Unchanged |
-| Needs attention | filled exclamation circle | orange | Short, starved |
-| Paused game | pause | text3 | Paused |
+| State                  | Icon                                             | Colour | Label                      |
+|------------------------|--------------------------------------------------|--------|----------------------------|
+| Producing              | filled check circle                              | text2  | Producing                  |
+| Backed up              | filled pause circle                              | text3  | Backed up                  |
+| Idle                   | outlined minus circle                            | text3  | Idle                       |
+| No power, fuse tripped | filled warning triangle                          | red    | No power †, Fuse tripped † |
+| Derailed               | filled close circle (map: red disc with a cross) | red    | Derailed ‡                 |
+| Train stopped          | filled stop                                      | orange | Train stopped §            |
+| Train docked           | grey filled square                               | text3  | Docked                     |
+| Storage unchanged      | outlined clock                                   | text3  | Unchanged                  |
+| Needs attention        | filled exclamation circle                        | orange | Short, starved             |
+| Paused game            | pause                                            | text3  | Paused                     |
 
-Reference marks stay: † no power, ‡ derailed, § stopped train. They appear on the sheet and on the map so the two can be matched. Orange is not used for "ok".
+Reference marks stay: † no power, ‡ derailed, § stopped train. They appear on the sheet and on the map so the two can be
+matched. Orange is not used for "ok".
 
 ## 4. Layout
 
-- App shell: Ant Layout with a left rail (default) or top tabs, a setting. Brand mark top left. A "Start on" setting picks the opening screen (Dashboard default).
+- App shell: Ant Layout with a left rail (default) or top tabs, a setting. Brand mark top left. A "Start on" setting
+  picks the opening screen (Dashboard default).
 - Page head: title on the left, status line (Live, Paused, Game closed, Connecting) and Refresh on the right.
 - Banner area under the head for game states (paused, closed). Ant Alert, no icon.
-- Page body: full screen width, 16 px gaps, no maximum width. Comparable sections sit side by side from 1600 px and stack below that. Where two sections sit side by side they share an Ant Splitter: drag the bar to resize, double-click it to reset. The Dashboard puts the problem list left and its detail right from 1600 px, Trains from 1100 px, Power's two tables from 1600 px.
-- Dashboard order, top to bottom: figure bar, then problem pager attached to the problem list and detail, then the full-width Items table.
-- Simple mode (Dashboard header button, remembered): no rail and no tables, for a window beside the game or a second monitor. Exactly one window high, no scroll. The map fills the free space (fitted to the factory, the top problem ringed, zoom and whole-factory buttons). A strip under it holds the most urgent problem (What to do at 20 px, Open in Dashboard and Show on map), the Next problems as one-line rows (as many as fit, then "N more in the Dashboard") and the figures (power with its meter, machines, trains, items short, storage full). Below 900 px the strip stacks; in a small window the figures give way to the map. A Work column (300 px, `pages/SimpleWork.jsx`) sits beside the map and the strip: open tasks grouped by phase, area or project, tick to check off (the list scrolls inside), right-click for Open in Work and Show on map. Its Filter button sets Project (All tasks, a project, Uncategorized, Suggested) and Group by; Show done and Show suggested are the Work page's own switches. Open or closed and the choice are remembered (`sc-simple-work`); closed leaves a small button on the map. Hidden below 900 px. Any click leaves Simple mode and opens the full app at that problem. Full storage and backed-up machines are grey with their own shape everywhere; orange stays for problems on the Dashboard list.
+- Page body: full screen width, 16 px gaps, no maximum width. Comparable sections sit side by side from 1600 px and
+  stack below that. Where two sections sit side by side they share an Ant Splitter: drag the bar to resize, double-click
+  it to reset. The Dashboard puts the problem list left and its detail right from 1600 px, Trains from 1100 px, Power's
+  two tables from 1600 px.
+- Dashboard order, top to bottom: figure bar, then problem pager attached to the problem list and detail, then the
+  full-width Items table.
+- Simple mode (Dashboard header button, remembered): no rail and no tables, for a window beside the game or a second
+  monitor. Exactly one window high, no scroll. The map fills the free space (fitted to the factory, the top problem
+  ringed, zoom and whole-factory buttons). A strip under it holds the most urgent problem (What to do at 20 px, Open in
+  Dashboard and Show on map), the Next problems as one-line rows (as many as fit, then "N more in the Dashboard") and
+  the figures (power with its meter, machines, trains, items short, storage full). Below 900 px the strip stacks; in a
+  small window the figures give way to the map. A Work column (300 px, `pages/SimpleWork.jsx`) sits beside the map and
+  the strip: open tasks grouped by phase, area or project, tick to check off (the list scrolls inside), right-click for
+  Open in Work and Show on map. Its Filter button sets Project (All tasks, a project, Uncategorized, Suggested) and
+  Group by; Show done and Show suggested are the Work page's own switches. Open or closed and the choice are remembered
+  (`sc-simple-work`); closed leaves a small button on the map. Hidden below 900 px. Any click leaves Simple mode and
+  opens the full app at that problem. Full storage and backed-up machines are grey with their own shape everywhere;
+  orange stays for problems on the Dashboard list.
 - Problems have a fixed minimum height and never scroll inside; the section grows when a list is longer.
 
 ## 5. Components and patterns
 
-Figure bar (favourites). One Ant Card with a grid of Statistic cells. The user chooses which dashboard figures sit here and in what order, editing on the bar itself (v23). Default: power (with Progress and peak), machines, items short, trains, storage. Each cell is a button. The selected cell gets an orange 2 px underline and the raised fill. Clicking a cell opens that topic in the detail panel, or jumps to the map for trains.
+Figure bar (favourites). One Ant Card with a grid of Statistic cells. The user chooses which dashboard figures sit here
+and in what order, editing on the bar itself (v23). Default: power (with Progress and peak), machines, items short,
+trains, storage. Each cell is a button. The selected cell gets an orange 2 px underline and the raised fill. Clicking a
+cell opens that topic in the detail panel, or jumps to the map for trains.
 
-Problem pager. A bar attached to the top of the detail panel (square bottom corners, same border). Left: Segmented control with problem types and counts (Power, Trains, Supply), each with its status icon. Right: "N hidden" text button that opens a Popover list with "Show again". Arrow keys step through problems, wrapping.
+Problem pager. A bar attached to the top of the detail panel (square bottom corners, same border). Left: Segmented
+control with problem types and counts (Power, Trains, Supply), each with its status icon. Right: "N hidden" text button
+that opens a Popover list with "Show again". Arrow keys step through problems, wrapping.
 
-Detail panel. Ant Card, small. Title: status icon, problem name, reference mark. Extra (right): small buttons Mark fixed and Snooze, then the primary "Show on map" (light fill, not orange). Body: the place as a grey caption, then "What to do" as one large sentence with a thin left rule (red only for no power, otherwise orange), then the facts as a strip of label-over-value pairs, with a map crop beside them that rings the affected machines. Machines and storage follow as plain rows (state icon, name, recipe and area, state, clock), not a table. No Alert box and no Descriptions table.
+Detail panel. Ant Card, small. Title: status icon, problem name, reference mark. Extra (right): small buttons Mark fixed
+and Snooze, then the primary "Show on map" (light fill, not orange). Body: the place as a grey caption, then "What to
+do" as one large sentence with a thin left rule (red only for no power, otherwise orange), then the facts as a strip of
+label-over-value pairs, with a map crop beside them that rings the affected machines. Machines and storage follow as
+plain rows (state icon, name, recipe and area, state, clock), not a table. No Alert box and no Descriptions table.
 
-Problem actions. Always small buttons: Mark fixed (check icon) and Snooze (clock, opens a Popover with 15 minutes, 1 hour, 4 hours, a time of day, and "Hide for good"). Mark fixed hides the problem until the game stops reporting it; if it comes back it shows again. A snooze ends at its time (a time of day already past means tomorrow). Hide for good stays until you choose "Show again" in the "N hidden" popover. All of it is remembered across reloads. After an action the panel jumps to the next problem in the same type and an Ant message offers Undo.
+Problem actions. Always small buttons: Mark fixed (check icon) and Snooze (clock, opens a Popover with 15 minutes, 1
+hour, 4 hours, a time of day, and "Hide for good"). Mark fixed hides the problem until the game stops reporting it; if
+it comes back it shows again. A snooze ends at its time (a time of day already past means tomorrow). Hide for good stays
+until you choose "Show again" in the "N hidden" popover. All of it is remembered across reloads. After an action the
+panel jumps to the next problem in the same type and an Ant message offers Undo.
 
-Per-type problem list. Left of the detail from 1600 px, above it below that: a "↑ ↓ to move" caption, a Select button, then an Ant Table (Problem, Where, How bad). Select turns on row checkboxes, shows "2 of 3 selected", and the same actions with counts ("Mark 2 fixed"), plus Cancel.
+Per-type problem list. Left of the detail from 1600 px, above it below that: a "↑ ↓ to move" caption, a Select button,
+then an Ant Table (Problem, Where, How bad). Select turns on row checkboxes, shows "2 of 3 selected", and the same
+actions with counts ("Mark 2 fixed"), plus Cancel.
 
-Tables. Ant Table, small, no pagination, header on raised fill with text3 labels, numbers right-aligned and tabular, rows clickable with a pointer cursor. A picked row gets the raised fill and a 2 px orange left edge. Sorting on numeric columns. Long tables scroll inside the card.
+Tables. Ant Table, small, no pagination, header on raised fill with text3 labels, numbers right-aligned and tabular,
+rows clickable with a pointer cursor. A picked row gets the raised fill and a 2 px orange left edge. Sorting on numeric
+columns. Long tables scroll inside the card.
 
 Coverage bars. Ant Progress, small. Grey while covered, orange when below 100%.
 
 Figure and filter controls. Segmented, small, for view switches (Short, Surplus, All). Counts go inside the label.
 
-Map page. A toolbar above the map: an AutoComplete search grouped by Areas, Trains and stations, and Machines (selecting flies to the result), a Layers Popover with grouped checkboxes (Factory, Transport, Power, World), a "Problems only" Switch and a Key Popover. The map fills the rest of the window. Vertical zoom buttons (+, −, whole map, go to player) top right, a scale bar with the grid cell and metre readout bottom left, and a "Colour map / Dark map" Segmented bottom right. A 360 px detail card floats over the right of the map, the zoom buttons stepping left of it, so the map keeps its size (a bottom Drawer on narrow screens); it is built like the Dashboard detail: action sentence, facts, machine rows. Adding or editing a pin opens a small form card next to the pin's point on the map, not a dialog. Selection is an orange ring, heavier than the highlight ring. A dismissible info Alert says what is being shown when the map was opened from a figure ("2 machines without power in Concrete factory."). Highlighted things get an orange ring. Without the world image an Alert says "World map not downloaded".
+Map page. A toolbar above the map: an AutoComplete search grouped by Areas, Trains and stations, and Machines (selecting
+flies to the result), a Layers Popover with grouped checkboxes (Factory, Transport, Power, World), a "Problems only"
+Switch and a Key Popover. The map fills the rest of the window. Vertical zoom buttons (+, −, whole map, go to player)
+top right, a scale bar with the grid cell and metre readout bottom left, and a "Colour map / Dark map" Segmented bottom
+right. A 360 px detail card floats over the right of the map, the zoom buttons stepping left of it, so the map keeps its
+size (a bottom Drawer on narrow screens); it is built like the Dashboard detail: action sentence, facts, machine rows.
+Adding or editing a pin opens a small form card next to the pin's point on the map, not a dialog. Selection is an orange
+ring, heavier than the highlight ring. A dismissible info Alert says what is being shown when the map was opened from a
+figure ("2 machines without power in Concrete factory."). Highlighted things get an orange ring. Without the world image
+an Alert says "World map not downloaded".
 
-Notifications. Two kinds, never mixed. In-app feedback (Mark fixed, Snooze, Hide for good, bulk actions) uses the Ant message API, at most 3 stacked, about 6 seconds, with Undo as a small link-style Button inside the message (message has no action slot). Mark fixed is message.success, the others message.info. Alerts raised while the Satiscope window is not focused (fuse blown, batteries low or empty, train derailed, storage full) use the Ant notification API at the bottom right with a "Show" action, and stay until closed. A minimised or hidden window gets Electron's Windows toast instead.
+Notifications. Two kinds, never mixed. In-app feedback (Mark fixed, Snooze, Hide for good, bulk actions) uses the Ant
+message API, at most 3 stacked, about 6 seconds, with Undo as a small link-style Button inside the message (message has
+no action slot). Mark fixed is message.success, the others message.info. Alerts raised while the Satiscope window is not
+focused (fuse blown, batteries low or empty, train derailed, storage full) use the Ant notification API at the bottom
+right with a "Show" action, and stay until closed. A minimised or hidden window gets Electron's Windows toast instead.
 
-Work page. Projects on the left (All tasks, your projects, Uncategorized, then Suggested for rule tasks, set apart by a divider), the task list on the right. One row above the list: a small add-task input in a Space.Compact with an "Add" button (max 420 px, Enter also adds), then Show done and Add phase buttons. Tasks group by phase or area; By project is an additional grouping available only on All tasks. Project grouping includes Uncategorized and Suggested when they have visible tasks. While Show done is off, a phase whose tasks are all done is hidden too; a phase with no tasks stays. Rule phases are fixed; inside a project you can add, rename, reorder and delete your own phases from the "…" menu on each phase header, and pick a task's phase in its side panel. Suggested tasks carry a dashed "Rule" tag. A task opens an Ant Drawer with phase, why, project and subtasks. Each phase ends in a quiet "Add task" text button that opens an input for a task straight in that phase (Enter adds and stays open, Escape closes). Tasks move by dragging a row onto another phase or onto a project in the list on the left (valid targets get a dashed outline, the one under the pointer the raised fill), or through the "…" button on each row (Move to phase, split into this project's phases, No phase and the rule phases; Move to project, including Uncategorized). Every move shows a message with Undo. Your tasks can sit in any phase or in "No phase"; a rule task stays in its rule phase or one of its project's own phases.
+Work page. Projects on the left (All tasks, your projects, Uncategorized, then Suggested for rule tasks, set apart by a
+divider), the task list on the right. One row above the list: a small add-task input in a Space.Compact with an "Add"
+button (max 420 px, Enter also adds), then Show done and Add phase buttons. Tasks group by phase or area; By project is
+an additional grouping available only on All tasks. Project grouping includes Uncategorized and Suggested when they have
+visible tasks. While Show done is off, a phase whose tasks are all done is hidden too; a phase with no tasks stays. Rule
+phases are fixed; inside a project you can add, rename, reorder and delete your own phases from the "…" menu on each
+phase header, and pick a task's phase in its side panel. Suggested tasks carry a dashed "Rule" tag. A task opens an Ant
+Drawer with phase, why, project and subtasks. Each phase ends in a quiet "Add task" text button that opens an input for
+a task straight in that phase (Enter adds and stays open, Escape closes). Tasks move by dragging a row onto another
+phase or onto a project in the list on the left (valid targets get a dashed outline, the one under the pointer the
+raised fill), or through the "…" button on each row (Move to phase, split into this project's phases, No phase and the
+rule phases; Move to project, including Uncategorized). Every move shows a message with Undo. Your tasks can sit in any
+phase or in "No phase"; a rule task stays in its rule phase or one of its project's own phases.
 
-History charts live on Power and Overview; there is no History page (mock-up: https://claude.ai/artifact/PC9drwWnFaouPHENXJZitY). Power: the Power forecast card, then one Grid card with the consumption, max consumption and capacity figures, the meter and, under a divider, power over time in the look of the in-game power graph: a dark panel with plain solid lines (Consumption orange, Capacity light grey, the game's colours, the one exception to the colour rules), a legend under it with the live values, and a segmented battery gauge on the right. Overview: an Over time card under the tables with Machines (producing, backed up, idle, no power, with the biggest item net rate below it) beside Storage full from 1600 px. Each chart card carries a small Segmented range (1 h, 24 h, 7 d), one shared choice. No taglines or explainer lines under card titles.
+History charts live on Power and Overview; there is no History page
+(mock-up: https://claude.ai/artifact/PC9drwWnFaouPHENXJZitY). Power: the Power forecast card, then one Grid card with
+the consumption, max consumption and capacity figures, the meter and, under a divider, power over time in the look of
+the in-game power graph: a dark panel with plain solid lines (Consumption orange, Capacity light grey, the game's
+colours, the one exception to the colour rules), a legend under it with the live values, and a segmented battery gauge
+on the right. Overview: an Over time card under the tables with Machines (producing, backed up, idle, no power, with the
+biggest item net rate below it) beside Storage full from 1600 px. Each chart card carries a small Segmented range (1 h,
+24 h, 7 d), one shared choice. No taglines or explainer lines under card titles.
 
-Right-click menu (`web/src/contextmenu.jsx`): one Ant Dropdown opened at the pointer, plain menu items with Ant icons, no colour, nothing destructive. Items: Refresh data, Copy link to this page, Go to (every page). The browser's own menu stays on text fields, selected text and the map canvas, and with Shift held. Elements add their own groups with `withContext(items, onSelect)` on `onContextMenu` (innermost element first); the app-wide items show only on plain background, never beside an element's own options, so the menu offers what the "…" menus offer: on the Work page a task gives Mark done, Open details, Show on map, Move to phase and Move to project, and a phase adds Rename, Move up, Move down and Delete. On the Work page All tasks, Uncategorized and Suggested show only Open details, a project in the list adds Open details, Rename and Delete project, your own tasks add Rename and Delete task, and every phase adds Open phase details. Details of a task, a phase and a project open as a centred window (Ant Modal), never as a side drawer. Add items to this menu, not a second one. Charts are the second custom surface after the map: hand-drawn SVG, thin lines, a recessive grid on border, axis text in text3, tabular figures. Series on the Overview charts never differ by colour alone: each has a dash pattern (solid, dashed, dotted) and its own end marker (circle, ring, square, triangle), a legend in the card header and a direct label at the right end. Greys for ordinary series (text2, text3, #7d7d83), red only for No power † and fuse trips (red triangles on the baseline). Lines break at gaps (game closed or paused). One crosshair is shared by every chart on the page; the hovered chart shows a raised tooltip with the time and each value. Arrow keys step the crosshair on a focused chart. States: Skeleton while loading, Empty with "Open Settings" when history is off, an info Alert when there are fewer than 3 samples.
+Right-click menu (`web/src/contextmenu.jsx`): one Ant Dropdown opened at the pointer, plain menu items with Ant icons,
+no colour, nothing destructive. Items: Refresh data, Copy link to this page, Go to (every page). The browser's own menu
+stays on text fields, selected text and the map canvas, and with Shift held. Elements add their own groups with
+`withContext(items, onSelect)` on `onContextMenu` (innermost element first); the app-wide items show only on plain
+background, never beside an element's own options, so the menu offers what the "…" menus offer: on the Work page a task
+gives Mark done, Open details, Show on map, Move to phase and Move to project, and a phase adds Rename, Move up, Move
+down and Delete. On the Work page All tasks, Uncategorized and Suggested show only Open details, a project in the list
+adds Open details, Rename and Delete project, your own tasks add Rename and Delete task, and every phase adds Open phase
+details. Details of a task, a phase and a project open as a centred window (Ant Modal), never as a side drawer. Add
+items to this menu, not a second one. Charts are the second custom surface after the map: hand-drawn SVG, thin lines, a
+recessive grid on border, axis text in text3, tabular figures. Series on the Overview charts never differ by colour
+alone: each has a dash pattern (solid, dashed, dotted) and its own end marker (circle, ring, square, triangle), a legend
+in the card header and a direct label at the right end. Greys for ordinary series (text2, text3, #7d7d83), red only for
+No power † and fuse trips (red triangles on the baseline). Lines break at gaps (game closed or paused). One crosshair is
+shared by every chart on the page; the hovered chart shows a raised tooltip with the time and each value. Arrow keys
+step the crosshair on a focused chart. States: Skeleton while loading, Empty with "Open Settings" when history is off,
+an info Alert when there are fewer than 3 samples.
 
-Power forecast. A small card: level icon and word (On track check circle, Watch clock, Needs attention orange exclamation), the first rule note as "What to do" (orange rule only at Needs attention), then facts: used now, headroom, use trend, capacity trend, limit in, batteries. As a Dashboard favourite ("Power forecast") the tile shows the time to the limit and one line with the trend and battery time; it opens History.
+Power forecast. A small card: level icon and word (On track check circle, Watch clock, Needs attention orange
+exclamation), the first rule note as "What to do" (orange rule only at Needs attention), then facts: used now, headroom,
+use trend, capacity trend, limit in, batteries. As a Dashboard favourite ("Power forecast") the tile shows the time to
+the limit and one line with the trend and battery time; it opens History.
 
-Settings page. Cards of Form items in a two-column grid, max 900 px. Switches for alerts, InputNumber for reminders, TimePicker range for quiet hours, Segmented for navigation and density.
+Settings page. Cards of Form items in a two-column grid, max 900 px. Switches for alerts, InputNumber for reminders,
+TimePicker range for quiet hours, Segmented for navigation and density.
 
-Empty, loading and closed states. Skeleton while connecting, Empty with one sentence when the game is closed, the map falls back to the newest save.
+Empty, loading and closed states. Skeleton while connecting, Empty with one sentence when the game is closed, the map
+falls back to the newest save.
 
-Navigation. Click a figure: detail. Click a problem: detail. "Show on map": map with the problems highlighted. Back: the browser-style back returns to the same dashboard selection (to be built; see gaps).
+Navigation. Click a figure: detail. Click a problem: detail. "Show on map": map with the problems highlighted. Back: the
+browser-style back returns to the same dashboard selection (to be built; see gaps).
 
 ## 6. Map drawing rules
 
-Machines: filled circle producing, ringed dot backed up, dashed ring idle, red triangle with † no power. Trains: filled arrow moving, grey square docked, hatched orange square with § stopped. Belts line grey 2 px, rails dashed, power lines dotted. Storage small squares. Players ringed arrow. Hatching is allowed because it carries meaning. Orange rings mark the current selection.
+Machines: filled circle producing, ringed dot backed up, dashed ring idle, red triangle with † no power. Trains: filled
+arrow moving, grey square docked, hatched orange square with § stopped. Belts line grey 2 px, rails dashed, power lines
+dotted. Storage small squares. Players ringed arrow. Hatching is allowed because it carries meaning. Orange rings mark
+the current selection.
 
 ## 7. Accessibility baseline
 
-Text contrast at least 4.5:1 on ground and surface (text3 on raised needs a check). Every icon-only button has an aria-label. Focus shows a 2 px light outline. Touch and click targets 32 px. Meters use role="meter" with a value text. Arrow-key paging does not fire inside inputs.
+Text contrast at least 4.5:1 on ground and surface (text3 on raised needs a check). Every icon-only button has an
+aria-label. Focus shows a 2 px light outline. Touch and click targets 32 px. Meters use role="meter" with a value text.
+Arrow-key paging does not fire inside inputs.
 
 ## 8. Decisions (Douwe, 2026-11-28)
 
 1. Dark theme only. No light theme.
-2. The Electron app uses real Ant Design components (React + Vite, `web/`, built into `public/app/`). The mock-up's antd theme tokens carry over directly (`web/src/theme.js`). The existing map stays as the Map tab until its own mock-up is approved.
-3. Orange only for selection and attention, never button fills. Primary buttons follow mock-up D v22: `#f5f5f5` fill with `#1d1d1d` text.
+2. The Electron app uses real Ant Design components (React + Vite, `web/`, built into `public/app/`). The mock-up's antd
+   theme tokens carry over directly (`web/src/theme.js`). The existing map stays as the Map tab until its own mock-up is
+   approved.
+3. Orange only for selection and attention, never button fills. Primary buttons follow mock-up D v22: `#f5f5f5` fill
+   with `#1d1d1d` text.
 4. No separate problem types for storage or area. Types stay Power, Trains, Supply.
-5. The top bar is a set of favourites, configurable by the user. It pins dashboard figures only (not single items or areas) and is edited on the bar itself, as in mock-up v23.
+5. The top bar is a set of favourites, configurable by the user. It pins dashboard figures only (not single items or
+   areas) and is edited on the bar itself, as in mock-up v23.
 6. Resolved problems come back as a new problem if the rule fires again.
 7. Full screen width, no maximum. Comparable sections sit side by side from 1600 px in a resizable Splitter.
 8. In-app feedback is an Ant message (max 3 stacked); alerts while the window is not focused are an Ant notification.
-9. The Map background is drawn from our own game data (grid, terrain tint, resource nodes), in a colour and a dark version with a toggle. It gets its own mock-up first.
+9. The Map background is drawn from our own game data (grid, terrain tint, resource nodes), in a colour and a dark
+   version with a toggle. It gets its own mock-up first.
 
 ## 8b. Still open
 
-- Top bar favourites: how many fit before it wraps? Default set: Power, Machines, Items short, Trains, Storage full. Copy the exact edit interaction from mock-up v23 into section 5.
+- Top bar favourites: how many fit before it wraps? Default set: Power, Machines, Items short, Trains, Storage full.
+  Copy the exact edit interaction from mock-up v23 into section 5.
 
 ## 9. Gaps in direction D
 
@@ -132,7 +235,8 @@ Text contrast at least 4.5:1 on ground and surface (text3 on raised needs a chec
 - No form for the control actions (FRM token) and no confirm pattern for risky actions.
 - Chart pattern: drafted for the History page (section 5); not yet reviewed against mock-up D.
 - No alert history pattern (the Notification and message rules above cover live feedback only).
-- No keyboard map of shortcuts, no focus order spec.- Copy rules (tone, number and unit formats, naming) are only implied. Proposed: sentence case, "No power" not "Unpowered", units after the number with a space.
+- No keyboard map of shortcuts, no focus order spec.- Copy rules (tone, number and unit formats, naming) are only
+  implied. Proposed: sentence case, "No power" not "Unpowered", units after the number with a space.
 - Second-monitor layout: built as the Dashboard's Simple mode (section 4).
 
 ## 10. Next steps

@@ -3,7 +3,19 @@ import assert from 'node:assert/strict';
 import {exportWork, mergeWork, parseWork} from '../web/src/workfile.js';
 
 const empty = {projects: [], phaseMap: {}, userTasks: [], extra: {}, done: {}};
-const file = {format: 'satiscope-work', version: 1, projects: [{name: 'Copper', phases: [{name: 'Foundations', tasks: ['Pour pad', {text: 'Place smelters', done: true, subtasks: ['Ingots', {text: 'Wire', done: true}]}]}], tasks: ['Survey']}], tasks: ['Loose']};
+const file = {
+    format: 'satiscope-work',
+    version: 1,
+    projects: [{
+        name: 'Copper',
+        phases: [{
+            name: 'Foundations',
+            tasks: ['Pour pad', {text: 'Place smelters', done: true, subtasks: ['Ingots', {text: 'Wire', done: true}]}]
+        }],
+        tasks: ['Survey']
+    }],
+    tasks: ['Loose']
+};
 
 test('parse accepts shorthand and normalises', () => {
     const r = parseWork(JSON.stringify(file));
@@ -13,7 +25,11 @@ test('parse accepts shorthand and normalises', () => {
 });
 
 test('parse reports every problem with its path', () => {
-    const bad = parseWork(JSON.stringify({format: 'satiscope-work', version: 1, projects: [{phases: [{name: 'A', tasks: [{done: 'x'}, 5]}]}]}));
+    const bad = parseWork(JSON.stringify({
+        format: 'satiscope-work',
+        version: 1,
+        projects: [{phases: [{name: 'A', tasks: [{done: 'x'}, 5]}]}]
+    }));
     assert.equal(bad.ok, false);
     assert.ok(bad.errors.some((e) => e.startsWith('projects[0].name')));
     assert.ok(bad.errors.some((e) => e.includes('phases[0].tasks[0].text')));

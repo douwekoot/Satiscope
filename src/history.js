@@ -2,31 +2,31 @@
 // Node >= 22.13), so graphs can look back hours or days. Only counts and totals are kept, never positions, and a
 // name only for the single biggest item. Retention is applied on every write: rows older than `retentionDays` are
 // deleted. retentionDays 0 = off: nothing is recorded and nothing is kept.
-import { mkdirSync, statSync } from 'node:fs';
+import {mkdirSync, statSync} from 'node:fs';
 import path from 'node:path';
 
-export const HISTORY_DEFAULTS = { enabled: true, retentionDays: 30, sampleSeconds: 60 };
+export const HISTORY_DEFAULTS = {enabled: true, retentionDays: 30, sampleSeconds: 60};
 const DAY = 86400000;
 
 // Metric -> how a bucket of samples is combined. 'max' for incident counters so a short blip is not averaged away.
 export const METRICS = {
-  powerUsedMW: 'avg',
-  powerCapacityMW: 'avg',
-  powerMaxMW: 'avg', // max consumption: what every machine would draw at full speed
-  batteryPct: 'avg',
-  fuseTripped: 'max',
-  machinesTotal: 'avg',
-  machinesProducing: 'avg',
-  machinesPaused: 'avg',
-  machinesBlocked: 'avg',
-  machinesIdle: 'avg',
-  machinesUnpowered: 'avg',
-  storageFull: 'avg',
-  trainsMoving: 'avg',
-  trainsDerailed: 'max',
-  trainsStuck: 'max',
-  topItem: 'top', // item with the largest net rate (either sign) in the bucket
-  topItemNetPerMin: 'top',
+    powerUsedMW: 'avg',
+    powerCapacityMW: 'avg',
+    powerMaxMW: 'avg', // max consumption: what every machine would draw at full speed
+    batteryPct: 'avg',
+    fuseTripped: 'max',
+    machinesTotal: 'avg',
+    machinesProducing: 'avg',
+    machinesPaused: 'avg',
+    machinesBlocked: 'avg',
+    machinesIdle: 'avg',
+    machinesUnpowered: 'avg',
+    storageFull: 'avg',
+    trainsMoving: 'avg',
+    trainsDerailed: 'max',
+    trainsStuck: 'max',
+    topItem: 'top', // item with the largest net rate (either sign) in the bucket
+    topItemNetPerMin: 'top',
 };
 const COLUMNS = Object.keys(METRICS);
 const MAX_POINTS = 2000;
@@ -36,170 +36,195 @@ const r2 = (n) => Math.round(n * 100) / 100;
 
 /** Validates a `history` settings change (known keys only, whole numbers in range). Throws with a short message. */
 export function cleanHistorySettings(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected an object');
-  const out = {};
-  if ('enabled' in input) {
-    if (typeof input.enabled !== 'boolean') throw new Error('enabled must be true or false');
-    out.enabled = input.enabled;
-  }
-  const whole = (k, lo, hi) => {
-    if (!(k in input)) return;
-    const v = input[k];
-    if (typeof v !== 'number' || !Number.isInteger(v) || v < lo || v > hi) throw new Error(`${k} must be a whole number from ${lo} to ${hi}`);
-    out[k] = v;
-  };
-  whole('retentionDays', 0, 3650);
-  whole('sampleSeconds', 10, 3600);
-  return out;
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected an object');
+    const out = {};
+    if ('enabled' in input) {
+        if (typeof input.enabled !== 'boolean') throw new Error('enabled must be true or false');
+        out.enabled = input.enabled;
+    }
+    const whole = (k, lo, hi) => {
+        if (!(k in input)) return;
+        const v = input[k];
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < lo || v > hi) throw new Error(`${k} must be a whole number from ${lo} to ${hi}`);
+        out[k] = v;
+    };
+    whole('retentionDays', 0, 3650);
+    whole('sampleSeconds', 10, 3600);
+    return out;
 }
 
 /** One Summary (analysis.analyze) to the compact metrics row. Null where the game gave nothing. */
 export function metricsOf(summary) {
-  const p = summary?.power;
-  const hasPower = !!p?.circuits?.length;
-  const bat = (p?.circuits || []).filter((c) => c.batteryCapacity > 0);
-  const batCap = bat.reduce((a, c) => a + c.batteryCapacity, 0);
-  const top = (summary?.items || []).reduce((best, i) => (!best || Math.abs(i.netPerMin) > Math.abs(best.netPerMin) ? i : best), null);
-  const m = summary?.machines;
-  const t = summary?.trains;
-  return {
-    powerUsedMW: hasPower ? r2(p.consumedMW) : null,
-    powerCapacityMW: hasPower ? r2(p.capacityMW) : null,
-    powerMaxMW: hasPower ? r2(p.maxConsumedMW) : null,
-    batteryPct: batCap > 0 ? r2(bat.reduce((a, c) => a + c.batteryPct * c.batteryCapacity, 0) / batCap) : null,
-    fuseTripped: hasPower ? (p.anyFuseTripped ? 1 : 0) : null,
-    machinesTotal: m ? num(m.total) : null,
-    machinesProducing: m ? num(m.producing) : null,
-    machinesPaused: m ? num(m.paused) : null,
-    machinesBlocked: m ? num(m.blocked) : null,
-    machinesIdle: m ? m.idle.length : null,
-    machinesUnpowered: m ? m.unpowered.length : null,
-    storageFull: summary?.storage ? summary.storage.full.length : null,
-    trainsMoving: t ? num(t.moving) : null,
-    trainsDerailed: t ? t.derailed.length : null,
-    trainsStuck: t ? t.stuck.length : null,
-    topItem: top ? String(top.name ?? top.className ?? '') : null,
-    topItemNetPerMin: top ? r2(top.netPerMin) : null,
-  };
+    const p = summary?.power;
+    const hasPower = !!p?.circuits?.length;
+    const bat = (p?.circuits || []).filter((c) => c.batteryCapacity > 0);
+    const batCap = bat.reduce((a, c) => a + c.batteryCapacity, 0);
+    const top = (summary?.items || []).reduce((best, i) => (!best || Math.abs(i.netPerMin) > Math.abs(best.netPerMin) ? i : best), null);
+    const m = summary?.machines;
+    const t = summary?.trains;
+    return {
+        powerUsedMW: hasPower ? r2(p.consumedMW) : null,
+        powerCapacityMW: hasPower ? r2(p.capacityMW) : null,
+        powerMaxMW: hasPower ? r2(p.maxConsumedMW) : null,
+        batteryPct: batCap > 0 ? r2(bat.reduce((a, c) => a + c.batteryPct * c.batteryCapacity, 0) / batCap) : null,
+        fuseTripped: hasPower ? (p.anyFuseTripped ? 1 : 0) : null,
+        machinesTotal: m ? num(m.total) : null,
+        machinesProducing: m ? num(m.producing) : null,
+        machinesPaused: m ? num(m.paused) : null,
+        machinesBlocked: m ? num(m.blocked) : null,
+        machinesIdle: m ? m.idle.length : null,
+        machinesUnpowered: m ? m.unpowered.length : null,
+        storageFull: summary?.storage ? summary.storage.full.length : null,
+        trainsMoving: t ? num(t.moving) : null,
+        trainsDerailed: t ? t.derailed.length : null,
+        trainsStuck: t ? t.stuck.length : null,
+        topItem: top ? String(top.name ?? top.className ?? '') : null,
+        topItemNetPerMin: top ? r2(top.netPerMin) : null,
+    };
 }
 
 export class HistoryStore {
-  /** file: path of the database, or ':memory:'. */
-  constructor({ file = ':memory:', enabled, retentionDays, sampleSeconds, now = Date.now } = {}) {
-    this.file = file;
-    this.now = now;
-    this.opts = { ...HISTORY_DEFAULTS };
-    this.setOptions({ enabled, retentionDays, sampleSeconds }, { prune: false });
-    if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
-    // Loaded here, not at import: the rest of the companion must run on a Node without node:sqlite.
-    const sqlite = process.getBuiltinModule?.('node:sqlite');
-    if (!sqlite) throw new Error('node:sqlite is not available (needs Node 22.13 or later)');
-    this.db = new sqlite.DatabaseSync(file);
-    if (file !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL');
-    const cols = COLUMNS.map((c) => `${c} ${c === 'topItem' ? 'TEXT' : 'REAL'}`).join(', ');
-    this.db.exec(`CREATE TABLE IF NOT EXISTS samples (t INTEGER PRIMARY KEY, ${cols})`);
-    // A database from an older version lacks the newer metrics: add the columns, old rows stay null there.
-    const have = new Set(this.db.prepare('PRAGMA table_info(samples)').all().map((c) => c.name));
-    for (const c of COLUMNS) if (!have.has(c)) this.db.exec(`ALTER TABLE samples ADD COLUMN ${c} ${c === 'topItem' ? 'TEXT' : 'REAL'}`);
-    this.insertSql = this.db.prepare(
-      `INSERT OR REPLACE INTO samples (t, ${COLUMNS.join(', ')}) VALUES (?, ${COLUMNS.map(() => '?').join(', ')})`);
-    this.lastT = this.db.prepare('SELECT MAX(t) AS t FROM samples').get().t ?? 0;
-    this.prune();
-  }
-
-  setOptions(change, { prune = true } = {}) {
-    const next = { ...this.opts };
-    for (const k of Object.keys(HISTORY_DEFAULTS)) if (change?.[k] !== undefined) next[k] = change[k];
-    this.opts = next;
-    if (prune && this.db) this.prune();
-  }
-
-  /** Recording needs the switch on and at least one day of retention. */
-  get active() {
-    return this.opts.enabled && this.opts.retentionDays > 0;
-  }
-
-  /** Delete rows older than the retention (everything when it is 0). Returns the number removed. */
-  prune(at = this.now()) {
-    const cutoff = this.opts.retentionDays > 0 ? at - this.opts.retentionDays * DAY : Number.MAX_SAFE_INTEGER;
-    const r = this.db.prepare('DELETE FROM samples WHERE t < ?').run(cutoff);
-    if (this.opts.retentionDays === 0) this.lastT = 0;
-    return Number(r.changes);
-  }
-
-  /** Store one sample of the Summary, at most once per sampleSeconds. Returns true when a row was written. */
-  record(summary, time = this.now()) {
-    if (!this.active || !summary) return false;
-    if (time - this.lastT < this.opts.sampleSeconds * 1000) return false;
-    this.insertRow(time, metricsOf(summary));
-    this.prune(time);
-    return true;
-  }
-
-  /** Write a row as is (demo seeding, tests); no throttle, no prune. */
-  insertRow(time, metrics) {
-    this.insertSql.run(time, ...COLUMNS.map((c) => metrics[c] ?? null));
-    if (time > this.lastT) this.lastT = time;
-  }
-
-  info() {
-    const r = this.db.prepare('SELECT COUNT(*) AS n, MIN(t) AS a, MAX(t) AS b FROM samples').get();
-    let sizeBytes = null;
-    if (this.file !== ':memory:') {
-      try { sizeBytes = statSync(this.file).size; } catch { /* file gone */ }
+    /** file: path of the database, or ':memory:'. */
+    constructor({file = ':memory:', enabled, retentionDays, sampleSeconds, now = Date.now} = {}) {
+        this.file = file;
+        this.now = now;
+        this.opts = {...HISTORY_DEFAULTS};
+        this.setOptions({enabled, retentionDays, sampleSeconds}, {prune: false});
+        if (file !== ':memory:') mkdirSync(path.dirname(file), {recursive: true});
+        // Loaded here, not at import: the rest of the companion must run on a Node without node:sqlite.
+        const sqlite = process.getBuiltinModule?.('node:sqlite');
+        if (!sqlite) throw new Error('node:sqlite is not available (needs Node 22.13 or later)');
+        this.db = new sqlite.DatabaseSync(file);
+        if (file !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL');
+        const cols = COLUMNS.map((c) => `${c} ${c === 'topItem' ? 'TEXT' : 'REAL'}`).join(', ');
+        this.db.exec(`CREATE TABLE IF NOT EXISTS samples
+                      (
+                          t
+                          INTEGER
+                          PRIMARY
+                          KEY,
+                          ${cols}
+                      )`);
+        // A database from an older version lacks the newer metrics: add the columns, old rows stay null there.
+        const have = new Set(this.db.prepare('PRAGMA table_info(samples)').all().map((c) => c.name));
+        for (const c of COLUMNS) if (!have.has(c)) this.db.exec(`ALTER TABLE samples
+            ADD COLUMN ${c} ${c === 'topItem' ? 'TEXT' : 'REAL'}`);
+        this.insertSql = this.db.prepare(
+            `INSERT
+            OR REPLACE INTO samples (t,
+            ${COLUMNS.join(', ')}
+            )
+            VALUES
+            (
+            ?,
+            ${COLUMNS.map(() => '?').join(', ')}
+            )`);
+        this.lastT = this.db.prepare('SELECT MAX(t) AS t FROM samples').get().t ?? 0;
+        this.prune();
     }
-    return {
-      ...this.opts,
-      active: this.active,
-      samples: Number(r.n),
-      oldest: r.a ?? null,
-      newest: r.b ?? null,
-      sizeBytes,
-      storage: this.file === ':memory:' ? 'memory' : 'file',
-      metrics: COLUMNS,
-    };
-  }
 
-  /**
-   * Samples from..to (ms since epoch), combined into buckets of `stepSeconds` (average; incident counters take the
-   * maximum). The step is at least the sample interval, and large enough for at most 2000 points. Columnar:
-   * t[i] goes with series[name][i] (null where the bucket had no value). Throws RangeError on bad input.
-   */
-  query({ from, to = this.now(), stepSeconds, metrics } = {}) {
-    to = Number(to);
-    from = Number(from ?? to - DAY);
-    if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new RangeError('from and to must be times with from <= to');
-    const names = metrics?.length ? metrics : COLUMNS;
-    for (const n of names) if (!(n in METRICS)) throw new RangeError(`unknown metric: ${n}`);
-    let step = stepSeconds === undefined ? 0 : Number(stepSeconds);
-    if (!Number.isFinite(step) || step < 0) throw new RangeError('step must be a number of seconds');
-    const rows = this.db.prepare('SELECT * FROM samples WHERE t >= ? AND t <= ? ORDER BY t').all(from, to);
-    step = Math.max(Math.round(step) || this.opts.sampleSeconds, Math.ceil((to - from) / 1000 / MAX_POINTS), 1);
-    const size = step * 1000;
-    const buckets = new Map();
-    for (const row of rows) {
-      const k = Math.floor(row.t / size);
-      if (!buckets.has(k)) buckets.set(k, []);
-      buckets.get(k).push(row);
+    setOptions(change, {prune = true} = {}) {
+        const next = {...this.opts};
+        for (const k of Object.keys(HISTORY_DEFAULTS)) if (change?.[k] !== undefined) next[k] = change[k];
+        this.opts = next;
+        if (prune && this.db) this.prune();
     }
-    const t = [];
-    const series = Object.fromEntries(names.map((n) => [n, []]));
-    for (const [k, list] of buckets) {
-      t.push(k * size);
-      let top = null;
-      for (const r of list) {
-        if (r.topItemNetPerMin !== null && (!top || Math.abs(r.topItemNetPerMin) > Math.abs(top.topItemNetPerMin))) top = r;
-      }
-      for (const n of names) {
-        if (METRICS[n] === 'top') { series[n].push(top ? top[n] : null); continue; }
-        const vals = list.map((r) => r[n]).filter((v) => v !== null);
-        series[n].push(!vals.length ? null : METRICS[n] === 'max' ? Math.max(...vals) : r2(vals.reduce((a, b) => a + b, 0) / vals.length));
-      }
-    }
-    return { from, to, stepSeconds: step, t, series };
-  }
 
-  close() {
-    try { this.db.close(); } catch { /* already closed */ }
-  }
+    /** Recording needs the switch on and at least one day of retention. */
+    get active() {
+        return this.opts.enabled && this.opts.retentionDays > 0;
+    }
+
+    /** Delete rows older than the retention (everything when it is 0). Returns the number removed. */
+    prune(at = this.now()) {
+        const cutoff = this.opts.retentionDays > 0 ? at - this.opts.retentionDays * DAY : Number.MAX_SAFE_INTEGER;
+        const r = this.db.prepare('DELETE FROM samples WHERE t < ?').run(cutoff);
+        if (this.opts.retentionDays === 0) this.lastT = 0;
+        return Number(r.changes);
+    }
+
+    /** Store one sample of the Summary, at most once per sampleSeconds. Returns true when a row was written. */
+    record(summary, time = this.now()) {
+        if (!this.active || !summary) return false;
+        if (time - this.lastT < this.opts.sampleSeconds * 1000) return false;
+        this.insertRow(time, metricsOf(summary));
+        this.prune(time);
+        return true;
+    }
+
+    /** Write a row as is (demo seeding, tests); no throttle, no prune. */
+    insertRow(time, metrics) {
+        this.insertSql.run(time, ...COLUMNS.map((c) => metrics[c] ?? null));
+        if (time > this.lastT) this.lastT = time;
+    }
+
+    info() {
+        const r = this.db.prepare('SELECT COUNT(*) AS n, MIN(t) AS a, MAX(t) AS b FROM samples').get();
+        let sizeBytes = null;
+        if (this.file !== ':memory:') {
+            try {
+                sizeBytes = statSync(this.file).size;
+            } catch { /* file gone */
+            }
+        }
+        return {
+            ...this.opts,
+            active: this.active,
+            samples: Number(r.n),
+            oldest: r.a ?? null,
+            newest: r.b ?? null,
+            sizeBytes,
+            storage: this.file === ':memory:' ? 'memory' : 'file',
+            metrics: COLUMNS,
+        };
+    }
+
+    /**
+     * Samples from..to (ms since epoch), combined into buckets of `stepSeconds` (average; incident counters take the
+     * maximum). The step is at least the sample interval, and large enough for at most 2000 points. Columnar:
+     * t[i] goes with series[name][i] (null where the bucket had no value). Throws RangeError on bad input.
+     */
+    query({from, to = this.now(), stepSeconds, metrics} = {}) {
+        to = Number(to);
+        from = Number(from ?? to - DAY);
+        if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new RangeError('from and to must be times with from <= to');
+        const names = metrics?.length ? metrics : COLUMNS;
+        for (const n of names) if (!(n in METRICS)) throw new RangeError(`unknown metric: ${n}`);
+        let step = stepSeconds === undefined ? 0 : Number(stepSeconds);
+        if (!Number.isFinite(step) || step < 0) throw new RangeError('step must be a number of seconds');
+        const rows = this.db.prepare('SELECT * FROM samples WHERE t >= ? AND t <= ? ORDER BY t').all(from, to);
+        step = Math.max(Math.round(step) || this.opts.sampleSeconds, Math.ceil((to - from) / 1000 / MAX_POINTS), 1);
+        const size = step * 1000;
+        const buckets = new Map();
+        for (const row of rows) {
+            const k = Math.floor(row.t / size);
+            if (!buckets.has(k)) buckets.set(k, []);
+            buckets.get(k).push(row);
+        }
+        const t = [];
+        const series = Object.fromEntries(names.map((n) => [n, []]));
+        for (const [k, list] of buckets) {
+            t.push(k * size);
+            let top = null;
+            for (const r of list) {
+                if (r.topItemNetPerMin !== null && (!top || Math.abs(r.topItemNetPerMin) > Math.abs(top.topItemNetPerMin))) top = r;
+            }
+            for (const n of names) {
+                if (METRICS[n] === 'top') {
+                    series[n].push(top ? top[n] : null);
+                    continue;
+                }
+                const vals = list.map((r) => r[n]).filter((v) => v !== null);
+                series[n].push(!vals.length ? null : METRICS[n] === 'max' ? Math.max(...vals) : r2(vals.reduce((a, b) => a + b, 0) / vals.length));
+            }
+        }
+        return {from, to, stepSeconds: step, t, series};
+    }
+
+    close() {
+        try {
+            this.db.close();
+        } catch { /* already closed */
+        }
+    }
 }
