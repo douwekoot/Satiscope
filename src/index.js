@@ -98,6 +98,7 @@ try {
         demoUpdate: opts['demo-update'],
         printSummary: !opts.headless,
         log: (line) => console.log(line),
+        onStop: () => shutdown(),
     });
 } catch (e) {
     console.error(e.message);

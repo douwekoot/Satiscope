@@ -74,6 +74,9 @@ test('server: binds to 127.0.0.1, serves pages and APIs, rejects foreign Host', 
 
     assert.equal((await get(srv.port, '/api/status', 'evil.example:80')).status, 403);
     assert.equal((await get(srv.port, '/api/status', `localhost:${srv.port}`)).status, 200);
+    const status = JSON.parse((await get(srv.port, '/api/status')).body);
+    assert.equal(status.mode, 'live'); // the app refuses a companion of the wrong kind
+    assert.match(status.version, /^[0-9]+.[0-9]+.[0-9]+/);
 
     const st = JSON.parse((await get(srv.port, '/api/static')).body);
     assert.equal(st.belts.length, 1);
@@ -468,4 +471,21 @@ test('server: the game launch endpoint refuses foreign posts and a running game'
     assert.equal(await quit({'Content-Type': 'application/json', Origin: 'http://evil.example'}), 403);
     assert.equal(await quit({'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`}), 409);
     await srv.close();
+});
+
+test('server: POST /api/stop calls onStop only with the same-Origin JSON guard', async (t) => {
+    let stopped = 0;
+    const srv = new CompanionServer({port: 0, mode: 'demo', fetchFn: async () => [], onStop: () => stopped++});
+    const addr = await srv.listen();
+    srv.port = addr.port; // port 0 -> real port for the Origin check
+    t.after(() => srv.close());
+    const origin = `http://127.0.0.1:${addr.port}`;
+    const post = (headers) => fetch(`${origin}/api/stop`, {method: 'POST', headers, body: '{}'});
+    assert.equal((await post({'Content-Type': 'application/json', Origin: 'http://evil.example'})).status, 403);
+    assert.equal((await post({'Content-Type': 'text/plain', Origin: origin})).status, 403);
+    assert.equal((await post({'Content-Type': 'application/json', Origin: origin})).status, 200);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(stopped, 1);
+    const st = await (await fetch(`${origin}/api/status`)).json();
+    assert.equal(st.mode, 'demo');
 });
