@@ -71,7 +71,7 @@ export function FloorsBlock({area, ids, setIds, onError}) {
                         : <Button size="small" icon={<Tabler name="checks" size={14}/>} onClick={() => setSelecting(true)}>Select</Button>}
                 </Flex>
             </Flex>
-            <Table size="small" pagination={false} rowKey="id" columns={columns} dataSource={rows} showHeader={false}
+            <Table size="small" pagination={false} rowKey="id" columns={columns} dataSource={rows} scroll={{y: 264}}
                    rowClassName={(f) => (ids.includes(f.id) ? 'floor-on' : '')}
                    rowSelection={selecting ? {selectedRowKeys: ids, onChange: setIds, columnWidth: 32} : undefined}
                    onRow={(f) => ({
