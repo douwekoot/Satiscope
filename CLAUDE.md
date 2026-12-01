@@ -99,6 +99,9 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   (`live.phases`); `stockList` is the Building stock table (`live.stock`, shown only with a stock floor).
   Each floor carries `box` and `ids`, each area `lifts` (elevator x, y, stop heights in m), for the Work
   sheet's floor-stack side view.
+  Your edits (Edit area on the map card, `POST /api/areas/edit`, settings key `areaEdits` per world) go in as
+  `opts.edits`: `applyEdits` gives an area your name and box, remembered by an anchor in cm, and exactly the machines
+  inside the box count as that area (the rest re-cluster).
   `StorageWatch` (held by the server) marks storage as empty or stale (unchanged for 30+ min, paused time excluded).
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`
@@ -265,7 +268,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   join), Storage. Power uses the game's words (Consumption, Max consumption, Capacity, Production), not
   Used/Peak/Headroom. There is no History page: the saved-history charts live on Power (`ForecastCard`, then "Power over
   time" in the in-game power graph look: `PowerGraph`, plain game-coloured lines, live-value legend, battery gauge) and
-  Overview ("Over time": machines, biggest net rate, storage full). Data comes from `/api/history` (1 h / 24 h / 7 d,
+  Overview ("Over time": machines, biggest net rate, storage full). Data comes from `/api/history` (1 h / 24 h / 7 d, or Custom: a from-to RangePicker kept in `sc-history-custom`,
   polled every 30 s); charts are `chart.jsx` `TimeChart` (hand-drawn SVG, shared crosshair, lines broken at nulls and
   time gaps); `forecast.jsx` `ForecastCard` reads `/api/forecast` and hides on 404/503, `ForecastFigure` is the
   Dashboard favourite `forecast`. `history.jsx` holds `useHistory`, the shared range (`sc-history-range`, `RangePick`)
@@ -326,7 +329,9 @@ the DOM directly). The Map page's detail card and pin form float over the map, s
   interfaces; the README tells users to block its port inbound in Windows Firewall. Keep that advice. Never print or
   copy the FRM token.
 - **Electron renderer stays sandboxed:** `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, no
-  preload, no permissions. Only `http://127.0.0.1:<port>` loads in app windows; other http (s) links go to
+  preload, no permissions. The window is frameless (`frame: false`): `web/src/main.jsx` draws the title bar and
+  caption buttons, which navigate to `/__window/minimize|maximize|close`; `harden()` in `electron/main.cjs` cancels that
+  navigation and acts (no preload, no IPC). Only `http://127.0.0.1:<port>` loads in app windows; other http (s) links go to
   `shell.openExternal`, everything else is dropped. Don't add a preload or IPC without a clear need.
 - **No AI in the product.** Tips and advice are rule-based only. Don't add or pitch LLM features.
 - **3D models:** slugs are area names lowercased with dashes (`slugOf`). three.js is served from node_modules by a

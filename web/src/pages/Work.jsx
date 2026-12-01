@@ -727,7 +727,7 @@ export default function Work({go}) {
                                                                                     <MedicineBoxOutlined/>}>Doctor</Tag></Tooltip> : null}
                         {pinsOf(t).length ? <Tooltip title="Has a pin on the map"><Tag style={{margin: 0}}
                                                                                        icon={<Tabler name="map-pin"
-                                                                                                     size={12}/>}>{pinsOf(t).length > 1 ? `${pinsOf(t).length} pins` : 'Pin'}</Tag></Tooltip> : null}
+                                                                                                     size={12} style={{verticalAlign: 'middle'}}/>}>{pinsOf(t).length > 1 ? `${pinsOf(t).length} pins` : 'Pin'}</Tag></Tooltip> : null}
                         {group !== 'area' && t.area ? <span>{t.area.name}</span> : null}
                         {group !== 'phase' ? <Tag style={{margin: 0}}>{phaseName(phaseOf(t))}</Tag> : null}
                         {t.impact ? <Flex align="center" gap={4}>{t.impact.sev ?

@@ -206,7 +206,7 @@ their card, problems never do.
 | `aria-label` on icon buttons         | an icon button with no name                                      |
 
 Never: gradients, glows, box shadows, a light theme, a second typeface, a hero banner with three cards and a footer,
-emoji as icons, orange button fills.
+emoji as icons, orange button fills (the rail's Play Satisfactory button is the one deliberate exception).
 
 ## 7. Checklist before you finish UI work
 
