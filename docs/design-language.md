@@ -29,7 +29,7 @@ Colour (dark only for now)
 | text2   | `#d4d4d4`                      | secondary text, producing marks                                                                                              |
 | text3   | `#a3a3a3`                      | labels, captions                                                                                                             |
 | text4   | `#8f8f94`                      | tertiary, disabled                                                                                                           |
-| orange  | `#ff6f00`                      | attention and selection only: selection underline, selected row edge, rings on the map, problem alerts. Never a button fill. |
+| orange  | `#ff6f00`                      | attention and selection only: selection underline, selected row edge, rings on the map, problem alerts. Never a button fill, with one deliberate exception: the rail's Play Satisfactory button (like the launcher's Play). |
 | primary | `#f5f5f5` fill, `#1d1d1d` text | primary button (as in D v22)                                                                                                 |
 | red     | `#ff4d4f`                      | no power, derailed                                                                                                           |
 | ink     | `#1d1d1d`                      | text on orange fills                                                                                                         |
@@ -219,7 +219,10 @@ Arrow-key paging does not fire inside inputs.
    areas) and is edited on the bar itself, as in mock-up v23.
 6. Resolved problems come back as a new problem if the rule fires again.
 7. Full screen width, no maximum. Comparable sections sit side by side from 1600 px in a resizable Splitter.
-8. In-app feedback is an Ant message (max 3 stacked); alerts while the window is not focused are an Ant notification.
+8. In-app feedback is an Ant message (max 3 stacked), in Ant Design's dark showcase shape (`#1f1f1f` surface,
+   radius 8; `theme.js` `components.Message`) that comes in with a quiet 160 ms fade and a 4 px drop (`styles.css`
+   `sc-msg-in`, off under reduced motion), with icon colours from the app palette (orange warning, red
+   error, grey info and success); alerts while the window is not focused are an Ant notification.
 9. The Map background is drawn from our own game data (grid, terrain tint, resource nodes), in a colour and a dark
    version with a toggle. It gets its own mock-up first.
 

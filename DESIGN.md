@@ -62,7 +62,7 @@ Theme: dark only.
 
 Rules:
 
-- The One Attention Colour Rule. Orange means "look here" or "this is selected". It is never a button fill.
+- The One Attention Colour Rule. Orange means "look here" or "this is selected". It is never a button fill, except the rail's Play Satisfactory button (a deliberate exception, like the launcher's Play).
 - The Red Is Power Rule. Red is only for no power and derailed trains.
 - The Primary Button Rule. Primary buttons are `#f5f5f5` with `#1d1d1d` text, no shadow.
 - The State Shape Rule. Every state has its own icon shape and a text label, never colour alone. Reference marks stay: †

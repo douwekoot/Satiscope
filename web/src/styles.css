@@ -15,6 +15,7 @@
     --orange: #ff6f00;
     --red: #ff4d4f;
     --ink: #1d1d1d;
+    --vh: 100vh;
     color-scheme: dark;
 }
 
@@ -27,7 +28,106 @@ html, body {
 }
 
 #root {
-    min-height: 100vh;
+    min-height: var(--vh);
+}
+
+/* Desktop app: custom title bar above the app. The page no longer scrolls; #root does, so sticky parts stay under the bar. */
+html.electron {
+    --vh: calc(100vh - 32px);
+    --titlebar-h: 32px;
+}
+
+html.electron, html.electron body {
+    height: 100vh;
+    overflow: hidden;
+}
+
+html.electron #frame {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+#titlebar {
+    flex: none;
+    box-sizing: border-box;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 4px 0 12px;
+    background: var(--ground);
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    font-size: 12px;
+    font-weight: 500;
+    user-select: none;
+    -webkit-app-region: drag;
+}
+
+#titlebar img {
+    display: block;
+}
+
+/* In the desktop app the name and logo live in the title bar only. */
+html.electron .sider .brand,
+html.electron .topbar .brand {
+    display: none;
+}
+
+#titlebar .tbname {
+    color: var(--text);
+    letter-spacing: 0.02em;
+}
+
+#titlebar .tbfill {
+    flex: 1;
+}
+
+/* Satiscope's own caption buttons: small rounded keys inset in the bar, not Windows' full-height blocks. Close turns
+   light on hover (no red: red means no power or derailed). */
+#titlebar .tbcaps {
+    display: flex;
+    gap: 2px;
+    -webkit-app-region: no-drag;
+}
+
+#titlebar .tbcaps button {
+    width: 30px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text3);
+    cursor: pointer;
+}
+
+#titlebar .tbcaps button:hover {
+    background: var(--raised);
+    color: var(--text);
+}
+
+#titlebar .tbcaps button:active {
+    background: var(--border);
+}
+
+#titlebar .tbcaps button:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: -2px;
+}
+
+#titlebar .tbcaps .tbclose:hover {
+    background: var(--text);
+    color: var(--ink);
+}
+
+html.electron #root {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
 }
 
 .brand {
@@ -135,6 +235,18 @@ html, body {
 
     .pagehead h1 {
         font-size: 20px;
+    }
+}
+
+/* Messages come in with a quiet 160 ms fade and a 4 px drop (theme.js components.Message times the rest). */
+.ant-message-notice-wrapper {
+    animation: sc-msg-in 0.16s ease-out both;
+}
+
+@keyframes sc-msg-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
     }
 }
 
@@ -561,8 +673,19 @@ html, body {
 .content.mappage {
     padding: 12px 8px 8px;
     gap: 10px;
-    height: 100vh;
+    height: var(--vh);
     box-sizing: border-box;
+}
+
+/* The map runs nearly edge to edge, but its page head sits where every other page has it (16px 24px from the corner). */
+.content.mappage > .pagehead {
+    padding: 4px 16px 0;
+}
+
+@media (max-width: 767px) {
+    .content.mappage > .pagehead {
+        padding: 0 4px;
+    }
 }
 
 .content.mappage > .mapwrap {
@@ -580,7 +703,7 @@ html, body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-    height: calc(100vh - 230px);
+    height: calc(var(--vh) - 230px);
     min-height: 520px;
 }
 
@@ -950,7 +1073,7 @@ html, body {
    under it holds the top problem, the next problems (as many rows as fit) and the figures. Below 900 px the strip
    stacks the problem over Next and the figures. */
 .content.simple {
-    height: 100vh;
+    height: var(--vh);
     box-sizing: border-box;
     overflow: hidden;
     gap: 12px;
@@ -1533,7 +1656,7 @@ html, body {
 .sider .ant-layout-sider-children {
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 44px);
+    height: calc(var(--vh) - 44px);
 }
 
 .railbody {
@@ -1590,9 +1713,12 @@ html, body {
     margin-top: 0;
 }
 
+/* Collapsed rail: a square centred on the same axis as the menu icons below it. */
 .ant-layout-sider-collapsed .railplay {
     padding: 0;
     justify-content: center;
+    width: 40px;
+    margin-inline: auto;
 }
 
 .railfoot .ant-menu-inline > .ant-menu-item {
@@ -1621,7 +1747,7 @@ html, body {
 .sider.ant-layout-sider {
     position: sticky;
     top: 0;
-    height: 100vh;
+    height: var(--vh);
     align-self: flex-start;
 }
 

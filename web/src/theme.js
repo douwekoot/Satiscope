@@ -75,6 +75,25 @@ export const themeConfig = {
         Pagination: {colorPrimary: C.text, colorPrimaryHover: '#ffffff', itemActiveBg: C.raised},
         Segmented: {itemSelectedBg: C.border, trackBg: C.ground, itemColor: C.text3, itemSelectedColor: C.text},
         Statistic: {titleFontSize: 12, contentFontSize: 24},
+        // Messages keep Ant Design's dark showcase surface, radius, text and motion; the type icons stay within the
+        // design language: orange for attention (warning), red for errors, neutral grey for info and success.
+        Message: {
+            colorPrimary: C.orange,
+            colorSuccess: C.text2,
+            colorWarning: C.orange,
+            colorError: C.red,
+            colorInfo: C.text2,
+            colorBgElevated: '#1f1f1f',
+            colorText: 'rgba(255, 255, 255, 0.85)',
+            borderRadiusLG: 8,
+            // The one moving part of the app: a quiet 160 ms fade with a 4 px drop (styles.css .ant-message), so a
+            // message neither pops in nor draws the eye. Stacking and leaving use the same 160 ms.
+            motion: true,
+            motionDurationFast: '0.16s',
+            motionDurationMid: '0.16s',
+            motionDurationSlow: '0.16s',
+            motionEaseInOut: 'ease-out'
+        },
         Alert: {
             colorWarningBg: C.raised,
             colorWarningBorder: C.orange,
