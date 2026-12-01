@@ -453,5 +453,19 @@ test('server: the game launch endpoint refuses foreign posts and a running game'
     assert.equal(await post({'Content-Type': 'application/json', Origin: 'http://evil.example'}), 403);
     srv.setOnline(true);
     assert.equal(await post({'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`}), 409);
+    // Quit: a foreign post is refused, and with no game running there is nothing to quit.
+    const quit = (headers) => new Promise((resolve, reject) => {
+        const r = http.request({
+            host: '127.0.0.1', port, path: '/api/game/quit', method: 'POST',
+            headers: {Host: `127.0.0.1:${port}`, ...headers}
+        }, (res) => {
+            res.resume();
+            res.on('end', () => resolve(res.statusCode));
+        });
+        r.on('error', reject);
+        r.end('{}');
+    });
+    assert.equal(await quit({'Content-Type': 'application/json', Origin: 'http://evil.example'}), 403);
+    assert.equal(await quit({'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`}), 409);
     await srv.close();
 });

@@ -50,6 +50,7 @@ import {useDoctorLifecycle} from './doctorstate.jsx';
 import Storage from './pages/Storage.jsx';
 import Settings from './pages/Settings.jsx';
 import Simple from './pages/Simple.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
 import {useStore} from './store.js';
 import AppContextMenu from './contextmenu.jsx';
 import './styles.css';
@@ -199,29 +200,51 @@ function StatusLine() {
 function Banner({go}) {
     const c = useCompanion();
     const gs = gameState(c);
-    const {message} = AntApp.useApp();
-    const [starting, setStarting] = useState(false);
-    const g = c.status?.game;
-    // The game is not running at all (not "running but no world loaded"): offer to start it, like the launcher's Play button.
-    const canPlay = !!g && !g.running && !!g.launcher;
-    const play = () => {
-        setStarting(true);
-        fetch('/api/game/launch', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
-            .then((r) => (r.ok ? message.success('Starting Satisfactory in your launcher.') : r.json().then((d) => Promise.reject(new Error(d.error || r.status)))))
-            .catch((e) => message.error(`Could not start Satisfactory: ${e.message}.`))
-            .finally(() => setTimeout(() => setStarting(false), 8000));
-    };
     if (gs === 'paused') return <Alert type="info" showIcon={false} title="Game paused"
                                        description="Figures are frozen. Tips and alerts wait until you unpause."/>;
-    if (gs === 'closed') {
-        return <Alert type="info" showIcon={false} title="Satisfactory is not running"
-                      description={c.status?.last ? `Showing the last known state from ${seenAt(c.status.last.time)}. Figures update when you load a world.` : 'Live figures need the game. The map still works from your newest save.'}
-                      action={<Flex gap={8}>{canPlay ?
-                          <Button type="primary" icon={<Tabler name="player-play"/>} loading={starting} onClick={play}>Play
-                              Satisfactory</Button> : null}<Button onClick={() => go('map')}>Open
-                          map</Button></Flex>}/>;
-    }
     return null;
+}
+
+/* Play / Quit Satisfactory, in the rail just above the foot's separator. Play shows while the game is not running at all
+   (not "running but no world loaded"), like the launcher's Play button; Quit (red text and border on a default button,
+   not Ant's danger button) while it runs. Quit ends the game at once, without asking. */
+function PlayGame({collapsed}) {
+    const c = useCompanion();
+    const {message} = AntApp.useApp();
+    const [busy, setBusy] = useState(false);
+    const g = c.status?.game;
+    const running = !!g?.running;
+    // The game starting or stopping is the answer to the click: drop the spinner then.
+    useEffect(() => setBusy(false), [running]);
+    if (!g || !g.launcher) return null;
+    const send = (path, ok, fail) => {
+        setBusy(true);
+        fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
+            .then((r) => (r.ok ? message.success(ok) : r.json().then((d) => Promise.reject(new Error(d.error || r.status)))))
+            .catch((e) => {
+                message.error(`${fail}: ${e.message}.`);
+                setBusy(false);
+            });
+        // The launcher can take a while to bring the game up; do not leave the button spinning forever.
+        setTimeout(() => setBusy(false), 30000);
+    };
+    const label = running ? 'Quit Satisfactory' : 'Play Satisfactory';
+    return (
+        <Tooltip title={collapsed ? label : null} placement="right">
+            {running ? (
+                <Button className="railplay railquit" icon={<Tabler name="door-exit"/>} loading={busy} aria-label={label}
+                        onClick={() => send('/api/game/quit', 'Closing Satisfactory…', 'Could not quit Satisfactory')}>
+                    {collapsed ? null : label}
+                </Button>
+            ) : (
+                <Button className="railplay" type="primary" icon={<Tabler name="player-play"/>} loading={busy}
+                        aria-label={label}
+                        onClick={() => send('/api/game/launch', 'Starting Satisfactory in your launcher.', 'Could not start Satisfactory')}>
+                    {collapsed ? null : label}
+                </Button>
+            )}
+        </Tooltip>
+    );
 }
 
 /* After an update the new version starts, and says so once: a small friendly message ("Updated to 0.1-a7!"). The version the
@@ -407,7 +430,9 @@ function Shell() {
             </Flex>
             <UpdatedNotice/>
             <Banner go={go}/>
-            {Page ? <Page key={window.location.hash} go={go}/> : <Placeholder page={page}/>}
+            <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={window.location.hash}>
+                {Page ? <Page key={window.location.hash} go={go}/> : <Placeholder page={page}/>}
+            </ErrorBoundary>
         </Layout.Content>
     );
 
@@ -421,7 +446,7 @@ function Shell() {
                 </Layout.Header>
                 <Drawer open={navOpen} onClose={() => setNavOpen(false)} placement="left" width={240} title={<Brand/>}
                         closable={{'aria-label': 'Close pages'}}
-                        styles={{body: {padding: 4, display: 'flex', flexDirection: 'column'}}}>{menu}<RailFoot
+                        styles={{body: {padding: 4, display: 'flex', flexDirection: 'column'}}}>{menu}<PlayGame/><RailFoot
                     page={page} go={go} onPick={() => setNavOpen(false)}/></Drawer>
                 {content}
             </Layout>
@@ -432,7 +457,7 @@ function Shell() {
                               collapsedWidth={64} className="sider"
                               trigger={<SiderTrigger collapsed={collapsed}/>}>
                     <Brand collapsed={collapsed}/>
-                    <div className="railbody">{menu}<RailFoot page={page} go={go} collapsed={collapsed}/></div>
+                    <div className="railbody">{menu}<PlayGame collapsed={collapsed}/><RailFoot page={page} go={go} collapsed={collapsed}/></div>
                 </Layout.Sider>
                 <Layout>{content}</Layout>
             </Layout>
@@ -471,7 +496,7 @@ export default function App() {
     return (
         <ConfigProvider theme={themeConfig}>
             <AntApp message={{maxCount: 3}} notification={{placement: 'bottomRight'}}>
-                <CompanionProvider><Shell/><RightClickMenu/><RestartOverlay/></CompanionProvider>
+                <ErrorBoundary><CompanionProvider><Shell/><RightClickMenu/><RestartOverlay/></CompanionProvider></ErrorBoundary>
             </AntApp>
         </ConfigProvider>
     );

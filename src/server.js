@@ -15,7 +15,7 @@ import {BACKUP_DEFAULTS, cleanBackupSettings} from './backups.js';
 import {UPDATE_DEFAULTS, cleanUpdateSettings} from './updater.js';
 import {Doctor} from './doctor.js';
 import {loadLastState, saveLastState} from './laststate.js';
-import {gameLauncher, gameRunning, launchGame} from './game.js';
+import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
@@ -32,6 +32,7 @@ const TYPES = {
     '.jpg': 'image/jpeg',
     '.png': 'image/png',
     '.svg': 'image/svg+xml',
+    '.gif': 'image/gif',
     '.json': 'application/json; charset=utf-8',
     '.md': 'text/markdown; charset=utf-8',
 };
@@ -39,7 +40,7 @@ const TYPES = {
 // 3D models: public/models/<slug>/{as-built,rebuild}.json and notes.md.
 const ASSET = /^\/(?:[\w-]+\.(?:js|css)|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png|models\/[\w-]+\/(?:as-built\.json|rebuild\.json|notes\.md))$/;
 // Bundle files of the new app (public/app/assets): one flat name each, hashed by the build.
-const APP_ASSET = /^\/app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg)$/;
+const APP_ASSET = /^\/app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg|gif)$/;
 // three.js for the 3D model page, a fixed list from node_modules (no path from the request reaches the disk).
 const NODE_MODULES = path.join(PUBLIC, '..', 'node_modules');
 const VENDOR = {
@@ -560,6 +561,16 @@ export class CompanionServer {
                 return json(res, {started: launchGame(this.launcher ?? gameLauncher())});
             } catch (e) {
                 return json(res, {error: e.message}, 404);
+            }
+        }
+        if (req.method === 'POST' && p === '/api/game/quit') {
+            if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+            if (!this.game?.running) return json(res, {error: 'Game is not running'}, 409);
+            try {
+                if (!await quitGame()) return json(res, {error: 'Game is not running'}, 409);
+                return json(res, {stopped: true});
+            } catch (e) {
+                return json(res, {error: e.message}, 500);
             }
         }
         if (req.method === 'POST' && p.startsWith('/api/update/')) return this.#postUpdate(p, req, res);

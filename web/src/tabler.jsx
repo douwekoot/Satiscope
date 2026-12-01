@@ -15,6 +15,8 @@ import playerPlay from '@tabler/icons/outline/player-play.svg?raw';
 import shape from '@tabler/icons/outline/shape.svg?raw';
 import textSize from '@tabler/icons/outline/text-size.svg?raw';
 import map2 from '@tabler/icons/outline/map-2.svg?raw';
+import brandGithub from '@tabler/icons/outline/brand-github.svg?raw';
+import doorExit from '@tabler/icons/outline/door-exit.svg?raw';
 
 const RAW = {
     notes: notes,
@@ -30,13 +32,15 @@ const RAW = {
     'text-size': textSize,
     'player-play': playerPlay,
     droplet,
-    'arrow-bar-down': arrowBarDown
+    'arrow-bar-down': arrowBarDown,
+    'door-exit': doorExit,
+    'brand-github': brandGithub
 };
 const cache = {};
 
 /** Path data (24 x 24 box, stroke 2) of an icon, without the empty bounding path. */
 export function tablerPaths(name) {
-    return cache[name] ??= [...RAW[name].matchAll(/<path\s+d="([^"]+)"/g)].map((m) => m[1]);
+    return cache[name] ??= [...(RAW[name] ?? '').matchAll(/<path\s+d="([^"]+)"/g)].map((m) => m[1]);
 }
 
 export function Tabler({name, size = 14, stroke = 2, style, ...p}) {

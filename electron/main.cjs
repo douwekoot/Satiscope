@@ -162,6 +162,44 @@ async function ensureCompanion() {
     throw new Error(`The companion did not answer on ${ORIGIN} within 30 s.`);
 }
 
+// ---- live reload (from source only) ----
+// A rebuilt web app (public/app, written by `vite build --watch`, see scripts/dev-app.js) reloads the window; a change
+// in src/ restarts the companion when this app started it, then reloads.
+function watchSource() {
+    if (app.isPackaged) return;
+    let timer = null;
+    let restart = false;
+    const fire = () => {
+        timer = null;
+        const doRestart = restart;
+        restart = false;
+        const reload = () => { if (win && !win.isDestroyed()) win.webContents.reloadIgnoringCache(); };
+        if (!doRestart || !companion) return reload();
+        console.log('[app] source changed, restarting the companion');
+        const old = companion;
+        companion = null;
+        old.once('exit', async () => {
+            companion = startCompanion();
+            const child = companion;
+            for (let i = 0; i < 300 && child.exitCode === null; i++) {
+                if (await getStatus(1000)) break;
+                await new Promise((r) => setTimeout(r, 100));
+            }
+            reload();
+        });
+        old.kill();
+    };
+    const hit = (isSrc) => (_e, name) => {
+        if (isSrc && !/\.(js|json)$/.test(String(name || ''))) return;
+        if (isSrc) restart = true;
+        clearTimeout(timer);
+        timer = setTimeout(fire, 400);
+    };
+    for (const [dir, isSrc] of [['public', false], ['src', true]]) {
+        try { fs.watch(path.join(ROOT, dir), {recursive: true}, hit(isSrc)); } catch { /* not watchable */ }
+    }
+}
+
 // ---- window state ----
 const stateFile = () => path.join(app.getPath('userData'), 'window-state.json');
 
@@ -436,6 +474,7 @@ if (!app.requestSingleInstanceLock()) {
         if (!win) return; // closed while the companion started
         win.loadURL(`${ORIGIN}/`);
         listenForAlerts();
+        watchSource();
         createWindowTray();
         if (ATTACH) followCompanion();
     });

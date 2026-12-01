@@ -45,3 +45,23 @@ export function launchGame(launcher = gameLauncher()) {
     spawn('cmd.exe', ['/c', 'start', '', launcher.uri], {detached: true, stdio: 'ignore', windowsHide: true}).unref();
     return launcher.kind;
 }
+
+/** Stops the running Satisfactory processes (force, with children). Resolves false when the game is not running. */
+export async function quitGame() {
+    const processes = await new Promise((resolve) => {
+        execFile('tasklist.exe', ['/FO', 'CSV', '/NH'], {windowsHide: true, maxBuffer: 8 * 1024 * 1024}, (err, out) => {
+            if (err) return resolve([]);
+            resolve(String(out).split(/\r?\n/)
+                .map((l) => l.split(',')[0]?.replace(/"/g, ''))
+                .filter((name) => name && GAME_EXE.test(name)));
+        });
+    });
+    if (!processes.length) return false;
+    await Promise.all(processes.map((name) => new Promise((resolve, reject) => {
+        execFile('taskkill.exe', ['/IM', name, '/T', '/F'], {windowsHide: true}, (err) => {
+            if (err) return reject(err);
+            resolve();
+        });
+    })));
+    return true;
+}
