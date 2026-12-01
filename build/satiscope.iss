@@ -70,14 +70,15 @@ Name: "map"; Description: "Download the world map background from the Satisfacto
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{userprograms}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: startmenu; AppUserModelID: "local.satiscope"
-Name: "{userdesktop}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: desktopicon; AppUserModelID: "local.satiscope"
-Name: "{userstartup}\Satiscope"; Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; AppUserModelID: "local.satiscope"
+Name: "{userprograms}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: startmenu; IconFilename: "{app}\Satiscope.exe"; AppUserModelID: "local.satiscope"
+Name: "{userdesktop}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: desktopicon; IconFilename: "{app}\Satiscope.exe"; AppUserModelID: "local.satiscope"
+Name: "{userstartup}\Satiscope"; Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; IconFilename: "{app}\Satiscope.exe"; AppUserModelID: "local.satiscope"
 
 [Registry]
 ; The taskbar button and its jump list take their name and icon from the app's AppUserModelID (set in electron/main.cjs).
+; IconUri must be an image file (png or ico), not the exe: Windows shows a blank icon for an exe there.
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\local.satiscope"; ValueType: string; ValueName: "DisplayName"; ValueData: "Satiscope"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\AppUserModelId\local.satiscope"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\Satiscope.exe"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\local.satiscope"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\resources\app\electron\icon.png"; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; Flags: nowait runhidden
