@@ -22,6 +22,8 @@ export const STATIC_ENDPOINTS = [
     'getBelts', 'getPipes', 'getTrainRails', 'getHypertube',
     'getCables', 'getPowerPoles', 'getResourceNode', 'getHyperEntrance',
 ];
+// After Play, the launcher may update the game before it starts: the button shows Starting for up to this long.
+const STARTING_MS = 15 * 60 * 1000;
 const PAGES = {'/map': 'map.html', '/tips': 'tips.html', '/model': 'model.html'};
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -70,6 +72,7 @@ export class CompanionServer {
                     loadSave = null, // async () => ({ static, live, file, time }) when the game is not running
                     maxFeed = 30,
                     areaOpts = {}, // Work layer options (companion.config.json "areas")
+                    areaEdits = {}, // your area names and boxes per world (settings key areaEdits, POST /api/areas/edit)
                     alertEngine = null, // AlertEngine whose options the settings panel reads and changes
                     settingsFile = null, // where changed settings are saved; null = only until the companion stops
                     history = null, // HistoryStore behind /api/history (null: those endpoints answer 503)
@@ -91,6 +94,7 @@ export class CompanionServer {
             loadWires,
             maxFeed,
             areaOpts,
+            areaEdits: areaEdits && typeof areaEdits === 'object' ? areaEdits : {},
             alertEngine,
             settingsFile,
             history,
@@ -113,7 +117,8 @@ export class CompanionServer {
         this.save = null; // { file, time } when layers come from a save
         this.cached = null; // { time, world } when the live layers are the last known state from a previous run
         this.cacheWrittenAt = 0;
-        this.game = null; // { running, launcher } while the game watch is on
+        this.game = null; // { running, launcher, starting } while the game watch is on
+        this.launchedAt = 0; // Play was pressed: the launcher may first update the game, so wait up to STARTING_MS for it
         this.launcher = undefined;
         this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
         this.storageWatch = new StorageWatch();
@@ -134,8 +139,11 @@ export class CompanionServer {
     }
 
     setGameRunning(running) {
-        if (this.game?.running === running) return;
-        this.game = {running, launcher: this.launcher?.kind ?? null};
+        if (running) this.launchedAt = 0;
+        const starting = !running && !!this.launchedAt && Date.now() - this.launchedAt < STARTING_MS;
+        if (!starting) this.launchedAt = 0;
+        if (this.game && this.game.running === running && !!this.game.starting === starting) return;
+        this.game = {running, launcher: this.launcher?.kind ?? null, starting};
         this.#broadcast('status', this.status());
     }
 
@@ -164,6 +172,56 @@ export class CompanionServer {
         }); // a failed write only means a staler cache
     }
 
+    // Area options with your edits for the world in view (names and boxes you set on the area card).
+    #areaOptsNow() {
+        return {...this.areaOpts, edits: this.areaEdits[this.health?.world || 'default'] || []};
+    }
+
+    /** Your area edits changed: work the areas out again from the data in hand and tell open pages. */
+    #recomputeAreas() {
+        if (!this.live?.factories) return;
+        this.live.areas = areasOf(this.live, this.areaCtx || {}, this.#areaOptsNow());
+        this.live.stock = stockList(this.live.areas, this.areaOpts);
+        this.#broadcast('live', this.live);
+    }
+
+    // POST /api/areas/edit { x, y, name?, box?, reset? } in cm: x, y is where the area sits (its centre, or the anchor
+    // of an earlier edit, which this replaces). name: your name (empty = the made-up one); box: [x0, y0, x1, y1].
+    async #postAreaEdit(req, res) {
+        if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+        const b = await this.#readJson(req, res);
+        if (!b) return;
+        const x = Number(b.x), y = Number(b.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return json(res, {error: 'x and y are needed'}, 400);
+        const name = typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '';
+        let box = null;
+        if (b.box != null) {
+            if (!Array.isArray(b.box) || b.box.length !== 4 || !b.box.every(Number.isFinite)) return json(res, {error: 'box must be [x0, y0, x1, y1]'}, 400);
+            box = [Math.min(b.box[0], b.box[2]), Math.min(b.box[1], b.box[3]), Math.max(b.box[0], b.box[2]), Math.max(b.box[1], b.box[3])].map(Math.round);
+        }
+        const world = this.health?.world || 'default';
+        const list = (this.areaEdits[world] || []).filter((e) => Math.hypot(e.x - x, e.y - y) > 100); // same anchor: replaced
+        const prev = (this.areaEdits[world] || []).find((e) => Math.hypot(e.x - x, e.y - y) <= 100);
+        if (!b.reset) {
+            const e = {x: Math.round(x), y: Math.round(y)};
+            const n = 'name' in b ? name : prev?.name;
+            const bx = 'box' in b ? box : prev?.box;
+            if (n) e.name = n;
+            if (bx) e.box = bx;
+            if (e.name || e.box) list.push(e);
+        }
+        this.areaEdits = {...this.areaEdits, [world]: list};
+        if (this.settingsFile) {
+            try {
+                saveSetting(this.settingsFile, 'areaEdits', this.areaEdits);
+            } catch (e) {
+                return json(res, {error: `Could not save: ${e.message}`}, 500);
+            }
+        }
+        this.#recomputeAreas();
+        return json(res, {edits: list});
+    }
+
     setSummary(summary) {
         this.summary = summary;
     }
@@ -177,11 +235,12 @@ export class CompanionServer {
         const use = this.storageWatch.update(snapshot.data?.getStorageInv, now, {paused: !!health?.paused});
         for (const st of this.live.storage) Object.assign(st, use.get(st.id) || {});
         this.live.storageWatchMin = this.storageWatch.watchedMin(now);
-        this.live.areas = areasOf(this.live, {
+        this.areaCtx = {
             circuits: snapshot.data?.getPower,
             switches: snapshot.data?.getSwitches,
             elevators: snapshot.data?.getElevators,
-        }, this.areaOpts);
+        };
+        this.live.areas = areasOf(this.live, this.areaCtx, this.#areaOptsNow());
         this.live.stock = stockList(this.live.areas, this.areaOpts);
         this.live.phases = phasesOf(this.areaOpts);
         // Factory doctor: rule-based diagnoses of slow lines and generators (src/doctor.js), held while paused.
@@ -300,11 +359,13 @@ export class CompanionServer {
             this.static = s.static;
             this.staticFromSave = true;
             this.staticAt = Date.now();
+            this.#annotateWires(this.static); // the save's own wiring: without it power networks join by distance only
             // The last known state from a previous run (states, speeds, power) beats a save unless the save is newer.
             const keepCached = this.cached && !this.online && this.cached.time >= (s.time ?? 0) - 60000;
             if (!this.online && !keepCached) {
                 this.cached = null;
-                this.live = {...s.live, areas: areasOf(s.live, {}, this.areaOpts), phases: phasesOf(this.areaOpts)};
+                this.areaCtx = {};
+                this.live = {...s.live, areas: areasOf(s.live, {}, this.#areaOptsNow()), phases: phasesOf(this.areaOpts)};
                 this.save = {file: s.file, time: s.time};
             }
             this.#broadcast('static', {at: this.staticAt});
@@ -554,11 +615,30 @@ export class CompanionServer {
         const p = url.pathname;
         if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
         if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
+        // A made-up alert through the real path (SSE, the app's toast or notification), so alerts can be tried without a
+        // real problem. It comes after `delaySec` (0 to 30), so there is time to switch to the game first.
+        if (req.method === 'POST' && p === '/api/areas/edit') return this.#postAreaEdit(req, res);
+        if (req.method === 'POST' && p === '/api/alerts/test') {
+            if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+            const body = await this.#readJson(req, res);
+            if (!body) return;
+            const delaySec = Math.min(30, Math.max(0, Number(body?.delaySec) || 0));
+            const timer = setTimeout(() => this.addAlerts([{
+                key: 'test', kind: 'test', test: true, time: Date.now(),
+                title: 'Test alert from Satiscope',
+                body: 'This is how an alert looks. Nothing is wrong in your factory.',
+            }]), delaySec * 1000);
+            timer.unref?.();
+            return json(res, {sending: true, delaySec});
+        }
         if (req.method === 'POST' && p === '/api/game/launch') {
             if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
             if (this.online || this.game?.running) return json(res, {error: 'The game is already running.'}, 409);
             try {
-                return json(res, {started: launchGame(this.launcher ?? gameLauncher())});
+                const started = launchGame(this.launcher ?? gameLauncher());
+                this.launchedAt = Date.now();
+                this.setGameRunning(false); // now "starting" until the game process shows up
+                return json(res, {started});
             } catch (e) {
                 return json(res, {error: e.message}, 404);
             }

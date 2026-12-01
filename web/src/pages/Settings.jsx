@@ -148,6 +148,33 @@ const ALERT_KINDS = [
 ];
 const QUIET_DEFAULT = ['23:00', '07:00'];
 
+/* Sends a made-up alert through the real path after a few seconds: time to minimise the window or switch to the game,
+   where it arrives as a Windows notification; with the window in front it shows as the app's own notification. */
+const TEST_DELAY = 5;
+
+function TestAlert() {
+    const {message} = AntApp.useApp();
+    const [left, setLeft] = useState(0);
+    useEffect(() => {
+        if (!left) return undefined;
+        const t = setTimeout(() => setLeft(left - 1), 1000);
+        return () => clearTimeout(t);
+    }, [left]);
+    const send = () => post('/api/alerts/test', {delaySec: TEST_DELAY})
+        .then(() => setLeft(TEST_DELAY))
+        .catch((e) => message.error(e.message ? `Could not send a test alert: ${e.message}.` : NO_ANSWER));
+    return (
+        <Row id="al-test" label="Test alert">
+            <Button id="al-test" onClick={send} disabled={left > 0}>
+                {left > 0 ? `Sending in ${left} s` : 'Send a test alert'}
+            </Button>
+            <Typography.Text type="secondary">
+                In {TEST_DELAY} s. Minimise Satiscope to get the Windows one.
+            </Typography.Text>
+        </Row>
+    );
+}
+
 function AlertsSection() {
     const {data, save} = useSection('alerts');
     const a = data?.alerts;
@@ -196,6 +223,7 @@ function AlertsSection() {
                             onChange={(v) => save({quietHours: v ? `${quiet[0] || QUIET_DEFAULT[0]}-${quiet[1] || QUIET_DEFAULT[1]}` : null})}/>
                 </Flex>
             </Row>
+            <TestAlert/>
         </Section>
     );
 }
