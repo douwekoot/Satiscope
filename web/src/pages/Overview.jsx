@@ -36,6 +36,7 @@ import {Mark, Split, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
 import {withContext} from '../contextmenu.jsx';
 import {DiagnosisList} from '../doctor.jsx';
+import {FloorsBlock} from '../map/floors.jsx';
 import {Legend, TimeChart} from '../chart.jsx';
 import {HistoryGate, RangePick, S, gapOf, lastOf, useHistory, useRange} from '../history.jsx';
 
@@ -67,8 +68,8 @@ function flowSums(as, key, onlyRaw) {
     })).sort((a, b) => b.perMin - a.perMin);
 }
 
-function factoryStats(f, M) {
-    const ms = M.machines.filter((x) => f.areas.includes(x.area));
+function factoryStats(f, M, onlyIds = null) {
+    const ms = M.machines.filter((x) => f.areas.includes(x.area) && (!onlyIds || onlyIds.has(x.id)));
     const as = f.areas.map((id) => M.areaById[id]).filter(Boolean);
     const by = (s) => ms.filter((x) => x.state === s).length;
     const recipes = Object.values(ms.reduce((acc, x) => {
@@ -112,7 +113,15 @@ function factoryStats(f, M) {
 }
 
 function FactoryDrawer({f, M, onClose, onDelete, go}) {
-    const s = factoryStats(f, M);
+    // Floors picked in the Floors list narrow the Lines below to the machines standing on them.
+    const {message: msg} = AntApp.useApp();
+    const [pick, setPick] = useState({});
+    const withFloors = f.areas.map((id) => M.areaById[id]).filter((a) => a?.levels?.length > 1);
+    const onlyIds = useMemo(() => {
+        const picked = withFloors.flatMap((a) => (a.levels || []).filter((l) => (pick[a.id] || []).includes(l.id)).flatMap((l) => l.ids));
+        return picked.length ? new Set(picked) : null;
+    }, [pick, M]);
+    const s = factoryStats(f, M, onlyIds);
     return (
         <Modal open onCancel={onClose} width={560} title={f.name} footer={(
             <Space>
@@ -134,6 +143,12 @@ function FactoryDrawer({f, M, onClose, onDelete, go}) {
                     <Statistic title="Power now" value={s.mw} suffix="MW"/>
                     <Statistic title="Peak" value={s.peak} suffix="MW"/>
                 </Flex>
+                {withFloors.map((a) => (
+                    <div key={a.id}>
+                        {withFloors.length > 1 ? <div className="sub">{a.name}</div> : null}
+                        <FloorsBlock area={a} ids={pick[a.id] || []} setIds={(ids) => setPick({...pick, [a.id]: ids})} onError={msg.error}/>
+                    </div>
+                ))}
                 {s.unpowered ? <Alert type="error" showIcon={false}
                                       title={`${s.unpowered} machine${s.unpowered > 1 ? 's have' : ' has'} no power. Connect or remove ${s.unpowered > 1 ? 'them' : 'it'}.`}/> : null}
                 <div>
@@ -144,7 +159,7 @@ function FactoryDrawer({f, M, onClose, onDelete, go}) {
                     }}/>
                 </div>
                 <div>
-                    <div className="ktitle" style={{marginBottom: 6}}>Lines</div>
+                    <div className="ktitle" style={{marginBottom: 6}}>Lines{onlyIds ? ' on the picked floors' : ''}</div>
                     <Table size="small" pagination={false} dataSource={s.recipes} columns={[
                         {
                             title: 'Recipe',
