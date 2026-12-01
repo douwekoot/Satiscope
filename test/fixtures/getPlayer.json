@@ -1,187 +1,187 @@
 [
- {
-  "ID": "Char_Player_C_2147426834",
-  "Name": "Player1",
-  "ClassName": "Char_Player_C",
-  "location": {
-   "x": -47414.61604218027,
-   "y": 167473.81802621577,
-   "z": 19127.787897583075,
-   "rotation": 305.8756406562077,
-   "pitch": -12.595495223999023
+  {
+    "ID": "Char_Player_C_2147426834",
+    "Name": "Player1",
+    "ClassName": "Char_Player_C",
+    "location": {
+      "x": -47414.61604218027,
+      "y": 167473.81802621577,
+      "z": 19127.787897583075,
+      "rotation": 305.8756406562077,
+      "pitch": -12.595495223999023
+    },
+    "Speed": 0,
+    "Online": true,
+    "PlayerHP": 100,
+    "Dead": false,
+    "Inventory": [
+      {
+        "Name": "Nobelisk",
+        "ClassName": "Desc_NobeliskExplosive_C",
+        "Amount": 81,
+        "MaxAmount": 50
+      },
+      {
+        "Name": "Rifle Ammo",
+        "ClassName": "Desc_CartridgeStandard_C",
+        "Amount": 298,
+        "MaxAmount": 500
+      },
+      {
+        "Name": "Computer",
+        "ClassName": "Desc_Computer_C",
+        "Amount": 100,
+        "MaxAmount": 50
+      },
+      {
+        "Name": "Crystal Oscillator",
+        "ClassName": "Desc_CrystalOscillator_C",
+        "Amount": 64,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Concrete",
+        "ClassName": "Desc_Cement_C",
+        "Amount": 2972,
+        "MaxAmount": 500
+      },
+      {
+        "Name": "AI Limiter",
+        "ClassName": "Desc_CircuitBoardHighSpeed_C",
+        "Amount": 90,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Cable",
+        "ClassName": "Desc_Cable_C",
+        "Amount": 200,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "High-Speed Connector",
+        "ClassName": "Desc_HighSpeedConnector_C",
+        "Amount": 43,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Wire",
+        "ClassName": "Desc_Wire_C",
+        "Amount": 500,
+        "MaxAmount": 500
+      },
+      {
+        "Name": "Motor",
+        "ClassName": "Desc_Motor_C",
+        "Amount": 150,
+        "MaxAmount": 50
+      },
+      {
+        "Name": "Rotor",
+        "ClassName": "Desc_Rotor_C",
+        "Amount": 175,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Plastic",
+        "ClassName": "Desc_Plastic_C",
+        "Amount": 188,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Rubber",
+        "ClassName": "Desc_Rubber_C",
+        "Amount": 350,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Packaged Fuel",
+        "ClassName": "Desc_Fuel_C",
+        "Amount": 90,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Power Shard",
+        "ClassName": "Desc_CrystalShard_C",
+        "Amount": 19,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Quickwire",
+        "ClassName": "Desc_HighSpeedWire_C",
+        "Amount": 500,
+        "MaxAmount": 500
+      },
+      {
+        "Name": "Copper Sheet",
+        "ClassName": "Desc_CopperSheet_C",
+        "Amount": 700,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Encased Industrial Beam",
+        "ClassName": "Desc_SteelPlateReinforced_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Heavy Modular Frame",
+        "ClassName": "Desc_ModularFrameHeavy_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      },
+      {
+        "Name": "Iron Plate",
+        "ClassName": "Desc_IronPlate_C",
+        "Amount": 692,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Iron Rod",
+        "ClassName": "Desc_IronRod_C",
+        "Amount": 640,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Modular Frame",
+        "ClassName": "Desc_ModularFrame_C",
+        "Amount": 60,
+        "MaxAmount": 50
+      },
+      {
+        "Name": "Reinforced Iron Plate",
+        "ClassName": "Desc_IronPlateReinforced_C",
+        "Amount": 186,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Steel Beam",
+        "ClassName": "Desc_SteelPlate_C",
+        "Amount": 130,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Steel Pipe",
+        "ClassName": "Desc_SteelPipe_C",
+        "Amount": 1000,
+        "MaxAmount": 200
+      }
+    ]
   },
-  "Speed": 0,
-  "Online": true,
-  "PlayerHP": 100,
-  "Dead": false,
-  "Inventory": [
-   {
-    "Name": "Nobelisk",
-    "ClassName": "Desc_NobeliskExplosive_C",
-    "Amount": 81,
-    "MaxAmount": 50
-   },
-   {
-    "Name": "Rifle Ammo",
-    "ClassName": "Desc_CartridgeStandard_C",
-    "Amount": 298,
-    "MaxAmount": 500
-   },
-   {
-    "Name": "Computer",
-    "ClassName": "Desc_Computer_C",
-    "Amount": 100,
-    "MaxAmount": 50
-   },
-   {
-    "Name": "Crystal Oscillator",
-    "ClassName": "Desc_CrystalOscillator_C",
-    "Amount": 64,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Concrete",
-    "ClassName": "Desc_Cement_C",
-    "Amount": 2972,
-    "MaxAmount": 500
-   },
-   {
-    "Name": "AI Limiter",
-    "ClassName": "Desc_CircuitBoardHighSpeed_C",
-    "Amount": 90,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Cable",
-    "ClassName": "Desc_Cable_C",
-    "Amount": 200,
-    "MaxAmount": 200
-   },
-   {
-    "Name": "High-Speed Connector",
-    "ClassName": "Desc_HighSpeedConnector_C",
-    "Amount": 43,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Wire",
-    "ClassName": "Desc_Wire_C",
-    "Amount": 500,
-    "MaxAmount": 500
-   },
-   {
-    "Name": "Motor",
-    "ClassName": "Desc_Motor_C",
-    "Amount": 150,
-    "MaxAmount": 50
-   },
-   {
-    "Name": "Rotor",
-    "ClassName": "Desc_Rotor_C",
-    "Amount": 175,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Plastic",
-    "ClassName": "Desc_Plastic_C",
-    "Amount": 188,
-    "MaxAmount": 200
-   },
-   {
-    "Name": "Rubber",
-    "ClassName": "Desc_Rubber_C",
-    "Amount": 350,
-    "MaxAmount": 200
-   },
-   {
-    "Name": "Packaged Fuel",
-    "ClassName": "Desc_Fuel_C",
-    "Amount": 90,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Power Shard",
-    "ClassName": "Desc_CrystalShard_C",
-    "Amount": 19,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Quickwire",
-    "ClassName": "Desc_HighSpeedWire_C",
-    "Amount": 500,
-    "MaxAmount": 500
-   },
-   {
-    "Name": "Copper Sheet",
-    "ClassName": "Desc_CopperSheet_C",
-    "Amount": 700,
-    "MaxAmount": 200
-   },
-   {
-    "Name": "Encased Industrial Beam",
-    "ClassName": "Desc_SteelPlateReinforced_C",
-    "Amount": 100,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Heavy Modular Frame",
-    "ClassName": "Desc_ModularFrameHeavy_C",
-    "Amount": 50,
-    "MaxAmount": 50
-   },
-   {
-    "Name": "Iron Plate",
-    "ClassName": "Desc_IronPlate_C",
-    "Amount": 692,
-    "MaxAmount": 200
-   },
-   {
-    "Name": "Iron Rod",
-    "ClassName": "Desc_IronRod_C",
-    "Amount": 640,
-    "MaxAmount": 200
-   },
-   {
-    "Name": "Modular Frame",
-    "ClassName": "Desc_ModularFrame_C",
-    "Amount": 60,
-    "MaxAmount": 50
-   },
-   {
-    "Name": "Reinforced Iron Plate",
-    "ClassName": "Desc_IronPlateReinforced_C",
-    "Amount": 186,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Steel Beam",
-    "ClassName": "Desc_SteelPlate_C",
-    "Amount": 130,
-    "MaxAmount": 200
-   },
-   {
-    "Name": "Steel Pipe",
-    "ClassName": "Desc_SteelPipe_C",
-    "Amount": 1000,
-    "MaxAmount": 200
-   }
-  ]
- },
- {
-  "ID": "Char_Player_C_2145331239",
-  "Name": "Player2",
-  "ClassName": "Char_Player_C",
-  "location": {
-   "x": -30379.43359375,
-   "y": 161535.125,
-   "z": 15115.4189453125,
-   "rotation": 132.53906062549044,
-   "pitch": 0
-  },
-  "Speed": 0,
-  "Online": false,
-  "PlayerHP": 100,
-  "Dead": false,
-  "Inventory": []
- }
+  {
+    "ID": "Char_Player_C_2145331239",
+    "Name": "Player2",
+    "ClassName": "Char_Player_C",
+    "location": {
+      "x": -30379.43359375,
+      "y": 161535.125,
+      "z": 15115.4189453125,
+      "rotation": 132.53906062549044,
+      "pitch": 0
+    },
+    "Speed": 0,
+    "Online": false,
+    "PlayerHP": 100,
+    "Dead": false,
+    "Inventory": []
+  }
 ]

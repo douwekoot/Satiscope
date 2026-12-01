@@ -2,52 +2,64 @@
 // Runs on any OS with no game, for testing the map, tips and Work layer, and for screenshots.
 // The fixtures hold only the fast (live) endpoints, so the static layers (belts, rails, power) are drawn
 // from the machine and station positions: plausible lines, not the recorded world's real ones.
-import { loadFixtures } from '../test/fixtures/load.js';
+import {loadFixtures} from '../test/fixtures/load.js';
 
 export const DEMO_WORLD = 'Demo world';
 const NEAR = 5000; // world units (50 m): factories closer than this get a belt between them
 
-const at = (e) => ({ x: e.location.x, y: e.location.y, z: e.location.z ?? 0 });
-const seg = (id, name, a, b, extra = {}) => ({ ID: id, Name: name, location0: a, location1: b, ...extra });
+const at = (e) => ({x: e.location.x, y: e.location.y, z: e.location.z ?? 0});
+const seg = (id, name, a, b, extra = {}) => ({ID: id, Name: name, location0: a, location1: b, ...extra});
 
 /** Static FRM responses built from the fixtures' positions, in the shapes geometry.staticLayers reads. */
 export function demoStatic(fx = loadFixtures()) {
-  const factories = fx.getFactory.filter((f) => f.location);
-  const belts = [];
-  factories.forEach((f, i) => {
-    let best = null;
-    factories.forEach((g, j) => {
-      if (j <= i) return;
-      const d = Math.hypot(f.location.x - g.location.x, f.location.y - g.location.y);
-      if (d < NEAR && (!best || d < best.d)) best = { g, d };
+    const factories = fx.getFactory.filter((f) => f.location);
+    const belts = [];
+    factories.forEach((f, i) => {
+        let best = null;
+        factories.forEach((g, j) => {
+            if (j <= i) return;
+            const d = Math.hypot(f.location.x - g.location.x, f.location.y - g.location.y);
+            if (d < NEAR && (!best || d < best.d)) best = {g, d};
+        });
+        if (best) belts.push(seg(`demo-belt-${i}`, 'Conveyor Belt Mk.2', at(f), at(best.g), {ItemsPerMinute: 120}));
     });
-    if (best) belts.push(seg(`demo-belt-${i}`, 'Conveyor Belt Mk.2', at(f), at(best.g), { ItemsPerMinute: 120 }));
-  });
-  // Rails: one loop through the stations, ordered by angle around their centre so it doesn't cross itself.
-  const raw = fx.getTrainStation.filter((s) => s.location);
-  const cx = raw.reduce((n, s) => n + s.location.x, 0) / (raw.length || 1);
-  const cy = raw.reduce((n, s) => n + s.location.y, 0) / (raw.length || 1);
-  const angle = (s) => Math.atan2(s.location.y - cy, s.location.x - cx);
-  const st = raw.sort((a, b) => angle(a) - angle(b));
-  const rails = st.length > 1 ? st.map((s, i) => seg(`demo-rail-${i}`, 'Railway', at(s), at(st[(i + 1) % st.length]))) : [];
-  // Power: one pole per generator, a line from each generator to the next.
-  const gens = fx.getGenerators.filter((g) => g.location);
-  const powerPoles = gens.map((g, i) => ({ ID: `demo-pole-${i}`, Name: 'Power Pole Mk.1', location: g.location }));
-  const cables = gens.slice(1).map((g, i) => seg(`demo-cable-${i}`, 'Power Line', at(gens[i]), at(g)));
-  // Pipes: a line from every other factory to the next one; hypertube: one run between the first two generators.
-  const pipes = factories.slice(1).filter((_, i) => i % 2 === 0).map((f, i) => seg(`demo-pipe-${i}`, 'Pipeline Mk.1', at(factories[i * 2]), at(f)));
-  const hyper = gens.length > 1 ? [seg('demo-tube-0', 'Hypertube', at(gens[0]), at(gens[1]))] : [];
-  const entrances = gens.slice(0, 2).map((g, i) => ({ ID: `demo-hyper-${i}`, Name: 'Hypertube Entrance', location: g.location }));
-  // Resource nodes: a few around the first factories, one of each kind of resource, purity and form.
-  const KINDS = [['Iron Ore', 'Pure', 'Solid', 'Node', true], ['Copper Ore', 'Normal', 'Solid', 'Node', false], ['Limestone', 'Impure', 'Solid', 'Node', false], ['Crude Oil', 'Normal', 'Liquid', 'Node', false], ['Nitrogen Gas', 'Pure', 'Gas', 'Fracking Satellite', false], ['Geyser', 'Normal', 'Invalid', 'Geyser', false]];
-  const nodes = KINDS.map(([Name, Purity, ResourceForm, NodeType, Exploited], i) => {
-    const f = factories[i % factories.length];
-    return { ID: `demo-node-${i}`, Name, Purity, ResourceForm, NodeType, Exploited, location: { x: f.location.x + 1500 + i * 400, y: f.location.y - 1500, z: 0 } };
-  });
-  return {
-    getBelts: belts, getPipes: pipes, getTrainRails: rails, getHypertube: hyper,
-    getCables: cables, getPowerPoles: powerPoles, getResourceNode: nodes, getHyperEntrance: entrances,
-  };
+    // Rails: one loop through the stations, ordered by angle around their centre so it doesn't cross itself.
+    const raw = fx.getTrainStation.filter((s) => s.location);
+    const cx = raw.reduce((n, s) => n + s.location.x, 0) / (raw.length || 1);
+    const cy = raw.reduce((n, s) => n + s.location.y, 0) / (raw.length || 1);
+    const angle = (s) => Math.atan2(s.location.y - cy, s.location.x - cx);
+    const st = raw.sort((a, b) => angle(a) - angle(b));
+    const rails = st.length > 1 ? st.map((s, i) => seg(`demo-rail-${i}`, 'Railway', at(s), at(st[(i + 1) % st.length]))) : [];
+    // Power: one pole per generator, a line from each generator to the next.
+    const gens = fx.getGenerators.filter((g) => g.location);
+    const powerPoles = gens.map((g, i) => ({ID: `demo-pole-${i}`, Name: 'Power Pole Mk.1', location: g.location}));
+    const cables = gens.slice(1).map((g, i) => seg(`demo-cable-${i}`, 'Power Line', at(gens[i]), at(g)));
+    // Pipes: a line from every other factory to the next one; hypertube: one run between the first two generators.
+    const pipes = factories.slice(1).filter((_, i) => i % 2 === 0).map((f, i) => seg(`demo-pipe-${i}`, 'Pipeline Mk.1', at(factories[i * 2]), at(f)));
+    const hyper = gens.length > 1 ? [seg('demo-tube-0', 'Hypertube', at(gens[0]), at(gens[1]))] : [];
+    const entrances = gens.slice(0, 2).map((g, i) => ({
+        ID: `demo-hyper-${i}`,
+        Name: 'Hypertube Entrance',
+        location: g.location
+    }));
+    // Resource nodes: a few around the first factories, one of each kind of resource, purity and form.
+    const KINDS = [['Iron Ore', 'Pure', 'Solid', 'Node', true], ['Copper Ore', 'Normal', 'Solid', 'Node', false], ['Limestone', 'Impure', 'Solid', 'Node', false], ['Crude Oil', 'Normal', 'Liquid', 'Node', false], ['Nitrogen Gas', 'Pure', 'Gas', 'Fracking Satellite', false], ['Geyser', 'Normal', 'Invalid', 'Geyser', false]];
+    const nodes = KINDS.map(([Name, Purity, ResourceForm, NodeType, Exploited], i) => {
+        const f = factories[i % factories.length];
+        return {
+            ID: `demo-node-${i}`,
+            Name,
+            Purity,
+            ResourceForm,
+            NodeType,
+            Exploited,
+            location: {x: f.location.x + 1500 + i * 400, y: f.location.y - 1500, z: 0}
+        };
+    });
+    return {
+        getBelts: belts, getPipes: pipes, getTrainRails: rails, getHypertube: hyper,
+        getCables: cables, getPowerPoles: powerPoles, getResourceNode: nodes, getHyperEntrance: entrances,
+    };
 }
 
 // --demo-alerts: a looping script of problems, one per step, so every alert can be seen without the game.
@@ -55,44 +67,62 @@ export function demoStatic(fx = loadFixtures()) {
 export const DEMO_ALERT_STEPS = ['fuse', 'batteryLow', 'batteryEmpty', 'derailed', 'storageFull'];
 
 function breakIt(kind, a) {
-  const c = a.getPower[0];
-  if (!c) return;
-  if (kind === 'fuse') c.FuseTriggered = true;
-  if (kind === 'batteryLow' || kind === 'batteryEmpty') {
-    Object.assign(c, { BatteryCapacity: 400, BatteryInput: 0, BatteryOutput: 0, BatteryPercent: 0, BatteryTimeEmpty: '00:00:00' });
-    if (kind === 'batteryLow') Object.assign(c, { BatteryPercent: 18, BatteryOutput: 240, BatteryTimeEmpty: '00:06:00' });
-    else c.PowerConsumed = c.PowerProduction + 120;
-  }
-  if (kind === 'derailed' && a.getTrains[0]) Object.assign(a.getTrains[0], { Derailed: true, ForwardSpeed: 0 });
-  if (kind === 'storageFull') {
-    // A box that is not full in the recording, so it counts as "just filled up".
-    const box = a.getStorageInv.find((st) => st.SlotsUsed < st.Slots && st.Inventory?.every((i) => i.Amount < i.MaxAmount));
-    if (box) box.Inventory = box.Inventory.map((i) => ({ ...i, Amount: i.MaxAmount }));
-  }
+    const c = a.getPower[0];
+    if (!c) return;
+    if (kind === 'fuse') c.FuseTriggered = true;
+    if (kind === 'batteryLow' || kind === 'batteryEmpty') {
+        Object.assign(c, {
+            BatteryCapacity: 400,
+            BatteryInput: 0,
+            BatteryOutput: 0,
+            BatteryPercent: 0,
+            BatteryTimeEmpty: '00:00:00'
+        });
+        if (kind === 'batteryLow') Object.assign(c, {
+            BatteryPercent: 18,
+            BatteryOutput: 240,
+            BatteryTimeEmpty: '00:06:00'
+        });
+        else c.PowerConsumed = c.PowerProduction + 120;
+    }
+    if (kind === 'derailed' && a.getTrains[0]) Object.assign(a.getTrains[0], {Derailed: true, ForwardSpeed: 0});
+    if (kind === 'storageFull') {
+        // A box that is not full in the recording, so it counts as "just filled up".
+        const box = a.getStorageInv.find((st) => st.SlotsUsed < st.Slots && st.Inventory?.every((i) => i.Amount < i.MaxAmount));
+        if (box) box.Inventory = box.Inventory.map((i) => ({...i, Amount: i.MaxAmount}));
+    }
 }
 
 /** Which scripted problem is on at time t (null = calm). */
 export function demoAlertAt(t, start, stepMs) {
-  const step = Math.floor((t - start) / stepMs) % (DEMO_ALERT_STEPS.length * 2);
-  return step % 2 ? DEMO_ALERT_STEPS[(step - 1) / 2] : null;
+    const step = Math.floor((t - start) / stepMs) % (DEMO_ALERT_STEPS.length * 2);
+    return step % 2 ? DEMO_ALERT_STEPS[(step - 1) / 2] : null;
 }
 
 /**
  * A fetchFn for Poller and CompanionServer: same signature as frm.fetchEndpoint, answers from the fixtures.
  * Endpoints the fixtures don't hold answer an empty list, so the poller logs no errors.
  * alerts: true plays the --demo-alerts script on top (a new problem every other `stepMs`).
+ * menu: true simulates the game at its main menu, where FRM cannot answer.
  */
-export function createDemoFetch({ alerts = false, stepMs = 20000, now = Date.now } = {}) {
-  const fx = loadFixtures();
-  const answers = { ...demoStatic(fx), ...fx, getSessionInfo: { SessionName: DEMO_WORLD, IsPaused: false } };
-  const start = now();
-  return async (endpoint) => {
-    const kind = alerts ? demoAlertAt(now(), start, stepMs) : null;
-    if (!kind) return structuredClone(answers[endpoint] ?? []);
-    const a = structuredClone({ getPower: answers.getPower, getTrains: answers.getTrains, getStorageInv: answers.getStorageInv });
-    breakIt(kind, a);
-    return a[endpoint] ?? structuredClone(answers[endpoint] ?? []);
-  };
+export function createDemoFetch({alerts = false, menu = false, stepMs = 20000, now = Date.now} = {}) {
+    if (menu) return async () => {
+        throw new Error('Demo main menu: FRM unavailable');
+    };
+    const fx = loadFixtures();
+    const answers = {...demoStatic(fx), ...fx, getSessionInfo: {SessionName: DEMO_WORLD, IsPaused: false}};
+    const start = now();
+    return async (endpoint) => {
+        const kind = alerts ? demoAlertAt(now(), start, stepMs) : null;
+        if (!kind) return structuredClone(answers[endpoint] ?? []);
+        const a = structuredClone({
+            getPower: answers.getPower,
+            getTrains: answers.getTrains,
+            getStorageInv: answers.getStorageInv
+        });
+        breakIt(kind, a);
+        return a[endpoint] ?? structuredClone(answers[endpoint] ?? []);
+    };
 }
 
 /**
@@ -100,51 +130,51 @@ export function createDemoFetch({ alerts = false, stepMs = 20000, now = Date.now
  * daily curve, the battery drains and refills, machines and trains wobble around the recorded counts, and a short
  * fuse trip and derailment give the graphs something to show. Deterministic (no randomness).
  */
-export function seedDemoHistory(store, { days = 3, everyMin = 1, now = Date.now(), fx = loadFixtures() } = {}) {
-  const factories = fx.getFactory.length || 40;
-  const trains = fx.getTrains.length || 3;
-  const cap = Math.max(100, Math.round(fx.getPower.reduce((a, c) => a + (Number(c.PowerCapacity) || 0), 0)) || 400);
-  // The last sample equals the live reading (fixture consumption and max consumption), so stats and graph agree.
-  const liveUsed = fx.getPower.reduce((a, c) => a + (Number(c.PowerConsumed) || 0), 0) || cap * 0.5;
-  const liveMax = fx.getPower.reduce((a, c) => a + (Number(c.PowerMaxConsumed) || 0), 0) || liveUsed * 1.25;
-  const wave = (t, periodMin, phase = 0) => Math.sin((t / 60000 / periodMin) * 2 * Math.PI + phase);
-  const r2 = (n) => Math.round(n * 100) / 100;
-  const items = ['Iron Plate', 'Copper Ingot', 'Screw', 'Reinforced Iron Plate', 'Concrete'];
-  const rampAt = (u) => Math.max(0, (u - (now - 5400000)) / 5400000) * 0.12; // a new build lifts use over the last 90 min, so the forecast has a trend
-  const maxShape = (u) => 1 + 0.1 * wave(u, 53) + rampAt(u);
-  const first = Math.floor((now - days * 86400000) / 60000) * 60000;
-  store.db.exec('BEGIN');
-  for (let t = first; t <= now; t += everyMin * 60000) {
-    const minute = Math.floor(t / 60000);
-    const old = t < now - 3600000; // the incidents are in the past, so a fresh demo starts calm
-    const dayAt = (u) => (wave(u, 1440, -Math.PI / 2) + 1) / 2; // 0 at night, 1 in the afternoon
-    const day = dayAt(t);
-    const tripped = old && minute % 2900 < 4;
-    const derailed = old && minute % 4100 < 3 ? 1 : 0;
-    const stuck = minute % 997 < 2 ? 1 : 0;
-    const topIdx = Math.floor(t / 3600000) % items.length;
-    const shape = (u) => 0.45 + 0.35 * dayAt(u) + 0.03 * wave(u, 37) + rampAt(u);
-    const used = r2(Math.min(cap, (liveUsed * shape(t)) / shape(now)));
-    store.insertRow(t, {
-      powerUsedMW: used,
-      powerCapacityMW: cap,
-      powerMaxMW: r2(Math.min(cap, Math.max(used, (liveMax * maxShape(t)) / maxShape(now)))),
-      batteryPct: r2(Math.min(100, Math.max(5, 55 + 40 * wave(t, 1440, Math.PI / 3)))),
-      fuseTripped: tripped ? 1 : 0,
-      machinesTotal: factories,
-      machinesProducing: Math.round(factories * (0.62 + 0.18 * day + 0.04 * wave(t, 23))),
-      machinesPaused: 0,
-      machinesBlocked: Math.round(factories * 0.08 * (1 + wave(t, 53))),
-      machinesIdle: Math.round(factories * 0.05 * (1 + wave(t, 71))),
-      machinesUnpowered: tripped ? Math.round(factories / 3) : 0,
-      storageFull: Math.round(2 + 2 * (1 + wave(t, 600)) + day),
-      trainsMoving: Math.max(0, trains - derailed - stuck),
-      trainsDerailed: derailed,
-      trainsStuck: stuck,
-      topItem: items[topIdx],
-      topItemNetPerMin: r2((topIdx % 2 ? -1 : 1) * (40 + 30 * (1 + wave(t, 90)))),
-    });
-  }
-  store.db.exec('COMMIT');
-  return store;
+export function seedDemoHistory(store, {days = 3, everyMin = 1, now = Date.now(), fx = loadFixtures()} = {}) {
+    const factories = fx.getFactory.length || 40;
+    const trains = fx.getTrains.length || 3;
+    const cap = Math.max(100, Math.round(fx.getPower.reduce((a, c) => a + (Number(c.PowerCapacity) || 0), 0)) || 400);
+    // The last sample equals the live reading (fixture consumption and max consumption), so stats and graph agree.
+    const liveUsed = fx.getPower.reduce((a, c) => a + (Number(c.PowerConsumed) || 0), 0) || cap * 0.5;
+    const liveMax = fx.getPower.reduce((a, c) => a + (Number(c.PowerMaxConsumed) || 0), 0) || liveUsed * 1.25;
+    const wave = (t, periodMin, phase = 0) => Math.sin((t / 60000 / periodMin) * 2 * Math.PI + phase);
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const items = ['Iron Plate', 'Copper Ingot', 'Screw', 'Reinforced Iron Plate', 'Concrete'];
+    const rampAt = (u) => Math.max(0, (u - (now - 5400000)) / 5400000) * 0.12; // a new build lifts use over the last 90 min, so the forecast has a trend
+    const maxShape = (u) => 1 + 0.1 * wave(u, 53) + rampAt(u);
+    const first = Math.floor((now - days * 86400000) / 60000) * 60000;
+    store.db.exec('BEGIN');
+    for (let t = first; t <= now; t += everyMin * 60000) {
+        const minute = Math.floor(t / 60000);
+        const old = t < now - 3600000; // the incidents are in the past, so a fresh demo starts calm
+        const dayAt = (u) => (wave(u, 1440, -Math.PI / 2) + 1) / 2; // 0 at night, 1 in the afternoon
+        const day = dayAt(t);
+        const tripped = old && minute % 2900 < 4;
+        const derailed = old && minute % 4100 < 3 ? 1 : 0;
+        const stuck = minute % 997 < 2 ? 1 : 0;
+        const topIdx = Math.floor(t / 3600000) % items.length;
+        const shape = (u) => 0.45 + 0.35 * dayAt(u) + 0.03 * wave(u, 37) + rampAt(u);
+        const used = r2(Math.min(cap, (liveUsed * shape(t)) / shape(now)));
+        store.insertRow(t, {
+            powerUsedMW: used,
+            powerCapacityMW: cap,
+            powerMaxMW: r2(Math.min(cap, Math.max(used, (liveMax * maxShape(t)) / maxShape(now)))),
+            batteryPct: r2(Math.min(100, Math.max(5, 55 + 40 * wave(t, 1440, Math.PI / 3)))),
+            fuseTripped: tripped ? 1 : 0,
+            machinesTotal: factories,
+            machinesProducing: Math.round(factories * (0.62 + 0.18 * day + 0.04 * wave(t, 23))),
+            machinesPaused: 0,
+            machinesBlocked: Math.round(factories * 0.08 * (1 + wave(t, 53))),
+            machinesIdle: Math.round(factories * 0.05 * (1 + wave(t, 71))),
+            machinesUnpowered: tripped ? Math.round(factories / 3) : 0,
+            storageFull: Math.round(2 + 2 * (1 + wave(t, 600)) + day),
+            trainsMoving: Math.max(0, trains - derailed - stuck),
+            trainsDerailed: derailed,
+            trainsStuck: stuck,
+            topItem: items[topIdx],
+            topItemNetPerMin: r2((topIdx % 2 ? -1 : 1) * (40 + 30 * (1 + wave(t, 90)))),
+        });
+    }
+    store.db.exec('COMMIT');
+    return store;
 }

@@ -16,19 +16,35 @@ import shape from '@tabler/icons/outline/shape.svg?raw';
 import textSize from '@tabler/icons/outline/text-size.svg?raw';
 import map2 from '@tabler/icons/outline/map-2.svg?raw';
 
-const RAW = { notes: notes, hammer, diamond, 'alert-triangle': alertTriangle, home, 'map-pin': mapPin, 'list-check': listCheck, 'clipboard-plus': clipboardPlus, 'map-2': map2, shape, 'text-size': textSize, 'player-play': playerPlay, droplet, 'arrow-bar-down': arrowBarDown };
+const RAW = {
+    notes: notes,
+    hammer,
+    diamond,
+    'alert-triangle': alertTriangle,
+    home,
+    'map-pin': mapPin,
+    'list-check': listCheck,
+    'clipboard-plus': clipboardPlus,
+    'map-2': map2,
+    shape,
+    'text-size': textSize,
+    'player-play': playerPlay,
+    droplet,
+    'arrow-bar-down': arrowBarDown
+};
 const cache = {};
 
 /** Path data (24 x 24 box, stroke 2) of an icon, without the empty bounding path. */
 export function tablerPaths(name) {
-  return cache[name] ??= [...RAW[name].matchAll(/<path\s+d="([^"]+)"/g)].map((m) => m[1]);
+    return cache[name] ??= [...RAW[name].matchAll(/<path\s+d="([^"]+)"/g)].map((m) => m[1]);
 }
 
-export function Tabler({ name, size = 14, stroke = 2, style, ...p }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-      style={{ flex: 'none', display: 'inline-block', verticalAlign: '-0.15em', ...style }} {...p}>
-      {tablerPaths(name).map((d, i) => <path key={i} d={d} />)}
-    </svg>
-  );
+export function Tabler({name, size = 14, stroke = 2, style, ...p}) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke}
+             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+             style={{flex: 'none', display: 'inline-block', verticalAlign: '-0.15em', ...style}} {...p}>
+            {tablerPaths(name).map((d, i) => <path key={i} d={d}/>)}
+        </svg>
+    );
 }

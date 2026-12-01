@@ -2,8 +2,15 @@
   "mcpServers": {
     "antd": {
       "command": "npx",
-      "args": ["-y", "@ant-design/cli@6.7.2", "mcp"],
-      "env": { "ANTD_NO_AUTO_REPORT": "1", "NO_UPDATE_CHECK": "1" }
+      "args": [
+        "-y",
+        "@ant-design/cli@6.7.2",
+        "mcp"
+      ],
+      "env": {
+        "ANTD_NO_AUTO_REPORT": "1",
+        "NO_UPDATE_CHECK": "1"
+      }
     }
   }
 }

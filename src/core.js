@@ -1,19 +1,20 @@
 // Headless core: poller, summary, tips, alerts, saved history, save backups and the local HTTP API, with no UI of its own.
 // index.js (CLI), the Electron app, the browser and a phone are all clients of this: they read the HTTP API on
 // 127.0.0.1 (see docs/client-api.md). startCore() does not touch process.exit or the console unless `log` says so.
-import { lastStateFile } from './laststate.js';
-import { Poller } from './poller.js';
-import { analyze, formatSummary, healthOf } from './analysis.js';
-import { TipEngine } from './tips.js';
-import { AlertEngine } from './alerts.js';
-import { CompanionServer } from './server.js';
-import { loadSaveLayers, loadWireNets } from './save.js';
-import { HistoryStore } from './history.js';
-import { SaveBackups, DemoBackups } from './backups.js';
-import { DEFAULTS, historyFile } from './config.js';
-import { Updater, DemoUpdater } from './updater.js';
+import {lastStateFile} from './laststate.js';
+import {Poller} from './poller.js';
+import {analyze, formatSummary, healthOf} from './analysis.js';
+import {TipEngine} from './tips.js';
+import {AlertEngine} from './alerts.js';
+import {CompanionServer} from './server.js';
+import {loadSaveLayers, loadWireNets} from './save.js';
+import {HistoryStore} from './history.js';
+import {SaveBackups, DemoBackups} from './backups.js';
+import {DEFAULTS, historyFile} from './config.js';
+import {Updater, DemoUpdater} from './updater.js';
 
-const noop = () => {};
+const noop = () => {
+};
 
 /**
  * Start polling and (unless `serve` is false) the local server.
@@ -28,153 +29,184 @@ const noop = () => {};
  * first cycle (or the first failure); server start-up errors reject startCore.
  */
 export async function startCore(o = {}) {
-  const {
-    host, intervalS = DEFAULTS.interval, historySize = 10, port = DEFAULTS.port, serve = true,
-    saveDir, areas = {}, settingsFile = null, demo = false, demoAlerts = false, demoUpdate = false, once = false,
-    log = noop, printSummary = false,
-  } = o;
-  let fetchFn = o.fetchFn; // undefined: the real FRM client
-  // Loaded only for demo: packaged builds leave out test/fixtures, which demo.js reads.
-  if (demo && !fetchFn) {
-    try {
-      fetchFn = (await import('./demo.js')).createDemoFetch({ alerts: demoAlerts, stepMs: 2 * intervalS * 1000 });
-    } catch {
-      throw new Error('--demo needs the recorded data in test/fixtures (run it from the source checkout).');
+    const {
+        host, intervalS = DEFAULTS.interval, historySize = 10, port = DEFAULTS.port, serve = true,
+        saveDir, areas = {}, settingsFile = null, demo = false, demoAlerts = false, demoMenu = false, demoUpdate = false, once = false,
+        log = noop, printSummary = false,
+    } = o;
+    if (demoMenu && !demo) throw new Error('--demo-menu needs --demo.');
+    if (demoMenu && demoAlerts) throw new Error('--demo-menu cannot be combined with --demo-alerts.');
+    let fetchFn = o.fetchFn; // undefined: the real FRM client
+    // Loaded only for demo: packaged builds leave out test/fixtures, which demo.js reads.
+    if (demo && (demoMenu || !fetchFn)) {
+        try {
+            fetchFn = (await import('./demo.js')).createDemoFetch({
+                alerts: demoAlerts,
+                menu: demoMenu,
+                stepMs: 2 * intervalS * 1000
+            });
+        } catch {
+            throw new Error('--demo needs the recorded data in test/fixtures (run it from the source checkout).');
+        }
     }
-  }
-  if (demo) log('Demo mode: replaying recorded FRM data, not the game.');
-  if (demoAlerts) log(`Demo alerts: a new problem every ${4 * intervalS} s, each lasting two polls.`);
+    if (demo) log('Demo mode: replaying recorded FRM data, not the game.');
+    if (demoMenu) log('Demo main menu: simulating a running game with FRM unavailable.');
+    if (demoAlerts) log(`Demo alerts: a new problem every ${4 * intervalS} s, each lasting two polls.`);
 
-  // Persistence thresholds are time-based so they don't depend on the interval:
-  // a machine must be idle/unpowered for ~1 min, a train stopped for ~2 min (waiting at a signal is normal).
-  const tips = new TipEngine({
-    idlePolls: Math.max(2, Math.ceil(60 / intervalS)),
-    trainPolls: Math.max(3, Math.ceil(120 / intervalS)),
-  });
-  // Demo alerts: every kind on, each scripted problem fires every loop.
-  const alerts = new AlertEngine(demoAlerts
-    ? { ...o.alerts, enabled: true, fuse: true, batteryLow: true, batteryEmpty: true, derailed: true, storageFull: true, clearMin: 0, quietHours: null }
-    : o.alerts);
-
-  // Saved history: a missing node:sqlite (old Node) or an unreadable file must not stop the companion.
-  let history = null;
-  const hopts = { ...DEFAULTS.history, ...(o.history || {}) };
-  if (!once) {
-    try {
-      history = new HistoryStore({ file: demo ? ':memory:' : o.historyFile ?? historyFile(), ...hopts });
-      if (demo) (await import('./demo.js')).seedDemoHistory(history);
-    } catch (e) {
-      log(`History unavailable (${e.message}); continuing without it.`);
-    }
-  }
-
-  // Local save backups (copies of the newest world saves in USER_DIR/backups). Demo: a fake list, no disk.
-  const backups = once ? null : demo
-    ? new DemoBackups(o.backups)
-    : new SaveBackups({ ...(o.backups || {}), saveDir: saveDir || undefined, log: (m) => log(`[${new Date().toLocaleTimeString()}] ${m}`) });
-  backups?.start();
-
-  // Update check (packaged and source runs alike; the install step only works in the installed app). Demo: only with --demo-update (a made-up release).
-  const updater = once || !serve ? null : demo ? (demoUpdate ? new DemoUpdater(o.updates) : null) : new Updater(o.updates, { log: (m) => log(m) });
-
-  let server = null;
-  if (serve && !once) {
-    server = new CompanionServer({
-      port,
-      frmHost: host,
-      areaOpts: areas,
-      alertEngine: alerts,
-      history,
-      forecast: o.forecast,
-      backups,
-      updater,
-      settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
-      doctor: demo ? { persistMs: 0 } : {}, // demo: the recorded data never changes, so show diagnoses at once
-      fetchFn,
-      cacheFile: demo ? null : o.cacheFile ?? lastStateFile(),
-      gameWatch: !demo && !once,
-      loadSave: demo ? null : () => loadSaveLayers({ dir: saveDir }),
-      loadWires: demo ? null : () => loadWireNets({ dir: saveDir }),
+    // Persistence thresholds are time-based so they don't depend on the interval:
+    // a machine must be idle/unpowered for ~1 min, a train stopped for ~2 min (waiting at a signal is normal).
+    const tips = new TipEngine({
+        idlePolls: Math.max(2, Math.ceil(60 / intervalS)),
+        trainPolls: Math.max(3, Math.ceil(120 / intervalS)),
     });
-    try {
-      await server.listen();
-    } catch (e) {
-      history?.close();
-      backups?.stop();
-      const err = new Error(`Could not start the local server on 127.0.0.1:${port} (${e.code || e.message}). Use --port or --no-serve.`);
-      err.cause = e;
-      throw err;
+    // Demo alerts: every kind on, each scripted problem fires every loop.
+    const alerts = new AlertEngine(demoAlerts
+        ? {
+            ...o.alerts,
+            enabled: true,
+            fuse: true,
+            batteryLow: true,
+            batteryEmpty: true,
+            derailed: true,
+            storageFull: true,
+            clearMin: 0,
+            quietHours: null
+        }
+        : o.alerts);
+
+    // Saved history: a missing node:sqlite (old Node) or an unreadable file must not stop the companion.
+    let history = null;
+    const hopts = {...DEFAULTS.history, ...(o.history || {})};
+    if (!once) {
+        try {
+            history = new HistoryStore({file: demo ? ':memory:' : o.historyFile ?? historyFile(), ...hopts});
+            if (demo) (await import('./demo.js')).seedDemoHistory(history);
+        } catch (e) {
+            log(`History unavailable (${e.message}); continuing without it.`);
+        }
     }
-    updater?.start();
-    server.startGameWatch();
-    server.loadCached(); // the last known state, until the game answers
-    server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
-  }
 
-  const poller = new Poller({ host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn });
-  let done;
-  const finished = new Promise((r) => (done = r));
-  const finish = () => { poller.stop(); done(); };
-  const ts = () => new Date().toLocaleTimeString();
+    // Local save backups (copies of the newest world saves in USER_DIR/backups). Demo: a fake list, no disk.
+    const backups = once ? null : demo
+        ? new DemoBackups(o.backups)
+        : new SaveBackups({
+            ...(o.backups || {}),
+            saveDir: saveDir || undefined,
+            log: (m) => log(`[${new Date().toLocaleTimeString()}] ${m}`)
+        });
+    backups?.start();
 
-  poller.on('online', () => {
-    log(`[${ts()}] Connected to ${demo ? 'the demo data' : `FRM at ${host}`}`);
-    server?.setOnline(true);
-  });
-  poller.on('offline', (err) => {
-    server?.setOnline(false);
-    log(`[${ts()}] FRM unreachable (${err.message}). Is the game running and did you run "/frm http start"?`);
-    if (once) finish();
-  });
-  let retries = 0;
-  let lastPrint = 0;
-  poller.on('retry', ({ delayMs }) => { if (retries++ % 12 === 0) log(`[${ts()}] Retrying every ${Math.round(delayMs / 1000)} s`); }); // not every probe: a closed game retries for hours
+    // Update check (packaged and source runs alike; the install step only works in the installed app). Demo: only with --demo-update (a made-up release).
+    const updater = once || !serve ? null : demo ? (demoUpdate ? new DemoUpdater(o.updates) : null) : new Updater(o.updates, {log: (m) => log(m)});
 
-  poller.on('snapshot', (snap, hist) => {
-    const summary = analyze(hist);
-    const text = formatSummary(summary);
-    retries = 0;
-    // The full summary at most once a minute: with a poll every few seconds it would fill the log.
-    const printNow = printSummary && (once || snap.time - lastPrint >= 60000);
-    if (printNow) lastPrint = snap.time;
-    if (printNow) {
-      log(`[${ts()}] poll ${snap.durationMs} ms | history ${hist.length}`);
-      log(text);
-      for (const [e, msg] of Object.entries(snap.errors)) log(`  ! ${e}: ${msg}`);
+    let server = null;
+    if (serve && !once) {
+        server = new CompanionServer({
+            port,
+            frmHost: host,
+            areaOpts: areas,
+            alertEngine: alerts,
+            history,
+            forecast: o.forecast,
+            backups,
+            updater,
+            settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
+            doctor: demo ? {persistMs: 0} : {}, // demo: the recorded data never changes, so show diagnoses at once
+            fetchFn,
+            cacheFile: demo ? null : o.cacheFile ?? lastStateFile(),
+            gameWatch: !demo && !once,
+            loadSave: demo ? null : () => loadSaveLayers({dir: saveDir}),
+            loadWires: demo ? null : () => loadWireNets({dir: saveDir}),
+        });
+        try {
+            await server.listen();
+        } catch (e) {
+            history?.close();
+            backups?.stop();
+            const err = new Error(`Could not start the local server on 127.0.0.1:${port} (${e.code || e.message}). Use --port or --no-serve.`);
+            err.cause = e;
+            throw err;
+        }
+        if (demoMenu) server.setGameRunning(true);
+        updater?.start();
+        server.startGameWatch();
+        server.loadCached(); // the last known state, until the game answers
+        server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
     }
-    // Paused game: data is frozen, so trains look stuck and nothing changes. Show the summary, no tips, no history.
-    const session = [].concat(snap.data.getSessionInfo ?? [])[0];
-    const paused = !!session?.IsPaused;
-    const health = healthOf(summary, { paused, world: session?.SessionName ?? null });
-    server?.setSummary(summary);
-    const raised = alerts.update(summary, { paused });
-    for (const a of raised) log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
-    server?.addAlerts(raised);
-    if (paused) {
-      if (printNow) log('  (game paused: tips on hold)');
-      server?.updateSnapshot(snap, `${text}\n(game paused)`, health);
-      if (once) finish();
-      return;
-    }
-    try { history?.record(summary, snap.time); } catch (e) { log(`  history: ${e.message}`); }
-    const fresh = tips.update(summary);
-    if (printSummary) for (const tip of fresh) log(`  tip: ${tip.text}`);
-    server?.updateSnapshot(snap, text, health);
-    server?.addTips(fresh);
-    if (once) finish();
-  });
 
-  poller.start();
+    const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn});
+    let done;
+    const finished = new Promise((r) => (done = r));
+    const finish = () => {
+        poller.stop();
+        done();
+    };
+    const ts = () => new Date().toLocaleTimeString();
 
-  return {
-    poller, server, alerts, tips, history, backups, finished,
-    /** Stop polling and backups, close the server and the history file. */
-    async stop() {
-      poller.stop();
-      backups?.stop();
-      updater?.stop();
-      await server?.close();
-      history?.close();
-    },
-  };
+    poller.on('online', () => {
+        log(`[${ts()}] Connected to ${demo ? 'the demo data' : `FRM at ${host}`}`);
+        server?.setOnline(true);
+    });
+    poller.on('offline', (err) => {
+        server?.setOnline(false);
+        log(`[${ts()}] FRM unreachable (${err.message}). Is the game running and did you run "/frm http start"?`);
+        if (once) finish();
+    });
+    let retries = 0;
+    let lastPrint = 0;
+    poller.on('retry', ({delayMs}) => {
+        if (retries++ % 12 === 0) log(`[${ts()}] Retrying every ${Math.round(delayMs / 1000)} s`);
+    }); // not every probe: a closed game retries for hours
+
+    poller.on('snapshot', (snap, hist) => {
+        const summary = analyze(hist);
+        const text = formatSummary(summary);
+        retries = 0;
+        // The full summary at most once a minute: with a poll every few seconds it would fill the log.
+        const printNow = printSummary && (once || snap.time - lastPrint >= 60000);
+        if (printNow) lastPrint = snap.time;
+        if (printNow) {
+            log(`[${ts()}] poll ${snap.durationMs} ms | history ${hist.length}`);
+            log(text);
+            for (const [e, msg] of Object.entries(snap.errors)) log(`  ! ${e}: ${msg}`);
+        }
+        // Paused game: data is frozen, so trains look stuck and nothing changes. Show the summary, no tips, no history.
+        const session = [].concat(snap.data.getSessionInfo ?? [])[0];
+        const paused = !!session?.IsPaused;
+        const health = healthOf(summary, {paused, world: session?.SessionName ?? null});
+        server?.setSummary(summary);
+        const raised = alerts.update(summary, {paused});
+        for (const a of raised) log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
+        server?.addAlerts(raised);
+        if (paused) {
+            if (printNow) log('  (game paused: tips on hold)');
+            server?.updateSnapshot(snap, `${text}\n(game paused)`, health);
+            if (once) finish();
+            return;
+        }
+        try {
+            history?.record(summary, snap.time);
+        } catch (e) {
+            log(`  history: ${e.message}`);
+        }
+        const fresh = tips.update(summary);
+        if (printSummary) for (const tip of fresh) log(`  tip: ${tip.text}`);
+        server?.updateSnapshot(snap, text, health);
+        server?.addTips(fresh);
+        if (once) finish();
+    });
+
+    poller.start();
+
+    return {
+        poller, server, alerts, tips, history, backups, finished,
+        /** Stop polling and backups, close the server and the history file. */
+        async stop() {
+            poller.stop();
+            backups?.stop();
+            updater?.stop();
+            await server?.close();
+            history?.close();
+        },
+    };
 }

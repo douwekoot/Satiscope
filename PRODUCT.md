@@ -35,7 +35,8 @@ have to read.
   gets quick glances during play. The tip page (`/tips`) can read tips aloud.
 - A hidden watcher starts it automatically when a world (or the configured one) is loaded and stops it when you
   quit, load another world, or FRM goes silent.
-- Live data refreshes every poll (30 s by default). Geometry refreshes every minute, or at once with the map's Refresh button. In save mode
+- Live data refreshes every poll (30 s by default). Geometry refreshes every minute, or at once with the map's Refresh
+  button. In save mode
   there are no machine states and no resource nodes.
 - While the game is paused, it keeps the summary but holds tips.
 
@@ -56,15 +57,19 @@ have to read.
 
 ## Direction (agreed 2026-11-28, see docs/design-language.md)
 
-- The desktop app moves to real Ant Design components (React plus a bundler) in Electron. The existing plain-JS map and sheets stay until a migration plan exists.
+- The desktop app moves to real Ant Design components (React plus a bundler) in Electron. The existing plain-JS map and
+  sheets stay until a migration plan exists.
 - Dark theme only. Orange only for attention and selection; red only for no power and derailed.
-- A dashboard answers "is anything wrong?" at the top, with user-chosen favourite figures, a problem pager (Power, Trains, Supply) and one plain "What to do" sentence per problem. Still rule-based, no AI.
-- Approved but not yet designed: phone layout, saved history and charts, control actions (needs the FRM token and a confirm pattern), in-app alert history, a stripped always-on second-monitor view.
+- A dashboard answers "is anything wrong?" at the top, with user-chosen favourite figures, a problem pager (Power,
+  Trains, Supply) and one plain "What to do" sentence per problem. Still rule-based, no AI.
+- Approved but not yet designed: phone layout, saved history and charts, control actions (needs the FRM token and a
+  confirm pattern), in-app alert history, a stripped always-on second-monitor view.
 - Placeholders until drawn: Work, Trains, Power, Storage, Multiplayer and Server pages.
 
 ## Brand Commitments
 
-- Terminology from the game: FICSIT, Satisfactory, and the game's own building and item names. This is a fan tool, not affiliated with Coffee Stain.
+- Terminology from the game: FICSIT, Satisfactory, and the game's own building and item names. This is a fan tool, not
+  affiliated with Coffee Stain.
 - Voice: short, concrete, practical sentences that name the machine, train, or item.
 
 ## Evidence on Hand
@@ -80,4 +85,5 @@ have to read.
 2. **Readable at a glance.** Anything shown during play has to make sense in a second, on a second screen.
 3. **Name the thing.** A tip names the exact machine, train, or item and what to look at.
 4. **Read-only and local.** Never write to the game, never expose anything beyond localhost.
-5. **Any world, any install.** Don't bake in assumptions that would stop another player's world, mods, or paths from working.
+5. **Any world, any install.** Don't bake in assumptions that would stop another player's world, mods, or paths from
+   working.

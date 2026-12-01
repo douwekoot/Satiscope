@@ -1,57 +1,117 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Factory Notes</title>
-<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="sheet.css">
-<style>
-  body { padding: 14px 16px 18px; font-size: 14px; }
-  header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--text); padding-bottom: 7px; }
-  h1 { margin: 0; font: 800 18px/1 var(--font); font-stretch: 68%; letter-spacing: .02em; text-transform: uppercase; }
-  label { display: flex; align-items: center; gap: 7px; min-height: 24px; color: var(--muted); font-size: 12px; cursor: pointer; }
-  #status { margin: 0; color: var(--muted); font-size: 12px; }
-  #status.live { color: var(--ok); }
-  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0 2px; }
-  .notes li { grid-template-columns: 22px 1fr auto; padding: 8px 0; }
-  .notes li .mark { font-size: 15px; }
-</style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Factory Notes</title>
+    <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="sheet.css">
+    <style>
+        body {
+            padding: 14px 16px 18px;
+            font-size: 14px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 12px;
+            border-bottom: 2px solid var(--text);
+            padding-bottom: 7px;
+        }
+
+        h1 {
+            margin: 0;
+            font: 800 18px/1 var(--font);
+            font-stretch: 68%;
+            letter-spacing: .02em;
+            text-transform: uppercase;
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-height: 24px;
+            color: var(--muted);
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        #status {
+            margin: 0;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        #status.live {
+            color: var(--ok);
+        }
+
+        .bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 6px 0 2px;
+        }
+
+        .notes li {
+            grid-template-columns: 22px 1fr auto;
+            padding: 8px 0;
+        }
+
+        .notes li .mark {
+            font-size: 15px;
+        }
+    </style>
 </head>
 <body>
 <header>
-  <h1>Notes</h1>
-  <label><input type="checkbox" id="speak"> Read aloud</label>
+    <h1>Notes</h1>
+    <label><input type="checkbox" id="speak"> Read aloud</label>
 </header>
 <div class="bar"><p id="status" role="status">connecting…</p></div>
 <ol id="tips" class="notes" aria-live="polite"></ol>
 <p id="empty" class="empty">Nothing to report.</p>
 <script src="common.js"></script>
 <script>
-  'use strict';
-  const speakBox = document.getElementById('speak');
-  try { speakBox.checked = localStorage.getItem('speak') === '1'; } catch {}
-  speakBox.onchange = () => { try { localStorage.setItem('speak', speakBox.checked ? '1' : '0'); } catch {} };
-  let primed = false;
-  const list = document.getElementById('tips');
-  const statusEl = document.getElementById('status');
-  const es = new EventSource('/api/events');
-  es.addEventListener('status', (e) => {
-    const s = JSON.parse(e.data);
-    const paused = s.online && s.health?.paused;
-    statusEl.textContent = paused ? 'Paused: tips on hold' : s.online ? `Live · ${s.health?.world || 'factory'}` : 'Game not reachable';
-    statusEl.className = s.online && !paused ? 'live' : '';
-  });
-  es.addEventListener('tips', (e) => {
-    for (const t of JSON.parse(e.data)) {
-      list.prepend(noteItem(t, primed));
-      if (primed && speakBox.checked && 'speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(t.text));
+    'use strict';
+    const speakBox = document.getElementById('speak');
+    try {
+        speakBox.checked = localStorage.getItem('speak') === '1';
+    } catch {
     }
-    while (list.children.length > 6) list.lastChild.remove();
-    document.getElementById('empty').hidden = list.children.length > 0;
-    primed = true; // first batch is the backlog: show it, don't read it out
-  });
-  es.onerror = () => { statusEl.textContent = 'Companion not reachable'; statusEl.className = ''; };
+    speakBox.onchange = () => {
+        try {
+            localStorage.setItem('speak', speakBox.checked ? '1' : '0');
+        } catch {
+        }
+    };
+    let primed = false;
+    const list = document.getElementById('tips');
+    const statusEl = document.getElementById('status');
+    const es = new EventSource('/api/events');
+    es.addEventListener('status', (e) => {
+        const s = JSON.parse(e.data);
+        const paused = s.online && s.health?.paused;
+        statusEl.textContent = paused ? 'Paused: tips on hold' : s.online ? `Live · ${s.health?.world || 'factory'}` : 'Game not reachable';
+        statusEl.className = s.online && !paused ? 'live' : '';
+    });
+    es.addEventListener('tips', (e) => {
+        for (const t of JSON.parse(e.data)) {
+            list.prepend(noteItem(t, primed));
+            if (primed && speakBox.checked && 'speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(t.text));
+        }
+        while (list.children.length > 6) list.lastChild.remove();
+        document.getElementById('empty').hidden = list.children.length > 0;
+        primed = true; // first batch is the backlog: show it, don't read it out
+    });
+    es.onerror = () => {
+        statusEl.textContent = 'Companion not reachable';
+        statusEl.className = '';
+    };
 </script>
 </body>
 </html>

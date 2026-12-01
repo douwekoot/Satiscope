@@ -1,154 +1,224 @@
 // Doctor: the factory doctor's diagnoses (live.doctor, src/doctor.js). One row per diagnosis with what it costs; the
 // picked one shows What to do, needed vs arrives, exact fixes, the chain back to the first cause and the machines.
 // "By factory" lists every factory's productivity and opens its window on Overview. #/doctor?show=<key> picks one.
-import { useMemo, useState } from 'react';
-import { Alert, Button, Card, Checkbox, Empty, Flex, Modal, Progress, Segmented, Skeleton, Table, Typography } from 'antd';
-import { ExpandOutlined, EyeOutlined, AimOutlined } from '@ant-design/icons';
-import { C } from '../theme.js';
-import { gameState, useCompanion } from '../companion.jsx';
-import { Mark, Split } from '../common.jsx';
-import { useStore } from '../store.js';
-import { withContext } from '../contextmenu.jsx';
-import { DiagDetail, DiagTitle, TYPES } from '../doctor.jsx';
-import { HOW_LABEL, hidKey, hiddenNow } from '../doctorstate.jsx';
+import {useMemo, useState} from 'react';
+import {
+    Alert,
+    Button,
+    Card,
+    Checkbox,
+    Empty,
+    Flex,
+    Modal,
+    Progress,
+    Segmented,
+    Skeleton,
+    Table,
+    Typography
+} from 'antd';
+import {ExpandOutlined, EyeOutlined, AimOutlined} from '@ant-design/icons';
+import {C} from '../theme.js';
+import {gameState, useCompanion} from '../companion.jsx';
+import {Mark, Split} from '../common.jsx';
+import {useStore} from '../store.js';
+import {withContext} from '../contextmenu.jsx';
+import {DiagDetail, DiagTitle, TYPES} from '../doctor.jsx';
+import {HOW_LABEL, hidKey, hiddenNow} from '../doctorstate.jsx';
 
-function DiagTable({ list, picked, onPick, onOpen, go, hid }) {
-  const ctx = (d) => withContext([
-    { key: 'open', icon: <EyeOutlined />, label: 'Open details' },
-    { key: 'map', icon: <AimOutlined />, label: 'Show on map' },
-  ], (k) => (k === 'open' ? onOpen(d.key) : go('map', 'doc-' + d.key)));
-  return (
-    <Table size="small" pagination={false} rowKey="key" dataSource={list} scroll={{ y: 640 }}
-      rowClassName={(d) => (d.key === picked ? 'picked' : '')}
-      onRow={(d) => ({
-        onClick: () => onPick(d.key), onDoubleClick: () => onOpen(d.key), onContextMenu: (e) => { onPick(d.key); ctx(d)(e); },
-        tabIndex: 0, onKeyDown: (e) => { if (e.key === 'Enter') onPick(d.key); }, style: { cursor: 'pointer' },
-      })}
-      locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No problems of this type." /> }}
-      columns={[
-        { title: 'Diagnosis', key: 'd', render: (_, d) => (
-          <div style={{ minWidth: 0 }}>
-            <DiagTitle d={d} strong={d.key === picked} />
-            <div className="sub" style={{ paddingLeft: 22, marginTop: 2 }}>{d.areaName} · {d.where}{hid[hidKey(d.key)] ? ` · ${HOW_LABEL[hid[hidKey(d.key)].how]}` : ''}</div>
-          </div>
-        ) },
-        { title: 'Type', dataIndex: 'type', key: 't', width: 96, responsive: ['md'] },
-        { title: 'Loss', key: 'l', align: 'right', render: (_, d) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{d.loss}</span> },
-      ]} />
-  );
+function DiagTable({list, picked, onPick, onOpen, go, hid}) {
+    const ctx = (d) => withContext([
+        {key: 'open', icon: <EyeOutlined/>, label: 'Open details'},
+        {key: 'map', icon: <AimOutlined/>, label: 'Show on map'},
+    ], (k) => (k === 'open' ? onOpen(d.key) : go('map', 'doc-' + d.key)));
+    return (
+        <Table size="small" pagination={false} rowKey="key" dataSource={list} scroll={{y: 640}}
+               rowClassName={(d) => (d.key === picked ? 'picked' : '')}
+               onRow={(d) => ({
+                   onClick: () => onPick(d.key), onDoubleClick: () => onOpen(d.key), onContextMenu: (e) => {
+                       onPick(d.key);
+                       ctx(d)(e);
+                   },
+                   tabIndex: 0, onKeyDown: (e) => {
+                       if (e.key === 'Enter') onPick(d.key);
+                   }, style: {cursor: 'pointer'},
+               })}
+               locale={{
+                   emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No problems of this type."/>
+               }}
+               columns={[
+                   {
+                       title: 'Diagnosis', key: 'd', render: (_, d) => (
+                           <div style={{minWidth: 0}}>
+                               <DiagTitle d={d} strong={d.key === picked}/>
+                               <div className="sub" style={{
+                                   paddingLeft: 22,
+                                   marginTop: 2
+                               }}>{d.areaName} · {d.where}{hid[hidKey(d.key)] ? ` · ${HOW_LABEL[hid[hidKey(d.key)].how]}` : ''}</div>
+                           </div>
+                       )
+                   },
+                   {title: 'Type', dataIndex: 'type', key: 't', width: 96, responsive: ['md']},
+                   {
+                       title: 'Loss',
+                       key: 'l',
+                       align: 'right',
+                       render: (_, d) => <span className="num" style={{whiteSpace: 'nowrap'}}>{d.loss}</span>
+                   },
+               ]}/>
+    );
 }
 
-function FactoryTable({ areas, diagnoses, go }) {
-  const rows = areas.filter((a) => a.role === 'production' || diagnoses.some((d) => d.area === a.id)).map((a) => {
-    const ds = diagnoses.filter((d) => d.area === a.id);
-    return { key: a.id, name: a.name, pct: a.productivityPct, n: a.machines + (a.generators || 0), ds: ds.length, top: ds[0] };
-  }).sort((a, b) => b.ds - a.ds || (a.pct ?? 100) - (b.pct ?? 100));
-  return (
-    <Table size="small" pagination={false} rowKey="key" dataSource={rows}
-      onRow={(r) => ({ onClick: () => go('overview', 'area:' + r.key), style: { cursor: 'pointer' } })}
-      columns={[
-        { title: 'Factory', dataIndex: 'name' },
-        { title: 'Productivity', key: 'p', render: (_, r) => (r.pct == null ? <span className="sub">None</span> : (
-          <Flex gap={8} align="center" style={{ minWidth: 140 }}>
-            <Progress percent={r.pct} showInfo={false} size="small" strokeColor={r.pct < 95 ? C.orange : C.text3} railColor={C.border} style={{ flex: 1, margin: 0 }} />
-            <span className="num">{r.pct}%</span>
-          </Flex>
-        )) },
-        { title: 'Diagnoses', dataIndex: 'ds', align: 'right', render: (v) => <span className="num">{v || '–'}</span> },
-        { title: 'Top cause', key: 'c', responsive: ['md'], render: (_, r) => (r.top ? <DiagTitle d={r.top} /> : <span className="sub">None</span>) },
-      ]} />
-  );
+function FactoryTable({areas, diagnoses, go}) {
+    const rows = areas.filter((a) => a.role === 'production' || diagnoses.some((d) => d.area === a.id)).map((a) => {
+        const ds = diagnoses.filter((d) => d.area === a.id);
+        return {
+            key: a.id,
+            name: a.name,
+            pct: a.productivityPct,
+            n: a.machines + (a.generators || 0),
+            ds: ds.length,
+            top: ds[0]
+        };
+    }).sort((a, b) => b.ds - a.ds || (a.pct ?? 100) - (b.pct ?? 100));
+    return (
+        <Table size="small" pagination={false} rowKey="key" dataSource={rows}
+               onRow={(r) => ({onClick: () => go('overview', 'area:' + r.key), style: {cursor: 'pointer'}})}
+               columns={[
+                   {title: 'Factory', dataIndex: 'name'},
+                   {
+                       title: 'Productivity',
+                       key: 'p',
+                       render: (_, r) => (r.pct == null ? <span className="sub">None</span> : (
+                           <Flex gap={8} align="center" style={{minWidth: 140}}>
+                               <Progress percent={r.pct} showInfo={false} size="small"
+                                         strokeColor={r.pct < 95 ? C.orange : C.text3} railColor={C.border}
+                                         style={{flex: 1, margin: 0}}/>
+                               <span className="num">{r.pct}%</span>
+                           </Flex>
+                       ))
+                   },
+                   {
+                       title: 'Diagnoses',
+                       dataIndex: 'ds',
+                       align: 'right',
+                       render: (v) => <span className="num">{v || '–'}</span>
+                   },
+                   {
+                       title: 'Top cause',
+                       key: 'c',
+                       responsive: ['md'],
+                       render: (_, r) => (r.top ? <DiagTitle d={r.top}/> : <span className="sub">None</span>)
+                   },
+               ]}/>
+    );
 }
 
-export default function Doctor({ go }) {
-  const c = useCompanion();
-  const state = gameState(c);
-  const doc = c.live?.doctor;
-  const [view, setView] = useStore('sc-doc-view', 'diagnoses');
-  const [type, setType] = useStore('sc-doc-type', 'All');
-  const [rootsOnly, setRootsOnly] = useStore('sc-doc-roots', true);
-  const [showFill, setShowFill] = useStore('sc-doc-filling', false);
-  const [showHid, setShowHid] = useStore('sc-doc-hidden', false);
-  const [hid] = useStore('sc-hidden', {});
-  const [picked, setPicked] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
-  const [open, setOpen] = useState(null);
+export default function Doctor({go}) {
+    const c = useCompanion();
+    const state = gameState(c);
+    const doc = c.live?.doctor;
+    const [view, setView] = useStore('sc-doc-view', 'diagnoses');
+    const [type, setType] = useStore('sc-doc-type', 'All');
+    const [rootsOnly, setRootsOnly] = useStore('sc-doc-roots', true);
+    const [showFill, setShowFill] = useStore('sc-doc-filling', false);
+    const [showHid, setShowHid] = useStore('sc-doc-hidden', false);
+    const [hid] = useStore('sc-hidden', {});
+    const [picked, setPicked] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
+    const [open, setOpen] = useState(null);
 
-  const every = doc?.diagnoses || [];
-  const nHidden = every.filter((d) => hiddenNow(hid[hidKey(d.key)])).length;
-  // Resolved, snoozed and dismissed diagnoses stay out of the list unless "Hidden" is ticked (or one is opened by link).
-  const all = showHid ? every : every.filter((d) => !hiddenNow(hid[hidKey(d.key)]) || d.key === picked);
-  const base = useMemo(() => (rootsOnly && !all.find((d) => d.key === picked && !d.root) ? all.filter((d) => d.root) : all), [all, rootsOnly, picked]);
-  const count = (t) => base.filter((d) => t === 'All' || d.type === t).length;
-  const list = base.filter((d) => type === 'All' || d.type === type);
-  const cur = all.find((d) => d.key === picked) || list[0] || null;
-  const pick = (k) => {
-    const d = all.find((x) => x.key === k);
-    if (d && type !== 'All' && d.type !== type) setType('All');
-    setPicked(k);
-  };
-  const opened = every.find((d) => d.key === open);
+    const every = doc?.diagnoses || [];
+    const nHidden = every.filter((d) => hiddenNow(hid[hidKey(d.key)])).length;
+    // Resolved, snoozed and dismissed diagnoses stay out of the list unless "Hidden" is ticked (or one is opened by link).
+    const all = showHid ? every : every.filter((d) => !hiddenNow(hid[hidKey(d.key)]) || d.key === picked);
+    const base = useMemo(() => (rootsOnly && !all.find((d) => d.key === picked && !d.root) ? all.filter((d) => d.root) : all), [all, rootsOnly, picked]);
+    const count = (t) => base.filter((d) => t === 'All' || d.type === t).length;
+    const list = base.filter((d) => type === 'All' || d.type === type);
+    const cur = all.find((d) => d.key === picked) || list[0] || null;
+    const pick = (k) => {
+        const d = all.find((x) => x.key === k);
+        if (d && type !== 'All' && d.type !== type) setType('All');
+        setPicked(k);
+    };
+    const opened = every.find((d) => d.key === open);
 
-  if (state === 'loading') return <Card size="small"><Skeleton active /></Card>;
-  if ((state === 'closed' && !c.status?.last) || !doc) return <Card size="small"><Empty description="The game is closed. The doctor needs live data." /></Card>;
+    if (state === 'loading') return <Card size="small"><Skeleton active/></Card>;
+    if (state === 'menu') return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                                                   description="Load a world to see live data."/></Card>;
+    if ((state === 'closed' && !c.status?.last) || !doc) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description="The game is closed. The doctor needs live data."/></Card>;
 
-  const banner = doc.paused ? <Alert type="info" showIcon={false} title="Game paused. Diagnoses show the last check." /> : null;
-  const tools = (
-    <Flex gap="8px 16px" wrap align="center">
-      <Segmented value={view} onChange={setView} options={[{ value: 'diagnoses', label: 'Diagnoses' }, { value: 'factories', label: 'By factory' }]} />
-      {view === 'diagnoses' ? (
-        <>
-          <Segmented value={type} onChange={setType} options={['All', ...TYPES].map((t) => ({ value: t, label: `${t} ${count(t)}` }))} />
-          <Checkbox checked={rootsOnly} onChange={(e) => setRootsOnly(e.target.checked)}>Root causes only</Checkbox>
-          {nHidden ? <Checkbox checked={showHid} onChange={(e) => setShowHid(e.target.checked)}>Hidden ({nHidden})</Checkbox> : null}
-          {doc.filling?.length ? <Checkbox checked={showFill} onChange={(e) => setShowFill(e.target.checked)}>Filling up ({doc.filling.length})</Checkbox> : null}
-        </>
-      ) : null}
-    </Flex>
-  );
-
-  if (view === 'factories') {
-    return (
-      <div className="stack">{banner}{tools}
-        <Card size="small" title="Factories" styles={{ body: { padding: 0 } }}><FactoryTable areas={c.live?.areas || []} diagnoses={every} go={go} /></Card>
-      </div>
+    const banner = doc.paused ?
+        <Alert type="info" showIcon={false} title="Game paused. Diagnoses show the last check."/> : null;
+    const tools = (
+        <Flex gap="8px 16px" wrap align="center">
+            <Segmented value={view} onChange={setView}
+                       options={[{value: 'diagnoses', label: 'Diagnoses'}, {value: 'factories', label: 'By factory'}]}/>
+            {view === 'diagnoses' ? (
+                <>
+                    <Segmented value={type} onChange={setType}
+                               options={['All', ...TYPES].map((t) => ({value: t, label: `${t} ${count(t)}`}))}/>
+                    <Checkbox checked={rootsOnly} onChange={(e) => setRootsOnly(e.target.checked)}>Root causes
+                        only</Checkbox>
+                    {nHidden ? <Checkbox checked={showHid} onChange={(e) => setShowHid(e.target.checked)}>Hidden
+                        ({nHidden})</Checkbox> : null}
+                    {doc.filling?.length ?
+                        <Checkbox checked={showFill} onChange={(e) => setShowFill(e.target.checked)}>Filling up
+                            ({doc.filling.length})</Checkbox> : null}
+                </>
+            ) : null}
+        </Flex>
     );
-  }
 
-  if (!all.length) {
+    if (view === 'factories') {
+        return (
+            <div className="stack">{banner}{tools}
+                <Card size="small" title="Factories" styles={{body: {padding: 0}}}><FactoryTable
+                    areas={c.live?.areas || []} diagnoses={every} go={go}/></Card>
+            </div>
+        );
+    }
+
+    if (!all.length) {
+        return (
+            <div className="stack">{banner}{tools}
+                <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                          description="No problems. Every line runs as set."/></Card>
+                {doc.filling?.length ? <Typography.Text
+                    type="secondary">{doc.filling.length} {doc.filling.length === 1 ? 'line is' : 'lines are'} still
+                    filling up.</Typography.Text> : null}
+            </div>
+        );
+    }
+
+    const fillRows = showFill ? (doc.filling || []).map((f) => (
+        <div key={f.key} style={{padding: '8px 12px', borderTop: `1px solid ${C.border}`}}>
+            <Flex align="center" gap={8}><Mark sev="stale" title="Filling up"/><span>{f.title}</span></Flex>
+            <div className="sub" style={{paddingLeft: 22, marginTop: 2}}>{f.areaName} · {f.text}</div>
+        </div>
+    )) : null;
+
     return (
-      <div className="stack">{banner}{tools}
-        <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No problems. Every line runs as set." /></Card>
-        {doc.filling?.length ? <Typography.Text type="secondary">{doc.filling.length} {doc.filling.length === 1 ? 'line is' : 'lines are'} still filling up.</Typography.Text> : null}
-      </div>
+        <div className="stack">
+            {banner}
+            {tools}
+            <Split id="doctor" cls="wide2" bp={1100} init={44} min={28}>
+                <Card size="small" title={`Diagnoses ${list.length}`} styles={{body: {padding: 0}}}>
+                    <DiagTable list={list} picked={cur?.key} onPick={pick} onOpen={setOpen} go={go} hid={hid}/>
+                    {fillRows}
+                </Card>
+                {cur ? (
+                    <Card size="small" title={<DiagTitle d={cur} strong/>}
+                          extra={<Button type="text" size="small" aria-label="Open details" icon={<ExpandOutlined/>}
+                                         onClick={() => setOpen(cur.key)}/>}>
+                        <DiagDetail key={cur.key} d={cur} onPick={pick} go={go}/>
+                    </Card>
+                ) : <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                              description="Pick a diagnosis."/></Card>}
+            </Split>
+            <Modal open={!!opened} centered width={760} footer={null} onCancel={() => setOpen(null)} destroyOnHidden
+                   title={opened ? <DiagTitle d={opened} strong/> : null}>
+                {opened ? <DiagDetail d={opened} onPick={setOpen} go={go}/> : null}
+            </Modal>
+        </div>
     );
-  }
-
-  const fillRows = showFill ? (doc.filling || []).map((f) => (
-    <div key={f.key} style={{ padding: '8px 12px', borderTop: `1px solid ${C.border}` }}>
-      <Flex align="center" gap={8}><Mark sev="stale" title="Filling up" /><span>{f.title}</span></Flex>
-      <div className="sub" style={{ paddingLeft: 22, marginTop: 2 }}>{f.areaName} · {f.text}</div>
-    </div>
-  )) : null;
-
-  return (
-    <div className="stack">
-      {banner}
-      {tools}
-      <Split id="doctor" cls="wide2" bp={1100} init={44} min={28}>
-        <Card size="small" title={`Diagnoses ${list.length}`} styles={{ body: { padding: 0 } }}>
-          <DiagTable list={list} picked={cur?.key} onPick={pick} onOpen={setOpen} go={go} hid={hid} />
-          {fillRows}
-        </Card>
-        {cur ? (
-          <Card size="small" title={<DiagTitle d={cur} strong />}
-            extra={<Button type="text" size="small" aria-label="Open details" icon={<ExpandOutlined />} onClick={() => setOpen(cur.key)} />}>
-            <DiagDetail key={cur.key} d={cur} onPick={pick} go={go} />
-          </Card>
-        ) : <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Pick a diagnosis." /></Card>}
-      </Split>
-      <Modal open={!!opened} centered width={760} footer={null} onCancel={() => setOpen(null)} destroyOnHidden title={opened ? <DiagTitle d={opened} strong /> : null}>
-        {opened ? <DiagDetail d={opened} onPick={setOpen} go={go} /> : null}
-      </Modal>
-    </div>
-  );
 }
