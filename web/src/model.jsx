@@ -44,6 +44,7 @@ export function buildModel(live, status) {
     const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
     const areaOfMachine = {};
     for (const a of areas) for (const f of a.floors || []) for (const id of f.ids || []) areaOfMachine[id] = a.id;
+    for (const a of areas) for (const id of a.extractorIds || []) areaOfMachine[id] = a.id;
     const machines = (live?.factories || []).map((f) => ({
         id: f.id,
         name: f.name,
@@ -57,13 +58,10 @@ export function buildModel(live, status) {
         area: areaOfMachine[f.id] || null,
         xy: [m(f.x), m(f.y)],
     }));
-    // Machines the floors do not list (areas without named floors) belong to the area whose box holds them.
-    for (const x of machines) {
-        if (x.area) continue;
-        const hit = areas.filter((a) => a.box[0] - 2 <= x.xy[0] && x.xy[0] <= a.box[2] + 2 && a.box[1] - 2 <= x.xy[1] && x.xy[1] <= a.box[3] + 2)
-            .sort((a, b) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) - (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]))[0];
-        if (hit) x.area = hit.id;
-    }
+    // Machines the floors do not list (areas without named floors) belong to the smallest area whose box holds them.
+    const boxArea = (x) => areas.filter((a) => a.box[0] - 2 <= x.xy[0] && x.xy[0] <= a.box[2] + 2 && a.box[1] - 2 <= x.xy[1] && x.xy[1] <= a.box[3] + 2)
+        .sort((a, b) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) - (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]))[0]?.id ?? null;
+    for (const x of machines) if (!x.area) x.area = boxArea(x);
     // Miners, oil and water extractors, resource well extractors: their own layer on the map.
     const extractors = (live?.extractors || []).map((e) => ({
         id: e.id,
@@ -80,6 +78,9 @@ export function buildModel(live, status) {
         maxRate: e.maxRate,
         xy: [m(e.x), m(e.y)]
     }));
+    // Extractors count as machines of their area too (the companion's area counts include them), so a miner without
+    // power shows in its area's No power problem.
+    for (const x of extractors) x.area = areaOfMachine[x.id] || boxArea(x);
     // Power switches (regular and priority): points with their two sides' circuits, used by the network editor and the map.
     const switches = (live?.switches || []).map((s, i) => ({
         id: `sw-${i}`,
@@ -159,6 +160,8 @@ export function buildModel(live, status) {
         stuck: trains.filter((t) => !t.speed && !t.docked && !t.derailed).length,
     };
     const machinesOf = (areaId, state) => machines.filter((x) => x.area === areaId && (!state || x.state === state));
+    // Everything in an area that has no power: machines and extractors. The No power list row and its detail both use it.
+    const unpoweredOf = (areaId) => [...machines, ...extractors].filter((x) => x.area === areaId && x.state === 'unpowered');
     const short = items.filter((i) => i.made < i.used).sort((a, b) => (a.made - a.used) - (b.made - b.used));
     const attnShort = short.filter(needsAttn);
     const fixRule = (a) => (a.tasks || []).find((t) => t.phase === 'fix')?.text;
@@ -252,17 +255,17 @@ export function buildModel(live, status) {
 
     const issues = offline ? [] : [
         ...circuitIssues,
-        ...areas.filter((a) => a.counts?.unpowered).map((a) => ({
+        ...areas.map((a) => [a, unpoweredOf(a.id)]).filter(([, un]) => un.length).map(([a, un]) => ({
             key: 'np-' + a.id,
             sev: 'red',
             mark: '†',
             group: 'Power',
             title: 'No power',
             where: a.name,
-            value: plural(a.counts.unpowered, 'machine', 'machines'),
+            value: plural(un.length, 'machine', 'machines'),
             area: a.id,
-            machines: machinesOf(a.id, 'unpowered'),
-            rule: RULES.noPower(a.counts.unpowered),
+            machines: un,
+            rule: RULES.noPower(un.length),
         })),
         ...trains.filter((t) => t.derailed).map((t) => ({
             key: 'train-' + t.id,
@@ -351,6 +354,7 @@ export function buildModel(live, status) {
         attnShort,
         byType,
         machinesOf,
+        unpoweredOf,
         world: health.world
     };
 }
@@ -408,7 +412,7 @@ export function selection(sel, M) {
     if (sel.startsWith('np-')) {
         const a = areaById[sel.slice(3)];
         if (!a) return null;
-        const ms = M.machinesOf(a.id, 'unpowered');
+        const ms = M.unpoweredOf(a.id);
         return {
             sev: 'red', mark: '†', title: 'No power', where: a.name, machines: ms,
             items: [{key: 'a', label: 'Area', children: a.name}, {
@@ -438,7 +442,7 @@ export function selection(sel, M) {
         };
     }
     if (sel === 'machines') {
-        const un = M.machines.filter((x) => x.state === 'unpowered');
+        const un = [...M.machines, ...M.extractors].filter((x) => x.state === 'unpowered');
         return {
             sev: null,
             title: 'Machines',

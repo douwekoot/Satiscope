@@ -21,7 +21,8 @@ import {
     Segmented,
     Space,
     Switch,
-    Tooltip
+    Tooltip,
+    Typography
 } from 'antd';
 import {
     AimOutlined,
@@ -29,6 +30,7 @@ import {
     CloseOutlined,
     DownloadOutlined,
     DownOutlined,
+    EditOutlined,
     ExpandOutlined,
     EyeInvisibleOutlined,
     EyeOutlined,
@@ -408,6 +410,85 @@ function infoOf(o, M, S) {
     return null;
 }
 
+/* Edit on a factory area's card: your own name, and a box you draw on the map (two clicks). Machines inside the box
+   count as that factory. Saved in the companion's settings per world (POST /api/areas/edit), remembered by where the
+   area sits, so it survives reloads and new machines. Reset brings back the made-up name and box. */
+const postAreaEdit = (body) => fetch('/api/areas/edit', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+}).then(async (r) => {
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `${r.status}`);
+    return r.json();
+});
+
+function AreaEditBlock({area, onDrawBox, onSaved, message}) {
+    const [open, setOpen] = useState(false);
+    const [name, setName] = useState(area.name);
+    useEffect(() => setName(area.name), [area.name]);
+    const anchor = area.edited ? {x: area.edited.x, y: area.edited.y} : {x: area.x, y: area.y};
+    const send = (body, ok) => postAreaEdit({...anchor, ...body})
+        .then(() => {
+            onSaved(anchor);
+            if (ok) message.success(ok);
+        })
+        .catch((e) => message.error(`Could not change the area: ${e.message}.`));
+    if (!open) {
+        return (
+            <Flex gap={8} wrap style={{marginTop: 12}}>
+                <Button size="small" icon={<EditOutlined/>} onClick={() => setOpen(true)}>Edit area</Button>
+                {area.edited ? <Button size="small" onClick={() => send({reset: true}, 'Area back to how the app sees it.')}>Reset</Button> : null}
+            </Flex>
+        );
+    }
+    return (
+        <div className="dlist" style={{marginTop: 12}}>
+            <div className="ktitle">Edit area</div>
+            <Flex vertical gap={8}>
+                <Input value={name} maxLength={60} aria-label="Area name" placeholder="Name"
+                       onChange={(e) => setName(e.target.value)}
+                       onPressEnter={() => send({name}, 'Name saved.')}/>
+                <Flex gap={8} wrap>
+                    <Button size="small" type="primary" onClick={() => send({name}).then(() => setOpen(false))}>Save name</Button>
+                    <Button size="small" onClick={() => onDrawBox(anchor, name)}>Draw a new box</Button>
+                    <Button size="small" onClick={() => setOpen(false)}>Close</Button>
+                </Flex>
+                <Typography.Text type="secondary" style={{fontSize: 12}}>
+                    Draw a new box with two clicks on the map. Machines inside it count as this factory.
+                </Typography.Text>
+            </Flex>
+        </div>
+    );
+}
+
+/* The machines of an area or problem: the first SHOWN, then Show all, so a big factory's list stays short. */
+const SHOWN = 6;
+
+function MachinesBlock({machines, starved, onPick}) {
+    const [all, setAll] = useState(false);
+    const list = all ? machines : machines.slice(0, SHOWN);
+    return (
+        <div className="dlist">
+            <div className="ktitle">Machines <b className="num">{machines.length}</b></div>
+            <List size="small" dataSource={list} renderItem={(m) => (
+                        <List.Item key={m.id} className="mrow" onClick={() => onPick(m)} onContextMenu={withContext([{
+                            key: 'show',
+                            icon: <AimOutlined/>,
+                            label: 'Show on map'
+                        }], () => onPick(m))}>
+                            <Flex align="center" gap={10} style={{width: '100%', minWidth: 0}}><Mark
+                                sev={m.state === 'unpowered' ? 'red' : m.state === 'producing' && starved ? 'idle' : m.state}
+                                size={10}/><span style={{flex: 1}}>{m.name}</span><span
+                                className="sub">{m.recipe}</span></Flex>
+                        </List.Item>
+            )}/>
+            {machines.length > SHOWN ? (
+                <Button size="small" type="link" style={{paddingInline: 0}} onClick={() => setAll(!all)}>
+                    {all ? 'Show fewer' : `Show all ${machines.length}`}
+                </Button>
+            ) : null}
+        </div>
+    );
+}
+
 function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks}) {
     const s = infoOf(o, M, S);
     if (!s) return null;
@@ -429,23 +510,8 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks}) {
               extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined/>}
                              onClick={onClose}/>}>
             <DetailLead s={s}/>
-            {s.machines?.length ? (
-                <div className="dlist">
-                    <div className="ktitle">Machines <b className="num">{s.machines.length}</b></div>
-                    <List size="small" dataSource={s.machines.slice(0, 40)} renderItem={(m) => (
-                        <List.Item key={m.id} className="mrow" onClick={() => onPick(m)} onContextMenu={withContext([{
-                            key: 'show',
-                            icon: <AimOutlined/>,
-                            label: 'Show on map'
-                        }], () => onPick(m))}>
-                            <Flex align="center" gap={10} style={{width: '100%', minWidth: 0}}><Mark
-                                sev={m.state === 'unpowered' ? 'red' : m.state === 'producing' && starved ? 'idle' : m.state}
-                                size={10}/><span style={{flex: 1}}>{m.name}</span><span
-                                className="sub">{m.recipe}</span></Flex>
-                        </List.Item>
-                    )}/>
-                </div>
-            ) : null}
+            {s.machines?.length ? <MachinesBlock key={o.kind + (o.id ?? o.areaId ?? '')} machines={s.machines} starved={starved}
+                                                 onPick={onPick}/> : null}
             {tasks}
             {o.kind === 'train' ? <Button size="small" style={{marginTop: 12}} onClick={() => go('trains')}>Open in
                 Trains</Button> : null}
@@ -732,8 +798,20 @@ export default function MapPage({go}) {
     };
     const [areaStart, setAreaStart] = useState(null); // first corner of an area or drawing being placed (two clicks)
     useEffect(() => {
-        if (placing !== 'area' && !String(placing).startsWith('shape:')) setAreaStart(null);
+        if (placing !== 'area' && placing !== 'areabox' && !String(placing).startsWith('shape:')) setAreaStart(null);
     }, [placing]);
+    // Edit area: the area whose new box is being drawn, and the anchor of the last edit (to keep its card open once the
+    // areas are worked out again, since an area's id follows its size).
+    const [boxFor, setBoxFor] = useState(null); // { anchor, name }
+    const [areaAnchor, setAreaAnchor] = useState(null);
+    useEffect(() => {
+        if (!areaAnchor) return;
+        const a = M.areas.find((x) => x.edited && Math.hypot(x.edited.x - areaAnchor.x, x.edited.y - areaAnchor.y) <= 100);
+        if (a) {
+            setPicked((p) => (p?.kind === 'area' ? {...p, areaId: a.id, id: a.id} : p));
+            setAreaAnchor(null);
+        }
+    }, [M.areas, areaAnchor]);
     const showDrawings = () => {
         if (!layers.includes('drawings')) setLayers([...layers, 'drawings']);
     };
@@ -767,6 +845,23 @@ export default function MapPage({go}) {
                 pin: {x: areaStart[0], y: areaStart[1], box, shape, title: '', color: '#f5f5f5'},
                 editing: false
             });
+            return;
+        }
+        if (placing === 'areabox' && boxFor) {
+            if (!areaStart) {
+                setAreaStart([x, y]);
+                msg.info({key: 'area-draw', content: 'Click the opposite corner. Escape cancels.'});
+                return;
+            }
+            const box = [areaStart[0], areaStart[1], x, y].map((v) => Math.round(v * 100)); // metres to cm
+            setPlacing(null);
+            msg.destroy('area-draw');
+            postAreaEdit({...boxFor.anchor, name: boxFor.name, box})
+                .then(() => {
+                    setAreaAnchor(boxFor.anchor);
+                    msg.success('New box saved.');
+                })
+                .catch((e) => msg.error(`Could not change the area: ${e.message}.`));
             return;
         }
         if (placing === 'area') {
@@ -1205,7 +1300,14 @@ export default function MapPage({go}) {
                                    onEdit={(e) => {
                                        setPicked(null);
                                        setEdit(e);
-                                   }}/> : picked.kind === 'area' ? <><CategoryPick areaKey={areaKey(picked.areaId)}
+                                   }}/> : picked.kind === 'area' ? <>{M.areaById[picked.areaId] ?
+                         <AreaEditBlock key={picked.areaId} area={M.areaById[picked.areaId]} message={msg}
+                                        onSaved={(anchor) => setAreaAnchor(anchor)}
+                                        onDrawBox={(anchor, name) => {
+                                            setBoxFor({anchor, name});
+                                            setPlacing('areabox');
+                                            msg.info({key: 'area-draw', content: 'Click one corner of the new box. Escape cancels.'});
+                                        }}/> : null}<CategoryPick areaKey={areaKey(picked.areaId)}
                                                                                    C={CATS}/><TaskBlock
                          tasks={userTasks.filter((t) => t.area === picked.areaId)} done={doneMap} toggle={toggleDone}
                          from={`area:${picked.areaId}`}
@@ -1299,7 +1401,7 @@ export default function MapPage({go}) {
                         });
                         showLayer(layer);
                     }}/>
-                    <ManageNetworks open={manageNets} onClose={() => setManageNets(false)} N={N} message={msg}
+                    <ManageNetworks open={manageNets} onClose={() => setManageNets(false)} N={N} message={msg} resolved={resolvedNets}
                                     flyTo={(n) => canvas.current?.flyTo([n.at], 25)}/>
                     <ManageCategories open={manageCats} onClose={() => setManageCats(false)} C={CATS} message={msg}/>
                     {pinForm ? (

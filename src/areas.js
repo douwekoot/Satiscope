@@ -121,6 +121,39 @@ const slugOf = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').
 
 const genShort = (kind) => GEN_SHORT.find(([re]) => re.test(kind))?.[1] ?? 'Power';
 
+/**
+ * Area edits you made (Edit on the area card): [{ x, y, name?, box? }] in cm, remembered by where the area sat.
+ * Each edit takes the group whose box holds its anchor (else the nearest centre within 300 m). With a box, every
+ * machine, extractor and generator inside it moves into that group, and the group's own ones outside it form their
+ * own areas again: exactly the machines inside your box count as that factory.
+ */
+export function applyEdits(groups, edits, linkCm = 15000) {
+    const valid = edits.filter((e) => e && Number.isFinite(e.x) && Number.isFinite(e.y));
+    if (!valid.length) return groups;
+    const boxOf = (g) => [Math.min(...g.map((m) => m.x)), Math.min(...g.map((m) => m.y)), Math.max(...g.map((m) => m.x)), Math.max(...g.map((m) => m.y))];
+    const inBox = (b, x, y, pad = 0) => x >= b[0] - pad && x <= b[2] + pad && y >= b[1] - pad && y <= b[3] + pad;
+    for (const e of valid) {
+        const live = groups.filter((g) => g.length && !g._edit);
+        let target = live.filter((g) => inBox(boxOf(g), e.x, e.y, 2000))
+            .sort((a, b) => b.length - a.length)[0];
+        if (!target) {
+            const d = (g) => Math.hypot(g.reduce((s, m) => s + m.x, 0) / g.length - e.x, g.reduce((s, m) => s + m.y, 0) / g.length - e.y);
+            target = live.filter((g) => d(g) < 30000).sort((a, b) => d(a) - d(b))[0];
+        }
+        if (!target) continue;
+        target._edit = e;
+        if (!Array.isArray(e.box) || e.box.length !== 4) continue;
+        const outside = [];
+        for (let i = target.length - 1; i >= 0; i--) if (!inBox(e.box, target[i].x, target[i].y)) outside.push(...target.splice(i, 1));
+        for (const g of groups) {
+            if (g === target) continue;
+            for (let i = g.length - 1; i >= 0; i--) if (inBox(e.box, g[i].x, g[i].y)) target.push(...g.splice(i, 1));
+        }
+        if (outside.length) groups.push(...cluster(outside, linkCm));
+    }
+    return groups.filter((g) => g.length);
+}
+
 // Single-linkage clustering on a grid: O(n) buckets, neighbours checked in the 3x3 cells around.
 function cluster(points, link) {
     const parent = points.map((_, i) => i);
@@ -273,7 +306,7 @@ export function areasOf(live = {}, ctx = {}, opts = {}) {
     }));
     const near = (box, p, padCm) => p.x >= box[0] - padCm && p.x <= box[2] + padCm && p.y >= box[1] - padCm && p.y <= box[3] + padCm;
 
-    const groups = cluster(all, o.linkM * 100);
+    const groups = applyEdits(cluster(all, o.linkM * 100), arr(o.edits), o.linkM * 100);
     const machineCircuitAreas = new Map(); // circuit -> number of production areas on it
 
     const areas = groups.map((list) => {
@@ -296,6 +329,7 @@ export function areasOf(live = {}, ctx = {}, opts = {}) {
             y: Math.round(ys.reduce((a, b) => a + b, 0) / list.length),
             box,
             machines: prod.length + extr.length,
+            extractorIds: extr.map((m) => m.id), // the client puts each extractor in this area (No power, its counts)
             generators: gens.length,
             counts: tally(consumers, (m) => m.state || 'off'),
             mw: Math.round(consumers.reduce((a, m) => a + num(m.mw), 0)),
@@ -330,6 +364,7 @@ export function areasOf(live = {}, ctx = {}, opts = {}) {
                 return run.length ? Math.round(run.reduce((a, m) => a + num(m.productivity), 0) / run.length) : null;
             })(),
             name: '',
+            _edit: list._edit ?? null,
             _prod: prod,
             _gens: gens,
             _extr: extr,
@@ -349,6 +384,15 @@ export function areasOf(live = {}, ctx = {}, opts = {}) {
         seen[a.name] = (seen[a.name] || 0) + 1;
         if (seen[a.name] > 1) a.name = `${a.name} ${seen[a.name]}`;
     });
+    // Your own name and box (Edit on the area card) win over the made-up ones.
+    for (const a of areas) {
+        const e = a._edit;
+        delete a._edit;
+        if (!e) continue;
+        if (e.name) a.name = e.name;
+        if (e.box) a.box = e.box;
+        a.edited = {x: e.x, y: e.y, name: e.name || null, box: e.box || null};
+    }
     for (const a of areas) if (a.role === 'production' && !a.hub && o.suppliers.includes(a.name)) a.supplier = true;
     const want = String(o.stockFloor ?? '').toLowerCase();
     const stockFloor = (want && mega?.floors.find((f) => f.name?.toLowerCase() === want)) || null;
