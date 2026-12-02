@@ -18,7 +18,7 @@ async function saveName(f, name) {
 }
 
 /** ids: the floors shown on the map (empty = all); setIds changes them. */
-export function FloorsBlock({area, ids, setIds, onError}) {
+export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
     const floors = area.levels || [];
     const [selecting, setSelecting] = useState(false);
     const [renaming, setRenaming] = useState(null);
@@ -71,7 +71,7 @@ export function FloorsBlock({area, ids, setIds, onError}) {
                         : <Button size="small" icon={<Tabler name="checks" size={14}/>} onClick={() => setSelecting(true)}>Select</Button>}
                 </Flex>
             </Flex>
-            <Table size="small" pagination={false} rowKey="id" columns={columns} dataSource={rows} scroll={{y: 264}}
+            <Table size="small" pagination={false} rowKey="id" columns={columns} dataSource={rows} scroll={{y: scrollY}}
                    rowClassName={(f) => (ids.includes(f.id) ? 'floor-on' : '')}
                    rowSelection={selecting ? {selectedRowKeys: ids, onChange: setIds, columnWidth: 32} : undefined}
                    onRow={(f) => ({
