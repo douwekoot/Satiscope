@@ -1,19 +1,11 @@
 <a id="readme-top"></a>
 
 <!-- PROJECT SHIELDS -->
-<!--
-*** I'm using markdown "reference style" links for readability.
-*** Reference links are enclosed in brackets [ ] instead of parentheses ( ).
-*** See the bottom of this document for the declaration of the reference variables
-*** for contributors-url, forks-url, etc. This is an optional, concise syntax you may use.
-*** https://www.markdownguide.org/basic-syntax/#reference-style-links
--->
 [![Contributors][contributors-shield]][contributors-url]
 [![Forks][forks-shield]][forks-url]
 [![Stargazers][stars-shield]][stars-url]
 [![Issues][issues-shield]][issues-url]
 [![MIT License][license-shield]][license-url]
-[![LinkedIn][linkedin-shield]][linkedin-url]
 
 
 
@@ -198,7 +190,7 @@ process is marked running. This mode cannot be combined with `--demo-alerts`.
 
 **History.** The companion saves a compact sample of power, machine counts, full storages, trains and the biggest item
 rate about once a minute, so graphs can look back. It is stored in `history.sqlite` next to your settings
-(`%APPDATA%Satiscope`) and nothing leaves your computer. By default it keeps 30 days; change it in the `history` block
+(`%APPDATA%Satiscope`). By default it keeps 30 days; change it in the `history` block
 of your settings file (`enabled`, `retentionDays`, `sampleSeconds`; 0 days turns it off and deletes it). It needs Node
 22.13 or later when run from source.
 
@@ -377,7 +369,7 @@ machine: `public/models/` is gitignored.
 * Electron uses a sandboxed page with no Node.js or preload. It loads only `http://127.0.0.1:<port>`; other http (s)
   links open externally.
 
-_For all settings keys, please refer to [companion.config.example.json](companion.config.example.json)_
+All settings keys: [companion.config.example.json](companion.config.example.json).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -393,8 +385,7 @@ _For all settings keys, please refer to [companion.config.example.json](companio
 - [x] 3D models (as built and rebuild designs)
 - [x] Desktop app and autostart
 
-See the [open issues](https://github.com/douwekoot/Satiscope/issues) for a full list of proposed features (and known
-issues).
+Open [issues](https://github.com/douwekoot/Satiscope/issues) list proposed features and known problems.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -406,23 +397,13 @@ issues).
 
 Contributions are welcome. Open an issue for a feature idea or enhancement, or fork the repo and submit a pull request.
 
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Run the tests (`npm test`, no game needed). Browser tests for the map: `npm run test:e2e` (once per machine:
+1. Fork the repo and create a branch for your change.
+2. Commit your change.
+3. Run the tests (`npm test`, no game needed). Browser tests for the map: `npm run test:e2e` (once per machine:
    `npx playwright install chromium`)
-5. Push to the Branch (`git push origin feature/AmazingFeature`)
-6. Open a Pull Request
+4. Push the branch and open a pull request.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-### Top contributors:
-
-<a href="https://github.com/douwekoot/Satiscope/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=douwekoot/Satiscope" alt="contrib.rocks image" />
-</a>
-
-
 
 <!-- LICENSE -->
 
@@ -476,8 +457,6 @@ Project Link: [https://github.com/douwekoot/Satiscope](https://github.com/douwek
 [issues-url]: https://github.com/douwekoot/Satiscope/issues
 [license-shield]: https://img.shields.io/github/license/douwekoot/Satiscope.svg?style=for-the-badge
 [license-url]: https://github.com/douwekoot/Satiscope/blob/main/LICENSE
-[linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
-[linkedin-url]: https://linkedin.com/in/douwekoot
 [product-screenshot]: images/screenshot.png
 <!-- Shields.io badges. You can a comprehensive list with many more badges at: https://github.com/inttter/md-badges -->
 
