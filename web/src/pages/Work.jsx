@@ -82,7 +82,7 @@ const impactOf = (a, t) => {
         label: `${a.starved} starved, ${a.pct}% productive`,
         sev: 'orange'
     };
-    if (t.phase === 'power') return {score: 100 + (a.peakMw || 0) / 10, label: `${fmt(a.peakMw)} MW peak`, sev: null};
+    if (t.phase === 'power') return {score: 100 + (a.peakMw || 0) / 10, label: a.peakMw ? `${fmt(a.peakMw)} MW peak` : null, sev: null};
     return {score: 10 + a.machines, label: `${a.machines} machine${a.machines === 1 ? '' : 's'}`, sev: null};
 };
 

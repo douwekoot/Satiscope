@@ -14,6 +14,7 @@ import {HistoryStore} from './history.js';
 import {SaveBackups, DemoBackups} from './backups.js';
 import {DEFAULTS, historyFile} from './config.js';
 import {Updater, DemoUpdater} from './updater.js';
+import {loadRecipeBook} from './recipes.js';
 
 const noop = () => {
 };
@@ -105,6 +106,9 @@ export async function startCore(o = {}) {
 
     let server = null;
     if (serve && !once) {
+        // Recipe rates and names from the installed game's docs file, for the pages shown from a save (src/recipes.js).
+        const recipes = demo ? null : await loadRecipeBook().catch(() => null);
+        if (recipes && !recipes.source) log('Game docs not found: pages from a save show rates only for recipes seen live before.');
         server = new CompanionServer({
             port,
             mode: demo ? 'demo' : 'live',
@@ -122,6 +126,7 @@ export async function startCore(o = {}) {
             doctor: demo ? {persistMs: 0} : {}, // demo: the recorded data never changes, so show diagnoses at once
             fetchFn: source.fetch,
             source,
+            recipes,
             cacheFile: demo ? null : o.cacheFile ?? lastStateFile(),
             gameWatch: !demo && !once,
             loadSave: demo ? null : () => loadSaveLayers({dir: saveDir}),

@@ -305,8 +305,12 @@ summarizes power, machines, trains, storage and shortages. Reference marks conne
 Machine states use distinct shapes and colours. Pan, zoom and select map items for details; **Layers** filters the
 display.
 
-Live data refreshes each poll. When the game isn't running, the map uses the newest save file. Save mode shows
-structures and connections, but not live machine states or power.
+Live data refreshes each poll. When the game isn't running, the app shows the newest save file ("From the save" in
+the header). Map, Overview, Work and Storage then work from the save: recipes, clock speeds, storage contents and
+floors are exact, and item rates on Overview are estimates (each machine's full rate times how busy it was in the
+minutes before the save). Rates come from the game's own recipe file in your install; an extractor's rate comes from
+an earlier live session, since a save doesn't say how pure its node is. Power, train speeds, problems, tips and the
+doctor need the game.
 
 **Work.** **Work** shows factory tasks and groups nearby machines (within 150 m) into areas.
 

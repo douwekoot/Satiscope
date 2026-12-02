@@ -129,6 +129,7 @@ export function buildModel(live, status) {
         speed: t.speed,
         docked: t.docked,
         derailed: t.derailed,
+        saved: t.saved, // from a save: speed and docking unknown
         xy: [m(t.x), m(t.y)]
     }));
     const players = (live?.players || []).map((p) => ({
