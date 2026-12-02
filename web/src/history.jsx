@@ -1,17 +1,19 @@
 // Saved history for the charts on Power and Overview: GET /api/history (docs/client-api.md), polled every 30 s.
-// One range (1 h / 24 h / 7 d, or Custom: a from-to window of your own) is shared by every page and remembered as
+// One range (5 / 10 / 30 min, or Custom: a from-to window of your own) is shared by every page and remembered as
 // sc-history-range; the custom window is sc-history-custom ({ from, to } in ms).
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {Button, DatePicker, Empty, Flex, Segmented, Skeleton} from 'antd';
 import dayjs from 'dayjs';
 import {SettingOutlined} from '@ant-design/icons';
 import {fmt} from './common.jsx';
 import {useStore} from './store.js';
 
+// The ranges you pick with one click. A sample is saved every minute by default, so these show 5 to 30 points; longer
+// windows (1 h, 24 h, 7 d) are quick picks inside Custom.
 export const RANGES = {
-    '1h': {ms: 3600e3, step: 60, label: '1 h'},
-    '24h': {ms: 86400e3, step: 300, label: '24 h'},
-    '7d': {ms: 7 * 86400e3, step: 1800, label: '7 d'}
+    '5m': {ms: 300e3, step: 60, label: '5 min'},
+    '10m': {ms: 600e3, step: 60, label: '10 min'},
+    '30m': {ms: 1800e3, step: 60, label: '30 min'}
 };
 // Metrics a companion started before they existed rejects (400): asked for again without them.
 const NEWER = ['powerMaxMW'];
@@ -30,8 +32,8 @@ const DAY = 86400e3;
 const fmtWhen = (t) => dayjs(t).format('D MMM HH:mm');
 
 export function useRange() {
-    const [range, setRange] = useStore('sc-history-range', '24h');
-    return [RANGES[range] || range === CUSTOM ? range : '24h', setRange];
+    const [range, setRange] = useStore('sc-history-range', '30m');
+    return [RANGES[range] || range === CUSTOM ? range : '30m', setRange];
 }
 
 /** The window a range covers now: { from, to, step, label }. Custom: about 300 buckets over the window you picked. */
@@ -52,7 +54,7 @@ function windowOf(range, custom) {
     return {from: to - r.ms, to, step: r.step, label: `the last ${r.label}`, custom: false};
 }
 
-/* 1 h / 24 h / 7 d / Custom. Custom shows a from-to picker beside it, limited to the history that exists. */
+/* 5 / 10 / 30 min / Custom (its picker has Last 1 h, 24 h and 7 d). Custom shows a from-to picker beside it, limited to the history that exists. */
 export function RangePick({range, setRange}) {
     const [custom, setCustom] = useStore('sc-history-custom', null);
     const [oldest, setOldest] = useState(null);
@@ -66,11 +68,15 @@ export function RangePick({range, setRange}) {
         if (v === CUSTOM && !custom) setCustom({from: Date.now() - DAY, to: Date.now()});
         setRange(v);
     };
-    const value = custom ? [dayjs(custom.from), dayjs(custom.to)] : null;
+    // Memoised: a new array on every render (each poll) makes the picker drop a half-made selection.
+    const value = useMemo(() => (custom ? [dayjs(custom.from), dayjs(custom.to)] : null), [custom?.from, custom?.to]);
+    const presets = [['Last 1 h', 3600e3], ['Last 24 h', DAY], ['Last 7 d', 7 * DAY]].map(([label, ms]) => ({
+        label, value: () => [dayjs().subtract(ms, 'ms'), dayjs()]
+    }));
     return (
         <Flex align="center" gap={8} wrap>
             {range === CUSTOM ? (
-                <DatePicker.RangePicker size="small" showTime={{format: 'HH:mm'}} format="D MMM HH:mm" value={value}
+                <DatePicker.RangePicker size="small" showTime={{format: 'HH:mm'}} presets={presets} format="D MMM HH:mm" value={value}
                                         allowClear={false} aria-label="Custom time range"
                                         disabledDate={(d) => d.isAfter(dayjs(), 'day') || (oldest != null && d.isBefore(dayjs(oldest), 'day'))}
                                         onChange={(v) => v?.[0] && v?.[1] && setCustom({from: v[0].valueOf(), to: v[1].valueOf()})}/>

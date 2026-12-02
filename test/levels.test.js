@@ -41,3 +41,13 @@ test('floors: your name wins and sticks to the floor by position; few-item floor
 test('floors: items without a height are ignored', () => {
     assert.deepEqual(floorLevels([{id: 'x', layer: 'factories', x: 0, y: 0}]), []);
 });
+
+test('floors: two separate elevators with different stops share one set of floors', () => {
+    const lifts = [
+        {x: 0, y: 0, stops: [{number: 1, name: 'A', z: 9000}, {number: 2, name: 'B', z: 14200}]},
+        {x: 90000, y: 0, stops: [{number: 1, name: '', z: 3700}, {number: 2, name: 'C', z: 9000}, {number: 3, name: 'D', z: 11400}]},
+    ];
+    const f = floorLevels([m('a', 100, 0, 40), m('b', 90000, 0, 92), m('c', 100, 0, 115), m('d', 90000, 0, 143)], lifts);
+    assert.deepEqual(f.map((x) => x.z0), [40, 92, 115, 143]);
+    assert.deepEqual(f.map((x) => x.name), ['', 'A', 'D', 'B']);
+});

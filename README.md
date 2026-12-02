@@ -257,7 +257,7 @@ what each makes, takes in and costs in raw resources per minute, and machines, b
 time), Doctor (see below), Map, Work, Power (consumption, max consumption and capacity as in the game, a power forecast
 you can also pin as a Dashboard favourite, and power over time in the look of the in-game power graph), Transport
 (trains for now; drones and trucks later) and Storage (every container, what is full, unchanged or empty, and stock per
-item) pages. Charts show 1 h, 24 h or 7 d; one choice is shared and remembered. `npm start`, `npm run demo` and
+item) pages. Charts show 5, 10 or 30 min, or a custom range (with quick picks for 1 h, 24 h and 7 d); one choice is shared and remembered. `npm start`, `npm run demo` and
 `npm run app` build it first with `npm run web:build`. While changing the code, use `npm run dev` (your game) or
 `npm run dev:demo` (recorded data): it rebuilds on every edit, so a refresh (F5) shows the change without restarting. A
 tripped fuse and batteries running low show as Power problems on the Dashboard and the Power page. While the window is
