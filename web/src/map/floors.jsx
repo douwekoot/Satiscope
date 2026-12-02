@@ -47,12 +47,12 @@ export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
                              e.stopPropagation();
                              if (e.key === 'Escape') setRenaming(null);
                          }}/>
-                : <Flex vertical><Text>{floorName(f)}</Text><span className="sub">{height(f)}</span></Flex>
+                : <Flex align="baseline" gap={8} style={{minWidth: 0}}><Text ellipsis={{tooltip: floorName(f)}} style={{minWidth: 0}}>{floorName(f)}</Text><span className="sub" style={{marginLeft: 0, flex: 'none'}}>{height(f)}</span></Flex>
         },
         {
-            key: 'm', title: 'Machines', align: 'right', width: 88, render: (_, f) => <span className="num">{f.machines}</span>
+            key: 'm', title: 'Machines', align: 'right', width: 80, render: (_, f) => <span className="num">{f.machines}</span>
         },
-        {key: 's', title: 'Storage', align: 'right', width: 76, render: (_, f) => <span className="num">{f.storage}</span>},
+        {key: 's', title: 'Storage', align: 'right', width: 68, render: (_, f) => <span className="num">{f.storage}</span>},
         {
             key: 'x', width: 32, render: (_, f) => <Button type="text" size="small" aria-label={`Rename ${floorName(f)}`}
                                                            icon={<Tabler name="pencil" size={14}/>}
@@ -72,7 +72,7 @@ export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
                         : <Button size="small" icon={<Tabler name="checks" size={14}/>} onClick={() => setSelecting(true)}>Select</Button>}
                 </Flex>
             </Flex>
-            <Table size="small" pagination={false} rowKey="id" columns={columns} dataSource={rows} scroll={{y: scrollY}}
+            <Table size="small" tableLayout="fixed" pagination={false} rowKey="id" columns={columns} dataSource={rows} scroll={scrollY ? {y: scrollY} : undefined}
                    rowClassName={(f) => (ids.includes(f.id) ? 'floor-on' : '')}
                    rowSelection={selecting ? {selectedRowKeys: ids, onChange: setIds, columnWidth: 32} : undefined}
                    onRow={(f) => ({
@@ -80,9 +80,7 @@ export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
                            if (!e.target.closest('.ant-table-selection-column')) pick(f.id);
                        }, style: {cursor: 'pointer'}
                    })}/>
-            <div className="sub" style={{marginTop: 4}}>
-                {selecting ? `${ids.length} of ${floors.length} selected` : ids.length ? 'Other floors are dimmed on the map.' : 'Click a floor, or Select for several.'}
-            </div>
+            {selecting ? <div className="sub" style={{marginTop: 4}}>{ids.length} of {floors.length} selected</div> : null}
         </div>
     );
 }
@@ -105,7 +103,7 @@ export function FloorsPanel({areas, ids, setIds, onError}) {
                 {list.map((a) => (
                     <div key={a.id}>
                         {list.length > 1 ? <div className="sub">{a.name}</div> : null}
-                        <FloorsBlock area={a} ids={ids(a)} setIds={(v) => setIds(a, v)} onError={onError} scrollY="calc(100vh - 360px)"/>
+                        <FloorsBlock area={a} ids={ids(a)} setIds={(v) => setIds(a, v)} onError={onError} scrollY={null}/>
                     </div>
                 ))}
             </div>
