@@ -16,6 +16,9 @@ import shape from '@tabler/icons/outline/shape.svg?raw';
 import textSize from '@tabler/icons/outline/text-size.svg?raw';
 import map2 from '@tabler/icons/outline/map-2.svg?raw';
 import brandGithub from '@tabler/icons/outline/brand-github.svg?raw';
+import stack2 from '@tabler/icons/outline/stack-2.svg?raw';
+import pencil from '@tabler/icons/outline/pencil.svg?raw';
+import checks from '@tabler/icons/outline/checks.svg?raw';
 import doorExit from '@tabler/icons/outline/door-exit.svg?raw';
 import minus from '@tabler/icons/outline/minus.svg?raw';
 import square from '@tabler/icons/outline/square.svg?raw';
@@ -42,7 +45,10 @@ const RAW = {
     minus,
     square,
     squares,
-    x
+    x,
+    'stack-2': stack2,
+    pencil,
+    checks
 };
 const cache = {};
 
