@@ -486,11 +486,6 @@ export class CompanionServer {
         };
     }
 
-    // Area options plus your floor names for the world in view.
-    #areaOptsNow() {
-        return {...this.areaOpts, floorNames: this.floorNames[this.health?.world || 'default'] || []};
-    }
-
     // POST /api/floors/name { x, y, z, name } in cm: x, y, z is where the floor sits now (its centre and bottom, as listed
     // in live.areas[].levels). An empty name resets it to the elevator stop's name or "Floor n".
     async #postFloorName(req, res) {
