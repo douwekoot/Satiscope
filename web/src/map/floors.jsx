@@ -47,7 +47,7 @@ export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
                              e.stopPropagation();
                              if (e.key === 'Escape') setRenaming(null);
                          }}/>
-                : <Flex vertical><Text>{floorName(f)}</Text><span className="sub">{height(f)}{f.few ? ' · few items' : ''}</span></Flex>
+                : <Flex vertical><Text>{floorName(f)}</Text><span className="sub">{height(f)}</span></Flex>
         },
         {
             key: 'm', title: 'Machines', align: 'right', width: 88, render: (_, f) => <span className="num">{f.machines}</span>
