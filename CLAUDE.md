@@ -219,6 +219,8 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `ELECTRON_RUN_AS_NODE`, and stops only the one it started. Window state in `%APPDATA%/Satiscope/window-state.json`.
   Icon from `scripts/app-icon.js` (pure Node PNG/ICO, raised grey ground, white roundel, orange tick). Packaged with
   asar off; builds leave out `public/assets/` (game art). `--watch` runs the watcher detached and exits.
+  App id `local.satiscope` packaged, `local.satiscope.dev` from source; from source the app gives Electron's own Start menu
+  shortcut (`Electron.lnk`) the Satiscope icon, since the taskbar button takes its icon from it.
   `"app": false`: no window; opens the browser and keeps a tray icon while it owns the companion (attached: tray +
   notification only, nothing over the game).
 - Update restart (fixed in 0.1-a5): Setup is 32-bit, so its stop step must use the `sysnative` (64-bit) PowerShell and

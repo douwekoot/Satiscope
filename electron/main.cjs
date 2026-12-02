@@ -42,6 +42,20 @@ if (process.env.SATISCOPE_USER_DATA) app.setPath('userData', process.env.SATISCO
 const INK = '#10151c';
 const TITLE = 'Satiscope';
 const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+// A run from source has its own id, so its shortcuts never decide the installed app's taskbar icon.
+const APP_ID = app.isPackaged ? 'local.satiscope' : 'local.satiscope.dev';
+
+// Windows draws a taskbar button with the icon of the Start menu shortcut that carries the window's app id. From
+// source, Electron makes such a shortcut itself ("Electron.lnk", for toasts) with its own logo: give it ours.
+function fixDevShortcut() {
+    if (app.isPackaged || process.platform !== 'win32') return;
+    const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Electron.lnk');
+    try {
+        if (shell.readShortcutLink(lnk).target.toLowerCase() !== process.execPath.toLowerCase()) return;
+        shell.writeShortcutLink(lnk, 'update', {appUserModelId: APP_ID, icon: ICON, iconIndex: 0});
+    } catch { /* no such shortcut */
+    }
+}
 
 // Everything after `electron .` except --attach is for the companion. Only --port is read here (to know where to look).
 // --updated comes from the installer's "Run Satiscope" after an update; it isn't a companion flag.
@@ -521,8 +535,6 @@ function createWindow() {
         webPreferences: WEB_PREFS,
     });
     if (saved?.maximized) win.maximize();
-    // The taskbar button took Electron's icon while the window and hover preview had ours: name the icon for the button itself.
-    if (process.platform === 'win32') win.setAppDetails({appId: 'local.satiscope', appIconPath: ICON, appIconIndex: 0});
     win.on('page-title-updated', (e) => e.preventDefault());
     // Opened by autostart while the game runs: show it without taking focus from the game.
     win.once('ready-to-show', () => (ATTACH ? win.showInactive() : win.show()));
@@ -536,7 +548,7 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
     app.quit();
 } else {
-    app.setAppUserModelId('local.satiscope');
+    app.setAppUserModelId(APP_ID);
     app.on('second-instance', () => {
         if (!USE_WINDOW) return openInBrowser();
         if (!win) return;
@@ -546,6 +558,7 @@ if (!app.requestSingleInstanceLock()) {
     app.on('web-contents-created', (_e, contents) => harden(contents));
     app.whenReady().then(async () => {
         Menu.setApplicationMenu(null);
+        fixDevShortcut();
         // The map needs no camera, microphone, notifications or the like.
         session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
         if (!USE_WINDOW) return browserMode();
