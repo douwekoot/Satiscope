@@ -134,7 +134,7 @@ One menu, `contextmenu.jsx`. Plain Ant menu items with icons, no colour, nothing
 Hand-drawn SVG in `chart.jsx` (`TimeChart`). Thin lines, recessive grid on border, axis text text3, tabular figures,
 shared crosshair, lines break at gaps.
 
-- Overview charts: series differ by dash (solid, dashed, dotted) and end marker (circle, ring, square, triangle), a
+- Multi-series charts: series differ by dash (solid, dashed, dotted) and end marker (circle, ring, square, triangle), a
   legend in the card header and a direct label at the line end. Greys for ordinary series, red only for No power † and
   fuse trips.
 - Power over time: the in-game power graph look. Dark panel, plain solid lines (Consumption orange, Capacity light
@@ -170,6 +170,15 @@ tasks), Chain (`Timeline`, Root cause `Tag`), Machines (`Table`), then Resolve, 
 hour) and Dismiss with Show on map; hidden diagnoses are listed under Hidden with Restore. Ticking every fix resolves
 it. Guesses carry a grey "Likely" `Tag` with a tooltip. Backed up is grey (`blocked` mark) and stays off the Dashboard.
 Factory windows list their diagnoses with Open in Doctor.
+
+### 4.6b Overview mosaic
+
+The Overview is pictures, not tables: a strip with power (one bar: consumption fill, max consumption tick, capacity
+end), trains (pills: moving filled, parked hollow, stopped orange square, derailed red square) and storage (one square
+per container, full ones light), each opening its page; then one cell per machine grouped by factory (Factories, Power
+plants, Mining outposts, problems first). Cell shape is the kind (square machine, diamond extractor, circle generator),
+fill the state (filled producing, two bars backed up, hollow idle, orange needs attention, red triangle no power), with the key
+in the card header. Hover shows counts and the "What to do", click opens the centred factory window.
 
 ### 4.7 Pages
 

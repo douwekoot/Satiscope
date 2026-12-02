@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react';
-import {Alert, Button, Card, Descriptions, Empty, Flex, Grid, Modal, Progress, Statistic, Table} from 'antd';
+import {Alert, Button, Card, Descriptions, Empty, Flex, Grid, Modal, Progress, Statistic, Table, Tag} from 'antd';
 import {EyeOutlined, ProfileOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
@@ -164,6 +164,7 @@ export default function Power({go}) {
         sorter: (a, b) => a[key] - b[key],
         render: (v) => <span className="num" style={{whiteSpace: 'nowrap'}}>{fmt(v)} MW</span>,
     });
+    const circuitText = (c) => (c == null ? 'unknown' : `circuit ${c}`);
     const openOnly = (title, rows) => withContext(
         [{key: 'open', icon: <EyeOutlined/>, label: 'Open details'}],
         () => setDetail({title, rows}),
@@ -302,6 +303,21 @@ export default function Power({go}) {
                            ]}/>
                 </Card>
             </Split>
+            {M.switches.length ? (
+                <Card size="small" title="Power switches" className="switches">
+                    <Table size="small" pagination={false} rowKey="id" dataSource={M.switches}
+                           columns={[
+                               {title: 'Name', dataIndex: 'name', render: (v) => v || 'Unnamed switch'},
+                               {title: 'State', dataIndex: 'on', width: 90, render: (on) => (on ? 'On' : 'Off')},
+                               {title: 'Primary side', dataIndex: 'sideA', render: circuitText},
+                               {title: 'Secondary side', dataIndex: 'sideB', render: circuitText},
+                               {
+                                   title: 'Priority', dataIndex: 'priorityNo', width: 110,
+                                   render: (n, r) => (r.priority ? <Tag>{n != null ? `Priority ${n}` : 'Priority'}</Tag> : null)
+                               },
+                           ]}/>
+                </Card>
+            ) : null}
         </div>
     );
 }
