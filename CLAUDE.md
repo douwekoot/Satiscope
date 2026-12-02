@@ -142,6 +142,12 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - Resource node images: `scripts/fetch-map.js` also downloads the game's item images from the wiki into `assets/res/`
   (`public/assets/`, or `%APPDATA%/Satiscope/assets/res` through the installer's map task); `web/src/map/nodeicons.js`
   loads them, and the canvas and key fall back to coloured discs without them.
+- Detail by zoom: `web/src/map/zoom.js` (pure, `test/zoom.test.js`) turns the model and scale into a plan (`planOf`:
+  band overview / area / detail, hidden ids, counted badges grouped on a world-fixed grid that changes only at
+  power-of-two zoom steps, area icons, problem marks). `MapCanvas.jsx` draws it (problem marks last; `planFor` returns
+  null without a `detail` prop, so mini maps are unchanged) and writes `data-band/icons/badges/marks` on its wrapper
+  for the browser tests. Area icons: `map/areaicons.js` (draw, defaults) and `map/areaicon.jsx` (editor, hooks), saved
+  per world in `sc-area-icons-<world>` by position; thresholds and problem types in `sc-map-detail` (Settings > Map).
 - Network colours (`map/netcore.js` pure logic, `map/networks.jsx` UI): clicking a power line, belt, pipe, rail or
   hypertube shows a Network block (name, any colour from an Ant ColorPicker with five preset swatches, Through machines,
   Colour this network). Lines are joined by their end points (power lines the newest save lists carry `n` (real wiring:

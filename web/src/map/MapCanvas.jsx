@@ -16,8 +16,14 @@ import {
     drawPlayer,
     drawStation,
     drawStorage,
-    drawTrain
+    drawTrain,
+    drawBadge,
+    drawCount,
+    drawLineProblem,
+    drawProblemBadge
 } from './markers.js';
+import {planOf} from './zoom.js';
+import {drawAreaIcon, iconFor} from './areaicons.js';
 
 export const WORLD = {x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750};
 const WW = WORLD.x1 - WORLD.x0;
@@ -116,6 +122,44 @@ const purityOf = (p) => {
     const s = String(p || '');
     return /pure/i.test(s) && !/im/i.test(s) ? 'Pure' : /impure|poor/i.test(s) ? 'Impure' : 'Normal';
 };
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const GROUP_NOUN = {m: ['machine', 'machines'], g: ['generator', 'generators'], s: ['storage container', 'storage containers']};
+
+/** One line naming what is under the mouse. */
+function describe(o) {
+    if (!o || o.kind === 'pin' || o.kind === 'line') return null;
+    if (o.kind === 'area') return `${o.name} · ${o.role === 'power' ? plural(o.generators, 'generator', 'generators') : plural(o.machines, 'machine', 'machines')}${o.problems ? ` · ${plural(o.problems, 'problem', 'problems')}` : ''}`;
+    if (o.kind === 'cluster') return plural(o.n, ...GROUP_NOUN[o.group]);
+    if (o.kind === 'pcluster') return `${o.list.length} problems: ${[...new Set(o.list.map((p) => p.title))].slice(0, 3).join(', ')}`;
+    if (o.kind === 'problem') return `${o.problem.title} · ${o.problem.where}`;
+    if (o.kind === 'machine' || o.kind === 'extractor') return `${o.recipe ? `${o.recipe} · ` : ''}${o.name}${o.state === 'unpowered' ? ' · No power †' : ''}`;
+    if (o.kind === 'station') return `${o.name} station`;
+    if (o.kind === 'train') return `${o.name}${o.derailed ? ' · Derailed ‡' : o.to ? ` to ${o.to}` : ''}`;
+    if (o.kind === 'storage') return o.full ? 'Storage container, full' : 'Storage container';
+    if (o.kind === 'node') return `${o.type}, ${o.purity}`;
+    return o.name || null;
+}
+
+const ICON_PX = 30; // area icon side when zoomed out
+
+/** What the zoom band draws for these props (map/zoom.js), or null when detail by zoom is off (mini maps). */
+export function planFor(P, scale) {
+    if (!P.detail) return null;
+    const L = P.layers;
+    const flt = mergeFilters(P.filters);
+    const keep = new Set([...(P.ringIds || []), ...(P.floorIds || [])]);
+    if (P.selId) keep.add(String(P.selId).startsWith('gen-') ? P.M.generators[+String(P.selId).slice(4)]?.id : P.selId);
+    const LAYER = {machine: 'machines', extractor: 'extractors', generator: 'generators', storage: 'storage'};
+    return planOf(P.M, scale, P.detail, {
+        keep,
+        shown: (kind, o) => L.has(LAYER[kind]) && (kind === 'storage' || unitShown(o, flt[LAYER[kind]])),
+        iconArea: (a) => L.has('areas') && !P.areaHidden?.has(`a:${a.id}`),
+    });
+}
+
+/** Belts, pipes and local power lines are left out below the detail band, except the layer you are editing. */
+const fineLines = (P, plan, layer) => !plan || plan.band === 'detail' || P.edit?.layer === layer;
 
 const measure = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null; // text width for hit-testing labels
 const POLE_MIN_SCALE = 0.08; // px per metre: poles are drawn and clickable from here
@@ -255,6 +299,8 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         nets
     } = P;
     const flt = mergeFilters(P.filters);
+    const plan = part === 'bg' ? null : planFor(P, v.scale);
+    const gone = (id) => !!plan?.hidden.has(id);
     const sx = (x) => (x - v.cx) * v.scale + w / 2;
     const sy = (y) => (y - v.cy) * v.scale + h / 2;
     const vx0 = v.cx - w / 2 / v.scale - 5;
@@ -281,7 +327,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
             ctx.drawImage(bmp, (x0 - WORLD.x0) * kx, (y0 - WORLD.y0) * ky, (x1 - x0) * kx, (y1 - y0) * ky, sx(x0), sy(y0), (x1 - x0) * v.scale, (y1 - y0) * v.scale);
         }
     }
-    if (part === 'bg') return;
+    if (part === 'bg') return null;
     // With problems around, healthy markers fade (less than with Problems only) and problem markers grow and get a label.
     const anyProblem = pids.size > 0;
     // floorIds (the picked floors of a factory): everything else on the map is dimmed. rid is the data id when it differs.
@@ -291,17 +337,14 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         ctx.scale(k, k);
         ctx.translate(-x, -y);
     };
-    const labels = [];
-    const taken = []; // problem labels, drawn after the markers; overlapping ones are left out
-    const label = (text, x, y) => {
-        if (labels.length >= 80) return;
-        ctx.font = '500 11px Roboto, sans-serif';
-        const wd = ctx.measureText(text).width;
-        const b = [x - 2, y - 8, x + wd + 2, y + 8];
-        if (taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) return;
-        taken.push(b);
-        labels.push([text, x, y]);
-    };
+    // Names are collected while drawing and placed at the end, most important first (problem, area, station, machine);
+    // one that would cover a mark or an earlier name tries its next position, else it is left out (hover shows it).
+    const names = [];
+    const blocked = []; // boxes of marks that only a problem's name may cover
+    const block = (x, y, r) => blocked.push([x - r, y - r, x + r, y + r]);
+    const name = (pri, text, spots, extra) => names.push({pri, text, spots, ...extra});
+    const label = (text, x, y) => name(3, text, [[x, y]], {font: '500 11px Roboto, sans-serif'});
+    const beside = (x, y, r) => [[x + r, y], [x - r, y, 'right'], [x, y - r - 5, 'center']];
     // grid
     if (L.has('grid')) {
         ctx.lineWidth = 1;
@@ -376,13 +419,13 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         ctx.setLineDash([]);
         ctx.globalAlpha = 1;
     };
-    if (L.has('pipes')) lineLayer(s.pipes, 0.85, 2.2, PIPE_COLOR, null, true);
+    if (L.has('pipes') && fineLines(P, plan, 'pipes')) lineLayer(s.pipes, 0.85, 2.2, PIPE_COLOR, null, true);
     if (L.has('cables')) {
-        lineLayer(s.cablesLow, 1, 1, C.text3, [2, 3], true);
+        if (fineLines(P, plan, 'cables')) lineLayer(s.cablesLow, 1, 1, C.text3, [2, 3], true);
         lineLayer(s.cablesHigh, 1, 2.2, C.text, [9, 4], true);
     }
     if (L.has('rails')) lineLayer(s.rails, 0.9, 2, C.text3, [7, 3], true);
-    if (L.has('belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
+    if (L.has('belts') && fineLines(P, plan, 'belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
     if (L.has('hypertubes')) lineLayer(s.hypertubes, 0.95, 2.4, TUBE_COLOR, [1, 3.5], true);
     // networks you coloured: their lines again, thicker and in the chosen colour, with the name once on the longest line
     if (nets?.length) {
@@ -426,7 +469,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     hiLine(sel && s.lineById?.get(sel));
     // power poles: small squares, only when zoomed in (a world has thousands)
     if (L.has('poles')) { // towers (a few) show at any zoom, poles and outlets (thousands) only when zoomed in
-        const near = v.scale > POLE_MIN_SCALE;
+        const near = plan ? fineLines(P, plan, 'cables') : v.scale > POLE_MIN_SCALE;
         ctx.globalAlpha = only ? 0.25 : 0.95;
         for (const e of s.poles) if (inView(e.xy) && (near || e.form === 'tower')) drawPole(ctx, e.form, sx(e.xy[0]), sy(e.xy[1]));
         ctx.globalAlpha = 1;
@@ -454,19 +497,15 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
             const y = sy(st.xy[1]);
             ctx.globalAlpha = only ? 0.25 : 1;
             const [dy, r] = drawStation(ctx, x, y);
-            if (v.scale > 0.05 && L.has('areas')) {
-                ctx.fillStyle = C.text2;
-                ctx.font = '11px Roboto, sans-serif';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(st.name, x + 11, y);
-            }
+            if (v.scale > 0.05 && L.has('areas')) name(1.5, st.name, beside(x, y, 11), {color: C.text2, alpha: only ? 0.25 : 1});
+            block(x, y, 6);
             ctx.globalAlpha = 1;
             if (sel === `st-${st.name}`) selRing(x, y + dy, r);
         }
     }
     if (L.has('storage')) {
         for (const st of m.storage) {
-            if (!inView(st.xy)) continue;
+            if (!inView(st.xy) || gone(st.id)) continue;
             const x = sx(st.xy[0]);
             const y = sy(st.xy[1]);
             ctx.globalAlpha = dim(st.id);
@@ -477,18 +516,19 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     }
     if (L.has('generators')) {
         m.generators.forEach((g, i) => {
-            if (!inView(g.xy) || !unitShown(g, flt.generators)) return;
+            if (!inView(g.xy) || !unitShown(g, flt.generators) || gone(g.id)) return;
             const x = sx(g.xy[0]);
             const y = sy(g.xy[1]);
             ctx.globalAlpha = dim(`gen-${i}`, g.id);
             const [dy, r] = drawGenerator(ctx, g, x, y);
             ctx.globalAlpha = 1;
+            if (plan?.diagIds.has(g.id)) ring(x, y + dy, r, C.orange);
             if (sel === `gen-${i}`) selRing(x, y + dy, r);
         });
     }
     if (L.has('extractors')) {
         for (const ex of m.extractors) {
-            if (!inView(ex.xy) || !unitShown(ex, flt.extractors)) continue;
+            if (!inView(ex.xy) || !unitShown(ex, flt.extractors) || gone(ex.id)) continue;
             const x = sx(ex.xy[0]);
             const y = sy(ex.xy[1]);
             ctx.globalAlpha = dim(ex.id);
@@ -499,7 +539,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     }
     if (L.has('machines')) {
         for (const mc of m.machines) {
-            if (!inView(mc.xy) || !unitShown(mc, flt.machines)) continue;
+            if (!inView(mc.xy) || !unitShown(mc, flt.machines) || gone(mc.id)) continue;
             const x = sx(mc.xy[0]);
             const y = sy(mc.xy[1]);
             ctx.globalAlpha = dim(mc.id);
@@ -511,13 +551,17 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
             const [dy, r] = drawMachine(ctx, mc, x, y, v.scale);
             ctx.restore();
             ctx.globalAlpha = 1;
-            if (rings.has(mc.id)) ring(x, y + dy, r + 2, C.orange);
+            if (rings.has(mc.id) || plan?.diagIds.has(mc.id)) ring(x, y + dy, r + 2, C.orange);
             if (sel === mc.id) selRing(x, y + dy, r + 5);
+            if (plan?.band === 'detail') {
+                block(x, y, 4);
+                name(1, mc.recipe || mc.name, beside(x, y, 11), {color: C.text2, alpha: dim(mc.id)});
+            }
         }
     }
     if (L.has('trains')) {
         for (const t of m.trains) {
-            if (!inView(t.xy)) continue;
+            if (!inView(t.xy) || gone(t.id)) continue;
             const x = sx(t.xy[0]);
             const y = sy(t.xy[1]);
             ctx.globalAlpha = dim(t.id);
@@ -533,19 +577,8 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
             if (sel === t.id) selRing(x, y + dy, r + 5);
         }
     }
-    if (labels.length) {
-        ctx.font = '500 11px Roboto, sans-serif';
-        ctx.textBaseline = 'middle';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = 3.5;
-        for (const [t, x, y] of labels) {
-            ctx.strokeStyle = C.ground;
-            ctx.strokeText(t, x, y);
-            ctx.fillStyle = C.text;
-            ctx.fillText(t, x, y);
-        }
-    }
-    if (L.has('areaboxes')) { // the boxes the areas are made of: dashed outlines, so an area can be seen and clicked
+    const zoomedOut = plan?.band === 'overview';
+    if (L.has('areaboxes') && !zoomedOut) { // the boxes the areas are made of: dashed outlines, so an area can be seen and clicked
         ctx.save();
         ctx.setLineDash([6, 4]);
         ctx.lineWidth = 1.2;
@@ -559,44 +592,122 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         ctx.restore();
     }
     if (L.has('areas')) {
-        ctx.font = '500 12px Roboto, sans-serif';
-        ctx.textBaseline = 'middle';
-        // A label that would overlap one already drawn is left out; bigger areas and the selected one go first.
-        const taken = [];
-        const order = [...m.areas].sort((p, q) => (sel === `area-${q.id}`) - (sel === `area-${p.id}`) || (q.machines || 0) - (p.machines || 0));
-        for (const a of order) {
+        const picked = m.areas.find((a) => sel === `area-${a.id}` && !areaHidden?.has(`a:${a.id}`));
+        if (picked) {
+            const box = [sx(picked.box[0]) - 6, sy(picked.box[1]) - 6, (picked.box[2] - picked.box[0]) * v.scale + 12, (picked.box[3] - picked.box[1]) * v.scale + 12];
+            ctx.fillStyle = 'rgba(255,111,0,0.10)';
+            ctx.fillRect(...box);
+            ctx.strokeStyle = C.orange;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(...box);
+        }
+        // The selected area's name goes first, then bigger areas. Zoomed out, icons stand in for the names.
+        if (!zoomedOut) for (const a of m.areas) {
             if (areaHidden?.has(`a:${a.id}`)) continue;
             if (!(v.scale > 0.04 || a.machines >= 4 || a.role === 'power')) continue;
             const cx = (a.box[0] + a.box[2]) / 2;
             const cy = (a.box[1] + a.box[3]) / 2;
             if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1) continue;
-            const x = sx(a.box[2]) + 10;
-            const y = sy(cy);
             const cat = v.scale > 0.1 ? areaCats?.get(`a:${a.id}`) : null;
-            const nameW = ctx.measureText(a.name).width;
-            const box = [x - 2, y - 9, x + nameW + (cat ? ctx.measureText(`  ${cat}`).width * 0.92 : 0) + 2, y + 9];
-            if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-            taken.push(box);
+            name(sel === `area-${a.id}` ? 2.9 : 2 + Math.min(0.5, (a.machines || 0) / 10000), a.name,
+                [[sx(a.box[2]) + 10, sy(cy)]], {font: '500 12px Roboto, sans-serif', sub: cat ? `  ${cat}` : null});
+        }
+    }
+    if (L.has('drawings')) for (const p of pinList) if (p.shape) drawShapePin(ctx, p, {
+        sx,
+        sy,
+        on: sel === p.id || !!pinRings?.has(p.id),
+        handles: sel === p.id
+    });
+    // Merged badges and area icons sit above every line and station; only problem marks and rings go above them.
+    for (const b of plan?.badges || []) {
+        if (!inView(b.xy)) continue;
+        const x = sx(b.xy[0]);
+        const y = sy(b.xy[1]);
+        ctx.globalAlpha = only ? 0.25 : floorIds ? 0.12 : 1;
+        drawBadge(ctx, x, y, b.kind, b.n);
+        ctx.globalAlpha = 1;
+        block(x, y, 12);
+        if (sel === b.id) selRing(x, y, 19);
+    }
+    for (const i of plan?.icons || []) {
+        if (!inView(i.xy)) continue;
+        const x = sx(i.xy[0]);
+        const y = sy(i.xy[1]);
+        const col = i.count ? (i.red ? C.red : C.orange) : null;
+        ctx.globalAlpha = only && !i.count ? 0.35 : 1;
+        drawAreaIcon(ctx, x, y, ICON_PX, iconFor(P.areaIcons, i.area), P.icons, col);
+        if (i.count) drawCount(ctx, x + ICON_PX / 2, y - ICON_PX / 2, i.count, col);
+        ctx.globalAlpha = 1;
+        block(x, y, ICON_PX / 2);
+        if (sel === `area-${i.area.id}`) selRing(x, y, ICON_PX / 2 + 8);
+    }
+    const marks = (plan?.marks || []).filter((k) => inView(k.xy)).map((k) => ({...k, x: sx(k.xy[0]), y: sy(k.xy[1])}));
+    for (const k of marks) block(k.x, k.y, 11);
+    // Problem marks: always drawn, above icons and badges.
+    const drawMarks = () => {
+        for (const k of marks) {
+            const p = k.list[0];
+            ctx.globalAlpha = floorIds && !k.list.some((q) => q.ids.some((id) => floorIds.has(id))) ? 0.12 : 1;
+            if (k.list.length > 1) {
+                drawProblemBadge(ctx, k.x, k.y, k.list.length, k.list.some((q) => q.red) ? 'red' : k.list.every((q) => q.type === 'backed') ? 'backed' : 'orange');
+                ctx.globalAlpha = 1;
+                if (sel === k.id) selRing(k.x, k.y, 19);
+                continue;
+            }
+            const o = p.unit;
+            let dy;
+            let r;
+            if (!o) [dy, r] = drawLineProblem(ctx, k.x, k.y, p.type, p.type === 'backed' ? C.text2 : p.red ? C.red : C.orange);
+            else if (p.type === 'full') {
+                [dy, r] = drawStorage(ctx, o, k.x, k.y);
+                ring(k.x, k.y, r, C.orange, 2);
+            } else {
+                const f = p.ref === 'train' ? 1.4 : 1.5;
+                ctx.save();
+                big(k.x, k.y, f);
+                [dy, r] = p.ref === 'train' ? drawTrain(ctx, o, k.x, k.y) : p.ref === 'extractor' ? drawExtractor(ctx, o, k.x, k.y) : drawMachine(ctx, o, k.x, k.y, v.scale);
+                ctx.restore();
+                dy *= f;
+                r *= f;
+            }
+            ctx.globalAlpha = 1;
+            if (o && rings.has(o.id)) ring(k.x, k.y + dy, r + 2, C.orange);
+            if (o ? sel === o.id : sel === k.id) selRing(k.x, k.y + dy, r + 5);
+        }
+        ctx.globalAlpha = 1;
+    };
+    for (const k of marks) if (k.list.length === 1) label(k.list[0].title, k.x + 16, k.y + (k.list[0].unit ? 8 : 0));
+    // Place the names. A problem's name may cover marks, so only other names stop it.
+    const taken = [];
+    const hits = (b) => (t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1];
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    for (const n of names.sort((a, b) => b.pri - a.pri)) {
+        if (taken.length >= 160) break;
+        const font = n.font || '11px Roboto, sans-serif';
+        ctx.font = font;
+        const wd = ctx.measureText(n.text).width;
+        const subW = n.sub ? ctx.measureText(n.sub).width * 0.92 : 0;
+        for (const [ax, y, align] of n.spots) {
+            const x = align === 'right' ? ax - wd : align === 'center' ? ax - wd / 2 : ax;
+            const b = [x - 2, y - 8, x + wd + subW + 2, y + 8];
+            if (taken.some(hits(b)) || (n.pri < 3 && blocked.some(hits(b)))) continue;
+            taken.push(b);
+            ctx.globalAlpha = n.alpha ?? 1;
             ctx.lineWidth = 3.5;
             ctx.strokeStyle = C.ground;
-            ctx.lineJoin = 'round';
-            ctx.strokeText(a.name, x, y);
-            ctx.fillStyle = C.text;
-            ctx.fillText(a.name, x, y);
-            if (cat) {
+            ctx.strokeText(n.text, x, y);
+            ctx.fillStyle = n.color || C.text;
+            ctx.fillText(n.text, x, y);
+            if (n.sub) {
                 ctx.font = '11px Roboto, sans-serif';
                 ctx.fillStyle = C.text3;
-                ctx.strokeText(`  ${cat}`, x + nameW, y);
-                ctx.fillText(`  ${cat}`, x + nameW, y);
-                ctx.font = '500 12px Roboto, sans-serif';
+                ctx.strokeText(n.sub, x + wd, y);
+                ctx.fillText(n.sub, x + wd, y);
             }
-            if (sel === `area-${a.id}`) {
-                ctx.fillStyle = 'rgba(255,111,0,0.10)';
-                ctx.fillRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12);
-                ctx.strokeStyle = C.orange;
-                ctx.lineWidth = 2;
-                ctx.strokeRect(sx(a.box[0]) - 6, sy(a.box[1]) - 6, (a.box[2] - a.box[0]) * v.scale + 12, (a.box[3] - a.box[1]) * v.scale + 12);
-            }
+            ctx.globalAlpha = 1;
+            break;
         }
     }
     if (L.has('players')) {
@@ -618,12 +729,6 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
             }
         }
     }
-    if (L.has('drawings')) for (const p of pinList) if (p.shape) drawShapePin(ctx, p, {
-        sx,
-        sy,
-        on: sel === p.id || !!pinRings?.has(p.id),
-        handles: sel === p.id
-    });
     if (L.has('pins') && pinList.length) drawPins(ctx, pinList.filter((p) => !p.shape && !areaHidden?.has(p.id)), {
         sx,
         sy,
@@ -634,6 +739,8 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         tasks: pinTasks,
         rings: pinRings
     });
+    drawMarks();
+    return plan;
 }
 
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
@@ -669,7 +776,9 @@ const MapCanvas = forwardRef(function MapCanvas({
                                                     onPlace,
                                                     onContext,
                                                     anchor,
-                                                    initialView
+                                                    initialView,
+                                                    detail,
+                                                    areaIcons
                                                 }, ref) {
     const canvas = useRef(null);
     const wrap = useRef(null);
@@ -703,7 +812,9 @@ const MapCanvas = forwardRef(function MapCanvas({
         areaCats,
         nets,
         hiLines,
-        edit
+        edit,
+        detail,
+        areaIcons
     };
     const fitted = useRef(!!initialView?.scale);
     const zoomedAt = useRef(0); // last wheel or button zoom step (see frame)
@@ -747,7 +858,22 @@ const MapCanvas = forwardRef(function MapCanvas({
         v.cy = wy - (ay - h / 2) / v.scale;
         dirty.current = true;
     };
-    useImperativeHandle(ref, () => ({flyTo, zoom: (f) => zoom(f), whole, view: () => view.current}));
+    const zoomTo = (xy, scale) => {
+        view.current = {cx: xy[0], cy: xy[1], scale};
+        fitted.current = true;
+        clampView();
+        dirty.current = true;
+    };
+    useImperativeHandle(ref, () => ({flyTo, zoomTo, zoom: (f) => zoom(f), whole, view: () => view.current}));
+    // What the last frame drew, on the wrapper element (browser tests read it).
+    const report = (plan) => {
+        const d = wrap.current?.dataset;
+        if (!d || !plan) return;
+        d.band = plan.band;
+        d.icons = plan.icons.length;
+        d.badges = plan.badges.length;
+        d.marks = plan.marks.length;
+    };
 
     const scene = (ctx, v, w, h, part) => drawScene(ctx, v, w, h, props.current, part);
 
@@ -796,7 +922,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         octx.setTransform(1, 0, 0, 1, 0, 0);
         octx.clearRect(0, 0, ov.width, ov.height);
         octx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        scene(octx, view2, W, H, 'overlay');
+        report(scene(octx, view2, W, H, 'overlay'));
         cache.current = {cv, ov, scale: v.scale, cx: v.cx, cy: v.cy, W, H, w, h, dpr};
         stale.current = false;
     };
@@ -837,7 +963,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         ctx.imageSmoothingQuality = 'low';
         at(c.cv);
         // While zooming only the ground is scaled; markers and lines keep their pixel sizes, so they are drawn live at the real scale.
-        if (k !== 1) scene(ctx, v, w, h, 'overlay'); else at(c.ov);
+        if (k !== 1) report(scene(ctx, v, w, h, 'overlay')); else at(c.ov);
         gridLabels(ctx, v, w, h);
         // An element pinned to a map point (the pin form) follows the view without a React render.
         const a = props.current.anchor;
@@ -870,7 +996,7 @@ const MapCanvas = forwardRef(function MapCanvas({
     useEffect(() => {
         stale.current = true;
         dirty.current = true;
-    }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, floorIds, selId, pins, pinTasks, pinRings, icons, icons?.size, areaHidden, areaCats, nets, hiLines]);
+    }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, floorIds, selId, pins, pinTasks, pinRings, icons, icons?.size, areaHidden, areaCats, nets, hiLines, detail, areaIcons, edit?.layer]);
     useEffect(() => {
         dirty.current = true;
     }, [anchor?.el, anchor?.xy?.[0], anchor?.xy?.[1]]);
@@ -910,7 +1036,7 @@ const MapCanvas = forwardRef(function MapCanvas({
     // pointer: drag pans, a click without a drag picks
     const drag = useRef(null);
     const rubber = useRef(null); // the box drawn while picking lines for a network
-    const hit = (px, py) => {
+    const hit = (px, py, hovering) => {
         const {M: m, S: s, layers: L, pins: pl} = props.current;
         const v = view.current;
         const {w, h} = size.current;
@@ -919,6 +1045,24 @@ const MapCanvas = forwardRef(function MapCanvas({
         // pins sit on top: the head (above the point) or the point itself wins over anything under it
         const toX = (X) => (X - v.cx) * v.scale + w / 2;
         const toY = (Y) => (Y - v.cy) * v.scale + h / 2;
+        const plan = planFor(props.current, v.scale);
+        const gone = (o) => !!plan?.hidden.has(o.id);
+        // problem marks are drawn on top, so they win
+        let top = null;
+        let td = 14 * 14;
+        for (const k of plan?.marks || []) {
+            const d = (toX(k.xy[0]) - px) ** 2 + (toY(k.xy[1]) - py) ** 2;
+            if (d < td) {
+                td = d;
+                top = k;
+            }
+        }
+        if (top) {
+            const p = top.list[0];
+            if (top.list.length > 1) return {id: top.id, kind: 'pcluster', xy: top.xy, list: top.list};
+            if (!p.unit) return {id: top.id, kind: 'problem', xy: top.xy, problem: p};
+            return {...p.unit, kind: p.ref};
+        }
         if (L.has('drawings')) for (const p of pl) if (p.shape && hitShapePin(p, px, py, {
             sx: toX,
             sy: toY
@@ -945,11 +1089,11 @@ const MapCanvas = forwardRef(function MapCanvas({
             }
             if (pb) return {id: pb.id, kind: 'pin', xy: [pb.x, pb.y]};
         }
-        const near = (xy, r) => {
-            const dx = (xy[0] - wx) * v.scale;
-            const dy = (xy[1] - wy) * v.scale;
-            return dx * dx + dy * dy <= r * r;
+        const inBox = (xy, r) => Math.abs(toX(xy[0]) - px) <= r && Math.abs(toY(xy[1]) - py) <= r;
+        for (const i of [...(plan?.icons || [])].reverse()) if (inBox(i.xy, ICON_PX / 2 + 2)) return {
+            ...i.area, id: `area-${i.area.id}`, areaId: i.area.id, kind: 'area', problems: i.count
         };
+        for (const b of plan?.badges || []) if (inBox(b.xy, 13)) return {id: b.id, kind: 'cluster', xy: b.xy, group: b.kind, n: b.n, items: b.items};
         let best = null;
         let bd = Infinity;
         const consider = (xy, r, o) => {
@@ -962,24 +1106,24 @@ const MapCanvas = forwardRef(function MapCanvas({
             }
         };
         const flt = mergeFilters(props.current.filters);
-        if (L.has('trains')) for (const t of m.trains) consider(t.xy, 12, {...t, kind: 'train'});
+        if (L.has('trains')) for (const t of m.trains) if (!gone(t)) consider(t.xy, 12, {...t, kind: 'train'});
         if (L.has('players')) for (const p of m.players) if (p.online) consider(p.xy, 12, {
             ...p,
             id: `player-${p.name}`,
             kind: 'player'
         });
-        if (L.has('machines')) for (const x of m.machines) if (unitShown(x, flt.machines)) consider(x.xy, 9, {
+        if (L.has('machines')) for (const x of m.machines) if (unitShown(x, flt.machines) && !gone(x)) consider(x.xy, 9, {
             ...x,
             kind: 'machine'
         });
-        if (L.has('extractors')) for (const x of m.extractors) if (unitShown(x, flt.extractors)) consider(x.xy, 9, {
+        if (L.has('extractors')) for (const x of m.extractors) if (unitShown(x, flt.extractors) && !gone(x)) consider(x.xy, 9, {
             ...x,
             kind: 'extractor'
         });
         if (L.has('generators')) m.generators.forEach((g, i) => {
-            if (unitShown(g, flt.generators)) consider(g.xy, 9, {...g, id: `gen-${i}`, kind: 'generator'});
+            if (unitShown(g, flt.generators) && !gone(g)) consider(g.xy, 9, {...g, id: `gen-${i}`, kind: 'generator'});
         });
-        if (L.has('storage')) for (const x of m.storage) consider(x.xy, 7, {...x, kind: 'storage'});
+        if (L.has('storage')) for (const x of m.storage) if (!gone(x)) consider(x.xy, 7, {...x, kind: 'storage'});
         if (L.has('stations')) for (const x of m.stations) consider(x.xy, 9, {
             ...x,
             id: `st-${x.name}`,
@@ -987,15 +1131,18 @@ const MapCanvas = forwardRef(function MapCanvas({
         });
         if (L.has('hypertubes')) for (const e of s.entrances) consider(e.xy, 8, e);
         if (L.has('poles')) for (const sw of m.switches || []) consider(sw.xy, 10, {...sw, kind: 'switch'});
-        if (L.has('poles')) for (const e of s.poles) if (v.scale > POLE_MIN_SCALE || e.form === 'tower') consider(e.xy, e.form === 'tower' ? 9 : 6, e);
+        const polesNear = plan ? fineLines(props.current, plan, 'cables') : v.scale > POLE_MIN_SCALE;
+        if (L.has('poles')) for (const e of s.poles) if (polesNear || e.form === 'tower') consider(e.xy, e.form === 'tower' ? 9 : 6, e);
         if (L.has('nodes')) for (const n of s.nodes) if (nodeShown(n, flt)) consider(n.xy, 7, n);
         // lines: the nearest one within 6 px of the click
-        if (!best) {
+        if (!best && !hovering) {
             const tol = 6 / v.scale;
             let ld = Infinity;
             for (const layer of ['pipes', 'hypertubes', 'belts', 'rails', 'cables']) {
                 if (!L.has(layer)) continue;
-                for (const l of s[layer]) {
+                // lines left out at this zoom are not clickable; high-voltage lines stay
+                const drawn = layer === 'rails' || layer === 'hypertubes' || fineLines(props.current, plan, layer) ? s[layer] : layer === 'cables' ? s.cablesHigh : [];
+                for (const l of drawn) {
                     const b = l.box;
                     if (wx < b[0] - tol || wx > b[2] + tol || wy < b[1] - tol || wy > b[3] + tol) continue;
                     const p = l.p;
@@ -1009,6 +1156,7 @@ const MapCanvas = forwardRef(function MapCanvas({
                 }
             }
         }
+        if (!best && plan?.band === 'overview') return null; // no names or boxes there, only icons
         if (!best && L.has('areas')) { // the name beside a factory is clickable too
             measure.font = '500 12px Roboto, sans-serif';
             for (const a of m.areas) {
@@ -1028,8 +1176,31 @@ const MapCanvas = forwardRef(function MapCanvas({
                 break;
             }
         }
-        void near;
         return best;
+    };
+    // What is under the mouse, by name: icons, badges and names left out for room. Written to the DOM, no React state.
+    const tip = useRef(null);
+    const pointer = useRef(null);
+    const hover = (px, py) => {
+        const queued = pointer.current;
+        pointer.current = [px, py];
+        if (queued) return;
+        requestAnimationFrame(() => {
+            const at = pointer.current;
+            pointer.current = null;
+            const el = tip.current;
+            if (!at || !el || !props.current.detail || drag.current) return;
+            const text = props.current.placing || props.current.edit ? null : describe(hit(at[0], at[1], true));
+            el.style.display = text ? 'block' : 'none';
+            if (!text) return;
+            el.textContent = text;
+            el.style.left = `${Math.max(4, Math.min(size.current.w - el.offsetWidth - 4, at[0] + 14))}px`;
+            el.style.top = `${Math.min(size.current.h - el.offsetHeight - 4, at[1] + 16)}px`;
+        });
+    };
+    const hideTip = () => {
+        pointer.current = null;
+        if (tip.current) tip.current.style.display = 'none';
     };
     const toWorld = (e) => {
         const r = canvas.current.getBoundingClientRect();
@@ -1074,7 +1245,11 @@ const MapCanvas = forwardRef(function MapCanvas({
         const {w, h} = size.current;
         onHover?.(((e.clientX - r.left - w / 2) / v.scale) + v.cx, ((e.clientY - r.top - h / 2) / v.scale) + v.cy);
         const d = drag.current;
-        if (!d) return;
+        if (!d) {
+            hover(e.clientX - r.left, e.clientY - r.top);
+            return;
+        }
+        if (tip.current) tip.current.style.display = 'none';
         if (d.box) {
             const r = canvas.current.getBoundingClientRect();
             const x = e.clientX - r.left;
@@ -1144,10 +1319,12 @@ const MapCanvas = forwardRef(function MapCanvas({
     return (
         <div className="bigmapwrap" ref={wrap}>
             <div ref={rubber} className="rubber" aria-hidden="true"/>
+            <div ref={tip} className="maptip" aria-hidden="true"/>
             <canvas ref={canvas} className={`bigmap${placing ? ' placing' : ''}`} tabIndex={0} role="application"
                     aria-label="Factory map. Drag or use the arrow keys to pan, scroll or plus and minus to zoom, click for details."
                     onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => {
                 drag.current = null;
+                hideTip();
                 onHover?.(null);
             }} onKeyDown={onKey}
                     onContextMenu={(e) => {

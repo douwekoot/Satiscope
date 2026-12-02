@@ -11,6 +11,7 @@ import {
     Input,
     InputNumber,
     Menu,
+    Slider,
     Popconfirm,
     Select,
     Skeleton,
@@ -20,6 +21,7 @@ import {
 } from 'antd';
 import {
     BellOutlined,
+    BlockOutlined,
     CloudDownloadOutlined,
     FieldTimeOutlined,
     MedicineBoxOutlined,
@@ -31,6 +33,8 @@ import {useCompanion} from '../companion.jsx';
 import {useStore} from '../store.js';
 import {SNOOZE_DEFAULT, SNOOZE_OPTIONS} from '../doctorstate.jsx';
 import {withContext} from '../contextmenu.jsx';
+import {useMapDetail} from '../map/areaicon.jsx';
+import {DETAIL0, PROBLEM_TYPES, RANGES} from '../map/zoom.js';
 
 const post = (url, body) => fetch(url, {
     method: 'POST',
@@ -486,8 +490,42 @@ function DoctorSection() {
     );
 }
 
+/* Map: which problems the map marks and where each level of detail starts. A browser setting, like the map's layers. */
+const THRESHOLDS = [
+    ['machinesFrom', 'Machines show from', 'px/m'],
+    ['detailFrom', 'Belts, poles and names from', 'px/m'],
+    ['cluster', 'Merge markers within', 'px'],
+];
+
+function MapSection() {
+    const [d, setDetail] = useMapDetail();
+    const same = THRESHOLDS.every(([k]) => d[k] === DETAIL0[k]) && PROBLEM_TYPES.every(([k]) => d.problems[k] === DETAIL0.problems[k]);
+    return (
+        <Section title="Map" reset={<ResetButton label="map" disabled={same} onClick={() => setDetail(DETAIL0)}/>}>
+            <h3 className="setsub">Problems on the map</h3>
+            {PROBLEM_TYPES.map(([k, l]) => <SwitchRow key={k} id={`map-${k}`} label={l} checked={d.problems[k]}
+                                                      onChange={(v) => setDetail({...d, problems: {...d.problems, [k]: v}})}/>)}
+            <h3 className="setsub">Detail by zoom</h3>
+            {THRESHOLDS.map(([k, l, unit]) => {
+                const [min, max, step] = RANGES[k];
+                return (
+                    <Row key={k} id={`map-${k}`} label={l}>
+                        <Flex align="center" gap={12}>
+                            <Slider id={`map-${k}`} min={min} max={max} step={step} value={d[k]} style={{width: 180}}
+                                    ariaLabelForHandle={l} tooltip={{open: false}}
+                                    onChange={(v) => setDetail({...d, [k]: v})}/>
+                            <span className="num setval">{d[k]} {unit}</span>
+                        </Flex>
+                    </Row>
+                );
+            })}
+        </Section>
+    );
+}
+
 const SECTIONS = [
     {key: 'alerts', label: 'Alerts', icon: <BellOutlined/>, View: AlertsSection},
+    {key: 'map', label: 'Map', icon: <BlockOutlined/>, View: MapSection},
     {key: 'doctor', label: 'Doctor', icon: <MedicineBoxOutlined/>, View: DoctorSection},
     {key: 'updates', label: 'Updates', icon: <CloudDownloadOutlined/>, View: UpdatesSection},
     {key: 'backups', label: 'Backups', icon: <SaveOutlined/>, View: BackupsSection},

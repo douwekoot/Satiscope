@@ -153,6 +153,13 @@ outlined off); storage: tiny square. Player: round badge in the player's own col
 rim and a helmeted head and shoulders. Selection is a heavy orange ring. Detail card floats over the map and never
 resizes it.
 
+Detail by zoom (`map/zoom.js`): overview (areas are icons with a problem count, red with † when it includes no power or a
+derailed train, else orange), area (boxes and names, healthy items merged into white counted badges on a world-fixed
+grid), detail (every machine, belts, pipes, poles, local power lines, machine names). Problem marks are drawn above
+everything; area icons and badges above all lines and stations, below players and pins. Backed-up marks are grey and
+appear from the area band. Resource nodes show at every zoom. Area icons are your choice (`AreaIconModal`) in muted
+colours; orange and red stay reserved. Thresholds and problem types live in Settings > Map.
+
 ### 4.6a Factory doctor
 
 Doctor page (`pages/Doctor.jsx`, parts in `doctor.jsx`): diagnoses list beside the picked one's detail (Split from 1100

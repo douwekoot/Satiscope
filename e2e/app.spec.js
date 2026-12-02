@@ -699,3 +699,64 @@ test('a factory window on Overview lists its diagnoses and opens one in the Doct
     await expect(page.locator('.dacttext')).toBeVisible();
     expect(errors).toEqual([]);
 });
+
+// The map's wrapper reports what the last frame drew (data-band, data-icons, data-badges, data-marks).
+const mapAt = async (page, scale, centre) => {
+    await page.evaluate(([cx, cy, s]) => localStorage.setItem('sc-map-view', JSON.stringify({cx, cy, scale: s})), [...centre, scale]);
+    await page.reload();
+    await expect(page.locator('canvas.bigmap')).toBeVisible();
+    return page.locator('.bigmapwrap[data-band]');
+};
+const firstArea = (page) => page.evaluate(async () => {
+    const a = (await (await fetch('/api/live')).json()).areas[0];
+    return {name: a.name, centre: [(a.box[0] + a.box[2]) / 200, (a.box[1] + a.box[3]) / 200]};
+});
+
+test('the map shows icons zoomed out, merged badges closer in and single machines closest', async ({page}) => {
+    const errors = await openApp(page, '#/map');
+    const {centre} = await firstArea(page);
+    let map = await mapAt(page, 0.2, centre);
+    await expect(map).toHaveAttribute('data-band', 'overview');
+    await expect(map).not.toHaveAttribute('data-icons', '0');
+    await expect(map).toHaveAttribute('data-badges', '0');
+    map = await mapAt(page, 0.6, centre);
+    await expect(map).toHaveAttribute('data-band', 'area');
+    await expect(map).not.toHaveAttribute('data-badges', '0');
+    await expect(map).toHaveAttribute('data-icons', '0');
+    map = await mapAt(page, 3, centre);
+    await expect(map).toHaveAttribute('data-band', 'detail');
+    await expect(map).toHaveAttribute('data-badges', '0');
+    expect(errors).toEqual([]);
+});
+
+test('an area icon opens the area, and a changed icon is remembered', async ({page}) => {
+    const errors = await openApp(page, '#/map');
+    const {name, centre} = await firstArea(page);
+    await mapAt(page, 0.2, centre);
+    const box = await page.locator('canvas.bigmap').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.locator('.mapfloat')).toContainText(name);
+    await page.locator('.mapfloat').getByRole('button', {name: 'Change icon'}).click();
+    const modal = page.locator('.ant-modal');
+    await modal.getByText('Number', {exact: true}).click();
+    await modal.getByRole('textbox', {name: /Number/}).fill('42');
+    await modal.getByRole('button', {name: 'Save icon'}).click();
+    const saved = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sc-area-icons-')).map((k) => JSON.parse(localStorage.getItem(k)))[0]);
+    expect(saved[0].v).toBe('42');
+    await page.locator('.mapfloat').getByRole('button', {name: 'Zoom to area'}).click();
+    await expect(page.locator('.bigmapwrap[data-band]')).not.toHaveAttribute('data-band', 'overview');
+    expect(errors).toEqual([]);
+});
+
+test('Settings changes what the map marks and where detail starts', async ({page}) => {
+    const errors = await openApp(page, '#/settings');
+    await page.getByRole('menuitem', {name: 'Map'}).last().click();
+    await page.getByRole('switch', {name: /Storage full/}).click();
+    await page.getByRole('slider', {name: 'Machines show from'}).press('ArrowRight');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-detail')));
+    expect(saved.problems.full).toBe(false);
+    expect(saved.machinesFrom).toBeGreaterThan(0.45);
+    await page.getByRole('button', {name: 'Reset map to recommended'}).click();
+    expect((await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-detail')))).machinesFrom).toBe(0.45);
+    expect(errors).toEqual([]);
+});
