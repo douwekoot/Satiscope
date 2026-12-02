@@ -521,6 +521,8 @@ function createWindow() {
         webPreferences: WEB_PREFS,
     });
     if (saved?.maximized) win.maximize();
+    // The taskbar button took Electron's icon while the window and hover preview had ours: name the icon for the button itself.
+    if (process.platform === 'win32') win.setAppDetails({appId: 'local.satiscope', appIconPath: ICON, appIconIndex: 0});
     win.on('page-title-updated', (e) => e.preventDefault());
     // Opened by autostart while the game runs: show it without taking focus from the game.
     win.once('ready-to-show', () => (ATTACH ? win.showInactive() : win.show()));

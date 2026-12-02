@@ -641,9 +641,27 @@ export default function Overview({go}) {
         </Card>
     );
 
+    const circuitText = (c) => (c == null ? 'unknown' : `circuit ${c}`);
+    const switchCard = M.switches.length ? (
+        <Card size="small" title="Power switches" className="switches">
+            <Table size="small" pagination={false} rowKey="id" dataSource={M.switches}
+                   columns={[
+                       {title: 'Name', dataIndex: 'name', render: (v) => v || 'Unnamed switch'},
+                       {title: 'State', dataIndex: 'on', width: 90, render: (on) => (on ? 'On' : 'Off')},
+                       {title: 'Primary side', dataIndex: 'sideA', render: circuitText},
+                       {title: 'Secondary side', dataIndex: 'sideB', render: circuitText},
+                       {
+                           title: 'Priority', dataIndex: 'priorityNo', width: 110,
+                           render: (n, r) => (r.priority ? <Tag>{n != null ? `Priority ${n}` : 'Priority'}</Tag> : null)
+                       },
+                   ]}/>
+        </Card>
+    ) : null;
+
     return (
         <div className="stack">
             <div className="ledger">{itemsCard}{facCard}</div>
+            {switchCard}
             <Card size="small" title="Over time" className="history"
                   extra={<RangePick range={range} setRange={setRange}/>}>
                 <HistoryGate res={res} range={range} go={go}><OverTime data={res.data} info={res.info} hover={hover}
