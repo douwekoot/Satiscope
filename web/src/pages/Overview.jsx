@@ -113,7 +113,7 @@ function factoryStats(f, M, onlyIds = null) {
     };
 }
 
-function FactoryDrawer({f, M, onClose, onDelete, go}) {
+function FactoryDrawer({f, M, onClose, onDelete, go, saved = false}) {
     // Floors picked in the Floors list narrow the Lines below to the machines standing on them.
     const {message: msg} = AntApp.useApp();
     const [pick, setPick] = useState({});
@@ -145,8 +145,8 @@ function FactoryDrawer({f, M, onClose, onDelete, go}) {
                 <Flex wrap gap={24}>
                     <Statistic title="Producing" value={s.producing} suffix={`/ ${s.n}`}/>
                     <Statistic title="Productivity" value={s.pct} suffix="%"/>
-                    <Statistic title="Power now" value={s.mw} suffix="MW"/>
-                    <Statistic title="Peak" value={s.peak} suffix="MW"/>
+                    {saved ? null : <Statistic title="Power now" value={s.mw} suffix="MW"/>}
+                    {saved ? null : <Statistic title="Peak" value={s.peak} suffix="MW"/>}
                 </Flex>
                 {s.unpowered ? <Alert type="error" showIcon={false}
                                       title={`${s.unpowered} machine${s.unpowered > 1 ? 's have' : ' has'} no power. Connect or remove ${s.unpowered > 1 ? 'them' : 'it'}.`}/> : null}
@@ -450,6 +450,7 @@ export default function Overview({go}) {
     });
     const [adding, setAdding] = useState(false);
     const items = useMemo(() => itemRows(M.items), [M]);
+    const saved = !!status?.save && !status.online; // shown from a save: no power figures
     if (!live || !live.factories) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
                                                                    description="No world loaded"/></Card>;
     if (!M.machines.length && !items.length) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -557,7 +558,9 @@ export default function Overview({go}) {
     );
 
     const itemsCard = (
-        <Card size="small" title="Items per minute" extra={(
+        <Card size="small" title={saved ? (
+            <Flex align="center" gap={8}>Items per minute <Tag bordered={false}>Estimate from the save</Tag></Flex>
+        ) : 'Items per minute'} extra={(
             <Segmented size="small" value={view} onChange={setView} aria-label="View"
                        options={[{value: 'list', label: 'List', icon: <UnorderedListOutlined/>}, {
                            value: 'chart',
@@ -627,7 +630,7 @@ export default function Overview({go}) {
                                 onContextMenu={withContext(factoryCtx(r.f), (key) => factoryPick(r.f, key))}>
                                 <span className="mk"><Mark sev={r.st} size={11}/></span>
                                 <span className="fn">{r.f.name}</span>
-                                <span className="fr">{r.producing} of {r.n} · {fmt(r.mw)} MW</span>
+                                <span className="fr">{r.producing} of {r.n}{saved ? '' : ` · ${fmt(r.mw)} MW`}</span>
                                 {r.rule ? <span className="fw">{r.rule}</span> : <span
                                     className="fw sub">{ST_TEXT[r.st]}{r.out.length ? ' · ' + r.out.slice(0, 3).map((x) => x.name).join(', ') : ''}</span>}
                             </li>
@@ -666,7 +669,7 @@ export default function Overview({go}) {
                 <HistoryGate res={res} range={range} go={go}><OverTime data={res.data} info={res.info} hover={hover}
                                                                        setHover={setHover}/></HistoryGate>
             </Card>
-            {shown ? <FactoryDrawer f={shown} M={M} go={go} onClose={() => {
+            {shown ? <FactoryDrawer f={shown} M={M} go={go} saved={saved} onClose={() => {
                 setOpen(null);
                 setPending(null);
             }} onDelete={() => removeFactory(shown)}/> : null}

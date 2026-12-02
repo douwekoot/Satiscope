@@ -6,6 +6,7 @@ import {CompanionServer, STATIC_ENDPOINTS} from '../src/server.js';
 import {staticLayers, liveLayers, flattenPath, parseMaybe} from '../src/geometry.js';
 import {layersFromObjects} from '../src/save.js';
 import {loadFixtures} from './fixtures/load.js';
+import {RecipeBook} from '../src/recipes.js';
 
 function get(port, path, host = `127.0.0.1:${port}`) {
     return new Promise((resolve, reject) => {
@@ -90,17 +91,37 @@ test('server: binds to 127.0.0.1, serves pages and APIs, rejects foreign Host', 
     assert.deepEqual(tips.map((x) => x.text), ['b', 'c']);
 });
 
-test('server: falls back to the save loader when FRM is down', async () => {
+test('server: falls back to the save loader when FRM is down, and shows the save as the factory', async () => {
+    const recipes = new RecipeBook();
+    recipes.recipes.set('Recipe_IngotIron_C', {name: 'Iron Ingot', out: [['Desc_IronIngot_C', 30]], in: [['Desc_OreIron_C', 30]]});
+    recipes.items.set('Desc_IronIngot_C', {name: 'Iron Ingot', fluid: false, stack: 100});
+    recipes.items.set('Desc_OreIron_C', {name: 'Iron Ore', fluid: false, stack: 100});
+    const smelter = {
+        id: 'Build_SmelterMk1_C_1', cls: 'Build_SmelterMk1_C', kind: 'factory', x: 0, y: 0, z: 0,
+        recipe: 'Recipe_IngotIron_C', clock: 0.5, productivity: 0.5, paused: false, input: [], output: [{item: 'Desc_IronIngot_C', n: 100}],
+    };
     const srv = new CompanionServer({
+        recipes,
         fetchFn: async () => {
             throw new Error('offline');
         },
-        loadSave: async () => ({static: {belts: []}, live: {factories: [{id: 'x'}]}, file: 'a.sav', time: 1}),
+        loadSave: async () => ({
+            static: {belts: []}, live: {}, file: 'a.sav', time: 1, header: {sessionName: 'Test world'},
+            facts: {machines: [smelter], storage: [{id: 'S1', cls: 'Build_StorageContainerMk1_C', x: 0, y: 0, z: 0, stacks: [{item: 'Desc_OreIron_C', n: 100}, {item: null, n: 0}]}], switches: [], elevators: [], stations: []},
+        }),
     });
     const st = await srv.getStatic();
     assert.deepEqual(st, {belts: []});
     assert.equal(srv.live.factories.length, 1);
-    assert.equal(srv.status().save.file, 'a.sav');
+    assert.equal(srv.live.factories[0].recipe, 'Iron Ingot');
+    assert.equal(srv.live.factories[0].speed, 50);
+    assert.deepEqual(srv.live.storage[0].contents, ['Iron Ore 100']);
+    assert.deepEqual(srv.health.items, [{name: 'Iron Ingot', made: 7.5, used: 0}, {name: 'Iron Ore', made: 0, used: 7.5}].sort((x, y) => (x.made - x.used) - (y.made - y.used)));
+    assert.equal(srv.health.power, null);
+    assert.equal(srv.live.doctor, undefined);
+    const save = srv.status().save;
+    assert.equal(save.file, 'a.sav');
+    assert.equal(save.world, 'Test world');
 });
 
 test('server: without FRM or save loader, getStatic rejects with a clear message', async () => {

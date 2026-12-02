@@ -109,6 +109,18 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   inside the box count as that area (the rest re-cluster).
   `StorageWatch` (held by the server) marks storage as empty or stale (unchanged for 30+ min, paused time excluded).
 - `src/levels.js`: floors of an area, `floorLevels` (`areas[].levels`, separate from the Work layer's `floors`): one floor per Personnel Elevator stop where the area has an elevator (the stop's name), else height levels merged within 4.5 m (storage shelves stack in 4 m steps; machines on one floor share the same Z). A floor carries `id` (its bottom in m), `number`, `z0`/`z1` (m), `name` (yours, else the stop's, else empty: the client shows `Floor n`), `ids` (machines, generators, extractors, storage), counts and `few` (under 3 items). Your names are per world in settings key `floorNames` (`[{x, y, z, name}]` cm), set by `POST /api/floors/name` and matched to a floor by position (30 m, 3 m). The map's area card lists the floors (`map/floors.jsx`; `FloorsPanel`: on the Map card and the Overview factory window the list is a panel attached to the right edge, hidden into a tab, remembered as `sc-floors-open`): click one or Select several, the rest of the map is dimmed (`floorIds` prop of `MapCanvas`), rename with the pencil. Foundations are not used: the save parser returns none.
+- `src/savesource.js` (FRM adapter step 2): the save as a data source. `frmFromSave(save, book)` answers the FRM
+  endpoints (`getFactory`, `getExtractor`, `getGenerators`, `getStorageInv`, `getSwitches`, `getElevators`,
+  `getTrainStation`, `getTrains`, `getPlayer`, `getProdStats`, `getSessionInfo`) in FRM's shapes from `src/savefacts.js`
+  (per machine recipe, clock, productivity over the last measured window, inventories; storage stacks; switches;
+  elevator floor names; station names), so `server.js` `#applySave` runs the live pipeline (liveLayers, areasOf, stock,
+  analyze, healthOf) on it. Rates: full rate at the clock × productivity, an estimate; generators count fuel and water
+  burned; raw resources are left out of `getProdStats` while any extractor's rate is unknown. No power figures, train
+  speeds (trains carry `saved`, drawn as parked), tips, alerts, history or doctor from a save. `src/recipes.js`
+  `RecipeBook`: recipe rates, item and building names, stack sizes, generator burn, read at runtime from the installed
+  game's `CommunityResources/Docs/en-US.json` (UTF-16, found via `deps.js` `findGameDirs`; nothing committed), plus
+  rates learned from live FRM data (`learn`, `learnLayers`: modded recipes, and each extractor's 100% rate by id, since
+  a save has no node purity). `save.js` `readNewestSave` parses once per file and mtime for layers, wires and facts.
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`
   (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).
