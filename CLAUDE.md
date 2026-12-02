@@ -281,20 +281,21 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   strip under it holds the top problem, the Next rows that fit and the figures; a Work column beside it
   (`pages/SimpleWork.jsx`, data from `workdata.js`, which repeats the Work page's project/phase rules read-only; choices
   in `sc-simple-work`, done and suggested shared with Work) lists open tasks; any click leaves it and opens
-  `#/dashboard?show=<key>`, which the Dashboard reads as its first selection), Overview (Ledger layout: an Items per
-  minute card with a List / Chart switch (`sc-ov-view`; List has a made-vs-used balance bar and rows that open in place
-  to show the factories that make and use the item; Chart is the resources, factories, products flow from `area.flows`)
-  beside a Factories list sorted by state with its "What to do" line; picking a factory narrows the items to its inputs
-  and outputs in both views; Open details and the right-click menu open the centred factory window; factories =
-  production areas plus user groups in `sc-factories`; the factory window lists its doctor diagnoses and opens from
-  `#/overview?show=area:<id>`; then the Over time charts), Trains, Power, Work, Storage (containers with
+  `#/dashboard?show=<key>`, which the Dashboard reads as its first selection), Overview (Mosaic layout, the whole save at a glance: a
+  strip with power as one bar (consumption, max consumption tick, capacity), trains as pills (moving filled, parked
+  hollow, stopped orange square, derailed red square) and storage as one square per container, each opening its page;
+  then "Every machine": one cell per machine, extractor and generator, grouped by factory under Factories, Power plants
+  and Mining outposts (area `role`; your own groups in `sc-factories` count as factories), problem factories first.
+  Cell shape is the kind (square, diamond, circle), fill the state (filled producing, two bars backed up, hollow idle,
+  orange in a doctor diagnosis, red no power); generators take the smallest area box that holds them. Hover shows the
+  counts and "What to do", click or the right-click menu opens the centred factory window, which lists its doctor
+  diagnoses and opens from `#/overview?show=area:<id>`. Power switches are a table on Power), Trains, Power, Work, Storage (containers with
   full/stale/empty from `StorageWatch`, stock per item; Show on map sends `store:<id>`), Settings (`pages/Settings.jsx`:
   History retention and Backups; alert options are still in the old map) and the Map tab. The rail order is Dashboard,
   Overview, Doctor, Map, Work, Power, Transport (the `trains` route, page title Transport so drones and trucks can
   join), Storage. Power uses the game's words (Consumption, Max consumption, Capacity, Production), not
   Used/Peak/Headroom. There is no History page: the saved-history charts live on Power (`ForecastCard`, then "Power over
-  time" in the in-game power graph look: `PowerGraph`, plain game-coloured lines, live-value legend, battery gauge) and
-  Overview ("Over time": machines, biggest net rate, storage full). Data comes from `/api/history` (5 / 10 / 30 min, or Custom: a from-to RangePicker with Last 1 h / 24 h / 7 d kept in `sc-history-custom`,
+  time" in the in-game power graph look: `PowerGraph`, plain game-coloured lines, live-value legend, battery gauge) . Data comes from `/api/history` (5 / 10 / 30 min, or Custom: a from-to RangePicker with Last 1 h / 24 h / 7 d kept in `sc-history-custom`,
   polled every 30 s); charts are `chart.jsx` `TimeChart` (hand-drawn SVG, shared crosshair, lines broken at nulls and
   time gaps); `forecast.jsx` `ForecastCard` reads `/api/forecast` and hides on 404/503, `ForecastFigure` is the
   Dashboard favourite `forecast`. `history.jsx` holds `useHistory`, the shared range (`sc-history-range`, `RangePick`)

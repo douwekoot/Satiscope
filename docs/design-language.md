@@ -152,13 +152,14 @@ raised fill), or through the "…" button on each row (Move to phase, split into
 rule phases; Move to project, including Uncategorized). Every move shows a message with Undo. Your tasks can sit in any
 phase or in "No phase"; a rule task stays in its rule phase or one of its project's own phases.
 
-History charts live on Power and Overview; there is no History page
+History charts live on Power; there is no History page
 (mock-up: https://claude.ai/artifact/PC9drwWnFaouPHENXJZitY). Power: the Power forecast card, then one Grid card with
 the consumption, max consumption and capacity figures, the meter and, under a divider, power over time in the look of
 the in-game power graph: a dark panel with plain solid lines (Consumption orange, Max consumption cyan, Capacity light grey, the game's
 colours, the one exception to the colour rules), a legend under it with the live values, and a segmented battery gauge
-on the right. Overview: an Over time card under the tables with Machines (producing, backed up, idle, no power, with the
-biggest item net rate below it) beside Storage full from 1600 px. Each chart card carries a small Segmented range (5 min,
+on the right. Overview has no charts: it is the
+machine mosaic (one cell per machine, grouped by factory, shape per kind and fill per state) under a strip of power,
+trains and storage drawn as pictures. Each chart card carries a small Segmented range (5 min,
 10 min, 30 min, Custom with Last 1 h, 24 h, 7 d inside its picker), one shared choice. No taglines or explainer lines under card titles.
 
 Right-click menu (`web/src/contextmenu.jsx`): one Ant Dropdown opened at the pointer, plain menu items with Ant icons,
