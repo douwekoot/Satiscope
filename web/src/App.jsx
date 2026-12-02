@@ -255,7 +255,8 @@ function UpdatedNotice() {
     const {update} = useCompanion();
     const current = update?.current;
     useEffect(() => {
-        if (!current) return;
+        // The page that played the restart reloads in a moment: leave the message to the page that loads next.
+        if (!current || window.__scRestarting) return;
         const seen = localStorage.getItem('sc-seen-version');
         if (seen && seen !== current) message.success({
             key: 'updated',
@@ -480,7 +481,10 @@ function RestartOverlay() {
     const restarting = update?.busy === 'restarting';
     const was = useRef(false);
     useEffect(() => {
-        if (restarting) was.current = true;
+        if (restarting) {
+            was.current = true;
+            window.__scRestarting = true;
+        }
         else if (was.current) window.location.reload();
     }, [restarting]);
     if (!restarting) return null;
