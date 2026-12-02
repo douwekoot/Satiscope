@@ -245,6 +245,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         bg: back,
         mode: md,
         ringIds: rings,
+        floorIds,
         selId: sel,
         pins: pinList,
         pinTasks,
@@ -283,7 +284,8 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     if (part === 'bg') return;
     // With problems around, healthy markers fade (less than with Problems only) and problem markers grow and get a label.
     const anyProblem = pids.size > 0;
-    const dim = (id) => (pids.has(id) ? 1 : only ? 0.22 : anyProblem ? 0.45 : 1);
+    // floorIds (the picked floors of a factory): everything else on the map is dimmed. rid is the data id when it differs.
+    const dim = (id, rid = id) => (floorIds && !floorIds.has(rid) ? 0.12 : pids.has(id) ? 1 : only ? 0.22 : anyProblem ? 0.45 : 1);
     const big = (x, y, k) => {
         ctx.translate(x, y);
         ctx.scale(k, k);
@@ -478,7 +480,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
             if (!inView(g.xy) || !unitShown(g, flt.generators)) return;
             const x = sx(g.xy[0]);
             const y = sy(g.xy[1]);
-            ctx.globalAlpha = dim(`gen-${i}`);
+            ctx.globalAlpha = dim(`gen-${i}`, g.id);
             const [dy, r] = drawGenerator(ctx, g, x, y);
             ctx.globalAlpha = 1;
             if (sel === `gen-${i}`) selRing(x, y + dy, r);
@@ -647,6 +649,7 @@ const MapCanvas = forwardRef(function MapCanvas({
                                                     bg,
                                                     mode,
                                                     ringIds,
+                                                    floorIds,
                                                     selId,
                                                     onPick,
                                                     onView,
@@ -688,6 +691,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         bg,
         mode,
         ringIds,
+        floorIds,
         selId,
         pins,
         pinTasks,
@@ -866,7 +870,7 @@ const MapCanvas = forwardRef(function MapCanvas({
     useEffect(() => {
         stale.current = true;
         dirty.current = true;
-    }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, selId, pins, pinTasks, pinRings, icons, icons?.size, areaHidden, areaCats, nets, hiLines]);
+    }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, floorIds, selId, pins, pinTasks, pinRings, icons, icons?.size, areaHidden, areaCats, nets, hiLines]);
     useEffect(() => {
         dirty.current = true;
     }, [anchor?.el, anchor?.xy?.[0], anchor?.xy?.[1]]);

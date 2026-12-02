@@ -81,6 +81,7 @@ export class CompanionServer {
                     maxFeed = 30,
                     areaOpts = {}, // Work layer options (companion.config.json "areas")
                     areaEdits = {}, // your area names and boxes per world (settings key areaEdits, POST /api/areas/edit)
+                    floorNames = {}, // your floor names per world (settings key floorNames, POST /api/floors/name)
                     alertEngine = null, // AlertEngine whose options the settings panel reads and changes
                     settingsFile = null, // where changed settings are saved; null = only until the companion stops
                     history = null, // HistoryStore behind /api/history (null: those endpoints answer 503)
@@ -109,6 +110,7 @@ export class CompanionServer {
             maxFeed,
             areaOpts,
             areaEdits: areaEdits && typeof areaEdits === 'object' ? areaEdits : {},
+            floorNames: floorNames && typeof floorNames === 'object' ? floorNames : {},
             alertEngine,
             settingsFile,
             history,
@@ -170,6 +172,13 @@ export class CompanionServer {
         this.health = c.health ? {...c.health, paused: false} : null;
         this.summaryText = c.summaryText || '';
         this.cached = {time: c.time, world: c.world ?? null};
+        // A state saved before floors existed: work them out from the data in hand (no elevator names until the game answers).
+        if (this.live.factories && this.live.areas?.some((a) => !a.levels)) {
+            try {
+                const fresh = new Map(areasOf(this.live, {}, this.#areaOptsNow()).map((a) => [a.id, a.levels]));
+                for (const a of this.live.areas) a.levels ??= fresh.get(a.id) || [];
+            } catch { /* keep the cached areas */ }
+        }
     }
 
     #writeCache(now, force = false) {
@@ -188,7 +197,8 @@ export class CompanionServer {
 
     // Area options with your edits for the world in view (names and boxes you set on the area card).
     #areaOptsNow() {
-        return {...this.areaOpts, edits: this.areaEdits[this.health?.world || 'default'] || []};
+        const world = this.health?.world || 'default';
+        return {...this.areaOpts, edits: this.areaEdits[world] || [], floorNames: this.floorNames[world] || []};
     }
 
     /** Your area edits changed: work the areas out again from the data in hand and tell open pages. */
@@ -476,6 +486,39 @@ export class CompanionServer {
         };
     }
 
+    // Area options plus your floor names for the world in view.
+    #areaOptsNow() {
+        return {...this.areaOpts, floorNames: this.floorNames[this.health?.world || 'default'] || []};
+    }
+
+    // POST /api/floors/name { x, y, z, name } in cm: x, y, z is where the floor sits now (its centre and bottom, as listed
+    // in live.areas[].levels). An empty name resets it to the elevator stop's name or "Floor n".
+    async #postFloorName(req, res) {
+        if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+        const b = await this.#readJson(req, res);
+        if (!b) return;
+        const x = Number(b.x), y = Number(b.y), z = Number(b.z);
+        if (![x, y, z].every(Number.isFinite)) return json(res, {error: 'x, y and z are needed'}, 400);
+        const name = typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '';
+        const world = this.health?.world || 'default';
+        // The same floor (near in x, y and z) is replaced.
+        const list = (this.floorNames[world] || []).filter((n) => !(Math.hypot(n.x - x, n.y - y) <= 30000 && Math.abs(n.z - z) <= 300));
+        if (name) list.push({x: Math.round(x), y: Math.round(y), z: Math.round(z), name});
+        this.floorNames = {...this.floorNames, [world]: list};
+        if (this.settingsFile) {
+            try {
+                saveSetting(this.settingsFile, 'floorNames', this.floorNames);
+            } catch (e) {
+                return json(res, {error: `Could not save: ${e.message}`}, 500);
+            }
+        }
+        if (this.live?.factories) {
+            this.live.areas = areasOf(this.live, this.areaCtx || {}, this.#areaOptsNow());
+            this.#broadcast('live', this.live);
+        }
+        return json(res, {names: list});
+    }
+
     // The request body as JSON (small bodies only); null after an error reply.
     async #readJson(req, res) {
         let body = '';
@@ -636,6 +679,7 @@ export class CompanionServer {
         const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
         const p = url.pathname;
         if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
+        if (req.method === 'POST' && p === '/api/floors/name') return this.#postFloorName(req, res);
         if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
         // A made-up alert through the real path (SSE, the app's toast or notification), so alerts can be tried without a
         // real problem. It comes after `delaySec` (0 to 30), so there is time to switch to the game first.

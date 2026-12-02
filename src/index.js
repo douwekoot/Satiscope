@@ -86,6 +86,7 @@ try {
         saveDir: opts['save-dir'],
         areas: cfg.areas,
         areaEdits: cfg.areaEdits,
+        floorNames: cfg.floorNames,
         alerts: cfg.alerts,
         history: cfg.history,
         forecast: cfg.forecast,

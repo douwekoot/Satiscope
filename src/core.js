@@ -113,6 +113,7 @@ export async function startCore(o = {}) {
             areaOpts: areas,
             areaEdits: o.areaEdits ?? {},
             alertEngine: alerts,
+            floorNames: o.floorNames ?? {},
             history,
             forecast: o.forecast,
             backups,
