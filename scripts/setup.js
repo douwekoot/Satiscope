@@ -123,7 +123,8 @@ async function ensureFrm() {
     if (!smmInstalled()) await installSmm();
     if (!smmInstalled()) return log('Satisfactory Mod Manager is not installed; install FRM with it later (https://smm.ficsit.app/).');
     // The Mod Manager asks to confirm, then installs FRM (and the mod loader) into the game's profile.
-    spawn('explorer.exe', [FRM_INSTALL_URI], {detached: true, stdio: 'ignore'}).unref();
+    // Not explorer.exe: when the smmanager:// handler is not registered yet, Explorer opens the Documents folder instead.
+    spawn('rundll32.exe', ['url.dll,FileProtocolHandler', FRM_INSTALL_URI], {detached: true, stdio: 'ignore'}).unref();
     log('FRM mod: opened in Satisfactory Mod Manager. Click Install there.');
 }
 

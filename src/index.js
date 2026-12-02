@@ -128,3 +128,15 @@ async function shutdown() {
 
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+
+// Started by the desktop app: stop when the app is gone, however it ended (Task Manager included).
+const parentPid = Number(process.env.SATISCOPE_PARENT_PID);
+if (parentPid > 0) {
+    setInterval(() => {
+        try {
+            process.kill(parentPid, 0);
+        } catch (e) {
+            if (e.code === 'ESRCH') shutdown();
+        }
+    }, 2000).unref();
+}

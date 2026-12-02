@@ -4,6 +4,7 @@
 import {useEffect, useState} from 'react';
 import {Button, Dropdown, Flex, Input, Table, Typography} from 'antd';
 import {Tabler} from '../tabler.jsx';
+import {useStore} from '../store.js';
 
 const {Text} = Typography;
 const floorName = (f) => f.name || `Floor ${f.number}`;
@@ -18,7 +19,7 @@ async function saveName(f, name) {
 }
 
 /** ids: the floors shown on the map (empty = all); setIds changes them. */
-export function FloorsBlock({area, ids, setIds, onError}) {
+export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
     const floors = area.levels || [];
     const [selecting, setSelecting] = useState(false);
     const [renaming, setRenaming] = useState(null);
@@ -46,12 +47,12 @@ export function FloorsBlock({area, ids, setIds, onError}) {
                              e.stopPropagation();
                              if (e.key === 'Escape') setRenaming(null);
                          }}/>
-                : <Flex vertical><Text>{floorName(f)}</Text><span className="sub">{height(f)}{f.few ? ' · few items' : ''}</span></Flex>
+                : <Flex align="baseline" gap={8} style={{minWidth: 0}}><Text ellipsis={{tooltip: floorName(f)}} style={{minWidth: 0}}>{floorName(f)}</Text><span className="sub" style={{marginLeft: 0, flex: 'none'}}>{height(f)}</span></Flex>
         },
         {
-            key: 'm', title: 'Machines', align: 'right', width: 88, render: (_, f) => <span className="num">{f.machines}</span>
+            key: 'm', title: 'Machines', align: 'right', width: 80, render: (_, f) => <span className="num">{f.machines}</span>
         },
-        {key: 's', title: 'Storage', align: 'right', width: 76, render: (_, f) => <span className="num">{f.storage}</span>},
+        {key: 's', title: 'Storage', align: 'right', width: 68, render: (_, f) => <span className="num">{f.storage}</span>},
         {
             key: 'x', width: 32, render: (_, f) => <Button type="text" size="small" aria-label={`Rename ${floorName(f)}`}
                                                            icon={<Tabler name="pencil" size={14}/>}
@@ -71,7 +72,7 @@ export function FloorsBlock({area, ids, setIds, onError}) {
                         : <Button size="small" icon={<Tabler name="checks" size={14}/>} onClick={() => setSelecting(true)}>Select</Button>}
                 </Flex>
             </Flex>
-            <Table size="small" pagination={false} rowKey="id" columns={columns} dataSource={rows} scroll={{y: 264}}
+            <Table size="small" tableLayout="fixed" pagination={false} rowKey="id" columns={columns} dataSource={rows} scroll={scrollY ? {y: scrollY} : undefined}
                    rowClassName={(f) => (ids.includes(f.id) ? 'floor-on' : '')}
                    rowSelection={selecting ? {selectedRowKeys: ids, onChange: setIds, columnWidth: 32} : undefined}
                    onRow={(f) => ({
@@ -79,9 +80,33 @@ export function FloorsBlock({area, ids, setIds, onError}) {
                            if (!e.target.closest('.ant-table-selection-column')) pick(f.id);
                        }, style: {cursor: 'pointer'}
                    })}/>
-            <div className="sub" style={{marginTop: 4}}>
-                {selecting ? `${ids.length} of ${floors.length} selected` : ids.length ? 'Other floors are dimmed on the map.' : 'Click a floor, or Select for several.'}
-            </div>
+            {selecting ? <div className="sub" style={{marginTop: 4}}>{ids.length} of {floors.length} selected</div> : null}
         </div>
+    );
+}
+
+/** The floors list attached to the right edge of a detail window or card (position: absolute; left: 100%, so the parent
+ must be positioned). Hide folds it into a thin tab; the choice is remembered (sc-floors-open). areas: the areas with
+ floors; ids(a) / setIds(a, ids): the picked floors of an area. */
+export function FloorsPanel({areas, ids, setIds, onError}) {
+    const [open, setOpen] = useStore('sc-floors-open', typeof window === 'undefined' || window.innerWidth >= 960);
+    const list = areas.filter((a) => a?.levels?.length > 1);
+    const count = list.reduce((n, a) => n + a.levels.length, 0);
+    if (!count) return null;
+    if (!open) return <button type="button" className="floorstab" onClick={() => setOpen(true)}>Floors · {count} ›</button>;
+    return (
+        <aside className="floorspanel" aria-label="Floors">
+            <Flex justify="flex-end" className="fphead">
+                <Button size="small" type="text" icon={<Tabler name="chevron-left" size={14}/>} onClick={() => setOpen(false)}>Hide</Button>
+            </Flex>
+            <div className="fpbody">
+                {list.map((a) => (
+                    <div key={a.id}>
+                        {list.length > 1 ? <div className="sub">{a.name}</div> : null}
+                        <FloorsBlock area={a} ids={ids(a)} setIds={(v) => setIds(a, v)} onError={onError} scrollY={null}/>
+                    </div>
+                ))}
+            </div>
+        </aside>
     );
 }

@@ -108,7 +108,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `opts.edits`: `applyEdits` gives an area your name and box, remembered by an anchor in cm, and exactly the machines
   inside the box count as that area (the rest re-cluster).
   `StorageWatch` (held by the server) marks storage as empty or stale (unchanged for 30+ min, paused time excluded).
-- `src/levels.js`: floors of an area, `floorLevels` (`areas[].levels`, separate from the Work layer's `floors`): one floor per Personnel Elevator stop where the area has an elevator (the stop's name), else height levels merged within 4.5 m (storage shelves stack in 4 m steps; machines on one floor share the same Z). A floor carries `id` (its bottom in m), `number`, `z0`/`z1` (m), `name` (yours, else the stop's, else empty: the client shows `Floor n`), `ids` (machines, generators, extractors, storage), counts and `few` (under 3 items). Your names are per world in settings key `floorNames` (`[{x, y, z, name}]` cm), set by `POST /api/floors/name` and matched to a floor by position (30 m, 3 m). The map's area card lists the floors (`map/floors.jsx`): click one or Select several, the rest of the map is dimmed (`floorIds` prop of `MapCanvas`), rename with the pencil. Foundations are not used: the save parser returns none.
+- `src/levels.js`: floors of an area, `floorLevels` (`areas[].levels`, separate from the Work layer's `floors`): one floor per Personnel Elevator stop where the area has an elevator (the stop's name), else height levels merged within 4.5 m (storage shelves stack in 4 m steps; machines on one floor share the same Z). A floor carries `id` (its bottom in m), `number`, `z0`/`z1` (m), `name` (yours, else the stop's, else empty: the client shows `Floor n`), `ids` (machines, generators, extractors, storage), counts and `few` (under 3 items). Your names are per world in settings key `floorNames` (`[{x, y, z, name}]` cm), set by `POST /api/floors/name` and matched to a floor by position (30 m, 3 m). The map's area card lists the floors (`map/floors.jsx`; `FloorsPanel`: on the Map card and the Overview factory window the list is a panel attached to the right edge, hidden into a tab, remembered as `sc-floors-open`): click one or Select several, the rest of the map is dimmed (`floorIds` prop of `MapCanvas`), rename with the pencil. Foundations are not used: the save parser returns none.
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`
   (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).
@@ -219,6 +219,8 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `ELECTRON_RUN_AS_NODE`, and stops only the one it started. Window state in `%APPDATA%/Satiscope/window-state.json`.
   Icon from `scripts/app-icon.js` (pure Node PNG/ICO, raised grey ground, white roundel, orange tick). Packaged with
   asar off; builds leave out `public/assets/` (game art). `--watch` runs the watcher detached and exits.
+  App id `local.satiscope` packaged, `local.satiscope.dev` from source; from source the app gives Electron's own Start menu
+  shortcut (`Electron.lnk`) the Satiscope icon, since the taskbar button takes its icon from it.
   `"app": false`: no window; opens the browser and keeps a tray icon while it owns the companion (attached: tray +
   notification only, nothing over the game).
 - Update restart (fixed in 0.1-a5): Setup is 32-bit, so its stop step must use the `sysnative` (64-bit) PowerShell and
@@ -274,7 +276,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   join), Storage. Power uses the game's words (Consumption, Max consumption, Capacity, Production), not
   Used/Peak/Headroom. There is no History page: the saved-history charts live on Power (`ForecastCard`, then "Power over
   time" in the in-game power graph look: `PowerGraph`, plain game-coloured lines, live-value legend, battery gauge) and
-  Overview ("Over time": machines, biggest net rate, storage full). Data comes from `/api/history` (1 h / 24 h / 7 d, or Custom: a from-to RangePicker kept in `sc-history-custom`,
+  Overview ("Over time": machines, biggest net rate, storage full). Data comes from `/api/history` (5 / 10 / 30 min, or Custom: a from-to RangePicker with Last 1 h / 24 h / 7 d kept in `sc-history-custom`,
   polled every 30 s); charts are `chart.jsx` `TimeChart` (hand-drawn SVG, shared crosshair, lines broken at nulls and
   time gaps); `forecast.jsx` `ForecastCard` reads `/api/forecast` and hides on 404/503, `ForecastFigure` is the
   Dashboard favourite `forecast`. `history.jsx` holds `useHistory`, the shared range (`sc-history-range`, `RangePick`)

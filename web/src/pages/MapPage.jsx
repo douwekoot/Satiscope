@@ -84,7 +84,7 @@ import {CategoryPick, ManageCategories, NO_CAT, areaKey, useCategories} from '..
 import {DrawForm, SHAPE_NAMES} from '../map/draw.jsx';
 import {hasPin, pinsOf} from '../links.js';
 import {TaskBlock, pinTaskCounts} from '../map/tasks.jsx';
-import {FloorsBlock} from '../map/floors.jsx';
+import {FloorsPanel} from '../map/floors.jsx';
 import {
     PIN_KINDS,
     PinForm,
@@ -496,7 +496,7 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks, floors}) {
     // Same verdict as the problem list (model.jsx 'starved'): a machine in a starved area is not shown as producing.
     const area = o.kind === 'area' ? M.areaById[o.areaId] : null;
     const starved = !!(area && area.pct != null && area.pct < 50 && area.starved);
-    return (
+    return (<>
         <Card size="small" variant="borderless" className="mapinfo detail"
               title={<Flex align="center" gap={8}>{s.sev ? <Mark sev={s.sev}/> : s.node ?
                   <ResIcon n={o.type}/> : s.line ? <span className="linedot"
@@ -511,7 +511,6 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks, floors}) {
               extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined/>}
                              onClick={onClose}/>}>
             <DetailLead s={s}/>
-            {floors}
             {s.machines?.length ? <MachinesBlock key={o.kind + (o.id ?? o.areaId ?? '')} machines={s.machines} starved={starved}
                                                  onPick={onPick}/> : null}
             {tasks}
@@ -520,7 +519,8 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks, floors}) {
             {o.kind === 'node' ? <Button size="small" style={{marginTop: 12}} onClick={() => onOnly(o.type)}>Show
                 only {o.type} nodes</Button> : null}
         </Card>
-    );
+        {floors}
+    </>);
 }
 
 /* What Show on map opens: an issue key (np-A9, starved-A1, train-<id>, short-<item>, doc-<diagnosis>), area:<id>, trains, or an alert (JSON). */
@@ -1305,9 +1305,9 @@ export default function MapPage({go}) {
                      from={`pin:${pickedPin.id}`} onCreate={(text) => addTask(text, {pin: pickedPin.id})}/></>}/>
     ) : picked && picked.kind !== 'pin' ?
         <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource}
-                 floors={picked.kind === 'area' ? <FloorsBlock area={M.areaById[picked.areaId] || {}} onError={msg.error}
-                                                               ids={floorPick.area === picked.areaId ? floorPick.ids : []}
-                                                               setIds={(ids) => setFloorPick({area: picked.areaId, ids})}/> : null} onPick={(m) => {
+                 floors={picked.kind === 'area' ? <FloorsPanel areas={[M.areaById[picked.areaId] || {}]} onError={msg.error}
+                                                               ids={() => (floorPick.area === picked.areaId ? floorPick.ids : [])}
+                                                               setIds={(a, ids) => setFloorPick({area: picked.areaId, ids})}/> : null} onPick={(m) => {
             setPicked({...m, kind: 'machine'});
             canvas.current?.flyTo([m.xy], 20);
         }} go={go}

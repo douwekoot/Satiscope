@@ -23,11 +23,19 @@ function byGap(items, gap) {
     return out;
 }
 
+// Several elevators in one area (each serves its own stops): one set of stops for all of them, so a machine on any
+// lift's stop height gets that floor, whichever elevator it stands nearest to. The stop's name comes from the first lift
+// that has a stop there.
 function byLifts(items, lifts) {
+    const stops = new Map();
+    for (const e of lifts) for (const s of e.stops) {
+        const key = Math.round(s.z / 100);
+        if (!stops.has(key) || (!stops.get(key).name && s.name)) stops.set(key, s);
+    }
+    const sorted = [...stops.values()].sort((a, b) => a.z - b.z);
     const groups = new Map();
     for (const m of items) {
-        const e = lifts.reduce((b, x) => (Math.hypot(x.x - m.x, x.y - m.y) < Math.hypot(b.x - m.x, b.y - m.y) ? x : b));
-        const stop = [...e.stops].reverse().find((s) => s.z <= m.z + 100) || e.stops[0];
+        const stop = [...sorted].reverse().find((s) => s.z <= m.z + 100) || sorted[0];
         const key = Math.round(stop.z / 100);
         if (!groups.has(key)) groups.set(key, {list: [], top: 0, stop});
         groups.get(key).list.push(m);
