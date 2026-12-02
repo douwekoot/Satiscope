@@ -1,0 +1,178 @@
+// Detail by zoom: what the map draws at which scale. Pure rules, no canvas and no React, so node --test covers them.
+// Three bands, in px per metre: overview (areas are icons, problems stay), area (boxes and names, machines merged into
+// counted badges), detail (every machine, belts, poles, local power lines, names).
+// Badges are static: items are grouped on a grid fixed to the world, whose cell only changes when the zoom crosses a
+// power of two, so dragging never regroups them.
+
+export const DETAIL0 = {
+    machinesFrom: 0.45, // px/m: machines (as badges) from here; below it areas are icons
+    detailFrom: 1.6, // px/m: single machines, belts, poles, local power lines and machine names from here
+    cluster: 44, // px: size of a grouping cell
+    problems: {power: true, supply: true, derail: true, stopped: true, full: true, backed: true},
+};
+export const PROBLEM_TYPES = [
+    ['power', 'No power †'],
+    ['supply', 'Short on input'],
+    ['derail', 'Train derailed ‡'],
+    ['stopped', 'Train stopped §'],
+    ['full', 'Storage full'],
+    ['backed', 'Backed-up lines (zoomed in only)'],
+];
+export const RANGES = {machinesFrom: [0.1, 3, 0.05], detailFrom: [0.5, 6, 0.1], cluster: [24, 120, 2]};
+
+export function mergeDetail(saved) {
+    const num = (k) => {
+        const [lo, hi] = RANGES[k];
+        const v = Number(saved?.[k]);
+        return Number.isFinite(v) && saved?.[k] != null ? Math.max(lo, Math.min(hi, v)) : DETAIL0[k];
+    };
+    const machinesFrom = num('machinesFrom');
+    return {
+        machinesFrom,
+        detailFrom: Math.max(machinesFrom, num('detailFrom')),
+        cluster: num('cluster'),
+        problems: {...DETAIL0.problems, ...saved?.problems},
+    };
+}
+
+export const bandOf = (scale, d) => (scale < d.machinesFrom ? 'overview' : scale < d.detailFrom ? 'area' : 'detail');
+export const levelOf = (scale) => Math.floor(Math.log2(scale));
+/** Side of a grouping cell in metres: `px` to 2 x `px` on screen anywhere within one power-of-two zoom step. */
+export const cellSize = (px, level) => px / 2 ** level;
+
+/** Groups items (each with xy) on the world grid. Cells with one item keep it single. */
+export function gridGroups(items, cell) {
+    const groups = new Map();
+    for (const o of items) {
+        const gx = Math.floor(o.xy[0] / cell);
+        const gy = Math.floor(o.xy[1] / cell);
+        const key = `${gx},${gy}`;
+        let g = groups.get(key);
+        if (!g) groups.set(key, g = {key, items: []});
+        g.items.push(o);
+    }
+    for (const g of groups.values()) {
+        g.xy = [g.items.reduce((s, o) => s + o.xy[0], 0) / g.items.length, g.items.reduce((s, o) => s + o.xy[1], 0) / g.items.length];
+    }
+    return [...groups.values()];
+}
+
+const centroid = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+
+/**
+ * Every problem that has a place on the map. `unit` problems are one object (a machine without power, a train, a full
+ * container) and are drawn with that object's own mark; the others are a line of machines (a doctor root cause, or the
+ * backed-up lines of one area). `red` is no power or derailed.
+ */
+export function mapProblems(M, types) {
+    const out = [];
+    const unit = (type, ref, o, extra) => out.push({
+        key: `${type}:${o.id}`, type, ref, unit: o, xy: o.xy, ids: [o.id], area: o.area ?? null, ...extra
+    });
+    if (types.power) {
+        for (const x of M.machines) if (x.state === 'unpowered') unit('power', 'machine', x, {red: true, title: 'No power', where: x.name});
+        for (const x of M.extractors) if (x.state === 'unpowered') unit('power', 'extractor', x, {red: true, title: 'No power', where: x.name});
+    }
+    for (const t of M.trains) {
+        if (t.derailed) {
+            if (types.derail) unit('derail', 'train', t, {red: true, title: 'Train derailed', where: t.name});
+        } else if (types.stopped && !t.speed && !t.docked) unit('stopped', 'train', t, {title: 'Train stopped', where: t.name});
+    }
+    if (types.full) for (const s of M.storage) if (s.full) unit('full', 'storage', s, {title: 'Storage full', where: s.name || 'Storage'});
+    const backed = new Map(); // area id -> diagnoses
+    for (const d of M.doctor || []) {
+        if (d.sev === 'blocked') {
+            if (!types.backed) continue;
+            if (!backed.has(d.area)) backed.set(d.area, []);
+            backed.get(d.area).push(d);
+            continue;
+        }
+        if (!types.supply || !d.root) continue;
+        const pts = M.docPoints(d);
+        if (!pts.length) continue;
+        out.push({
+            key: `doc:${d.key}`, type: 'supply', xy: centroid(pts), ids: (d.machines || []).map((m) => m.id),
+            area: d.area ?? null, title: d.item && !d.title.includes(d.item) ? `${d.title}: ${d.item}` : d.title,
+            where: `${d.areaName} · ${d.where}`, doc: d, red: d.sev === 'red'
+        });
+    }
+    for (const [area, list] of backed) {
+        const pts = list.flatMap((d) => M.docPoints(d));
+        if (!pts.length) continue;
+        out.push({
+            key: `backed:${area}`, type: 'backed', xy: centroid(pts), area: area ?? null,
+            ids: list.flatMap((d) => (d.machines || []).map((m) => m.id)), title: 'Backed up',
+            where: list[0].areaName, docs: list
+        });
+    }
+    return out;
+}
+
+/**
+ * The plan for one frame. `shown(kind, object)` says whether layers and filters show an object; `keep` holds ids that are
+ * always drawn on their own (selection, rings, picked floors); `iconArea(area)` says whether an area gets an icon.
+ *   hidden    ids the base layers skip (merged into a badge, below this band, or drawn by the problem layer)
+ *   badges    merged machines, generators and storage
+ *   icons     areas drawn as icons (overview), each with the problems folded into it
+ *   marks     problem marks: { xy, list } (a list of one is a single mark)
+ *   diagIds   machines of a line problem, ringed once they are drawn
+ */
+export function planOf(M, scale, d, {shown = () => true, keep = new Set(), iconArea = () => true} = {}) {
+    const band = bandOf(scale, d);
+    const level = levelOf(scale);
+    const cell = cellSize(d.cluster, level);
+    const hidden = new Set();
+    const problems = mapProblems(M, d.problems).filter((p) => !(p.type === 'backed' && band === 'overview'));
+    const marked = new Set(); // objects the problem layer draws
+    for (const p of problems) if (p.unit) marked.add(p.unit.id);
+    for (const id of marked) hidden.add(id);
+
+    const icons = [];
+    const folded = new Set();
+    if (band === 'overview') {
+        for (const a of M.areas) {
+            if (!iconArea(a)) continue;
+            const list = problems.filter((p) => p.area === a.id && !(p.unit && keep.has(p.unit.id)));
+            for (const p of list) folded.add(p.key);
+            icons.push({area: a, xy: [(a.box[0] + a.box[2]) / 2, (a.box[1] + a.box[3]) / 2], count: list.length, red: list.some((p) => p.red)});
+        }
+        icons.sort((p, q) => (p.area.machines || 0) - (q.area.machines || 0)); // the biggest is drawn last, on top
+    }
+
+    // Badges (area band) or nothing at all (overview) for the healthy items.
+    const badges = [];
+    const groups = [
+        ['m', [['machine', M.machines], ['extractor', M.extractors]]],
+        ['g', [['generator', M.generators]]],
+        ['s', [['storage', M.storage]]],
+    ];
+    const hideStorage = band !== 'detail' && scale < d.machinesFrom * 1.5;
+    for (const [kind, lists] of groups) {
+        const free = [];
+        for (const [name, list] of lists) for (const o of list) {
+            if (!o.id || marked.has(o.id) || keep.has(o.id) || !shown(name, o)) continue;
+            if (band === 'overview' || (kind === 's' && hideStorage)) hidden.add(o.id);
+            else if (band === 'area') free.push(o);
+        }
+        for (const g of gridGroups(free, cell)) {
+            if (g.items.length < 2) continue;
+            for (const o of g.items) hidden.add(o.id);
+            badges.push({id: `cl-${kind}-${level}-${g.key}`, kind, n: g.items.length, xy: g.xy, items: g.items});
+        }
+    }
+
+    // Problem marks. Zoomed in, single objects sit at their own position; below that, neighbours share one counted mark.
+    const marks = [];
+    const loose = problems.filter((p) => !folded.has(p.key));
+    const alone = loose.filter((p) => (p.unit && keep.has(p.unit.id)) || (band === 'detail' && p.unit));
+    for (const p of alone) marks.push({id: `pm-${p.key}`, xy: p.xy, list: [p]});
+    const rest = loose.filter((p) => !alone.includes(p));
+    for (const g of gridGroups(rest, cell * 0.8)) {
+        marks.push({id: g.items.length > 1 ? `pc-${level}-${g.key}` : `pm-${g.items[0].key}`, xy: g.xy, list: g.items});
+    }
+
+    const diagIds = new Set();
+    if (band !== 'overview') for (const p of problems) if (p.type === 'supply') for (const id of p.ids) diagIds.add(id);
+
+    return {band, level, hidden, badges, icons, marks, diagIds};
+}

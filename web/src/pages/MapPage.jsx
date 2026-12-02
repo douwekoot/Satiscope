@@ -28,6 +28,7 @@ import {
     AimOutlined,
     BlockOutlined,
     CloseOutlined,
+    MedicineBoxOutlined,
     DownloadOutlined,
     DownOutlined,
     EditOutlined,
@@ -63,8 +64,10 @@ import MapCanvas, {
     filtersActive,
     mergeFilters,
     prepStatic,
-    problemIdsOf
+    problemIdsOf,
+    GROUP_NOUN
 } from '../map/MapCanvas.jsx';
+import {AreaIconModal, useAreaIcons, useMapDetail} from '../map/areaicon.jsx';
 import {useWorldBg} from '../map/worldbg.js';
 import {useNodeIcons, nodeIconNames} from '../map/nodeicons.js';
 import {Tabler} from '../tabler.jsx';
@@ -185,6 +188,14 @@ function KeyMark({sev}) {
         </g>,
         docked: <rect x="1.5" y="1.5" width="9" height="9" fill={C.text3}/>,
         moving: <polygon points="1,1.5 11,6 1,10.5" fill={C.text}/>,
+        supply: <g>
+            <circle cx="6" cy="6" r="4.8" fill="none" stroke={C.orange} strokeWidth="1.8"/>
+            <circle cx="6" cy="6" r="1.6" fill={C.orange}/>
+        </g>,
+        merged: <g>
+            <rect x="1" y="1" width="10" height="10" rx="2" fill={C.raised} stroke={C.line}/>
+            <circle cx="6" cy="6" r="2" fill={C.text2}/>
+        </g>,
         pipe: <path d="M0 6H12" stroke={PIPE_COLOR} strokeWidth="2.4"/>,
         tube: <path d="M0 6H12" stroke={TUBE_COLOR} strokeWidth="2.4" strokeDasharray="1 3.5"/>,
         hatch: <g>
@@ -391,6 +402,45 @@ function infoOf(o, M, S) {
                 }]
         };
     }
+    if (o.kind === 'cluster') {
+        const areas = new Set(o.items.map((x) => x.area).filter(Boolean));
+        const types = countBy(o.items, 'name');
+        return {
+            sev: null,
+            title: `${o.n} ${GROUP_NOUN[o.group][1]}`,
+            where: `${areas.size === 1 ? M.areaName([...areas][0]) : areas.size ? `${areas.size} areas` : 'Outside any area'} · ${cell}`,
+            items: types.length > 1 || types[0]?.[0] ? types.map(([v, , n]) => ({key: v || 'o', label: v || 'Storage container', children: `${n}`})) : [],
+            zoom: true
+        };
+    }
+    if (o.kind === 'pcluster') {
+        return {
+            sev: o.list.some((q) => q.red) ? 'red' : o.list.every((q) => q.type === 'backed') ? 'blocked' : 'orange',
+            title: `${o.list.length} problems`,
+            where: cell,
+            problems: o.list,
+            zoom: true
+        };
+    }
+    if (o.kind === 'problem') {
+        const q = o.problem;
+        const d = q.doc || q.docs[0];
+        const ids = new Set(q.ids);
+        const backed = q.type === 'backed';
+        return {
+            sev: backed ? 'blocked' : d.sev,
+            mark: backed ? null : d.mark,
+            title: q.title,
+            where: `${q.where} · ${cell}`,
+            rule: d.rule,
+            ruleSev: backed ? 'orange' : d.sev,
+            items: backed ? q.docs.slice(0, 6).map((x) => ({key: x.key, label: x.item || x.title, children: x.where}))
+                : d.loss ? [{key: 'l', label: 'Lost', children: d.loss}] : [],
+            machines: M.machines.filter((x) => ids.has(x.id)),
+            doctor: d.key,
+            zoom: true
+        };
+    }
     if (o.kind === 'area') {
         const a = M.areaById[o.areaId];
         if (!a) return null;
@@ -405,6 +455,7 @@ function infoOf(o, M, S) {
                 label: 'Productive',
                 children: a.pct == null ? 'None producing' : `${a.pct}%`
             }, {key: 'w', label: 'Power', children: `${fmt(a.mw)} MW, peak ${fmt(a.peakMw)} MW`}],
+            box: [[a.box[0], a.box[1]], [a.box[2], a.box[3]]],
             machines: M.machinesOf(a.id)
         };
     }
@@ -490,7 +541,24 @@ function MachinesBlock({machines, starved, onPick}) {
     );
 }
 
-function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks, floors}) {
+/* The problems merged into one mark: a row each, picking one flies to it. */
+function ProblemsBlock({list, onPick}) {
+    return (
+        <div className="dlist">
+            <List size="small" dataSource={list} renderItem={(q) => (
+                <List.Item key={q.key} className="mrow" onClick={() => onPick(q)} onContextMenu={withContext([{
+                    key: 'show', icon: <AimOutlined/>, label: 'Show on map'
+                }], () => onPick(q))}>
+                    <Flex align="center" gap={10} style={{width: '100%', minWidth: 0}}><Mark
+                        sev={q.red ? 'red' : q.type === 'backed' ? 'blocked' : 'orange'} size={10}/><span
+                        style={{flex: 1}}>{q.title}</span><span className="sub">{q.where}</span></Flex>
+                </List.Item>
+            )}/>
+        </div>
+    );
+}
+
+function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks, floors, onZoom, onProblem, onIcon}) {
     const s = infoOf(o, M, S);
     if (!s) return null;
     // Same verdict as the problem list (model.jsx 'starved'): a machine in a starved area is not shown as producing.
@@ -511,6 +579,14 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks, floors}) {
               extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined/>}
                              onClick={onClose}/>}>
             <DetailLead s={s}/>
+            {s.problems ? <ProblemsBlock list={s.problems} onPick={onProblem}/> : null}
+            {s.zoom || s.box || s.doctor ? <Flex gap={8} wrap style={{marginTop: 12}}>
+                {s.zoom ? <Button size="small" icon={<ZoomInOutlined/>} onClick={() => onZoom(o)}>Zoom in</Button> : null}
+                {s.box ? <Button size="small" icon={<ZoomInOutlined/>} onClick={() => onZoom(o, s.box)}>Zoom to area</Button> : null}
+                {s.box ? <Button size="small" onClick={onIcon}>Change icon</Button> : null}
+                {s.doctor ? <Button size="small" icon={<MedicineBoxOutlined/>} onClick={() => go('doctor', s.doctor)}>Open
+                    in Doctor</Button> : null}
+            </Flex> : null}
             {s.machines?.length ? <MachinesBlock key={o.kind + (o.id ?? o.areaId ?? '')} machines={s.machines} starved={starved}
                                                  onPick={onPick}/> : null}
             {tasks}
@@ -692,6 +768,8 @@ export default function MapPage({go}) {
     const [q, setQ] = useState('');
     const bg = useWorldBg(mode);
     const nodeIcons = useNodeIcons();
+    const [detail] = useMapDetail();
+    const [iconArea, setIconArea] = useState(null); // the area whose icon window is open
     const canvas = useRef(null);
     const initialShow = useMemo(() => {
         const qs = window.location.hash.split('?')[1] || '';
@@ -704,6 +782,7 @@ export default function MapPage({go}) {
     const world = status?.health?.world || 'default';
     const [pins, setPins] = usePins(world);
     const CATS = useCategories(world);
+    const [areaIcons, setAreaIcon] = useAreaIcons(world);
     const N = useNetworks(world);
     const [manageNets, setManageNets] = useState(false);
     const machinePts = useMemo(() => [...M.machines, ...M.generators, ...M.extractors, ...M.storage].map((x) => x.xy), [M]);
@@ -1217,7 +1296,7 @@ export default function MapPage({go}) {
     );
     const keyPanel = (
         <Flex vertical gap={8} style={{width: 250, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4}}>
-            {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['moving', 'Train moving'], ['docked', 'Train docked'], ['hatch', 'Train stopped §'], ['derailed', 'Train derailed ‡']].map(([s, l]) =>
+            {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['moving', 'Train moving'], ['docked', 'Train docked'], ['hatch', 'Train stopped §'], ['derailed', 'Train derailed ‡'], ['supply', 'Short on input'], ['merged', 'Merged at this zoom']].map(([s, l]) =>
                 <Flex key={s} align="center" gap={8}><KeyMark sev={s}/>{l}</Flex>)}
             <Divider style={{margin: '2px 0'}}/>
             <div className="ktitle">Lines</div>
@@ -1286,6 +1365,29 @@ export default function MapPage({go}) {
     );
     const sb = scaleBar(view.scale);
     const player = M.players.find((p) => p.online) || M.players[0];
+    // Zoom in from a card: far enough that a badge splits apart; an area's box fills the view.
+    const zoomOn = (o, box) => {
+        const c = canvas.current;
+        if (!c) return;
+        if (box) {
+            c.flyTo(box, 20);
+            return;
+        }
+        const want = o.kind === 'problem' ? Math.max(c.view().scale, detail.detailFrom * 1.1)
+            : Math.max(c.view().scale * 2.2, detail.machinesFrom * 1.1);
+        c.zoomTo(o.xy, want);
+        if (o.kind !== 'problem') setPicked(null); // the badge is gone at the new zoom
+    };
+    const showProblem = (q) => {
+        const c = canvas.current;
+        if (!c) return;
+        c.zoomTo(q.xy, Math.max(c.view().scale, detail.detailFrom * 1.1));
+        if (!q.unit) {
+            setPicked({id: `pm-${q.key}`, kind: 'problem', xy: q.xy, problem: q});
+            return;
+        }
+        setPicked({...q.unit, kind: q.ref});
+    };
     // While a line's card is open its whole network is lit (the same orange selection look as the doctor's lines).
     const hiNet = useMemo(() => {
         if (picked?.kind !== 'line' || !NET_LAYERS[picked.layer]) return null;
@@ -1304,7 +1406,8 @@ export default function MapPage({go}) {
                      tasks={userTasks.filter((t) => hasPin(t, pickedPin.id))} done={doneMap} toggle={toggleDone}
                      from={`pin:${pickedPin.id}`} onCreate={(text) => addTask(text, {pin: pickedPin.id})}/></>}/>
     ) : picked && picked.kind !== 'pin' ?
-        <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource}
+        <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onZoom={zoomOn}
+                 onProblem={showProblem} onIcon={() => setIconArea(M.areaById[picked.areaId])}
                  floors={picked.kind === 'area' ? <FloorsPanel areas={[M.areaById[picked.areaId] || {}]} onError={msg.error}
                                                                ids={() => (floorPick.area === picked.areaId ? floorPick.ids : [])}
                                                                setIds={(a, ids) => setFloorPick({area: picked.areaId, ids})}/> : null} onPick={(m) => {
@@ -1356,7 +1459,7 @@ export default function MapPage({go}) {
                                        nets={netDraw}
                                        edit={edit ? {layer: edit.layer, onLine: editToggle, onBox: editBox} : null}
                                        onResizePin={resizePin} hiLines={hiNet} icons={nodeIcons} areaHidden={areaHidden}
-                                       areaCats={areaCats} pins={pins} pinTasks={pinTasks} pinRings={pinRings}
+                                       areaCats={areaCats} detail={detail} areaIcons={areaIcons} pins={pins} pinTasks={pinTasks} pinRings={pinRings}
                                        placing={placing} onPlace={onPlace} onContext={(x, y) => {
                                 ctxAt.current = [x, y];
                             }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
@@ -1419,6 +1522,8 @@ export default function MapPage({go}) {
                     }}/>
                     <ManageNetworks open={manageNets} onClose={() => setManageNets(false)} N={N} message={msg} resolved={resolvedNets}
                                     flyTo={(n) => canvas.current?.flyTo([n.at], 25)}/>
+                    <AreaIconModal area={iconArea} open={!!iconArea} onClose={() => setIconArea(null)} list={areaIcons}
+                                   onSave={setAreaIcon} images={nodeIcons}/>
                     <ManageCategories open={manageCats} onClose={() => setManageCats(false)} C={CATS} message={msg}/>
                     {pinForm ? (
                         <div className="mapanchor" ref={setAnchorEl}>

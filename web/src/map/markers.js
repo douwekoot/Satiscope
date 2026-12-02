@@ -433,3 +433,93 @@ export function drawHyperEntrance(ctx, x, y, col) {
     ctx.stroke();
     return 6;
 }
+
+/* Zoomed out (map/zoom.js): problems of a line of machines, merged badges and their counts. */
+
+const dot = (ctx, x, y, r, col) => {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fillStyle = col;
+    ctx.fill();
+};
+const circle = (ctx, x, y, r, col, w) => {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.lineWidth = w;
+    ctx.strokeStyle = col;
+    ctx.stroke();
+};
+const pause = (ctx, x, y, col) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(x - 3, y - 3.5, 2.2, 7);
+    ctx.fillRect(x + 0.8, y - 3.5, 2.2, 7);
+};
+
+/** A short line of machines (a doctor root cause): ring and dot. Backed-up lines: grey ring with pause bars. */
+export function drawLineProblem(ctx, x, y, kind, col) {
+    circle(ctx, x, y, 9.5, C.ground, 5);
+    dot(ctx, x, y, 9.5, C.ground);
+    circle(ctx, x, y, 9.5, col, 2.5);
+    if (kind === 'backed') pause(ctx, x, y, col); else dot(ctx, x, y, 3, col);
+    return [0, 12];
+}
+
+/** The count on a badge or icon: a pill centred on x, y. */
+export function drawCount(ctx, x, y, n, fill) {
+    const t = n > 99 ? '99+' : String(n);
+    ctx.font = '700 11px Roboto, sans-serif';
+    const w = Math.max(16, ctx.measureText(t).width + 8);
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - 8, w, 16, 8);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = C.ground;
+    ctx.stroke();
+    ctx.fillStyle = C.ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(t, x, y + 0.5);
+    ctx.textAlign = 'start';
+}
+
+const square = (ctx, x, y, stroke, w) => {
+    ctx.beginPath();
+    ctx.roundRect(x - 11, y - 11, 22, 22, 4);
+    ctx.fillStyle = C.raised;
+    ctx.fill();
+    ctx.lineWidth = w;
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+};
+
+/** Merged machines ('m'), generators ('g') or storage ('s'): a grey badge with the count. */
+export function drawBadge(ctx, x, y, kind, n) {
+    square(ctx, x, y, C.line, 1.2);
+    if (kind === 'g') {
+        bolt(ctx, x, y, 6.5);
+        ctx.fillStyle = C.text2;
+        ctx.fill();
+    } else if (kind === 's') {
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = C.text2;
+        ctx.strokeRect(x - 6, y - 4, 12, 8);
+    } else dot(ctx, x, y, 4.5, C.text2);
+    drawCount(ctx, x + 11, y - 11, n, C.text);
+}
+
+/** Merged problems: red with † when one of them is no power or a derailed train, grey when all are backed up. */
+export function drawProblemBadge(ctx, x, y, n, kind) {
+    const col = kind === 'red' ? C.red : kind === 'backed' ? C.text2 : C.orange;
+    square(ctx, x, y, col, 2);
+    if (kind === 'red') {
+        ctx.textAlign = 'center';
+        mark(ctx, '†', x, y + 5, col);
+        ctx.textAlign = 'start';
+    } else if (kind === 'backed') pause(ctx, x, y, col);
+    else {
+        circle(ctx, x, y, 5.5, col, 1.5);
+        dot(ctx, x, y, 2, col);
+    }
+    drawCount(ctx, x + 11, y - 11, n, col);
+}

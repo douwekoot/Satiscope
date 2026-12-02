@@ -22,6 +22,8 @@ import {Mark, RefMark, fmt, isRed} from '../common.jsx';
 import {useStore} from '../store.js';
 import {PowerMeter} from './Power.jsx';
 import MapCanvas, {prepStatic} from '../map/MapCanvas.jsx';
+import {useAreaIcons, useMapDetail} from '../map/areaicon.jsx';
+import {useNodeIcons} from '../map/nodeicons.js';
 import {useWorldBg} from '../map/worldbg.js';
 import {usePins} from '../map/pins.jsx';
 import {LAYERS0} from './MapPage.jsx';
@@ -61,6 +63,9 @@ export default function Simple({open}) {
     const bg = useWorldBg(mode);
     const [wopt, setWopt] = useStore('sc-simple-work', WORK0);
     const [pins] = usePins(status?.health?.world || 'default');
+    const [detail] = useMapDetail();
+    const [areaIcons] = useAreaIcons(status?.health?.world || 'default');
+    const nodeIcons = useNodeIcons();
     const L = useMemo(() => new Set(layers), [layers]);
     const canvas = useRef(null);
     const fitted = useRef(false);
@@ -103,6 +108,7 @@ export default function Simple({open}) {
                 <div className="simplemain">
                     <div className="simplemap" aria-label="Factory map">
                         <MapCanvas ref={canvas} M={M} S={S} layers={L} pins={pins} bg={bg} mode={mode}
+                                   detail={detail} areaIcons={areaIcons} icons={nodeIcons}
                                    onlyProblems={false} problemIds={NONE}
                                    ringIds={rings} selId={null} onPick={(o) => {
                             const t = mapTargetOf(o);
