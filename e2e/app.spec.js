@@ -278,7 +278,7 @@ test('layer choices and the background switch are remembered', async ({page}) =>
 test('without the world image the map says so and still works', async ({page}) => {
     await page.route(/\/assets\/world-map(-hd)?\.jpg$/, (r) => r.fulfill({status: 404, body: 'Not found'}));
     await openApp(page, '#/map');
-    await expect(page.getByText('World map not downloaded')).toBeVisible();
+    await expect(page.getByText('World map missing')).toBeVisible();
     await expect(page.locator('canvas.bigmap')).toBeVisible();
 });
 
@@ -491,7 +491,7 @@ test('Power says when history is off and points to Settings', async ({page}) => 
         }
     }));
     await openApp(page, '#/power');
-    await expect(page.getByText('History is off.', {exact: false})).toBeVisible();
+    await expect(page.getByText('History is off', {exact: false})).toBeVisible();
     await page.getByRole('button', {name: 'Open Settings'}).click();
     await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible();
 });
