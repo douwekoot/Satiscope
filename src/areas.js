@@ -2,6 +2,7 @@
 // The world-specific parts (hub name, stock floor, storage halls, suppliers, local parts) come from the
 // "areas" section of companion.config.json; see companion.config.example.json.
 // Works on liveLayers() output (live FRM) and on save layers (no states, power or height: fewer tasks).
+import {floorLevels} from './levels.js';
 const arr = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -347,6 +348,7 @@ export function areasOf(live = {}, ctx = {}, opts = {}) {
                         : floorsOf(prod, o.floorGapM * 100).filter((f) => f.machines >= o.floorMin);
                 return {
                     floors,
+                    levels: floorLevels([...prod, ...extr, ...gens, ...storages], lifts, o.floorNames),
                     storage: storageCounts(storages),
                     namedFloors: lifts.length > 0,
                     // Elevator shafts for the floor-stack section: position and stop heights (m).
