@@ -274,7 +274,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   join), Storage. Power uses the game's words (Consumption, Max consumption, Capacity, Production), not
   Used/Peak/Headroom. There is no History page: the saved-history charts live on Power (`ForecastCard`, then "Power over
   time" in the in-game power graph look: `PowerGraph`, plain game-coloured lines, live-value legend, battery gauge) and
-  Overview ("Over time": machines, biggest net rate, storage full). Data comes from `/api/history` (1 h / 24 h / 7 d, or Custom: a from-to RangePicker kept in `sc-history-custom`,
+  Overview ("Over time": machines, biggest net rate, storage full). Data comes from `/api/history` (5 / 10 / 30 min, or Custom: a from-to RangePicker with Last 1 h / 24 h / 7 d kept in `sc-history-custom`,
   polled every 30 s); charts are `chart.jsx` `TimeChart` (hand-drawn SVG, shared crosshair, lines broken at nulls and
   time gaps); `forecast.jsx` `ForecastCard` reads `/api/forecast` and hides on 404/503, `ForecastFigure` is the
   Dashboard favourite `forecast`. `history.jsx` holds `useHistory`, the shared range (`sc-history-range`, `RangePick`)
