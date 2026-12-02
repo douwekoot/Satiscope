@@ -36,7 +36,7 @@ import {Mark, Split, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
 import {withContext} from '../contextmenu.jsx';
 import {DiagnosisList} from '../doctor.jsx';
-import {FloorsBlock} from '../map/floors.jsx';
+import {FloorsPanel} from '../map/floors.jsx';
 import {Tabler} from '../tabler.jsx';
 import {Legend, TimeChart} from '../chart.jsx';
 import {HistoryGate, RangePick, S, gapOf, lastOf, useHistory, useRange} from '../history.jsx';
@@ -123,27 +123,9 @@ function FactoryDrawer({f, M, onClose, onDelete, go}) {
         return picked.length ? new Set(picked) : null;
     }, [pick, M]);
     const s = factoryStats(f, M, onlyIds);
-    // The floors list sits beside the window, not inside it, so any number of floors fits. Hide folds it into a thin tab.
-    const [floorsOpen, setFloorsOpen] = useState(() => window.innerWidth >= 960);
-    const floorCount = withFloors.reduce((n, a) => n + a.levels.length, 0);
-    const floorsPanel = floorCount ? (floorsOpen ? (
-        <aside className="floorspanel" aria-label="Floors">
-            <Flex justify="flex-end" className="fphead">
-                <Button size="small" type="text" icon={<Tabler name="chevron-left" size={14}/>} onClick={() => setFloorsOpen(false)}>Hide</Button>
-            </Flex>
-            <div className="fpbody">
-                {withFloors.map((a) => (
-                    <div key={a.id}>
-                        {withFloors.length > 1 ? <div className="sub">{a.name}</div> : null}
-                        <FloorsBlock area={a} ids={pick[a.id] || []} setIds={(ids) => setPick({...pick, [a.id]: ids})} onError={msg.error}
-                                     scrollY="calc(100vh - 360px)"/>
-                    </div>
-                ))}
-            </div>
-        </aside>
-    ) : (
-        <button type="button" className="floorstab" onClick={() => setFloorsOpen(true)}>Floors · {floorCount} ›</button>
-    )) : null;
+    // The floors list sits beside the window, not inside it, so any number of floors fits.
+    const floorsPanel = <FloorsPanel areas={withFloors} ids={(a) => pick[a.id] || []} onError={msg.error}
+                                     setIds={(a, ids) => setPick({...pick, [a.id]: ids})}/>;
     return (
         <Modal open onCancel={onClose} width={560} title={f.name}
                modalRender={(node) => <div className="withpanel">{node}{floorsPanel}</div>} footer={(
