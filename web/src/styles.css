@@ -65,6 +65,11 @@ html.electron #frame {
     -webkit-app-region: drag;
 }
 
+/* The bar is only for the desktop app (main.jsx shows it); display:flex would otherwise beat the hidden attribute. */
+#titlebar[hidden] {
+    display: none;
+}
+
 #titlebar img {
     display: block;
 }

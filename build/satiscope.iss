@@ -133,6 +133,26 @@ begin
     Result := RemoveBackslashUnlessRoot(S);
 end;
 
+{ A killed process can hold its exe a moment longer (and so can a virus scan): wait until Satiscope.exe can be renamed,
+  up to 15 s, so replacing it does not fail with "DeleteFile failed; code 5". }
+procedure WaitForExeUnlocked(const Exe: String);
+var
+  I: Integer;
+  Tmp: String;
+begin
+  if not FileExists(Exe) then Exit;
+  Tmp := Exe + '.chk';
+  for I := 1 to 30 do
+  begin
+    if RenameFile(Exe, Tmp) then
+    begin
+      RenameFile(Tmp, Exe);
+      Exit;
+    end;
+    Sleep(500);
+  end;
+end;
+
 { Stops every Satiscope.exe that runs from the installed folder: the app window, the companion, the autostart watcher
   and Electron's helper processes. Ending the app from the taskbar leaves the watcher and companion running, and an
   update over running files then keeps the old version alive. It repeats until none is left (something may start
@@ -157,6 +177,7 @@ begin
     if ResultCode = 0 then Break;
     Sleep(400);
   end;
+  WaitForExeUnlocked(InstalledAppDir + '\Satiscope.exe');
 end;
 
 function InitializeSetup: Boolean;

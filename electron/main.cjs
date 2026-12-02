@@ -168,7 +168,7 @@ function startCompanion() {
     // Electron's own binary runs plain Node with ELECTRON_RUN_AS_NODE, so no separate node.exe is needed.
     const child = spawn(process.execPath, [path.join(ROOT, 'src', 'index.js'), ...companionArgs], {
         cwd: ROOT,
-        env: {...process.env, ELECTRON_RUN_AS_NODE: '1'},
+        env: {...process.env, ELECTRON_RUN_AS_NODE: '1', SATISCOPE_PARENT_PID: String(process.pid)},
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -425,8 +425,13 @@ const openInBrowser = () => shell.openExternal(`${ORIGIN}/`);
 // Stops every Satiscope process of this install: the window, the companion and the autostart watcher (they are all
 // Satiscope.exe). Ending only the window from the taskbar leaves the watcher and companion running.
 function quitEverything() {
-    const dir = path.dirname(process.execPath).replace(/'/g, "''");
-    const cmd = `Start-Sleep -Milliseconds 300; Get-Process Satiscope -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${dir}\\*' } | Stop-Process -Force`;
+    const q = (v) => v.replace(/'/g, "''");
+    // Every process of this install (all Satiscope.exe: window, companion, watcher) and any process running this
+    // folder's source (node or electron from a checkout).
+    const cmd = `Start-Sleep -Milliseconds 300; $dir='${q(path.dirname(process.execPath))}'; $root='${q(ROOT)}'; ` +
+        `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.ExecutablePath -like "$dir\*" -or ` +
+        `($_.CommandLine -like "*$root\src\*" -and $_.Name -match 'node|electron|Satiscope')) } | ` +
+        `ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
     try {
         spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', cmd], {
             detached: true,

@@ -63,15 +63,16 @@ function Swatches({value, onChange}) {
 export function NetworkBlock({S, line, ctx, N, resolved, onEdit}) {
     const layer = line.layer;
     const mine = resolved.find((n) => n.lines.some((l) => l.id === line.id));
-    const [flags, setFlags] = useState({through: false, throughSwitches: false, throughPriority: false});
-    const f = mine ? {
-        through: !!mine.through,
-        throughSwitches: !!mine.throughSwitches,
-        throughPriority: !!mine.throughPriority
-    } : flags;
+    // Draft switches: nothing changes in the saved network until Save changes.
+    const [f, setFlags] = useState({
+        through: !!mine?.through,
+        throughSwitches: !!mine?.throughSwitches,
+        throughPriority: !!mine?.throughPriority
+    });
+    const changed = !!mine && ['through', 'throughSwitches', 'throughPriority'].some((k) => f[k] !== !!mine[k]);
     const custom = !!mine?.custom;
     // A saved network shows all its lines (a network you added another one to has more than the clicked part).
-    const lines = mine ? mine.lines : networkOf(S, layer, line.id, optOf(f, ctx));
+    const lines = mine && !changed ? mine.lines : networkOf(S, layer, line.id, optOf(f, ctx));
     const [name, setName] = useState(mine?.name || '');
     const [color, setColor] = useState(mine?.color || DRAW_COLORS[3][1]);
     const word = NET_LAYERS[layer].toLowerCase();
@@ -81,14 +82,10 @@ export function NetworkBlock({S, line, ctx, N, resolved, onEdit}) {
     const hasPriority = layer === 'cables' && ctx.switches.some((s) => s.priority);
     const seedsOf = (ls) => ls.slice(0, 6).map((l) => l.id);
     const base = (ls) => ({id: mine?.id || newNetId(), name: name.trim(), color, layer, seeds: mine?.seeds || seedsOf(ls), ...f});
-    const setFlag = (k, v) => {
-        const nf = {...f, [k]: v};
-        // New seeds from the clicked line under the new rule, so turning Through off shrinks the network again.
-        if (mine && !custom) N.save({
-            ...mine, ...nf,
-            seeds: seedsOf(networkOf(S, layer, line.id, optOf(nf, ctx)))
-        }); else if (!mine) setFlags(nf);
-    };
+    // New seeds from the clicked line under the new rule, so turning Through off shrinks the network again.
+    const saveChanges = () => N.save(custom ? {...mine, name: name.trim(), color}
+        : changed ? {...mine, name: name.trim(), color, ...f, seeds: seedsOf(lines)} : base(lines));
+    const setFlag = (k, v) => setFlags({...f, [k]: v});
     const flag = (k, label) => <Flex align="center" gap={8}><Switch size="small" checked={f[k]} disabled={custom}
                                                                     onChange={(v) => setFlag(k, v)} aria-label={label}/><span>{label}</span></Flex>;
     return (
@@ -112,11 +109,7 @@ export function NetworkBlock({S, line, ctx, N, resolved, onEdit}) {
                     {hasPriority ? flag('throughPriority', 'Through priority power switches') : null}
                 </>}
                 <Flex gap={8} wrap>
-                    <Button size="small" type="primary" onClick={() => N.save(custom ? {
-                        ...mine,
-                        name: name.trim(),
-                        color
-                    } : base(lines))}>{mine ? 'Save changes' : `Colour this ${word} network`}</Button>
+                    <Button size="small" type="primary" onClick={saveChanges}>{mine ? 'Save changes' : `Colour this ${word} network`}</Button>
                     <Button size="small" onClick={() => onEdit({
                         id: mine?.id || newNetId(),
                         name: name.trim(),
