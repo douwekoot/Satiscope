@@ -124,9 +124,10 @@ function faceOf(id, xy) {
     return f.fx;
 }
 
-/** Train: moving = locomotive badge, parked = small square, stopped = orange pause flag §, derailed = red cross flag ‡. */
+/** Train: moving = locomotive badge, parked = small square, stopped = orange pause flag §, derailed = red cross flag ‡.
+ * A train from a save has no speed: drawn as parked, never as stopped. */
 export function drawTrain(ctx, t, x, y) {
-    const stopped = !t.derailed && !t.speed && !t.docked;
+    const stopped = !t.derailed && !t.speed && !t.docked && !t.saved;
     if (t.derailed) {
         flag(ctx, x, y, C.red, (hy) => {
             ctx.lineWidth = 2;

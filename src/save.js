@@ -3,6 +3,7 @@
 import {readdir, stat, readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {flattenPath} from './geometry.js';
+import {saveFacts} from './savefacts.js';
 
 export function defaultSaveDir() {
     const base = process.env.LOCALAPPDATA;
@@ -66,7 +67,7 @@ const RENAME = {
     'Generator Biomass': 'Biomass Burner', 'Generator Integrated Biomass': 'Biomass Burner',
     'Oil Pump': 'Oil Extractor', 'Water Pump': 'Water Extractor', 'Fracking Extractor': 'Resource Well Extractor',
 };
-const niceName = (cls) => {
+export const niceName = (cls) => {
     const n = cls.replace(/^(Build_|BP_|Char_)/, '').replace(/_C$/, '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ Mk1$/, '');
     return RENAME[n] ?? n;
 };
@@ -193,28 +194,49 @@ export function layersFromObjects(objects) {
     return {static: st, live};
 }
 
-/** Parse the newest save and return map layers. Throws a helpful error if the parser isn't installed. */
-export async function loadSaveLayers({dir, prefix = ''} = {}) {
+/**
+ * Parse the newest readable save once and keep what the companion needs from it: map layers, power wiring, the
+ * factory facts (src/savefacts.js) and the header. Cached by file and mtime, so the map layers, the wiring and the save
+ * source share one parse, and an unchanged save is not parsed again. Tries the newest few: a save being written, or one
+ * from another game version, shouldn't blank the map.
+ * Returns { file, time, header, static, live, wires, facts }. Throws a helpful error if the parser isn't installed.
+ */
+let parsed = null; // { key, value }
+export async function readNewestSave({dir, prefix = ''} = {}) {
     let Parser;
     try {
         ({Parser} = await import('@etothepii/satisfactory-file-parser'));
     } catch {
         throw new Error('save fallback needs: npm install @etothepii/satisfactory-file-parser');
     }
-    // Try the newest few: a save being written, or one from another game version, shouldn't blank the map.
     const errors = [];
     for (const {file, time} of (await saveFiles(dir, prefix)).slice(0, 3)) {
+        const key = `${file}|${time}`;
+        if (parsed?.key === key) return parsed.value;
         try {
             const buf = await readFile(file);
             const save = Parser.ParseSave(path.basename(file, '.sav'), new Uint8Array(buf).buffer);
             const levels = Array.isArray(save.levels) ? save.levels : Object.values(save.levels || {});
             const objects = levels.flatMap((l) => l?.objects || []);
-            return {...layersFromObjects(objects), file, time};
+            const value = {
+                file, time,
+                header: {sessionName: save.header?.sessionName ?? null, saveName: save.header?.saveName ?? null},
+                ...layersFromObjects(objects),
+                wires: wireNetsFromObjects(objects),
+                facts: saveFacts(objects),
+            };
+            parsed = {key, value};
+            return value;
         } catch (e) {
             errors.push(`${path.basename(file)}: ${e?.message ?? e}`);
         }
     }
     throw new Error(`could not read a save (${errors.join('; ')})`);
+}
+
+/** Map layers from the newest save: { static, live, file, time } (and the rest of readNewestSave). */
+export async function loadSaveLayers(opts = {}) {
+    return readNewestSave(opts);
 }
 
 /**
@@ -274,22 +296,13 @@ export function wireNetsFromObjects(objects) {
     return wires;
 }
 
-/** Parse the newest save (as loadSaveLayers does) for wireNetsFromObjects. Null if nothing could be read. */
-export async function loadWireNets({dir, prefix = ''} = {}) {
-    let Parser;
+
+/** Power wiring from the newest save (see wireNetsFromObjects): { file, time, wires }, or null if nothing could be read. */
+export async function loadWireNets(opts = {}) {
     try {
-        ({Parser} = await import('@etothepii/satisfactory-file-parser'));
+        const {file, time, wires} = await readNewestSave(opts);
+        return {file, time, wires};
     } catch {
         return null;
     }
-    for (const {file, time} of (await saveFiles(dir, prefix)).slice(0, 3)) {
-        try {
-            const buf = await readFile(file);
-            const save = Parser.ParseSave(path.basename(file, '.sav'), new Uint8Array(buf).buffer);
-            const levels = Array.isArray(save.levels) ? save.levels : Object.values(save.levels || {});
-            return {file, time, wires: wireNetsFromObjects(levels.flatMap((l) => l?.objects || []))};
-        } catch { /* try the next one */
-        }
-    }
-    return null;
 }

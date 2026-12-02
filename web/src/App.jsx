@@ -183,7 +183,7 @@ function StatusLine() {
     const m = {
         live: ['Live', `${world}, updated ${secs ?? 0} s ago`],
         paused: ['Paused', `${world}, figures frozen`],
-        closed: ['Game not running', c.status?.last ? `Last known state, ${seenAt(c.status.last.time)}` : c.status?.save ? 'Showing the newest save' : 'Waiting for the game'],
+        closed: ['Game not running', c.status?.last ? `Last known state, ${seenAt(c.status.last.time)}` : c.status?.save ? `From the save, ${seenAt(c.status.save.time)}` : 'Waiting for the game'],
         loading: ['Connecting', 'Waiting for the companion'],
         menu: ['Game running', 'Waiting for a world to load'],
     }[gs];
