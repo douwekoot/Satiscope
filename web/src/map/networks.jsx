@@ -202,7 +202,7 @@ export function ManageNetworks({open, onClose, N, message, flyTo, resolved = []}
     return (
         <Modal open={open} onCancel={onClose} footer={null} centered title="Networks" width={600}>
             <List size="small" dataSource={N.nets}
-                  locale={{emptyText: 'No networks yet. Click a line on the map to colour its network.'}}
+                  locale={{emptyText: 'No networks'}}
                   renderItem={(n) => (
                       <List.Item key={n.id} actions={edit?.id === n.id ? [<Button key="s" size="small"
                                                                                   onClick={save}>Save</Button>,

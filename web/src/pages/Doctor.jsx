@@ -143,12 +143,12 @@ export default function Doctor({go}) {
 
     if (state === 'loading') return <Card size="small"><Skeleton active/></Card>;
     if (state === 'menu') return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                                                   description="Load a world to see live data."/></Card>;
+                                                                   description="No world loaded"/></Card>;
     if ((state === 'closed' && !c.status?.last) || !doc) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-        description="The game is closed. The doctor needs live data."/></Card>;
+        description="Game not running"/></Card>;
 
     const banner = doc.paused ?
-        <Alert type="info" showIcon={false} title="Game paused. Diagnoses show the last check."/> : null;
+        <Alert type="info" showIcon={false} title="Paused, showing the last check"/> : null;
     const tools = (
         <Flex gap="8px 16px" wrap align="center">
             <Segmented value={view} onChange={setView}
@@ -182,7 +182,7 @@ export default function Doctor({go}) {
         return (
             <div className="stack">{banner}{tools}
                 <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                          description="No problems. Every line runs as set."/></Card>
+                                          description="No problems"/></Card>
                 {doc.filling?.length ? <Typography.Text
                     type="secondary">{doc.filling.length} {doc.filling.length === 1 ? 'line is' : 'lines are'} still
                     filling up.</Typography.Text> : null}

@@ -30,7 +30,7 @@ export default function Trains({go}) {
     if (M.offline) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
                                                     description="Game not running"/></Card>;
     if (!TRAINS.length) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                                         description="No trains yet. Trains show here once the game reports them."/></Card>;
+                                                         description="No trains"/></Card>;
     const t = TRAINS.find((x) => x.key === sel) || TRAINS[0];
     const n = (st) => TRAINS.filter((x) => x.st === st).length;
     // One row per train, sorted by state; the destination is a column.

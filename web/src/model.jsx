@@ -20,9 +20,9 @@ export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /* The "What to do" sentences, one place for every page (Dashboard, Trains, Map). Rule-based, plain words. */
 export const RULES = {
     noPower: (n) => `${plural(n, 'machine', 'machines')} without power: connect or remove.`,
-    machineNoPower: 'No circuit. Connect it to a power pole, or remove it.',
-    derailed: 'Off the track. Re-rail it or rebuild the track section.',
-    stopped: 'Stopped between stations. Check the track and the signals ahead.',
+    machineNoPower: 'Connect it to a power pole or remove it.',
+    derailed: 'Off the track. Re-rail it or rebuild the track.',
+    stopped: 'Stopped between stations. Check the track and signals.',
     fuse: 'Machines on this circuit have stopped. Reduce load or add power, then reset the fuse.',
     batteryEmpty: 'The circuit uses more than it makes. The fuse trips next: add power or cut load.',
     batteryLow: (min) => `Empty in about ${min} min. Add power or cut load before then.`,
@@ -548,7 +548,7 @@ export function selection(sel, M) {
                     children: <b style={{color: attn ? C.orange : C.text}}>{fmt(Math.abs(net), 1)} /min</b>
                 }],
             rule: attn ? RULES.short(i.name, -net) : null,
-            note: net < 0 && !attn ? `Short by ${fmt(-net, 1)}/min, ${fmt((i.made / i.used) * 100, 1)}% covered. Small enough to leave for now.` : null
+            note: net < 0 && !attn ? `Short by ${fmt(-net, 1)}/min, ${fmt((i.made / i.used) * 100, 1)}% covered` : null
         };
     }
     return null;

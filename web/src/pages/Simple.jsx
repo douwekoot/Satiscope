@@ -87,7 +87,7 @@ export default function Simple({open}) {
     });
 
     if (!live || !live.factories) return <div className="simplebody"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                                                            description="Waiting for live figures from the game."/>
+                                                                            description="Game not running"/>
     </div>;
 
     const next = list.slice(1, 1 + fit);
@@ -143,7 +143,7 @@ export default function Simple({open}) {
                                     <div className="dact" style={{borderLeftColor: ruleCol}}>
                                         <div className="ktitle">What to do</div>
                                         <div
-                                            className="dacttext">{s.rule || 'Open it in the Dashboard for the details.'}</div>
+                                            className="dacttext">{s.rule}</div>
                                     </div>
                                     <Flex gap={8} wrap className="simpleacts">
                                         <Button size="small" onClick={() => open('dashboard', top.key)}>Open in

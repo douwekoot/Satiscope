@@ -483,7 +483,7 @@ async function browserMode() {
     if (ATTACH) {
         // Started with the game: offer the map without opening anything over it.
         createTray(false);
-        tray.displayBalloon({title: TITLE, content: 'Your factory map is ready. Click to open it in your browser.'});
+        tray.displayBalloon({title: TITLE, content: 'Map ready, click to open'});
         listenForAlerts();
         followCompanion();
         return;
