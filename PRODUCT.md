@@ -26,8 +26,7 @@ early and only gets interrupted when something actually changed or matters.
 
 It reads the running game directly (Ficsit Remote Monitoring mod) and falls back to the newest `.sav`
 when the game is off. The tips come from deterministic rules with deduplication. There is no AI in the
-product. It's a quiet advisor next to the game, not a dashboard you
-have to read.
+product.
 
 ## Operating Context
 
@@ -47,7 +46,6 @@ have to read.
 - Machine states: producing, backed up (output full, which is normal when you overproduce and never
   triggers a tip), idle (no input), paused, no power.
 - Tips: at most 3 per poll, each issue at most once per 30 minutes. They stay short, concrete, and rare.
-  Being quiet is a feature.
 - Glanceability: states and alerts must be readable in a split second on a second monitor, mid-game.
 - Security (fixed): the local server binds to `127.0.0.1` only and checks the `Host` header. Only FRM read
   endpoints are used. The FRM auth token is never read, logged, or copied. No Anthropic API key or SDK.
