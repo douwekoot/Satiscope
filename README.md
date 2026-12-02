@@ -284,6 +284,14 @@ without it the map shows the plain ground and says so. For a sharper map at deep
 the .NET 10 SDK): it reads the 8192 px map from your own game install and saves it locally; the map uses it
 automatically.
 
+**Detail by zoom.** Zoomed out, each factory area is an icon with a count of its problems (red when something has no
+power or a train is derailed). Closer in you get area boxes and names, with nearby machines merged into counted badges;
+closest, every machine, belt, pipe, pole and local power line. Rails, tower lines, hypertubes and your coloured networks
+show at every zoom, and so do problems: only root causes, with backed-up lines added once you zoom in. Click an icon or
+badge to zoom to it or open a problem. **Change icon** on an area's card picks a game image, a symbol, letters or a
+number and its colours, saved per world. **Settings** > **Map** chooses which problems show, where each zoom step starts
+and how far apart markers merge.
+
 **Pins.** Mark your own places: click **Pin** in the toolbar, then the map (Escape cancels), or right-click the map and
 choose **Add pin here**. Give the pin a title, an optional note and a kind (Note, To build, Resource, Danger, Base; each
 has its own shape, Danger is orange). Click a pin for its details, with **Edit**, **Move** (then click the new spot) and
