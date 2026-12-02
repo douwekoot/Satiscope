@@ -159,7 +159,6 @@ function TopBar({M, sel, onSel}) {
     };
     const picker = (
         <Flex vertical gap={8} style={{width: 240}}>
-            <Text type="secondary" style={{fontSize: 12}}>Pick up to {FAV_MAX}. They show in this order.</Text>
             <Checkbox.Group value={favs} onChange={(v) => setFavs(FIGS.map(([k]) => k).filter((k) => v.includes(k)))}>
                 <Flex vertical gap={6}>{FIGS.map(([k, l]) => <Checkbox key={k} value={k}
                                                                        disabled={!favs.includes(k) && favs.length >= FAV_MAX}>{l}</Checkbox>)}</Flex>
@@ -177,7 +176,7 @@ function TopBar({M, sel, onSel}) {
                                                        icon={<EditOutlined/>}>Edit</Button></Popover>}
               styles={{body: {padding: 0, display: 'flex', flexWrap: 'wrap'}}}>
             {favs.length ? favs.map(cell) :
-                <div style={{padding: 16}}><Text type="secondary">No favourites. Use Edit to pick figures.</Text></div>}
+                <div style={{padding: 16}}><Text type="secondary">No favourites</Text></div>}
         </Card>
     );
 }
@@ -264,7 +263,7 @@ function ProblemActions({onAct, count}) {
     );
     return (
         <Space size={4} wrap>
-            <Tooltip title="Hides it now. It comes back if the game still reports it.">
+            <Tooltip title="Hides it for now. It comes back if the game reports it again.">
                 <Button size="small" onClick={fixed} className={done ? 'checking' : ''}
                         icon={done ? <CheckCircleFilled className="checkpop"/> :
                             <CheckOutlined/>}>{count ? `Mark ${count} fixed` : 'Mark fixed'}</Button>
@@ -544,7 +543,7 @@ export default function Dashboard({go}) {
 
 
     if (!live || !live.factories) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                                                   description="Load a world to see live data."/></Card>;
+                                                                   description="No world loaded"/></Card>;
 
     const list = M.ORDER.filter((i) => !hid[i.key]);
     const hidden = M.ORDER.filter((i) => hid[i.key]).map((i) => ({...i, ...hid[i.key]}));

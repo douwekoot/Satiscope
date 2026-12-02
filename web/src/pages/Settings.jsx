@@ -44,7 +44,7 @@ const post = (url, body) => fetch(url, {
     });
 
 /* Errors say what failed and what to try: the companion is local, so "not running" is the usual cause. */
-const NO_ANSWER = 'The companion did not answer. Check that it is still running, then try again.';
+const NO_ANSWER = 'No answer from the companion. Check that it is running.';
 const mb = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 const when = (t) => new Date(t).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
 const sameAs = (cur, rec) => !!cur && !!rec && Object.keys(rec).every((k) => cur[k] === rec[k]);
@@ -257,10 +257,10 @@ function UpdatesSection() {
     const working = ['downloading', 'installing'].includes(update.busy);
     const status = update.busy === 'checking' ? 'Checking for updates.'
         : update.busy === 'downloading' ? 'Downloading the update.'
-            : update.busy === 'installing' ? 'Installing. Satiscope restarts when it is done.'
+            : update.busy === 'installing' ? 'Installing...'
                 : update.error ? update.error
                     : update.available ? `Version ${update.latest.version} is available.`
-                        : update.checkedAt ? `Up to date. Checked ${when(update.checkedAt)}.` : 'Not checked yet.';
+                        : update.checkedAt ? `Up to date (${when(update.checkedAt)})` : 'Not checked yet.';
 
     const actions = [
         <Button key="check" size="small" icon={<SyncOutlined/>} loading={busy === 'check' || update.busy === 'checking'}
@@ -419,7 +419,7 @@ function HistorySection() {
                                                      })}/>}>
             <Row id="hist-on" label="Save history">
                 <Popconfirm title="Turn history off?"
-                            description="This deletes every stored sample. It cannot be undone."
+                            description="Deletes every stored sample for good."
                             okText="Turn off and delete" okButtonProps={{danger: true}} cancelText="Keep history"
                             disabled={!h.enabled}
                             onConfirm={() => save({enabled: false, retentionDays: h.retentionDays})}>

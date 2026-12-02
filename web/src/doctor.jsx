@@ -214,7 +214,7 @@ export function DiagActions({d, size = 'small'}) {
     }
     return (
         <Space size={4} wrap>
-            <Tooltip title="Hides it now. It comes back if the doctor still finds it.">
+            <Tooltip title="Hides it for now. It comes back if the doctor finds it again.">
                 <Button size={size} icon={<CheckOutlined/>} onClick={() => a.resolve(d)}>Resolve</Button>
             </Tooltip>
             <Space.Compact>

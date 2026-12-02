@@ -200,8 +200,7 @@ function StatusLine() {
 function Banner({go}) {
     const c = useCompanion();
     const gs = gameState(c);
-    if (gs === 'paused') return <Alert type="info" showIcon={false} title="Game paused"
-                                       description="Figures are frozen. Tips and alerts wait until you unpause."/>;
+    if (gs === 'paused') return <Alert type="info" showIcon={false} title="Paused"/>;
     return null;
 }
 

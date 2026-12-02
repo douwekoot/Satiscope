@@ -537,7 +537,7 @@ export default function Work({go}) {
     });
     const deleteProject = (p) => modal.confirm({
         title: `Delete the project "${p.name}"?`,
-        content: 'Its tasks stay and move to Uncategorized. Its phases are removed.',
+        content: 'Tasks move to Uncategorized, phases are removed',
         okText: 'Delete project',
         okButtonProps: {danger: true},
         cancelText: 'Keep it',
@@ -569,7 +569,7 @@ export default function Work({go}) {
     const fileInput = useRef(null);
     const exportList = () => {
         if (!userTasks.length && !projects.length) {
-            message.info('Nothing to export yet. Add a project or a task first.');
+            message.info('Nothing to export');
             return;
         }
         const blob = new Blob([JSON.stringify(exportWork({
@@ -596,7 +596,7 @@ export default function Work({go}) {
         if (!res.ok) {
             modal.error({
                 title: `Could not import ${file.name}`, centered: true, width: 560, okText: 'Close',
-                content: <Flex vertical gap={8}><span>Nothing was changed. Fix these and try again:</span>
+                content: <Flex vertical gap={8}><span>Nothing imported. Fix these first:</span>
                     <ul style={{
                         margin: 0,
                         paddingLeft: 20,
@@ -967,7 +967,7 @@ export default function Work({go}) {
                                     </Flex>
                                 </Flex>
                                 <List size="small" dataSource={r} renderItem={row}
-                                      locale={{emptyText: pid === 'own' ? 'Drop a task here to take it out of its phase.' : 'No tasks in this phase yet. Add one, or drag a task here.'}}/>
+                                      locale={{emptyText: pid === 'own' ? 'Drop a task here to remove its phase' : 'No tasks in this phase'}}/>
                                 {group === 'phase' && pid && !cur.rules ?
                                     <PhaseAdd label={title} onAdd={(text) => addTask(text, pid)}/> : null}
                             </div>
@@ -1031,7 +1031,7 @@ export default function Work({go}) {
                        destroyOnHidden>
                     <Form form={phaseForm} layout="vertical" requiredMark={false}>
                         <Form.Item name="name" label="Name"
-                                   help="Phases belong to this project. Rule phases stay fixed."
+                                   help="Phases belong to this project"
                                    rules={[{required: true, whitespace: true, message: 'Give the phase a name.'}]}>
                             <Input placeholder="For example: Foundations" onPressEnter={savePhase} autoFocus/>
                         </Form.Item>
