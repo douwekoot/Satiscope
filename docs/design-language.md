@@ -155,7 +155,7 @@ phase or in "No phase"; a rule task stays in its rule phase or one of its projec
 History charts live on Power and Overview; there is no History page
 (mock-up: https://claude.ai/artifact/PC9drwWnFaouPHENXJZitY). Power: the Power forecast card, then one Grid card with
 the consumption, max consumption and capacity figures, the meter and, under a divider, power over time in the look of
-the in-game power graph: a dark panel with plain solid lines (Consumption orange, Capacity light grey, the game's
+the in-game power graph: a dark panel with plain solid lines (Consumption orange, Max consumption cyan, Capacity light grey, the game's
 colours, the one exception to the colour rules), a legend under it with the live values, and a segmented battery gauge
 on the right. Overview: an Over time card under the tables with Machines (producing, backed up, idle, no power, with the
 biggest item net rate below it) beside Storage full from 1600 px. Each chart card carries a small Segmented range (1 h,

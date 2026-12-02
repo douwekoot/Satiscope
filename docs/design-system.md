@@ -45,7 +45,7 @@ Type: 14 px body, 12 px captions and labels, 20 px page title (600), 24 px figur
 Shape: radius 2 / 4 / 6 (small / default / cards and frames). Controls 32 px high.
 Spacing: 4, 8, 12, 16, 24 only. Page gap 16, page padding 16 24 24.
 Motion: off (`motion: false`). Only exception: the 150 ms check pop on Mark fixed. Respect `prefers-reduced-motion`.
-Colours of the in-game power graph (Consumption orange, Capacity light grey) are the one sanctioned exception to the
+Colours of the in-game power graph (Consumption orange, Max consumption cyan, Capacity light grey) are the one sanctioned exception to the
 colour rules, inside that chart only.
 
 ## 3. Component rules
