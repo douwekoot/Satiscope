@@ -2,7 +2,7 @@
 // One range (1 h / 24 h / 7 d, or Custom: a from-to window of your own) is shared by every page and remembered as
 // sc-history-range; the custom window is sc-history-custom ({ from, to } in ms).
 import {useCallback, useEffect, useState} from 'react';
-import {Alert, Button, DatePicker, Empty, Flex, Segmented, Skeleton} from 'antd';
+import {Button, DatePicker, Empty, Flex, Segmented, Skeleton} from 'antd';
 import dayjs from 'dayjs';
 import {SettingOutlined} from '@ant-design/icons';
 import {fmt} from './common.jsx';
@@ -125,16 +125,13 @@ export function HistoryGate({res, range, go, children}) {
     const n = res.data?.t.length ?? 0;
     const empty = (text, extra) => <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text}>{extra}</Empty>;
     if (res.state === 'loading') return <Skeleton active paragraph={{rows: 4}}/>;
-    if (res.state === 'none') return empty('Saved history is not available (Node 22.13+ required)');
-    if (res.state === 'off') return empty('History is off. Turn it on in Settings to record power, machines and storage over time.',
+    if (res.state === 'none') return empty('History needs Node 22.13 or newer');
+    if (res.state === 'off') return empty('History is off',
         <Button icon={<SettingOutlined/>} onClick={() => go('settings')}>Open Settings</Button>);
     if (res.state === 'error') return empty('History couldn\'t be read, retrying in 30 seconds');
     if (!n) return empty(w.custom ? `Nothing recorded from ${w.label}.` : `Nothing recorded in ${w.label}.`);
-    const every = res.info?.sampleSeconds ? (res.info.sampleSeconds === 60 ? 'once a minute' : `every ${fmt(res.info.sampleSeconds)} s`) : null;
     return (
         <>
-            {n < 3 ? <Alert type="info" showIcon={false} style={{marginBottom: 12}}
-                            title={`Only ${n} ${n === 1 ? 'sample' : 'samples'} so far. The charts fill in as you play${every ? `, ${every}` : ''}.`}/> : null}
             {children}
         </>
     );

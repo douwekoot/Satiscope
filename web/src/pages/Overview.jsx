@@ -129,7 +129,7 @@ function FactoryDrawer({f, M, onClose, onDelete, go}) {
                     map</Button>
                 {f.auto ? null : (
                     <Popconfirm title="Remove this factory?"
-                                description="Only the grouping goes. Nothing in the game changes." okText="Remove"
+                                description="Removes the grouping only" okText="Remove"
                                 onConfirm={() => onDelete(f.id)}>
                         <Button icon={<DeleteOutlined/>} aria-label="Remove factory"/>
                     </Popconfirm>
@@ -452,7 +452,7 @@ export default function Overview({go}) {
     const [adding, setAdding] = useState(false);
     const items = useMemo(() => itemRows(M.items), [M]);
     if (!live || !live.factories) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                                                   description="Load a world to see live data."/></Card>;
+                                                                   description="No world loaded"/></Card>;
     if (!M.machines.length && !items.length) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
                                                                               description="No production data yet."/></Card>;
 
@@ -502,7 +502,7 @@ export default function Overview({go}) {
         else if (key === 'map') go('map', 'area:' + f.areas[0]);
         else if (key === 'delete') modal.confirm({
             title: 'Remove this factory?',
-            content: 'Only the grouping goes. Nothing in the game changes.',
+            content: 'Removes the grouping only',
             okText: 'Remove',
             onOk: () => removeFactory(f)
         });
