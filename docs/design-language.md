@@ -158,8 +158,8 @@ the consumption, max consumption and capacity figures, the meter and, under a di
 the in-game power graph: a dark panel with plain solid lines (Consumption orange, Max consumption cyan, Capacity light grey, the game's
 colours, the one exception to the colour rules), a legend under it with the live values, and a segmented battery gauge
 on the right. Overview: an Over time card under the tables with Machines (producing, backed up, idle, no power, with the
-biggest item net rate below it) beside Storage full from 1600 px. Each chart card carries a small Segmented range (1 h,
-24 h, 7 d), one shared choice. No taglines or explainer lines under card titles.
+biggest item net rate below it) beside Storage full from 1600 px. Each chart card carries a small Segmented range (5 min,
+10 min, 30 min, Custom with Last 1 h, 24 h, 7 d inside its picker), one shared choice. No taglines or explainer lines under card titles.
 
 Right-click menu (`web/src/contextmenu.jsx`): one Ant Dropdown opened at the pointer, plain menu items with Ant icons,
 no colour, nothing destructive. Items: Refresh data, Copy link to this page, Go to (every page). The browser's own menu

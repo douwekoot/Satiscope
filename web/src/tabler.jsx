@@ -23,6 +23,7 @@ import doorExit from '@tabler/icons/outline/door-exit.svg?raw';
 import minus from '@tabler/icons/outline/minus.svg?raw';
 import square from '@tabler/icons/outline/square.svg?raw';
 import squares from '@tabler/icons/outline/squares.svg?raw';
+import chevronLeft from '@tabler/icons/outline/chevron-left.svg?raw';
 import x from '@tabler/icons/outline/x.svg?raw';
 
 const RAW = {
@@ -46,6 +47,7 @@ const RAW = {
     square,
     squares,
     x,
+    'chevron-left': chevronLeft,
     'stack-2': stack2,
     pencil,
     checks

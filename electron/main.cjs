@@ -42,6 +42,20 @@ if (process.env.SATISCOPE_USER_DATA) app.setPath('userData', process.env.SATISCO
 const INK = '#10151c';
 const TITLE = 'Satiscope';
 const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+// A run from source has its own id, so its shortcuts never decide the installed app's taskbar icon.
+const APP_ID = app.isPackaged ? 'local.satiscope' : 'local.satiscope.dev';
+
+// Windows draws a taskbar button with the icon of the Start menu shortcut that carries the window's app id. From
+// source, Electron makes such a shortcut itself ("Electron.lnk", for toasts) with its own logo: give it ours.
+function fixDevShortcut() {
+    if (app.isPackaged || process.platform !== 'win32') return;
+    const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Electron.lnk');
+    try {
+        if (shell.readShortcutLink(lnk).target.toLowerCase() !== process.execPath.toLowerCase()) return;
+        shell.writeShortcutLink(lnk, 'update', {appUserModelId: APP_ID, icon: ICON, iconIndex: 0});
+    } catch { /* no such shortcut */
+    }
+}
 
 // Everything after `electron .` except --attach is for the companion. Only --port is read here (to know where to look).
 // --updated comes from the installer's "Run Satiscope" after an update; it isn't a companion flag.
@@ -168,7 +182,7 @@ function startCompanion() {
     // Electron's own binary runs plain Node with ELECTRON_RUN_AS_NODE, so no separate node.exe is needed.
     const child = spawn(process.execPath, [path.join(ROOT, 'src', 'index.js'), ...companionArgs], {
         cwd: ROOT,
-        env: {...process.env, ELECTRON_RUN_AS_NODE: '1'},
+        env: {...process.env, ELECTRON_RUN_AS_NODE: '1', SATISCOPE_PARENT_PID: String(process.pid)},
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -425,8 +439,13 @@ const openInBrowser = () => shell.openExternal(`${ORIGIN}/`);
 // Stops every Satiscope process of this install: the window, the companion and the autostart watcher (they are all
 // Satiscope.exe). Ending only the window from the taskbar leaves the watcher and companion running.
 function quitEverything() {
-    const dir = path.dirname(process.execPath).replace(/'/g, "''");
-    const cmd = `Start-Sleep -Milliseconds 300; Get-Process Satiscope -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${dir}\\*' } | Stop-Process -Force`;
+    const q = (v) => v.replace(/'/g, "''");
+    // Every process of this install (all Satiscope.exe: window, companion, watcher) and any process running this
+    // folder's source (node or electron from a checkout).
+    const cmd = `Start-Sleep -Milliseconds 300; $dir='${q(path.dirname(process.execPath))}'; $root='${q(ROOT)}'; ` +
+        `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.ExecutablePath -like "$dir\*" -or ` +
+        `($_.CommandLine -like "*$root\src\*" -and $_.Name -match 'node|electron|Satiscope')) } | ` +
+        `ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
     try {
         spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', cmd], {
             detached: true,
@@ -529,7 +548,7 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
     app.quit();
 } else {
-    app.setAppUserModelId('local.satiscope');
+    app.setAppUserModelId(APP_ID);
     app.on('second-instance', () => {
         if (!USE_WINDOW) return openInBrowser();
         if (!win) return;
@@ -539,6 +558,7 @@ if (!app.requestSingleInstanceLock()) {
     app.on('web-contents-created', (_e, contents) => harden(contents));
     app.whenReady().then(async () => {
         Menu.setApplicationMenu(null);
+        fixDevShortcut();
         // The map needs no camera, microphone, notifications or the like.
         session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
         if (!USE_WINDOW) return browserMode();

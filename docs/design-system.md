@@ -139,7 +139,7 @@ shared crosshair, lines break at gaps.
   fuse trips.
 - Power over time: the in-game power graph look. Dark panel, plain solid lines (Consumption orange, Capacity light
   grey), legend under it with live values, segmented battery gauge on the right.
-- Range is a small Segmented (1 h, 24 h, 7 d), one shared choice (`sc-history-range`).
+- Range is a small Segmented (5 min, 10 min, 30 min, Custom; the Custom picker has Last 1 h, 24 h, 7 d), one shared choice (`sc-history-range`).
 - States: Skeleton loading, Empty with "Open Settings" when history is off, info Alert under 3 samples (`HistoryGate`).
 
 ### 4.6 Map

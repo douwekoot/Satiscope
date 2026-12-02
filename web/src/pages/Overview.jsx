@@ -36,7 +36,8 @@ import {Mark, Split, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
 import {withContext} from '../contextmenu.jsx';
 import {DiagnosisList} from '../doctor.jsx';
-import {FloorsBlock} from '../map/floors.jsx';
+import {FloorsPanel} from '../map/floors.jsx';
+import {Tabler} from '../tabler.jsx';
 import {Legend, TimeChart} from '../chart.jsx';
 import {HistoryGate, RangePick, S, gapOf, lastOf, useHistory, useRange} from '../history.jsx';
 
@@ -122,8 +123,12 @@ function FactoryDrawer({f, M, onClose, onDelete, go}) {
         return picked.length ? new Set(picked) : null;
     }, [pick, M]);
     const s = factoryStats(f, M, onlyIds);
+    // The floors list sits beside the window, not inside it, so any number of floors fits.
+    const floorsPanel = <FloorsPanel areas={withFloors} ids={(a) => pick[a.id] || []} onError={msg.error}
+                                     setIds={(a, ids) => setPick({...pick, [a.id]: ids})}/>;
     return (
-        <Modal open onCancel={onClose} width={560} title={f.name} footer={(
+        <Modal open onCancel={onClose} width={560} title={f.name}
+               modalRender={(node) => <div className="withpanel">{node}{floorsPanel}</div>} footer={(
             <Space>
                 <Button icon={<EnvironmentOutlined/>} onClick={() => go('map', 'area:' + f.areas[0])}>Show on
                     map</Button>
@@ -143,12 +148,6 @@ function FactoryDrawer({f, M, onClose, onDelete, go}) {
                     <Statistic title="Power now" value={s.mw} suffix="MW"/>
                     <Statistic title="Peak" value={s.peak} suffix="MW"/>
                 </Flex>
-                {withFloors.map((a) => (
-                    <div key={a.id}>
-                        {withFloors.length > 1 ? <div className="sub">{a.name}</div> : null}
-                        <FloorsBlock area={a} ids={pick[a.id] || []} setIds={(ids) => setPick({...pick, [a.id]: ids})} onError={msg.error}/>
-                    </div>
-                ))}
                 {s.unpowered ? <Alert type="error" showIcon={false}
                                       title={`${s.unpowered} machine${s.unpowered > 1 ? 's have' : ' has'} no power. Connect or remove ${s.unpowered > 1 ? 'them' : 'it'}.`}/> : null}
                 <div>
@@ -641,9 +640,27 @@ export default function Overview({go}) {
         </Card>
     );
 
+    const circuitText = (c) => (c == null ? 'unknown' : `circuit ${c}`);
+    const switchCard = M.switches.length ? (
+        <Card size="small" title="Power switches" className="switches">
+            <Table size="small" pagination={false} rowKey="id" dataSource={M.switches}
+                   columns={[
+                       {title: 'Name', dataIndex: 'name', render: (v) => v || 'Unnamed switch'},
+                       {title: 'State', dataIndex: 'on', width: 90, render: (on) => (on ? 'On' : 'Off')},
+                       {title: 'Primary side', dataIndex: 'sideA', render: circuitText},
+                       {title: 'Secondary side', dataIndex: 'sideB', render: circuitText},
+                       {
+                           title: 'Priority', dataIndex: 'priorityNo', width: 110,
+                           render: (n, r) => (r.priority ? <Tag>{n != null ? `Priority ${n}` : 'Priority'}</Tag> : null)
+                       },
+                   ]}/>
+        </Card>
+    ) : null;
+
     return (
         <div className="stack">
             <div className="ledger">{itemsCard}{facCard}</div>
+            {switchCard}
             <Card size="small" title="Over time" className="history"
                   extra={<RangePick range={range} setRange={setRange}/>}>
                 <HistoryGate res={res} range={range} go={go}><OverTime data={res.data} info={res.info} hover={hover}
