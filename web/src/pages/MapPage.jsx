@@ -219,7 +219,7 @@ function infoOf(o, M, S) {
             mark: np ? '†' : null,
             title: o.name,
             where: `${o.recipe || 'No recipe'} · ${o.area ? M.areaName(o.area) : 'Outside any area'} · ${cell}`,
-            rule: np ? RULES.machineNoPower : o.state === 'blocked' ? 'Output is full. Take items out, or add a belt to storage.' : null,
+            rule: np ? RULES.machineNoPower : o.state === 'blocked' ? 'Output is full. Take items out or add a belt to storage.' : null,
             items: [{key: 's', label: 'State', children: stateLabel(o.state)}, {
                 key: 'p',
                 label: 'Productive',
@@ -279,7 +279,7 @@ function infoOf(o, M, S) {
             sev: o.state === 'producing' ? 'producing' : 'idle',
             title: o.name,
             where: cell,
-            rule: o.state === 'producing' ? null : 'Idle: no fuel. Feed it, or retire it.',
+            rule: o.state === 'producing' ? null : 'No fuel. Feed it or retire it.',
             items: [{key: 'l', label: 'Load', children: `${o.load}%`}, {
                 key: 'c',
                 label: 'Capacity',
@@ -832,7 +832,7 @@ export default function MapPage({go}) {
         setPlacing(`shape:${id}`);
         msg.info({
             key: 'shape-draw',
-            content: id === 'text' ? 'Click where the text box goes. Escape cancels.' : `Click the start of the ${SHAPE_NAMES[id].toLowerCase()}. Escape cancels.`
+            content: id === 'text' ? 'Click where the text box goes (Esc to cancel)' : `Click the start of the ${SHAPE_NAMES[id].toLowerCase()} (Esc to cancel)`
         });
     };
     const onPlace = (x, y) => {
@@ -848,7 +848,7 @@ export default function MapPage({go}) {
                 setAreaStart([x, y]);
                 msg.info({
                     key: 'shape-draw',
-                    content: `Click the ${shape === 'line' || shape === 'arrow' ? 'end' : 'opposite corner'}. Escape cancels.`
+                    content: `Click the ${shape === 'line' || shape === 'arrow' ? 'end' : 'opposite corner'} (Esc to cancel)`
                 });
                 return;
             }
@@ -863,7 +863,7 @@ export default function MapPage({go}) {
         if (placing === 'areabox' && boxFor) {
             if (!areaStart) {
                 setAreaStart([x, y]);
-                msg.info({key: 'area-draw', content: 'Click the opposite corner. Escape cancels.'});
+                msg.info({key: 'area-draw', content: 'Click the opposite corner (Esc to cancel)'});
                 return;
             }
             const box = [areaStart[0], areaStart[1], x, y].map((v) => Math.round(v * 100)); // metres to cm
@@ -880,7 +880,7 @@ export default function MapPage({go}) {
         if (placing === 'area') {
             if (!areaStart) {
                 setAreaStart([x, y]);
-                msg.info({key: 'area-draw', content: 'Click the opposite corner of the area. Escape cancels.'});
+                msg.info({key: 'area-draw', content: 'Click the opposite corner of the area (Esc to cancel)'});
                 return;
             }
             const box = [Math.min(areaStart[0], x), Math.min(areaStart[1], y), Math.max(areaStart[0], x), Math.max(areaStart[1], y)];
@@ -990,7 +990,7 @@ export default function MapPage({go}) {
         ], onClick: ({key}) => {
             if (key.startsWith('shape:')) startShape(key.slice(6)); else if (key === 'area') {
                 setPlacing('area');
-                msg.info({key: 'area-draw', content: 'Click one corner of the area. Escape cancels.'});
+                msg.info({key: 'area-draw', content: 'Click one corner of the area (Esc to cancel)'});
             } else if (key === 'export') downloadPins(pins, world); else fileIn.current?.click();
         }
     };
@@ -1022,7 +1022,7 @@ export default function MapPage({go}) {
             setLinkTask(initialShow.slice(7));
             setLinkTitle(decodeURIComponent(new URLSearchParams(window.location.hash.split('?')[1] || '').get('title') || ''));
             setPlacing('new');
-            msg.info({key: 'pin-for-task', content: 'Click the map where the pin for this task goes. Escape cancels.'});
+            msg.info({key: 'pin-for-task', content: 'Click the map where the pin for this task goes (Esc to cancel)'});
             return;
         }
         if (initialShow.startsWith('taskpins:')) {
@@ -1251,7 +1251,7 @@ export default function MapPage({go}) {
             </AutoComplete>
             <Space.Compact>
                 <Tooltip
-                    title={placing ? 'Click the map to place the pin. Escape cancels.' : 'Add a pin: click the button, then the map'}>
+                    title={placing ? 'Click the map to place the pin (Esc to cancel)' : 'Add a pin: click the button, then the map'}>
                     <Button icon={<PushpinOutlined/>} aria-pressed={!!placing} type={placing ? 'primary' : 'default'}
                             onContextMenu={pinCtx}
                             onClick={() => setPlacing(placing ? null : 'new')}>{placing ? 'Click the map' : 'Pin'}</Button>
@@ -1297,7 +1297,7 @@ export default function MapPage({go}) {
                  onEdit={() => setPinForm({pin: pickedPin, editing: true})}
                  onMove={() => {
                      setPlacing(pickedPin.id);
-                     msg.info({key: 'pin-move', content: 'Click the map where the pin goes. Escape cancels.'});
+                     msg.info({key: 'pin-move', content: 'Click the map where the pin goes (Esc to cancel)'});
                  }} onDelete={() => deletePin(pickedPin)}
                  tasks={<>{pickedPin.box && !pickedPin.shape ?
                      <CategoryPick areaKey={pickedPin.id} C={CATS}/> : null}<TaskBlock
@@ -1322,7 +1322,7 @@ export default function MapPage({go}) {
                                         onDrawBox={(anchor, name) => {
                                             setBoxFor({anchor, name});
                                             setPlacing('areabox');
-                                            msg.info({key: 'area-draw', content: 'Click one corner of the new box. Escape cancels.'});
+                                            msg.info({key: 'area-draw', content: 'Click one corner of the new box (Esc to cancel)'});
                                         }}/> : null}<CategoryPick areaKey={areaKey(picked.areaId)}
                                                                                    C={CATS}/><TaskBlock
                          tasks={userTasks.filter((t) => t.area === picked.areaId)} done={doneMap} toggle={toggleDone}
@@ -1335,15 +1335,15 @@ export default function MapPage({go}) {
             {edit ? (
                 <Alert type="info" showIcon={false} title={<Flex align="center" justify="space-between" wrap gap={8}>
                     <span><b>Editing {edit.name ? `"${edit.name}"` : `a ${NET_LAYERS[edit.layer].toLowerCase()} network`}</b>, <span
-                        className="num">{edit.lines.size}</span> lines. Click a line to add or remove it. Drag a box to add every line in it; Shift-drag removes. Alt-drag moves the map.</span>
+                        className="num">{edit.lines.size}</span> lines. Click a line to add or remove it, drag a box to add, Shift-drag to remove, Alt-drag to pan.</span>
                     <Flex gap={8}><Button size="small" type="primary" onClick={finishEdit}>Done</Button><Button
                         size="small" onClick={() => setEdit(null)}>Cancel</Button></Flex></Flex>}/>
             ) : null}
             {target ?
                 <Alert type="info" showIcon={false} title={target.text} closable={{'aria-label': 'Stop highlighting'}}
                        onClose={() => setTarget(null)}/> : null}
-            {bg.state === 'missing' ? <Alert type="warning" showIcon={false} title="World map not downloaded"
-                                             description={<span>Run <code>npm run map:fetch</code> to download it. The map shows the plain ground until then.</span>}/> : null}
+            {bg.state === 'missing' ? <Alert type="warning" showIcon={false} title="World map missing"
+                                             description={<span>Run <code>npm run map:fetch</code> to download it.</span>}/> : null}
             {/* The detail card and the pin form float over the map, so the canvas keeps its size when they open. */}
             <div className="mapstage">
                 <div className={`mapview${info ? ' withinfo' : ''}`}>

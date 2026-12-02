@@ -129,7 +129,7 @@ export function evaluateAlerts(summary, opts = {}) {
                 key: `train:derailed:${t.id ?? t.name}`,
                 kind: 'derailed',
                 title: `${name} derailed`,
-                body: 'Put it back on the track. Trains behind it are blocked.',
+                body: 'Re-rail it. Trains behind it are blocked.',
                 target: {type: 'trains', id: t.id ?? t.name},
             });
         }
