@@ -4,6 +4,7 @@
 import {useEffect, useState} from 'react';
 import {Button, Dropdown, Flex, Input, Table, Typography} from 'antd';
 import {Tabler} from '../tabler.jsx';
+import {useStore} from '../store.js';
 
 const {Text} = Typography;
 const floorName = (f) => f.name || `Floor ${f.number}`;
@@ -83,5 +84,31 @@ export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
                 {selecting ? `${ids.length} of ${floors.length} selected` : ids.length ? 'Other floors are dimmed on the map.' : 'Click a floor, or Select for several.'}
             </div>
         </div>
+    );
+}
+
+/** The floors list attached to the right edge of a detail window or card (position: absolute; left: 100%, so the parent
+ must be positioned). Hide folds it into a thin tab; the choice is remembered (sc-floors-open). areas: the areas with
+ floors; ids(a) / setIds(a, ids): the picked floors of an area. */
+export function FloorsPanel({areas, ids, setIds, onError}) {
+    const [open, setOpen] = useStore('sc-floors-open', typeof window === 'undefined' || window.innerWidth >= 960);
+    const list = areas.filter((a) => a?.levels?.length > 1);
+    const count = list.reduce((n, a) => n + a.levels.length, 0);
+    if (!count) return null;
+    if (!open) return <button type="button" className="floorstab" onClick={() => setOpen(true)}>Floors · {count} ›</button>;
+    return (
+        <aside className="floorspanel" aria-label="Floors">
+            <Flex justify="flex-end" className="fphead">
+                <Button size="small" type="text" icon={<Tabler name="chevron-left" size={14}/>} onClick={() => setOpen(false)}>Hide</Button>
+            </Flex>
+            <div className="fpbody">
+                {list.map((a) => (
+                    <div key={a.id}>
+                        {list.length > 1 ? <div className="sub">{a.name}</div> : null}
+                        <FloorsBlock area={a} ids={ids(a)} setIds={(v) => setIds(a, v)} onError={onError} scrollY="calc(100vh - 360px)"/>
+                    </div>
+                ))}
+            </div>
+        </aside>
     );
 }

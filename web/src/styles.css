@@ -1870,6 +1870,7 @@ html.electron #root {
 }
 
 .floorspanel, .floorstab {
+    pointer-events: auto;
     position: absolute;
     left: 100%;
     top: 0;
