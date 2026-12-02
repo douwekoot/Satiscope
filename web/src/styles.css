@@ -1403,186 +1403,260 @@ html.electron #root {
     height: 100%;
 }
 
-/* Overview: items and factories (ledger), balance bar, factory list, flow chart */
-.ledger {
+/* Overview: world strip (power bar, trains, storage squares) and the machine mosaic, one cell per machine */
+.ovworld {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.4fr);
     gap: 16px;
-    align-items: start;
 }
 
-.ledger .facs {
-    order: -1;
-}
-
-@media (min-width: 1180px) {
-    .ledger {
-        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    }
-
-    .ledger .facs {
-        order: 0;
+@media (max-width: 1100px) {
+    .ovworld {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
-.bal {
+.ovw [role="button"] {
+    cursor: pointer;
+    border-radius: 2px;
+}
+
+.ovw [role="button"]:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 4px;
+}
+
+.ovw .ktitle {
+    margin-bottom: 8px;
+}
+
+.ovpw {
     position: relative;
-    height: 8px;
-    background: var(--raised);
-    border-radius: 2px;
-    min-width: 90px;
-}
-
-.bal .made {
-    position: absolute;
-    inset: 0 auto 0 0;
-    background: var(--line);
+    height: 24px;
+    background: var(--ground);
+    border: 1px solid var(--border);
     border-radius: 2px;
 }
 
-.bal .gap {
+.ovpw-use {
     position: absolute;
+    left: 0;
     top: 0;
     bottom: 0;
-    border: 1.5px solid var(--orange);
-    border-left: 0;
-    border-radius: 0 2px 2px 0;
+    background: var(--text2);
 }
 
-.bal .used {
+.ovpw-peak {
     position: absolute;
-    top: -3px;
-    bottom: -3px;
+    top: -5px;
+    bottom: -5px;
     width: 2px;
-    background: var(--text);
+    margin-left: -1px;
+    background: var(--text3);
 }
 
-.flist {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+.ovpw-l {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.ovpw-l b {
+    color: var(--text);
+    font-weight: 400;
+    font-size: 16px;
+}
+
+.ovtrains {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 
-.flist li {
+/* Train states by shape: moving a filled pill, parked a hollow pill, stopped an orange square, derailed a red square. */
+.ovtr {
+    width: 22px;
+    height: 12px;
+    border-radius: 6px;
+    border: 1.5px solid var(--text2);
+}
+
+.ovtr-mv {
+    background: var(--text2);
+}
+
+.ovtr-pk {
+    border-color: var(--line);
+}
+
+.ovtr-st {
+    background: var(--orange);
+    border-color: var(--orange);
+    border-radius: 2px;
+    width: 12px;
+}
+
+.ovtr-dr {
+    background: var(--red);
+    border-color: var(--red);
+    border-radius: 2px;
+    width: 12px;
+}
+
+.ovstore {
     display: grid;
-    grid-template-columns: 16px minmax(0, 1fr) auto;
-    gap: 4px 10px;
-    align-items: start;
-    padding: 8px 12px;
+    grid-template-columns: repeat(auto-fill, 7px);
+    gap: 2px;
+}
+
+.ovstore i {
+    width: 7px;
+    height: 7px;
+    background: var(--border);
+}
+
+.ovstore i.full {
+    background: var(--text3);
+}
+
+.ovlegend {
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.ovlegend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ovlegend-gap {
+    margin-left: 8px;
+}
+
+.ovgroup + .ovgroup {
+    margin-top: 24px;
+}
+
+.ovgroup-h {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text3);
+    margin-bottom: 12px;
+}
+
+.ovgroup-h::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--border);
+    margin-left: 4px;
+}
+
+.ovblocks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px 20px;
+}
+
+.ovblk {
+    padding: 6px;
     border-radius: 4px;
     cursor: pointer;
-    border-left: 2px solid transparent;
+    max-width: 100%;
 }
 
-.flist li:hover, .flist li.on {
+.ovblk:hover {
     background: var(--raised);
 }
 
-.flist li.on {
-    border-left-color: var(--orange);
-}
-
-.flist li:focus-visible {
+.ovblk:focus-visible {
     outline: 2px solid var(--text);
-    outline-offset: -2px;
+    outline-offset: 0;
 }
 
-.flist .fn {
-    font-weight: 500;
-}
-
-.flist .fr {
-    text-align: right;
+.ovblk-nm {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     font-size: 12px;
     color: var(--text2);
+    margin-bottom: 6px;
     white-space: nowrap;
-    font-variant-numeric: tabular-nums;
 }
 
-.flist .fw {
-    grid-column: 2 / 4;
-    font-size: 12px;
-    color: var(--text2);
+.ovblk-t {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.flist .mk {
-    padding-top: 2px;
+.ovblk-nm .num {
+    margin-left: auto;
+    padding-left: 8px;
+    color: var(--text3);
 }
 
-.flowcols {
+.ovcells {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 16px;
-    padding: 4px 8px 8px 28px;
+    gap: 2px;
 }
 
-.flowwrap {
-    overflow-x: auto;
+/* A cell's shape is its kind, its fill the state: never colour alone. */
+.ovc {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    flex: none;
 }
 
-.flowsvg {
-    display: block;
-    width: 100%;
-    min-width: 680px;
-    height: auto;
+.ovc-m {
+    border-radius: 1px;
 }
 
-.flowsvg text {
-    font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+.ovc-e {
+    transform: rotate(45deg) scale(0.78);
 }
 
-.flowsvg .lab {
-    fill: var(--text2);
-    font-size: 12px;
-    paint-order: stroke;
-    stroke: var(--surface);
-    stroke-width: 4px;
-    stroke-linejoin: round;
+.ovc-g {
+    border-radius: 50%;
 }
 
-.flowsvg .lab.dim {
-    fill: #8f8f94;
+.ovc-producing {
+    background: var(--text2);
 }
 
-.flowsvg .rate {
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    paint-order: stroke;
-    stroke: var(--surface);
-    stroke-width: 4px;
+.ovc-blocked {
+    box-shadow: inset 3.5px 0 0 var(--text3), inset -3.5px 0 0 var(--text3);
 }
 
-.flowsvg .col {
-    fill: var(--text3);
-    font-size: 12px;
+.ovc-idle {
+    box-shadow: inset 0 0 0 1.5px var(--line);
 }
 
-.flowsvg .node {
-    cursor: pointer;
-    outline: none;
+.ovc-attn {
+    background: var(--orange);
 }
 
-.flowsvg .node:focus-visible rect.hit {
-    stroke: var(--text);
-    stroke-width: 1.5;
+/* No power is a red triangle whatever the kind, the same shape as its Mark, so it never differs from attention by colour alone. */
+.ovc-unpowered {
+    background: var(--red);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    border-radius: 0;
+    transform: none;
 }
 
-.flowsvg path.link {
-    fill: none;
-    stroke: var(--line);
-    stroke-opacity: .5;
+.ovtip-rule {
+    margin-top: 4px;
+    padding-left: 8px;
+    border-left: 2px solid var(--orange);
 }
 
-.flowsvg path.link.on {
-    stroke: var(--text2);
-    stroke-opacity: .85;
-}
-
-.flowsvg path.link.off {
-    stroke-opacity: .12;
-}
 
 /* Factory doctor (doctor.jsx, pages/Doctor.jsx) */
 .dcover {
