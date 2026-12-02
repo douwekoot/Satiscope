@@ -1863,3 +1863,54 @@ html.electron #root {
 /* Floors block on the map's area card: the shown floors carry the selection mark (orange bar, like other selections). */
 .dlist .floor-on > td { background: #28282c !important; }
 .dlist .floor-on > td:first-child { box-shadow: inset 2px 0 0 #ff6f00; }
+
+/* Factory window: the floors list is attached to its right edge (a panel, or a thin tab when hidden). */
+.withpanel {
+    position: relative;
+}
+
+.floorspanel, .floorstab {
+    position: absolute;
+    left: 100%;
+    top: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 0;
+    border-radius: 0 8px 8px 0;
+}
+
+.floorspanel {
+    width: 340px;
+    max-height: calc(100vh - 140px);
+    display: flex;
+    flex-direction: column;
+}
+
+.floorspanel .fphead {
+    padding: 8px 8px 0;
+}
+
+.floorspanel .fpbody {
+    overflow: auto;
+    padding: 0 12px 12px;
+}
+
+.floorstab {
+    width: 32px;
+    padding: 12px 0;
+    writing-mode: vertical-rl;
+    text-align: center;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.floorstab:hover {
+    background: var(--raised);
+    color: var(--text);
+}
+
+.floorstab:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: -2px;
+}
