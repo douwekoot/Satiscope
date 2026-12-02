@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DETAIL0, bandOf, cellSize, gridGroups, levelOf, mapProblems, mergeDetail, planOf} from '../web/src/map/zoom.js';
+
+const machine = (id, x, y, extra) => ({id, name: 'Smelter', state: 'producing', area: 'A1', xy: [x, y], ...extra});
+const model = (over) => {
+    const M = {
+        areas: [{id: 'A1', name: 'Iron factory', box: [0, 0, 200, 100], machines: 5}],
+        machines: [machine('m1', 10, 10), machine('m2', 12, 11), machine('m3', 14, 12), machine('m4', 150, 80, {state: 'unpowered'}),
+            machine('m5', 16, 13, {state: 'blocked'})],
+        extractors: [], generators: [], storage: [{id: 's1', used: 24, slots: 24, full: true, area: 'A1', xy: [20, 20]}],
+        trains: [{id: 't1', name: 'Train 1', speed: 0, docked: false, derailed: true, xy: [900, 900]}],
+        doctor: [
+            {key: 'supply-a', sev: 'orange', root: true, area: 'A1', areaName: 'Iron factory', where: 'Smelter', title: 'Input short', item: 'Iron Ore', machines: [{id: 'm1'}]},
+            {key: 'supply-b', sev: 'orange', root: false, area: 'A1', areaName: 'Iron factory', where: 'Smelter', title: 'Input short', item: 'Iron Plate', machines: [{id: 'm2'}]},
+            {key: 'blocked-a', sev: 'blocked', root: true, area: 'A1', areaName: 'Iron factory', where: 'Smelter', title: 'Backed up', item: 'Iron Ingot', machines: [{id: 'm5'}]},
+        ],
+        ...over,
+    };
+    M.docPoints = (d) => d.machines.map((x) => M.machines.find((m) => m.id === x.id)?.xy).filter(Boolean);
+    return M;
+};
+
+test('bands follow the two thresholds', () => {
+    assert.equal(bandOf(0.1, DETAIL0), 'overview');
+    assert.equal(bandOf(0.45, DETAIL0), 'area');
+    assert.equal(bandOf(1.59, DETAIL0), 'area');
+    assert.equal(bandOf(1.6, DETAIL0), 'detail');
+});
+
+test('saved settings are clamped and filled in; the detail threshold never sits below the machine threshold', () => {
+    const d = mergeDetail({machinesFrom: 2.5, detailFrom: 1, cluster: 9999, problems: {full: false}});
+    assert.equal(d.detailFrom, 2.5);
+    assert.equal(d.cluster, 120);
+    assert.equal(d.problems.full, false);
+    assert.equal(d.problems.power, true);
+    assert.deepEqual(mergeDetail(null), DETAIL0);
+    assert.equal(mergeDetail({cluster: 'x'}).cluster, DETAIL0.cluster);
+});
+
+test('grouping is fixed to the world: the cell only changes at a power of two', () => {
+    assert.equal(cellSize(44, levelOf(0.5)), cellSize(44, levelOf(0.99)));
+    assert.notEqual(cellSize(44, levelOf(0.99)), cellSize(44, levelOf(1)));
+    const a = planOf(model(), 0.6, DETAIL0);
+    const b = planOf(model(), 0.9, DETAIL0);
+    assert.deepEqual(a.badges.map((x) => x.id), b.badges.map((x) => x.id));
+    assert.equal(gridGroups([{xy: [1, 1]}, {xy: [2, 2]}, {xy: [500, 1]}], 50).length, 2);
+});
+
+test('problems: root causes only, backed up grouped per area, switched-off types left out', () => {
+    const keys = mapProblems(model(), DETAIL0.problems).map((p) => p.key).sort();
+    assert.deepEqual(keys, ['backed:A1', 'derail:t1', 'doc:supply-a', 'full:s1', 'power:m4']);
+    const few = mapProblems(model(), {...DETAIL0.problems, supply: false, full: false, backed: false, derail: false});
+    assert.deepEqual(few.map((p) => p.key), ['power:m4']);
+});
+
+test('overview: areas become icons that carry their problems; backed up is left out, loose problems stay', () => {
+    const p = planOf(model(), 0.2, DETAIL0);
+    assert.equal(p.band, 'overview');
+    assert.equal(p.badges.length, 0);
+    assert.equal(p.icons.length, 1);
+    assert.equal(p.icons[0].count, 3); // no power, supply root, full storage
+    assert.equal(p.icons[0].red, true);
+    assert.deepEqual(p.marks.map((k) => k.list[0].key), ['derail:t1']);
+    assert.ok(['m1', 'm2', 'm3', 'm4', 'm5', 's1'].every((id) => p.hidden.has(id)));
+});
+
+test('area band: healthy machines merge, problems stay marked and backed up appears', () => {
+    const p = planOf(model(), 0.6, DETAIL0);
+    assert.equal(p.icons.length, 0);
+    assert.equal(p.badges.length, 1);
+    assert.equal(p.badges[0].n, 4); // m1 m2 m3 m5; m4 has no power and is a problem mark
+    assert.ok(p.marks.flatMap((k) => k.list).some((q) => q.type === 'backed'));
+    assert.ok(p.diagIds.has('m1'));
+});
+
+test('detail band shows single machines; kept ids are never merged or hidden', () => {
+    const d = planOf(model(), 2, DETAIL0);
+    assert.equal(d.badges.length, 0);
+    assert.deepEqual([...d.hidden].sort(), ['m4', 's1', 't1']); // drawn by the problem marks instead
+    const o = planOf(model(), 0.2, DETAIL0, {keep: new Set(['m1', 'm4'])});
+    assert.ok(!o.hidden.has('m1'));
+    assert.ok(o.marks.some((k) => k.list[0].key === 'power:m4'));
+    assert.equal(o.icons[0].count, 2);
+});
+
+test('an area left off the map keeps its problems visible', () => {
+    const p = planOf(model(), 0.2, DETAIL0, {iconArea: () => false});
+    assert.equal(p.icons.length, 0);
+    assert.ok(p.marks.flatMap((k) => k.list).some((q) => q.key === 'power:m4'));
+});
