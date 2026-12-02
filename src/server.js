@@ -15,6 +15,9 @@ import {FORECAST_DEFAULTS, cleanForecastSettings, forecastOf} from './forecast.j
 import {BACKUP_DEFAULTS, cleanBackupSettings} from './backups.js';
 import {UPDATE_DEFAULTS, cleanUpdateSettings} from './updater.js';
 import {Doctor} from './doctor.js';
+import {analyze, formatSummary, healthOf} from './analysis.js';
+import {RecipeBook} from './recipes.js';
+import {frmFromSave} from './savesource.js';
 import {loadLastState, saveLastState} from './laststate.js';
 import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
 
@@ -94,6 +97,7 @@ export class CompanionServer {
                     onStop = null, // POST /api/stop calls it (the desktop app closes a companion of the wrong kind); null = 404
                     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
                     source = null, // FrmSource (src/source.js): per-endpoint health for status.sources
+                    recipes = null, // RecipeBook (src/recipes.js): rates for pages shown from a save; learns from live data
                 } = {}) {
         Object.assign(this, {
             source,
@@ -139,6 +143,7 @@ export class CompanionServer {
         this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
         this.storageWatch = new StorageWatch();
         this.doctor = new Doctor(doctor);
+        this.recipes = recipes ?? new RecipeBook();
     }
 
     // --- state updates from index.js ---
@@ -172,6 +177,7 @@ export class CompanionServer {
         this.health = c.health ? {...c.health, paused: false} : null;
         this.summaryText = c.summaryText || '';
         this.cached = {time: c.time, world: c.world ?? null};
+        this.recipes.learnLayers(this.live); // rates the save cannot give (modded recipes, extractors on their nodes)
         // A state saved before floors existed: work them out from the data in hand (no elevator names until the game answers).
         if (this.live.factories && this.live.areas?.some((a) => !a.levels)) {
             try {
@@ -259,6 +265,8 @@ export class CompanionServer {
         this.summaryText = summaryText;
         this.health = health;
         this.live = liveLayers(snapshot.data);
+        this.recipes.learn(snapshot.data?.getFactory);
+        this.recipes.learnLayers(this.live);
         // Storage use needs history: the watch remembers when each storage last changed (paused time excluded).
         const now = snapshot.time ?? Date.now();
         const use = this.storageWatch.update(snapshot.data?.getStorageInv, now, {paused: !!health?.paused});
@@ -394,17 +402,39 @@ export class CompanionServer {
             this.#annotateWires(this.static); // the save's own wiring: without it power networks join by distance only
             // The last known state from a previous run (states, speeds, power) beats a save unless the save is newer.
             const keepCached = this.cached && !this.online && this.cached.time >= (s.time ?? 0) - 60000;
-            if (!this.online && !keepCached) {
-                this.cached = null;
-                this.areaCtx = {};
-                this.live = {...s.live, areas: areasOf(s.live, {}, this.#areaOptsNow()), phases: phasesOf(this.areaOpts)};
-                this.save = {file: s.file, time: s.time};
-            }
+            if (!this.online && !keepCached && (this.save?.file !== s.file || this.save?.time !== s.time)) this.#applySave(s);
             this.#broadcast('static', {at: this.staticAt});
             return this.static;
         }
         if (this.static) return this.static; // keep the last good copy
         throw new Error('FRM unreachable and no save fallback available');
+    }
+
+    // The newest save as the factory to show while the game is away: the save answers the FRM endpoints
+    // (src/savesource.js) and the same pipeline as a live poll turns them into layers, areas, floors and the item table.
+    // Tips, alerts, history and the doctor stay live-only: a save is one moment, and its rates are estimates.
+    #applySave(s) {
+        const data = frmFromSave(s, this.recipes);
+        const summary = analyze([{time: s.time, durationMs: 0, data, errors: {}}]);
+        const world = data.getSessionInfo?.SessionName ?? null;
+        this.cached = null;
+        this.summaryText = formatSummary(summary);
+        this.health = healthOf(summary, {world});
+        this.live = liveLayers(data);
+        // A save has no power figures or circuits: leave them out rather than show 0 MW.
+        for (const m of [...this.live.factories, ...this.live.extractors]) {
+            delete m.mw;
+            delete m.maxMw;
+            delete m.circuit;
+        }
+        for (const t of this.live.trains) t.saved = true;
+        this.areaCtx = {switches: data.getSwitches, elevators: data.getElevators};
+        this.live.areas = areasOf(this.live, this.areaCtx, this.#areaOptsNow());
+        this.live.stock = stockList(this.live.areas, this.areaOpts);
+        this.live.phases = phasesOf(this.areaOpts);
+        this.save = {file: s.file, time: s.time, world, rates: this.recipes.source ? 'game' : 'learned'};
+        this.#broadcast('status', this.status());
+        this.#broadcast('live', this.live);
     }
 
     // The save knows which power lines are wired together (FRM does not): lines it lists get `n` (network) and `s` (switch ends).
