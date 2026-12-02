@@ -252,9 +252,9 @@ The watcher starts the companion when a world loads and stops it when you quit o
 **New app.** Open `http://127.0.0.1:8091/` (the desktop app opens it too). It has a Dashboard (favourites, problems with
 Mark fixed and Snooze, items; **Simple** in its header switches to a stripped view for a window beside the game or a
 second monitor that always fits one screen: the map, and under it the most urgent problem and what to do, the next few,
-and the key figures, remembered until you choose **Full view**), Overview (production per minute, your factories with
-what each makes, takes in and costs in raw resources per minute, and machines, biggest item rate and full storage over
-time), Doctor (see below), Map, Work, Power (consumption, max consumption and capacity as in the game, a power forecast
+and the key figures, remembered until you choose **Full view**), Overview (the whole save at a glance: power, trains and full storage as small pictures, then every machine as one
+square grouped by factory, so a stopped or broken spot stands out; click a factory for what it makes, its problems and
+its lines), Doctor (see below), Map, Work, Power (consumption, max consumption and capacity as in the game, a power forecast
 you can also pin as a Dashboard favourite, and power over time in the look of the in-game power graph), Transport
 (trains for now; drones and trucks later) and Storage (every container, what is full, unchanged or empty, and stock per
 item) pages. Charts show 5, 10 or 30 min, or a custom range (with quick picks for 1 h, 24 h and 7 d); one choice is shared and remembered. `npm start`, `npm run demo` and
@@ -315,7 +315,7 @@ display.
 
 Live data refreshes each poll. When the game isn't running, the app shows the newest save file ("From the save" in
 the header). Map, Overview, Work and Storage then work from the save: recipes, clock speeds, storage contents and
-floors are exact, and item rates on Overview are estimates (each machine's full rate times how busy it was in the
+floors are exact, and item rates in a factory window are estimates (each machine's full rate times how busy it was in the
 minutes before the save). Rates come from the game's own recipe file in your install; an extractor's rate comes from
 an earlier live session, since a save doesn't say how pure its node is. Power, train speeds, problems, tips and the
 doctor need the game.
