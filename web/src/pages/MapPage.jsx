@@ -44,7 +44,6 @@ import {
     ZoomInOutlined,
     ZoomOutOutlined,
 } from '@ant-design/icons';
-import {bandOf} from '../map/zoom.js';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {useCompanion, useStaticLayers} from '../companion.jsx';
@@ -1311,7 +1310,7 @@ export default function MapPage({go}) {
                 area</Flex>
             <Divider style={{margin: '2px 0'}}/>
             <div className="ktitle">Reading the map</div>
-            <div className="sub">A number on a marker counts the machines merged into it at this zoom. Zoom in to split them.</div>
+            <div className="sub">A number on a marker counts the machines merged into it at this zoom.</div>
             <div className="sub">Letters and numbers along the edges name the grid squares: columns A to H, rows 1 to 8.</div>
             <Divider style={{margin: '2px 0'}}/>
             <div className="ktitle">Lines</div>
@@ -1389,7 +1388,6 @@ export default function MapPage({go}) {
         </aside>
     ) : null;
     const sb = scaleBar(view.scale);
-    const zoomedOut = bandOf(view.scale, detail) === 'overview';
     const player = M.players.find((p) => p.online) || M.players[0];
     // Zoom in from a card: far enough that a badge splits apart; an area's box fills the view.
     const zoomOn = (o, box) => {
@@ -1476,8 +1474,6 @@ export default function MapPage({go}) {
             {/* The detail card and the pin form float over the map, so the canvas keeps its size when they open. */}
             <div className="mapstage">
                 <div className={`mapview${info ? ' withinfo' : ''}`}>
-                    {/* Zoomed out the map shows areas only, so it says how to see more. */}
-                    {zoomedOut ? <div className="mapzoomnote">Zoom in to see machines.</div> : null}
                     <Dropdown trigger={['contextMenu']} menu={{
                         items: [{key: 'pin', label: 'Add pin here', icon: <PushpinOutlined/>}],
                         onClick: () => ctxAt.current && startPin(...ctxAt.current)
