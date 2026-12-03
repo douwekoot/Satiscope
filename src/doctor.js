@@ -510,7 +510,7 @@ export class Doctor {
     constructor(opts = {}) {
         this.opts = {...DOCTOR_DEFAULTS, ...opts};
         this.firstSeen = new Map();
-        this.last = {checkedAt: null, paused: false, diagnoses: [], filling: []};
+        this.last = {checkedAt: null, paused: false, diagnoses: [], filling: [], pending: 0};
     }
 
     /** New snapshot. Paused: keep the last result (data is frozen). */
@@ -536,7 +536,9 @@ export class Doctor {
             }
             for (const s of d.chain) if (s.key && !keys.has(s.key)) delete s.key;
         }
-        this.last = {checkedAt: now, paused: false, diagnoses: shown, filling};
+        // Found but not yet old enough to show (backed up lines are not counted: the pages leave them out).
+        const pending = diagnoses.filter((d) => !keys.has(d.key) && d.sev !== 'blocked').length;
+        this.last = {checkedAt: now, paused: false, diagnoses: shown, filling, pending};
         return this.last;
     }
 }

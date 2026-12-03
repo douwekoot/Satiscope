@@ -207,14 +207,24 @@ function cellsByArea(M) {
     const put = (id, c) => {
         if (id) (by[id] || (by[id] = [])).push(c);
     };
-    for (const x of M.machines) put(x.area, {k: 'm', s: x.state, a: attn.has(x.id)});
-    for (const g of M.generators) put(boxArea(g.xy), {k: 'g', s: g.state, a: false});
-    for (const x of M.extractors) put(x.area, {k: 'e', s: x.state, a: attn.has(x.id)});
+    for (const x of M.machines) put(x.area, {k: 'm', s: x.state, a: attn.has(x.id), n: x.recipe || x.name});
+    for (const g of M.generators) put(boxArea(g.xy), {k: 'g', s: g.state, a: false, n: g.name});
+    for (const x of M.extractors) put(x.area, {k: 'e', s: x.state, a: attn.has(x.id), n: x.recipe || x.name});
     return by;
 }
 
 const CELL_ORDER = {unpowered: 0, attn: 1, producing: 2, blocked: 3, idle: 4};
 const cellState = (c) => (c.s === 'unpowered' ? 'unpowered' : c.a ? 'attn' : c.s);
+
+/* "No power: 1 Iron Ore" / "Attention: 4 Rotor, 2 Screw, 3 more": the lines behind a factory's red and orange cells. */
+function named(cells, state, label) {
+    const n = {};
+    for (const c of cells) if (cellState(c) === state && c.n) n[c.n] = (n[c.n] || 0) + 1;
+    const list = Object.entries(n).sort((a, b) => b[1] - a[1]);
+    if (!list.length) return null;
+    const rest = list.slice(2).reduce((s, [, v]) => s + v, 0);
+    return `${label}: ${list.slice(0, 2).map(([k, v]) => `${v} ${k}`).join(', ')}${rest ? `, ${rest} more` : ''}`;
+}
 
 function blocksOf(M, custom) {
     const cells = cellsByArea(M);
@@ -274,6 +284,8 @@ function Block({b, onOpen, ctx, quiet}) {
                      style={{gridTemplateColumns: `repeat(${cols}, ${big ? 14 : 10}px)`}} aria-hidden="true">
                     {b.cells.map((c, i) => <i key={i} className={`ovc ovc-${c.k} ovc-${cellState(c)}`}/>)}
                 </div>
+                {[named(b.cells, 'unpowered', 'No power'), named(b.cells, 'attn', 'Attention')].filter(Boolean)
+                    .map((line) => <div key={line} className="ovblk-what">{line}</div>)}
             </div>
         </Tooltip>
     );

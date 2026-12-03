@@ -440,10 +440,10 @@ test('Power draws the demo power graph, remembers the range and shows values on 
     const box = await power.boundingBox();
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
     await expect(page.locator('.ctip')).toContainText('Capacity');
-    await page.getByText('7 d', {exact: true}).click();
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('sc-history-range'))).toBe('"7d"');
+    await page.getByText('10 min', {exact: true}).click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('sc-history-range'))).toBe('"10m"');
     await page.reload();
-    await expect(page.locator('.ant-segmented-item-selected')).toContainText('7 d');
+    await expect(page.locator('.ant-segmented-item-selected')).toContainText('10 min');
     await page.evaluate(() => localStorage.removeItem('sc-history-range'));
     expect(errors).toEqual([]);
 });

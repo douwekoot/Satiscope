@@ -839,7 +839,7 @@ export default function Work({go}) {
                 {nav}
                 <Card size="small" title={<Flex align="center" gap={8}><span>{cur.name}</span>{cur.areas?.length ?
                     <span className="sub">{cur.areas.map(M.areaName).join(', ')}</span> : null}</Flex>}
-                      extra={(
+                      extra={scoped.length ? (
                           <Flex gap={12} align="center" wrap>
                               <Typography.Text type="secondary" className="num"
                                                style={{fontSize: 12}}>{doneN} of {scoped.length} done</Typography.Text>
@@ -858,7 +858,7 @@ export default function Work({go}) {
                                              label: 'By project'
                                          }] : [])]}/>
                           </Flex>
-                      )}>
+                      ) : null}>
                     <Flex align="center" wrap gap={8} style={{marginBottom: 8}} onContextMenu={withContext(...fileCtx)}>
                         {cur.rules ? null : (
                             <Space.Compact size="small" block style={{flex: '1 1 240px', maxWidth: 420}}>
@@ -870,11 +870,11 @@ export default function Work({go}) {
                                         onClick={() => addTask()}>Add</Button>
                             </Space.Compact>
                         )}
-                        <Button size="small" icon={showDone ? <EyeInvisibleOutlined/> : <EyeOutlined/>}
+                        {doneN || showDone ? <Button size="small" icon={showDone ? <EyeInvisibleOutlined/> : <EyeOutlined/>}
                                 onClick={() => setShowDone(!showDone)} aria-pressed={showDone}>
                             {showDone ? 'Hide done' : 'Show done'} <span className="num"
                                                                          style={{color: C.text3}}>{doneN}</span>
-                        </Button>
+                        </Button> : null}
                         {scope === 'all' ? <Flex align="center" gap={6}>
                             <Switch size="small" checked={showSug} onChange={setShowSug} aria-label="Show suggested"/>
                             <span>Show suggested <span className="num" style={{color: C.text3}}>{sugN}</span></span>
@@ -966,7 +966,7 @@ export default function Work({go}) {
                                     <PhaseAdd label={title} onAdd={(text) => addTask(text, pid)}/> : null}
                             </div>
                         );
-                    }) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    }) : startTasks.length ? null : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
                                 description={scope === 'none' ? 'Every task belongs to a project.' : 'Nothing open here.'}/>}
                 </Card>
                 {openT ? <TaskDrawer key={openT.key} t={openT} extra={extra} setExtra={setExtra} projects={projects}

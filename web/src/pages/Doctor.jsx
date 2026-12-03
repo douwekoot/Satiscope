@@ -13,6 +13,7 @@ import {
     Segmented,
     Skeleton,
     Table,
+    Tooltip,
     Typography
 } from 'antd';
 import {AimOutlined, DownOutlined, ExpandOutlined, EyeOutlined, UpOutlined} from '@ant-design/icons';
@@ -174,7 +175,10 @@ export default function Doctor({go}) {
             {view === 'diagnoses' ? (
                 <>
                     <Segmented value={type} onChange={setType}
-                               options={['All', ...TYPES].map((t) => ({value: t, label: `${t} ${count(t)}`}))}/>
+                               options={['All', ...TYPES].map((t) => ({
+                                   value: t,
+                                   label: t === 'Supply' ? <Tooltip title="Lines short because too little is made. Items running short are on the Dashboard."><span>{t} {count(t)}</span></Tooltip> : `${t} ${count(t)}`,
+                               }))}/>
                     <Checkbox checked={rootsOnly} onChange={(e) => setRootsOnly(e.target.checked)}>Root causes
                         only</Checkbox>
                     {nBacked ? <Checkbox checked={showBacked} onChange={(e) => setShowBacked(e.target.checked)}>Backed up
@@ -202,7 +206,7 @@ export default function Doctor({go}) {
         return (
             <div className="stack">{banner}{tools}
                 <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                          description="No problems"/></Card>
+                                          description={doc.pending ? `Still watching ${doc.pending} possible ${doc.pending === 1 ? 'problem' : 'problems'}` : 'No problems'}/></Card>
                 {doc.filling?.length ? <Typography.Text
                     type="secondary">{doc.filling.length} {doc.filling.length === 1 ? 'line is' : 'lines are'} still
                     filling up.</Typography.Text> : null}

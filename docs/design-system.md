@@ -178,7 +178,8 @@ end), trains (pills: moving filled, parked hollow, stopped orange square, derail
 per container, full ones light), each opening its page; then one cell per machine grouped by factory (Factories, Power
 plants, Mining outposts, problems first). Cell shape is the kind (square machine, diamond extractor, circle generator),
 fill the state (filled producing, two bars backed up, hollow idle, orange needs attention, red triangle no power), with the key
-in the card header. Hover shows counts and the "What to do", click opens the centred factory window.
+in the card header. Hover shows counts and the "What to do", click opens the centred factory window. A factory with a problem names the lines behind it under its cells
+("No power: 1 Iron Ore", "Attention: 4 Rotor, 2 Screw, 3 more").
 
 ### 4.7 Pages
 

@@ -371,6 +371,7 @@ function ProblemList({list, curKey, onPick, onAct}) {
                                        title: 'Problem',
                                        dataIndex: 'title',
                                        width: '38%',
+                                       onCell: (r) => ({colSpan: r.fold ? 3 : 1}),
                                        render: (t, r) => (r.fold ? (
                                            <Button type="link" size="small" className="foldbtn" aria-expanded={!!r.isOpen}
                                                    icon={r.isOpen ? <UpOutlined style={{fontSize: 10}}/> : <DownOutlined style={{fontSize: 10}}/>}
@@ -388,14 +389,17 @@ function ProblemList({list, curKey, onPick, onAct}) {
                                        dataIndex: 'where',
                                        width: '32%',
                                        responsive: ['md'],
+                                       onCell: (r) => ({colSpan: r.fold ? 0 : 1}),
                                        render: (w, r) => (r.item || r.fold ? null :
                                            <Text type="secondary" className="clamp2" title={w}>{w}</Text>)
                                    },
                                    {
-                                       title: 'How bad', key: 'v', width: '30%', align: 'right', render: (_, r) => {
+                                       title: 'How bad', key: 'v', width: '30%', align: 'right',
+                                       onCell: (r) => ({colSpan: r.fold ? 0 : 1}), render: (_, r) => {
                                            if (r.fold) return null;
                                            const v = r.item ? `−${fmt(r.item.used - r.item.made, 1)} /min` : r.value;
-                                           return <span className="num cut" title={v}>{v}</span>;
+                                           // The number and its unit stay together; the item name wraps under them when the list is narrow.
+                                           return <span className="num val2" title={v}>{String(v).replace(' /min', '\u00a0/min')}</span>;
                                        }
                                    },
                                ]}/>

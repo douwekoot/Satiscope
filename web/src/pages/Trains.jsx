@@ -4,7 +4,7 @@ import {Button, Card, Empty, Flex, Statistic, Table} from 'antd';
 import {AimOutlined, EyeOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {useCompanion} from '../companion.jsx';
-import {RULES, buildModel, trainWhere} from '../model.jsx';
+import {RULES, buildModel, headingLabel, trainWhere} from '../model.jsx';
 import {DetailLead, Mark, RefMark, Split} from '../common.jsx';
 import MapCrop from '../map/MiniMap.jsx';
 
@@ -53,7 +53,7 @@ export default function Trains({go}) {
             key: 'v',
             label: 'Speed',
             children: `${Math.round(t.speed)} km/h`
-        }, {key: 'h', label: 'Heading to', children: t.to || 'Unknown'}],
+        }, {key: 'h', label: headingLabel(t), children: t.to || 'Unknown'}],
     };
     return (
         <div className="stack">
@@ -92,7 +92,7 @@ export default function Trains({go}) {
                                {
                                    title: 'Heading to',
                                    dataIndex: 'to',
-                                   render: (v) => v || <span style={{color: 'var(--text3)'}}>Unknown</span>
+                                   render: (v, r) => (v ? (r.st === 'docked' ? `Next stop ${v}` : v) : <span style={{color: 'var(--text3)'}}>Unknown</span>)
                                },
                                {
                                    title: 'State',

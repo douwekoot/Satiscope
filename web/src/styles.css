@@ -2101,3 +2101,31 @@ html.electron #root {
     color: var(--text2);
     white-space: nowrap;
 }
+
+#detail-d .plist {
+    container-type: inline-size;
+}
+
+.val2 {
+    display: block;
+    white-space: normal;
+}
+
+@container (max-width: 520px) {
+    .plist .clamp2 {
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+        overflow-wrap: break-word;
+    }
+}
+
+/* Overview: a factory with a problem names the lines behind it, within the width of its cells. */
+.ovblk-what {
+    width: 0;
+    min-width: 100%;
+    margin-top: 4px;
+    color: var(--text3);
+    font-size: 12px;
+    line-height: 1.35;
+}
+

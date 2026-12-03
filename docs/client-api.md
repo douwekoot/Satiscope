@@ -224,10 +224,11 @@ minutes of history, plus the newest Summary for the live battery flow. Needs the
 
 Rule-based diagnoses of slow lines and generators (`src/doctor.js`), from the newest poll. A line is every machine in
 one area with the same building and recipe. A diagnosis shows once it has lasted 2 min (at once under `--demo`) and is
-held while the game is paused.
+held while the game is paused. `pending` counts diagnoses found but not shown yet (backed-up lines left out); the
+Doctor page says it is still watching while the list is empty and `pending` is above 0.
 
 ```json
-{ "checkedAt": 1790000000000, "paused": false,
+{ "checkedAt": 1790000000000, "paused": false, "pending": 0,
   "diagnoses": [{
     "key": "limit-a2-constructor-copper-sheet", "kind": "limit", "type": "Transport", "sev": "orange", "likely": true,
     "title": "Belt limit", "item": "Copper Ingot", "area": "A2", "areaName": "Copper fields", "where": "Copper Sheet line",
