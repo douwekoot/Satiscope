@@ -292,7 +292,7 @@ test('Overview lists every factory, filters to problems, and a new factory is re
     await page.reload();
     await expect(page.getByRole('heading', {name: 'Overview'})).toBeVisible();
     const rows = page.getByRole('list', {name: 'Factories'}).getByRole('listitem');
-    await expect(rows.first()).toContainText('running');
+    await expect(rows.first().getByRole('button', {name: /^Open details/})).toBeVisible();
     const all = await rows.count();
     await page.getByLabel('Problems only').check();
     expect(await rows.count()).toBeLessThanOrEqual(all);

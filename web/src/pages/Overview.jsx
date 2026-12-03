@@ -215,7 +215,9 @@ function unitsByArea(M) {
 const unitState = (u) => (u.s === 'unpowered' ? 'unpowered' : u.a ? 'attn' : u.s);
 const BOX_PARTS = [['unpowered', 'no power', 'red'], ['attn', 'need attention', 'orange'], ['blocked', 'backed up', 'blocked'], ['idle', 'idle', 'idle']];
 
-/* One box per machine type, with how many there are and how many of them are not simply producing. */
+/* One box per machine type, with how many there are and how many of them are not simply producing. Types with a
+   problem come first, worst first, so they line up at the start of every row. */
+const BOX_RANK = {red: 0, orange: 1, blocked: 2, idle: 3};
 function boxesOf(units) {
     const by = {};
     for (const u of units) {
@@ -224,16 +226,16 @@ function boxesOf(units) {
         const st = unitState(u);
         if (st in b) b[st]++;
     }
-    return Object.values(by).sort((a, b) => b.n - a.n).map((b) => {
+    return Object.values(by).map((b) => {
         const parts = BOX_PARTS.filter(([k]) => b[k]);
         return {...b, sev: parts[0]?.[2] || null,
             text: parts.map(([k, l]) => `${b[k]} ${k === 'attn' && b[k] === 1 ? 'needs attention' : l}`).join(', ')};
-    });
+    }).sort((a, b) => (BOX_RANK[a.sev] ?? 4) - (BOX_RANK[b.sev] ?? 4) || b.n - a.n);
 }
 
 const names = (list) => list.slice(0, 2).join(', ') + (list.length > 2 ? ` and ${list.length - 2} more` : '');
 
-function rowsOf(M, custom, saved) {
+function rowsOf(M, custom) {
     const units = unitsByArea(M);
     const known = new Set(M.areas.map((a) => a.id));
     const auto = M.areas.filter((a) => units[a.id]?.length).map((a) => ({
@@ -251,21 +253,15 @@ function rowsOf(M, custom, saved) {
         const gens = us.some((u) => u.k === 'g');
         const out = s.out.length ? s.out.map((x) => x.name) : [...new Set(us.map((u) => u.makes).filter(Boolean))];
         const makes = out.length ? names(out) : gens ? 'Power' : null;
-        const mw = Math.round(s.as.reduce((sum, a) => sum + (a.genMw || 0), 0));
-        const io = [
-            s.inp.length ? `In: ${names(s.inp.map((x) => x.name))}` : null,
-            out.length ? `Out: ${names(out)}` : null,
-            gens && mw && !saved ? `Capacity: ${fmt(mw)} MW` : null,
-        ].filter(Boolean);
         return {
-            f, st, run, tot: us.length, makes, io, boxes: boxesOf(us),
+            f, st, makes, boxes: boxesOf(us),
             rule: st === 'red' ? RULES.noPower(unp) : st === 'orange' ? s.rule : st === 'blocked' ? RULES.backedUp(backed)
                 : st === 'idle' && us.length ? RULES.idle : null,
         };
     }).sort((a, b) => ST_RANK[a.st] - ST_RANK[b.st] || b.tot - a.tot);
 }
 
-/* One factory as a row: its state and name, what to do, a box per machine type, and what goes in and out. */
+/* One factory as a row: its state and name, what to do and a box per machine type. */
 function FactoryRow({r, onOpen, ctx}) {
     return (
         <li className="ovrow" onClick={onOpen} onContextMenu={ctx}>
@@ -286,15 +282,12 @@ function FactoryRow({r, onOpen, ctx}) {
                     ))}
                 </div>
             </div>
-            <div className="ovrow-io">
-                {r.io.map((line) => <div key={line}>{line}</div>)}
-                <div className="sub num">{r.run} of {r.tot} running</div>
-                <Button type="link" size="small" className="ovrow-open" aria-label={`Open details of ${r.f.name}`}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onOpen();
-                        }}>Open details</Button>
-            </div>
+            <Button type="text" size="small" className="ovrow-open" icon={<EyeOutlined/>}
+                    aria-label={`Open details of ${r.f.name}`}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onOpen();
+                    }}>Open details</Button>
         </li>
     );
 }
@@ -303,7 +296,6 @@ const Legend = () => (
     <div className="ovlegend" aria-label="Key">
         {[['orange', 'Needs attention'], ['blocked', 'Backed up: output has nowhere to go'], ['producing', 'Producing'], ['idle', 'Idle'], ['red', 'No power']]
             .map(([s, l]) => <span key={s}><Mark sev={s} size={10}/>{l}</span>)}
-        <span className="ovlegend-note sub">Boxes show a machine type and how many of them.</span>
     </div>
 );
 
@@ -382,7 +374,7 @@ export default function Overview({go}) {
     const [adding, setAdding] = useState(false);
     const [onlyProblems, setOnlyProblems] = useStore('sc-ov-problems', false);
     const saved = !!status?.save && !status.online; // shown from a save: no power figures
-    const rows = useMemo(() => rowsOf(M, custom, saved), [M, custom, saved]);
+    const rows = useMemo(() => rowsOf(M, custom), [M, custom]);
     if (!live || !live.factories) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
                                                                    description="No world loaded."/></Card>;
 
