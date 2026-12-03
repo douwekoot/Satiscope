@@ -210,7 +210,7 @@ function Banner({go}) {
 
 /* Play / Quit Satisfactory, in the rail just above the foot's separator. Play shows while the game is not running at all
    (not "running but no world loaded"), like the launcher's Play button; Quit while it runs, after a confirmation. Play keeps its
-   primary (orange) fill on purpose, Douwe's call; Quit is a plain default button: red is for no power and derailed only. */
+   primary (orange) fill on purpose, Douwe's call; Quit is Ant's danger (red) button, Douwe's call. */
 function PlayGame({collapsed}) {
     const c = useCompanion();
     const {message} = AntApp.useApp();
@@ -240,7 +240,7 @@ function PlayGame({collapsed}) {
                 <Popconfirm title="Quit Satisfactory?" description="The game closes at once. Unsaved progress is lost."
                             okText="Quit" cancelText="Cancel" placement="right"
                             onConfirm={() => send('/api/game/quit', 'Could not quit Satisfactory')}>
-                    <Button className="railplay" icon={<Tabler name="door-exit"/>} loading={busy} aria-label={label}>
+                    <Button className="railplay" danger icon={<Tabler name="door-exit"/>} loading={busy} aria-label={label}>
                         {collapsed ? null : label}
                     </Button>
                 </Popconfirm>
