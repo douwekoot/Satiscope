@@ -676,12 +676,6 @@ html.electron #root {
     min-height: 32px;
 }
 
-.mapswitch {
-    font-size: 14px;
-    color: var(--text2);
-    padding: 0 4px;
-}
-
 .content.mappage {
     padding: 12px 8px 8px;
     gap: 10px;
@@ -712,18 +706,15 @@ html.electron #root {
 }
 
 .mapstage {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    display: flex;
+    gap: 8px;
     height: calc(var(--vh) - 230px);
     min-height: 520px;
 }
 
-.mapstage.withinfo {
-    grid-template-columns: minmax(0, 1fr) 360px;
-}
-
 .mapview {
+    flex: 1;
+    min-width: 0;
     position: relative;
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -743,6 +734,69 @@ html.electron #root {
 
 .bigmap:active {
     cursor: grabbing;
+}
+
+/* Key and layers dock beside the map and scroll on their own. */
+.mapside {
+    width: 300px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.mapside-tabs {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.mapside-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+}
+
+@media (max-width: 767px) {
+    .content.mappage .mapstage {
+        flex-direction: column;
+    }
+
+    .mapside {
+        width: 100%;
+        max-height: 45%;
+    }
+}
+
+.keycount {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--orange);
+    color: var(--ink);
+}
+
+.mapzoomnote {
+    position: absolute;
+    left: 12px;
+    bottom: 44px;
+    z-index: 2;
+    font-size: 12px;
+    color: var(--text2);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 8px;
+    pointer-events: none;
 }
 
 .mapzoom {
@@ -1526,151 +1580,13 @@ html.electron #root {
     background: var(--text3);
 }
 
-.ovlegend {
-    margin-bottom: 16px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    font-size: 12px;
-    color: var(--text3);
-}
-
-.ovlegend span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.ovlegend-gap {
-    margin-left: 8px;
-}
-
-.ovgroup + .ovgroup {
-    margin-top: 24px;
-}
-
-.ovgroup-h {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--text3);
-    margin-bottom: 12px;
-}
-
-.ovgroup-h::after {
-    content: "";
-    flex: 1;
-    border-top: 1px solid var(--border);
-    margin-left: 4px;
-}
-
-.ovblocks {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 16px 20px;
-}
-
-.ovblk {
-    padding: 6px;
-    border-radius: 4px;
-    cursor: pointer;
-    max-width: 100%;
-}
-
-.ovblk:hover {
-    background: var(--raised);
-}
-
-.ovblk:focus-visible {
-    outline: 2px solid var(--text);
-    outline-offset: 0;
-}
-
-.ovblk-nm {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--text2);
-    margin-bottom: 6px;
-    white-space: nowrap;
-}
-
-.ovblk-t {
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.ovblk-nm .num {
-    margin-left: auto;
-    padding-left: 8px;
-    color: var(--text3);
-}
-
-.ovcells {
-    display: grid;
-    gap: 2px;
-}
-
-/* A cell's shape is its kind, its fill the state: never colour alone. */
-.ovc {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    flex: none;
-}
-
-.ovc-m {
-    border-radius: 1px;
-}
-
-.ovc-e {
-    transform: rotate(45deg) scale(0.78);
-}
-
-.ovc-g {
-    border-radius: 50%;
-}
-
-.ovc-producing {
-    background: var(--text2);
-}
-
-.ovc-blocked {
-    box-shadow: inset 3.5px 0 0 var(--text3), inset -3.5px 0 0 var(--text3);
-}
-
-.ovc-idle {
-    box-shadow: inset 0 0 0 1.5px var(--line);
-}
-
-.ovc-attn {
-    background: var(--orange);
-}
-
-/* No power is a red triangle whatever the kind, the same shape as its Mark, so it never differs from attention by colour alone. */
-.ovc-unpowered {
-    background: var(--red);
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
-    border-radius: 0;
-    transform: none;
-}
-
-.ovtip-rule {
-    margin-top: 4px;
-    padding-left: 8px;
-    border-left: 2px solid var(--orange);
-}
-
 
 /* Factory doctor (doctor.jsx, pages/Doctor.jsx) */
 .dcover {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    max-width: 420px;
+    max-width: 560px;
 }
 
 .dcover .ant-progress {
@@ -1689,11 +1605,6 @@ html.electron #root {
     color: var(--text2);
 }
 
-.dfix {
-    padding: 8px 0;
-    border-top: 1px solid var(--border);
-}
-
 .docadded.ant-btn {
     color: var(--text3);
     border-color: var(--border);
@@ -1703,11 +1614,6 @@ html.electron #root {
 .docadded.ant-btn:hover, .docadded.ant-btn:focus-visible {
     color: var(--text2);
     border-color: var(--line);
-}
-
-.dfix:first-of-type {
-    border-top: 0;
-    padding-top: 0;
 }
 
 .chainstep {
@@ -2084,24 +1990,6 @@ html.electron #root {
     margin-bottom: 12px;
 }
 
-/* Overview: the cells of a factory with a problem are larger, and its header counts what needs attention. */
-.ovcells-big {
-    gap: 3px;
-}
-
-.ovcells-big .ovc {
-    width: 14px;
-    height: 14px;
-}
-
-.ovblk-nm .ovblk-prob {
-    margin-left: 8px;
-    padding-left: 0;
-    font-size: 12px;
-    color: var(--text2);
-    white-space: nowrap;
-}
-
 #detail-d .plist {
     container-type: inline-size;
 }
@@ -2119,13 +2007,176 @@ html.electron #root {
     }
 }
 
-/* Overview: a factory with a problem names the lines behind it, within the width of its cells. */
-.ovblk-what {
-    width: 0;
-    min-width: 100%;
-    margin-top: 4px;
-    color: var(--text3);
-    font-size: 12px;
-    line-height: 1.35;
+/* Doctor: on a wide window the list and the detail fill the window and each scrolls inside its card. */
+@media (min-width: 1100px) {
+    .content.fitpage {
+        height: var(--vh);
+        box-sizing: border-box;
+    }
+
+    .content.fitpage > .docfit {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .docfit .wide2-sp {
+        flex: 1;
+        min-height: 320px;
+    }
+
+    .docfit .wide2-sp .ant-splitter,
+    .docfit .wide2-sp .ant-splitter-panel > div,
+    .docfit .wide2-sp .ant-card {
+        height: 100%;
+    }
+
+    .docfit .wide2-sp .ant-splitter-panel {
+        overflow: hidden !important;
+    }
+
+    .docfit .wide2-sp .ant-card {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .docfit .wide2-sp .ant-card-head {
+        flex: none;
+    }
+
+    .docfit .wide2-sp .ant-card-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+    }
 }
 
+.doclist .ant-table-thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.dfold > .ant-collapse-item > .ant-collapse-header {
+    padding-inline: 0;
+}
+
+.dfold .ant-collapse-body {
+    padding-inline: 0 !important;
+}
+
+.vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* Overview: one key row, then one row per factory. */
+.ovlegend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text2);
+}
+
+.ovlegend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ovlegend .ovlegend-note {
+    margin-inline-start: auto;
+}
+
+.ovrows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ovrow {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 220px) minmax(0, 1fr) minmax(0, 240px);
+    gap: 4px 16px;
+    align-items: start;
+    padding: 12px;
+    cursor: pointer;
+}
+
+.ovrow + .ovrow {
+    border-top: 1px solid var(--border);
+}
+
+.ovrow:hover {
+    background: var(--raised);
+}
+
+.ovrow > .anticon {
+    margin-top: 3px;
+}
+
+.ovrow-name, .ovrow-main, .ovrow-io {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ovrow-io {
+    font-size: 13px;
+    color: var(--text2);
+}
+
+.ovrow-open.ant-btn {
+    padding: 0;
+    color: var(--text2);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.ovboxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.ovbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    font-size: 12px;
+    color: var(--text2);
+}
+
+.ovbox-orange {
+    border-color: var(--orange);
+    color: var(--text);
+}
+
+.ovbox-red {
+    border-color: var(--red);
+    color: var(--text);
+}
+
+.ovbox-what {
+    color: var(--text3);
+}
+
+@media (max-width: 1099px) {
+    .ovrow {
+        grid-template-columns: 18px minmax(0, 1fr);
+    }
+
+    .ovrow-main, .ovrow-io {
+        grid-column: 2;
+    }
+}

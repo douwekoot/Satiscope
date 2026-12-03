@@ -17,16 +17,13 @@ import {
     Grid,
     Input,
     List,
-    Popover,
     Segmented,
     Space,
-    Switch,
     Tooltip,
     Typography
 } from 'antd';
 import {
     AimOutlined,
-    BlockOutlined,
     CloseOutlined,
     MedicineBoxOutlined,
     DownloadOutlined,
@@ -35,7 +32,8 @@ import {
     ExpandOutlined,
     EyeInvisibleOutlined,
     EyeOutlined,
-    InfoCircleOutlined,
+    LeftOutlined,
+    RightOutlined,
     MinusOutlined,
     PlusOutlined,
     PushpinOutlined,
@@ -46,6 +44,7 @@ import {
     ZoomInOutlined,
     ZoomOutOutlined,
 } from '@ant-design/icons';
+import {bandOf} from '../map/zoom.js';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {useCompanion, useStaticLayers} from '../companion.jsx';
@@ -731,7 +730,8 @@ function scaleBar(scale) {
 }
 
 export default function MapPage({go}) {
-    const narrow = !Grid.useBreakpoint().md;
+    const screens = Grid.useBreakpoint();
+    const narrow = !screens.md;
     const {live, status} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const st = useStaticLayers();
@@ -1241,7 +1241,7 @@ export default function MapPage({go}) {
     ];
     const anyFilter = filtersActive(flt);
     const layerPanel = (
-        <Flex vertical gap={12} style={{width: 240, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4}}>
+        <Flex vertical gap={12}>
             <Flex gap={8}><Button size="small" onClick={() => setLayers(LAYERS0)}>Reset layers</Button><Button
                 size="small" disabled={!anyFilter} onClick={() => setFlt(FILTERS0)}>Reset filters</Button></Flex>
             {LAYER_GROUPS.map(([g, opts]) => (
@@ -1294,17 +1294,21 @@ export default function MapPage({go}) {
                 <Collapse ghost size="small" items={filterItems} className="fltcollapse"/></div>
         </Flex>
     );
-    // The key opens by itself the first time the map is shown, then stays closed until asked for.
-    const [keySeen, setKeySeen] = useStore('sc-map-key-seen', false);
-    const [keyOpen, setKeyOpen] = useState(!keySeen);
+    // The key and the layers sit in a panel docked beside the map, so nothing floats over the factories. It starts open
+    // on a wide window, closed on a narrow one.
+    const [panelOpen, setPanelOpen] = useStore('sc-map-panel', null);
+    const [panelTab, setPanelTab] = useStore('sc-map-tab', 'key');
+    const showPanel = panelOpen ?? !!screens.lg;
     const keyPanel = (
-        <Flex vertical gap={8} style={{width: 250, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4}}>
+        <Flex vertical gap={8}>
             {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['moving', 'Train moving'], ['docked', 'Train docked'], ['hatch', 'Train stopped §'], ['derailed', 'Train derailed ‡'], ['supply', 'Short on input'], ['merged', 'Merged at this zoom']].map(([s, l]) =>
                 <Flex key={s} align="center" gap={8}><KeyMark sev={s}/>
                     {s === 'red' ? <Tooltip title="No power: the machine's circuit is not supplying it."><span tabIndex={0}>{l}</span></Tooltip>
                         : s === 'hatch' ? <Tooltip title="Train stopped: it is not moving and not docked."><span tabIndex={0}>{l}</span></Tooltip>
                             : s === 'derailed' ? <Tooltip title="Train derailed: it left the track and needs your help."><span tabIndex={0}>{l}</span></Tooltip>
                                 : l}</Flex>)}
+            <Flex align="center" gap={8}><span className="keycount" aria-hidden="true">3</span>Number of problems in an
+                area</Flex>
             <Divider style={{margin: '2px 0'}}/>
             <div className="ktitle">Reading the map</div>
             <div className="sub">A number on a marker counts the machines merged into it at this zoom. Zoom in to split them.</div>
@@ -1354,30 +1358,38 @@ export default function MapPage({go}) {
                 importPins(e.target.files?.[0]);
                 e.target.value = '';
             }} aria-label="Import pins file"/>
-            <Popover trigger="click" placement="bottomLeft" title="Layers" content={layerPanel}><Button
-                icon={<BlockOutlined/>} onContextMenu={withContext([{
-                key: 'reset',
-                icon: <UndoOutlined/>,
-                label: 'Reset layers'
-            }], () => setLayers(LAYERS0))}>Layers{anyFilter ?
-                <Badge dot color={C.text} offset={[4, -8]}/> : null}</Button></Popover>
-            <Tooltip title="Fades everything that is fine"><Flex align="center" gap={6} className="mapswitch"
-                                                                 onContextMenu={withContext([{
-                                                                     key: 't',
-                                                                     icon: onlyProblems ? <EyeOutlined/> :
-                                                                         <EyeInvisibleOutlined/>,
-                                                                     label: onlyProblems ? 'Show everything' : 'Problems only'
-                                                                 }], () => setOnlyProblems(!onlyProblems))}><Switch
-                size="small" id="only-problems" checked={onlyProblems} onChange={setOnlyProblems}/><label
-                htmlFor="only-problems">Problems only</label></Flex></Tooltip>
-            <Popover trigger="click" placement="bottomRight" title="Key" content={keyPanel} open={keyOpen}
-                     onOpenChange={(o) => {
-                         setKeyOpen(o);
-                         if (!o) setKeySeen(true);
-                     }}><Button icon={<InfoCircleOutlined/>} style={{marginInlineStart: 'auto'}}>Key</Button></Popover>
+            <Tooltip title="Problems only fades everything that is fine">
+                <span onContextMenu={withContext([{
+                    key: 't',
+                    icon: onlyProblems ? <EyeOutlined/> : <EyeInvisibleOutlined/>,
+                    label: onlyProblems ? 'Show everything' : 'Problems only'
+                }], () => setOnlyProblems(!onlyProblems))}>
+                    <Segmented id="only-problems" value={onlyProblems ? 'problems' : 'all'} aria-label="What the map shows"
+                               onChange={(v) => setOnlyProblems(v === 'problems')}
+                               options={[{value: 'all', label: 'All'}, {value: 'problems', label: 'Problems only'}]}/>
+                </span>
+            </Tooltip>
+            <Button icon={showPanel ? <RightOutlined/> : <LeftOutlined/>} aria-expanded={showPanel}
+                    style={{marginInlineStart: 'auto'}} onClick={() => setPanelOpen(!showPanel)}
+                    onContextMenu={withContext([{key: 'reset', icon: <UndoOutlined/>, label: 'Reset layers'}],
+                        () => setLayers(LAYERS0))}>{showPanel ? 'Hide panel' : <>Key and layers{anyFilter ?
+                <Badge dot color={C.text} offset={[4, -8]}/> : null}</>}</Button>
         </Flex>
     );
+    const sidePanel = showPanel ? (
+        <aside className="mapside" aria-label="Key and layers">
+            <div className="mapside-tabs">
+                <Segmented block value={panelTab} onChange={setPanelTab}
+                           options={[{value: 'key', label: 'Key'}, {
+                               value: 'layers',
+                               label: <>Layers{anyFilter ? <Badge dot color={C.text} offset={[4, -8]}/> : null}</>
+                           }]}/>
+            </div>
+            <div className="mapside-body">{panelTab === 'layers' ? layerPanel : keyPanel}</div>
+        </aside>
+    ) : null;
     const sb = scaleBar(view.scale);
+    const zoomedOut = bandOf(view.scale, detail) === 'overview';
     const player = M.players.find((p) => p.online) || M.players[0];
     // Zoom in from a card: far enough that a badge splits apart; an area's box fills the view.
     const zoomOn = (o, box) => {
@@ -1464,6 +1476,8 @@ export default function MapPage({go}) {
             {/* The detail card and the pin form float over the map, so the canvas keeps its size when they open. */}
             <div className="mapstage">
                 <div className={`mapview${info ? ' withinfo' : ''}`}>
+                    {/* Zoomed out the map shows areas only, so it says how to see more. */}
+                    {zoomedOut ? <div className="mapzoomnote">Zoom in to see machines.</div> : null}
                     <Dropdown trigger={['contextMenu']} menu={{
                         items: [{key: 'pin', label: 'Add pin here', icon: <PushpinOutlined/>}],
                         onClick: () => ctxAt.current && startPin(...ctxAt.current)
@@ -1549,6 +1563,7 @@ export default function MapPage({go}) {
                         </div>
                     ) : null}
                 </div>
+                {sidePanel}
             </div>
         </div>
     );

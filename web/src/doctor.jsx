@@ -2,7 +2,7 @@
 // its full detail (What to do, needed vs arrives, fixes, chain, machines) and a compact list for a factory window.
 // The diagnoses come from the companion (live.doctor, src/doctor.js); this file only shows them.
 import {useEffect, useMemo, useState} from 'react';
-import {Button, Checkbox, Dropdown, Flex, Progress, Space, Table, Tag, Timeline, Tooltip} from 'antd';
+import {Button, Checkbox, Collapse, Dropdown, Flex, Progress, Space, Table, Tag, Timeline, Tooltip} from 'antd';
 import {
     AimOutlined,
     CheckCircleFilled,
@@ -53,20 +53,64 @@ export function DiagTitle({d, strong}) {
     );
 }
 
-/* Needed vs arrives as a meter: orange below 100%, grey for backed up (taken vs made). */
+/* Needed vs arrives as a meter with a label at each end: orange below 100%, grey for backed up (taken vs made). */
 function Coverage({d}) {
     if (d.need == null || d.got == null || !d.need) return null;
     const p = Math.min(100, Math.round((d.got / d.need) * 100));
-    const [a, b] = d.coverLabel || ['Arrives', 'Needed'];
+    const [a, b] = d.coverLabel || ['Arrives now', 'Needed for full output'];
+    const title = `${d.item} ${d.coverLabel ? 'taken' : 'arriving'}`;
     return (
-        <div className="dcover" role="meter" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}
-             aria-label={`${a} ${fmt(d.got, 1)} of ${fmt(d.need, 1)} ${d.unit}`}>
-            <Flex justify="space-between" className="sub">
-                <span>{a} <span className="num" style={{color: C.text}}>{fmt(d.got, 1)}</span> {d.unit}</span>
-                <span>{b} <span className="num" style={{color: C.text}}>{fmt(d.need, 1)}</span> {d.unit}</span>
+        <div className="dsect">
+            <div className="dsect-h">{title}</div>
+            <div className="dcover" role="meter" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}
+                 aria-label={`${a} ${fmt(d.got, 1)} of ${fmt(d.need, 1)} ${d.unit}`}>
+                <Progress percent={p} showInfo={false} size="small"
+                          strokeColor={p < 100 && d.sev !== 'blocked' ? C.orange : C.text3} railColor={C.border}/>
+                <Flex justify="space-between" gap={12} wrap className="sub">
+                    <span>{a} <span className="num" style={{color: C.text}}>{fmt(d.got, 1)}</span> {d.unit}</span>
+                    <span>{b} <span className="num" style={{color: C.text}}>{fmt(d.need, 1)}</span> {d.unit}</span>
+                </Flex>
+            </div>
+        </div>
+    );
+}
+
+/* Each fix: its check-off, what to do and what it gives, the value now and after, and Add to Work. */
+function Fixes({d}) {
+    const [done, setDone] = useStore('sc-work-done', {});
+    const tick = (i) => {
+        const k = fixKey(d.key, i);
+        const n = {...done};
+        if (n[k]) delete n[k]; else n[k] = Date.now();
+        setDone(n);
+    };
+    const rows = d.fixes.map(([what, eff, now, target], i) => ({i, what, eff, now, target, done: !!done[fixKey(d.key, i)]}));
+    const val = (v) => <span className="num">{v ?? '–'}</span>;
+    return (
+        <div className="dsect">
+            <Flex justify="space-between" align="baseline">
+                <div className="dsect-h">Fixes</div>
+                <span className="sub num">{rows.filter((r) => r.done).length} of {rows.length} done</span>
             </Flex>
-            <Progress percent={p} showInfo={false} size="small"
-                      strokeColor={p < 100 && d.sev !== 'blocked' ? C.orange : C.text3} railColor={C.border}/>
+            <Table size="small" pagination={false} rowKey="i" dataSource={rows} scroll={{x: 480}} className="wrap2"
+                   rowClassName={(r) => `dfix${r.done ? ' taskdone' : ''}`}
+                   columns={[
+                       {
+                           title: 'Fix', key: 'f', render: (_, r) => (
+                               <Flex gap={10} align="flex-start">
+                                   <Checkbox checked={r.done} onChange={() => tick(r.i)} aria-label={`Done: ${r.what}`}/>
+                                   <div style={{minWidth: 0}}>
+                                       <div className="tasktext" style={{color: r.done ? C.text3 : C.text}}>{r.what}</div>
+                                       <div className="sub">{r.eff}</div>
+                                   </div>
+                               </Flex>
+                           )
+                       },
+                       {title: 'Now', key: 'n', align: 'right', width: 84, render: (_, r) => val(r.now)},
+                       {title: 'Target', key: 't', align: 'right', width: 84, render: (_, r) => val(r.target)},
+                       {title: <span className="vh">Work</span>, key: 'w', align: 'right', width: 172,
+                           render: (_, r) => <WorkToggle d={d} i={r.i} what={r.what}/>},
+                   ]}/>
         </div>
     );
 }
@@ -193,7 +237,7 @@ function DiagMap({d}) {
     const pts = useMemo(() => M.docPoints(d), [M, d]);
     const machines = useMemo(() => (d.machines || []).map((x) => M.machines.find((m) => m.id === x.id)).filter(Boolean), [M, d]);
     const hi = useMemo(() => linesNear(S, pts), [S, pts]);
-    if (!pts.length) return null;
+    if (!pts.length) return <div className="sub">No position for these machines.</div>;
     const box = cropBox(pts, 20);
     return <div className="crop" style={{maxWidth: 560}}><MiniMap M={M} focus={machines} box={box} hiLines={hi}
                                                                   label={`Map around ${d.title}`}/></div>;
@@ -237,55 +281,30 @@ export function DiagActions({d, size = 'small'}) {
 
 /* The whole detail of one diagnosis. onPick opens another diagnosis (a chain step); go opens the map. */
 export function DiagDetail({d, onPick, go, actions}) {
-    const [done, setDone] = useStore('sc-work-done', {});
+    // Cause, machines and the map preview start closed; what you open stays open for the next diagnosis.
+    const [open, setOpen] = useStore('sc-doc-open', []);
     const since = sinceText(d.since);
     const facts = [...(d.facts || []), ...(since ? [['Since', since]] : [])];
-    const tick = (i) => {
-        const k = fixKey(d.key, i);
-        const n = {...done};
-        if (n[k]) delete n[k]; else n[k] = Date.now();
-        setDone(n);
-    };
-    const nDone = d.fixes.filter((_, i) => done[fixKey(d.key, i)]).length;
+    const steps = d.chain.length;
     return (
         <div className="dlead" style={{gap: 20}}>
-            <div className="dwhere">{d.areaName} · {d.where} · {d.type}</div>
+            <div className="dwhere">{d.type} · {d.areaName} · {d.where}</div>
             <div className="dact" style={{borderLeftColor: d.sev === 'red' ? C.red : C.orange}}>
                 <div className="ktitle">What to do</div>
                 <div className="dacttext">{d.rule}</div>
             </div>
-            <DiagMap d={d}/>
             <Coverage d={d}/>
             <div className="facts">{facts.map(([k, v]) => <div key={k} className="fact">
                 <div className="ktitle">{k}</div>
                 <div className="num">{v}</div>
             </div>)}</div>
-            <div className="dsect">
-                <Flex justify="space-between" align="baseline">
-                    <div className="dsect-h">Fixes</div>
-                    <span className="sub num">{nDone} of {d.fixes.length} done</span></Flex>
-                {d.fixes.map(([what, eff], i) => (
-                    <Flex key={i} className={`dfix${done[fixKey(d.key, i)] ? ' taskdone' : ''}`} justify="space-between"
-                          align="flex-start" gap={12}>
-                        <Flex gap={12} align="flex-start" style={{minWidth: 0}}>
-                            <Checkbox checked={!!done[fixKey(d.key, i)]} onChange={() => tick(i)}
-                                      aria-label={`Done: ${what}`} style={{marginTop: 1}}/>
-                            <div style={{minWidth: 0}}>
-                                <div className="tasktext"
-                                     style={{color: done[fixKey(d.key, i)] ? C.text3 : C.text}}>{what}</div>
-                                <div className="sub">{eff}</div>
-                            </div>
-                        </Flex>
-                        <WorkToggle d={d} i={i} what={what}/>
-                    </Flex>
-                ))}
-            </div>
-            <div className="dsect">
-                <div className="dsect-h">{d.chain.length > 1 ? 'Chain' : 'Cause'}</div>
-                <Chain d={d} onPick={onPick}/></div>
-            <div className="dsect">
-                <div className="dsect-h">Machines</div>
-                <Machines d={d}/></div>
+            <Fixes d={d}/>
+            <Collapse ghost size="small" className="dfold" activeKey={open} onChange={(k) => setOpen([].concat(k))}
+                      destroyOnHidden items={[
+                {key: 'chain', label: steps > 1 ? `Cause chain (${steps} steps)` : 'Cause', children: <Chain d={d} onPick={onPick}/>},
+                {key: 'machines', label: `Machines (${d.machines?.length || 0})`, children: <Machines d={d}/>},
+                {key: 'map', label: 'Map preview', children: <DiagMap d={d}/>},
+            ]}/>
             <Flex justify="space-between" align="center" gap={8} wrap>
                 <DiagActions d={d}/>
                 <Flex gap={8} wrap>

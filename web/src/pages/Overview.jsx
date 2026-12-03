@@ -1,6 +1,6 @@
-// Overview: the whole save at a glance. A strip with power, trains and storage as pictures, then every machine as
-// one cell, grouped by factory (production areas, power plants, mining outposts, and the user's own factories in
-// localStorage sc-factories). Clicking a factory opens its window. Item flows live on the Dashboard and Doctor,
+// Overview: the whole save at a glance. A strip with power, trains and storage as pictures, then one row per factory
+// (production areas, power plants, mining outposts, and the user's own factories in localStorage sc-factories),
+// problems first: what it makes, its What to do sentence and a box per machine type. Clicking a row opens its window. Item flows live on the Dashboard and Doctor,
 // power switches on the Power page.
 import {useMemo, useState} from 'react';
 import {
@@ -17,9 +17,9 @@ import {
     Select,
     Space,
     Statistic,
+    Switch,
     Table,
-    Tag,
-    Tooltip
+    Tag
 } from 'antd';
 import {DeleteOutlined, EnvironmentOutlined, EyeOutlined, PlusOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
@@ -30,10 +30,9 @@ import {withContext} from '../contextmenu.jsx';
 import {DiagnosisList} from '../doctor.jsx';
 import {FloorsPanel} from '../map/floors.jsx';
 
-const ST_TEXT = {red: 'No power', orange: 'Needs attention', idle: 'Idle', producing: 'Producing'};
-const ST_RANK = {red: 0, orange: 1, idle: 2, producing: 3};
-const CELL_TEXT = {producing: 'Producing', blocked: 'Backed up', idle: 'Idle', unpowered: 'No power', attn: 'Needs attention'};
-const GROUPS = [['production', 'Factories'], ['power', 'Power plants'], ['mining', 'Mining outposts']];
+const ST_TEXT = {red: 'No power', orange: 'Needs attention', blocked: 'Backed up', idle: 'Idle', producing: 'Producing'};
+const ST_RANK = {red: 0, orange: 1, blocked: 2, idle: 3, producing: 4};
+const PROBLEM_STATES = ['red', 'orange', 'blocked'];
 
 /* Per minute, summed over a factory's areas (area.flows from src/areas.js): net outputs, net inputs, and the raw part of the inputs. */
 function flowSums(as, key, onlyRaw) {
@@ -195,109 +194,116 @@ function NewFactory({open, M, onClose, onAdd}) {
 }
 
 
-/* Every machine, extractor and generator as a cell of its area. Generators carry no area in the model, so they take
-   the smallest area box that holds them (the same rule the model uses for machines without floors). */
-function cellsByArea(M) {
+/* Every machine, extractor and generator of each area. Generators carry no area in the model, so they take the
+   smallest area box that holds them (the same rule the model uses for machines without floors). */
+function unitsByArea(M) {
     const inBox = (a, [x, y]) => a.box[0] - 2 <= x && x <= a.box[2] + 2 && a.box[1] - 2 <= y && y <= a.box[3] + 2;
     const size = (a) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]);
     const boxArea = (xy) => M.areas.filter((a) => inBox(a, xy)).sort((a, b) => size(a) - size(b))[0]?.id ?? null;
     // Machines in a doctor diagnosis that is not just backed up need attention; backed up lines stay grey.
     const attn = new Set(M.doctor.filter((d) => d.sev !== 'blocked').flatMap((d) => (d.machines || []).map((x) => x.id)));
     const by = {};
-    const put = (id, c) => {
-        if (id) (by[id] || (by[id] = [])).push(c);
+    const put = (id, u) => {
+        if (id) (by[id] || (by[id] = [])).push(u);
     };
-    for (const x of M.machines) put(x.area, {k: 'm', s: x.state, a: attn.has(x.id), n: x.recipe || x.name});
-    for (const g of M.generators) put(boxArea(g.xy), {k: 'g', s: g.state, a: false, n: g.name});
-    for (const x of M.extractors) put(x.area, {k: 'e', s: x.state, a: attn.has(x.id), n: x.recipe || x.name});
+    for (const x of M.machines) put(x.area, {k: 'm', type: x.name, makes: null, s: x.state, a: attn.has(x.id)});
+    for (const g of M.generators) put(boxArea(g.xy), {k: 'g', type: g.name, makes: null, s: g.state, a: false});
+    for (const x of M.extractors) put(x.area, {k: 'e', type: x.name, makes: x.recipe, s: x.state, a: attn.has(x.id)});
     return by;
 }
 
-const CELL_ORDER = {unpowered: 0, attn: 1, producing: 2, blocked: 3, idle: 4};
-const cellState = (c) => (c.s === 'unpowered' ? 'unpowered' : c.a ? 'attn' : c.s);
+const unitState = (u) => (u.s === 'unpowered' ? 'unpowered' : u.a ? 'attn' : u.s);
+const BOX_PARTS = [['unpowered', 'no power', 'red'], ['attn', 'need attention', 'orange'], ['blocked', 'backed up', 'blocked'], ['idle', 'idle', 'idle']];
 
-/* "No power: 1 Iron Ore" / "Attention: 4 Rotor, 2 Screw, 3 more": the lines behind a factory's red and orange cells. */
-function named(cells, state, label) {
-    const n = {};
-    for (const c of cells) if (cellState(c) === state && c.n) n[c.n] = (n[c.n] || 0) + 1;
-    const list = Object.entries(n).sort((a, b) => b[1] - a[1]);
-    if (!list.length) return null;
-    const rest = list.slice(2).reduce((s, [, v]) => s + v, 0);
-    return `${label}: ${list.slice(0, 2).map(([k, v]) => `${v} ${k}`).join(', ')}${rest ? `, ${rest} more` : ''}`;
-}
-
-function blocksOf(M, custom) {
-    const cells = cellsByArea(M);
-    const known = new Set(M.areas.map((a) => a.id));
-    const auto = M.areas.filter((a) => cells[a.id]?.length).map((a) => ({
-        id: 'f-' + a.id, name: a.name, areas: [a.id], auto: true, role: a.role,
-    }));
-    const own = custom.map((f) => ({...f, areas: f.areas.filter((id) => known.has(id)), role: 'production'}))
-        .filter((f) => f.areas.length);
-    return [...own, ...auto].map((f) => {
-        const cs = f.areas.flatMap((id) => cells[id] || [])
-            .sort((a, b) => 'mge'.indexOf(a.k) - 'mge'.indexOf(b.k) || CELL_ORDER[cellState(a)] - CELL_ORDER[cellState(b)]);
-        const s = factoryStats(f, M);
-        const unp = cs.filter((c) => c.s === 'unpowered').length;
-        const run = cs.filter((c) => c.s === 'producing').length;
-        const st = unp ? 'red' : s.st === 'orange' ? 'orange' : run ? 'producing' : 'idle';
-        return {
-            f, cells: cs, st, run, tot: cs.length,
-            rule: st === 'red' ? RULES.noPower(unp) : st === 'orange' ? s.rule : null,
-            role: GROUPS.some(([g]) => g === f.role) ? f.role : 'production',
-        };
+/* One box per machine type, with how many there are and how many of them are not simply producing. */
+function boxesOf(units) {
+    const by = {};
+    for (const u of units) {
+        const b = by[u.type] || (by[u.type] = {type: u.type, n: 0, unpowered: 0, attn: 0, blocked: 0, idle: 0});
+        b.n++;
+        const st = unitState(u);
+        if (st in b) b[st]++;
+    }
+    return Object.values(by).sort((a, b) => b.n - a.n).map((b) => {
+        const parts = BOX_PARTS.filter(([k]) => b[k]);
+        return {...b, sev: parts[0]?.[2] || null,
+            text: parts.map(([k, l]) => `${b[k]} ${k === 'attn' && b[k] === 1 ? 'needs attention' : l}`).join(', ')};
     });
 }
 
-/* One factory: its name, running count and a cell per machine. A cell's shape is its kind (square machine, diamond
-   extractor, circle generator), its fill the state (filled producing, striped backed up, hollow idle, orange needs
-   attention, red no power). Hover gives the numbers, click opens the factory window. */
-function Block({b, onOpen, ctx, quiet}) {
-    const cols = Math.min(40, Math.max(4, Math.ceil(Math.sqrt(b.tot * 1.8))));
-    const by = (s) => b.cells.filter((c) => cellState(c) === s).length;
-    // A factory with a problem gets larger cells and says how many need attention, so it reads from across the room.
-    const big = b.st === 'red' || b.st === 'orange';
-    const nProb = by('attn') + by('unpowered');
-    const parts = ['producing', 'blocked', 'idle', 'attn', 'unpowered'].filter((s) => by(s)).map((s) => `${by(s)} ${CELL_TEXT[s].toLowerCase()}`);
-    const tip = (
-        <div className="ovtip">
-            <div><b>{b.f.name}</b></div>
-            <div className="num">{parts.join(' · ')}</div>
-            {b.rule ? <div className="ovtip-rule">{b.rule}</div> : null}
-        </div>
-    );
+const names = (list) => list.slice(0, 2).join(', ') + (list.length > 2 ? ` and ${list.length - 2} more` : '');
+
+function rowsOf(M, custom, saved) {
+    const units = unitsByArea(M);
+    const known = new Set(M.areas.map((a) => a.id));
+    const auto = M.areas.filter((a) => units[a.id]?.length).map((a) => ({
+        id: 'f-' + a.id, name: a.name, areas: [a.id], auto: true,
+    }));
+    const own = custom.map((f) => ({...f, areas: f.areas.filter((id) => known.has(id))})).filter((f) => f.areas.length);
+    return [...own, ...auto].map((f) => {
+        const us = f.areas.flatMap((id) => units[id] || []);
+        const s = factoryStats(f, M);
+        const count = (k) => us.filter((u) => unitState(u) === k).length;
+        const unp = count('unpowered');
+        const backed = count('blocked');
+        const run = us.filter((u) => u.s === 'producing').length;
+        const st = unp ? 'red' : s.st === 'orange' ? 'orange' : backed ? 'blocked' : run ? 'producing' : 'idle';
+        const gens = us.some((u) => u.k === 'g');
+        const out = s.out.length ? s.out.map((x) => x.name) : [...new Set(us.map((u) => u.makes).filter(Boolean))];
+        const makes = out.length ? names(out) : gens ? 'Power' : null;
+        const mw = Math.round(s.as.reduce((sum, a) => sum + (a.genMw || 0), 0));
+        const io = [
+            s.inp.length ? `In: ${names(s.inp.map((x) => x.name))}` : null,
+            out.length ? `Out: ${names(out)}` : null,
+            gens && mw && !saved ? `Capacity: ${fmt(mw)} MW` : null,
+        ].filter(Boolean);
+        return {
+            f, st, run, tot: us.length, makes, io, boxes: boxesOf(us),
+            rule: st === 'red' ? RULES.noPower(unp) : st === 'orange' ? s.rule : st === 'blocked' ? RULES.backedUp(backed)
+                : st === 'idle' && us.length ? RULES.idle : null,
+        };
+    }).sort((a, b) => ST_RANK[a.st] - ST_RANK[b.st] || b.tot - a.tot);
+}
+
+/* One factory as a row: its state and name, what to do, a box per machine type, and what goes in and out. */
+function FactoryRow({r, onOpen, ctx}) {
     return (
-        <Tooltip title={tip} mouseEnterDelay={0.3} open={quiet ? false : undefined}>
-            <div className={`ovblk ovblk-${b.st}`} role="button" tabIndex={0}
-                 aria-label={`${b.f.name}, ${ST_TEXT[b.st]}, ${b.run} of ${b.tot} running`}
-                 onClick={onOpen} onContextMenu={ctx}
-                 onKeyDown={(e) => {
-                     if (e.key === 'Enter' || e.key === ' ') {
-                         e.preventDefault();
-                         onOpen();
-                     }
-                 }}>
-                <div className="ovblk-nm"><Mark sev={b.st} size={10}/><span className="ovblk-t">{b.f.name}</span><span
-                    className="num">{b.run}/{b.tot}</span>{big && nProb ?
-                    <span className="num ovblk-prob">{nProb} need attention</span> : null}</div>
-                <div className={`ovcells${big ? ' ovcells-big' : ''}`}
-                     style={{gridTemplateColumns: `repeat(${cols}, ${big ? 14 : 10}px)`}} aria-hidden="true">
-                    {b.cells.map((c, i) => <i key={i} className={`ovc ovc-${c.k} ovc-${cellState(c)}`}/>)}
-                </div>
-                {[named(b.cells, 'unpowered', 'No power'), named(b.cells, 'attn', 'Attention')].filter(Boolean)
-                    .map((line) => <div key={line} className="ovblk-what">{line}</div>)}
+        <li className="ovrow" onClick={onOpen} onContextMenu={ctx}>
+            <Mark sev={r.st} title={ST_TEXT[r.st]}/>
+            <div className="ovrow-name">
+                <b>{r.f.name}</b>
+                {r.makes ? <div className="sub">Makes {r.makes}</div> : null}
             </div>
-        </Tooltip>
+            <div className="ovrow-main">
+                <div className={r.rule ? undefined : 'sub'}>{r.rule || 'Nothing to do.'}</div>
+                <div className="ovboxes">
+                    {r.boxes.map((b) => (
+                        <span key={b.type} className={`ovbox${b.sev ? ` ovbox-${b.sev}` : ''}`}>
+                            {b.sev ? <Mark sev={b.sev} size={10}/> : null}
+                            <span className="num">{b.n}×</span> {b.type}
+                            {b.text ? <span className="ovbox-what num">· {b.text}</span> : null}
+                        </span>
+                    ))}
+                </div>
+            </div>
+            <div className="ovrow-io">
+                {r.io.map((line) => <div key={line}>{line}</div>)}
+                <div className="sub num">{r.run} of {r.tot} running</div>
+                <Button type="link" size="small" className="ovrow-open" aria-label={`Open details of ${r.f.name}`}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onOpen();
+                        }}>Open details</Button>
+            </div>
+        </li>
     );
 }
 
 const Legend = () => (
     <div className="ovlegend" aria-label="Key">
-        {['producing', 'blocked', 'idle', 'attn', 'unpowered'].map((s) => <span key={s}><i
-            className={`ovc ovc-m ovc-${s}`}/>{CELL_TEXT[s]}</span>)}
-        <span className="ovlegend-gap"><i className="ovc ovc-m ovc-producing"/>Machine</span>
-        <span><i className="ovc ovc-e ovc-producing"/>Extractor</span>
-        <span><i className="ovc ovc-g ovc-producing"/>Generator</span>
+        {[['orange', 'Needs attention'], ['blocked', 'Backed up: output has nowhere to go'], ['producing', 'Producing'], ['idle', 'Idle'], ['red', 'No power']]
+            .map(([s, l]) => <span key={s}><Mark sev={s} size={10}/>{l}</span>)}
+        <span className="ovlegend-note sub">Boxes show a machine type and how many of them.</span>
     </div>
 );
 
@@ -374,12 +380,13 @@ export default function Overview({go}) {
         return v?.startsWith('area:') ? v.slice(5) : null;
     });
     const [adding, setAdding] = useState(false);
-    const blocks = useMemo(() => blocksOf(M, custom), [M, custom]);
+    const [onlyProblems, setOnlyProblems] = useStore('sc-ov-problems', false);
     const saved = !!status?.save && !status.online; // shown from a save: no power figures
+    const rows = useMemo(() => rowsOf(M, custom, saved), [M, custom, saved]);
     if (!live || !live.factories) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
                                                                    description="No world loaded."/></Card>;
 
-    const shown = open || (pending ? blocks.find((b) => b.f.auto && b.f.areas.includes(pending))?.f || null : null);
+    const shown = open || (pending ? rows.find((r) => r.f.auto && r.f.areas.includes(pending))?.f || null : null);
     const removeFactory = (f) => {
         setCustom(custom.filter((x) => x.id !== f.id));
         setOpen(null);
@@ -399,28 +406,30 @@ export default function Overview({go}) {
         });
     };
 
+    const list = onlyProblems ? rows.filter((r) => PROBLEM_STATES.includes(r.st)) : rows;
+
     return (
         <div className="stack">
             <WorldStrip M={M} saved={saved} go={go}/>
-            <Card size="small" title="Every machine" className="ovmachines"
-                  extra={<Button size="small" icon={<PlusOutlined/>} onClick={() => setAdding(true)}>New factory</Button>}>
+            <Card size="small" className="ovfactories" styles={{body: {padding: 0}}}
+                  title={<>Factories <span className="sub">sorted by state</span></>}
+                  extra={(
+                      <Flex gap={16} align="center">
+                          <Flex gap={8} align="center">
+                              <Switch size="small" id="ov-problems" checked={onlyProblems} onChange={setOnlyProblems}/>
+                              <label htmlFor="ov-problems">Problems only</label>
+                          </Flex>
+                          <Button size="small" icon={<PlusOutlined/>} onClick={() => setAdding(true)}>New factory</Button>
+                      </Flex>
+                  )}>
                 <Legend/>
-                {blocks.length ? GROUPS.map(([g, title]) => {
-                    const list = blocks.filter((b) => b.role === g)
-                        .sort((a, b) => ST_RANK[a.st] - ST_RANK[b.st] || b.tot - a.tot);
-                    if (!list.length) return null;
-                    const bad = list.filter((b) => b.st === 'red' || b.st === 'orange').length;
-                    return (
-                        <section key={g} className="ovgroup" aria-label={title}>
-                            <div className="ovgroup-h">{title} <span className="num">{list.length}</span>{bad ?
-                                <span> · {bad} need attention</span> : null}</div>
-                            <div className="ovblocks">
-                                {list.map((b) => <Block key={b.f.id} b={b} quiet={!!shown || adding} onOpen={() => setOpen(b.f)}
-                                                        ctx={withContext(ctxItems(b.f), (key) => ctxPick(b.f, key))}/>)}
-                            </div>
-                        </section>
-                    );
-                }) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No machines yet."/>}
+                {list.length ? (
+                    <ul className="ovrows" aria-label="Factories">
+                        {list.map((r) => <FactoryRow key={r.f.id} r={r} onOpen={() => setOpen(r.f)}
+                                                     ctx={withContext(ctxItems(r.f), (key) => ctxPick(r.f, key))}/>)}
+                    </ul>
+                ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                           description={rows.length ? 'No factory has a problem.' : 'No machines yet.'}/>}
             </Card>
             {shown ? <FactoryDrawer f={shown} M={M} go={go} saved={saved} onClose={() => {
                 setOpen(null);
