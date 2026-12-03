@@ -34,7 +34,8 @@ const BATTERY_MINUTES = 30;
 const PLURAL = {Refinery: 'Refineries', Foundry: 'Foundries'};
 
 /* "Train 1, on the way to Iron Hub"; without a known destination just the name. */
-export const trainWhere = (t) => (t.to ? `${t.name}, on the way to ${t.to}` : t.name);
+export const headingLabel = (t) => (t.docked && !(t.speed > 0) && !t.derailed ? 'Next stop' : 'Heading to');
+export const trainWhere = (t) => (t.to ? `${t.name}, ${headingLabel(t) === 'Next stop' ? 'next stop' : 'on the way to'} ${t.to}` : t.name);
 
 export function buildModel(live, status) {
     // No live game (closed, or only a save to show): speeds, fuses and states are unknown, so there are no problems to list.
@@ -484,7 +485,7 @@ export function selection(sel, M) {
             title: derailed ? 'Train derailed' : 'Train stopped',
             where: trainWhere(t),
             train: t,
-            items: [{key: 't', label: 'Heading to', children: t.to || 'Unknown'}, {
+            items: [{key: 't', label: headingLabel(t), children: t.to || 'Unknown'}, {
                 key: 's',
                 label: 'Speed',
                 children: `${Math.round(t.speed)} km/h`

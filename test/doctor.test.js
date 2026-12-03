@@ -192,9 +192,11 @@ test('Doctor: shows a diagnosis only after it lasted persistMs, holds while paus
     const doc = new Doctor({persistMs: 120000});
     assert.equal(doc.update(data, AREAS, {now: 0}).diagnoses.length, 0);
     assert.equal(doc.update(data, AREAS, {now: 60000}).diagnoses.length, 0);
+    assert.equal(doc.last.pending, 1);
     const r = doc.update(data, AREAS, {now: 120000});
     assert.equal(r.diagnoses.length, 1);
     assert.equal(r.diagnoses[0].since, 0);
+    assert.equal(r.pending, 0);
     const p = doc.update({}, AREAS, {now: 200000, paused: true});
     assert.equal(p.paused, true);
     assert.equal(p.diagnoses.length, 1);

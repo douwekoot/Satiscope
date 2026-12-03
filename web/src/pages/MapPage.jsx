@@ -49,7 +49,7 @@ import {
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {useCompanion, useStaticLayers} from '../companion.jsx';
-import {RULES, buildModel, plural, stateLabel, trainWhere} from '../model.jsx';
+import {RULES, buildModel, headingLabel, plural, stateLabel, trainWhere} from '../model.jsx';
 import {DetailLead, Mark, RefMark, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
 import {LAYERS0} from '../shared.js';
@@ -325,7 +325,7 @@ function infoOf(o, M, S) {
                 children: {derailed: 'Derailed', stopped: 'Stopped', docked: 'Docked', moving: 'Moving'}[st]
             }, {key: 'v', label: 'Speed', children: `${Math.round(o.speed)} km/h`}, {
                 key: 't',
-                label: 'Heading to',
+                label: headingLabel(o),
                 children: o.to || 'Unknown'
             }]
         };
@@ -1370,11 +1370,11 @@ export default function MapPage({go}) {
                                                                  }], () => setOnlyProblems(!onlyProblems))}><Switch
                 size="small" id="only-problems" checked={onlyProblems} onChange={setOnlyProblems}/><label
                 htmlFor="only-problems">Problems only</label></Flex></Tooltip>
-            <Popover trigger="click" placement="bottomLeft" title="Key" content={keyPanel} open={keyOpen}
+            <Popover trigger="click" placement="bottomRight" title="Key" content={keyPanel} open={keyOpen}
                      onOpenChange={(o) => {
                          setKeyOpen(o);
                          if (!o) setKeySeen(true);
-                     }}><Button icon={<InfoCircleOutlined/>}>Key</Button></Popover>
+                     }}><Button icon={<InfoCircleOutlined/>} style={{marginInlineStart: 'auto'}}>Key</Button></Popover>
         </Flex>
     );
     const sb = scaleBar(view.scale);

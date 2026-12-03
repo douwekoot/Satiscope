@@ -70,6 +70,11 @@ function PowerGraph({data, info, hover, setHover, now}) {
     const sampleAt = li >= 0
         ? new Date(t[li]).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})
         : null;
+    // A chart that starts well after the left edge (just loaded, or the game was closed) says from when it has data.
+    const fi = (v.powerUsedMW || []).findIndex((x) => x != null);
+    const since = fi >= 0 && t[fi] - data.from > (data.to - data.from) / 10
+        ? new Date(t[fi]).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})
+        : null;
     const bi = lastOf(v.batteryPct);
     const pct = bi >= 0 ? v.batteryPct[bi] : null;
     const lit = pct == null ? 0 : Math.ceil(pct / 20);
@@ -108,6 +113,7 @@ function PowerGraph({data, info, hover, setHover, now}) {
               </span>
                         );
                     })}
+                    {since ? <span className="sub">History since {since}</span> : null}
                     {sampleAt ? <span className="sub">{live ? 'Chart until' : 'Last sample'} {sampleAt}</span> : null}
                     {fuse.length ? <span className="sub">▲ fuse tripped</span> : null}
                 </div>
