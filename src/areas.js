@@ -473,7 +473,7 @@ function tasksOf(a, {o, machineCircuitAreas, batteryOn, stockFloor, supplied, hu
         }
         if (a.factories && ((a.starved / a.factories) * 100 >= o.idlePct || (a.productivityPct ?? 100) < o.starvedPct)) {
             const missing = top(tally(a._prod.filter((m) => m.state === 'idle' || num(m.productivity) < o.starvedPct), (m) => m.inputs), 2);
-            add('fix', `Short of input: ${a.starved} of ${a.factories} machines starved, ${a.productivityPct ?? 0}% productive on average${missing.length ? `. Supply more ${missing.join(', ')}` : ''}.`, 'starved');
+            add('fix', `Short of ${missing.length ? missing.join(' and ') : 'input'}: ${a.starved} of ${a.factories} machines starved, ${a.productivityPct ?? 0}% productive on average${missing.length ? `. Supply more ${missing.join(', ')}` : ''}.`, 'starved');
         }
         if (a.machines >= o.smallArea) {
             if ((blocked / a.machines) * 100 >= o.blockedPct) {

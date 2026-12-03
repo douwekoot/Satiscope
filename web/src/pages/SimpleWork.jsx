@@ -13,7 +13,7 @@ export const WORK0 = {open: true, scope: 'all', group: 'phase'};
 export default function SimpleWork({M, open, onClose}) {
     const [opt, setOpt] = useStore('sc-simple-work', WORK0);
     const [showDone, setShowDone] = useStore('sc-work-show-done', false);
-    const [showSug, setShowSug] = useStore('sc-work-show-suggested', true);
+    const [showSug, setShowSug] = useStore('sc-work-show-suggested', false);
     const W = useWorkList(M);
     // A remembered project that was deleted since falls back to All tasks.
     const scope = ['all', 'none', 'rules'].includes(opt.scope) || W.projects.some((p) => p.id === opt.scope) ? opt.scope : 'all';

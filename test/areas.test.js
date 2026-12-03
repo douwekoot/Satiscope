@@ -78,7 +78,7 @@ test('areas: tasks follow the plan phases', () => {
     assert.ok(outpost.tasks.some((t) => t.phase === 'stock' && /Deliver Concrete straight to the Megafactory's Personal Storage/.test(t.text)));
     assert.ok(!outpost.tasks.some((t) => t.phase === 'ore' && /Megafactory/.test(t.text)), 'outposts keep their own miners');
     assert.ok(outpost.tasks.some((t) => /Upgrade 1 Miner Mk\.1/.test(t.text)));
-    assert.ok(outpost.tasks.some((t) => t.phase === 'fix' && /Short of input/.test(t.text)));
+    assert.ok(outpost.tasks.some((t) => t.phase === 'fix' && /^Short of \S/.test(t.text)));
     assert.ok(power.tasks.some((t) => /Retire 1 Biomass Burner/.test(t.text)));
     const order = PHASES.map(([k]) => k);
     for (const a of [hub, outpost, power]) {
