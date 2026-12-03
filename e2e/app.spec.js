@@ -122,15 +122,16 @@ test('Work: a project has a right-click menu with details, rename and delete in 
     expect(errors).toEqual([]);
 });
 
-test('Work: All tasks shows suggested tasks until Show suggested is switched off', async ({page}) => {
+test('Work: All tasks hides suggested tasks until Show suggested is switched on', async ({page}) => {
     const errors = await openApp(page, '#/work');
     await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
     await page.reload();
     const box = page.getByRole('switch', {name: /Show suggested/});
-    await expect(box).toBeChecked();
-    await expect(page.locator('.ruletag').first()).toBeVisible();
+    await expect(box).not.toBeChecked();
+    await expect(page.locator('.ant-card', {hasText: 'Start here'}).locator('.ruletag')).toHaveCount(3); // no own tasks: the top three
     await box.click();
-    await expect(page.locator('.ruletag')).toHaveCount(0);
+    await expect(page.locator('.ant-card', {hasText: 'Start here'})).toHaveCount(0);
+    expect(await page.locator('.ruletag').count()).toBeGreaterThan(3);
     await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
     expect(errors).toEqual([]);
 });
@@ -553,6 +554,7 @@ test('Simple mode lists the open work beside the map; the column filters, hides 
     const errors = await openApp(page, '#/dashboard');
     await page.evaluate(() => {
         localStorage.setItem('sc-simple', 'true');
+        localStorage.setItem('sc-work-show-suggested', 'true'); // suggestions are off by default
         localStorage.removeItem('sc-simple-work');
         localStorage.removeItem('sc-work-done');
     });
