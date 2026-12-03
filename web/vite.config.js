@@ -14,6 +14,17 @@ export default defineConfig({
     build: {
         outDir: path.join(here, '..', 'public', 'app'),
         emptyOutDir: true,
-        chunkSizeWarningLimit: 2500, // antd is big; it all loads from 127.0.0.1
+        chunkSizeWarningLimit: 1200, // antd is big, so it sits in its own chunk; everything loads from 127.0.0.1
+        rollupOptions: {
+            output: {
+                // antd and react change rarely: separate chunks keep the app code chunk small.
+                manualChunks(id) {
+                    if (!id.includes('node_modules')) return undefined;
+                    if (/node_modules[\\/](antd|@ant-design|rc-|@rc-component)/.test(id)) return 'antd';
+                    if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react';
+                    return undefined;
+                },
+            },
+        },
     },
 });

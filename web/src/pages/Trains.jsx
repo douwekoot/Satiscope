@@ -92,7 +92,7 @@ export default function Trains({go}) {
                                {
                                    title: 'Heading to',
                                    dataIndex: 'to',
-                                   render: (v) => v || <span style={{color: 'var(--text-3, #8c8c8c)'}}>Unknown</span>
+                                   render: (v) => v || <span style={{color: 'var(--text3)'}}>Unknown</span>
                                },
                                {
                                    title: 'State',
@@ -132,7 +132,7 @@ export default function Trains({go}) {
                                 transform: 'translate(6px, -50%)',
                                 fontSize: 12,
                                 lineHeight: 1.2,
-                                color: '#bfbfbf',
+                                color: 'var(--text2)',
                                 whiteSpace: 'nowrap',
                                 pointerEvents: 'none',
                                 fontWeight: s.name === t.to ? 600 : 400

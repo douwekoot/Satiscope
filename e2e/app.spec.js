@@ -749,6 +749,7 @@ test('an area icon opens the area, and a changed icon is remembered', async ({pa
 
 test('Settings changes what the map marks and where detail starts', async ({page}) => {
     const errors = await openApp(page, '#/settings');
+    await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible(); // the page loads as its own chunk
     await page.getByRole('menuitem', {name: 'Map'}).last().click();
     await page.getByRole('switch', {name: /Storage full/}).click();
     await page.getByRole('slider', {name: 'Machines show from'}).press('ArrowRight');

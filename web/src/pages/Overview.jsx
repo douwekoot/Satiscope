@@ -245,6 +245,9 @@ function blocksOf(M, custom) {
 function Block({b, onOpen, ctx, quiet}) {
     const cols = Math.min(40, Math.max(4, Math.ceil(Math.sqrt(b.tot * 1.8))));
     const by = (s) => b.cells.filter((c) => cellState(c) === s).length;
+    // A factory with a problem gets larger cells and says how many need attention, so it reads from across the room.
+    const big = b.st === 'red' || b.st === 'orange';
+    const nProb = by('attn') + by('unpowered');
     const parts = ['producing', 'blocked', 'idle', 'attn', 'unpowered'].filter((s) => by(s)).map((s) => `${by(s)} ${CELL_TEXT[s].toLowerCase()}`);
     const tip = (
         <div className="ovtip">
@@ -265,8 +268,10 @@ function Block({b, onOpen, ctx, quiet}) {
                      }
                  }}>
                 <div className="ovblk-nm"><Mark sev={b.st} size={10}/><span className="ovblk-t">{b.f.name}</span><span
-                    className="num">{b.run}/{b.tot}</span></div>
-                <div className="ovcells" style={{gridTemplateColumns: `repeat(${cols}, 10px)`}} aria-hidden="true">
+                    className="num">{b.run}/{b.tot}</span>{big && nProb ?
+                    <span className="num ovblk-prob">{nProb} need attention</span> : null}</div>
+                <div className={`ovcells${big ? ' ovcells-big' : ''}`}
+                     style={{gridTemplateColumns: `repeat(${cols}, ${big ? 14 : 10}px)`}} aria-hidden="true">
                     {b.cells.map((c, i) => <i key={i} className={`ovc ovc-${c.k} ovc-${cellState(c)}`}/>)}
                 </div>
             </div>

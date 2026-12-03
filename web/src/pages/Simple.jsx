@@ -26,7 +26,7 @@ import {useAreaIcons, useMapDetail} from '../map/areaicon.jsx';
 import {useNodeIcons} from '../map/nodeicons.js';
 import {useWorldBg} from '../map/worldbg.js';
 import {usePins} from '../map/pins.jsx';
-import {LAYERS0} from './MapPage.jsx';
+import {LAYERS0} from '../shared.js';
 import SimpleWork, {WORK0} from './SimpleWork.jsx';
 
 const NONE = new Set(); // a stable empty set: a new one per render would redraw the map

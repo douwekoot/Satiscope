@@ -5,7 +5,7 @@ import {theme as antTheme} from 'antd';
 export const C = {
     ground: '#1a1a1c', surface: '#202023', raised: '#28282c', border: '#303034', line: '#6b6b70',
     text: '#f5f5f5', text2: '#d4d4d4', text3: '#a3a3a3', text4: '#8f8f94',
-    orange: '#ff6f00', red: '#ff4d4f', ink: '#1d1d1d',
+    white: '#ffffff', orange: '#ff6f00', orangeHover: '#ff8326', red: '#ff4d4f', ink: '#1d1d1d',
 };
 
 export const themeConfig = {
@@ -72,7 +72,7 @@ export const themeConfig = {
         },
         // Switches and the pager are controls, not attention: light grey, never an orange fill.
         Switch: {colorPrimary: C.text2, colorPrimaryHover: C.text, handleBg: C.ink},
-        Pagination: {colorPrimary: C.text, colorPrimaryHover: '#ffffff', itemActiveBg: C.raised},
+        Pagination: {colorPrimary: C.text, colorPrimaryHover: C.white, itemActiveBg: C.raised},
         Segmented: {itemSelectedBg: C.border, trackBg: C.ground, itemColor: C.text3, itemSelectedColor: C.text},
         Statistic: {titleFontSize: 12, contentFontSize: 24},
         // Messages keep Ant Design's dark showcase surface, radius, text and motion; the type icons stay within the
@@ -107,13 +107,13 @@ export const themeConfig = {
         // Primary button: light grey with dark text. Orange is never a button fill.
         Button: {
             colorPrimary: C.text,
-            colorPrimaryHover: '#ffffff',
+            colorPrimaryHover: C.white,
             colorPrimaryActive: C.text2,
             colorPrimaryBorder: C.text,
             primaryColor: C.ink,
             primaryShadow: 'none',
             colorLink: C.text,
-            colorLinkHover: '#ffffff',
+            colorLinkHover: C.white,
             colorLinkActive: C.text2
         },
     },

@@ -27,6 +27,7 @@ import {
     CheckSquareOutlined,
     ClockCircleOutlined,
     DownOutlined,
+    UpOutlined,
     EditOutlined,
     EyeInvisibleOutlined,
     EyeOutlined,
@@ -39,7 +40,8 @@ import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {useCompanion} from '../companion.jsx';
 import {buildModel, doctorKeyFor, keyOf, selection, stateLabel} from '../model.jsx';
-import {DetailLead, Mark, RefMark, Split, cropBox, fmt} from '../common.jsx';
+import {DetailLead, Mark, RefMark, Split, cropBox, fmt, seenAt} from '../common.jsx';
+import {famOfIssue, foldRows} from '../problemfold.js';
 import MapCrop from '../map/MiniMap.jsx';
 import {useStore} from '../store.js';
 import {ForecastFigure} from '../forecast.jsx';
@@ -182,14 +184,14 @@ function TopBar({M, sel, onSel}) {
 }
 
 /* ---------- Problem pager, actions, list ---------- */
-function ProblemPager({sel, onSel, list, hidden, onRestore}) {
+function ProblemPager({sel, onSel, list, hidden, onRestore, since}) {
     const hiddenBy = Object.keys(HOW).map((how) => ({
         how,
         rows: hidden.filter((x) => x.how === how)
     })).filter((x) => x.rows.length);
     return (
         <Flex className="pager" align="center" gap={8} wrap>
-            <Text type="secondary" style={{fontSize: 12}}>Problems <span className="num">{list.length}</span></Text>
+            <Text type="secondary" style={{fontSize: 12}}>Problems <span className="num">{list.length}</span>{since ? ` as of ${since}` : ''}</Text>
             <span style={{flex: 1}}/>
             {hidden.length ? (
                 <Popover trigger="click" placement="bottomRight" title="Hidden problems" content={(
@@ -284,7 +286,15 @@ const GROUP_LABEL = {Trains: 'Transport'};
 function ProblemList({list, curKey, onPick, onAct}) {
     const [picked, setPicked] = useState([]);
     const [selecting, setSelecting] = useState(false);
-    const rows = GROUPS.flatMap(([g]) => list.filter((i) => i.group === g));
+    // Families of repeats (belt limits, items short) show their biggest few; the rest fold into one row that opens in place.
+    const [open, setOpen] = useState(() => new Set());
+    const toggle = (fam) => setOpen((o) => {
+        const n = new Set(o);
+        if (n.has(fam)) n.delete(fam); else n.add(fam);
+        return n;
+    });
+    const shown = (g) => foldRows(list.filter((i) => i.group === g), famOfIssue, open, curKey);
+    const rows = GROUPS.flatMap(([g]) => shown(g).filter((r) => !r.fold));
     const keys = picked.filter((k) => rows.some((r) => r.key === k));
     const stop = () => {
         setSelecting(false);
@@ -317,30 +327,34 @@ function ProblemList({list, curKey, onPick, onAct}) {
                 </Flex>
             ) : null}
             {GROUPS.map(([g, sev]) => {
-                const grows = rows.filter((r) => r.group === g);
-                if (!grows.length) return null;
-                const gkeys = grows.map((r) => r.key);
+                const all = list.filter((i) => i.group === g);
+                const grows = shown(g);
+                if (!all.length) return null;
+                const gkeys = grows.filter((r) => !r.fold).map((r) => r.key);
                 return (
                     <div key={g}>
                         <Flex align="center" gap={6} style={{padding: '8px 0 4px'}}>
                             <Mark sev={sev} size={10}/><Text type="secondary"
                                                              style={{fontSize: 12}}>{GROUP_LABEL[g] || g} <span
-                            className="num">{grows.length}</span></Text>
+                            className="num">{all.length}</span></Text>
                         </Flex>
                         <Table size="small" pagination={false} rowKey="key" dataSource={grows} showHeader={false}
-                               tableLayout="fixed" className="oneline"
+                               tableLayout="fixed" className="oneline wrap2"
                                rowSelection={selecting ? {
+                                   getCheckboxProps: (r) => ({disabled: !!r.fold, style: r.fold ? {visibility: 'hidden'} : undefined}),
                                    selectedRowKeys: keys.filter((k) => gkeys.includes(k)),
                                    onChange: (ks) => setPicked([...picked.filter((k) => !gkeys.includes(k)), ...ks])
                                } : undefined}
                                onRow={(r) => ({
                                    onClick: (e) => {
                                        if (e.target.closest('.ant-table-selection-column')) return;
+                                       if (r.fold) return toggle(r.fam);
                                        if (selecting) setPicked(keys.includes(r.key) ? keys.filter((k) => k !== r.key) : [...keys, r.key]); else onPick(r.key);
                                    },
-                                   className: r.key === curKey ? 'picked' : '', style: {cursor: 'pointer'},
+                                   className: r.fold ? 'foldrow' : r.key === curKey ? 'picked' : '', style: {cursor: 'pointer'},
                                    // Right-click also selects the row, so the menu's Mark fixed and Snooze act on the row you see highlighted.
                                    onContextMenu: (e) => {
+                                       if (r.fold) return;
                                        if (!selecting) onPick(r.key);
                                        withContext([{
                                                key: 'open',
@@ -357,20 +371,29 @@ function ProblemList({list, curKey, onPick, onAct}) {
                                        title: 'Problem',
                                        dataIndex: 'title',
                                        width: '38%',
-                                       render: (t, r) => <Flex align="center" gap={6} style={{minWidth: 0}}><Mark
-                                           sev={r.sev} size={10}/><span className="cut" title={t}
-                                                                        style={{fontWeight: r.key === curKey ? 600 : 400}}>{t}</span></Flex>
+                                       render: (t, r) => (r.fold ? (
+                                           <Button type="link" size="small" className="foldbtn" aria-expanded={!!r.isOpen}
+                                                   icon={r.isOpen ? <UpOutlined style={{fontSize: 10}}/> : <DownOutlined style={{fontSize: 10}}/>}
+                                                   onClick={(e) => {
+                                                       e.stopPropagation();
+                                                       toggle(r.fam);
+                                                   }}>
+                                               {r.isOpen ? 'Show fewer' : `${r.n} more ${r.label}`}</Button>
+                                       ) : <Flex align="center" gap={6} style={{minWidth: 0}}><Mark
+                                           sev={r.sev} size={10}/><span className="clamp2" title={t}
+                                                                        style={{fontWeight: r.key === curKey ? 600 : 400}}>{t}</span></Flex>)
                                    },
                                    {
                                        title: 'Where',
                                        dataIndex: 'where',
                                        width: '32%',
                                        responsive: ['md'],
-                                       render: (w, r) => (r.item ? null :
-                                           <Text type="secondary" className="cut" title={w}>{w}</Text>)
+                                       render: (w, r) => (r.item || r.fold ? null :
+                                           <Text type="secondary" className="clamp2" title={w}>{w}</Text>)
                                    },
                                    {
                                        title: 'How bad', key: 'v', width: '30%', align: 'right', render: (_, r) => {
+                                           if (r.fold) return null;
                                            const v = r.item ? `−${fmt(r.item.used - r.item.made, 1)} /min` : r.value;
                                            return <span className="num cut" title={v}>{v}</span>;
                                        }
@@ -590,8 +613,9 @@ export default function Dashboard({go}) {
             {M.offline ?
                 <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Game not running"/></Card> :
                 <section id="detail-d" className="attached" aria-label="Problems">
-                    <ProblemPager sel={cur} onSel={pick} list={list} hidden={hidden} onRestore={restore}/>
-                    <Split id="probs" cls="probsplit" bp={1100} init={38} min={22}>
+                    <ProblemPager sel={cur} onSel={pick} list={list} hidden={hidden} onRestore={restore}
+                                  since={M.stale ? seenAt(M.lastTime) : null}/>
+                    <Split id="probs" cls="probsplit" bp={1100} init={44} min={22}>
                         {list.length ? <ProblemList list={list} curKey={keyOf(cur)} onPick={pick} onAct={act}/> : null}
                         <DetailPanel key={cur} M={M} s={s} go={go} curKey={keyOf(cur)} onAct={act} narrow={narrow}/>
                     </Split>
