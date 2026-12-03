@@ -195,11 +195,14 @@ function StatusLine() {
 function Banner({go}) {
     const c = useCompanion();
     const gs = gameState(c);
-    if (gs === 'paused') return <Alert type="info" showIcon={false} title="Paused"/>;
     // The game is off: every count, problem and chart below is the last known state, so it says so, with the time.
     if (gs === 'closed' && c.status?.last) {
         return <Alert type="info" showIcon={false} className="stalebanner"
                       title={`Game not running. Showing the state from ${seenAt(c.status.last.time)}.`}/>;
+    }
+    if (gs === 'menu' && c.status?.last) {
+        return <Alert type="info" showIcon={false} className="stalebanner"
+                      title={`No world loaded. Showing the state from ${seenAt(c.status.last.time)}.`}/>;
     }
     return null;
 }
