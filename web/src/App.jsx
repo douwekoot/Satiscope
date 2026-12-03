@@ -209,8 +209,8 @@ function Banner({go}) {
 }
 
 /* Play / Quit Satisfactory, in the rail just above the foot's separator. Play shows while the game is not running at all
-   (not "running but no world loaded"), like the launcher's Play button; Quit while it runs, after a confirmation. Both are neutral
-   default buttons: red is for no power and derailed only. */
+   (not "running but no world loaded"), like the launcher's Play button; Quit while it runs, after a confirmation. Play keeps its
+   primary (orange) fill on purpose, Douwe's call; Quit is a plain default button: red is for no power and derailed only. */
 function PlayGame({collapsed}) {
     const c = useCompanion();
     const {message} = AntApp.useApp();
@@ -245,7 +245,7 @@ function PlayGame({collapsed}) {
                     </Button>
                 </Popconfirm>
             ) : (
-                <Button className="railplay" icon={<Tabler name="player-play"/>} loading={busy || starting}
+                <Button className="railplay" type="primary" icon={<Tabler name="player-play"/>} loading={busy || starting}
                         aria-label={label}
                         onClick={() => !starting && send('/api/game/launch', 'Could not start Satisfactory')}>
                     {collapsed ? null : label}

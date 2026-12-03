@@ -57,11 +57,12 @@ data API.
 
 | Event    | Data                                          | When                                               |
 |----------|-----------------------------------------------|----------------------------------------------------|
-| `status` | same as `GET /api/status`                     | online or offline change, after each poll          |
-| `live`   | same as `GET /api/live`                       | after each poll (large)                            |
+| `status` | same as `GET /api/status`                     | status changes, including online or game state, and after each poll |
+| `live`   | same as `GET /api/live`                       | after each poll or when live data is recomputed (large) |
 | `tips`   | array of new tips (the whole feed on connect) | tips raised by a poll                              |
-| `alerts` | array of alerts, one batch per poll           | the alert engine raised or reminded                |
+| `alerts` | array of alerts                                | the alert engine raised or reminded an alert, or a test alert was sent |
 | `static` | `{ at }`                                      | new static layers are ready; refetch `/api/static` |
+| `update` | same as `GET /api/update`                     | update state changed                               |
 
 A comment line (`: connected`) is sent first so the headers go out at once.
 

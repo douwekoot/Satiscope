@@ -1,0 +1,214 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ProvenMap code plugin settings",
+  "description": "Settings for .provenmap/config.json. /login writes the project settings; every other setting uses its default until you add it. The credential pair lives in credentials.json, never here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Points your editor at the schema that describes this file."
+    },
+    "baseUrl": {
+      "type": "string",
+      "default": "https://platform.provenmap.com/api",
+      "description": "API endpoint. /login writes the server it signed in against; change it only for a self-hosted instance. PMAP_BASE_URL overrides it. Default: \"https://platform.provenmap.com/api\"."
+    },
+    "branch": {
+      "type": "string",
+      "description": "Git branch the binding is pinned to; /login writes it and it must match the binding. PMAP_BRANCH overrides it."
+    },
+    "boardSlug": {
+      "type": "string",
+      "description": "The board this repo is bound to, the root of its board tree. /login writes it. PMAP_BOARD_SLUG overrides it."
+    },
+    "excludePaths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "node_modules",
+        "dist",
+        ".git",
+        "coverage"
+      ],
+      "description": "Repo-relative directories the analysis never enters; a path and everything under it is skipped. Default: [\"node_modules\",\"dist\",\".git\",\"coverage\"]."
+    },
+    "includeTests": {
+      "type": "boolean",
+      "default": false,
+      "description": "Analyze test files too. Off, test-named files and test trees are left out. Default: false."
+    },
+    "includeSourceReferences": {
+      "type": "boolean",
+      "default": true,
+      "description": "Attach file paths and git-host links to synced nodes and edges; false omits them from /sync. Default: true."
+    },
+    "validation": {
+      "type": "object",
+      "description": "Board checks.",
+      "additionalProperties": false,
+      "properties": {
+        "skipBoardStructureCheck": {
+          "type": "boolean",
+          "default": false,
+          "description": "Skip the board-structure check, which asks a board of more than 8 components to group them. Default: false."
+        }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "description": "How /analyze builds boards.",
+      "additionalProperties": false,
+      "properties": {
+        "subagentModel": {
+          "type": "string",
+          "description": "Model for every parallel layer subagent. /login writes the host's fast model (none on Cursor); \"\" restores the per-layer defaults."
+        },
+        "archetypeGate": {
+          "enum": [
+            "off",
+            "strict"
+          ],
+          "default": "off",
+          "description": "\"strict\" makes /analyze require a settled archetype vocabulary: run /analyze-archetypes first. Default: \"off\"."
+        },
+        "minorFiles": {
+          "enum": [
+            "all",
+            "one-host",
+            "off"
+          ],
+          "default": "all",
+          "description": "Where small helper files land on drill-down boards. \"all\" folds an imported file of at most minorMaxLines lines that exports no class into the node using it; \"one-host\" folds only single-importer files; \"off\" disables the fold. Default: \"all\"."
+        },
+        "minorMaxLines": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 100,
+          "description": "Line cap for the minor-file fold. Files above it are always their own candidates. Default: 100."
+        },
+        "roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra source directories, relative to the repo root, for a layout the build files don't declare. Python, Go, Ruby, Rust and Swift imports resolve against each one. Default: []."
+        },
+        "edgeBudgetPerNode": {
+          "type": "number",
+          "minimum": 0,
+          "default": 2,
+          "description": "Drawn import edges per node on a board, spent strongest first. 1 draws a lean board; 0 draws every resolved relation. Default: 2."
+        },
+        "hubDrawnPerHub": {
+          "type": "number",
+          "minimum": 0,
+          "default": 3,
+          "description": "Consumers a hub (a module more than 40% of the board imports) draws; the rest are listed on the hub node. 0 lists them all. Default: 3."
+        },
+        "plan": {
+          "type": "object",
+          "description": "The board tree /analyze plans.",
+          "additionalProperties": false,
+          "properties": {
+            "maxDepth": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 4,
+              "description": "The deepest layer /analyze plans boards for; clusters below it become proposed boards. null plans as deep as the code demands. Set it before your first /analyze: a stored plan never resizes. Default: 4."
+            },
+            "unitFloor": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 12,
+              "description": "Significant files a cluster needs to become a board of its own. Default: 12."
+            },
+            "maxParallel": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 4,
+              "description": "Boards /analyze --auto builds at once. Default: 4."
+            },
+            "maxBoardsPerRun": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 25,
+              "description": "Boards one /analyze --auto run builds before it stops and asks. Default: 25."
+            },
+            "maxScheduledRefreshes": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 15,
+              "description": "Stale boards one /analyze --scheduled run refreshes; the next scheduled run continues with the rest. Default: 15."
+            }
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "description": "What the analysis counts.",
+      "additionalProperties": false,
+      "properties": {
+        "ignore": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Glob patterns left out of the board tree; matching files belong to no board and no count. Default: []."
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra file extensions to count as source, beyond the built-in language list. Default: []."
+        },
+        "infra": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include infrastructure and schema files: Dockerfiles, Terraform, CI workflows, Kubernetes manifests, SQL migrations, serverless templates. Default: true."
+        }
+      }
+    },
+    "inspect": {
+      "type": "object",
+      "description": "Targets for /inspect.",
+      "additionalProperties": false,
+      "properties": {
+        "urls": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Named app URLs, such as {\"local\": \"http://localhost:3000\"}. /inspect --env <name> opens one. Default: {}."
+        },
+        "defaultEnv": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "description": "The environment /inspect opens when you pass neither --url nor --env. Default: null."
+        },
+        "samples": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "A real path per dynamic route, such as {\"/orders/[id]\": \"/orders/1001\"}. /inspect --pages opens the route there when no captured page links to it. Default: {}."
+        }
+      }
+    }
+  }
+}

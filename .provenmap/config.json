@@ -1,0 +1,17 @@
+{
+  "$schema": "./config.schema.json",
+  "baseUrl": "https://platform.provenmap.com/api",
+  "boardSlug": "satiscope",
+  "branch": "dev",
+  "excludePaths": [
+    "node_modules",
+    "dist",
+    ".git",
+    "coverage"
+  ],
+  "includeTests": false,
+  "includeSourceReferences": true,
+  "analysis": {
+    "subagentModel": "sonnet"
+  }
+}
