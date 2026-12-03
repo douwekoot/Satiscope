@@ -3,7 +3,7 @@
 // level: 'ok'|'watch'|'warn', windowMin, samples }, battery: { state: 'none'|'charging'|'draining'|'idle', pct, netMW,
 // minutesLeft|null, minutesToFull|null }, notes: string[] }. A 404 or 503 (no endpoint, no history) hides the card.
 import {useEffect, useState} from 'react';
-import {Card, Flex, Statistic, Typography} from 'antd';
+import {Card, Flex, Statistic, Tooltip, Typography} from 'antd';
 import {CheckCircleFilled, ClockCircleOutlined, ExclamationCircleFilled} from '@ant-design/icons';
 import {C} from './theme.js';
 import {fmt} from './common.jsx';
@@ -132,7 +132,7 @@ export default function ForecastCard({lead}) {
     const fact = (label, value, small) => (
         <div className="fact">
             <div className="ktitle">{label}</div>
-            <div className="fval num">{value}{small ? <small>{small}</small> : null}</div>
+            <div className="fval num">{value}{small ? <Tooltip title="Megawatts per hour: how fast the value rises or falls."><small tabIndex={0}>{small}</small></Tooltip> : null}</div>
         </div>
     );
     return (
@@ -180,7 +180,7 @@ export function ForecastFigure() {
                 Power forecast</Flex>}
                        value={lim} className="nowrap"/>
             <Typography.Text type="secondary"
-                             style={{fontSize: 12}}>{timed ? 'to limit · ' : p.headroomMW > 0 ? 'on this trend · ' : ''}{signed(p.trendMWPerHour)} MW/h{bat ? ` · ${bat}` : ''}</Typography.Text>
+                             style={{fontSize: 12}}>{timed ? 'to limit · ' : p.headroomMW > 0 ? 'on this trend · ' : ''}{signed(p.trendMWPerHour)} <Tooltip title="Megawatts per hour: how fast the value rises or falls."><span tabIndex={0}>MW/h</span></Tooltip>{bat ? ` · ${bat}` : ''}</Typography.Text>
         </>
     );
 }

@@ -260,7 +260,7 @@ function infoOf(o, M, S) {
                 children: o.prod != null ? `${o.prod}%` : '–'
             }, ...(o.speed ? [{
                 key: 'c',
-                label: 'Clock speed',
+                label: <Tooltip title="The machine's overclock setting. 100% is the normal rate."><span tabIndex={0}>Clock speed</span></Tooltip>,
                 children: `${o.speed}%`
             }] : []), ...(o.shards ? [{key: 'h', label: 'Power shards', children: o.shards}] : []), {
                 key: 'w',
@@ -1300,7 +1300,11 @@ export default function MapPage({go}) {
     const keyPanel = (
         <Flex vertical gap={8} style={{width: 250, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4}}>
             {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['moving', 'Train moving'], ['docked', 'Train docked'], ['hatch', 'Train stopped §'], ['derailed', 'Train derailed ‡'], ['supply', 'Short on input'], ['merged', 'Merged at this zoom']].map(([s, l]) =>
-                <Flex key={s} align="center" gap={8}><KeyMark sev={s}/>{l}</Flex>)}
+                <Flex key={s} align="center" gap={8}><KeyMark sev={s}/>
+                    {s === 'red' ? <Tooltip title="No power: the machine's circuit is not supplying it."><span tabIndex={0}>{l}</span></Tooltip>
+                        : s === 'hatch' ? <Tooltip title="Train stopped: it is not moving and not docked."><span tabIndex={0}>{l}</span></Tooltip>
+                            : s === 'derailed' ? <Tooltip title="Train derailed: it left the track and needs your help."><span tabIndex={0}>{l}</span></Tooltip>
+                                : l}</Flex>)}
             <Divider style={{margin: '2px 0'}}/>
             <div className="ktitle">Reading the map</div>
             <div className="sub">A number on a marker counts the machines merged into it at this zoom. Zoom in to split them.</div>

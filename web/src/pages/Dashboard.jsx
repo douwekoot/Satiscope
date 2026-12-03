@@ -108,7 +108,7 @@ function TopBar({M, sel, onSel}) {
             <Tooltip title={`Peak ${fmt(p.peak)} MW, now ${Math.round((p.used / p.cap) * 100)}%`}>
                 <span><Statistic styles={FAV_STAT} title={trip ?
                     <Flex align="center" gap={6}><Mark sev="red" size={10}/><span>Power used<span
-                        style={{color: C.red}}>, fuse tripped †</span></span></Flex> : 'Power used'} value={p.used}
+                    style={{color: C.red}}>, fuse tripped <Tooltip title="No power: the machine's circuit is not supplying it."><span tabIndex={0}>†</span></Tooltip></span></span></Flex> : 'Power used'} value={p.used}
                                  suffix={`/ ${fmt(p.cap)} MW`}/></span>
             </Tooltip>
         ) : <Statistic styles={FAV_STAT} title="Power used" value="–"/>,
@@ -443,7 +443,7 @@ function DetailPanel({M, s, go, curKey, onAct, narrow}) {
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap'
                 }}>{m.recipe}{narrow || !m.area ? '' : ` · ${M.areaName(m.area)}`}</span>
-                <span>{stateLabel(m.state)}</span><span className="num sub" title="Clock speed">Clock {m.speed}%</span>
+                <span>{stateLabel(m.state)}</span><Tooltip title="The machine's overclock setting. 100% is the normal rate."><span className="num sub" tabIndex={0}>Clock {m.speed}%</span></Tooltip>
             </Flex>
         </List.Item>
     );
