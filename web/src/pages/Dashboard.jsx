@@ -379,7 +379,7 @@ function ProblemList({list, curKey, onPick, onAct}) {
                                                        e.stopPropagation();
                                                        toggle(r.fam);
                                                    }}>
-                                               {r.isOpen ? 'Show fewer' : `${r.n} more ${r.label}`}</Button>
+                                               {r.isOpen ? 'Show fewer' : `${r.n} more ${r.n === 1 ? r.label.replace(/^items /, 'item ').replace(/s$/, '') : r.label}`}</Button>
                                        ) : <Flex align="center" gap={6} style={{minWidth: 0}}><Mark
                                            sev={r.sev} size={10}/><span className="clamp2" title={t}
                                                                         style={{fontWeight: r.key === curKey ? 600 : 400}}>{t}</span></Flex>)

@@ -179,15 +179,15 @@ export default function Doctor({go}) {
                                    value: t,
                                    label: t === 'Supply' ? <Tooltip title="Lines short because too little is made. Items running short are on the Dashboard."><span>{t} {count(t)}</span></Tooltip> : `${t} ${count(t)}`,
                                }))}/>
-                    <Checkbox checked={rootsOnly} onChange={(e) => setRootsOnly(e.target.checked)}>Root causes
-                        only</Checkbox>
-                    {nBacked ? <Checkbox checked={showBacked} onChange={(e) => setShowBacked(e.target.checked)}>Backed up
-                        ({nBacked})</Checkbox> : null}
+                    <Tooltip title="Hide problems that only follow from another problem."><Checkbox checked={rootsOnly} onChange={(e) => setRootsOnly(e.target.checked)}>Root causes
+                        only</Checkbox></Tooltip>
+                    {nBacked ? <Tooltip title="Lines that cannot send their output because the next step is full."><Checkbox checked={showBacked} onChange={(e) => setShowBacked(e.target.checked)}>Backed up
+                        ({nBacked})</Checkbox></Tooltip> : null}
                     {nHidden ? <Checkbox checked={showHid} onChange={(e) => setShowHid(e.target.checked)}>Hidden
                         ({nHidden})</Checkbox> : null}
                     {doc.filling?.length ?
-                        <Checkbox checked={showFill} onChange={(e) => setShowFill(e.target.checked)}>Filling up
-                            ({doc.filling.length})</Checkbox> : null}
+                        <Tooltip title="Lines that are short now but already receive almost all they need."><Checkbox checked={showFill} onChange={(e) => setShowFill(e.target.checked)}>Filling up
+                            ({doc.filling.length})</Checkbox></Tooltip> : null}
                 </>
             ) : null}
         </Flex>
