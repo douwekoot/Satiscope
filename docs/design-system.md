@@ -162,24 +162,27 @@ colours; orange and red stay reserved. Thresholds and problem types live in Sett
 
 ### 4.6a Factory doctor
 
-Doctor page (`pages/Doctor.jsx`, parts in `doctor.jsx`): diagnoses list beside the picked one's detail (Split from 1100
-px), one row per diagnosis with its loss. Detail order: place, What to do, needed vs arrives meter (`Progress`, orange
-below 100%, grey for backed up), facts, Map preview (zoomed to fit the machines, belts and pipes at them in orange),
-Fixes (each with a tick, the Work check-off, and Add to Work as a toggle: Task added, then grey, hover shows Remove from
-tasks), Chain (`Timeline`, Root cause `Tag`), Machines (`Table`), then Resolve, Snooze (time set in Settings, default 1
-hour) and Dismiss with Show on map; hidden diagnoses are listed under Hidden with Restore. Ticking every fix resolves
-it. Guesses carry a grey "Likely" `Tag` with a tooltip. Backed up is grey (`blocked` mark) and stays off the Dashboard.
-Factory windows list their diagnoses with Open in Doctor.
+Doctor page (`pages/Doctor.jsx`, parts in `doctor.jsx`): one toolbar row (Diagnoses / By factory, type Segmented with
+counts, a **Show** Dropdown with Root causes only, Backed up lines, Filling up and Hidden with their counts, and an "n
+extra on" `Tag`). Below it the list beside the picked one's detail (Split from 1100 px, filling the window, each
+scrolling inside its card). List columns: Problem (mark, title, "type · area · line") and Loss, with a tooltip. Detail
+order: place, What to do, a meter named after the item with a label at each end (Arrives now, Needed for full output;
+orange below 100%, grey for backed up), facts, Fixes (`Table`: tick (the Work check-off), fix and effect, Now, Target,
+Add to Work as a toggle: Task added, then grey, hover shows Remove from tasks), a `Collapse` with Cause chain (`Timeline`,
+Root cause `Tag`), Machines (`Table`) and Map preview, all closed at first and remembered, then Resolve, Snooze (time set
+in Settings, default 1 hour) and Dismiss with Show on map; hidden diagnoses are listed under Hidden with Restore. Ticking
+every fix resolves it. Guesses carry a grey "Likely" `Tag` with a tooltip. Backed up is grey (`blocked` mark) and stays
+off the Dashboard. Factory windows list their diagnoses with Open in Doctor.
 
-### 4.6b Overview mosaic
+### 4.6b Overview
 
-The Overview is pictures, not tables: a strip with power (one bar: consumption fill, max consumption tick, capacity
-end), trains (pills: moving filled, parked hollow, stopped orange square, derailed red square) and storage (one square
-per container, full ones light), each opening its page; then one cell per machine grouped by factory (Factories, Power
-plants, Mining outposts, problems first). Cell shape is the kind (square machine, diamond extractor, circle generator),
-fill the state (filled producing, two bars backed up, hollow idle, orange needs attention, red triangle no power), with the key
-in the card header. Hover shows counts and the "What to do", click opens the centred factory window. A factory with a problem names the lines behind it under its cells
-("No power: 1 Iron Ore", "Attention: 4 Rotor, 2 Screw, 3 more").
+A strip with power (one bar: consumption fill, max consumption tick, capacity end), trains (pills: moving filled, parked
+hollow, stopped orange square, derailed red square) and storage (one square per container, full ones light), each
+opening its page. Then Factories: one key row, then one row per factory sorted by state (no power, needs attention,
+backed up, idle, producing): state `Mark`, name and what it makes, the What to do sentence ("Nothing to do." when there
+is none), a box per machine type with its count and how many are not simply producing (border orange for needs
+attention, red for no power, grey otherwise, always with a mark and words), then in, out and capacity with Open details.
+Problems only (`Switch`) keeps no power, needs attention and backed up. A row opens the centred factory window.
 
 ### 4.7 Pages
 

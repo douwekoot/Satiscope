@@ -234,7 +234,7 @@ Doctor page says it is still watching while the list is empty and `pending` is a
     "title": "Belt limit", "item": "Copper Ingot", "area": "A2", "areaName": "Copper fields", "where": "Copper Sheet line",
     "need": 320, "got": 270, "unit": "/min", "loss": "−25 /min Copper Sheet",
     "rule": "Copper Ingot arrives at 270 /min, the Mk.3 belt limit. Upgrade the input belt to Mk.4.",
-    "fixes": [["Upgrade the input belt to Mk.4 (480 /min).", "All 16 Constructors can run: +25 /min Copper Sheet."]],
+    "fixes": [["Upgrade the input belt to Mk.4 (480 /min).", "All 16 Constructors can run: +25 /min Copper Sheet.", "Mk.3", "Mk.4"]],
     "facts": [["Input belt", "Mk.3, 270 /min"]],
     "chain": [{ "key": "limit-...", "title": "Belt limit: Copper Ingot", "where": "Copper fields · 270 of 320 /min", "sev": "orange", "root": true }],
     "root": true, "causedBy": null, "since": 1789999000000,
@@ -252,7 +252,8 @@ Doctor page says it is still watching while the list is empty and `pending` is a
   them). Null when unknown.
 - `chain`: from the first cause to what it slows further down. Steps with a `key` are diagnoses of their own. `causedBy`
   names the diagnosis that causes this one across factories; `root` is true when nothing does.
-- `fixes`: `[action, effect]` pairs with exact numbers (clock for the same output, machines that run, rate to add).
+- `fixes`: `[action, effect, now?, target?]` with exact numbers (clock for the same output, machines that run, rate to
+  add). `now` and `target` are short values (a clock, a rate, a belt tier) where the fix changes one; else absent.
 - `filling`: lines that get what they need in total while the last machines still fill up. Not problems.
 
 ## Writing a client

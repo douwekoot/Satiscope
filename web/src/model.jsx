@@ -24,6 +24,8 @@ export const RULES = {
     machineNoPower: 'Connect it to a power pole or remove it.',
     derailed: 'Off the track. Re-rail it or rebuild the track.',
     stopped: 'Stopped between stations. Check the track and signals.',
+    backedUp: (n) => `${plural(n, 'machine', 'machines')} backed up: free the output belt.`,
+    idle: 'All machines are idle. Check their inputs and power.',
     fuse: 'Machines on this circuit have stopped. Reduce load or add power, then reset the fuse.',
     batteryEmpty: 'The circuit uses more than it makes. The fuse trips next: add power or cut load.',
     batteryLow: (min) => `Empty in about ${min} min. Add power or cut load before then.`,

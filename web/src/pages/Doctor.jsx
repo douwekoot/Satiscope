@@ -6,6 +6,7 @@ import {
     Button,
     Card,
     Checkbox,
+    Dropdown,
     Empty,
     Flex,
     Modal,
@@ -13,10 +14,11 @@ import {
     Segmented,
     Skeleton,
     Table,
+    Tag,
     Tooltip,
     Typography
 } from 'antd';
-import {AimOutlined, DownOutlined, ExpandOutlined, EyeOutlined, UpOutlined} from '@ant-design/icons';
+import {AimOutlined, DownOutlined, ExpandOutlined, EyeOutlined, FilterOutlined, QuestionCircleOutlined, UpOutlined} from '@ant-design/icons';
 import {C} from '../theme.js';
 import {gameState, useCompanion} from '../companion.jsx';
 import {Mark, Split} from '../common.jsx';
@@ -40,7 +42,7 @@ function DiagTable({list, picked, onPick, onOpen, go, hid}) {
         {key: 'map', icon: <AimOutlined/>, label: 'Show on map'},
     ], (k) => (k === 'open' ? onOpen(d.key) : go('map', 'doc-' + d.key)));
     return (
-        <Table size="small" pagination={false} rowKey="key" dataSource={rows} scroll={{y: 640}} className="wrap2"
+        <Table size="small" pagination={false} rowKey="key" dataSource={rows} className="wrap2"
                rowClassName={(d) => (d.fold ? 'foldrow' : d.key === picked ? 'picked' : '')}
                onRow={(d) => (d.fold ? {onClick: () => toggle(d.fam), style: {cursor: 'pointer'}} : {
                    onClick: () => onPick(d.key), onDoubleClick: () => onOpen(d.key), onContextMenu: (e) => {
@@ -56,7 +58,7 @@ function DiagTable({list, picked, onPick, onOpen, go, hid}) {
                }}
                columns={[
                    {
-                       title: 'Diagnosis', key: 'd', render: (_, d) => (d.fold ? (
+                       title: 'Problem', key: 'd', render: (_, d) => (d.fold ? (
                            <Button type="link" size="small" className="foldbtn" aria-expanded={!!d.isOpen}
                                    icon={d.isOpen ? <UpOutlined style={{fontSize: 10}}/> : <DownOutlined style={{fontSize: 10}}/>}
                                    onClick={(e) => {
@@ -69,13 +71,16 @@ function DiagTable({list, picked, onPick, onOpen, go, hid}) {
                                <div className="sub" style={{
                                    paddingLeft: 22,
                                    marginTop: 2
-                               }}>{d.areaName} · {d.where}{hid[hidKey(d.key)] ? ` · ${HOW_LABEL[hid[hidKey(d.key)].how]}` : ''}</div>
+                               }}>{d.type} · {d.areaName} · {d.where}{hid[hidKey(d.key)] ? ` · ${HOW_LABEL[hid[hidKey(d.key)].how]}` : ''}</div>
                            </div>
                        ))
                    },
-                   {title: 'Type', dataIndex: 'type', key: 't', width: 96, responsive: ['md']},
                    {
-                       title: 'Loss',
+                       title: (
+                           <Tooltip title="What the factory loses because of this problem.">
+                               <span tabIndex={0}>Loss <QuestionCircleOutlined/></span>
+                           </Tooltip>
+                       ),
                        key: 'l',
                        align: 'right',
                        render: (_, d) => (d.fold ? null : <span className="num" style={{whiteSpace: 'nowrap'}}>{d.loss}</span>)
@@ -141,6 +146,7 @@ export default function Doctor({go}) {
     const [showBacked, setShowBacked] = useStore('sc-doc-backed', false);
     const [hid] = useStore('sc-hidden', {});
     const [picked, setPicked] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
+    const [showOpen, setShowOpen] = useState(false);
     const [open, setOpen] = useState(null);
 
     const every = doc?.diagnoses || [];
@@ -168,8 +174,20 @@ export default function Doctor({go}) {
         description="Game not running"/></Card>;
 
     const banner = null; // paused already shows in the header
+    // One Show menu holds every extra list, with how many rows each one is about.
+    const opt = (key, on, set, label, n) => ({
+        key, label: <Checkbox checked={on} style={{pointerEvents: 'none'}} tabIndex={-1}>{label} <span
+            className="sub num">({n})</span></Checkbox>, onClick: () => set(!on),
+    });
+    const showItems = [
+        opt('roots', rootsOnly, setRootsOnly, 'Root causes only', `${all.filter((d) => !d.root).length} ${rootsOnly ? 'hidden' : 'caused'}`),
+        opt('backed', showBacked, setShowBacked, 'Backed up lines', nBacked),
+        opt('filling', showFill, setShowFill, 'Filling up', doc.filling?.length || 0),
+        opt('hidden', showHid, setShowHid, 'Hidden', nHidden),
+    ];
+    const extras = [showBacked && nBacked, showFill && doc.filling?.length, showHid && nHidden].filter(Boolean).length;
     const tools = (
-        <Flex gap="8px 16px" wrap align="center">
+        <Flex gap={8} wrap align="center">
             <Segmented value={view} onChange={setView}
                        options={[{value: 'diagnoses', label: 'Diagnoses'}, {value: 'factories', label: 'By factory'}]}/>
             {view === 'diagnoses' ? (
@@ -179,15 +197,13 @@ export default function Doctor({go}) {
                                    value: t,
                                    label: t === 'Supply' ? <Tooltip title="Lines short because too little is made. Items running short are on the Dashboard."><span>{t} {count(t)}</span></Tooltip> : `${t} ${count(t)}`,
                                }))}/>
-                    <Checkbox checked={rootsOnly} onChange={(e) => setRootsOnly(e.target.checked)}>Root causes
-                        only</Checkbox>
-                    {nBacked ? <Checkbox checked={showBacked} onChange={(e) => setShowBacked(e.target.checked)}>Backed up
-                        ({nBacked})</Checkbox> : null}
-                    {nHidden ? <Checkbox checked={showHid} onChange={(e) => setShowHid(e.target.checked)}>Hidden
-                        ({nHidden})</Checkbox> : null}
-                    {doc.filling?.length ?
-                        <Checkbox checked={showFill} onChange={(e) => setShowFill(e.target.checked)}>Filling up
-                            ({doc.filling.length})</Checkbox> : null}
+                    <Dropdown trigger={['click']} open={showOpen} menu={{items: showItems}}
+                              onOpenChange={(o, info) => {
+                                  if (info?.source !== 'menu') setShowOpen(o);
+                              }}>
+                        <Button icon={<FilterOutlined/>} aria-expanded={showOpen}>Show</Button>
+                    </Dropdown>
+                    {extras ? <Tag variant="outlined" style={{marginInlineEnd: 0}}>{extras} extra on</Tag> : null}
                 </>
             ) : null}
         </Flex>
@@ -222,16 +238,16 @@ export default function Doctor({go}) {
     )) : null;
 
     return (
-        <div className="stack">
+        <div className="stack docfit">
             {banner}
             {tools}
             <Split id="doctor" cls="wide2" bp={1100} init={44} min={28}>
-                <Card size="small" title={`Diagnoses ${list.length}`} styles={{body: {padding: 0}}}>
+                <Card size="small" className="doclist" title={`Diagnoses ${list.length}`} styles={{body: {padding: 0}}}>
                     <DiagTable list={list} picked={cur?.key} onPick={pick} onOpen={setOpen} go={go} hid={hid}/>
                     {fillRows}
                 </Card>
                 {cur ? (
-                    <Card size="small" title={<DiagTitle d={cur} strong/>}
+                    <Card size="small" className="docdetail" title={<DiagTitle d={cur} strong/>}
                           extra={<Button type="text" size="small" aria-label="Open details" icon={<ExpandOutlined/>}
                                          onClick={() => setOpen(cur.key)}/>}>
                         <DiagDetail key={cur.key} d={cur} onPick={pick} go={go}/>

@@ -270,8 +270,8 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `storage[].full` from `health.storageFullIds`); fuse and battery problems come from `health.power.circuits`
   (`src/analysis.js` `healthOf`); `common.jsx` `DetailLead` is the one detail lead (place, What to do, facts) for
   Dashboard, Trains and Map, `Mark` the state icons (each state its own shape: derailed ✕, docked square, unchanged
-  clock); `pages/` holds Doctor (`pages/Doctor.jsx` + `doctor.jsx`: diagnoses list with type filter, Root causes only,
-  Filling up, By factory; detail with What to do, needed vs arrives meter, fixes with Add to Work (own task in phase
+  clock); `pages/` holds Doctor (`pages/Doctor.jsx` + `doctor.jsx`: diagnoses list with type filter and a Show menu (Root
+  causes only, Backed up, Filling up, Hidden), By factory, fixes as a table with Now and Target (`fixes[2..3]`); detail with What to do, needed vs arrives meter, fixes with Add to Work (own task in phase
   Fix, `sc-work-user`), chain as a Timeline, machines; a map preview with the diagnosis' belts and pipes highlighted
   (`DiagMap`); Resolve/Snooze/Dismiss and the fix ticks live in `doctorstate.jsx` (shared `sc-hidden` as the
   Dashboard's, `sc-work-done` for fixes as `fix:<diagnosis>:<n>`, `sc-doc-snooze` set on Settings; `useDoctorLifecycle`
@@ -286,11 +286,10 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `#/dashboard?show=<key>`, which the Dashboard reads as its first selection), Overview (Mosaic layout, the whole save at a glance: a
   strip with power as one bar (consumption, max consumption tick, capacity), trains as pills (moving filled, parked
   hollow, stopped orange square, derailed red square) and storage as one square per container, each opening its page;
-  then "Every machine": one cell per machine, extractor and generator, grouped by factory under Factories, Power plants
-  and Mining outposts (area `role`; your own groups in `sc-factories` count as factories), problem factories first.
-  Cell shape is the kind (square, diamond, circle), fill the state (filled producing, two bars backed up, hollow idle,
-  orange in a doctor diagnosis, red no power); generators take the smallest area box that holds them. Hover shows the
-  counts and "What to do", click or the right-click menu opens the centred factory window, which lists its doctor
+  then Factories: one row per factory (`rowsOf`; areas with machines, extractors or generators, plus your own groups in
+  `sc-factories`), sorted by state, with what it makes, its What to do sentence (`RULES`), a box per machine type with
+  counts, in and out, and a Problems only switch (`sc-ov-problems`); generators take the smallest area box that holds
+  them. A row or the right-click menu opens the centred factory window, which lists its doctor
   diagnoses and opens from `#/overview?show=area:<id>`. Power switches are a table on Power), Trains, Power, Work, Storage (containers with
   full/stale/empty from `StorageWatch`, stock per item; Show on map sends `store:<id>`), Settings (`pages/Settings.jsx`:
   History retention and Backups; alert options are still in the old map) and the Map tab. The rail order is Dashboard,
@@ -302,7 +301,8 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   time gaps); `forecast.jsx` `ForecastCard` reads `/api/forecast` and hides on 404/503, `ForecastFigure` is the
   Dashboard favourite `forecast`. `history.jsx` holds `useHistory`, the shared range (`sc-history-range`, `RangePick`)
   and `HistoryGate` (loading, off, none, empty and few-samples states); `#/history` opens Power; the Dashboard forecast
-  favourite opens Power. The Map tab (`pages/MapPage.jsx` + `map/`) is a new map, not the old page: `MapCanvas.jsx`
+  favourite opens Power. The Map tab (`pages/MapPage.jsx` + `map/`; Key and Layers in a panel docked beside the map,
+  `sc-map-panel`, `sc-map-tab`; below the detail band only areas of `LARGE_AREA` machines or power plants are named) is a new map, not the old page: `MapCanvas.jsx`
   draws the world image, grid, belts, rails, power lines, resource nodes (from `/api/static` `resourceNodes`) and
   markers on one canvas in metres (world bounds as in `public/map.js`, an 8 x 8 grid A to H by 1 to 8), skips line
   points under 0.7 px apart, and hit-tests clicks by hand; `worldbg.js` loads `/assets/world-map.jpg` (never committed;

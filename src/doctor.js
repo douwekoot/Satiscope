@@ -213,7 +213,8 @@ export function diagnose(data = {}, areas = [], opts = {}) {
                     facts: [['Machines', `${machines(ms.length, name)}, ${runs} running`], ['Clock', pct(clock)]],
                 };
                 const runsText = `${fmt(got)} ${u} of ${item} runs ${runs} of ${machines(ms.length, name)}.`;
-                const clockFix = [`Or set ${allOf(ms.length, name)} to ${pct(setClock)}.`, 'Same output as now, with a steady flow and no empty machines.'];
+                const clockFix = [`Or set ${allOf(ms.length, name)} to ${pct(setClock)}.`, 'Same output as now, with a steady flow and no empty machines.', pct(clock), pct(setClock)];
+                const arrival = [`${fmt(got)} ${u}`, `${fmt(need)} ${u}`];
                 if (kind === 'limit') {
                     const up = tier.next;
                     Object.assign(d, {
@@ -221,8 +222,8 @@ export function diagnose(data = {}, areas = [], opts = {}) {
                         rule: `${item} arrives at ${fmt(got)} ${u}, the ${tier.name} ${tier.kind} limit. ${up ? `${tier.kind === 'belt' ? 'Upgrade the input belt' : 'Replace the input pipe'} to ${up.name}.` : 'Split the input over two lines.'}`,
                         fixes: [
                             up
-                                ? [`${tier.kind === 'belt' ? 'Upgrade the input belt' : 'Replace the input pipe'} to ${up.name} (${fmt(up.rate)} ${u}).`, `All ${machines(ms.length, name)} can run${lostOut >= 0.05 && main ? `: +${fmt(lostOut)} ${unit(main)} ${main}` : ''}.`]
-                                : [`Add a second input ${tier.kind}.`, `Brings the missing ${fmt(add)} ${u}.`],
+                                ? [`${tier.kind === 'belt' ? 'Upgrade the input belt' : 'Replace the input pipe'} to ${up.name} (${fmt(up.rate)} ${u}).`, `All ${machines(ms.length, name)} can run${lostOut >= 0.05 && main ? `: +${fmt(lostOut)} ${unit(main)} ${main}` : ''}.`, tier.name, up.name]
+                                : [`Add a second input ${tier.kind}.`, `Brings the missing ${fmt(add)} ${u}.`, ...arrival],
                             clockFix,
                         ],
                     });
@@ -231,14 +232,14 @@ export function diagnose(data = {}, areas = [], opts = {}) {
                     Object.assign(d, {
                         type: 'Supply', title: `Starved of ${item}`,
                         rule: `${runsText} Add ${fmt(add)} ${u} ${item}, or set ${allOf(ms.length, name)} to ${pct(setClock)}.`,
-                        fixes: [[`Add ${fmt(add)} ${u} ${item}.`, `All ${machines(ms.length, name)} run.`], clockFix],
+                        fixes: [[`Add ${fmt(add)} ${u} ${item}.`, `All ${machines(ms.length, name)} run.`, ...arrival], clockFix],
                     });
                     d.facts.unshift([`${item} in the world`, `Made ${fmt(w.made)}, used ${fmt(w.used)} ${u}`]);
                 } else {
                     Object.assign(d, {
                         type: 'Transport', title: `${item} does not arrive`,
                         rule: `Enough ${item} is made, but only ${fmt(got)} of ${fmt(need)} ${u} arrives here. Check the belts and splitters into this line.`,
-                        fixes: [[`Bring ${fmt(add)} ${u} more ${item} to this line.`, `All ${machines(ms.length, name)} run.`], clockFix],
+                        fixes: [[`Bring ${fmt(add)} ${u} more ${item} to this line.`, `All ${machines(ms.length, name)} run.`, ...arrival], clockFix],
                     });
                 }
                 diagnoses.push(d);
@@ -282,8 +283,8 @@ export function diagnose(data = {}, areas = [], opts = {}) {
                             ? `Only ${fmt(taken)} ${u} of ${item} is taken. Pause ${pause} of ${machines(ms.length, name)}, or send the rest to an AWESOME Sink.`
                             : `Only ${fmt(taken)} ${u} of ${item} is taken. Set ${allOf(ms.length, name)} to ${pct(setClock)}, or send the rest to an AWESOME Sink.`,
                     fixes: [
-                        taken < 0.05 ? [`Pause ${ms.length === 1 ? `the ${name}` : `all ${machines(ms.length, name)}`}.`, 'Less Consumption. Nothing is lost.']
-                            : pause > 0 ? [`Pause ${pause} of ${machines(ms.length, name)}.`, 'Less Consumption. Nothing is lost.'] : [`Set ${allOf(ms.length, name)} to ${pct(setClock)}.`, 'Less Consumption. Nothing is lost.'],
+                        taken < 0.05 ? [`Pause ${ms.length === 1 ? `the ${name}` : `all ${machines(ms.length, name)}`}.`, 'Less Consumption. Nothing is lost.', `${ms.length} on`, '0 on']
+                            : pause > 0 ? [`Pause ${pause} of ${machines(ms.length, name)}.`, 'Less Consumption. Nothing is lost.', `${ms.length} on`, `${keep} on`] : [`Set ${allOf(ms.length, name)} to ${pct(setClock)}.`, 'Less Consumption. Nothing is lost.', pct(clock), pct(setClock)],
                         ['Or send the output to an AWESOME Sink.', `${fmt(made - taken)} ${u} more ${item} for points.`],
                     ],
                     facts: [['Made at full clock', `${fmt(made)} ${u}`], ['Taken', `${fmt(taken)} ${u}`], ['Machines', `${machines(ms.length, name)}, ${ms.length - blocked.length} running`]],
@@ -395,7 +396,7 @@ export function diagnose(data = {}, areas = [], opts = {}) {
                 rule: rate
                     ? `${fmt(got)} ${u} of ${fuel} runs ${run} of ${machines(gs.length, name)}. Add ${fmt(need - got)} ${u} ${fuel} to get ${fmt(lost)} MW back.`
                     : `${machines(empty.length, name)} have no ${fuel}. Feed them to get ${fmt(lost)} MW back.`,
-                fixes: [[rate ? `Add ${fmt(need - got)} ${u} ${fuel}.` : `Feed ${fuel} to ${machines(empty.length, name)}.`, `+${fmt(lost)} MW Capacity.`],
+                fixes: [[rate ? `Add ${fmt(need - got)} ${u} ${fuel}.` : `Feed ${fuel} to ${machines(empty.length, name)}.`, `+${fmt(lost)} MW Capacity.`, ...(rate ? [`${fmt(got)} ${u}`, `${fmt(need)} ${u}`] : [])],
                     ['Or move load off this circuit.', 'Until the fuel is back, the circuit has less Capacity.']],
                 facts: [['Generators', `${machines(gs.length, name)}, ${run} running`], ['Capacity lost', `${fmt(lost)} MW`], ...(circuit != null ? [['Circuit', `${circuit}`]] : [])],
                 machines: rows(fuelSlot),

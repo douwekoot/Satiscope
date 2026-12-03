@@ -122,8 +122,10 @@ Coverage bars. Ant Progress, small. Grey while covered, orange when below 100%.
 Figure and filter controls. Segmented, small, for view switches (Short, Surplus, All). Counts go inside the label.
 
 Map page. A toolbar above the map: an AutoComplete search grouped by Areas, Trains and stations, and Machines (selecting
-flies to the result), a Layers Popover with grouped checkboxes (Factory, Transport, Power, World), a "Problems only"
-Switch and a Key Popover. The map fills the rest of the window. Vertical zoom buttons (+, −, whole map, go to player)
+flies to the result), Pin, an All / Problems only Segmented and Hide panel (Key and layers when hidden). A 300 px panel
+docked right of the map switches between Key and Layers (grouped checkboxes: Factory, Transport, Power, World); nothing
+floats over the factories. It starts open from 992 px. Below the detail zoom only large areas (8 machines or a power
+plant) carry their name, and zoomed out each area has one problem count. The map fills the rest of the window. Vertical zoom buttons (+, −, whole map, go to player)
 top right, a scale bar with the grid cell and metre readout bottom left, and a "Colour map / Dark map" Segmented bottom
 right. A 360 px detail card floats over the right of the map, the zoom buttons stepping left of it, so the map keeps its
 size (a bottom Drawer on narrow screens); it is built like the Dashboard detail: action sentence, facts, machine rows.
@@ -157,9 +159,9 @@ History charts live on Power; there is no History page
 the consumption, max consumption and capacity figures, the meter and, under a divider, power over time in the look of
 the in-game power graph: a dark panel with plain solid lines (Consumption orange, Max consumption cyan, Capacity light grey, the game's
 colours, the one exception to the colour rules), a legend under it with the live values, and a segmented battery gauge
-on the right. Overview has no charts: it is the
-machine mosaic (one cell per machine, grouped by factory, shape per kind and fill per state) under a strip of power,
-trains and storage drawn as pictures. Each chart card carries a small Segmented range (5 min,
+on the right. Overview has no charts: it is a
+list of factories (state mark, name and what it makes, What to do, a box per machine type, in and out) under a strip of
+power, trains and storage drawn as pictures. Each chart card carries a small Segmented range (5 min,
 10 min, 30 min, Custom with Last 1 h, 24 h, 7 d inside its picker), one shared choice. No taglines or explainer lines under card titles.
 
 Right-click menu (`web/src/contextmenu.jsx`): one Ant Dropdown opened at the pointer, plain menu items with Ant icons,

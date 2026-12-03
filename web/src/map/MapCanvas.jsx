@@ -142,6 +142,8 @@ function describe(o) {
 }
 
 const ICON_PX = 30; // area icon side when zoomed out
+// Below the detail band only large areas carry their name; the others show it on hover or when picked.
+const LARGE_AREA = 8; // machines
 
 /** What the zoom band draws for these props (map/zoom.js), or null when detail by zoom is off (mini maps). */
 export function planFor(P, scale) {
@@ -604,13 +606,15 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         // The selected area's name goes first, then bigger areas. Zoomed out, icons stand in for the names.
         if (!zoomedOut) for (const a of m.areas) {
             if (areaHidden?.has(`a:${a.id}`)) continue;
-            if (!(v.scale > 0.04 || a.machines >= 4 || a.role === 'power')) continue;
+            const small = (a.machines || 0) < LARGE_AREA && a.role !== 'power' && sel !== `area-${a.id}`;
+            if (plan ? small && plan.band !== 'detail' : !(v.scale > 0.04 || a.machines >= 4 || a.role === 'power')) continue;
             const cx = (a.box[0] + a.box[2]) / 2;
             const cy = (a.box[1] + a.box[3]) / 2;
             if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1) continue;
             const cat = v.scale > 0.1 ? areaCats?.get(`a:${a.id}`) : null;
             name(sel === `area-${a.id}` ? 2.9 : 2 + Math.min(0.5, (a.machines || 0) / 10000), a.name,
-                [[sx(a.box[2]) + 10, sy(cy)]], {font: '500 12px Roboto, sans-serif', sub: cat ? `  ${cat}` : null});
+                [[sx(a.box[2]) + 10, sy(cy)], [sx(a.box[0]) - 10, sy(cy), 'right'], [sx(cx), sy(a.box[1]) - 14, 'center'], [sx(cx), sy(a.box[3]) + 16, 'center']],
+                {font: '500 12px Roboto, sans-serif', sub: cat ? `  ${cat}` : null});
         }
     }
     if (L.has('drawings')) for (const p of pinList) if (p.shape) drawShapePin(ctx, p, {
@@ -641,6 +645,11 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         ctx.globalAlpha = 1;
         block(x, y, ICON_PX / 2);
         if (sel === `area-${i.area.id}`) selRing(x, y, ICON_PX / 2 + 8);
+        if ((i.area.machines || 0) >= LARGE_AREA || sel === `area-${i.area.id}`) {
+            name(2 + Math.min(0.5, (i.area.machines || 0) / 10000), i.area.name,
+                [[x, y + ICON_PX / 2 + 10, 'center'], [x + ICON_PX / 2 + 8, y], [x - ICON_PX / 2 - 8, y, 'right'], [x, y - ICON_PX / 2 - 12, 'center']],
+                {font: '500 12px Roboto, sans-serif'});
+        }
     }
     const marks = (plan?.marks || []).filter((k) => inView(k.xy)).map((k) => ({...k, x: sx(k.xy[0]), y: sy(k.xy[1])}));
     for (const k of marks) block(k.x, k.y, 11);
@@ -1170,6 +1179,7 @@ const MapCanvas = forwardRef(function MapCanvas({
             measure.font = '500 12px Roboto, sans-serif';
             for (const a of m.areas) {
                 if (props.current.areaHidden?.has(`a:${a.id}`)) continue;
+                if (plan?.band === 'area' && (a.machines || 0) < LARGE_AREA && a.role !== 'power') continue; // no name drawn
                 const lx = (a.box[2] - v.cx) * v.scale + w / 2 + 8;
                 const ly = ((a.box[1] + a.box[3]) / 2 - v.cy) * v.scale + h / 2;
                 if (px >= lx && px <= lx + measure.measureText(a.name).width + 14 && Math.abs(py - ly) <= 10) {

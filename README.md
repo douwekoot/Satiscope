@@ -269,15 +269,19 @@ area with the same recipe. It names the input that runs out, the output that bac
 Each diagnosis has one "What to do", the rate needed against what arrives, and fixes with exact numbers: the clock that
 matches what arrives, the machines that run on it, or the rate to add. **Add to Work** turns a fix into a task. The
 chain follows a shortage back to its first cause, also in another factory. A diagnosis shows after it has lasted 2
-minutes; lines that are still filling up are not problems. Root causes also appear on the Dashboard, and each factory
-window on Overview lists its own.
+minutes; lines that are still filling up are not problems. The **Show** menu adds backed-up lines, lines filling up and
+hidden diagnoses. Root causes also appear on the Dashboard, and each factory window on Overview lists its own.
 
-**Map tab.** Search for an area, machine, train or station and the map flies to it. **Layers** shows or hides machines,
+**Overview.** Power, trains and storage as pictures, then one row per factory, problems first: what it makes, what to
+do, a box per machine type with its count, and what goes in and out. **Problems only** hides the healthy ones.
+
+**Map tab.** Search for an area, machine, train or station and the map flies to it. A panel beside the map holds the
+**Key** and the **Layers**; **Hide panel** gives the map the full width. **Layers** shows or hides machines,
 generators, storage, belts, pipes, rails, hypertubes, trains, stations, power lines, power poles (from a closer zoom,
 off by default), resource nodes, area names, the grid, players and pins. Under **Filters** you can narrow resource nodes
 (by resource, purity and miner) and machines and generators (by state and type); hydro sites start hidden. Layers,
 filters, Problems only, the map view and the page you were on are remembered. **Problems only** fades everything that is
-fine. **Key** explains the shapes. Click any icon, line or node for its details in a window in the middle; **Show on
+fine. **Key** explains the shapes. Zoomed out, only large areas show their name. Click any icon, line or node for its details in a window in the middle; **Show on
 map** from the Dashboard, Trains or Work rings the target. The switch at the bottom right of the map changes between the
 **Colour map** and the **Dark map** (remembered). The world image comes from `npm run map:fetch` or the installer;
 without it the map shows the plain ground and says so. For a sharper map at deep zoom run `npm run map:extract` (needs
