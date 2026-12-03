@@ -3,7 +3,7 @@
 // stays on the Work page; the one write here is the check-off.
 import {useMemo} from 'react';
 import {useStore} from './store.js';
-import {PHASE_LABEL, PHASE_ORDER} from './pages/Work.jsx';
+import {PHASE_LABEL, PHASE_ORDER} from './shared.js';
 
 export function useWorkList(M) {
     const [done, setDone] = useStore('sc-work-done', {});

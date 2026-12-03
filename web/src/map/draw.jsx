@@ -10,7 +10,7 @@ import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 
 /* Five muted colours that are not the attention orange or the problem red, plus the app's white. */
-export const DRAW_COLORS = [['White', '#f5f5f5'], ['Grey', '#a3a3a3'], ['Blue', '#8fa8c8'], ['Yellow', '#e3c04d'], ['Green', '#2f9e6a']];
+export const DRAW_COLORS = [['White', C.text], ['Grey', C.text3], ['Blue', '#8fa8c8'], ['Yellow', '#e3c04d'], ['Green', '#2f9e6a']];
 export const SHAPE_NAMES = {rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', arrow: 'Arrow', text: 'Text box'};
 const FONT = {s: 12, m: 15, l: 19};
 const measure = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;

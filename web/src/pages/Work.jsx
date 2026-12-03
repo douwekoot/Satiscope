@@ -55,20 +55,9 @@ import {ArrowLeftOutlined} from '@ant-design/icons';
 import {buildModel} from '../model.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
+import {PHASE_LABEL, PHASE_ORDER, headOf} from '../shared.js';
 import {withContext} from '../contextmenu.jsx';
 import {EXTENSION, exportWork, mergeWork, parseWork} from '../workfile.js';
-
-// "own" is the phase of your tasks that sit in no phase.
-export const PHASE_LABEL = {
-    own: 'No phase',
-    power: 'Power circuits',
-    floors: 'Clear floors and storage',
-    stock: 'Outposts',
-    local: 'Local parts',
-    ore: 'Miners',
-    fix: 'Fix factories'
-};
-export const PHASE_ORDER = ['own', 'fix', 'power', 'floors', 'stock', 'local', 'ore'];
 
 /* Impact, rule-based: machines without power first, then machines starved, then MW at stake, then machines to remove. */
 const impactOf = (a, t) => {
@@ -87,7 +76,6 @@ const impactOf = (a, t) => {
 };
 
 /* The row shows only the verb and the object of a rule sentence ("Retire 3 Coal Generators"); the full sentence is in the details. */
-export const headOf = (text) => text.split(/[:.;]/)[0].trim() || text;
 
 function TaskDrawer({
                         t,

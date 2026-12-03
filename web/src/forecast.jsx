@@ -7,6 +7,7 @@ import {Card, Flex, Statistic, Typography} from 'antd';
 import {CheckCircleFilled, ClockCircleOutlined, ExclamationCircleFilled} from '@ant-design/icons';
 import {C} from './theme.js';
 import {fmt} from './common.jsx';
+import {gameState, useCompanion} from './companion.jsx';
 
 const POLL_MS = 30000;
 
@@ -14,6 +15,7 @@ const POLL_MS = 30000;
 let cache = {at: 0, data: null};
 
 export function useForecast() {
+    const closed = gameState(useCompanion()) === 'closed';
     const [d, setD] = useState(cache.at ? cache.data : null);
     useEffect(() => {
         let live = true;
@@ -32,7 +34,8 @@ export function useForecast() {
             clearInterval(id);
         };
     }, []);
-    return d;
+    // A forecast looks forward from now; with the game off the figures are old, so there is none to show.
+    return closed ? null : d;
 }
 
 export function duration(min) {

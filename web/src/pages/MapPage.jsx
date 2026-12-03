@@ -52,6 +52,7 @@ import {useCompanion, useStaticLayers} from '../companion.jsx';
 import {RULES, buildModel, plural, stateLabel, trainWhere} from '../model.jsx';
 import {DetailLead, Mark, RefMark, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
+import {LAYERS0} from '../shared.js';
 import MapCanvas, {
     FILTERS0,
     NODE_HIDDEN0,
@@ -84,7 +85,7 @@ import {
     useNetworks
 } from '../map/networks.jsx';
 import {CategoryPick, ManageCategories, NO_CAT, areaKey, useCategories} from '../map/cats.jsx';
-import {DrawForm, SHAPE_NAMES} from '../map/draw.jsx';
+import {DRAW_COLORS, DrawForm, SHAPE_NAMES} from '../map/draw.jsx';
 import {hasPin, pinsOf} from '../links.js';
 import {TaskBlock, pinTaskCounts} from '../map/tasks.jsx';
 import {FloorsPanel} from '../map/floors.jsx';
@@ -107,7 +108,6 @@ const LAYER_GROUPS = [
     ['Power', [['cables', 'Power lines'], ['poles', 'Poles and towers']]],
     ['World', [['nodes', 'Resource nodes'], ['areaboxes', 'Area boxes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins'], ['drawings', 'Drawings']]],
 ];
-export const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areaboxes', 'areas', 'grid', 'players', 'pins', 'drawings'];
 
 /* Icons for the key (resource nodes, extractors, poles, power lines): the shapes the canvas draws. */
 function KeyShape({k}) {
@@ -920,7 +920,7 @@ export default function MapPage({go}) {
             showDrawings();
             if (shape === 'text') {
                 setPlacing(null);
-                setPinForm({pin: {x, y, shape, title: '', size: 'm', color: '#f5f5f5'}, editing: false});
+                setPinForm({pin: {x, y, shape, title: '', size: 'm', color: C.text}, editing: false});
                 return;
             }
             if (!areaStart) {
@@ -934,7 +934,7 @@ export default function MapPage({go}) {
             const box = [areaStart[0], areaStart[1], x, y];
             setPlacing(null);
             setPinForm({
-                pin: {x: areaStart[0], y: areaStart[1], box, shape, title: '', color: '#f5f5f5'},
+                pin: {x: areaStart[0], y: areaStart[1], box, shape, title: '', color: C.text},
                 editing: false
             });
             return;
@@ -1505,14 +1505,15 @@ export default function MapPage({go}) {
                     <div className="mapscale" aria-hidden="true">
                         <div className="bar" style={{width: sb.px}}/>
                         <span>{sb.label}</span><span className="sub" ref={hoverEl}/></div>
-                    {info ? <div className="mapfloat">{info}</div> : null}
+                    {/* Always mounted so a screen reader announces the card when a marker is picked. */}
+                    <div role="status" aria-label="Selected on the map">{info ? <div className="mapfloat">{info}</div> : null}</div>
                     <NewNetwork open={newNet} onClose={() => setNewNet(false)} onStart={({layer, name}) => {
                         setNewNet(false);
                         setPicked(null);
                         setEdit({
                             id: newNetId(),
                             name,
-                            color: '#e3c04d',
+                            color: DRAW_COLORS[3][1],
                             layer,
                             lines: new Set(),
                             flags: {},
