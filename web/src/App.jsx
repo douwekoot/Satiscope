@@ -12,6 +12,7 @@ import {
     Grid,
     Layout,
     Menu,
+    Popconfirm,
     Tooltip,
     Typography
 } from 'antd';
@@ -208,8 +209,8 @@ function Banner({go}) {
 }
 
 /* Play / Quit Satisfactory, in the rail just above the foot's separator. Play shows while the game is not running at all
-   (not "running but no world loaded"), like the launcher's Play button; Quit (red text and border on a default button,
-   not Ant's danger button) while it runs. Quit ends the game at once, without asking. */
+   (not "running but no world loaded"), like the launcher's Play button; Quit while it runs, after a confirmation. Both are neutral
+   default buttons: red is for no power and derailed only. */
 function PlayGame({collapsed}) {
     const c = useCompanion();
     const {message} = AntApp.useApp();
@@ -236,12 +237,15 @@ function PlayGame({collapsed}) {
     return (
         <Tooltip title={collapsed ? label : null} placement="right">
             {running ? (
-                <Button className="railplay railquit" icon={<Tabler name="door-exit"/>} loading={busy} aria-label={label}
-                        onClick={() => send('/api/game/quit', 'Could not quit Satisfactory')}>
-                    {collapsed ? null : label}
-                </Button>
+                <Popconfirm title="Quit Satisfactory?" description="The game closes at once. Unsaved progress is lost."
+                            okText="Quit" cancelText="Cancel" placement="right"
+                            onConfirm={() => send('/api/game/quit', 'Could not quit Satisfactory')}>
+                    <Button className="railplay" icon={<Tabler name="door-exit"/>} loading={busy} aria-label={label}>
+                        {collapsed ? null : label}
+                    </Button>
+                </Popconfirm>
             ) : (
-                <Button className="railplay" type="primary" icon={<Tabler name="player-play"/>} loading={busy || starting}
+                <Button className="railplay" icon={<Tabler name="player-play"/>} loading={busy || starting}
                         aria-label={label}
                         onClick={() => !starting && send('/api/game/launch', 'Could not start Satisfactory')}>
                     {collapsed ? null : label}
