@@ -68,6 +68,24 @@ test('forecast: too few samples stays ok', () => {
     assert.deepEqual(f.notes, ['Not enough history yet']);
 });
 
+test('forecast: a factory that just started has no trend until 10 minutes of unbroken history', () => {
+    const f = run(series(8, (i) => i * 100), summaryOf(700, 1000)); // 8 samples, 7 min: steep but too short
+    assert.equal(f.power.trendMWPerHour, null);
+    assert.equal(f.power.minutesToLimit, null);
+    assert.deepEqual(f.notes, ['Not enough history yet']);
+});
+
+test('forecast: a gap in the history restarts the unbroken run', () => {
+    const d = series(40, (i) => 20 + i * 0.1);
+    for (let i = 0; i < 20; i++) d.t[i] -= 30 * MIN; // first half is 30 min older than the second: a gap
+    const f = run(d, summaryOf(24, 100));
+    assert.equal(f.power.samples, 20);
+    assert.ok(f.power.trendMWPerHour !== null);
+    const short = series(40, (i) => 20 + i * 5);
+    for (let i = 0; i < 36; i++) short.t[i] -= 60 * MIN; // only the last 4 samples are unbroken
+    assert.equal(run(short, summaryOf(215, 1000)).power.trendMWPerHour, null);
+});
+
 test('forecast: rising capacity pushes the limit away', () => {
     const d = series(60, (i) => 20 + i * 0.5);
     d.series.powerCapacityMW = d.t.map((_, i) => 100 + i * 0.5);

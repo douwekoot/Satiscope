@@ -2,6 +2,8 @@
 // no guessing beyond a straight line over the last `windowMin` minutes. Pure: forecastOf() touches nothing.
 export const FORECAST_DEFAULTS = {windowMin: 60, watchMinutes: 240, warnMinutes: 60};
 const MIN_SAMPLES = 5;
+const MIN_SPAN_MIN = 10; // a trend needs this much unbroken history
+const MAX_GAP_MIN = 5; // a longer gap between samples (paused, offline, restart) breaks the history
 const FLAT_MW_PER_H = 0.05; // slopes below this count as flat
 const BATTERY_IDLE_MW = 0.1;
 
@@ -87,6 +89,16 @@ function batteryOf(summary, series, t) {
     return {state, pct: r1(pct), netMW: r1(netMW ?? 0), minutesLeft, minutesToFull};
 }
 
+/** Samples of the unbroken stretch that ends at the newest one: walks back until a gap longer than MAX_GAP_MIN. */
+export function unbrokenRun(t, ys) {
+    const idx = [];
+    for (let i = 0; i < t.length; i++) if (finite(t[i]) && finite(ys[i])) idx.push(i);
+    let from = idx.length ? idx.length - 1 : 0;
+    while (from > 0 && t[idx[from]] - t[idx[from - 1]] <= MAX_GAP_MIN * 60000) from--;
+    const run = idx.slice(from);
+    return {t: run.map((i) => t[i]), y: run.map((i) => ys[i])};
+}
+
 const clock = (min) => (min >= 120 ? `${r1(min / 60)} h` : `${Math.round(min)} min`);
 
 /**
@@ -105,7 +117,9 @@ export function forecastOf({data, summary = null, opts = {}, now = Date.now()} =
     const usedMW = hasLive ? summary.power.consumedMW : lastOf(used) ?? null;
     const capacityMW = hasLive ? summary.power.capacityMW : lastOf(cap) ?? null;
     const headroomMW = usedMW !== null && capacityMW !== null ? capacityMW - usedMW : null;
-    const samples = used.filter(finite).length;
+    const run = unbrokenRun(t, used);
+    const samples = run.t.length;
+    const spanMin = samples > 1 ? (run.t[samples - 1] - run.t[0]) / 60000 : 0;
 
     const power = {
         usedMW: usedMW === null ? null : r1(usedMW),
@@ -119,11 +133,13 @@ export function forecastOf({data, summary = null, opts = {}, now = Date.now()} =
         samples,
     };
 
-    if (samples < MIN_SAMPLES) {
+    if (samples < MIN_SAMPLES || spanMin < MIN_SPAN_MIN) {
         notes.push('Not enough history yet');
     } else {
-        const trend = slopePerHour(t, used);
-        const capTrend = slopePerHour(t, cap) ?? 0;
+        const trend = slopePerHour(run.t, run.y);
+        const from = run.t[0];
+        const capIn = t.map((x, i) => i).filter((i) => t[i] >= from);
+        const capTrend = slopePerHour(capIn.map((i) => t[i]), capIn.map((i) => cap[i])) ?? 0;
         power.trendMWPerHour = r1(trend);
         power.capacityTrendMWPerHour = r1(capTrend);
         const net = trend - capTrend; // how fast the headroom shrinks

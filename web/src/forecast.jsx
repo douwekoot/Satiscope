@@ -15,7 +15,8 @@ const POLL_MS = 30000;
 let cache = {at: 0, data: null};
 
 export function useForecast() {
-    const closed = gameState(useCompanion()) === 'closed';
+    const state = gameState(useCompanion());
+    const noForecast = state === 'closed' || state === 'menu';
     const [d, setD] = useState(cache.at ? cache.data : null);
     useEffect(() => {
         let live = true;
@@ -34,8 +35,19 @@ export function useForecast() {
             clearInterval(id);
         };
     }, []);
-    // A forecast looks forward from now; with the game off the figures are old, so there is none to show.
-    return closed ? null : d;
+    // A forecast looks forward from now. With the game off or at the main menu the figures are old, and without a
+    // known capacity there is nothing to compare use against, so there is none to show.
+    if (noForecast) return null;
+    if (!d) return d;
+    if (!(d.power.capacityMW > 0) || d.power.headroomMW == null) return null;
+    // Paused: the factory is frozen, so a countdown would mean nothing.
+    return state === 'paused' ? {...d, power: {...d.power, minutesToLimit: null}} : d;
+}
+
+/* Free power as a figure: "1,250 MW free (23%)". */
+export function headroomText(p) {
+    const pct = p.capacityMW > 0 ? Math.round((p.headroomMW / p.capacityMW) * 100) : null;
+    return `${fmt(Math.max(0, p.headroomMW))} MW free${pct == null ? '' : ` (${Math.max(0, pct)}%)`}`;
 }
 
 export function duration(min) {
@@ -87,7 +99,7 @@ export function forecastClause(f) {
     if (p.headroomMW <= 0) parts.push('at the limit');
     else {
         const d = duration(p.minutesToLimit);
-        parts.push(d ? `limit in ${d}` : 'no limit on this trend');
+        parts.push(d ? `${headroomText(p)}, limit in ${d}` : headroomText(p));
     }
     if (b && b.state === 'draining') {
         const d = duration(b.minutesLeft);
