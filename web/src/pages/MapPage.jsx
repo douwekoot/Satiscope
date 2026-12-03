@@ -1294,10 +1294,17 @@ export default function MapPage({go}) {
                 <Collapse ghost size="small" items={filterItems} className="fltcollapse"/></div>
         </Flex>
     );
+    // The key opens by itself the first time the map is shown, then stays closed until asked for.
+    const [keySeen, setKeySeen] = useStore('sc-map-key-seen', false);
+    const [keyOpen, setKeyOpen] = useState(!keySeen);
     const keyPanel = (
         <Flex vertical gap={8} style={{width: 250, maxHeight: '70vh', overflowY: 'auto', paddingRight: 4}}>
             {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['moving', 'Train moving'], ['docked', 'Train docked'], ['hatch', 'Train stopped §'], ['derailed', 'Train derailed ‡'], ['supply', 'Short on input'], ['merged', 'Merged at this zoom']].map(([s, l]) =>
                 <Flex key={s} align="center" gap={8}><KeyMark sev={s}/>{l}</Flex>)}
+            <Divider style={{margin: '2px 0'}}/>
+            <div className="ktitle">Reading the map</div>
+            <div className="sub">A number on a marker counts the machines merged into it at this zoom. Zoom in to split them.</div>
+            <div className="sub">Letters and numbers along the edges name the grid squares: columns A to H, rows 1 to 8.</div>
             <Divider style={{margin: '2px 0'}}/>
             <div className="ktitle">Lines</div>
             <Flex align="center" gap={8}><KeyMark sev="pipe"/>Pipeline</Flex><Flex align="center" gap={8}><KeyMark
@@ -1359,8 +1366,11 @@ export default function MapPage({go}) {
                                                                  }], () => setOnlyProblems(!onlyProblems))}><Switch
                 size="small" id="only-problems" checked={onlyProblems} onChange={setOnlyProblems}/><label
                 htmlFor="only-problems">Problems only</label></Flex></Tooltip>
-            <Popover trigger="click" placement="bottomLeft" title="Key" content={keyPanel}><Button
-                icon={<InfoCircleOutlined/>}>Key</Button></Popover>
+            <Popover trigger="click" placement="bottomLeft" title="Key" content={keyPanel} open={keyOpen}
+                     onOpenChange={(o) => {
+                         setKeyOpen(o);
+                         if (!o) setKeySeen(true);
+                     }}><Button icon={<InfoCircleOutlined/>}>Key</Button></Popover>
         </Flex>
     );
     const sb = scaleBar(view.scale);

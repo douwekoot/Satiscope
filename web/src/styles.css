@@ -1784,17 +1784,6 @@ html.electron #root {
     color: var(--ink);
 }
 
-.railquit.ant-btn-default:not(:disabled) {
-    color: var(--red);
-    border-color: var(--red);
-}
-
-.railquit.ant-btn-default:not(:disabled):hover {
-    color: var(--red);
-    border-color: var(--red);
-    background: rgba(255, 77, 79, 0.12);
-}
-
 .railplay + .railfoot {
     margin-top: 0;
 }
