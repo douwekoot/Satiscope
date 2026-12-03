@@ -3,7 +3,6 @@
 // "By factory" lists every factory's productivity and opens its window on Overview. #/doctor?show=<key> picks one.
 import {useMemo, useState} from 'react';
 import {
-    Alert,
     Button,
     Card,
     Checkbox,
@@ -138,6 +137,7 @@ export default function Doctor({go}) {
     const [rootsOnly, setRootsOnly] = useStore('sc-doc-roots', true);
     const [showFill, setShowFill] = useStore('sc-doc-filling', false);
     const [showHid, setShowHid] = useStore('sc-doc-hidden', false);
+    const [showBacked, setShowBacked] = useStore('sc-doc-backed', false);
     const [hid] = useStore('sc-hidden', {});
     const [picked, setPicked] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
     const [open, setOpen] = useState(null);
@@ -145,7 +145,10 @@ export default function Doctor({go}) {
     const every = doc?.diagnoses || [];
     const nHidden = every.filter((d) => hiddenNow(hid[hidKey(d.key)])).length;
     // Resolved, snoozed and dismissed diagnoses stay out of the list unless "Hidden" is ticked (or one is opened by link).
-    const all = showHid ? every : every.filter((d) => !hiddenNow(hid[hidKey(d.key)]) || d.key === picked);
+    const nBacked = every.filter((d) => d.sev === 'blocked').length;
+    // Backed-up lines are often buffers and the Dashboard leaves them out, so they are off here too until ticked.
+    const shown = showBacked ? every : every.filter((d) => d.sev !== 'blocked' || d.key === picked);
+    const all = showHid ? shown : shown.filter((d) => !hiddenNow(hid[hidKey(d.key)]) || d.key === picked);
     const base = useMemo(() => (rootsOnly && !all.find((d) => d.key === picked && !d.root) ? all.filter((d) => d.root) : all), [all, rootsOnly, picked]);
     const count = (t) => base.filter((d) => t === 'All' || d.type === t).length;
     const list = base.filter((d) => type === 'All' || d.type === type);
@@ -163,8 +166,7 @@ export default function Doctor({go}) {
     if ((state === 'closed' && !c.status?.last) || !doc) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
         description="Game not running"/></Card>;
 
-    const banner = doc.paused ?
-        <Alert type="info" showIcon={false} title="Paused, showing the last check"/> : null;
+    const banner = null; // paused already shows in the header
     const tools = (
         <Flex gap="8px 16px" wrap align="center">
             <Segmented value={view} onChange={setView}
@@ -175,6 +177,8 @@ export default function Doctor({go}) {
                                options={['All', ...TYPES].map((t) => ({value: t, label: `${t} ${count(t)}`}))}/>
                     <Checkbox checked={rootsOnly} onChange={(e) => setRootsOnly(e.target.checked)}>Root causes
                         only</Checkbox>
+                    {nBacked ? <Checkbox checked={showBacked} onChange={(e) => setShowBacked(e.target.checked)}>Backed up
+                        ({nBacked})</Checkbox> : null}
                     {nHidden ? <Checkbox checked={showHid} onChange={(e) => setShowHid(e.target.checked)}>Hidden
                         ({nHidden})</Checkbox> : null}
                     {doc.filling?.length ?
