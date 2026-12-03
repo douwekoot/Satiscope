@@ -1,6 +1,6 @@
 // Small parts shared by the pages: number format, state marks, the resizable two-column Split and the map crop.
 import {Children, useEffect, useState} from 'react';
-import {Splitter} from 'antd';
+import {Splitter, Tooltip} from 'antd';
 import {
     CheckCircleFilled,
     ClockCircleOutlined,
@@ -50,8 +50,16 @@ export function Mark({sev, size = 12, title}) {
     return <Icon style={{color, fontSize: size + 2, flex: 'none'}} aria-label={title || label} role="img"/>;
 }
 
+const REF_TIPS = {
+    '†': "No power: the machine's circuit is not supplying it.",
+    '§': 'Train stopped: it is not moving and not docked.',
+    '‡': 'Train derailed: it left the track and needs your help.'
+};
+
 export const RefMark = ({m, sev}) => (m ?
-    <span className="ref" style={{color: isRed(sev) ? C.red : C.orange}}>{m}</span> : null);
+    <Tooltip title={REF_TIPS[m]}>
+        <span className="ref" tabIndex={0} style={{color: isRed(sev) ? C.red : C.orange}}>{m}</span>
+    </Tooltip> : null);
 
 /* The lead of every detail panel (Dashboard, Trains, Map): the place, "What to do" with its rule (red for no power and
    derailed, else orange), then the facts as label-over-value pairs. s: { where, rule, ruleSev, sev, items, note }. */
@@ -65,7 +73,9 @@ export function DetailLead({s}) {
                 <div className="dacttext">{s.rule}</div>
             </div> : null}
             {s.items?.length ? <div className="facts">{s.items.map((it) => <div key={it.key} className="fact">
-                <div className="ktitle">{it.label}</div>
+                <div className="ktitle">{it.label === 'Circuit'
+                    ? <Tooltip title="Machines joined by power lines share one circuit."><span tabIndex={0}>{it.label}</span></Tooltip>
+                    : it.label}</div>
                 <div>{it.children}</div>
             </div>)}</div> : null}
             {s.note ? <div className="sub">{s.note}</div> : null}
