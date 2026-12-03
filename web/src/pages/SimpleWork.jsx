@@ -6,7 +6,7 @@ import {AimOutlined, CheckOutlined, CloseOutlined, EyeOutlined, FilterOutlined} 
 import {withContext} from '../contextmenu.jsx';
 import {useStore} from '../store.js';
 import {useWorkList, workGroups} from '../workdata.js';
-import {headOf} from './Work.jsx';
+import {headOf} from '../shared.js';
 
 export const WORK0 = {open: true, scope: 'all', group: 'phase'};
 

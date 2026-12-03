@@ -13,6 +13,7 @@
     --text2: #d4d4d4;
     --text3: #a3a3a3;
     --orange: #ff6f00;
+    --orange-hover: #ff8326;
     --red: #ff4d4f;
     --ink: #1d1d1d;
     --vh: 100vh;
@@ -256,9 +257,15 @@ html.electron #root {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    /* Motion goes; state changes stay visible: the check-off tick and the message appear at once at full opacity. */
     * {
         transition: none !important;
         animation: none !important;
+    }
+
+    .checkpop {
+        transform: none;
+        opacity: 1;
     }
 }
 
@@ -1766,15 +1773,15 @@ html.electron #root {
 }
 
 .railplay.ant-btn-primary:not(:disabled) {
-    background: #ff6f00;
-    border-color: #ff6f00;
-    color: #1d1d1d;
+    background: var(--orange);
+    border-color: var(--orange);
+    color: var(--ink);
 }
 
 .railplay.ant-btn-primary:not(:disabled):hover {
-    background: #ff8326;
-    border-color: #ff8326;
-    color: #1d1d1d;
+    background: var(--orange-hover);
+    border-color: var(--orange-hover);
+    color: var(--ink);
 }
 
 .railquit.ant-btn-default:not(:disabled) {
@@ -1986,8 +1993,8 @@ html.electron #root {
 }
 
 /* Floors block on the map's area card: the shown floors carry the selection mark (orange bar, like other selections). */
-.dlist .floor-on > td { background: #28282c !important; }
-.dlist .floor-on > td:first-child { box-shadow: inset 2px 0 0 #ff6f00; }
+.dlist .floor-on > td { background: var(--raised) !important; }
+.dlist .floor-on > td:first-child { box-shadow: inset 2px 0 0 var(--orange); }
 
 /* Factory window: the floors list is attached to its right edge (a panel, or a thin tab when hidden). */
 .withpanel {
@@ -2039,4 +2046,69 @@ html.electron #root {
 .floorstab:focus-visible {
     outline: 2px solid var(--orange);
     outline-offset: -2px;
+}
+
+/* Shown for the moment a page chunk loads (App.jsx Suspense): keeps the content area from collapsing. */
+.pageload {
+    min-height: 240px;
+}
+
+/* Touch: the small card buttons (size="small", 24 px) grow to the 32 px control height. */
+@media (pointer: coarse) {
+    .ant-btn.ant-btn-sm {
+        min-height: 32px;
+        min-width: 32px;
+    }
+}
+
+/* Problem lists: names wrap to two lines instead of being cut, and a folded run of repeats is one quiet link row. */
+.clamp2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.wrap2 .ant-table-cell {
+    white-space: normal;
+}
+
+.foldrow > td {
+    background: transparent !important;
+}
+
+.foldbtn.ant-btn {
+    padding-inline: 0;
+    height: auto;
+    color: var(--text3);
+}
+
+.foldbtn.ant-btn:hover {
+    color: var(--text);
+}
+
+/* The game is off: the pages show the last known state, and this line dates it. */
+.stalebanner {
+    margin-bottom: 12px;
+}
+
+/* Overview: the cells of a factory with a problem are larger, and its header counts what needs attention. */
+.ovcells-big {
+    gap: 3px;
+}
+
+.ovcells-big .ovc {
+    width: 14px;
+    height: 14px;
+}
+
+.ovblk-nm .ovblk-prob {
+    margin-left: 8px;
+    padding-left: 0;
+    font-size: 12px;
+    color: var(--text2);
+    white-space: nowrap;
 }

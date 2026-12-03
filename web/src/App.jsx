@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react';
 import {Tabler} from './tabler.jsx';
 import {
     Alert,
@@ -38,22 +38,26 @@ import {
     SyncOutlined,
 } from '@ant-design/icons';
 import {C, themeConfig} from './theme.js';
+import {seenAt} from './common.jsx';
 import {CompanionProvider, gameState, useCompanion} from './companion.jsx';
 import Dashboard from './pages/Dashboard.jsx';
-import MapPage from './pages/MapPage.jsx';
-import Trains from './pages/Trains.jsx';
-import Power from './pages/Power.jsx';
-import Work from './pages/Work.jsx';
-import Overview from './pages/Overview.jsx';
-import Doctor from './pages/Doctor.jsx';
 import {useDoctorLifecycle} from './doctorstate.jsx';
-import Storage from './pages/Storage.jsx';
-import Settings from './pages/Settings.jsx';
 import Simple from './pages/Simple.jsx';
+
 import ErrorBoundary from './ErrorBoundary.jsx';
 import {useStore} from './store.js';
 import AppContextMenu from './contextmenu.jsx';
 import './styles.css';
+
+// Every page except the Dashboard (and Simple mode, which shares its code) loads as its own chunk when first opened.
+const Overview = lazy(() => import('./pages/Overview.jsx'));
+const Doctor = lazy(() => import('./pages/Doctor.jsx'));
+const MapPage = lazy(() => import('./pages/MapPage.jsx'));
+const Trains = lazy(() => import('./pages/Trains.jsx'));
+const Power = lazy(() => import('./pages/Power.jsx'));
+const Work = lazy(() => import('./pages/Work.jsx'));
+const Storage = lazy(() => import('./pages/Storage.jsx'));
+const Settings = lazy(() => import('./pages/Settings.jsx'));
 
 const NAV = [
     {key: 'dashboard', icon: <AppstoreOutlined/>, label: 'Dashboard'},
@@ -165,15 +169,6 @@ function useSecondsSince(t) {
     return t ? Math.max(0, Math.round((Date.now() - t) / 1000)) : null;
 }
 
-/* "17:25" today, "29 Nov, 17:25" otherwise. */
-function seenAt(t) {
-    const d = new Date(t);
-    const time = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-    return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], {
-        day: 'numeric',
-        month: 'short'
-    })}, ${time}`;
-}
 
 function StatusLine() {
     const c = useCompanion();
@@ -201,6 +196,11 @@ function Banner({go}) {
     const c = useCompanion();
     const gs = gameState(c);
     if (gs === 'paused') return <Alert type="info" showIcon={false} title="Paused"/>;
+    // The game is off: every count, problem and chart below is the last known state, so it says so, with the time.
+    if (gs === 'closed' && c.status?.last) {
+        return <Alert type="info" showIcon={false} className="stalebanner"
+                      title={`Game not running. Showing the state from ${seenAt(c.status.last.time)}.`}/>;
+    }
     return null;
 }
 
@@ -434,7 +434,9 @@ function Shell() {
             <UpdatedNotice/>
             <Banner go={go}/>
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={window.location.hash}>
-                {Page ? <Page key={window.location.hash} go={go}/> : <Placeholder page={page}/>}
+                <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
+                    {Page ? <Page key={window.location.hash} go={go}/> : <Placeholder page={page}/>}
+                </Suspense>
             </ErrorBoundary>
         </Layout.Content>
     );

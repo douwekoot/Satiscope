@@ -132,6 +132,8 @@ function drawAreaPin(ctx, p, {sx, sy, sel, ring, tasks, rings}) {
     ctx.textBaseline = 'middle';
     const n = tasks?.[p.id] ? `  ${tasks[p.id]}` : '';
     const w = ctx.measureText(p.title + n).width;
+    // A plate wider than its box covers whatever is around the box: zoomed out it waits until it fits (or the area is picked).
+    if (!on && w + 10 > x1 - x0) return;
     ctx.fillStyle = C.ground;
     ctx.globalAlpha = 0.92;
     ctx.beginPath();

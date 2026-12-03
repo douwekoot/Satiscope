@@ -471,7 +471,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
     if (L.has('poles')) { // towers (a few) show at any zoom, poles and outlets (thousands) only when zoomed in
         const near = plan ? fineLines(P, plan, 'cables') : v.scale > POLE_MIN_SCALE;
         ctx.globalAlpha = only ? 0.25 : 0.95;
-        for (const e of s.poles) if (inView(e.xy) && (near || e.form === 'tower')) drawPole(ctx, e.form, sx(e.xy[0]), sy(e.xy[1]));
+        for (const e of s.poles) if (inView(e.xy) && (near || (e.form === 'tower' && plan?.band !== 'overview'))) drawPole(ctx, e.form, sx(e.xy[0]), sy(e.xy[1]));
         ctx.globalAlpha = 1;
         const sp = sel && s.poles.find((e) => e.id === sel);
         if (sp && inView(sp.xy)) selRing(sx(sp.xy[0]), sy(sp.xy[1]), 7);
@@ -677,7 +677,16 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         }
         ctx.globalAlpha = 1;
     };
-    for (const k of marks) if (k.list.length === 1) label(k.list[0].title, k.x + 16, k.y + (k.list[0].unit ? 8 : 0));
+    // A problem's name tries the right, left, above and below of its mark, and no power / derailed names go first, so a
+    // crowd of marks loses the quiet names instead of stacking them on top of each other.
+    for (const k of marks) {
+        if (k.list.length !== 1) continue;
+        const p = k.list[0];
+        // Four full containers would be four identical "Storage full" labels: the ring says it, the words come with detail.
+        if (p.type === 'full' && plan?.band !== 'detail') continue;
+        const dy = p.unit ? 8 : 0;
+        name(p.red ? 4 : 3, p.title, [[k.x + 16, k.y + dy], [k.x - 16, k.y + dy, 'right'], [k.x, k.y - 24, 'center'], [k.x, k.y + 26, 'center']], {font: '500 11px Roboto, sans-serif'});
+    }
     // Place the names. A problem's name may cover marks, so only other names stop it.
     const taken = [];
     const hits = (b) => (t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1];
@@ -1262,7 +1271,7 @@ const MapCanvas = forwardRef(function MapCanvas({
                 s.top = `${Math.min(y, d.y0)}px`;
                 s.width = `${Math.abs(x - d.x0)}px`;
                 s.height = `${Math.abs(y - d.y0)}px`;
-                s.borderColor = d.remove ? '#a3a3a3' : '#f5f5f5';
+                s.borderColor = d.remove ? C.text3 : C.text;
             }
             return;
         }
@@ -1321,7 +1330,7 @@ const MapCanvas = forwardRef(function MapCanvas({
             <div ref={rubber} className="rubber" aria-hidden="true"/>
             <div ref={tip} className="maptip" aria-hidden="true"/>
             <canvas ref={canvas} className={`bigmap${placing ? ' placing' : ''}`} tabIndex={0} role="application"
-                    aria-label="Factory map. Drag or use the arrow keys to pan, scroll or plus and minus to zoom, click for details."
+                    aria-label="Factory map. Drag or use the arrow keys to pan, scroll or plus and minus to zoom, click for details. The picked item opens in a card; every problem is also listed on Dashboard and Doctor."
                     onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => {
                 drag.current = null;
                 hideTip();

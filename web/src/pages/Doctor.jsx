@@ -16,7 +16,7 @@ import {
     Table,
     Typography
 } from 'antd';
-import {ExpandOutlined, EyeOutlined, AimOutlined} from '@ant-design/icons';
+import {AimOutlined, DownOutlined, ExpandOutlined, EyeOutlined, UpOutlined} from '@ant-design/icons';
 import {C} from '../theme.js';
 import {gameState, useCompanion} from '../companion.jsx';
 import {Mark, Split} from '../common.jsx';
@@ -24,16 +24,25 @@ import {useStore} from '../store.js';
 import {withContext} from '../contextmenu.jsx';
 import {DiagDetail, DiagTitle, TYPES} from '../doctor.jsx';
 import {HOW_LABEL, hidKey, hiddenNow} from '../doctorstate.jsx';
+import {famOfDiagnosis, foldRows} from '../problemfold.js';
 
 function DiagTable({list, picked, onPick, onOpen, go, hid}) {
+    // Repeats of one kind (all the belt limits) show their biggest few; the rest fold into one row that opens in place.
+    const [open, setOpen] = useState(() => new Set());
+    const toggle = (fam) => setOpen((o) => {
+        const n = new Set(o);
+        if (n.has(fam)) n.delete(fam); else n.add(fam);
+        return n;
+    });
+    const rows = foldRows(list, famOfDiagnosis, open, picked);
     const ctx = (d) => withContext([
         {key: 'open', icon: <EyeOutlined/>, label: 'Open details'},
         {key: 'map', icon: <AimOutlined/>, label: 'Show on map'},
     ], (k) => (k === 'open' ? onOpen(d.key) : go('map', 'doc-' + d.key)));
     return (
-        <Table size="small" pagination={false} rowKey="key" dataSource={list} scroll={{y: 640}}
-               rowClassName={(d) => (d.key === picked ? 'picked' : '')}
-               onRow={(d) => ({
+        <Table size="small" pagination={false} rowKey="key" dataSource={rows} scroll={{y: 640}} className="wrap2"
+               rowClassName={(d) => (d.fold ? 'foldrow' : d.key === picked ? 'picked' : '')}
+               onRow={(d) => (d.fold ? {onClick: () => toggle(d.fam), style: {cursor: 'pointer'}} : {
                    onClick: () => onPick(d.key), onDoubleClick: () => onOpen(d.key), onContextMenu: (e) => {
                        onPick(d.key);
                        ctx(d)(e);
@@ -47,7 +56,14 @@ function DiagTable({list, picked, onPick, onOpen, go, hid}) {
                }}
                columns={[
                    {
-                       title: 'Diagnosis', key: 'd', render: (_, d) => (
+                       title: 'Diagnosis', key: 'd', render: (_, d) => (d.fold ? (
+                           <Button type="link" size="small" className="foldbtn" aria-expanded={!!d.isOpen}
+                                   icon={d.isOpen ? <UpOutlined style={{fontSize: 10}}/> : <DownOutlined style={{fontSize: 10}}/>}
+                                   onClick={(e) => {
+                                       e.stopPropagation();
+                                       toggle(d.fam);
+                                   }}>{d.isOpen ? 'Show fewer' : `${d.n} more ${d.label}`}</Button>
+                       ) : (
                            <div style={{minWidth: 0}}>
                                <DiagTitle d={d} strong={d.key === picked}/>
                                <div className="sub" style={{
@@ -55,14 +71,14 @@ function DiagTable({list, picked, onPick, onOpen, go, hid}) {
                                    marginTop: 2
                                }}>{d.areaName} · {d.where}{hid[hidKey(d.key)] ? ` · ${HOW_LABEL[hid[hidKey(d.key)].how]}` : ''}</div>
                            </div>
-                       )
+                       ))
                    },
                    {title: 'Type', dataIndex: 'type', key: 't', width: 96, responsive: ['md']},
                    {
                        title: 'Loss',
                        key: 'l',
                        align: 'right',
-                       render: (_, d) => <span className="num" style={{whiteSpace: 'nowrap'}}>{d.loss}</span>
+                       render: (_, d) => (d.fold ? null : <span className="num" style={{whiteSpace: 'nowrap'}}>{d.loss}</span>)
                    },
                ]}/>
     );

@@ -37,7 +37,7 @@ export function sinceText(since, now = Date.now()) {
 }
 
 export const Likely = () => (
-    <Tooltip title="Read from the rate: it sits at the belt or pipe limit. FRM does not report belt load.">
+    <Tooltip title="Likely a belt or pipe limit: the line gets exactly the rate one belt or pipe tier carries. FRM does not report belt load, so this is read from the rate.">
         <Tag style={{marginInlineEnd: 0, color: C.text2}} tabIndex={0}>Likely</Tag>
     </Tooltip>
 );
@@ -83,7 +83,7 @@ function Chain({d, onPick}) {
                                   onClick={() => onPick(s.key)}>{s.title}</Button>
                         : <span style={{color: C.text, fontWeight: s.key === d.key ? 500 : 400}}>{s.title}</span>}
                     <RefMark m={s.mark} sev={s.sev}/>
-                    {s.root ? <Tag style={{marginInlineStart: 8, color: C.text2}}>Root cause</Tag> : null}
+                    {s.root ? <Tooltip title="The first problem in a chain. Fix it and the lines that depend on it recover by themselves."><Tag style={{marginInlineStart: 8, color: C.text2}} tabIndex={0}>Root cause</Tag></Tooltip> : null}
                 </div>
                 <div className="sub">{s.where}</div>
             </div>
