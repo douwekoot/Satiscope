@@ -631,6 +631,9 @@ export default function Work({go}) {
     const inAll = (t) => showSug || !t.rule;
     const scoped = ALL.filter((t) => (scope === 'all' ? inAll(t) : projectOf(t) === scope));
     const rows = scoped.filter((t) => showDone || !done[t.key]);
+    const startTasks = scope === 'all' && !userTasks.length && !showSug
+        ? TASKS.filter((t) => !done[t.key]).slice(0, 3)
+        : [];
     const count = (id) => ALL.filter((t) => (id === 'all' ? inAll(t) : projectOf(t) === id) && !done[t.key]).length;
     const sugN = ALL.filter((t) => t.rule && !done[t.key]).length;
     const cur = scope === 'all' ? {name: 'All tasks'} : scope === 'none' ? {name: 'Uncategorized'} : scope === 'rules' ? {
@@ -895,6 +898,9 @@ export default function Work({go}) {
                                    e.target.value = '';
                                }}/>
                     </Flex>
+                    {startTasks.length ? <Card size="small" title="Start here" style={{marginBottom: 16}}>
+                        <List size="small" dataSource={startTasks} renderItem={row}/>
+                    </Card> : null}
                     {groups.length ? groups.map(([title, r, pid]) => {
                         const ci = myPhases.findIndex((x) => x.id === pid);
                         const target = `ph:${pid}`;
