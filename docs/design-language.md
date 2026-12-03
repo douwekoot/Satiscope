@@ -160,7 +160,7 @@ the consumption, max consumption and capacity figures, the meter and, under a di
 the in-game power graph: a dark panel with plain solid lines (Consumption orange, Max consumption cyan, Capacity light grey, the game's
 colours, the one exception to the colour rules), a legend under it with the live values, and a segmented battery gauge
 on the right. Overview has no charts: it is a
-list of factories (state mark, name and what it makes, What to do, a box per machine type, in and out) under a strip of
+list of factories (state mark, name and what it makes, What to do, a box per machine type with problem types first, Open details) under a strip of
 power, trains and storage drawn as pictures. Each chart card carries a small Segmented range (5 min,
 10 min, 30 min, Custom with Last 1 h, 24 h, 7 d inside its picker), one shared choice. No taglines or explainer lines under card titles.
 

@@ -181,7 +181,7 @@ hollow, stopped orange square, derailed red square) and storage (one square per 
 opening its page. Then Factories: one key row, then one row per factory sorted by state (no power, needs attention,
 backed up, idle, producing): state `Mark`, name and what it makes, the What to do sentence ("Nothing to do." when there
 is none), a box per machine type with its count and how many are not simply producing (border orange for needs
-attention, red for no power, grey otherwise, always with a mark and words), then in, out and capacity with Open details.
+attention, red for no power, grey otherwise, always with a mark and words), types with a problem first, worst first; then Open details (text `Button` with an eye icon, text3). No in/out lines or explainer text.
 Problems only (`Switch`) keeps no power, needs attention and backed up. A row opens the centred factory window.
 
 ### 4.7 Pages

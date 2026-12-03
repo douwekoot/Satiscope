@@ -2076,10 +2076,6 @@ html.electron #root {
     gap: 6px;
 }
 
-.ovlegend .ovlegend-note {
-    margin-inline-start: auto;
-}
-
 .ovrows {
     list-style: none;
     margin: 0;
@@ -2088,9 +2084,9 @@ html.electron #root {
 
 .ovrow {
     display: grid;
-    grid-template-columns: 18px minmax(0, 220px) minmax(0, 1fr) minmax(0, 240px);
+    grid-template-columns: 18px minmax(0, 220px) minmax(0, 1fr) auto;
     gap: 4px 16px;
-    align-items: start;
+    align-items: center;
     padding: 12px;
     cursor: pointer;
 }
@@ -2103,25 +2099,13 @@ html.electron #root {
     background: var(--raised);
 }
 
-.ovrow > .anticon {
-    margin-top: 3px;
-}
-
-.ovrow-name, .ovrow-main, .ovrow-io {
+.ovrow-name, .ovrow-main {
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
-.ovrow-io {
-    font-size: 13px;
-    color: var(--text2);
-}
-
 .ovrow-open.ant-btn {
-    padding: 0;
-    color: var(--text2);
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    color: var(--text3);
 }
 
 .ovboxes {
@@ -2162,7 +2146,12 @@ html.electron #root {
         grid-template-columns: 18px minmax(0, 1fr);
     }
 
-    .ovrow-main, .ovrow-io {
+    .ovrow-main {
         grid-column: 2;
+    }
+
+    .ovrow-open.ant-btn {
+        grid-column: 2;
+        justify-self: start;
     }
 }

@@ -288,7 +288,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   hollow, stopped orange square, derailed red square) and storage as one square per container, each opening its page;
   then Factories: one row per factory (`rowsOf`; areas with machines, extractors or generators, plus your own groups in
   `sc-factories`), sorted by state, with what it makes, its What to do sentence (`RULES`), a box per machine type with
-  counts, in and out, and a Problems only switch (`sc-ov-problems`); generators take the smallest area box that holds
+  counts (problem types first) and Open details, and a Problems only switch (`sc-ov-problems`); generators take the smallest area box that holds
   them. A row or the right-click menu opens the centred factory window, which lists its doctor
   diagnoses and opens from `#/overview?show=area:<id>`. Power switches are a table on Power), Trains, Power, Work, Storage (containers with
   full/stale/empty from `StorageWatch`, stock per item; Show on map sends `store:<id>`), Settings (`pages/Settings.jsx`:

@@ -273,7 +273,7 @@ minutes; lines that are still filling up are not problems. The **Show** menu add
 hidden diagnoses. Root causes also appear on the Dashboard, and each factory window on Overview lists its own.
 
 **Overview.** Power, trains and storage as pictures, then one row per factory, problems first: what it makes, what to
-do, a box per machine type with its count, and what goes in and out. **Problems only** hides the healthy ones.
+do, and a box per machine type with its count, types with a problem first. **Problems only** hides the healthy ones.
 
 **Map tab.** Search for an area, machine, train or station and the map flies to it. A panel beside the map holds the
 **Key** and the **Layers**; **Hide panel** gives the map the full width. **Layers** shows or hides machines,
