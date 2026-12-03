@@ -123,3 +123,13 @@ export function cropBox(pts, pad = 20) {
     const hh = ww / 2.2;
     return [cx - ww / 2, cy - hh / 2, ww, hh];
 }
+
+/* "17:25" today, "29 Nov, 17:25" otherwise. */
+export function seenAt(t) {
+    const d = new Date(t);
+    const time = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], {
+        day: 'numeric',
+        month: 'short'
+    })}, ${time}`;
+}

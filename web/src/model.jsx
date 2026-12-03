@@ -3,6 +3,7 @@
 // Coordinates are metres (the game sends centimetres), y down like the map.
 import {C} from './theme.js';
 import {fmt} from './common.jsx';
+import {lossSize, rankProblems} from './problemfold.js';
 
 const m = (cm) => Math.round(cm) / 100;
 
@@ -39,6 +40,8 @@ export function buildModel(live, status) {
     // No live game (closed, or only a save to show): speeds, fuses and states are unknown, so there are no problems to list.
     // With a last known state (status.last, kept from the previous run) the pages show it, labelled as such in the header.
     const offline = !!status && !status.online && !status.last;
+    // Stale: the game is off and the pages show the last known state, so every figure is as old as `lastTime`.
+    const stale = !!status && !status.online && !!status.last;
     const health = status?.health || {};
     const areas = (live?.areas || []).map((a) => ({...a, pct: a.productivityPct ?? null, box: a.box.map(m)}));
     const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
@@ -247,6 +250,7 @@ export function buildModel(live, status) {
         title: d.title,
         where: `${d.areaName} · ${d.where}`,
         value: d.loss,
+        size: lossSize(d.loss),
         rule: d.rule,
         area: d.area,
         machines: docMachines(d),
@@ -297,6 +301,7 @@ export function buildModel(live, status) {
             title: `${i.name} short`,
             where: `Made ${fmt(i.made, 1)}, used ${fmt(i.used, 1)} /min`,
             value: `−${fmt(i.used - i.made, 1)} /min`,
+            size: i.used - i.made,
             item: i,
             rule: RULES.short(i.name, i.used - i.made),
         })),
@@ -314,7 +319,8 @@ export function buildModel(live, status) {
             rule: fixRule(a),
         })),
     ];
-    const ORDER = ['Power', 'Trains', 'Supply'].flatMap((g) => issues.filter((i) => i.group === g));
+    // Biggest consequence first inside each group (no power and derailed, then stopped, then by what is lost).
+    const ORDER = ['Power', 'Trains', 'Supply'].flatMap((g) => rankProblems(issues.filter((i) => i.group === g)));
 
     const byType = Object.values(machines.reduce((acc, x) => {
         const t = acc[x.name] || (acc[x.name] = {
@@ -333,6 +339,8 @@ export function buildModel(live, status) {
     const areaName = (id) => (areaById[id] ? areaById[id].name : 'Outside any area');
     return {
         offline,
+        stale,
+        lastTime: stale ? status.last.time : null,
         areas,
         areaById,
         areaName,
