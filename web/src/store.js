@@ -2,6 +2,7 @@
 // Every hook that uses the same key follows the others, so the Doctor, Work and Dashboard agree on shared state
 // (check-offs, hidden problems) without a reload.
 import {useEffect, useRef, useState} from 'react';
+import {storeKey} from './worldscope.js';
 
 const listeners = new Set();
 const read = (key, init) => {
@@ -13,7 +14,8 @@ const read = (key, init) => {
     }
 };
 
-export function useStore(key, init) {
+export function useStore(name, init) {
+    const key = storeKey(name); // some stores are kept per world (worldscope.js)
     // The value is held with the key it belongs to: a key that changes (per-world stores such as sc-nets-<world>, where
     // the world name arrives after the first render) reads the new key at once instead of keeping the old key's value.
     const [state, setState] = useState(() => ({key, v: read(key, init)}));

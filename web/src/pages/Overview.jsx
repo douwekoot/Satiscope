@@ -3,7 +3,7 @@
 // problems first: what it makes, its What to do sentence and a box per machine type. Clicking a row opens its window. Item flows live on the Dashboard and Doctor,
 // power switches on the Power page.
 import {useMemo, useState} from 'react';
-import {
+import {Tooltip,
     Alert,
     App as AntApp,
     Button,
@@ -317,6 +317,12 @@ function WorldStrip({M, saved, go}) {
     const full = M.storage.filter((s) => s.full).length;
     return (
         <div className="ovworld">
+            {saved && !p ? (
+                <Card size="small" className="ovw ovw-power">
+                    <div className="ktitle">Power</div>
+                    <Tooltip title="Needs the Ficsit Remote Monitoring mod"><span className="sub" tabIndex={0}>— Live data only</span></Tooltip>
+                </Card>
+            ) : null}
             {p && !saved ? (
                 <Card size="small" className="ovw ovw-power">
                     <div {...open('power')} aria-label="Power, open the Power page">

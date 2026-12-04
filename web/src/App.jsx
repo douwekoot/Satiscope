@@ -1,9 +1,7 @@
 import {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react';
 import {Tabler} from './tabler.jsx';
 import {
-    Alert,
     App as AntApp,
-    Badge,
     Button,
     ConfigProvider,
     Drawer,
@@ -29,7 +27,6 @@ import {
     MenuFoldOutlined,
     MenuOutlined,
     MenuUnfoldOutlined,
-    PauseOutlined,
     ReloadOutlined,
     SettingOutlined,
     TeamOutlined,
@@ -38,9 +35,9 @@ import {
     DownloadOutlined,
     SyncOutlined,
 } from '@ant-design/icons';
-import {C, themeConfig} from './theme.js';
-import {seenAt} from './common.jsx';
-import {CompanionProvider, gameState, useCompanion} from './companion.jsx';
+import {themeConfig} from './theme.js';
+import {CompanionProvider, useCompanion} from './companion.jsx';
+import {NoSaves, noWorlds, postWorld, StatusLine, WorldsModal, WorldSwitcher} from './worlds.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import {useDoctorLifecycle} from './doctorstate.jsx';
 import Simple from './pages/Simple.jsx';
@@ -161,53 +158,6 @@ function Brand({collapsed}) {
     );
 }
 
-function useSecondsSince(t) {
-    const [, tick] = useState(0);
-    useEffect(() => {
-        const id = setInterval(() => tick((n) => n + 1), 1000);
-        return () => clearInterval(id);
-    }, []);
-    return t ? Math.max(0, Math.round((Date.now() - t) / 1000)) : null;
-}
-
-
-function StatusLine() {
-    const c = useCompanion();
-    const gs = gameState(c);
-    const secs = useSecondsSince(c.updatedAt);
-    const world = c.status?.health?.world || 'Your world';
-    const m = {
-        live: ['Live', `${world}, updated ${secs ?? 0} s ago`],
-        paused: ['Paused', `${world}, figures frozen`],
-        closed: ['Game not running', c.status?.last ? `Last known state, ${seenAt(c.status.last.time)}` : c.status?.save ? `From the save, ${seenAt(c.status.save.time)}` : 'Waiting for the game'],
-        loading: ['Connecting', 'Waiting for the companion'],
-        menu: ['Game running', 'Waiting for a world to load'],
-    }[gs];
-    return (
-        <Flex align="center" gap={8} className="status">
-            {/* Paused is a normal state (text3, pause shape), not attention. */}
-            {gs === 'paused' ? <Flex align="center" gap={6}><PauseOutlined style={{color: C.text3}} aria-hidden="true"/><b>{m[0]}</b></Flex> :
-                <Badge status={gs === 'live' ? 'success' : 'default'} text={<b>{m[0]}</b>}/>}
-            <Typography.Text type="secondary" style={{fontSize: 12}}>{m[1]}</Typography.Text>
-        </Flex>
-    );
-}
-
-function Banner({go}) {
-    const c = useCompanion();
-    const gs = gameState(c);
-    // The game is off: every count, problem and chart below is the last known state, so it says so, with the time.
-    if (gs === 'closed' && c.status?.last) {
-        return <Alert type="info" showIcon={false} className="stalebanner"
-                      title={`Game not running. Showing the state from ${seenAt(c.status.last.time)}.`}/>;
-    }
-    if (gs === 'menu' && c.status?.last) {
-        return <Alert type="info" showIcon={false} className="stalebanner"
-                      title={`No world loaded. Showing the state from ${seenAt(c.status.last.time)}.`}/>;
-    }
-    return null;
-}
-
 /* Play / Quit Satisfactory, in the rail just above the foot's separator. Play shows while the game is not running at all
    (not "running but no world loaded"), like the launcher's Play button; Quit while it runs, after a confirmation. Play keeps its
    primary (orange) fill on purpose, Douwe's call; Quit is Ant's danger (red) button, Douwe's call. */
@@ -295,8 +245,10 @@ const ALERT_PAGE = {
 };
 
 function useDesktopAlerts(go) {
-    const {notification} = AntApp.useApp();
-    const {onAlerts} = useCompanion();
+    const {notification, message} = AntApp.useApp();
+    const {onAlerts, status} = useCompanion();
+    const away = useRef(false);
+    away.current = !!status?.world?.away;
     useEffect(() => onAlerts((list) => {
         // A test alert (Settings, Send a test alert) shows here even when the window has focus, so it is never lost.
         const shown = document.hasFocus() ? list.filter((a) => a.test) : list;
@@ -305,14 +257,23 @@ function useDesktopAlerts(go) {
             const page = ALERT_PAGE[a.kind] || 'dashboard';
             notification[a.test ? 'info' : a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
                 key, placement: 'bottomRight', duration: 0, title: a.title, description: a.body,
-                actions: <Button size="small" onClick={() => {
-                    go(page);
+                actions: <Button size="small" onClick={async () => {
                     notification.destroy(key);
+                    // An alert about the played world while another is on screen: switch back first.
+                    if (a.world && away.current) {
+                        try {
+                            await postWorld('view', {world: null});
+                        } catch (e) {
+                            message.error(`Could not switch world: ${e.message}.`);
+                            return;
+                        }
+                    }
+                    go(page);
                 }}>Show</Button>,
             });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }), [notification, onAlerts]);
+    }), [notification, message, onAlerts]);
 }
 
 // Install from the rail button. The progress shows as the button's state (update.busy comes from the companion); only a failure is announced.
@@ -385,6 +346,10 @@ function Shell() {
     const Page = PAGES[page];
 
     const [navOpen, setNavOpen] = useState(false);
+    const [worlds, setWorlds] = useState(false);
+    const openWorlds = () => setWorlds(true);
+    const shownWorld = c.status?.world?.shown ?? ''; // pages start over when another world comes on screen
+    const empty = noWorlds(c.status);
     // On a phone a horizontal menu collapsed to one page and "…"; the pages go in a drawer instead.
     const menu = useMemo(() => (
         <Menu mode="inline" selectedKeys={[page]} items={NAV} onClick={(e) => {
@@ -409,15 +374,15 @@ function Shell() {
                     <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
                         <Flex align="center" gap={10}><Logo/><h1>Satiscope</h1></Flex>
                         <Flex align="center" gap={12} wrap>
-                            <StatusLine/>
+                            <StatusLine onWorlds={openWorlds}/>
                             <Tooltip title="Back to the full app with every page">
                                 <Button icon={<ExpandOutlined/>} onClick={() => setSimple(false)}>Full view</Button>
                             </Tooltip>
                         </Flex>
                     </Flex>
                     <UpdatedNotice/>
-                    <Banner go={open}/>
-                    <Simple open={open}/>
+                    {empty ? <NoSaves/> : <Simple key={shownWorld} open={open}/>}
+                    <WorldsModal open={worlds} onClose={() => setWorlds(false)}/>
                 </Layout.Content>
             </Layout>
         );
@@ -428,7 +393,7 @@ function Shell() {
             <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
                 <h1>{TITLES[page]}</h1>
                 <Flex align="center" gap={12} wrap>
-                    <StatusLine/>
+                    <StatusLine onWorlds={openWorlds}/>
                     {page === 'dashboard' ? (
                         <Tooltip title="Only the problems and a few figures, for a window beside the game">
                             <Button icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
@@ -439,12 +404,13 @@ function Shell() {
                 </Flex>
             </Flex>
             <UpdatedNotice/>
-            <Banner go={go}/>
-            <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={window.location.hash}>
+            <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
-                    {Page ? <Page key={window.location.hash} go={go}/> : <Placeholder page={page}/>}
+                    {empty && page !== 'settings' ? <NoSaves/>
+                        : Page ? <Page key={`${shownWorld}${window.location.hash}`} go={go}/> : <Placeholder page={page}/>}
                 </Suspense>
             </ErrorBoundary>
+            <WorldsModal open={worlds} onClose={() => setWorlds(false)}/>
         </Layout.Content>
     );
 
@@ -458,7 +424,8 @@ function Shell() {
                 </Layout.Header>
                 <Drawer open={navOpen} onClose={() => setNavOpen(false)} placement="left" width={240} title={<Brand/>}
                         closable={{'aria-label': 'Close pages'}}
-                        styles={{body: {padding: 4, display: 'flex', flexDirection: 'column'}}}>{menu}<PlayGame/><RailFoot
+                        styles={{body: {padding: 4, display: 'flex', flexDirection: 'column'}}}><WorldSwitcher
+                    onWorlds={openWorlds} onPick={() => setNavOpen(false)}/>{menu}<PlayGame/><RailFoot
                     page={page} go={go} onPick={() => setNavOpen(false)}/></Drawer>
                 {content}
             </Layout>
@@ -469,6 +436,7 @@ function Shell() {
                               collapsedWidth={64} className="sider"
                               trigger={<SiderTrigger collapsed={collapsed}/>}>
                     <Brand collapsed={collapsed}/>
+                    <WorldSwitcher collapsed={collapsed} onWorlds={openWorlds}/>
                     <div className="railbody">{menu}<PlayGame collapsed={collapsed}/><RailFoot page={page} go={go} collapsed={collapsed}/></div>
                 </Layout.Sider>
                 <Layout>{content}</Layout>

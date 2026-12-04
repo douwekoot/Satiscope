@@ -1,0 +1,315 @@
+// World switching for the local server: which world is followed, which one you picked to look at, and the /api/worlds
+// routes. The server keeps polling and recording the played world; a picked world is a second, read-only state beside it.
+import {saveSetting} from './config.js';
+import {deleteWorldState, loadLastState, loadWorldState} from './laststate.js';
+import {staticLayers} from './geometry.js';
+import {saveNameOf} from './backups.js';
+import {chooseOwner, detectPlaying, listSaveWorlds, worldName} from './worlds.js';
+
+const SCAN_MS = 30000;
+const SLACK_MS = 600000; // a last live state wins over a save unless the save is newer than one autosave interval
+
+export class WorldViews {
+    /** source: { store: WorldStore, list?(dir), fixed?: entries without saves, build?(name) } (demo passes the last two). */
+    constructor(server, source) {
+        this.server = server;
+        this.source = source;
+        this.store = source.store;
+        this.saves = []; // listSaveWorlds
+        this.view = null; // { name, live, health, ..., static, from, time } while another world than the followed one is picked
+        this.playing = null;
+        this.playSource = null;
+        this.running = null;
+        this.since = null;
+        this.switchedFrom = null;
+        this.switchedAt = 0;
+        this.queue = Promise.resolve();
+        this.newest = null;
+    }
+
+    async scan() {
+        this.saves = await (this.source.list ?? listSaveWorlds)(this.server.saveDir);
+        return this.saves;
+    }
+
+    /** Before anything new is written: list the worlds and settle which one owns the data from before. */
+    async init() {
+        await this.scan();
+        this.newest = this.saves[0]?.time ?? null;
+        const s = this.server;
+        const lastWorld = s.cacheFile ? loadLastState(s.cacheFile)?.world : null;
+        this.#own(chooseOwner({lastWorld, worlds: this.saves}));
+    }
+
+    #own(candidate) {
+        const owner = this.store.ensureOwner(candidate);
+        if (this.server.history) this.server.history.owner = owner;
+    }
+
+    start() {
+        this.timer = setInterval(() => this.refresh().catch(() => {
+        }), SCAN_MS);
+        this.timer.unref?.();
+    }
+
+    stop() {
+        clearInterval(this.timer);
+    }
+
+    async refresh() {
+        await this.scan();
+        const newest = this.saves[0]?.time ?? null;
+        const moved = newest !== this.newest;
+        this.newest = newest;
+        // A new save while the game is away from FRM: show it now, not when a page next asks for the map.
+        if (moved && !this.server.online) await this.server.refreshStatic().catch(() => {
+        });
+        this.changed();
+        await this.sync();
+        this.server.broadcast('status', this.server.status());
+    }
+
+    changed() {
+        const {playing, source} = detectPlaying({
+            online: this.server.online,
+            liveName: this.server.health?.world,
+            running: this.running,
+            since: this.since,
+            worlds: this.saves,
+        });
+        this.playing = playing;
+        this.playSource = source;
+    }
+
+    gameRunning(running, before) {
+        if (running && before === false) this.since = Date.now();
+        if (!running) this.since = null;
+        this.running = running;
+        this.changed();
+    }
+
+    /** The followed world reported in (a poll). */
+    seen(world) {
+        this.#own(worldName(world));
+        this.changed();
+        const pick = this.store.data.pick;
+        if (pick && (pick === world ? this.view : !this.view)) this.sync().catch(() => {
+        });
+    }
+
+    /** Another world is followed now. */
+    switched(from) {
+        this.switchedFrom = from;
+        this.switchedAt = Date.now();
+        this.sync().catch(() => {
+        });
+    }
+
+    /** Bring the view in line with the pick. Runs one at a time. */
+    sync() {
+        return (this.queue = this.queue.catch(() => {
+        }).then(async () => {
+            const pick = this.store.data.pick;
+            if (!pick || pick === this.server.health?.world) {
+                if (this.view) {
+                    this.view = null;
+                    this.#announce();
+                }
+                return;
+            }
+            if (this.view?.name === pick) return;
+            const view = await this.build(pick);
+            if (this.store.data.pick !== pick) return;
+            if (!view) {
+                this.store.set({pick: null});
+                if (!this.view) return;
+            }
+            this.view = view;
+            this.#announce();
+        }));
+    }
+
+    #announce() {
+        const s = this.server;
+        s.broadcast('status', s.status());
+        s.broadcastLive();
+        s.broadcast('static', {at: Date.now()});
+    }
+
+    async saveOf(name) {
+        const files = this.saves.find((w) => w.name === name)?.files;
+        if (!files?.length || !this.server.loadSave) return null;
+        return this.server.loadSave({files}).catch(() => null);
+    }
+
+    /** One world as a state to show: its last live state, or its newest save when that is clearly newer. */
+    async build(name) {
+        const s = this.server;
+        if (this.source.build) {
+            const r = await this.source.build(name);
+            if (!r) return null;
+            return {name, ...s.dataBundle(r.data, {time: r.time}, {file: null, time: r.time, rates: 'game'}), static: r.static, from: 'save', time: r.time};
+        }
+        const save = await this.saveOf(name);
+        const last = s.cacheFile ? loadWorldState(s.cacheFile, name) : null;
+        const layers = save?.static ?? staticLayers({});
+        for (const l of layers.powerLines ?? []) {
+            const w = save?.wires?.[l.id];
+            if (w) Object.assign(l, w);
+        }
+        if (last && (!save || last.time >= save.time - SLACK_MS)) return {name, ...s.stateBundle(last), static: layers, from: 'last', time: last.time};
+        if (save) return {name, ...s.saveBundle(save), static: layers, from: 'save', time: save.time};
+        return null;
+    }
+
+    label(name) {
+        return this.store.data.names[name] ?? name;
+    }
+
+    #entries() {
+        const found = new Map([...this.saves, ...(this.source.fixed ?? [])].map((w) => [w.name, w]));
+        for (const name of [this.server.health?.world, this.view?.name, this.playing]) {
+            if (name && !found.has(name)) found.set(name, {name, time: null});
+        }
+        return [...found.values()].map((w) => ({
+            name: w.name,
+            label: this.label(w.name),
+            time: w.time,
+            playSeconds: w.playSeconds ?? null,
+            modded: !!w.modded,
+            kind: w.kind ?? 'local',
+            placeholder: !!w.placeholder,
+            hidden: this.store.data.hidden.includes(w.name),
+        }));
+    }
+
+    status() {
+        const s = this.server;
+        const v = this.view;
+        return {
+            shown: v?.name ?? s.health?.world ?? null,
+            followed: s.health?.world ?? null,
+            playing: this.playing,
+            source: this.playSource,
+            pick: this.store.data.pick,
+            away: !!v,
+            owner: this.store.owner,
+            from: v ? v.from : s.online ? 'live' : s.cached ? 'last' : s.save ? 'save' : null,
+            time: v ? v.time : s.online ? null : s.cached?.time ?? s.save?.time ?? null,
+            switchedFrom: this.switchedFrom,
+            switchedAt: this.switchedAt,
+            playingProblems: v && s.online ? s.alertEngine?.firing ?? 0 : 0,
+            list: this.#entries(),
+        };
+    }
+
+    /** Alerts are always about the followed world; while you look at another one, the title says which. */
+    markAlerts(list) {
+        const world = this.server.health?.world;
+        if (!world) return;
+        for (const a of list) {
+            a.world = world;
+            if (this.view) a.title = `${this.label(world)}: ${a.title}`;
+        }
+    }
+
+    // GET /api/worlds: the list for the Worlds window, with what each is shown from and what Satiscope holds on it.
+    async overview() {
+        await this.scan();
+        const s = this.server;
+        const backups = s.backups ? await s.backups.list().catch(() => []) : [];
+        return this.#entries().map((w) => {
+            const last = s.cacheFile ? loadWorldState(s.cacheFile, w.name) : null;
+            let from = null;
+            if (w.name === s.health?.world && s.online) from = {kind: 'live', time: null};
+            else if (last && (!w.time || last.time >= w.time - SLACK_MS)) from = {kind: 'last', time: last.time};
+            else if (w.time) from = {kind: 'save', time: w.time};
+            const folder = saveNameOf(`${w.name}.sav`);
+            return {
+                ...w,
+                from,
+                historyDays: s.history?.daysOf(w.name) ?? 0,
+                backups: backups.filter((b) => b.save === folder).length,
+            };
+        });
+    }
+
+    async pick(name) {
+        if (name !== null) {
+            const w = this.#entries().find((e) => e.name === name);
+            if (!w || w.placeholder) throw new Error('Unknown world');
+        }
+        this.store.set({pick: name});
+        this.switchedFrom = null;
+        await this.sync();
+        if (name !== null && name !== this.server.health?.world && this.view?.name !== name) throw new Error('Nothing to show for this world yet');
+        this.server.broadcast('status', this.server.status());
+    }
+
+    edit(name, change) {
+        this.store.edit(name, change);
+        this.server.broadcast('status', this.server.status());
+    }
+
+    /** Delete what Satiscope holds on a world. Game saves and save backups are never touched. */
+    async remove(name) {
+        const s = this.server;
+        if (name === this.playing || (s.online && name === s.health?.world)) throw new Error('Not while this world is being played');
+        s.history?.deleteWorld(name);
+        if (s.cacheFile) await deleteWorldState(s.cacheFile, name);
+        for (const key of ['areaEdits', 'floorNames']) {
+            if (!s[key][name]) continue;
+            const next = {...s[key]};
+            delete next[name];
+            s[key] = next;
+            if (s.settingsFile) saveSetting(s.settingsFile, key, next);
+        }
+        this.store.forget(name);
+        await this.sync();
+        s.broadcast('status', s.status());
+    }
+
+    async folder(dir) {
+        const s = this.server;
+        const found = await listSaveWorlds(dir);
+        if (!found.length) throw new Error('No world saves in that folder');
+        s.saveDir = dir;
+        if (s.backups) s.backups.saveDir = dir;
+        if (s.settingsFile) saveSetting(s.settingsFile, 'saveDir', dir);
+        await this.refresh();
+        await s.refreshStatic().catch(() => {
+        });
+    }
+}
+
+export async function worldRoutes(worlds, p, req, res, {allowed, body, json}) {
+    if (req.method === 'GET' && p === '/api/worlds') return json(res, await worlds.overview());
+    if (req.method !== 'POST') return json(res, {error: 'Not found'}, 404);
+    if (!allowed()) return json(res, {error: 'Not allowed'}, 403);
+    const b = await body();
+    if (!b) return undefined;
+    const name = worldName(b.world);
+    try {
+        if (p === '/api/worlds/view') {
+            if (b.world !== null && !name) return json(res, {error: 'world is needed (null follows the game)'}, 400);
+            await worlds.pick(name);
+        } else if (p === '/api/worlds/edit') {
+            if (!name) return json(res, {error: 'world is needed'}, 400);
+            const change = {};
+            if (typeof b.label === 'string') change.label = b.label.trim().slice(0, 60);
+            if (typeof b.hidden === 'boolean') change.hidden = b.hidden;
+            worlds.edit(name, change);
+        } else if (p === '/api/worlds/delete') {
+            if (!name) return json(res, {error: 'world is needed'}, 400);
+            await worlds.remove(name);
+        } else if (p === '/api/worlds/folder') {
+            if (typeof b.dir !== 'string' || !b.dir.trim()) return json(res, {error: 'dir is needed'}, 400);
+            await worlds.folder(b.dir.trim());
+        } else {
+            return json(res, {error: 'Not found'}, 404);
+        }
+    } catch (e) {
+        return json(res, {error: e.message}, 409);
+    }
+    return json(res, worlds.status());
+}

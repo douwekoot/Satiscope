@@ -11,7 +11,7 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 - Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` get `403` (DNS rebinding guard).
 - Everything is JSON unless noted. `GET` is the only method except these writes: `POST /api/settings`,
   `/api/backups/now`, `/api/update/{check,install,token}`, `/api/alerts/test`, `/api/areas/edit`,
-  `/api/floors/name`, `/api/game/{launch,quit}` and `/api/stop` (when the companion has a stop handler).
+  `/api/floors/name`, `/api/worlds/{view,edit,delete,folder}`, `/api/game/{launch,quit}` and `/api/stop` (when the companion has a stop handler).
 - No authentication: reaching the port means being on this machine. The FRM token is never part of any response.
 - The data is a snapshot of the last poll (default every 30 s). Offline: `status.online` is false and the data
   falls back to the newest save (`status.save`): `live` then holds the save's machines (recipe, clock, productivity
@@ -49,6 +49,34 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 
 Pages (`/`, `/app`, `/map`, `/tips`, `/model`) and their assets are served by the same server and are not part of the
 data API.
+
+## Worlds
+
+A world is a save's session name. `status.world` (absent when the companion runs without world switching) is
+`{ shown, followed, playing, source, pick, away, owner, from, time, switchedFrom, switchedAt, playingProblems, list }`:
+
+- `shown` is the world every other endpoint answers about; `followed` is the one the companion polls and records;
+  `playing` is the loaded one (null while the game is closed or not known yet), with `source` `live`, `save` or `wait`.
+- `pick` is the world you chose, null while following the game. `away` is true while `shown` differs from `followed`:
+  then `status.online` is false, `/api/live`, `/api/static` and `/api/doctor` answer about `shown`, tips are empty and
+  `/api/forecast` is `404`.
+- `from` is `live`, `last` (last live state) or `save`, with `time` (null when live).
+- `list` is `[{ name, label, time, playSeconds, modded, kind, placeholder, hidden }]`. `kind` is `local`, `server` or
+  `joined`; the last two only exist as placeholders in the demo.
+- `owner` is the world that data from before worlds belongs to. Clients that keep their own per-world data should keep
+  the owner's under their old keys.
+- Alerts carry `world`; while away their title starts with its name.
+
+`GET /api/worlds` answers the list again, each with `from` (`{ kind, time }` or null), `historyDays` and `backups`.
+
+Writes (same guard as `POST /api/settings`), each answering the new `status.world`, `409 { error }` when refused:
+
+| Endpoint                  | Body                                | What it does                                                                                           |
+|---------------------------|-------------------------------------|--------------------------------------------------------------------------------------------------------|
+| `POST /api/worlds/view`   | `{ world }`                         | Show a world; `null` follows the game.                                                                 |
+| `POST /api/worlds/edit`   | `{ world, label?, hidden? }`        | Your name for it (empty = the save's), or hide it from switchers.                                      |
+| `POST /api/worlds/delete` | `{ world }`                         | Delete its history, last state and area and floor names. Refused for the played world. Saves are kept. |
+| `POST /api/worlds/folder` | `{ dir }`                           | Use another save folder; refused when it holds no world saves.                                         |
 
 ## Server-sent events: `GET /api/events`
 

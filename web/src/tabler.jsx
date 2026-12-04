@@ -2,6 +2,13 @@
 // @tabler/icons (a devDependency: the bundle contains them). Canvas code uses the raw path data (tablerPaths),
 // React code the <Tabler> component.
 import notes from '@tabler/icons/outline/notes.svg?raw';
+import gamepad from '@tabler/icons/outline/device-gamepad-2.svg?raw';
+import server from '@tabler/icons/outline/server.svg?raw';
+import users from '@tabler/icons/outline/users.svg?raw';
+import floppy from '@tabler/icons/outline/device-floppy.svg?raw';
+import selector from '@tabler/icons/outline/selector.svg?raw';
+import worldIcon from '@tabler/icons/outline/world.svg?raw';
+import hourglass from '@tabler/icons/outline/hourglass.svg?raw';
 import hammer from '@tabler/icons/outline/hammer.svg?raw';
 import diamond from '@tabler/icons/outline/diamond.svg?raw';
 import alertTriangle from '@tabler/icons/outline/alert-triangle.svg?raw';
@@ -59,7 +66,14 @@ const RAW = {
     'chevron-left': chevronLeft,
     'stack-2': stack2,
     pencil,
-    checks
+    checks,
+    'device-gamepad-2': gamepad,
+    server,
+    users,
+    'device-floppy': floppy,
+    selector,
+    world: worldIcon,
+    hourglass
 };
 const cache = {};
 

@@ -1,6 +1,6 @@
 // Dashboard: problems first (one list grouped Power / Trains / Supply, detail beside it from 1100 px), then a slim favourites row.
 import {useEffect, useMemo, useState} from 'react';
-import {
+import {Tag,
     App as AntApp,
     Button,
     Card,
@@ -111,10 +111,12 @@ function TopBar({M, sel, onSel}) {
                     style={{color: C.red}}>, fuse tripped <Tooltip title="No power: the machine's circuit is not supplying it."><span tabIndex={0}>†</span></Tooltip></span></span></Flex> : 'Power used'} value={p.used}
                                  suffix={`/ ${fmt(p.cap)} MW`}/></span>
             </Tooltip>
-        ) : <Statistic styles={FAV_STAT} title="Power used" value="–"/>,
+        ) : <Statistic styles={FAV_STAT} title="Power used" value="—"
+                       suffix={M.estimate ? <Tooltip title="Needs the Ficsit Remote Monitoring mod"><span className="sub" tabIndex={0}>Live data only</span></Tooltip> : undefined}/>,
         machines: <Statistic styles={FAV_STAT} title="Machines producing" value={s.producing}
                              suffix={`/ ${s.machines}`}/>,
-        supply: <Statistic styles={FAV_STAT} title="Items short" value={M.attnShort.length}
+        supply: <Statistic styles={FAV_STAT} title={M.estimate ? <Flex align="center" gap={6}>Items short<Tooltip
+            title="Full rate at each machine's clock times its productivity"><Tag>Estimate</Tag></Tooltip></Flex> : 'Items short'} value={M.attnShort.length}
                            suffix={nShort > M.attnShort.length ? `+ ${nShort - M.attnShort.length} small` : undefined}/>,
         trains: <Statistic styles={FAV_STAT} title="Trains moving" value={s.moving} suffix={`/ ${s.trains}`}/>,
         storage: <Statistic styles={FAV_STAT} title="Storage full" value={s.storageFull} suffix={`/ ${s.storage}`}/>,

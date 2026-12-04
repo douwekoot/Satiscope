@@ -2,7 +2,7 @@
 // Node >= 22.13), so graphs can look back hours or days. Only counts and totals are kept, never positions, and a
 // name only for the single biggest item. Retention is applied on every write: rows older than `retentionDays` are
 // deleted. retentionDays 0 = off: nothing is recorded and nothing is kept.
-import {mkdirSync, statSync} from 'node:fs';
+import {existsSync, mkdirSync, renameSync, rmSync, statSync} from 'node:fs';
 import path from 'node:path';
 
 export const HISTORY_DEFAULTS = {enabled: true, retentionDays: 30, sampleSeconds: 60};
@@ -95,6 +95,7 @@ export class HistoryStore {
         const sqlite = process.getBuiltinModule?.('node:sqlite');
         if (!sqlite) throw new Error('node:sqlite is not available (needs Node 22.13 or later)');
         this.db = new sqlite.DatabaseSync(file);
+        this.owner = null; // the world that rows without one belong to (src/worlds.js)
         if (file !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL');
         const cols = COLUMNS.map((c) => `${c} ${c === 'topItem' ? 'TEXT' : 'REAL'}`).join(', ');
         this.db.exec(`CREATE TABLE IF NOT EXISTS samples
@@ -106,21 +107,63 @@ export class HistoryStore {
                           ${cols}
                       )`);
         // A database from an older version lacks the newer metrics: add the columns, old rows stay null there.
+        this.worlds = this.#addWorldColumn(sqlite);
         const have = new Set(this.db.prepare('PRAGMA table_info(samples)').all().map((c) => c.name));
         for (const c of COLUMNS) if (!have.has(c)) this.db.exec(`ALTER TABLE samples
             ADD COLUMN ${c} ${c === 'topItem' ? 'TEXT' : 'REAL'}`);
+        const names = [...COLUMNS, ...(this.worlds ? ['world'] : [])];
         this.insertSql = this.db.prepare(
-            `INSERT
-            OR REPLACE INTO samples (t,
-            ${COLUMNS.join(', ')}
-            )
-            VALUES
-            (
-            ?,
-            ${COLUMNS.map(() => '?').join(', ')}
-            )`);
+            `INSERT OR REPLACE INTO samples (t, ${names.join(', ')}) VALUES (?, ${names.map(() => '?').join(', ')})`);
         this.lastT = this.db.prepare('SELECT MAX(t) AS t FROM samples').get().t ?? 0;
         this.prune();
+    }
+
+    /**
+     * History is kept per world (column `world`; NULL = the owner world, which is every row from before). A database
+     * file from before gets a checked copy beside it first; without that copy it is left as it is.
+     */
+    #addWorldColumn(sqlite) {
+        if (this.db.prepare('PRAGMA table_info(samples)').all().some((c) => c.name === 'world')) return true;
+        const rows = (db) => Number(db.prepare('SELECT COUNT(*) AS n FROM samples').get().n);
+        if (this.file !== ':memory:' && rows(this.db)) {
+            const copy = this.file.replace(/(\.sqlite)?$/, '.pre-worlds.sqlite');
+            if (!existsSync(copy)) {
+                const tmp = `${copy}.tmp`;
+                try {
+                    rmSync(tmp, {force: true});
+                    this.db.prepare('VACUUM INTO ?').run(tmp);
+                    const check = new sqlite.DatabaseSync(tmp, {readOnly: true});
+                    const ok = check.prepare('PRAGMA quick_check').get().quick_check === 'ok' && rows(check) === rows(this.db);
+                    check.close();
+                    if (!ok) return false;
+                    renameSync(tmp, copy);
+                } catch {
+                    return false;
+                }
+            }
+        }
+        this.db.exec('ALTER TABLE samples ADD COLUMN world TEXT');
+        return true;
+    }
+
+    // SQL condition and values for one world's rows.
+    #where(world) {
+        if (!this.worlds || !world) return ['', []];
+        return world === this.owner ? [' AND (world = ? OR world IS NULL)', [world]] : [' AND world = ?', [world]];
+    }
+
+    /** Delete one world's rows (the owner's include those without a world). */
+    deleteWorld(world) {
+        if (!this.worlds || !world) return 0;
+        const [sql, values] = this.#where(world);
+        return Number(this.db.prepare(`DELETE FROM samples WHERE 1${sql}`).run(...values).changes);
+    }
+
+    /** Whole days between one world's oldest and newest sample, or 0 without samples. */
+    daysOf(world) {
+        const [sql, values] = this.#where(world);
+        const r = this.db.prepare(`SELECT MIN(t) AS a, MAX(t) AS b FROM samples WHERE 1${sql}`).get(...values);
+        return r.a === null ? 0 : Math.max(1, Math.round((r.b - r.a) / DAY));
     }
 
     setOptions(change, {prune = true} = {}) {
@@ -144,17 +187,17 @@ export class HistoryStore {
     }
 
     /** Store one sample of the Summary, at most once per sampleSeconds. Returns true when a row was written. */
-    record(summary, time = this.now()) {
+    record(summary, time = this.now(), world = null) {
         if (!this.active || !summary) return false;
         if (time - this.lastT < this.opts.sampleSeconds * 1000) return false;
-        this.insertRow(time, metricsOf(summary));
+        this.insertRow(time, metricsOf(summary), world);
         this.prune(time);
         return true;
     }
 
     /** Write a row as is (demo seeding, tests); no throttle, no prune. */
-    insertRow(time, metrics) {
-        this.insertSql.run(time, ...COLUMNS.map((c) => metrics[c] ?? null));
+    insertRow(time, metrics, world = null) {
+        this.insertSql.run(time, ...COLUMNS.map((c) => metrics[c] ?? null), ...(this.worlds ? [world] : []));
         if (time > this.lastT) this.lastT = time;
     }
 
@@ -184,7 +227,7 @@ export class HistoryStore {
      * maximum). The step is at least the sample interval, and large enough for at most 2000 points. Columnar:
      * t[i] goes with series[name][i] (null where the bucket had no value). Throws RangeError on bad input.
      */
-    query({from, to = this.now(), stepSeconds, metrics} = {}) {
+    query({from, to = this.now(), stepSeconds, metrics, world} = {}) {
         to = Number(to);
         from = Number(from ?? to - DAY);
         if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new RangeError('from and to must be times with from <= to');
@@ -192,7 +235,8 @@ export class HistoryStore {
         for (const n of names) if (!(n in METRICS)) throw new RangeError(`unknown metric: ${n}`);
         let step = stepSeconds === undefined ? 0 : Number(stepSeconds);
         if (!Number.isFinite(step) || step < 0) throw new RangeError('step must be a number of seconds');
-        const rows = this.db.prepare('SELECT * FROM samples WHERE t >= ? AND t <= ? ORDER BY t').all(from, to);
+        const [sql, values] = this.#where(world);
+        const rows = this.db.prepare(`SELECT * FROM samples WHERE t >= ? AND t <= ?${sql} ORDER BY t`).all(from, to, ...values);
         step = Math.max(Math.round(step) || this.opts.sampleSeconds, Math.ceil((to - from) / 1000 / MAX_POINTS), 1);
         const size = step * 1000;
         const buckets = new Map();
