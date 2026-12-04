@@ -1971,9 +1971,83 @@ html.electron #root {
     color: var(--text);
 }
 
-/* The game is off: the pages show the last known state, and this line dates it. */
-.stalebanner {
-    margin-bottom: 12px;
+/* World switching (worlds.jsx): a borderless line under the brand, and the link in the status line. */
+.sw {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    margin: 0 8px 4px;
+    padding: 4px 12px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text3);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+button.sw:hover {
+    background: var(--raised);
+}
+
+.sw:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 1px;
+}
+
+.swone {
+    cursor: default;
+}
+
+.swname {
+    flex: 1;
+    min-width: 0;
+    color: var(--text2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ant-layout-sider-collapsed .sw {
+    justify-content: center;
+    width: 40px;
+    margin-inline: auto;
+    padding: 8px 0;
+}
+
+.swtext {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 18px;
+}
+
+.swtext small {
+    color: var(--text3);
+    font-size: 12px;
+}
+
+.swcheck {
+    width: 14px;
+    flex: none;
+}
+
+.swmenu .ant-dropdown-menu {
+    min-width: 290px;
+}
+
+.swmenu .ant-dropdown-menu-title-content {
+    flex: 1;
+}
+
+.quietlink.ant-btn {
+    padding-inline: 4px;
+    font-size: 12px;
+    color: var(--text2);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 #detail-d .plist {
@@ -2154,4 +2228,13 @@ html.electron #root {
         grid-column: 2;
         justify-self: start;
     }
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }

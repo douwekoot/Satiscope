@@ -137,6 +137,11 @@ export class TipEngine {
         return createHash('sha1').update(tip.topic ? `topic:${tip.topic}` : `text:${norm}`).digest('hex');
     }
 
+    /** Another world: its tips may be said again. */
+    reset() {
+        this.emitted.clear();
+    }
+
     update(summary) {
         const t = this.now();
         for (const [k, at] of this.emitted) if (t - at >= this.suppressMs) this.emitted.delete(k);

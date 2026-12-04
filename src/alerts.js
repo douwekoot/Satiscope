@@ -168,6 +168,16 @@ export class AlertEngine {
         this.active = new Map(); // key -> { firedAt (null = not yet), seenAt }
     }
 
+    /** Another world is being played: what was active belonged to the previous one. */
+    reset() {
+        this.active.clear();
+    }
+
+    /** Problems that have raised an alert and are not fixed yet. */
+    get firing() {
+        return [...this.active.values()].filter((s) => s.firedAt !== null).length;
+    }
+
     /** New settings from the panel; what is active stays active (no repeat toasts for a known problem). */
     setOptions(opts) {
         this.opts = alertOptions(opts);

@@ -20,7 +20,7 @@ import {
 } from 'antd';
 import {AimOutlined, DownOutlined, ExpandOutlined, EyeOutlined, FilterOutlined, QuestionCircleOutlined, UpOutlined} from '@ant-design/icons';
 import {C} from '../theme.js';
-import {gameState, useCompanion} from '../companion.jsx';
+import {fromSave, gameState, useCompanion} from '../companion.jsx';
 import {Mark, Split} from '../common.jsx';
 import {useStore} from '../store.js';
 import {withContext} from '../contextmenu.jsx';
@@ -168,6 +168,8 @@ export default function Doctor({go}) {
     const opened = every.find((d) => d.key === open);
 
     if (state === 'loading') return <Card size="small"><Skeleton active/></Card>;
+    if (fromSave(c.status) && !doc) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                                                   description="Live data only. Doctor needs the Ficsit Remote Monitoring mod."/></Card>;
     if (state === 'menu') return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
                                                                    description="No world loaded"/></Card>;
     if ((state === 'closed' && !c.status?.last) || !doc) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}

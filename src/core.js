@@ -2,6 +2,8 @@
 // index.js (CLI), the Electron app, the browser and a phone are all clients of this: they read the HTTP API on
 // 127.0.0.1 (see docs/client-api.md). startCore() does not touch process.exit or the console unless `log` says so.
 import {lastStateFile} from './laststate.js';
+import {WorldStore} from './worlds.js';
+import path from 'node:path';
 import {Poller} from './poller.js';
 import {FrmSource} from './source.js';
 import {blameEndpoint} from './blame.js';
@@ -109,7 +111,14 @@ export async function startCore(o = {}) {
         // Recipe rates and names from the installed game's docs file, for the pages shown from a save (src/recipes.js).
         const recipes = demo ? null : await loadRecipeBook().catch(() => null);
         if (recipes && !recipes.source) log('Game docs not found: pages from a save show rates only for recipes seen live before.');
+        // World switching. worlds.json sits beside the last-state file, so tests with their own folder stay in it.
+        const cacheFile = demo ? null : o.cacheFile ?? lastStateFile();
+        const worlds = demo
+            ? (await import('./demo.js')).createDemoWorlds()
+            : {store: new WorldStore(path.join(path.dirname(cacheFile), 'worlds.json'))};
         server = new CompanionServer({
+            worlds,
+            saveDir: saveDir ?? null,
             port,
             mode: demo ? 'demo' : 'live',
             onStop,
@@ -127,10 +136,10 @@ export async function startCore(o = {}) {
             fetchFn: source.fetch,
             source,
             recipes,
-            cacheFile: demo ? null : o.cacheFile ?? lastStateFile(),
+            cacheFile,
             gameWatch: !demo && !once,
-            loadSave: demo ? null : () => loadSaveLayers({dir: saveDir}),
-            loadWires: demo ? null : () => loadWireNets({dir: saveDir}),
+            loadSave: demo ? null : ({files} = {}) => loadSaveLayers({dir: server.saveDir ?? undefined, files}),
+            loadWires: demo ? null : () => loadWireNets({dir: server.saveDir ?? undefined}),
         });
         try {
             await server.listen();
@@ -141,6 +150,8 @@ export async function startCore(o = {}) {
             err.cause = e;
             throw err;
         }
+        await server.worlds.init(); // before anything new is written
+        server.worlds.start();
         if (demoMenu) server.setGameRunning(true);
         updater?.start();
         server.startGameWatch();
@@ -194,7 +205,16 @@ export async function startCore(o = {}) {
         }
     });
 
+    let playedWorld = null;
     const onSnapshot = (snap, hist) => {
+        // Another world loaded: trends, tips and alert timers built on the previous one start over.
+        const name = [].concat(snap.data.getSessionInfo ?? [])[0]?.SessionName?.trim() || null;
+        if (name && playedWorld && name !== playedWorld) {
+            hist.splice(0, hist.length - 1);
+            tips.reset();
+            alerts.reset();
+        }
+        if (name) playedWorld = name;
         const summary = analyze(hist);
         const text = formatSummary(summary);
         retries = 0;
@@ -221,7 +241,7 @@ export async function startCore(o = {}) {
             return;
         }
         try {
-            history?.record(summary, snap.time);
+            history?.record(summary, snap.time, name);
         } catch (e) {
             log(`  history: ${e.message}`);
         }

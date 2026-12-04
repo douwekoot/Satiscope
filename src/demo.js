@@ -3,6 +3,8 @@
 // The fixtures hold only the fast (live) endpoints, so the static layers (belts, rails, power) are drawn
 // from the machine and station positions: plausible lines, not the recorded world's real ones.
 import {loadFixtures} from '../test/fixtures/load.js';
+import {staticLayers} from './geometry.js';
+import {WorldStore} from './worlds.js';
 
 export const DEMO_WORLD = 'Demo world';
 const NEAR = 5000; // world units (50 m): factories closer than this get a belt between them
@@ -122,6 +124,40 @@ export function createDemoFetch({alerts = false, menu = false, stepMs = 20000, n
         });
         breakIt(kind, a);
         return a[endpoint] ?? structuredClone(answers[endpoint] ?? []);
+    };
+}
+
+/**
+ * --demo worlds: the recorded one is played; two more are cut-down copies of it, shown as saves. The dedicated server
+ * and multiplayer entries only show where such worlds will sit in the switcher: their data is not read yet.
+ */
+export function createDemoWorlds({fx = loadFixtures(), now = Date.now()} = {}) {
+    const OTHERS = {'Fresh start': {share: 0.15, age: 3600000, playSeconds: 6300, modded: false}, 'Test world': {share: 0.4, age: 80 * 86400000, playSeconds: 14400, modded: true}};
+    const saved = [
+        {name: DEMO_WORLD, time: now, playSeconds: 936000, modded: true, files: []},
+        ...Object.entries(OTHERS).map(([name, o]) => ({name, time: now - o.age, playSeconds: o.playSeconds, modded: o.modded, files: []})),
+    ];
+    const store = new WorldStore(null);
+    store.ensureOwner(DEMO_WORLD);
+    return {
+        store,
+        list: async () => saved,
+        fixed: [
+            {name: 'Home server', kind: 'server', placeholder: true, time: null},
+            {name: 'Co-op factory', kind: 'joined', placeholder: true, time: null},
+        ],
+        async build(name) {
+            const o = OTHERS[name];
+            if (!o) return null;
+            const cut = (list = []) => list.slice(0, Math.max(1, Math.round(list.length * o.share)));
+            const data = structuredClone({
+                getFactory: cut(fx.getFactory), getExtractor: cut(fx.getExtractor), getGenerators: cut(fx.getGenerators),
+                getStorageInv: cut(fx.getStorageInv), getTrainStation: cut(fx.getTrainStation), getTrains: cut(fx.getTrains),
+                getProdStats: cut(fx.getProdStats), getSwitches: [], getElevators: [], getPlayer: [],
+                getSessionInfo: {SessionName: name, IsPaused: false},
+            });
+            return {time: now - o.age, data, static: staticLayers(demoStatic({...fx, ...data}))};
+        },
     };
 }
 

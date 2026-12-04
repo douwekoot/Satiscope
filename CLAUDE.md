@@ -82,6 +82,17 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   installed logs, `assets/world-map.jpg` that the server also serves).
   Flags override it. `companion.config.json` is gitignored; `companion.config.example.json` documents the keys.
   `electron/main.cjs` repeats the lookup (sync, CJS) for the port and `app`.
+- Worlds (`src/worlds.js`, `src/worldviews.js`, `src/saveheader.js`): a world is a save's session name. `detectPlaying`
+  takes FRM's session name, else the world of a save written since the game started. The server keeps polling and
+  recording the followed world; a picked one is a second read-only state (`server.shown`, `WorldViews.view`) that
+  `/api/live`, `/api/static`, `/api/doctor` and `status` answer from. `worlds.json` beside the last state holds the pick,
+  your names, hidden worlds and `owner`, the world all older data belongs to (chosen once, never again; history rows
+  with `world` NULL and unscoped browser keys are the owner's). `history.js` copies the database (`.pre-worlds.sqlite`,
+  checked) before adding the column; last states are also kept per world in `last-states/`. Web: `web/src/worlds.jsx`
+  (switcher, status line, Worlds window, first run), `web/src/worldscope.js` (per-world store keys, `WORLD_KEYS`: add
+  new per-world `useStore` keys there; one backup `sc-backup-pre-worlds`). Pages remount when the shown world changes.
+  Demo: `createDemoWorlds`; its server and joined-game entries are placeholders. e2e `worlds.spec.js` has its own
+  companion (port 8192), since the shown world is server state.
 - `src/backups.js`: local save backups. `SaveBackups` copies the newest save of each of the 3 most recently played
   worlds (`saveFiles` in `src/save.js`, so `ServerManager*.sav` is skipped) to
   `<dir>/<save name>/<YYYYMMDD-HHMMSS>-<file>.sav`
