@@ -188,6 +188,15 @@ world's layout. It only works from a source checkout.
 To test the no-world-loaded state, run `npm run demo -- --demo-menu`; FRM is simulated as unreachable while the game
 process is marked running. This mode cannot be combined with `--demo-alerts`.
 
+**Worlds.** Satiscope follows the world you are playing: through FRM's session name, or without the mod through the
+newest save written since the game started. The switcher under the logo shows any other world from your save folder, with
+its last live state or its save, until you press **Back** or turn **Follow the game** on. A world shown from a save has
+no power figures, tips or Doctor, and its item rates are estimates. Alerts of the world you play still arrive while you
+look at another one. Work tasks, hidden problems and history are kept per world; everything from before belongs to the
+world you played last, and the history file and last state are copied (`*.pre-worlds.*`) before their first change.
+**All worlds…** renames or hides a world in Satiscope, or deletes the data Satiscope holds on it; game saves and save
+backups are never changed by it. Dedicated servers and games hosted by someone else are not read yet.
+
 **History.** The companion saves a compact sample of power, machine counts, full storages, trains and the biggest item
 rate about once a minute, so graphs can look back. It is stored in `history.sqlite` next to your settings
 (`%APPDATA%Satiscope`). By default it keeps 30 days; change it in the `history` block

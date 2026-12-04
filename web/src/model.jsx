@@ -42,9 +42,11 @@ export const trainWhere = (t) => (t.to ? `${t.name}, ${headingLabel(t) === 'Next
 export function buildModel(live, status) {
     // No live game (closed, or only a save to show): speeds, fuses and states are unknown, so there are no problems to list.
     // With a last known state (status.last, kept from the previous run) the pages show it, labelled as such in the header.
-    const offline = !!status && !status.online && !status.last;
+    // With worlds, a save is shown as well: its figures are as old as the file.
+    const at = status?.last?.time ?? (status?.world ? status.save?.time : null) ?? null;
+    const offline = !!status && !status.online && !at;
     // Stale: the game is off and the pages show the last known state, so every figure is as old as `lastTime`.
-    const stale = !!status && !status.online && !!status.last;
+    const stale = !!status && !status.online && !!at;
     const health = status?.health || {};
     const areas = (live?.areas || []).map((a) => ({...a, pct: a.productivityPct ?? null, box: a.box.map(m)}));
     const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
@@ -343,7 +345,8 @@ export function buildModel(live, status) {
     return {
         offline,
         stale,
-        lastTime: stale ? status.last.time : null,
+        lastTime: stale ? at : null,
+        estimate: !!status?.save && !status.online, // item rates from a save
         areas,
         areaById,
         areaName,
@@ -549,7 +552,7 @@ export function selection(sel, M) {
             where: makers.length ? `Made by ${plural(makers.length, 'machine', 'machines')}` : 'Not made by a mapped machine',
             item: i,
             machines: makers.length ? makers : null,
-            items: [{key: 'm', label: 'Made', children: `${fmt(i.made, 1)} /min`}, {
+            items: [{key: 'm', label: M.estimate ? 'Made (estimate)' : 'Made', children: `${fmt(i.made, 1)} /min`}, {
                 key: 'u',
                 label: 'Used',
                 children: `${fmt(i.used, 1)} /min`

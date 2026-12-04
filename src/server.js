@@ -18,7 +18,8 @@ import {Doctor} from './doctor.js';
 import {analyze, formatSummary, healthOf} from './analysis.js';
 import {RecipeBook} from './recipes.js';
 import {frmFromSave} from './savesource.js';
-import {loadLastState, saveLastState} from './laststate.js';
+import {loadLastState, loadWorldState, saveLastState} from './laststate.js';
+import {WorldViews, worldRoutes} from './worldviews.js';
 import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
 
 const VERSION = (() => {
@@ -98,6 +99,8 @@ export class CompanionServer {
                     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
                     source = null, // FrmSource (src/source.js): per-endpoint health for status.sources
                     recipes = null, // RecipeBook (src/recipes.js): rates for pages shown from a save; learns from live data
+                    worlds = null, // { store: WorldStore, list(dir), build?(name) } (src/worlds.js); null = no world switching
+                    saveDir = null, // the save folder, for listing worlds; loadSave gets { files } for one world
                 } = {}) {
         Object.assign(this, {
             source,
@@ -121,7 +124,7 @@ export class CompanionServer {
             backups,
             updater
         });
-        updater?.setOnChange?.(() => this.#broadcast('update', updater.info()));
+        updater?.setOnChange?.(() => this.broadcast('update', updater.info()));
         this.forecastOpts = {...FORECAST_DEFAULTS, ...forecast};
         this.summary = null; // newest Summary (analysis.analyze), for the forecast's live battery flow
         this.alerts = []; // recent alerts, newest last (the desktop app shows them as toasts)
@@ -142,8 +145,12 @@ export class CompanionServer {
         this.launcher = undefined;
         this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
         this.storageWatch = new StorageWatch();
+        this.doctorOpts = doctor;
         this.doctor = new Doctor(doctor);
         this.recipes = recipes ?? new RecipeBook();
+        this.saveDir = saveDir;
+        this.areaCtx = null;
+        this.worlds = worlds ? new WorldViews(this, worlds) : null;
     }
 
     // --- state updates from index.js ---
@@ -156,7 +163,8 @@ export class CompanionServer {
         }
         if (this.online && !online && !this.cached) this.#writeCache(Date.now(), true); // the game just closed: keep the very last poll
         this.online = online;
-        this.#broadcast('status', this.status());
+        this.worlds?.changed();
+        this.broadcast('status', this.status());
     }
 
     setGameRunning(running) {
@@ -164,27 +172,42 @@ export class CompanionServer {
         const starting = !running && !!this.launchedAt && Date.now() - this.launchedAt < STARTING_MS;
         if (!starting) this.launchedAt = 0;
         if (this.game && this.game.running === running && !!this.game.starting === starting) return;
+        this.worlds?.gameRunning(running, this.game?.running);
         this.game = {running, launcher: this.launcher?.kind ?? null, starting};
-        this.#broadcast('status', this.status());
+        this.broadcast('status', this.status());
     }
 
     /** Load the last known state from the previous run, so the app has something to show before (or without) the game. */
     loadCached() {
         if (this.cacheFile === null || this.live) return;
         const c = loadLastState(this.cacheFile);
-        if (!c) return;
-        this.live = c.live;
-        this.health = c.health ? {...c.health, paused: false} : null;
-        this.summaryText = c.summaryText || '';
-        this.cached = {time: c.time, world: c.world ?? null};
-        this.recipes.learnLayers(this.live); // rates the save cannot give (modded recipes, extractors on their nodes)
+        if (c) this.#useState(c);
+    }
+
+    /** A saved state as the factory to show: { live, health, summaryText, areaCtx, save, cached }. */
+    stateBundle(c) {
+        const live = c.live;
+        this.recipes.learnLayers(live); // rates the save cannot give (modded recipes, extractors on their nodes)
         // A state saved before floors existed: work them out from the data in hand (no elevator names until the game answers).
-        if (this.live.factories && this.live.areas?.some((a) => !a.levels)) {
+        if (live.factories && live.areas?.some((a) => !a.levels)) {
             try {
-                const fresh = new Map(areasOf(this.live, {}, this.#areaOptsNow()).map((a) => [a.id, a.levels]));
-                for (const a of this.live.areas) a.levels ??= fresh.get(a.id) || [];
+                const fresh = new Map(areasOf(live, {}, this.areaOptsFor(c.world)).map((a) => [a.id, a.levels]));
+                for (const a of live.areas) a.levels ??= fresh.get(a.id) || [];
             } catch { /* keep the cached areas */ }
         }
+        live.world = c.world ?? null;
+        return {
+            live,
+            health: c.health ? {...c.health, paused: false} : null,
+            summaryText: c.summaryText || '',
+            areaCtx: null,
+            save: null,
+            cached: {time: c.time, world: c.world ?? null},
+        };
+    }
+
+    #useState(c) {
+        Object.assign(this, this.stateBundle(c));
     }
 
     #writeCache(now, force = false) {
@@ -201,18 +224,29 @@ export class CompanionServer {
         }); // a failed write only means a staler cache
     }
 
-    // Area options with your edits for the world in view (names and boxes you set on the area card).
-    #areaOptsNow() {
-        const world = this.health?.world || 'default';
-        return {...this.areaOpts, edits: this.areaEdits[world] || [], floorNames: this.floorNames[world] || []};
+    // Area options with your edits for one world (names and boxes you set on the area card).
+    areaOptsFor(world) {
+        const w = world || 'default';
+        return {...this.areaOpts, edits: this.areaEdits[w] || [], floorNames: this.floorNames[w] || []};
     }
 
-    /** Your area edits changed: work the areas out again from the data in hand and tell open pages. */
+    /** What pages see: the world you picked while another is followed, else this server's own state. */
+    get shown() {
+        return this.worlds?.view ?? this;
+    }
+
+    /** Your area edits or floor names changed: work the areas out again from the data in hand and tell open pages. */
     #recomputeAreas() {
-        if (!this.live?.factories) return;
-        this.live.areas = areasOf(this.live, this.areaCtx || {}, this.#areaOptsNow());
-        this.live.stock = stockList(this.live.areas, this.areaOpts);
-        this.#broadcast('live', this.live);
+        for (const s of new Set([this, this.shown])) {
+            if (!s.live?.factories) continue;
+            s.live.areas = areasOf(s.live, s.areaCtx || {}, this.areaOptsFor(s.health?.world));
+            s.live.stock = stockList(s.live.areas, this.areaOpts);
+        }
+        this.broadcastLive();
+    }
+
+    broadcastLive() {
+        if (this.shown.live) this.broadcast('live', this.shown.live);
     }
 
     // POST /api/areas/edit { x, y, name?, box?, reset? } in cm: x, y is where the area sits (its centre, or the anchor
@@ -229,7 +263,7 @@ export class CompanionServer {
             if (!Array.isArray(b.box) || b.box.length !== 4 || !b.box.every(Number.isFinite)) return json(res, {error: 'box must be [x0, y0, x1, y1]'}, 400);
             box = [Math.min(b.box[0], b.box[2]), Math.min(b.box[1], b.box[3]), Math.max(b.box[0], b.box[2]), Math.max(b.box[1], b.box[3])].map(Math.round);
         }
-        const world = this.health?.world || 'default';
+        const world = this.shown.health?.world || 'default';
         const list = (this.areaEdits[world] || []).filter((e) => Math.hypot(e.x - x, e.y - y) > 100); // same anchor: replaced
         const prev = (this.areaEdits[world] || []).find((e) => Math.hypot(e.x - x, e.y - y) <= 100);
         if (!b.reset) {
@@ -254,14 +288,29 @@ export class CompanionServer {
 
     /** An FRM endpoint was quarantined or released: tell open pages. */
     sourcesChanged() {
-        this.#broadcast('status', this.status());
+        this.broadcast('status', this.status());
     }
 
     setSummary(summary) {
         this.summary = summary;
     }
 
+    /** Another world is being played: what was built up about the previous one does not apply. */
+    worldChanged() {
+        this.storageWatch = new StorageWatch();
+        this.doctor = new Doctor(this.doctorOpts);
+        this.alerts = [];
+        this.feed = [];
+        this.static = null;
+        this.staticAt = 0;
+    }
+
     updateSnapshot(snapshot, summaryText, health = null) {
+        const before = this.health?.world;
+        if (before && health?.world && before !== health.world) {
+            this.worldChanged();
+            this.worlds?.switched(before);
+        }
         this.summaryText = summaryText;
         this.health = health;
         this.live = liveLayers(snapshot.data);
@@ -272,12 +321,13 @@ export class CompanionServer {
         const use = this.storageWatch.update(snapshot.data?.getStorageInv, now, {paused: !!health?.paused});
         for (const st of this.live.storage) Object.assign(st, use.get(st.id) || {});
         this.live.storageWatchMin = this.storageWatch.watchedMin(now);
+        this.live.world = health?.world ?? null;
         this.areaCtx = {
             circuits: snapshot.data?.getPower,
             switches: snapshot.data?.getSwitches,
             elevators: snapshot.data?.getElevators,
         };
-        this.live.areas = areasOf(this.live, this.areaCtx, this.#areaOptsNow());
+        this.live.areas = areasOf(this.live, this.areaCtx, this.areaOptsFor(this.health?.world));
         this.live.stock = stockList(this.live.areas, this.areaOpts);
         this.live.phases = phasesOf(this.areaOpts);
         // Factory doctor: rule-based diagnoses of slow lines and generators (src/doctor.js), held while paused.
@@ -285,8 +335,9 @@ export class CompanionServer {
         this.save = null;
         this.cached = null;
         this.#writeCache(now);
-        this.#broadcast('status', this.status());
-        this.#broadcast('live', this.live);
+        this.worlds?.seen(this.health?.world);
+        this.broadcast('status', this.status());
+        if (!this.worlds?.view) this.broadcast('live', this.live);
     }
 
     addTips(texts) {
@@ -300,15 +351,16 @@ export class CompanionServer {
         if (!items.length) return;
         this.feed.push(...items);
         this.feed.splice(0, Math.max(0, this.feed.length - this.maxFeed));
-        this.#broadcast('tips', items);
+        this.broadcast('tips', items);
     }
 
     // Alerts from AlertEngine: one SSE event per batch, so the app can group a burst into one toast.
     addAlerts(list) {
         if (!list?.length) return;
+        this.worlds?.markAlerts(list);
         this.alerts.push(...list);
         this.alerts.splice(0, Math.max(0, this.alerts.length - this.maxFeed));
-        this.#broadcast('alerts', list);
+        this.broadcast('alerts', list);
     }
 
     /** Is the game process running? Only looked at while FRM is unreachable, every 10 s. */
@@ -329,16 +381,18 @@ export class CompanionServer {
     }
 
     status() {
+        const s = this.shown;
         return {
             mode: this.mode,
             version: VERSION,
-            online: this.online,
+            online: this.worlds?.view ? false : this.online,
             sources: this.source?.info() ?? [],
-            summary: this.summaryText,
-            health: this.health,
-            save: this.save,
-            last: this.cached,
-            game: this.game
+            summary: s.summaryText,
+            health: s.health,
+            save: s.save,
+            last: s.cached,
+            game: this.game,
+            ...(this.worlds ? {world: this.worlds.status()} : {})
         };
     }
 
@@ -346,6 +400,11 @@ export class CompanionServer {
     // Stale-while-revalidate: an expired copy is served at once while a fresh one loads behind it
     // (FRM takes about a second for all layers, a save parse longer). Only the very first load is waited for.
     async getStatic() {
+        if (this.worlds?.view) return this.worlds.view.static;
+        return this.getPlayedStatic();
+    }
+
+    async getPlayedStatic() {
         if (this.static && Date.now() - this.staticAt < this.staticTtlMs) return this.static;
         this.staticLoading ??= this.#loadStatic().finally(() => (this.staticLoading = null));
         if (this.static) {
@@ -365,7 +424,7 @@ export class CompanionServer {
 
     /** Start loading the layers in the background (at startup and when the game comes back). */
     warm() {
-        this.getStatic().catch(() => {
+        this.getPlayedStatic().catch(() => {
         });
     }
 
@@ -390,51 +449,72 @@ export class CompanionServer {
             this.staticFromSave = false;
             this.staticAt = Date.now();
             this.#annotateWires(this.static);
-            this.#broadcast('static', {at: this.staticAt}); // open maps fetch the new layers
+            this.broadcast('static', {at: this.staticAt}); // open maps fetch the new layers
             return this.static;
         }
         // Game not running: fall back to the newest save, if a loader is configured.
         if (this.loadSave) {
-            const s = await this.loadSave();
+            let s = await this.loadSave();
+            if (!this.online) s = await this.#offlineState(s);
             this.static = s.static;
             this.staticFromSave = true;
             this.staticAt = Date.now();
             this.#annotateWires(this.static); // the save's own wiring: without it power networks join by distance only
-            // The last known state from a previous run (states, speeds, power) beats a save unless the save is newer.
-            const keepCached = this.cached && !this.online && this.cached.time >= (s.time ?? 0) - 60000;
-            if (!this.online && !keepCached && (this.save?.file !== s.file || this.save?.time !== s.time)) this.#applySave(s);
-            this.#broadcast('static', {at: this.staticAt});
+            this.broadcast('static', {at: this.staticAt});
             return this.static;
         }
         if (this.static) return this.static; // keep the last good copy
         throw new Error('FRM unreachable and no save fallback available');
     }
 
-    // The newest save as the factory to show while the game is away: the save answers the FRM endpoints
-    // (src/savesource.js) and the same pipeline as a live poll turns them into layers, areas, floors and the item table.
-    // Tips, alerts, history and the doctor stay live-only: a save is one moment, and its rates are estimates.
-    #applySave(s) {
+    // The game is away: show the newest world. Its last live state (states, speeds, power) beats its save unless the
+    // save is clearly newer (one autosave interval with worlds, a minute without). Returns the save to draw layers from.
+    async #offlineState(s) {
+        const world = s.header?.sessionName?.trim() || null;
+        const slack = this.worlds ? 600000 : 60000;
+        const before = this.health?.world;
+        const newer = (c) => c.time >= (s.time ?? 0) - slack;
+        // The last played world was seen live after anything was saved: keep it, with its own save's layers if it has one.
+        if (this.cached && this.cached.world !== world && world && this.cached.time >= (s.time ?? 0)) {
+            return (await this.worlds?.saveOf(this.cached.world)) ?? s;
+        }
+        if (this.cached && (this.cached.world === world || !world) && newer(this.cached)) return s;
+        const own = this.worlds && this.cacheFile && world ? loadWorldState(this.cacheFile, world) : null;
+        if (own && newer(own)) this.#useState(own);
+        else if (this.save?.file !== s.file || this.save?.time !== s.time) Object.assign(this, this.saveBundle(s));
+        else return s;
+        if (before && before !== this.health?.world) this.worlds?.switched(before);
+        this.broadcast('status', this.status());
+        if (!this.worlds?.view) this.broadcast('live', this.live);
+        return s;
+    }
+
+    // A save as a factory to show: the save answers the FRM endpoints (src/savesource.js) and the same pipeline as a
+    // live poll turns them into layers, areas, floors and the item table. Tips, alerts, history and the doctor stay
+    // live-only: a save is one moment, and its rates are estimates.
+    saveBundle(s) {
         const data = frmFromSave(s, this.recipes);
+        return this.dataBundle(data, s, {file: s.file, time: s.time, rates: this.recipes.source ? 'game' : 'learned'});
+    }
+
+    dataBundle(data, s, save) {
         const summary = analyze([{time: s.time, durationMs: 0, data, errors: {}}]);
-        const world = data.getSessionInfo?.SessionName ?? null;
-        this.cached = null;
-        this.summaryText = formatSummary(summary);
-        this.health = healthOf(summary, {world});
-        this.live = liveLayers(data);
+        const world = data.getSessionInfo?.SessionName?.trim() || null;
+        const health = healthOf(summary, {world});
+        const live = liveLayers(data);
         // A save has no power figures or circuits: leave them out rather than show 0 MW.
-        for (const m of [...this.live.factories, ...this.live.extractors]) {
+        for (const m of [...live.factories, ...live.extractors]) {
             delete m.mw;
             delete m.maxMw;
             delete m.circuit;
         }
-        for (const t of this.live.trains) t.saved = true;
-        this.areaCtx = {switches: data.getSwitches, elevators: data.getElevators};
-        this.live.areas = areasOf(this.live, this.areaCtx, this.#areaOptsNow());
-        this.live.stock = stockList(this.live.areas, this.areaOpts);
-        this.live.phases = phasesOf(this.areaOpts);
-        this.save = {file: s.file, time: s.time, world, rates: this.recipes.source ? 'game' : 'learned'};
-        this.#broadcast('status', this.status());
-        this.#broadcast('live', this.live);
+        for (const t of live.trains) t.saved = true;
+        const areaCtx = {switches: data.getSwitches, elevators: data.getElevators};
+        live.areas = areasOf(live, areaCtx, this.areaOptsFor(world));
+        live.stock = stockList(live.areas, this.areaOpts);
+        live.phases = phasesOf(this.areaOpts);
+        live.world = world;
+        return {live, health, summaryText: formatSummary(summary), areaCtx, save: {...save, world}, cached: null};
     }
 
     // The save knows which power lines are wired together (FRM does not): lines it lists get `n` (network) and `s` (switch ends).
@@ -466,7 +546,7 @@ export class CompanionServer {
                 this.wireNets = r;
                 if (this.#applyWires(this.static)) {
                     this.staticJsonOf = null;
-                    this.#broadcast('static', {at: this.staticAt});
+                    this.broadcast('static', {at: this.staticAt});
                 }
             }
         }).catch(() => {
@@ -475,7 +555,7 @@ export class CompanionServer {
     }
 
     // --- HTTP ---
-    #broadcast(event, data) {
+    broadcast(event, data) {
         let msg = null; // serialised once, only if a client wants it
         for (const [res, only] of this.clients) {
             if (only && !only.has(event)) continue;
@@ -525,7 +605,7 @@ export class CompanionServer {
         const x = Number(b.x), y = Number(b.y), z = Number(b.z);
         if (![x, y, z].every(Number.isFinite)) return json(res, {error: 'x, y and z are needed'}, 400);
         const name = typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '';
-        const world = this.health?.world || 'default';
+        const world = this.shown.health?.world || 'default';
         // The same floor (near in x, y and z) is replaced.
         const list = (this.floorNames[world] || []).filter((n) => !(Math.hypot(n.x - x, n.y - y) <= 30000 && Math.abs(n.z - z) <= 300));
         if (name) list.push({x: Math.round(x), y: Math.round(y), z: Math.round(z), name});
@@ -537,10 +617,7 @@ export class CompanionServer {
                 return json(res, {error: `Could not save: ${e.message}`}, 500);
             }
         }
-        if (this.live?.factories) {
-            this.live.areas = areasOf(this.live, this.areaCtx || {}, this.#areaOptsNow());
-            this.#broadcast('live', this.live);
-        }
+        this.#recomputeAreas();
         return json(res, {names: list});
     }
 
@@ -642,6 +719,7 @@ export class CompanionServer {
             const metrics = q.get('metrics') ? q.get('metrics').split(',').map((m) => m.trim()).filter(Boolean) : undefined;
             const step = q.get('step');
             return json(res, this.history.query({
+                world: this.worlds ? this.shown.health?.world : undefined,
                 from: time('from'),
                 to: time('to'),
                 stepSeconds: step === null || step === '' ? undefined : Number(step),
@@ -657,7 +735,8 @@ export class CompanionServer {
     #getForecast(res) {
         if (!this.history) return json(res, {error: 'History is not available'}, 503);
         const now = Date.now();
-        const data = this.history.query({from: now - this.forecastOpts.windowMin * 60000, to: now});
+        if (this.worlds?.view) return json(res, {error: 'The forecast is for the world being played'}, 404);
+        const data = this.history.query({from: now - this.forecastOpts.windowMin * 60000, to: now, world: this.worlds ? this.health?.world : undefined});
         return json(res, forecastOf({data, summary: this.summary, opts: this.forecastOpts, now}));
     }
 
@@ -703,6 +782,9 @@ export class CompanionServer {
         if (!this.#hostAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
         const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
         const p = url.pathname;
+        if (this.worlds && p.startsWith('/api/worlds')) {
+            return worldRoutes(this.worlds, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
+        }
         if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
         if (req.method === 'POST' && p === '/api/floors/name') return this.#postFloorName(req, res);
         if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
@@ -804,10 +886,11 @@ export class CompanionServer {
         if (p === '/api/status') return json(res, this.status());
         if (p === '/api/tips') {
             const since = Number(url.searchParams.get('since')) || 0;
+            if (this.worlds?.view) return json(res, []);
             return json(res, this.feed.filter((t) => t.id > since));
         }
-        if (p === '/api/live') return json(res, this.live ?? {});
-        if (p === '/api/doctor') return this.live?.doctor ? json(res, this.live.doctor) : json(res, {error: 'No live game data'}, 503);
+        if (p === '/api/live') return json(res, this.shown.live ?? {});
+        if (p === '/api/doctor') return this.shown.live?.doctor ? json(res, this.shown.live.doctor) : json(res, {error: 'No live game data'}, 503);
         if (p === '/api/alerts') return json(res, this.alerts);
         if (p === '/api/settings') return json(res, this.settings());
         if (p === '/api/update') return this.updater ? json(res, this.updater.info()) : json(res, {error: 'Updates are not available'}, 503);
@@ -864,6 +947,7 @@ export class CompanionServer {
 
     close() {
         clearInterval(this.gameTimer);
+        this.worlds?.stop();
         for (const res of this.clients.keys()) res.end();
         this.clients.clear();
         return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));

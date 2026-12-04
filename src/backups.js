@@ -9,6 +9,7 @@ import {copyFile, mkdir, readdir, rename, rm, stat, utimes} from 'node:fs/promis
 import path from 'node:path';
 import {USER_DIR} from './config.js';
 import {defaultSaveDir, saveFiles} from './save.js';
+import {readSaveHeader} from './saveheader.js';
 
 export const BACKUP_DEFAULTS = {
     enabled: true,
@@ -16,7 +17,7 @@ export const BACKUP_DEFAULTS = {
     keep: 20, // copies kept per save; older ones are deleted from the backups folder
     dir: null, // null = %APPDATA%\Satiscope\backups
 };
-const SESSIONS = 3; // the most recently played saves (by name) that get copies
+const SESSIONS = 3; // the most recently played worlds that get copies
 const COPY = /^\d{8}-\d{6}-.+\.sav$/; // our own copies; nothing else in the backups folder is ever deleted
 
 /** Checks the backups block the settings panel posts. dir is not settable from the page. */
@@ -119,7 +120,13 @@ export class SaveBackups {
             return {made: [], unchanged: 0, skipped: 'No world saves found'}; // no save folder (Linux, CI) or no saves yet
         }
         const newest = new Map(); // save name -> its newest file (files come newest first)
-        for (const f of files) if (!newest.has(saveNameOf(f.file))) newest.set(saveNameOf(f.file), f.file);
+        for (const f of files) {
+            // One folder per world (the session name in the header): a world's named saves and autosaves share it.
+            const session = (await readSaveHeader(f.file))?.sessionName?.trim();
+            const name = saveNameOf(session ? `${session}.sav` : f.file);
+            if (!newest.has(name)) newest.set(name, f.file);
+            if (newest.size >= SESSIONS) break;
+        }
         const made = [];
         let unchanged = 0;
         try {

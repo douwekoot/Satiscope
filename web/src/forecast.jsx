@@ -16,7 +16,7 @@ let cache = {at: 0, data: null};
 
 export function useForecast() {
     const state = gameState(useCompanion());
-    const noForecast = state === 'closed' || state === 'menu';
+    const noForecast = state === 'closed' || state === 'menu' || state === 'away';
     const [d, setD] = useState(cache.at ? cache.data : null);
     useEffect(() => {
         let live = true;

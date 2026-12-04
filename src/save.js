@@ -201,8 +201,8 @@ export function layersFromObjects(objects) {
  * from another game version, shouldn't blank the map.
  * Returns { file, time, header, static, live, wires, facts }. Throws a helpful error if the parser isn't installed.
  */
-let parsed = null; // { key, value }
-export async function readNewestSave({dir, prefix = ''} = {}) {
+const parsed = new Map(); // file|mtime -> value, the last few: switching worlds goes back and forth
+export async function readNewestSave({dir, prefix = '', files = null} = {}) {
     let Parser;
     try {
         ({Parser} = await import('@etothepii/satisfactory-file-parser'));
@@ -210,9 +210,9 @@ export async function readNewestSave({dir, prefix = ''} = {}) {
         throw new Error('save fallback needs: npm install @etothepii/satisfactory-file-parser');
     }
     const errors = [];
-    for (const {file, time} of (await saveFiles(dir, prefix)).slice(0, 3)) {
+    for (const {file, time} of (files ?? await saveFiles(dir, prefix)).slice(0, 3)) {
         const key = `${file}|${time}`;
-        if (parsed?.key === key) return parsed.value;
+        if (parsed.has(key)) return parsed.get(key);
         try {
             const buf = await readFile(file);
             const save = Parser.ParseSave(path.basename(file, '.sav'), new Uint8Array(buf).buffer);
@@ -225,7 +225,8 @@ export async function readNewestSave({dir, prefix = ''} = {}) {
                 wires: wireNetsFromObjects(objects),
                 facts: saveFacts(objects),
             };
-            parsed = {key, value};
+            parsed.set(key, value);
+            if (parsed.size > 3) parsed.delete(parsed.keys().next().value);
             return value;
         } catch (e) {
             errors.push(`${path.basename(file)}: ${e?.message ?? e}`);
