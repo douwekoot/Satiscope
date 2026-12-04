@@ -9,6 +9,8 @@ import floppy from '@tabler/icons/outline/device-floppy.svg?raw';
 import selector from '@tabler/icons/outline/selector.svg?raw';
 import worldIcon from '@tabler/icons/outline/world.svg?raw';
 import hourglass from '@tabler/icons/outline/hourglass.svg?raw';
+import refresh from '@tabler/icons/outline/refresh.svg?raw';
+import upload from '@tabler/icons/outline/upload.svg?raw';
 import hammer from '@tabler/icons/outline/hammer.svg?raw';
 import diamond from '@tabler/icons/outline/diamond.svg?raw';
 import alertTriangle from '@tabler/icons/outline/alert-triangle.svg?raw';
@@ -73,7 +75,9 @@ const RAW = {
     'device-floppy': floppy,
     selector,
     world: worldIcon,
-    hourglass
+    hourglass,
+    refresh,
+    upload
 };
 const cache = {};
 

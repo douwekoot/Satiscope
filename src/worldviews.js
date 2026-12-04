@@ -10,7 +10,10 @@ const SCAN_MS = 30000;
 const SLACK_MS = 600000; // a last live state wins over a save unless the save is newer than one autosave interval
 
 export class WorldViews {
-    /** source: { store: WorldStore, list?(dir), fixed?: entries without saves, build?(name) } (demo passes the last two). */
+    /**
+     * source: { store: WorldStore, list?(dir), fixed?: entries without saves, build?(name) } (demo passes the last two),
+     * remote?: the dedicated server's world, { list() -> [{ name, time }], save?(name), data?(name) } (src/serverwatch.js).
+     */
     constructor(server, source) {
         this.server = server;
         this.source = source;
@@ -145,12 +148,17 @@ export class WorldViews {
     /** One world as a state to show: its last live state, or its newest save when that is clearly newer. */
     async build(name) {
         const s = this.server;
-        if (this.source.build) {
-            const r = await this.source.build(name);
+        const onServer = this.source.remote?.list().find((w) => w.name === name);
+        const made = onServer ? this.source.remote.data?.(name) : null;
+        if (made || this.source.build) {
+            const r = made ?? await this.source.build(name);
             if (!r) return null;
             return {name, ...s.dataBundle(r.data, {time: r.time}, {file: null, time: r.time, rates: 'game'}), static: r.static, from: 'save', time: r.time};
         }
-        const save = await this.saveOf(name);
+        // The dedicated server's newest save wins over an older one on this PC.
+        const local = this.saves.find((w) => w.name === name);
+        const fetched = onServer && (!local || onServer.time > local.time) ? await this.source.remote.save(name).catch(() => null) : null;
+        const save = fetched ?? await this.saveOf(name);
         const last = s.cacheFile ? loadWorldState(s.cacheFile, name) : null;
         const layers = save?.static ?? staticLayers({});
         for (const l of layers.powerLines ?? []) {
@@ -168,6 +176,10 @@ export class WorldViews {
 
     #entries() {
         const found = new Map([...this.saves, ...(this.source.fixed ?? [])].map((w) => [w.name, w]));
+        for (const w of this.source.remote?.list() ?? []) {
+            const here = found.get(w.name);
+            found.set(w.name, {...here, ...w, time: Math.max(here?.time ?? 0, w.time), kind: 'server'});
+        }
         for (const name of [this.server.health?.world, this.view?.name, this.playing]) {
             if (name && !found.has(name)) found.set(name, {name, time: null});
         }
@@ -208,6 +220,7 @@ export class WorldViews {
         const world = this.server.health?.world;
         if (!world) return;
         for (const a of list) {
+            if (a.server) continue; // about the dedicated server, not a world on this PC
             a.world = world;
             if (this.view) a.title = `${this.label(world)}: ${a.title}`;
         }

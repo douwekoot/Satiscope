@@ -90,6 +90,10 @@ const PS = (script, input) => execFileSync('powershell.exe', ['-NoProfile', '-No
 const PROTECT = "Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()); [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect($b,$null,'CurrentUser'))";
 const UNPROTECT = "Add-Type -AssemblyName System.Security; $b=[Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()); [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Unprotect($b,$null,'CurrentUser'))";
 
+/** Text protected for the current Windows user (also used for the dedicated server token, src/dedicated.js). */
+export const dpapiProtect = (text) => PS(PROTECT, Buffer.from(text, 'utf8').toString('base64'));
+export const dpapiUnprotect = (blob) => Buffer.from(PS(UNPROTECT, blob), 'base64').toString('utf8');
+
 /** Default token store: DPAPI-protected file. Methods: get() -> string|null, set(token|null), has(). */
 export function dpapiTokenStore(file = USER_DIR && path.join(USER_DIR, 'update-token.dat')) {
     return {

@@ -33,9 +33,11 @@ import {
     ThunderboltOutlined,
     CheckSquareOutlined,
     DownloadOutlined,
+    ExclamationCircleFilled,
     SyncOutlined,
 } from '@ant-design/icons';
-import {themeConfig} from './theme.js';
+import {C, themeConfig} from './theme.js';
+import {ServerHead, TABS as SERVER_TABS, useServerTab} from './server/shared.jsx';
 import {CompanionProvider, useCompanion} from './companion.jsx';
 import {NoSaves, noWorlds, postWorld, StatusLine, WorldsModal, WorldSwitcher} from './worlds.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -55,6 +57,7 @@ const Trains = lazy(() => import('./pages/Trains.jsx'));
 const Power = lazy(() => import('./pages/Power.jsx'));
 const Work = lazy(() => import('./pages/Work.jsx'));
 const Storage = lazy(() => import('./pages/Storage.jsx'));
+const Server = lazy(() => import('./pages/Server.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 
 const NAV = [
@@ -68,7 +71,7 @@ const NAV = [
     {key: 'storage', icon: <InboxOutlined/>, label: 'Storage'},
     {type: 'divider'},
     {key: 'mp', icon: <TeamOutlined/>, label: 'Multiplayer', disabled: true},
-    {key: 'server', icon: <CloudServerOutlined/>, label: 'Server', disabled: true},
+    {key: 'server', icon: <CloudServerOutlined/>, label: 'Server', children: SERVER_TABS.map(([k, label]) => ({key: `server/${k}`, label}))},
 ];
 const FOOT = [{key: 'settings', icon: <SettingOutlined/>, label: 'Settings'}];
 const TITLES = {
@@ -80,6 +83,7 @@ const TITLES = {
     trains: 'Transport',
     power: 'Power',
     storage: 'Storage',
+    server: 'Server',
     settings: 'Settings'
 };
 
@@ -93,6 +97,7 @@ const PAGES = {
     power: Power,
     work: Work,
     storage: Storage,
+    server: Server,
     settings: Settings
 };
 
@@ -241,7 +246,11 @@ const ALERT_PAGE = {
     batteryEmpty: 'power',
     batteryLow: 'power',
     derailed: 'trains',
-    storageFull: 'storage'
+    storageFull: 'storage',
+    serverOff: 'server',
+    serverSlow: 'server',
+    serverNoAutosave: 'server',
+    serverJoin: 'server'
 };
 
 function useDesktopAlerts(go) {
@@ -351,14 +360,22 @@ function Shell() {
     const shownWorld = c.status?.world?.shown ?? ''; // pages start over when another world comes on screen
     const empty = noWorlds(c.status);
     // On a phone a horizontal menu collapsed to one page and "…"; the pages go in a drawer instead.
+    const serverTab = useServerTab();
+    // Server carries an orange mark while the server needs you; its tabs sit under it.
+    const serverNeeds = ['slow', 'off', 'blocked'].includes(c.server?.reach);
+    const shut = collapsed && !narrow;
     const menu = useMemo(() => (
-        <Menu mode="inline" selectedKeys={[page]} items={NAV} onClick={(e) => {
+        <Menu key={shut ? 'shut' : 'open'} mode="inline" selectedKeys={[page === 'server' ? `server/${serverTab}` : page]}
+              defaultOpenKeys={shut ? [] : ['server']} items={NAV.map((n) => (n.key === 'server' && serverNeeds ? {
+            ...n, label: <Flex justify="space-between" align="center">Server<ExclamationCircleFilled aria-label="Needs attention" style={{color: C.orange}}/></Flex>,
+        } : n))} onClick={(e) => {
             setNavOpen(false);
-            go(e.key);
+            const [p, show] = e.key.split('/');
+            go(p, show);
         }}
               style={{borderInlineEnd: 0, flex: 'none', minWidth: 0, background: 'transparent'}}/>
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    ), [page]);
+    ), [page, serverTab, serverNeeds, shut]);
 
     /* Simple mode (Dashboard only, remembered as sc-simple): no rail, just the problems and a few figures for a window
        beside the game. Leaving it, or clicking a problem in it, opens the full app. */
@@ -393,21 +410,21 @@ function Shell() {
             <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
                 <h1>{TITLES[page]}</h1>
                 <Flex align="center" gap={12} wrap>
-                    <StatusLine onWorlds={openWorlds}/>
+                    {page === 'server' ? <ServerHead/> : <StatusLine onWorlds={openWorlds}/>}
                     {page === 'dashboard' ? (
                         <Tooltip title="Only the problems and a few figures, for a window beside the game">
                             <Button icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
                         </Tooltip>
                     ) : null}
-                    <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}
-                            aria-label="Refresh">Refresh</Button>
+                    {page === 'server' ? null : <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}
+                                                       aria-label="Refresh">Refresh</Button>}
                 </Flex>
             </Flex>
             <UpdatedNotice/>
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
-                    {empty && page !== 'settings' ? <NoSaves/>
-                        : Page ? <Page key={`${shownWorld}${window.location.hash}`} go={go}/> : <Placeholder page={page}/>}
+                    {empty && page !== 'settings' && page !== 'server' ? <NoSaves/>
+                        : Page ? <Page key={page === 'server' ? 'server' : `${shownWorld}${window.location.hash}`} go={go}/> : <Placeholder page={page}/>}
                 </Suspense>
             </ErrorBoundary>
             <WorldsModal open={worlds} onClose={() => setWorlds(false)}/>

@@ -1,5 +1,5 @@
-// World switching on the demo data: 'Demo world' is played, 'Fresh start' and 'Test world' are saves, the server and the
-// joined game are placeholders.
+// World switching on the demo data: 'Demo world' is played, 'Fresh start' and 'Test world' are saves, 'Home server' is the
+// made-up dedicated server's world and the joined game is a placeholder.
 import {test, expect} from '@playwright/test';
 
 test.describe.configure({mode: 'serial'}); // which world is shown is the companion's state
@@ -20,7 +20,7 @@ test('another world can be viewed and left again, with its own tasks', async ({p
     await page.evaluate(() => localStorage.setItem('sc-hidden', JSON.stringify({kept: 1})));
     await switcher(page).click();
     await expect(page.getByRole('menuitem', {name: /Demo world.*Playing now/})).toBeVisible();
-    await expect(page.getByRole('menuitem', {name: /Home server/})).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('menuitem', {name: /Co-op factory/})).toHaveAttribute('aria-disabled', 'true');
     await page.getByRole('menuitem', {name: /Test world/}).click();
     await expect(switcher(page)).toHaveText('Test world');
     await expect(page.getByRole('button', {name: 'Back to Demo world'})).toBeVisible();
@@ -58,4 +58,12 @@ test('the Worlds window lists every world and renames one', async ({page}) => {
     await expect(switcher(page)).toHaveText('Demo world');
     // put the name back for the next run against the same companion
     await page.request.post('/api/worlds/edit', {data: {world: 'Fresh start', label: ''}, headers: {Origin: new URL(page.url()).origin}});
+});
+
+test('the dedicated server world opens from the Server page', async ({page}) => {
+    await page.goto('/#/server?show=factory');
+    await expect(page.getByText(/Estimated from the save of/)).toBeVisible();
+    await page.getByRole('button', {name: 'Open Dashboard'}).click();
+    await expect(switcher(page)).toHaveText('Home server');
+    await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
 });

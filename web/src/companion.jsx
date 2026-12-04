@@ -20,6 +20,7 @@ export function CompanionProvider({children}) {
     const [refreshing, setRefreshing] = useState(false);
     const [update, setUpdate] = useState(null); // /api/update: { current, available, latest, error, busy, tokenSet, canInstall }; null when not offered
     const [unreachable, setUnreachable] = useState(false);
+    const [server, setServer] = useState(null); // the dedicated server (/api/server); null when the companion has none
     const alertListeners = useRef(new Set());
     const world = useRef(null);
     const followed = useRef(null);
@@ -34,6 +35,8 @@ export function CompanionProvider({children}) {
         }).catch(() => {
         });
         getJson('/api/update').then((d) => !closed && setUpdate(d)).catch(() => {
+        });
+        getJson('/api/server').then((d) => !closed && setServer(d)).catch(() => {
         });
         getJson('/api/alerts').then((d) => !closed && setAlerts(d)).catch(() => {
         });
@@ -80,6 +83,7 @@ export function CompanionProvider({children}) {
         });
         on('static', (d) => setStaticAt(d.at));
         on('update', (d) => setUpdate(d));
+        on('server', (d) => setServer(d));
         return () => {
             closed = true;
             es.close();
@@ -108,9 +112,9 @@ export function CompanionProvider({children}) {
     const value = useMemo(
         () => ({
             status, live: match, tips: away ? [] : tips, alerts: away ? [] : alerts, connected, updatedAt, staticAt,
-            refresh, refreshing, onAlerts, update,
+            refresh, refreshing, onAlerts, update, server,
         }),
-        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update],
+        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server],
     );
     // Nothing renders before the first status: until it names the world, a page could write into the wrong one's stores.
     return <Ctx.Provider value={value}>{status || unreachable ? children : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;
