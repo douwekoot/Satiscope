@@ -11,7 +11,7 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 - Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` get `403` (DNS rebinding guard).
 - Everything is JSON unless noted. `GET` is the only method except these writes: `POST /api/settings`,
   `/api/backups/now`, `/api/update/{check,install,token}`, `/api/alerts/test`, `/api/areas/edit`,
-  `/api/floors/name`, `/api/worlds/{view,edit,delete,folder}`, `/api/game/{launch,quit}` and `/api/stop` (when the companion has a stop handler).
+  `/api/floors/name`, `/api/worlds/{view,edit,delete,folder}`, `/api/server/*`, `/api/game/{launch,quit}` and `/api/stop` (when the companion has a stop handler).
 - No authentication: reaching the port means being on this machine. The FRM token is never part of any response.
 - The data is a snapshot of the last poll (default every 30 s). Offline: `status.online` is false and the data
   falls back to the newest save (`status.save`): `live` then holds the save's machines (recipe, clock, productivity
@@ -91,8 +91,46 @@ Writes (same guard as `POST /api/settings`), each answering the new `status.worl
 | `alerts` | array of alerts                                | the alert engine raised or reminded an alert, or a test alert was sent |
 | `static` | `{ at }`                                      | new static layers are ready; refetch `/api/static` |
 | `update` | same as `GET /api/update`                     | update state changed                               |
+| `server` | same as `GET /api/server` (also on connect)   | after each poll of the dedicated server, and while an action runs |
 
 A comment line (`: connected`) is sent first so the headers go out at once.
+
+## Dedicated server: `/api/server`
+
+Your Satisfactory dedicated server, through its HTTPS API (`src/serverwatch.js`, `src/dedicated.js`). The server token is
+stored encrypted for your Windows user and is never part of any answer. Like every endpoint here these have no
+authentication of their own: the Origin check stops other web pages, but any program running on this PC can call them,
+including load and restart.
+
+| Request                      | Answers                                                                                       |
+|------------------------------|-----------------------------------------------------------------------------------------------|
+| `GET /api/server`            | `configured`, `address`, `reach` (`none`, `checking`, `ok`, `slow`, `off`, `loading`, `restarting`, `blocked`), `problem`, `state`, `options`, `saves`, `backup`, `alerts`, `autoRestart`, `waiting`, `op`, `away`, `notice`, `lastAutosave`, `nextAutosave`, `build`, `modded`, `segments` (24 h), `spark`, `activity`, `factory` |
+| `GET /api/server/history?range=3h\|24h\|7d` | `points` `[{ t, tick, players }]`, `slowAt`, `segments`, `minutes`, `weeks` `[{ start, bytes, machines, tick, slowMin }]` |
+| `GET /api/server/factory`    | Counts and items from the server's newest save; asking starts a download when that save is new |
+| `GET /api/server/local`      | Worlds on this PC that can be uploaded                                                        |
+
+`POST /api/server/<action>` uses the same guard as the settings and answers `{ result, server }`:
+
+| Action            | Body                                              | Does                                                                 |
+|-------------------|---------------------------------------------------|----------------------------------------------------------------------|
+| `probe`           | `{ host, port }`                                  | TLS handshake only; answers `{ host, port, fingerprint }`           |
+| `connect`         | `{ host, port, fingerprint, token }`              | Checks the token (it needs admin rights) and stores the connection   |
+| `remove`          | `{}`                                              | Deletes the token and the server history                             |
+| `settings`        | `{ autoRestart?, backup?, alerts? }`              | Satiscope's own server settings                                      |
+| `options`         | `{ autosaveSec?, autosaveOnLeave?, autoPause? }`  | Changes options on the server                                        |
+| `save`            | `{}`                                              | Saves the world on the server                                        |
+| `load`            | `{ key, saveFirst, players, confirm: true }`      | Loads a save from `saves`                                           |
+| `upload`          | `{ world \| copy, load?, players?, confirm? }`    | Uploads a save from this PC under an unused name; `load` needs the confirmation |
+| `restart`         | `{ when: "now" \| "empty", players?, confirm: true }` | Saves, then shuts the server down; needs `autoRestart`          |
+| `cancel-restart`  | `{}`                                              | Drops a planned restart                                              |
+| `autoload`        | `{ key }`                                         | That save's world loads when the server starts                       |
+| `keep`            | `{ key }`                                         | Copies a server save to this PC                                      |
+| `backup`          | `{}`                                              | Copies the newest save of the running world now                      |
+| `folder`          | `{}`                                              | Opens the folder with the copies (Windows)                           |
+| `refresh`         | `{}`                                              | Polls now                                                            |
+
+`players` is the count the person saw: when it differs from the server's, nothing happens (`409`). Only one action runs
+at a time. `400` bad input, `409` refused, `502` the server did not answer or refused.
 
 ## Settings: `POST /api/settings`
 

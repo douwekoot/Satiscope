@@ -386,6 +386,27 @@ The extractor uses the newest save and live data. Use `--save` and `--live-file`
 **Rebuild** designs go in `public/models/<slug>/rebuild.json`; `npm test` checks their balance. Models stay on your
 machine: `public/models/` is gitignored.
 
+**Server.** **Server** watches and controls a Satisfactory dedicated server on your network. Connect it with the
+server's address, an API token (in the game: Server Manager, Console, `server.GenerateAPIToken`) and by trusting the
+server's own certificate.
+
+| Tab         | What it holds                                                                                      |
+|-------------|----------------------------------------------------------------------------------------------------|
+| Status      | Next autosave and backup, availability over 24 hours, facts about the world, recent activity       |
+| Performance | Tick rate and players over time, load per week (only while Satiscope runs)                         |
+| Saves       | Saves on the server and copies on this PC: load, restore, upload, keep a copy                      |
+| Factory     | Counts and item rates estimated from the server's newest save; opens that world in the other pages |
+
+* **Save now** and **Restart** are above the tabs. Restart saves first, then shuts the server down, so it only works
+  when the server starts again by itself (for Docker: a restart policy). It can wait until everyone has left.
+* Loading and restarting ask for confirmation and are refused when the number of players changed meanwhile.
+* Server settings: autosave interval, autosave when a player leaves, pause when empty, backups to this PC and alerts
+  (not reachable, running slow, no autosave while people play, a player joins).
+* Backups are copied to `%APPDATA%\Satiscope\server-backups` while Satiscope runs.
+* The token is encrypted for your Windows user and never shown again. Any program on this PC can use Satiscope's local
+  address, including to load or restart your server.
+* New games, deleting saves, passwords and console commands stay in the game.
+
 **Security.**
 
 * The local server binds to `127.0.0.1` and accepts only `127.0.0.1` or `localhost` hosts.

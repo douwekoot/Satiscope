@@ -9,12 +9,18 @@ import {FrmSource} from './source.js';
 import {blameEndpoint} from './blame.js';
 import {analyze, formatSummary, healthOf} from './analysis.js';
 import {TipEngine} from './tips.js';
-import {AlertEngine} from './alerts.js';
 import {CompanionServer} from './server.js';
 import {loadSaveLayers, loadWireNets} from './save.js';
 import {HistoryStore} from './history.js';
 import {SaveBackups, DemoBackups} from './backups.js';
-import {DEFAULTS, historyFile} from './config.js';
+import {DEFAULTS, USER_DIR, historyFile, saveSetting} from './config.js';
+import {AlertEngine, inQuietHours} from './alerts.js';
+import {DedicatedApi, dpapiServerStore, memoryServerStore, probeCertificate} from './dedicated.js';
+import {ServerWatch, factorySummary} from './serverwatch.js';
+import {DiskCopies, MemoryCopies} from './servercopies.js';
+import {frmFromSave} from './savesource.js';
+import {mkdir} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
 import {Updater, DemoUpdater} from './updater.js';
 import {loadRecipeBook} from './recipes.js';
 
@@ -116,7 +122,62 @@ export async function startCore(o = {}) {
         const worlds = demo
             ? (await import('./demo.js')).createDemoWorlds()
             : {store: new WorldStore(path.join(path.dirname(cacheFile), 'worlds.json'))};
+        // The dedicated server (Server page). Demo: a made-up one in memory.
+        let dedicated;
+        const fromServer = {
+            muted: () => !alerts.opts.enabled || inQuietHours(alerts.opts.quietHours),
+            alert: (list) => server.addAlerts(list),
+            emit: (info) => server.broadcast('server', info),
+        };
+        if (demo) {
+            const fake = await import('./demoserver.js');
+            const api = fake.createDemoServerApi();
+            const conn = {...fake.DEMO_ADDRESS, fingerprint: fake.DEMO_FINGERPRINT, token: 'demo'};
+            const made = () => worlds.build(fake.DEMO_SERVER_WORLD);
+            dedicated = new ServerWatch({
+                ...fromServer,
+                config: {...fake.DEMO_ADDRESS, fingerprint: fake.DEMO_FINGERPRINT},
+                tokens: memoryServerStore(conn),
+                apiFor: () => api,
+                probe: async () => fake.DEMO_FINGERPRINT,
+                copies: new MemoryCopies([]),
+                persist: () => {
+                },
+                localWorlds: async () => (await worlds.list()).slice(1).map((w) => ({...w, file: `${w.name}.sav`})),
+                factoryOf: async () => {
+                    const r = await made();
+                    return {save: null, factory: factorySummary(r.data, 4)};
+                },
+            });
+            fake.seedDemoServer(dedicated);
+            const demoServerWorld = await made();
+            worlds.remote = {list: dedicated.worlds.list, data: (name) => (name === fake.DEMO_SERVER_WORLD ? demoServerWorld : null)};
+        } else {
+            const own = path.dirname(cacheFile);
+            dedicated = new ServerWatch({
+                ...fromServer,
+                config: o.dedicated,
+                tokens: dpapiServerStore(),
+                apiFor: (c) => new DedicatedApi(c),
+                probe: probeCertificate,
+                copies: new DiskCopies(USER_DIR ? path.join(own, 'server-backups') : null),
+                stateFile: path.join(own, 'server-history.json'),
+                persist: (block) => settingsFile && saveSetting(settingsFile, 'server', block),
+                localWorlds: async () => (await server.worlds.scan()).filter((w) => w.files.length)
+                    .map((w) => ({name: w.name, time: w.time, playSeconds: w.playSeconds, file: w.files[0].file})),
+                parseFactory: async (file, time) => {
+                    const save = await loadSaveLayers({files: [{file, time}]});
+                    return {save, factory: factorySummary(frmFromSave(save, server.recipes), server.saveBundle(save).health.storageFull)};
+                },
+                openFolder: process.platform === 'win32' ? async (dir) => {
+                    await mkdir(dir, {recursive: true});
+                    spawn('explorer.exe', [dir], {detached: true, stdio: 'ignore'}).unref();
+                } : null,
+            });
+            worlds.remote = dedicated.worlds;
+        }
         server = new CompanionServer({
+            dedicated,
             worlds,
             saveDir: saveDir ?? null,
             port,
@@ -152,6 +213,7 @@ export async function startCore(o = {}) {
         }
         await server.worlds.init(); // before anything new is written
         server.worlds.start();
+        dedicated.start();
         if (demoMenu) server.setGameRunning(true);
         updater?.start();
         server.startGameWatch();
