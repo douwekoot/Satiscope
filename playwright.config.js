@@ -3,6 +3,13 @@
 import {defineConfig, devices} from '@playwright/test';
 
 const PORT = 8191; // not the default 8091, so a running companion doesn't get in the way
+const WORLDS_PORT = 8192; // which world is shown is companion state: the world tests get their own
+const server = (port) => ({
+    command: `node src/index.js --demo --port ${port} --interval 5`,
+    url: `http://127.0.0.1:${port}/api/status`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 30_000,
+});
 
 export default defineConfig({
     testDir: 'e2e',
@@ -16,11 +23,9 @@ export default defineConfig({
         // PLAYWRIGHT_CHROMIUM: path to a Chromium binary, for machines with a browser installed outside Playwright.
         launchOptions: process.env.PLAYWRIGHT_CHROMIUM ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM} : {},
     },
-    projects: [{name: 'chromium', use: {...devices['Desktop Chrome']}}],
-    webServer: {
-        command: `node src/index.js --demo --port ${PORT} --interval 5`,
-        url: `http://127.0.0.1:${PORT}/api/status`,
-        reuseExistingServer: !process.env.CI,
-        timeout: 30_000,
-    },
+    projects: [
+        {name: 'chromium', testIgnore: /worlds\.spec/, use: {...devices['Desktop Chrome']}},
+        {name: 'worlds', testMatch: /worlds\.spec/, use: {...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${WORLDS_PORT}`}},
+    ],
+    webServer: [server(PORT), server(WORLDS_PORT)],
 });

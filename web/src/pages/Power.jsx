@@ -3,7 +3,7 @@ import {Alert, Button, Card, Descriptions, Empty, Flex, Grid, Modal, Progress, S
 import {EyeOutlined, ProfileOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
-import {useCompanion} from '../companion.jsx';
+import {fromSave, useCompanion} from '../companion.jsx';
 import {RULES, buildModel, plural} from '../model.jsx';
 import {Mark, Split, fmt, isRed} from '../common.jsx';
 import {TimeChart} from '../chart.jsx';
@@ -141,7 +141,7 @@ export default function Power({go}) {
     const p = M.power;
     const fc = useForecast();
     if (!p) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                             description="No power data yet."/></Card>;
+                                             description={fromSave(status) ? 'Live data only. Power needs the Ficsit Remote Monitoring mod.' : 'No power data yet.'}/></Card>;
     const unpowered = M.machines.filter((m) => m.state === 'unpowered');
     const gens = Object.values(M.generators.reduce((acc, g) => {
         const t = acc[g.name] || (acc[g.name] = {
