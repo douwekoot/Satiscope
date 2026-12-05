@@ -58,9 +58,24 @@ export function demoStatic(fx = loadFixtures()) {
             location: {x: f.location.x + 1500 + i * 400, y: f.location.y - 1500, z: 0}
         };
     });
+    // Collectibles: a ring of each kind around the factories, in FRM's names and class names.
+    const near = (i, k) => {
+        const f = factories[(i * 3 + k) % factories.length];
+        const a = i * 2.1 + k;
+        return {x: f.location.x + Math.cos(a) * (6000 + k * 2500), y: f.location.y + Math.sin(a) * (6000 + k * 2500), z: 1000 + i * 300};
+    };
+    const SLUGS = [['Blue Power Slug', 'BP_Crystal_C', 6], ['Yellow Power Slug', 'BP_Crystal_mk2_C', 3], ['Purple Power Slug', 'BP_Crystal_mk3_C', 2]];
+    const slugs = SLUGS.flatMap(([Name, ClassName, n], k) => Array.from({length: n}, (_, i) => ({ID: `demo-slug-${k}-${i}`, Name, ClassName, location: near(i, k)})));
+    const artifacts = [['Mercer Sphere', 'BP_WAT2_C', 3], ['Somersloop', 'BP_WAT1_C', 2]].flatMap(([Name, ClassName, n], k) =>
+        Array.from({length: n}, (_, i) => ({ID: `demo-art-${k}-${i}`, Name, ClassName, location: near(i + 4, k + 3)})));
+    const pods = [[false, false, {Name: 'Modular Frame', ClassName: 'Desc_ModularFrame_C', Amount: 5}, 0], [true, true, null, 0], [false, false, null, 40]]
+        .map(([Opened, Looted, RequiredItem, RequiredPower], i) => ({
+            ID: `demo-pod-${i}`, location: near(i + 7, 5), Opened, Looted, RequiredItem, RequiredPower,
+        }));
     return {
         getBelts: belts, getPipes: pipes, getTrainRails: rails, getHypertube: hyper,
         getCables: cables, getPowerPoles: powerPoles, getResourceNode: nodes, getHyperEntrance: entrances,
+        getPowerSlug: slugs, getArtifacts: artifacts, getDropPod: pods,
     };
 }
 

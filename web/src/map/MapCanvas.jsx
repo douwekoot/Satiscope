@@ -23,6 +23,7 @@ import {
     drawProblemBadge
 } from './markers.js';
 import {planOf} from './zoom.js';
+import {COLLECT_FILTER0, collectFilterCount, collectShown, drawCollectible, prepCollect} from './collect.jsx';
 import {drawAreaIcon, iconFor} from './areaicons.js';
 
 export const WORLD = {x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750};
@@ -138,6 +139,7 @@ function describe(o) {
     if (o.kind === 'train') return `${o.name}${o.derailed ? ' · Derailed ‡' : o.to ? ` to ${o.to}` : ''}`;
     if (o.kind === 'storage') return o.full ? 'Storage container, full' : 'Storage container';
     if (o.kind === 'node') return `${o.type}, ${o.purity}`;
+    if (o.kind === 'collect') return o.looted ? `${o.name}, looted` : o.name;
     return o.name || null;
 }
 
@@ -178,18 +180,21 @@ export const FILTERS0 = {
     nodes: {res: NODE_HIDDEN0, purity: [], miner: 'all'},
     machines: {state: [], type: []},
     generators: {state: [], type: []},
-    extractors: {state: [], type: []}
+    extractors: {state: [], type: []},
+    collect: COLLECT_FILTER0
 };
 export const mergeFilters = (f) => ({
     nodes: {...FILTERS0.nodes, ...f?.nodes},
     machines: {...FILTERS0.machines, ...f?.machines},
     generators: {...FILTERS0.generators, ...f?.generators},
-    extractors: {...FILTERS0.extractors, ...f?.extractors}
+    extractors: {...FILTERS0.extractors, ...f?.extractors},
+    collect: {...FILTERS0.collect, ...f?.collect}
 });
 export const nodeShown = (n, f) => !f.nodes.res.includes(n.type) && !f.nodes.purity.includes(n.purity) && (f.nodes.miner === 'all' || (f.nodes.miner === 'used') === n.used);
 export const unitShown = (o, f) => !f.state.includes(o.state) && !f.type.includes(o.name);
 export const filtersActive = (f) => f.nodes.res.length !== NODE_HIDDEN0.length || f.nodes.res.some((r) => !NODE_HIDDEN0.includes(r)) || f.nodes.purity.length > 0 || f.nodes.miner !== 'all'
-    || f.machines.state.length > 0 || f.machines.type.length > 0 || f.generators.state.length > 0 || f.generators.type.length > 0 || f.extractors.state.length > 0 || f.extractors.type.length > 0;
+    || f.machines.state.length > 0 || f.machines.type.length > 0 || f.generators.state.length > 0 || f.generators.type.length > 0 || f.extractors.state.length > 0 || f.extractors.type.length > 0
+    || collectFilterCount(f.collect) > 0;
 
 /** Static layers (cm) into what the canvas draws: metre paths with boxes, and resource nodes. */
 export function prepStatic(st) {
@@ -257,6 +262,7 @@ export function prepStatic(st) {
         pipes: lines(st?.pipes, 'pipes'),
         hypertubes: lines(st?.hypertubes, 'hypertubes'),
         nodes,
+        collect: prepCollect(st?.collectibles),
         entrances
     };
     // High-voltage lines: both ends sit on a Power Tower Platform. They are drawn apart from the short lines between poles.
@@ -380,6 +386,18 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
             const y = sy(n.xy[1]);
             const r = drawNode(ctx, n, x, y, v.scale, RES[n.type] || C.text3, PURITY_R[n.purity], RES_CODE[n.type], P.icons?.get(n.type));
             if (sel === n.id) selRing(x, y, r + 4);
+        }
+        ctx.globalAlpha = 1;
+    }
+    // collectibles: own shape and letter per kind; a looted drop pod is an outline
+    if (L.has('collect')) {
+        ctx.globalAlpha = only ? 0.25 : 1;
+        for (const c of s.collect) {
+            if (!inView(c.xy) || !collectShown(c, flt.collect)) continue;
+            const x = sx(c.xy[0]);
+            const y = sy(c.xy[1]);
+            const r = drawCollectible(ctx, c, x, y, v.scale, P.icons?.get(c.name));
+            if (sel === c.id) selRing(x, y, r + 4);
         }
         ctx.globalAlpha = 1;
     }
@@ -1152,6 +1170,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         const polesNear = plan ? fineLines(props.current, plan, 'cables') : v.scale > POLE_MIN_SCALE;
         if (L.has('poles')) for (const e of s.poles) if (polesNear || e.form === 'tower') consider(e.xy, e.form === 'tower' ? 9 : 6, e);
         if (L.has('nodes')) for (const n of s.nodes) if (nodeShown(n, flt)) consider(n.xy, 7, n);
+        if (L.has('collect')) for (const c of s.collect) if (collectShown(c, flt.collect)) consider(c.xy, 8, c);
         // lines: the nearest one within 6 px of the click
         if (!best && !hovering) {
             const tol = 6 / v.scale;

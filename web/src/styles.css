@@ -865,6 +865,13 @@ html.electron #root {
     gap: 12px;
 }
 
+.collectopt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    vertical-align: -4px;
+}
+
 .nodedot {
     display: inline-block;
     width: 10px;

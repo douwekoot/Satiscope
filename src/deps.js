@@ -12,6 +12,9 @@ export const SMM_RELEASE_API = 'https://api.github.com/repos/satisfactorymodding
 export const SMM_SETUP_ASSET = 'SatisfactoryModManager-Setup.exe';
 export const SMM_SIGNER = /SignPath Foundation/i; // Windows builds are signed through SignPath (see the SMM README)
 export const AUTOSTART_KEY = 'FicsitRemoteMonitoring.uWS.Autostart';
+// FRM's WebSocket sends every subscribed endpoint once per cycle (its default is 5 s); the companion asks for 1 s.
+export const PUSH_CYCLE_KEY = 'FicsitRemoteMonitoring.uWS.PushCycle';
+export const PUSH_CYCLE_S = 1;
 
 /** Library folders listed in Steam's libraryfolders.vdf text. */
 export function steamLibraries(vdfText) {
@@ -66,24 +69,31 @@ export function smmInstalled() {
 }
 
 /**
- * GameUserSettings.ini text with FRM's web server autostart switched on, or null when it already is.
- * The game keeps its settings as one line per type: mIntValues=(("key", 1),("key2", 2)).
+ * GameUserSettings.ini text with one game setting set, or null when it already has that value. The game keeps its
+ * settings as one line per type: mIntValues=(("key", 1),("key2", 2)), mStringValues=(("key", "text")). `value` is
+ * the entry's value as written (1, or "1.0" with its quotes). Only that one entry is matched or changed.
  */
-export function withFrmAutostart(ini) {
+export function withGameSetting(ini, list, key, value) {
     const text = String(ini);
-    const entry = `("${AUTOSTART_KEY}", 1)`;
-    const keyRe = new RegExp(`\\("${AUTOSTART_KEY.replace(/\./g, '\\.')}",\\s*(-?\\d+)\\)`);
+    const entry = `("${key}", ${value})`;
+    const keyRe = new RegExp(`\\("${key.replace(/\./g, '\\.')}",\\s*("[^"]*"|-?[\\d.]+)\\)`);
     const found = text.match(keyRe);
-    if (found) return found[1] === '1' ? null : text.replace(keyRe, entry);
+    if (found) return found[1] === String(value) ? null : text.replace(keyRe, entry);
     const nl = text.includes('\r\n') ? '\r\n' : '\n';
     const section = '[/Script/FactoryGame.FGGameUserSettings]';
-    const lineRe = /^mIntValues=([^\r\n]*)/m; // [^\r\n]: keep the CRLF line ends
+    const lineRe = new RegExp(`^${list}=([^\\r\\n]*)`, 'm'); // [^\r\n]: keep the CRLF line ends
     const line = lineRe.exec(text);
     if (line) {
-        const list = line[1].trim();
-        const next = list.startsWith('((') ? `${list.slice(0, -1)},${entry})` : `(${entry})`;
-        return text.replace(lineRe, `mIntValues=${next}`);
+        const items = line[1].trim();
+        const next = items.startsWith('((') ? `${items.slice(0, -1)},${entry})` : `(${entry})`;
+        return text.replace(lineRe, `${list}=${next}`);
     }
-    if (text.includes(section)) return text.replace(section, `${section}${nl}mIntValues=(${entry})`);
-    return `${text}${text && !text.endsWith(nl) ? nl : ''}${section}${nl}mIntValues=(${entry})${nl}`;
+    if (text.includes(section)) return text.replace(section, `${section}${nl}${list}=(${entry})`);
+    return `${text}${text && !text.endsWith(nl) ? nl : ''}${section}${nl}${list}=(${entry})${nl}`;
 }
+
+/** GameUserSettings.ini text with FRM's web server autostart switched on, or null when it already is. */
+export const withFrmAutostart = (ini) => withGameSetting(ini, 'mIntValues', AUTOSTART_KEY, 1);
+
+/** GameUserSettings.ini text with FRM's WebSocket push cycle (seconds) set, or null when it already is. */
+export const withFrmPushCycle = (ini, seconds = PUSH_CYCLE_S) => withGameSetting(ini, 'mStringValues', PUSH_CYCLE_KEY, `"${Number(seconds).toFixed(1)}"`);

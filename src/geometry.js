@@ -70,7 +70,41 @@ export function staticLayers(d = {}) {
             exploited: !!e.Exploited,
         })),
         hyperEntrances: points(d.getHyperEntrance),
+        collectibles: collectibles(d),
     };
+}
+
+/** What a world collectible is, from FRM's Name and ClassName (BP_Crystal_C, _mk2, _mk3; BP_WAT1_C, BP_WAT2_C). */
+export function collectKind(e) {
+    const s = `${e?.Name || ''} ${e?.ClassName || ''}`.toLowerCase();
+    if (/purple|crystal_mk3/.test(s)) return 'slugPurple';
+    if (/yellow|crystal_mk2/.test(s)) return 'slugYellow';
+    if (/slug|crystal/.test(s)) return 'slugBlue';
+    if (/somersloop|wat1/.test(s)) return 'somersloop';
+    if (/mercer|wat2/.test(s)) return 'mercer';
+    return null;
+}
+
+// Power slugs (getPowerSlug), Mercer Spheres and Somersloops (getArtifacts) and drop pods (getDropPod).
+// Picked-up slugs and artifacts leave the world; drop pods stay and carry Opened and Looted.
+function collectibles(d) {
+    const z = (e) => ({z: r(e.location?.z)});
+    const found = [...arr(d.getPowerSlug), ...arr(d.getArtifacts)]
+        .filter((e) => e && typeof e === 'object' && e.location && collectKind(e))
+        .map((e) => point(e, {kind: collectKind(e), ...z(e)}));
+    const pods = points(d.getDropPod, (e) => {
+        const need = e.RequiredItem && e.RequiredItem.Name && num(e.RequiredItem.Amount) > 0
+            ? {item: e.RequiredItem.Name, amount: r(e.RequiredItem.Amount)} : null;
+        return {
+            kind: 'dropPod', ...z(e),
+            name: 'Drop pod',
+            opened: !!e.Opened,
+            looted: !!e.Looted,
+            ...(need ? {need} : {}),
+            ...(num(e.RequiredPower) > 0 ? {powerMw: r(e.RequiredPower)} : {}),
+        };
+    });
+    return [...found, ...pods];
 }
 
 // Machine state for the map, matching analysis.js: producing | paused | blocked | idle | unpowered | off.

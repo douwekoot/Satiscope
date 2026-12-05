@@ -42,6 +42,31 @@ test('geometry: static layers accept array and string SplineData, and location0/
     assert.deepEqual(s.pipes, []);
 });
 
+test('geometry: collectibles from power slugs, artifacts and drop pods', () => {
+    const at = {x: 100, y: 200, z: 300};
+    const s = staticLayers({
+        getPowerSlug: [
+            {ID: 's1', Name: 'Blue Power Slug', ClassName: 'BP_Crystal_C', location: at},
+            {ID: 's2', Name: 'Yellow Power Slug', ClassName: 'BP_Crystal_mk2_C', location: at},
+            {ID: 's3', Name: '', ClassName: 'BP_Crystal_mk3_C', location: at},
+        ],
+        getArtifacts: [
+            {ID: 'a1', Name: 'Mercer Sphere', ClassName: 'BP_WAT2_C', location: at},
+            {ID: 'a2', Name: 'Somersloop', ClassName: 'BP_WAT1_C', location: at},
+            {ID: 'a3', Name: 'Something else', ClassName: 'BP_Other_C', location: at},
+        ],
+        getDropPod: [{ID: 'p1', location: at, Opened: true, Looted: false, RequiredItem: {Name: 'Modular Frame', Amount: 5}, RequiredPower: 0}],
+    });
+    assert.deepEqual(s.collectibles.map((c) => c.kind), ['slugBlue', 'slugYellow', 'slugPurple', 'mercer', 'somersloop', 'dropPod']);
+    const pod = s.collectibles.at(-1);
+    assert.equal(pod.opened, true);
+    assert.equal(pod.looted, false);
+    assert.deepEqual(pod.need, {item: 'Modular Frame', amount: 5});
+    assert.equal(pod.powerMw, undefined);
+    assert.equal(pod.z, 300);
+    assert.deepEqual(staticLayers({}).collectibles, []);
+});
+
 test('geometry: live layers from fixtures classify machine states', () => {
     const l = liveLayers(loadFixtures());
     assert.equal(l.factories.length, 40);

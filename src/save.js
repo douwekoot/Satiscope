@@ -152,6 +152,7 @@ export function layersFromObjects(objects) {
         powerLines: [],
         powerPoles: [],
         resourceNodes: [],
+        collectibles: [],
         hyperEntrances: []
     };
     const live = {factories: [], extractors: [], generators: [], storage: [], stations: [], trains: [], players: []};

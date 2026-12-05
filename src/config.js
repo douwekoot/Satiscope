@@ -14,7 +14,8 @@ export const DEFAULTS = {
     world: null, // autostart: only start for this world (session name); null = any world
     host: 'http://127.0.0.1:8080', // Ficsit Remote Monitoring web server
     port: 8091, // local map server (always bound to 127.0.0.1)
-    interval: 10, // seconds between polls (a poll takes ~100 ms on localhost)
+    interval: 10, // seconds between polls (a poll takes ~100 ms on localhost); with push, the spacing of the short history
+    push: true, // live: FRM's WebSocket pushes each cycle (uWS.PushCycle) instead of polling; HTTP polling stays as the fallback
     saveDir: null, // where .sav files live; null = %LOCALAPPDATA%\FactoryGame\Saved\SaveGames
     app: true, // desktop app: the map in its own window; false = in the default browser (tray icon instead of a window)
     areas: {}, // Work layer options, see src/areas.js DEFAULTS

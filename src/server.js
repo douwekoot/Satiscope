@@ -33,6 +33,7 @@ const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 export const STATIC_ENDPOINTS = [
     'getBelts', 'getPipes', 'getTrainRails', 'getHypertube',
     'getCables', 'getPowerPoles', 'getResourceNode', 'getHyperEntrance',
+    'getPowerSlug', 'getArtifacts', 'getDropPod',
 ];
 // After Play, the launcher may update the game before it starts: the button shows Starting for up to this long.
 const STARTING_MS = 15 * 60 * 1000;
@@ -380,11 +381,19 @@ export class CompanionServer {
         this.gameTimer.unref?.();
     }
 
+    /** How FRM data arrives: 'push' (WebSocket) or 'poll'. */
+    setFeed(feed) {
+        if (this.frmFeed === feed) return;
+        this.frmFeed = feed;
+        this.broadcast('status', this.status());
+    }
+
     status() {
         const s = this.shown;
         return {
             mode: this.mode,
             version: VERSION,
+            feed: this.frmFeed ?? 'poll',
             online: this.worlds?.view ? false : this.online,
             sources: this.source?.info() ?? [],
             summary: s.summaryText,

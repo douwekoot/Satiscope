@@ -4,7 +4,8 @@
 import {lastStateFile} from './laststate.js';
 import {WorldStore} from './worlds.js';
 import path from 'node:path';
-import {Poller} from './poller.js';
+import {FAST_ENDPOINTS, Poller} from './poller.js';
+import {FrmSocket} from './frmsocket.js';
 import {FrmSource} from './source.js';
 import {blameEndpoint} from './blame.js';
 import {analyze, formatSummary, healthOf} from './analysis.js';
@@ -35,7 +36,7 @@ const noop = () => {
  */
 export async function startCore(o = {}) {
     const {
-        host, intervalS = DEFAULTS.interval, historySize = 10, port = DEFAULTS.port, serve = true,
+        host, intervalS = DEFAULTS.interval, push = false, historySize = 10, port = DEFAULTS.port, serve = true,
         saveDir, areas = {}, settingsFile = null, demo = false, demoAlerts = false, demoMenu = false, demoUpdate = false, once = false,
         log = noop, printSummary = false, onStop = null,
     } = o;
@@ -159,7 +160,17 @@ export async function startCore(o = {}) {
         server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
     }
 
-    const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn: source.fetch});
+    // Live: FRM pushes the fast endpoints over its WebSocket; polling only while it does not (src/frmsocket.js).
+    // Not under --demo (recorded data) or --once (one poll).
+    const socket = push && !demo && !once && !o.fetchFn
+        ? new FrmSocket({host, endpoints: FAST_ENDPOINTS, accept: (e, json) => source.accept(e, json)})
+        : null;
+    const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn: source.fetch, socket});
+    poller.on('feed', (feed) => {
+        log(`[${new Date().toLocaleTimeString()}] ${feed === 'push' ? 'Live: FRM pushes over its WebSocket' : `Polling FRM every ${intervalS} s`}`);
+        server?.setFeed(feed);
+    });
+    poller.on('unpushed', (list) => log(`[${new Date().toLocaleTimeString()}] Not pushed by FRM, polled every ${intervalS} s: ${list.join(', ')}`));
     let done;
     const finished = new Promise((r) => (done = r));
     const finish = () => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {steamLibraries, withFrmAutostart, AUTOSTART_KEY} from '../src/deps.js';
+import {steamLibraries, withFrmAutostart, withFrmPushCycle, AUTOSTART_KEY, PUSH_CYCLE_KEY} from '../src/deps.js';
 
 test('deps: Steam library paths come out of libraryfolders.vdf unescaped', () => {
     const vdf = '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"C:\\\\Program Files (x86)\\\\Steam"\n\t}\n\t"1"\n\t{\n\t\t"path"\t\t"E:\\\\SteamLibrary"\n\t}\n}';
@@ -25,4 +25,14 @@ test('deps: an empty mIntValues line, a bare section, or no section at all get t
     assert.equal(withFrmAutostart('[/Script/FactoryGame.FGGameUserSettings]\n[Other]\n'),
         `[/Script/FactoryGame.FGGameUserSettings]\nmIntValues=(${entry})\n[Other]\n`);
     assert.equal(withFrmAutostart('[Other]\n'), `[Other]\n[/Script/FactoryGame.FGGameUserSettings]\nmIntValues=(${entry})\n`);
+});
+
+test('deps: FRM push cycle is added to mStringValues beside the token, which stays as it was', () => {
+    const ini = '[/Script/FactoryGame.FGGameUserSettings]\r\nmIntValues=(("a", 1))\r\nmStringValues=(("FicsitRemoteMonitoring.uWS.AuthenticationToken", "secret"))\r\n';
+    const out = withFrmPushCycle(ini);
+    assert.equal(out, `[/Script/FactoryGame.FGGameUserSettings]\r\nmIntValues=(("a", 1))\r\nmStringValues=(("FicsitRemoteMonitoring.uWS.AuthenticationToken", "secret"),("${PUSH_CYCLE_KEY}", "1.0"))\r\n`);
+    assert.equal(withFrmPushCycle(out), null);
+    assert.equal(withFrmPushCycle(out, 2), out.replace('"1.0"', '"2.0"'));
+    assert.equal(withFrmPushCycle('[/Script/FactoryGame.FGGameUserSettings]\n'),
+        `[/Script/FactoryGame.FGGameUserSettings]\nmStringValues=(("${PUSH_CYCLE_KEY}", "1.0"))\n`);
 });

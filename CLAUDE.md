@@ -63,6 +63,14 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   (the poller emits `process-error` instead of dying), core.js reruns the pure steps without each endpoint, quarantines
   the culprit for 10 min (or until FRM comes back) and processes the poll without it.
 - `src/poller.js`: polls endpoints, non-overlapping cycles, exponential backoff when offline, short history.
+  Live (`push` config, `--no-push`): `src/frmsocket.js` `FrmSocket` subscribes on `ws://<FRM host>/` (array form only;
+  FRM's single-string unsubscribe indexes its map unchecked) and turns each burst of pushed endpoints into a snapshot
+  (`via: 'push'`, data through `FrmSource.accept`, same shape check and quarantine). FRM pushes on a timer, not on
+  change: `uWS.PushCycle` in GameUserSettings.ini (default 5 s, read each cycle; setup `--frm-push` / installer task
+  `frmpush` sets 1 s, `withFrmPushCycle` in deps.js, never while the game runs). HTTP polling runs only while pushes
+  stop for `staleMs` (15 s). Endpoints FRM does not push (measured: `getSessionInfo`) are fetched at `interval` and
+  merged (`#topUp`, logged once). History keeps about `interval` between pushed snapshots (the newest replaces the
+  last) so analysis streaks and tip poll thresholds keep their meaning; pages get every push. Status `feed`.
 - `src/analysis.js`: history to `Summary` (power, items, machines, storage, trains); `formatSummary`
   for the terminal; `healthOf` for the map's timetable sheet.
 - `src/tips.js`: deterministic rule engine with dedupe and grouping. It is the only source of tips.
@@ -145,7 +153,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - `src/laststate.js`: last known state. `CompanionServer` writes `live` + `health` to `USER_DIR/last-state.json` (at
   most every 20 s, and once when FRM goes away); `loadCached()` (called by `core.js`) reads it at start so the app shows
   the last known factory before or without the game (`status.last`, header "Last known state, <time>"). A save only
-  replaces it when the save is more than a minute newer. Not under `--demo`. Poll interval is 10 s by default; offline
+  replaces it when the save is more than a minute newer. Not under `--demo`. Poll interval is 10 s by default (with push, FRM's push cycle sets the pace); offline
   probing retries every 2-10 s, so a loading world shows up within seconds.
 - `src/game.js`: game process check (`tasklist`) and launcher URL (Steam `steam://rungameid/526870`, Epic manifest
   `AppName`); the server looks every 10 s while FRM is unreachable (`status.game`) and `POST /api/game/launch` starts it
@@ -159,6 +167,14 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   null without a `detail` prop, so mini maps are unchanged) and writes `data-band/icons/badges/marks` on its wrapper
   for the browser tests. Area icons: `map/areaicons.js` (draw, defaults) and `map/areaicon.jsx` (editor, hooks), saved
   per world in `sc-area-icons-<world>` by position; thresholds and problem types in `sc-map-detail` (Settings > Map).
+- Collectibles (`map/collect.jsx`): FRM `getPowerSlug`, `getArtifacts` (Mercer Sphere, Somersloop) and `getDropPod` are
+  static endpoints; `geometry.js` `collectKind` sorts them by Name/ClassName (`BP_Crystal_C`/`_mk2`/`_mk3`, `BP_WAT1_C`
+  Somersloop, `BP_WAT2_C` Mercer Sphere) into `/api/static` `collectibles` (pods keep `opened`, `looted`, `need`,
+  `powerMw`). Whether FRM drops picked-up slugs and artifacts from its lists is unverified (docs say nothing); pods are
+  flagged. Layer `collect` (off by default), filter `collect` in `sc-map-filters` (kinds hidden, `pods: open|all`),
+  search group "Nearest …" from the online player, card with Next nearest (a trail of visited ids since the last
+  search). None from a save. Images: the wiki's slug/sphere/sloop PNGs in `assets/res/` via `map:fetch`, loaded by
+  `nodeicons.js`.
 - Network colours (`map/netcore.js` pure logic, `map/networks.jsx` UI): clicking a power line, belt, pipe, rail or
   hypertube shows a Network block (name, any colour from an Ant ColorPicker with five preset swatches, Through machines,
   Colour this network). Lines are joined by their end points (power lines the newest save lists carry `n` (real wiring:

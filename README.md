@@ -119,6 +119,13 @@ Installing downloads the new `Satiscope-Setup-<version>.exe`, checks its SHA-256
 choices; it needs a `.sha256` file next to the installer in the release. While the repo is private, add a read-only
 GitHub token in Settings; it is stored encrypted for your Windows user.
 
+**Live updates.** The companion subscribes to FRM's WebSocket, so the app updates whenever FRM sends new data instead of
+asking every 10 seconds. FRM sends on its own timer, **Websocket Push Cycle** in the game's Options → Mods → Ficsit
+Remote Monitoring (default 5 seconds; it changes at once). The installer task "Live updates" sets it to 1 second, or run
+`node scripts/setup.js --frm-push` while the game is closed. FRM does not push the world name; that one is still asked
+for every 10 seconds. When the socket sends nothing the companion falls back to polling. `--no-push` or `"push": false`
+turns it off.
+
 Build the installer yourself with `npm run app:installer` (needs [Inno Setup](https://jrsoftware.org/isinfo.php):
 `winget install JRSoftware.InnoSetup`).
 
@@ -146,6 +153,7 @@ Build the installer yourself with `npm run app:installer` (needs [Inno Setup](ht
    | `host` | `http://127.0.0.1:8080` | FRM address |
    | `port` | 8091 | Local map port |
    | `interval` | 10 | Poll interval in seconds (minimum 5) |
+   | `push` | `true` | Live updates from FRM's WebSocket; polling only as a fallback |
    | `saveDir` | `null` | Save folder (defaults to the game save directory) |
    | `app` | `true` | Open in desktop app; false opens browser and tray |
    | `areas` | | Work layer options |
@@ -172,6 +180,7 @@ npm start
 |--------------------|-------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
 | `--config <file>`  | see Installation        | Settings file                                                                                                                         |
 | `--interval <s>`   | 10                      | Poll interval (minimum 5 seconds)                                                                                                     |
+| `--no-push`        | off                     | Poll FRM instead of taking its WebSocket pushes                                                                                       |
 | `--host <url>`     | `http://127.0.0.1:8080` | FRM address                                                                                                                           |
 | `--port <n>`       | 8091                    | Local map port                                                                                                                        |
 | `--no-serve`       | off                     | Disable the map server                                                                                                                |
@@ -287,8 +296,9 @@ do, and a box per machine type with its count, types with a problem first. **Pro
 **Map tab.** Search for an area, machine, train or station and the map flies to it. A panel beside the map holds the
 **Key** and the **Layers**; **Hide panel** gives the map the full width. **Layers** shows or hides machines,
 generators, storage, belts, pipes, rails, hypertubes, trains, stations, power lines, power poles (from a closer zoom,
-off by default), resource nodes, area names, the grid, players and pins. Under **Filters** you can narrow resource nodes
-(by resource, purity and miner) and machines and generators (by state and type); hydro sites start hidden. Layers,
+off by default), resource nodes, collectibles, area names, the grid, players and pins. Under **Filters** you can narrow
+resource nodes (by resource, purity and miner), collectibles (by kind; looted drop pods start hidden) and machines and
+generators (by state and type); hydro sites start hidden. Layers,
 filters, Problems only, the map view and the page you were on are remembered. **Problems only** fades everything that is
 fine. **Key** explains the shapes. Zoomed out, only large areas show their name. Click any icon, line or node for its details in a window in the middle; **Show on
 map** from the Dashboard, Trains or Work rings the target. The switch at the bottom right of the map changes between the
@@ -296,6 +306,11 @@ map** from the Dashboard, Trains or Work rings the target. The switch at the bot
 without it the map shows the plain ground and says so. For a sharper map at deep zoom run `npm run map:extract` (needs
 the .NET 10 SDK): it reads the 8192 px map from your own game install and saves it locally; the map uses it
 automatically.
+
+**Collectibles.** Power slugs (blue, yellow, purple), Mercer Spheres, Somersloops and drop pods, from the running game.
+Search for "slug", "sphere", "sloop" or "drop pod" and pick **Nearest …** to fly to the closest one to your player; its
+window shows the height, the distance from you and how many are left, and **Next nearest** walks on to the closest one
+you have not visited yet. Picked-up slugs and artifacts drop off the map within a minute. Not available from a save.
 
 **Detail by zoom.** Zoomed out, each factory area is an icon with a count of its problems (red when something has no
 power or a train is derailed). Closer in you get area boxes and names, with nearby machines merged into counted badges;
