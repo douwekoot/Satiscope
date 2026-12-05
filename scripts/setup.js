@@ -6,6 +6,7 @@
 //   --port <n>         local map port                                                       -> "port"
 //   --frm              install the FRM mod when it's missing (Satisfactory Mod Manager too, if needed)
 //   --frm-autostart    switch on FRM's web server autostart in the game's settings
+//   --frm-push         set FRM's WebSocket push cycle to 1 s in the game's settings (live updates)
 //   --map              download the world map image to %APPDATA%\Satiscope\assets
 //   --firewall         block the FRM port inbound (asks for administrator permission)
 //   --config <file>    settings file to write (default %APPDATA%\Satiscope\config.json)
@@ -29,7 +30,7 @@ import {pipeline} from 'node:stream/promises';
 import path from 'node:path';
 import {USER_DIR} from '../src/config.js';
 import {
-    findGameDirs, frmInstalledIn, smmInstalled, withFrmAutostart,
+    findGameDirs, frmInstalledIn, smmInstalled, withFrmAutostart, withFrmPushCycle,
     FRM_INSTALL_URI, SMM_RELEASE_API, SMM_SETUP_ASSET, SMM_SIGNER,
 } from '../src/deps.js';
 import {fetchWorldMap, fetchResourceIcons} from './fetch-map.js';
@@ -42,6 +43,7 @@ const {values: opts} = parseArgs({
         port: {type: 'string'},
         frm: {type: 'boolean', default: false},
         'frm-autostart': {type: 'boolean', default: false},
+        'frm-push': {type: 'boolean', default: false},
         map: {type: 'boolean', default: false},
         firewall: {type: 'boolean', default: false},
         config: {type: 'string'},
@@ -139,17 +141,27 @@ function gameRunning() {
     }
 }
 
-function frmAutostart() {
+// One FRM entry in the game's GameUserSettings.ini; nothing else in the file is read out or changed (it holds the FRM
+// token). The original file is backed up once per run, before the first change.
+let iniBackedUp = false;
+
+function frmSetting(label, edit, done, manual) {
     const local = process.env.LOCALAPPDATA;
     const ini = local && path.join(local, 'FactoryGame', 'Saved', 'Config', 'Windows', 'GameUserSettings.ini');
-    if (!ini || !existsSync(ini)) return log('FRM autostart: start the game once, then turn it on in Options → Mods → Ficsit Remote Monitoring.');
-    if (gameRunning()) return log('FRM autostart: not changed while the game runs (it would overwrite it). Turn it on in Options → Mods.');
-    const next = withFrmAutostart(readFileSync(ini, 'utf8'));
-    if (!next) return log('FRM autostart: already on.');
-    copyFileSync(ini, `${ini}.satiscope-backup`);
+    if (!ini || !existsSync(ini)) return log(`${label}: start the game once, then ${manual}`);
+    if (gameRunning()) return log(`${label}: not changed while the game runs (it would overwrite it). ${manual[0].toUpperCase()}${manual.slice(1)}`);
+    const next = edit(readFileSync(ini, 'utf8'));
+    if (!next) return log(`${label}: already ${done}.`);
+    if (!iniBackedUp) copyFileSync(ini, `${ini}.satiscope-backup`);
+    iniBackedUp = true;
     writeFileSync(ini, next);
-    log('FRM autostart: on (the game settings were backed up next to GameUserSettings.ini).');
+    log(`${label}: ${done} (the game settings were backed up next to GameUserSettings.ini).`);
 }
+
+const frmAutostart = () => frmSetting('FRM autostart', withFrmAutostart, 'on',
+    'turn it on in Options → Mods → Ficsit Remote Monitoring.');
+const frmPush = () => frmSetting('FRM push cycle', (t) => withFrmPushCycle(t), '1 s',
+    'set Websocket Push Cycle to 1 in Options → Mods → Ficsit Remote Monitoring.');
 
 // ---- extras ----
 async function worldMap() {
@@ -177,5 +189,6 @@ function firewall() {
 await step('Settings', writeSettings);
 if (opts.frm) await step('FRM mod', ensureFrm);
 if (opts['frm-autostart']) await step('FRM autostart', frmAutostart);
+if (opts['frm-push']) await step('FRM push cycle', frmPush);
 if (opts.map) await step('World map', worldMap);
 if (opts.firewall) await step('Firewall', firewall);

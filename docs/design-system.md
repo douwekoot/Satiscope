@@ -157,7 +157,9 @@ Detail by zoom (`map/zoom.js`): overview (areas are icons with a problem count, 
 derailed train, else orange), area (boxes and names, healthy items merged into white counted badges on a world-fixed
 grid), detail (every machine, belts, pipes, poles, local power lines, machine names). Problem marks are drawn above
 everything; area icons and badges above all lines and stations, below players and pins. Backed-up marks are grey and
-appear from the area band. Resource nodes show at every zoom. Area icons are your choice (`AreaIconModal`) in muted
+appear from the area band. Resource nodes show at every zoom. Collectibles (`map/collect.jsx`) also show at every zoom,
+each kind its own shape and letter: hexagon B / Y / P for power slugs, ringed disc for a Mercer Sphere, four-point
+star S for a Somersloop, rounded square D for a drop pod (an outline once looted); muted colours, never orange or red. Area icons are your choice (`AreaIconModal`) in muted
 colours; orange and red stay reserved. Thresholds and problem types live in Settings > Map.
 
 ### 4.6a Factory doctor

@@ -20,8 +20,9 @@ export async function fetchWorldMap(out = PUBLIC_MAP) {
     return buf.length;
 }
 
-// Resource icons (the game's item images) for the map's resource nodes, from the same wiki: assets/res/<name>.png.
-export const RESOURCE_ICONS = ['Iron_Ore', 'Copper_Ore', 'Limestone', 'Coal', 'Caterium_Ore', 'Raw_Quartz', 'Sulfur', 'Bauxite', 'Crude_Oil', 'Uranium', 'SAM', 'Water', 'Nitrogen_Gas'];
+// Resource icons (the game's item images) for the map's resource nodes and collectibles, from the same wiki: assets/res/<name>.png.
+export const RESOURCE_ICONS = ['Iron_Ore', 'Copper_Ore', 'Limestone', 'Coal', 'Caterium_Ore', 'Raw_Quartz', 'Sulfur', 'Bauxite', 'Crude_Oil', 'Uranium', 'SAM', 'Water', 'Nitrogen_Gas',
+    'Blue_Power_Slug', 'Yellow_Power_Slug', 'Purple_Power_Slug', 'Mercer_Sphere', 'Somersloop'];
 export const PUBLIC_RES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'res');
 
 /** Downloads the resource icons into `dir`; returns how many were saved. A missing or failed icon is skipped (the map draws a plain disc). */

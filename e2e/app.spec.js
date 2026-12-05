@@ -234,6 +234,25 @@ test('the Map tab draws the map and finds a machine through the search', async (
     expect(errors).toEqual([]);
 });
 
+test('the search finds the nearest power slug, and Next nearest walks to another one', async ({page}) => {
+    await withMapImage(page);
+    const errors = await openApp(page, '#/map');
+    await page.getByPlaceholder(/Find an area/).fill('slug');
+    await page.getByText('Nearest Blue Power Slug').click();
+    const card = page.locator('.mapinfo');
+    await expect(card).toContainText('Blue Power Slug');
+    await expect(card).toContainText('6 Blue slugs');
+    const first = await card.textContent();
+    await card.getByRole('button', {name: 'Next nearest'}).click();
+    await expect(card).not.toHaveText(first);
+    await expect(card).toContainText('Blue Power Slug');
+    await card.getByRole('button', {name: 'Show only Blue slugs'}).click();
+    const filters = await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-filters')));
+    expect(filters.collect.kind).toContain('mercer');
+    expect(filters.collect.kind).not.toContain('slugBlue');
+    expect(errors).toEqual([]);
+});
+
 test('clicking a machine on the map selects it', async ({page}) => {
     await withMapImage(page);
     await openApp(page, '#/map');

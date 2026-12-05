@@ -69,6 +69,7 @@ import MapCanvas, {
 import {AreaIconModal, useAreaIcons, useMapDetail} from '../map/areaicon.jsx';
 import {useWorldBg} from '../map/worldbg.js';
 import {useNodeIcons, nodeIconNames} from '../map/nodeicons.js';
+import {COLLECT, COLLECT_KINDS, CollectIcon, collectFilterCount} from '../map/collect.jsx';
 import {Tabler} from '../tabler.jsx';
 import {
     NET_LAYERS,
@@ -104,7 +105,7 @@ const LAYER_GROUPS = [
     ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['extractors', 'Extractors'], ['storage', 'Storage']]],
     ['Transport', [['belts', 'Belts'], ['pipes', 'Pipes'], ['rails', 'Rails'], ['hypertubes', 'Hypertubes'], ['trains', 'Trains'], ['stations', 'Stations']]],
     ['Power', [['cables', 'Power lines'], ['poles', 'Poles and towers']]],
-    ['World', [['nodes', 'Resource nodes'], ['areaboxes', 'Area boxes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins'], ['drawings', 'Drawings']]],
+    ['World', [['nodes', 'Resource nodes'], ['collect', 'Collectibles'], ['areaboxes', 'Area boxes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins'], ['drawings', 'Drawings']]],
 ];
 
 /* Icons for the key (resource nodes, extractors, poles, power lines): the shapes the canvas draws. */
@@ -361,6 +362,25 @@ function infoOf(o, M, S) {
                 }] : [])]
         };
     }
+    if (o.kind === 'collect') {
+        const k = COLLECT[o.type];
+        const left = (S?.collect || []).filter((c) => c.type === o.type && !c.looted).length;
+        const pod = o.type === 'dropPod';
+        const state = o.looted ? 'Looted' : o.opened ? 'Opened, not looted' : 'Closed';
+        const needs = [o.need ? `${o.need.amount} ${o.need.item}` : null, o.powerMw ? `${o.powerMw} MW` : null].filter(Boolean).join(', ');
+        const near = nearestPlayer(o.xy, M.players);
+        return {
+            sev: null, title: o.name, where: `${pod ? state : 'Not collected'} · ${cell}`,
+            items: [
+                ...(pod ? [{key: 'st', label: 'State', children: state},
+                    ...(needs && !o.looted ? [{key: 'n', label: 'To open', children: needs}] : [])] : []),
+                ...(o.z != null ? [{key: 'z', label: 'Height', children: `${fmt(o.z)} m`}] : []),
+                {key: 'x', label: 'Position', children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m`},
+                ...(near ? [{key: 'd', label: `From ${near.p.name || 'player'}`, children: `${fmt(near.d)} m`}] : []),
+                {key: 'l', label: pod ? 'Not looted' : 'Left on the map', children: `${left} ${left === 1 ? k.name : k.short}`},
+            ]
+        };
+    }
     if (o.kind === 'pole') return {
         sev: null,
         title: o.name,
@@ -556,7 +576,7 @@ function ProblemsBlock({list, onPick}) {
     );
 }
 
-function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks, floors, onZoom, onProblem, onIcon}) {
+function MapInfo({o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, tasks, floors, onZoom, onProblem, onIcon}) {
     const s = infoOf(o, M, S);
     if (!s) return null;
     // Same verdict as the problem list (model.jsx 'starved'): a machine in a starved area is not shown as producing.
@@ -592,6 +612,10 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, tasks, floors, onZoom, o
                 Trains</Button> : null}
             {o.kind === 'node' ? <Button size="small" style={{marginTop: 12}} onClick={() => onOnly(o.type)}>Show
                 only {o.type} nodes</Button> : null}
+            {o.kind === 'collect' ? <Flex gap={8} wrap style={{marginTop: 12}}>
+                <Button size="small" icon={<AimOutlined/>} onClick={() => onNext(o)}>Next nearest</Button>
+                <Button size="small" onClick={() => onOnlyCollect(o.type)}>Show only {COLLECT[o.type].short}</Button>
+            </Flex> : null}
         </Card>
         {floors}
     </>);
@@ -715,6 +739,32 @@ function ShownList({options, hidden, onChange, render, title}) {
             ))}
         </Flex>
     );
+}
+
+/** The online player (else any) nearest to a point, with the distance in metres. */
+function nearestPlayer(xy, players) {
+    const online = players.filter((p) => p.online);
+    let best = null;
+    for (const p of online.length ? online : players) {
+        const d = Math.hypot(p.xy[0] - xy[0], p.xy[1] - xy[1]);
+        if (!best || d < best.d) best = {p, d};
+    }
+    return best;
+}
+
+/** The nearest collectible of a kind to a point that is not looted, leaving out the ids in `skip`. */
+function nearestCollect(list, type, xy, skip) {
+    let best = null;
+    let bd = Infinity;
+    for (const c of list) {
+        if (c.type !== type || c.looted || skip.has(c.id)) continue;
+        const d = Math.hypot(c.xy[0] - xy[0], c.xy[1] - xy[1]);
+        if (d < bd) {
+            bd = d;
+            best = c;
+        }
+    }
+    return best;
 }
 
 function countBy(list, key) {
@@ -1139,6 +1189,14 @@ export default function MapPage({go}) {
             }))
         }] : []),
         {label: 'Areas', options: M.areas.map((a) => ({value: `area:${a.id}`, label: a.name}))},
+        ...(S.collect.length ? [{
+            label: 'Collectibles',
+            options: COLLECT_KINDS.filter((k) => S.collect.some((c) => c.type === k && !c.looted)).map((k) => ({
+                value: `col:${k}`,
+                label: `Nearest ${COLLECT[k].name}${k === 'dropPod' ? ', not looted' : ''}`,
+                search: `${COLLECT[k].name} ${COLLECT[k].short} collectible`
+            }))
+        }] : []),
         {
             label: 'Trains and stations',
             options: [...M.trains.map((t) => ({
@@ -1156,11 +1214,19 @@ export default function MapPage({go}) {
                 return acc;
             }, {}))
         },
-    ], [M, pins]);
+    ], [M, S, pins]);
     const onFind = (v) => {
         setQ('');
         const c = canvas.current;
         if (!c) return;
+        if (v.startsWith('col:')) {
+            const type = v.slice(4);
+            showLayer('collect');
+            if (flt.collect.kind.includes(type)) setCollect({kind: flt.collect.kind.filter((k) => k !== type)});
+            collectTrail.current = new Set();
+            goCollect(nearestCollect(S.collect, type, player0?.xy || [0, 0], collectTrail.current));
+            return;
+        }
         if (v.startsWith('pin:')) {
             const p = pins.find((x) => x.id === v.slice(4));
             if (p) {
@@ -1199,6 +1265,28 @@ export default function MapPage({go}) {
     const showLayer = (v) => {
         if (!layers.includes(v)) setLayers([...layers, v]);
     };
+    // Collectibles: Next nearest walks to the nearest one not yet visited since the last search.
+    const collectTrail = useRef(new Set());
+    const goCollect = (c) => {
+        if (!c) {
+            msg.info({key: 'collect', content: 'No more of these on the map'});
+            return;
+        }
+        collectTrail.current.add(c.id);
+        canvas.current?.flyTo([c.xy], 60);
+        setPicked(c);
+    };
+    const nextCollect = (o) => {
+        collectTrail.current.add(o.id);
+        goCollect(nearestCollect(S.collect, o.type, o.xy, collectTrail.current));
+    };
+    const setCollect = (patch) => setFlt({...flt, collect: {...flt.collect, ...patch}});
+    const onlyCollect = (type) => {
+        setCollect({kind: COLLECT_KINDS.filter((k) => k !== type)});
+        showLayer('collect');
+    };
+    const collectCounts = useMemo(() => COLLECT_KINDS.filter((k) => S.collect.some((c) => c.type === k))
+        .map((k) => [k, COLLECT[k].short, S.collect.filter((c) => c.type === k && !c.looted).length]), [S]);
     const nodeCounts = useMemo(() => countBy(S.nodes, 'type').filter(([r]) => RES[r] || true), [S]);
     const fltN = (flt.nodes.res.filter((r) => !NODE_HIDDEN0.includes(r)).length + NODE_HIDDEN0.filter((r) => !flt.nodes.res.includes(r)).length) + flt.nodes.purity.length + (flt.nodes.miner !== 'all' ? 1 : 0);
     const filterItems = [
@@ -1221,6 +1309,21 @@ export default function MapPage({go}) {
                                        label: 'Free'
                                    }, {value: 'used', label: 'With miner'}]}/></div>
                 </Flex>)
+        },
+        {
+            key: 'collect',
+            label: <Flex gap={8} align="center">Collectibles{collectFilterCount(flt.collect) ?
+                <Badge count={collectFilterCount(flt.collect)} color={C.text3}/> : null}</Flex>,
+            children: S.collect.length ? (
+                <Flex vertical gap={10}>
+                    <ShownList title="Kind" options={collectCounts} hidden={flt.collect.kind}
+                               onChange={(kind) => setCollect({kind})}
+                               render={(v, label) => <span className="collectopt"><CollectIcon type={v}/>{label}</span>}/>
+                    <div>
+                        <div className="ktitle" style={{marginBottom: 4}}>Drop pods</div>
+                        <Segmented size="small" block value={flt.collect.pods} onChange={(pods) => setCollect({pods})}
+                                   options={[{value: 'open', label: 'Not looted'}, {value: 'all', label: 'All'}]}/></div>
+                </Flex>) : <div className="sub">None in this data. Collectibles come from the running game.</div>
         },
         ...[['machines', 'Machines', M.machines], ['generators', 'Generators', M.generators], ['extractors', 'Extractors', M.extractors]].map(([k, label, list]) => {
             const n = flt[k].state.length + flt[k].type.length;
@@ -1323,6 +1426,11 @@ export default function MapPage({go}) {
                       items={[['solid', 'Solid'], ['liquid', 'Liquid'], ['gas', 'Gas'], ['geyser', 'Geyser, hydro']]}/>
             <KeyGroup title="Purity and miner"
                       items={[['impure', 'Impure'], ['normal', 'Normal'], ['pure', 'Pure'], ['miner', 'Miner built']]}/>
+            <Divider style={{margin: '2px 0'}}/>
+            <div className="ktitle">Collectibles</div>
+            <div className="keygrid">{COLLECT_KINDS.map((k) => <Flex key={k} align="center" gap={6}><CollectIcon
+                type={k}/>{COLLECT[k].name}</Flex>)}<Flex align="center" gap={6}><CollectIcon type="dropPod"
+                                                                                           looted/>Drop pod, looted</Flex></div>
             <Divider style={{margin: '2px 0'}}/>
             <KeyGroup title="Extractors" items={[['xminer', 'Miner'], ['xpump', 'Pump, well']]}/>
             <KeyGroup title="Power"
@@ -1430,7 +1538,8 @@ export default function MapPage({go}) {
                      tasks={userTasks.filter((t) => hasPin(t, pickedPin.id))} done={doneMap} toggle={toggleDone}
                      from={`pin:${pickedPin.id}`} onCreate={(text) => addTask(text, {pin: pickedPin.id})}/></>}/>
     ) : picked && picked.kind !== 'pin' ?
-        <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onZoom={zoomOn}
+        <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onOnlyCollect={onlyCollect}
+                 onNext={nextCollect} onZoom={zoomOn}
                  onProblem={showProblem} onIcon={() => setIconArea(M.areaById[picked.areaId])}
                  floors={picked.kind === 'area' ? <FloorsPanel areas={[M.areaById[picked.areaId] || {}]} onError={msg.error}
                                                                ids={() => (floorPick.area === picked.areaId ? floorPick.ids : [])}

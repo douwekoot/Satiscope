@@ -3,9 +3,11 @@
 import {useEffect, useState} from 'react';
 
 const cache = new Map(); // resource name -> HTMLImageElement | null (not available)
-const NAMES = ['Iron Ore', 'Copper Ore', 'Limestone', 'Coal', 'Caterium Ore', 'Raw Quartz', 'Sulfur', 'Bauxite', 'Crude Oil', 'Uranium', 'SAM', 'Water', 'Nitrogen Gas'];
+const RESOURCES = ['Iron Ore', 'Copper Ore', 'Limestone', 'Coal', 'Caterium Ore', 'Raw Quartz', 'Sulfur', 'Bauxite', 'Crude Oil', 'Uranium', 'SAM', 'Water', 'Nitrogen Gas'];
+// Collectibles (map/collect.jsx) use the same loader, keyed by their game name.
+const NAMES = [...RESOURCES, 'Blue Power Slug', 'Yellow Power Slug', 'Purple Power Slug', 'Mercer Sphere', 'Somersloop'];
 
-export const nodeIconNames = new Set(NAMES);
+export const nodeIconNames = new Set(RESOURCES);
 
 export function useNodeIcons() {
     const [, bump] = useState(0);

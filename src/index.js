@@ -1,5 +1,5 @@
 // Entry point: poll FRM, print a summary plus rule-based tips per cycle.
-// Usage: npm start -- [--interval 30] [--host http://127.0.0.1:8080] [--history 10] [--once]
+// Usage: npm start -- [--interval 30] [--host http://127.0.0.1:8080] [--history 10] [--once] [--no-push]
 // Map (steps 4-5):
 //   --port 8091        local web server on 127.0.0.1 (app at /, old map at /map, tip feed at /tips). --no-serve disables it.
 //   --open             open the map in the default browser.
@@ -35,6 +35,7 @@ const {values: opts} = parseArgs({
         'demo-menu': {type: 'boolean', default: false},
         'demo-alerts': {type: 'boolean', default: false},
         'demo-update': {type: 'boolean', default: false},
+        'no-push': {type: 'boolean', default: false},
     },
 });
 
@@ -79,6 +80,7 @@ try {
     core = await startCore({
         host: opts.host,
         intervalS,
+        push: !opts['no-push'] && cfg.push !== false,
         historySize: opts.history,
         port,
         serve: !opts['no-serve'],

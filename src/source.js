@@ -55,6 +55,23 @@ export class FrmSource {
         }
     };
 
+    /** Data FRM pushed (WebSocket) for one endpoint: the same quarantine, shape check and health as `fetch`. */
+    accept(endpoint, json) {
+        const h = this.health.get(endpoint);
+        if (h?.quarantinedUntil) {
+            if (this.now() < h.quarantinedUntil) throw new FrmError(`${endpoint}: skipped (${h.reason})`, {endpoint, kind: 'quarantined'});
+            this.release(endpoint);
+        }
+        try {
+            const data = sanitize(endpoint, json);
+            this.#mark(endpoint, {ok: true});
+            return data;
+        } catch (e) {
+            this.#mark(endpoint, {ok: false, kind: e?.kind ?? 'error', message: e?.message ?? String(e)});
+            throw e;
+        }
+    }
+
     #mark(endpoint, {ok, kind = null, message = null}) {
         const prev = this.health.get(endpoint);
         const at = this.now();
