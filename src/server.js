@@ -487,7 +487,7 @@ export class CompanionServer {
         const before = this.health?.world;
         const newer = (c) => c.time >= (s.time ?? 0) - slack;
         // The last played world was seen live after anything was saved: keep it, with its own save's layers if it has one.
-        if (this.cached && this.cached.world !== world && world && this.cached.time >= (s.time ?? 0)) {
+        if (this.cached?.world && this.cached.world !== world && world && this.cached.time >= (s.time ?? 0)) {
             return (await this.worlds?.saveOf(this.cached.world)) ?? s;
         }
         if (this.cached && (this.cached.world === world || !world) && newer(this.cached)) return s;

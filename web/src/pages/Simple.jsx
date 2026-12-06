@@ -3,11 +3,12 @@
 // and the key figures. Everything fits the window: no page scroll. Problems hidden on the Dashboard (sc-hidden) stay
 // hidden here. A click leaves Simple mode and opens the problem in the full Dashboard, or the thing on the full map.
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Button, Empty, Flex, Space, Tooltip, Typography} from 'antd';
+import {App as AntApp, Button, Empty, Flex, Skeleton, Space, Tooltip, Typography} from 'antd';
 import {
     AimOutlined,
     ArrowRightOutlined,
     CheckCircleFilled,
+    CheckOutlined,
     ExpandOutlined,
     EyeOutlined,
     MinusOutlined,
@@ -16,7 +17,7 @@ import {
 } from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
-import {useCompanion, useStaticLayers} from '../companion.jsx';
+import {gameState, useCompanion, useStaticLayers} from '../companion.jsx';
 import {buildModel, selection} from '../model.jsx';
 import {Mark, RefMark, fmt, isRed} from '../common.jsx';
 import {useStore} from '../store.js';
@@ -27,6 +28,7 @@ import {useNodeIcons} from '../map/nodeicons.js';
 import {useWorldBg} from '../map/worldbg.js';
 import {usePins} from '../map/pins.jsx';
 import {LAYERS0} from '../shared.js';
+import {useWorkList, workGroups} from '../workdata.js';
 import SimpleWork, {WORK0} from './SimpleWork.jsx';
 
 const NONE = new Set(); // a stable empty set: a new one per render would redraw the map
@@ -53,15 +55,26 @@ const mapTargetOf = (o) => (!o ? null : o.kind === 'train' ? `train-${o.id}` : o
     : o.kind === 'area' ? `area:${o.areaId}` : o.kind === 'machine' && o.area ? `area:${o.area}` : null);
 
 export default function Simple({open}) {
-    const {live, status} = useCompanion();
+    const c = useCompanion();
+    const {live, status} = c;
+    const {message} = AntApp.useApp();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const st = useStaticLayers();
     const S = useMemo(() => prepStatic(st), [st]);
-    const [hid] = useStore('sc-hidden', {});
+    const [hid, setHid] = useStore('sc-hidden', {});
     const [layers] = useStore('sc-map-layers', LAYERS0);
-    const [mode] = useStore('sc-map-bg', 'colour');
+    const [mode] = useStore('sc-map-bg', 'dark');
     const bg = useWorldBg(mode);
     const [wopt, setWopt] = useStore('sc-simple-work', WORK0);
+    const [showDone] = useStore('sc-work-show-done', false);
+    const [showSug] = useStore('sc-work-show-suggested', false);
+    const W = useWorkList(M);
+    const workOpenN = useMemo(() => {
+        const scope = ['all', 'none', 'rules'].includes(wopt.scope) || W.projects.some((p) => p.id === wopt.scope) ? wopt.scope : 'all';
+        const group = scope !== 'all' && wopt.group === 'project' ? 'phase' : wopt.group;
+        return workGroups(W, M, {scope, group, showDone, showSug}).open;
+    }, [W, M, wopt.scope, wopt.group, showDone, showSug]);
+    const workShown = wopt.open === null || wopt.open === undefined ? workOpenN > 0 : !!wopt.open;
     const [pins] = usePins(status?.health?.world || 'default');
     const [detail] = useMapDetail();
     const [areaIcons] = useAreaIcons(status?.health?.world || 'default');
@@ -70,8 +83,12 @@ export default function Simple({open}) {
     const canvas = useRef(null);
     const fitted = useRef(false);
     const [nextRef, fit] = useRowsThatFit(ROW_H, 4);
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), 30000);
+        return () => clearInterval(id);
+    }, []);
 
-    const now = Date.now();
     const list = M.ORDER.filter((i) => !isHidden(hid[i.key], now));
     const top = list[0];
     const s = top ? selection(top.key, M) : null;
@@ -89,10 +106,26 @@ export default function Simple({open}) {
             fitted.current = true;
             fitFactory();
         }
-    });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [M.machines.length]);
 
+    const markTopFixed = () => {
+        if (!top) return;
+        const before = hid;
+        setHid({...hid, [top.key]: {how: 'fixed'}});
+        const mk = `simple-fix-${Date.now()}`;
+        message.success({
+            key: mk, duration: 6,
+            content: <span><b>Marked fixed.</b> {top.title}. <Button size="small" type="link" onClick={() => {
+                setHid(before);
+                message.destroy(mk);
+            }}>Undo</Button></span>,
+        });
+    };
+
+    if (gameState(c) === 'loading') return <div className="simplebody"><Skeleton active paragraph={{rows: 6}}/></div>;
     if (!live || !live.factories) return <div className="simplebody"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                                                            description="Game not running"/>
+                                                                            description="Game not running."/>
     </div>;
 
     const next = list.slice(1, 1 + fit);
@@ -125,11 +158,13 @@ export default function Simple({open}) {
                                                                                     aria-label="Whole factory"
                                                                                     onClick={fitFactory}/></Tooltip>
                         </Space.Compact>
-                        {wopt.open ? null : (
+                        {workShown ? null : (
                             <Tooltip title="Show work list" placement="right">
                                 <Button className="simplework-show" icon={<UnorderedListOutlined/>}
                                         aria-label="Show the work list"
-                                        onClick={() => setWopt({...WORK0, ...wopt, open: true})}/>
+                                        onClick={() => setWopt({...WORK0, ...wopt, open: true})}>
+                                    Work <span className="num sub">{workOpenN}</span>
+                                </Button>
                             </Tooltip>
                         )}
                     </div>
@@ -137,9 +172,10 @@ export default function Simple({open}) {
                     <div className="simplestrip">
                         <section className="simplecell simple-now" aria-label="Most urgent problem"
                                  onContextMenu={top && s ? withContext([
+                                     {key: 'fix', icon: <CheckOutlined/>, label: 'Mark fixed'},
                                      {key: 'dashboard', icon: <EyeOutlined/>, label: 'Open in Dashboard'},
                                      ...(mapKey ? [{key: 'map', icon: <AimOutlined/>, label: 'Show on map'}] : []),
-                                 ], (k) => (k === 'map' ? open('map', mapKey) : open('dashboard', top.key))) : undefined}>
+                                 ], (k) => (k === 'fix' ? markTopFixed() : k === 'map' ? open('map', mapKey) : open('dashboard', top.key))) : undefined}>
                             {top && s ? (
                                 <>
                                     <Flex align="center" gap={8} className="simplehead">
@@ -152,6 +188,7 @@ export default function Simple({open}) {
                                             className="dacttext">{s.rule}</div>
                                     </div>
                                     <Flex gap={8} wrap className="simpleacts">
+                                        <Button size="small" icon={<CheckOutlined/>} onClick={markTopFixed}>Mark fixed</Button>
                                         <Button size="small" onClick={() => open('dashboard', top.key)}>Open in
                                             Dashboard</Button>
                                         {mapKey ? <Button size="small" type="primary" icon={<AimOutlined/>}
@@ -211,16 +248,27 @@ export default function Simple({open}) {
 
                         <section className="simplecell simple-figs" aria-label="Figures">
                             {p ? (
-                                <div className="simplepower">
+                                <div className="simplepower simplefig-btn" role="button" tabIndex={0}
+                                     aria-label="Consumption, open Power"
+                                     onClick={() => open('power')}
+                                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open('power'); } }}>
                                     <Flex justify="space-between" align="baseline"><span
-                                        className="ktitle">Power used</span><span
+                                        className="ktitle">Consumption</span><span
                                         className="num"><b>{fmt(p.used)}</b> <span
                                         className="sub">/ {fmt(p.cap)} MW</span></span></Flex>
                                     <PowerMeter power={p} compact/>
                                 </div>
                             ) : null}
-                            {[['Machines producing', Sm.producing, Sm.machines], ['Trains moving', Sm.moving, Sm.trains], ['Items short', M.attnShort.length, null], ['Storage full', Sm.storageFull, Sm.storage]].map(([l, v, of]) => (
-                                <Flex key={l} justify="space-between" align="baseline" className="simplefig">
+                            {[
+                                ['Machines producing', Sm.producing, Sm.machines, () => open('overview')],
+                                ['Trains moving', Sm.moving, Sm.trains, () => open('trains')],
+                                ['Items short', M.attnShort.length, null, () => open('dashboard')],
+                                ['Storage full', Sm.storageFull, Sm.storage, () => open('storage')],
+                            ].map(([l, v, of, goTo]) => (
+                                <Flex key={l} justify="space-between" align="baseline" className="simplefig simplefig-btn"
+                                      role="button" tabIndex={0} aria-label={`${l}, open page`}
+                                      onClick={goTo}
+                                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(); } }}>
                                     <span className="ktitle">{l}</span><span className="num"><b>{v}</b>{of != null ?
                                     <span className="sub"> / {of}</span> : null}</span>
                                 </Flex>
@@ -228,7 +276,7 @@ export default function Simple({open}) {
                         </section>
                     </div>
                 </div>
-                {wopt.open ?
+                {workShown ?
                     <SimpleWork M={M} open={open} onClose={() => setWopt({...WORK0, ...wopt, open: false})}/> : null}
             </div>
         </div>

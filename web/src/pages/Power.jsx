@@ -12,8 +12,8 @@ import {HistoryGate, RangePick, S, gapOf, lastOf, useHistory, useRange} from '..
 
 export function PowerMeter({power, compact}) {
     const p = power;
-    const pct = Math.min(100, (p.used / p.cap) * 100);
-    const peak = Math.min(100, (p.peak / p.cap) * 100); // beyond capacity the marker stops at the end of the track
+    const pct = p.cap > 0 ? Math.min(100, (p.used / p.cap) * 100) : 0;
+    const peak = p.cap > 0 ? Math.min(100, (p.peak / p.cap) * 100) : 0; // beyond capacity the marker stops at the end of the track
     return (
         <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={p.cap} aria-valuenow={p.used}
              aria-valuetext={`Consumption ${fmt(p.used)} MW of ${fmt(p.cap)} MW capacity, max consumption ${fmt(p.peak)} MW`}>
@@ -219,7 +219,6 @@ export default function Power({go}) {
                                     <Flex align="center" gap={8}><Mark sev={worst.sev}/><span>
                   {problems.map((i) => <span
                       key={i.key}><b>{i.title}{i.mark ? ` ${i.mark}` : ''}, {i.where}. </b>{i.rule} </span>)}
-                                        {clause ? <span>Forecast: {clause}.</span> : null}
                 </span></Flex>
                                     <Button size="small" onClick={() => go('dashboard', worst.key)}>Open in
                                         problems</Button>
@@ -232,13 +231,14 @@ export default function Power({go}) {
                 return null;
             })()}
             <ForecastCard lead/>
-            <Card size="small" title="Grid" extra={<RangePick range={range} setRange={setRange}/>}>
+            <Card size="small" title={<Flex align="center" gap={12} wrap><span>Grid</span>{fc ? <span className="sub">Forecast: {forecastClause(fc)}.</span> : null}</Flex>}
+                  extra={<RangePick range={range} setRange={setRange}/>}>
                 <Flex wrap gap={24} style={{marginBottom: 12}}>
                     <Statistic title="Consumption" value={p.used} suffix="MW"/>
                     <Statistic title="Max consumption" value={p.peak} suffix="MW"/>
                     <Statistic title="Capacity" value={p.cap} suffix="MW"/>
                 </Flex>
-                <PowerMeter power={p} compact={narrow}/>
+                <PowerMeter power={p} compact/>
                 <div style={{marginTop: 16, paddingTop: 16, borderTop: `1px solid ${C.border}`}}>
                     <HistoryGate res={res} range={range} go={go}>
                         <PowerGraph data={res.data} info={res.info} hover={hover} setHover={setHover}
@@ -249,13 +249,25 @@ export default function Power({go}) {
             <Split id="power" cls="wide2" bp={1600} init={42} min={25}>
                 <Card size="small" title="Generators">
                     <Table size="small" pagination={false} dataSource={gens}
-                           onRow={(g) => ({
-                               onContextMenu: openOnly(g.type, [
+                           onRow={(g) => {
+                               const rows = [
                                    ['Running', `${g.on} of ${g.n}`],
                                    ['Production', `${fmt(g.mw)} MW`],
                                    ['Capacity', `${fmt(g.cap)} MW`],
-                               ]),
-                           })}
+                               ];
+                               return {
+                                   tabIndex: 0,
+                                   style: {cursor: 'pointer'},
+                                   onClick: () => setDetails({title: g.type, rows}),
+                                   onKeyDown: (e) => {
+                                       if (e.key === 'Enter' || e.key === ' ') {
+                                           e.preventDefault();
+                                           setDetails({title: g.type, rows});
+                                       }
+                                   },
+                                   onContextMenu: openOnly(g.type, rows),
+                               };
+                           }}
                            columns={[
                                {title: 'Type', dataIndex: 'type'},
                                {
@@ -274,12 +286,24 @@ export default function Power({go}) {
                 </Card>
                 <Card size="small" title="Consumption by area">
                     <Table size="small" pagination={false} dataSource={areas}
-                           onRow={(a) => ({
-                               onContextMenu: openOnly(a.name, [
+                           onRow={(a) => {
+                               const rows = [
                                    ['Consumption', `${fmt(a.mw)} MW`],
                                    ['Max consumption', `${fmt(a.peak)} MW`],
-                               ]),
-                           })}
+                               ];
+                               return {
+                                   tabIndex: 0,
+                                   style: {cursor: 'pointer'},
+                                   onClick: () => setDetails({title: a.name, rows}),
+                                   onKeyDown: (e) => {
+                                       if (e.key === 'Enter' || e.key === ' ') {
+                                           e.preventDefault();
+                                           setDetails({title: a.name, rows});
+                                       }
+                                   },
+                                   onContextMenu: openOnly(a.name, rows),
+                               };
+                           }}
                            columns={[
                                {title: 'Area', dataIndex: 'name'},
                                mwCol('Consumption', 'mw'),
@@ -295,6 +319,8 @@ export default function Power({go}) {
                                                    percent={(a.peak / maxPeak) * 100}
                                                    showInfo={false}
                                                    size="small"
+                                                   role="meter"
+                                                   aria-valuetext={`${fmt(a.peak)} MW`}
                                                    strokeColor={C.text3}
                                                    style={{width: 160, margin: 0}}
                                                />
@@ -314,7 +340,10 @@ export default function Power({go}) {
                     <Table size="small" pagination={false} rowKey="id" dataSource={M.switches}
                            columns={[
                                {title: 'Name', dataIndex: 'name', render: (v) => v || 'Unnamed switch'},
-                               {title: 'State', dataIndex: 'on', width: 90, render: (on) => (on ? 'On' : 'Off')},
+                               {
+                                   title: 'State', dataIndex: 'on', width: 96,
+                                   render: (on) => <Flex align="center" gap={6}><Mark sev={on ? 'producing' : 'idle'} size={10}/>{on ? 'On' : 'Off'}</Flex>
+                               },
                                {title: 'Primary side', dataIndex: 'sideA', render: circuitText},
                                {title: 'Secondary side', dataIndex: 'sideB', render: circuitText},
                                {

@@ -12,6 +12,7 @@ import {Tag,
     List,
     Popover,
     Progress,
+    Skeleton,
     Space,
     Statistic,
     Table,
@@ -38,7 +39,7 @@ const FAV_STAT = {content: {fontSize: 16}, title: {fontSize: 12, marginBottom: 0
 import dayjs from 'dayjs';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
-import {useCompanion} from '../companion.jsx';
+import {gameState, useCompanion} from '../companion.jsx';
 import {buildModel, doctorKeyFor, keyOf, selection, stateLabel} from '../model.jsx';
 import {DetailLead, Mark, RefMark, Split, cropBox, fmt, seenAt} from '../common.jsx';
 import {famOfIssue, foldRows} from '../problemfold.js';
@@ -73,7 +74,7 @@ const problemPick = (key, onAct) => {
 
 /* ---------- Favourites ---------- */
 const FIGS = [
-    ['power', 'Power used'], ['machines', 'Machines producing'], ['supply', 'Items short'], ['trains', 'Trains moving'], ['storage', 'Storage full'],
+    ['power', 'Consumption'], ['machines', 'Machines producing'], ['supply', 'Items short'], ['trains', 'Trains moving'], ['storage', 'Storage full'],
     ['forecast', 'Power forecast'], ['generators', 'Generators running'], ['areas', 'Areas with problems'], ['players', 'Players online'],
 ];
 const FAV_DEFAULT = ['power', 'machines', 'supply', 'trains', 'storage'];
@@ -105,13 +106,13 @@ function TopBar({M, sel, onSel}) {
     const trip = M.issues.find((i) => i.key.startsWith('fuse-'));
     const BODY = {
         power: p ? (
-            <Tooltip title={`Peak ${fmt(p.peak)} MW, now ${Math.round((p.used / p.cap) * 100)}%`}>
+            <Tooltip title={`Max consumption ${fmt(p.peak)} MW, now ${p.cap ? Math.round((p.used / p.cap) * 100) : 0}%`}>
                 <span><Statistic styles={FAV_STAT} title={trip ?
-                    <Flex align="center" gap={6}><Mark sev="red" size={10}/><span>Power used<span
-                    style={{color: C.red}}>, fuse tripped <Tooltip title="No power: the machine's circuit is not supplying it."><span tabIndex={0}>†</span></Tooltip></span></span></Flex> : 'Power used'} value={p.used}
+                    <Flex align="center" gap={6}><Mark sev="red" size={10}/><span>Consumption<span
+                    style={{color: C.red}}>, fuse tripped †</span></span></Flex> : 'Consumption'} value={p.used}
                                  suffix={`/ ${fmt(p.cap)} MW`}/></span>
             </Tooltip>
-        ) : <Statistic styles={FAV_STAT} title="Power used" value="—"
+        ) : <Statistic styles={FAV_STAT} title="Consumption" value="—"
                        suffix={M.estimate ? <Tooltip title="Needs the Ficsit Remote Monitoring mod"><span className="sub" tabIndex={0}>Live data only</span></Tooltip> : undefined}/>,
         machines: <Statistic styles={FAV_STAT} title="Machines producing" value={s.producing}
                              suffix={`/ ${s.machines}`}/>,
@@ -156,7 +157,12 @@ function TopBar({M, sel, onSel}) {
                            if (k === 'open') onSel(to); else setFavs(favs.filter((f) => f !== id));
                        })}
                        onClick={() => onSel(to)} role="button" tabIndex={0} aria-pressed={on}
-                       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSel(to)}>
+                       onKeyDown={(e) => {
+                           if (e.key === 'Enter' || e.key === ' ') {
+                               e.preventDefault();
+                               onSel(to);
+                           }
+                       }}>
                 {BODY[id]}
             </Card.Grid>
         );
@@ -432,13 +438,20 @@ function DetailPanel({M, s, go, curKey, onAct, narrow}) {
             {doctorKeyFor(curKey, M) ? <Button size="small" icon={<MedicineBoxOutlined/>}
                                                onClick={() => go('doctor', doctorKeyFor(curKey, M))}>Open in
                 Doctor</Button> : null}
-            {mapTo ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', mapTo)}
+            {mapTo ? <Button size="small" type="primary" icon={<AimOutlined/>} onClick={() => go('map', mapTo)}
                              aria-label={`Show ${s.title.toLowerCase()} on the map`}>Show on map</Button> : null}
         </Space>
     );
     const mrow = (m) => (
         <List.Item key={m.id} className={`mrow${mPick && mPick.id === m.id ? ' picked' : ''}`}
-                   onClick={() => setMPick(mPick && mPick.id === m.id ? null : m)}>
+                   role="button" tabIndex={0}
+                   onClick={() => setMPick(mPick && mPick.id === m.id ? null : m)}
+                   onKeyDown={(e) => {
+                       if (e.key === 'Enter' || e.key === ' ') {
+                           e.preventDefault();
+                           setMPick(mPick && mPick.id === m.id ? null : m);
+                       }
+                   }}>
             <Flex align="center" gap={12} style={{width: '100%', minWidth: 0}}>
                 <Mark sev={m.state === 'unpowered' ? 'red' : m.state} size={10}/>
                 <b>{m.name}</b>
@@ -489,6 +502,7 @@ function DetailPanel({M, s, go, curKey, onAct, narrow}) {
                                width: narrow ? undefined : '34%',
                                render: (_, t) => <Flex align="center" gap={8}><Progress
                                    percent={(t.producing / t.n) * 100} strokeColor={C.text2} showInfo={false}
+                                   role="meter" aria-valuetext={`${t.producing} of ${t.n}`}
                                    size="small" style={{flex: 1, margin: 0}}/><span className="num" style={{
                                    minWidth: 44,
                                    textAlign: 'right'
@@ -540,7 +554,8 @@ function DetailPanel({M, s, go, curKey, onAct, narrow}) {
 export default function Dashboard({go}) {
     const {message: msg} = AntApp.useApp();
     const narrow = !Grid.useBreakpoint().md;
-    const {live, status} = useCompanion();
+    const c = useCompanion();
+    const {live, status} = c;
     const M = useMemo(() => buildModel(live, status), [live, status]);
     // Other pages can open a problem here: #/dashboard?show=<problem key> (Power's "Open in problems").
     const [sel, setSel] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
@@ -571,6 +586,7 @@ export default function Dashboard({go}) {
     }, [issueKeys, JSON.stringify(hid), !!live?.factories]);
 
 
+    if (gameState(c) === 'loading') return <Card size="small"><Skeleton active/></Card>;
     if (!live || !live.factories) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
                                                                    description="No world loaded"/></Card>;
 
@@ -616,6 +632,8 @@ export default function Dashboard({go}) {
 
     return (
         <div className="stack">
+            <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur}
+                    onSel={(id) => (id === 'page:power' ? go('power') : id === 'map:players' ? go('map') : pick(id))}/>
             {M.offline ?
                 <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Game not running"/></Card> :
                 <section id="detail-d" className="attached" aria-label="Problems">
@@ -626,8 +644,6 @@ export default function Dashboard({go}) {
                         <DetailPanel key={cur} M={M} s={s} go={go} curKey={keyOf(cur)} onAct={act} narrow={narrow}/>
                     </Split>
                 </section>}
-            <TopBar M={M} sel={cur.startsWith('short-') ? 'supply' : cur}
-                    onSel={(id) => (id === 'page:power' ? go('power') : id === 'map:players' ? go('map') : pick(id))}/>
         </div>
     );
 }

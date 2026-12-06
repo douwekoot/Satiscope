@@ -50,7 +50,10 @@ function DiagTable({list, picked, onPick, onOpen, go, hid}) {
                        ctx(d)(e);
                    },
                    tabIndex: 0, onKeyDown: (e) => {
-                       if (e.key === 'Enter') onPick(d.key);
+                       if (e.key === 'Enter' || e.key === ' ') {
+                           e.preventDefault();
+                           onPick(d.key);
+                       }
                    }, style: {cursor: 'pointer'},
                })}
                locale={{
@@ -103,7 +106,17 @@ function FactoryTable({areas, diagnoses, go}) {
     }).sort((a, b) => b.ds - a.ds || (a.pct ?? 100) - (b.pct ?? 100));
     return (
         <Table size="small" pagination={false} rowKey="key" dataSource={rows}
-               onRow={(r) => ({onClick: () => go('overview', 'area:' + r.key), style: {cursor: 'pointer'}})}
+               onRow={(r) => ({
+                   tabIndex: 0,
+                   onClick: () => go('overview', 'area:' + r.key),
+                   onKeyDown: (e) => {
+                       if (e.key === 'Enter' || e.key === ' ') {
+                           e.preventDefault();
+                           go('overview', 'area:' + r.key);
+                       }
+                   },
+                   style: {cursor: 'pointer'},
+               })}
                columns={[
                    {title: 'Factory', dataIndex: 'name'},
                    {
@@ -112,7 +125,8 @@ function FactoryTable({areas, diagnoses, go}) {
                        render: (_, r) => (r.pct == null ? <span className="sub">None</span> : (
                            <Flex gap={8} align="center" style={{minWidth: 140}}>
                                <Progress percent={r.pct} showInfo={false} size="small"
-                                         strokeColor={r.pct < 95 ? C.orange : C.text3} railColor={C.border}
+                                         role="meter" aria-valuetext={`${r.pct}%`}
+                                         strokeColor={r.pct < 100 ? C.orange : C.text3} railColor={C.border}
                                          style={{flex: 1, margin: 0}}/>
                                <span className="num">{r.pct}%</span>
                            </Flex>
@@ -189,12 +203,12 @@ export default function Doctor({go}) {
     ];
     const extras = [showBacked && nBacked, showFill && doc.filling?.length, showHid && nHidden].filter(Boolean).length;
     const tools = (
-        <Flex gap={8} wrap align="center">
-            <Segmented value={view} onChange={setView}
+        <Flex gap={12} wrap align="center">
+            <Segmented size="small" aria-label="Doctor view" value={view} onChange={setView}
                        options={[{value: 'diagnoses', label: 'Diagnoses'}, {value: 'factories', label: 'By factory'}]}/>
             {view === 'diagnoses' ? (
                 <>
-                    <Segmented value={type} onChange={setType}
+                    <Segmented size="small" aria-label="Problem type" value={type} onChange={setType}
                                options={['All', ...TYPES].map((t) => ({
                                    value: t,
                                    label: t === 'Supply' ? <Tooltip title="Lines short because too little is made. Items running short are on the Dashboard."><span>{t} {count(t)}</span></Tooltip> : `${t} ${count(t)}`,

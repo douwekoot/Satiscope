@@ -240,7 +240,7 @@ export function TimeChart({
                 <rect x={padL} y={padT} width={pw} height={ph} fill="transparent" style={{cursor: 'crosshair'}}/>
             </svg>
             {own ? (
-                <div className="ctip" role="status"
+                <div className="ctip"
                      style={{left: hx + 12 + tipW > W ? Math.max(0, hx - tipW - 12) : hx + 12, top: padT, width: tipW}}>
                     <div className="ctipt">{longTime(t[hi_])}</div>
                     {series.map((s) => (

@@ -18,7 +18,8 @@ export const fixKey = (diag, i) => `fix:${diag}:${i}`;
 export const hidKey = (diag) => `doc-${diag}`;
 export const hiddenNow = (h, now = Date.now()) => !!h && !(h.how === 'snoozed' && h.at && h.at <= now);
 export const minLabel = (m) => (SNOOZE_OPTIONS.find(([v]) => v === m) || [m, `${m} min`])[1];
-const HOW = {fixed: 'Resolved', snoozed: 'Snoozed', hidden: 'Dismissed'};
+export const isEitherFix = (d) => (d?.fixes?.length || 0) > 1 && d.fixes.slice(1).some(([w]) => /^Or\b/i.test(w || ''));
+const HOW = {fixed: 'Marked fixed', snoozed: 'Snoozed', hidden: 'Hidden for good'};
 export const HOW_LABEL = HOW;
 
 /* Resolve, snooze, dismiss and restore one diagnosis, each with a message and Undo. */
@@ -65,7 +66,9 @@ export function useDoctorLifecycle() {
     useEffect(() => {
         if (!doc) return;
         const list = doc.diagnoses || [];
-        const fixed = (d) => d.fixes?.length && d.fixes.every((_, i) => done[fixKey(d.key, i)]);
+        const fixed = (d) => d.fixes?.length && (isEitherFix(d)
+            ? d.fixes.some((_, i) => done[fixKey(d.key, i)])
+            : d.fixes.every((_, i) => done[fixKey(d.key, i)]));
         let nh = hid;
         let nd = done;
         let na = auto;
@@ -122,7 +125,7 @@ export function useDoctorLifecycle() {
             const mk = `doc-auto-${d.key}`;
             message.success({
                 key: mk, duration: 6,
-                content: <span><b>Resolved.</b> All fixes for {d.title} are done. <Button size="small" type="link"
+                content: <span><b>Marked fixed.</b> {isEitherFix(d) ? `A fix for ${d.title} is done.` : `All fixes for ${d.title} are done.`} <Button size="small" type="link"
                                                                                           onClick={() => {
                                                                                               const h = {...nh};
                                                                                               delete h[hidKey(d.key)];

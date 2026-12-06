@@ -64,7 +64,8 @@ export const RefMark = ({m, sev}) => (m ?
 /* The lead of every detail panel (Dashboard, Trains, Map): the place, "What to do" with its rule (red for no power and
    derailed, else orange), then the facts as label-over-value pairs. s: { where, rule, ruleSev, sev, items, note }. */
 export function DetailLead({s}) {
-    const col = isRed(s.ruleSev || s.sev) ? C.red : C.orange;
+    const sev = s.ruleSev || s.sev;
+    const col = isRed(sev) ? C.red : sev === 'blocked' ? C.line : C.orange;
     return (
         <div className="dlead">
             {s.where ? <div className="dwhere">{s.where}</div> : null}

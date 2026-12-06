@@ -46,12 +46,13 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
     const post = useWorldPost();
     const [open, setOpen] = useState(false);
     const world = status?.world;
-    if (!world?.shown) return null;
+    if (!world) return null;
     const {shown, playing, followed, source} = world;
     const list = world.list.filter((w) => !w.hidden || w.name === shown || w.name === playing)
         .sort((a, b) => rank(a, playing) - rank(b, playing));
-    const name = labelOf(world, shown);
-    const icon = shown === playing ? 'device-gamepad-2' : source === 'wait' ? 'hourglass' : 'device-floppy';
+    if (!shown && !list.some((w) => !w.placeholder)) return null;
+    const name = shown ? labelOf(world, shown) : 'Choose world';
+    const icon = shown && shown === playing ? 'device-gamepad-2' : source === 'wait' ? 'hourglass' : shown ? 'device-floppy' : 'world';
     const body = (
         <>
             <Tabler name={icon} size={16}/>
@@ -59,7 +60,7 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
         </>
     );
     // One world: its name, nothing to switch.
-    if (world.list.length < 2) return <div className="sw swone" title={collapsed ? name : undefined}>{body}</div>;
+    if (shown && world.list.length < 2) return <div className="sw swone" title={collapsed ? name : undefined}>{body}</div>;
     const items = [
         {
             type: 'group', label: 'Worlds', children: list.map((w) => ({
@@ -76,9 +77,9 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
         },
         {type: 'divider'},
         {
-            key: 'follow', label: (
+            key: 'follow', disabled: !shown && !world.pick, label: (
                 <Flex align="center" justify="space-between" gap={16}>Follow the game
-                    <Switch size="small" checked={!world.pick} aria-label="Follow the game" tabIndex={-1} style={{pointerEvents: 'none'}}/>
+                    <Switch size="small" checked={!world.pick} disabled={!shown && !world.pick} aria-label="Follow the game" tabIndex={-1} style={{pointerEvents: 'none'}}/>
                 </Flex>
             ),
         },
@@ -88,7 +89,7 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
         <Dropdown trigger={['click']} open={open} placement="bottomLeft" classNames={{root: 'swmenu'}}
                   onOpenChange={(o, info) => (info.source === 'trigger' || !o ? setOpen(o) : null)}
                   menu={{
-                      items, selectedKeys: [`w:${shown}`], onClick: ({key}) => {
+                      items, selectedKeys: shown ? [`w:${shown}`] : [], onClick: ({key}) => {
                           if (key === 'follow') return follow(world, post, !!world.pick);
                           setOpen(false);
                           if (key === 'all') {
@@ -101,7 +102,7 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
                           return post('view', {world: w === (playing ?? followed) ? null : w});
                       },
                   }}>
-            <button type="button" className="sw" aria-label={`World: ${name}. Switch world`} title={collapsed ? name : undefined}>
+            <button type="button" className="sw" aria-label={shown ? `World: ${name}. Switch world` : 'Switch world'} title={collapsed ? name : undefined}>
                 {body}
                 {collapsed ? null : <Tabler name="selector" size={16}/>}
             </button>

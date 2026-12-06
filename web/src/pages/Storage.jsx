@@ -84,13 +84,6 @@ export default function Storage({go}) {
     const listCard = (
         <Card size="small" title="Containers" extra={<span className="sub">{rows.length} of {stores.length}</span>}>
             <Flex gap={8} wrap style={{marginBottom: 12}}>
-                <Segmented value={filter} onChange={setFilter} options={[{value: 'all', label: 'All'}, {
-                    value: 'full',
-                    label: `Full ${full}`
-                }, {value: 'stale', label: `Unchanged ${count('stale')}`}, {
-                    value: 'empty',
-                    label: `Empty ${count('empty')}`
-                }]}/>
                 <Select allowClear placeholder="All areas" aria-label="Area" value={area} onChange={setArea}
                         style={{width: narrow ? '100%' : 200}}
                         options={[...new Set(stores.map((x) => x.areaKey))].map((id) => ({
@@ -103,8 +96,16 @@ export default function Storage({go}) {
             </Flex>
             <Table size="small" dataSource={rows} pagination={false} scroll={{y: 560}}
                    onRow={(r) => ({
+                       tabIndex: 0,
                        onContextMenu: withContext(storeCtx(r), (key) => storePick(r, key)),
                        onClick: () => setOpenId(r.id),
+                       onKeyDown: (e) => {
+                           if (e.target.closest('button')) return;
+                           if (e.key === 'Enter' || e.key === ' ') {
+                               e.preventDefault();
+                               setOpenId(r.id);
+                           }
+                       },
                        style: {cursor: 'pointer'}
                    })}
                    locale={{
@@ -114,7 +115,7 @@ export default function Storage({go}) {
                        {
                            title: 'Item',
                            key: 'c',
-                           render: (_, r) => <Flex align="center" gap={8}>{r.state === 'stale' || r.state === 'empty' ?
+                           render: (_, r) => <Flex align="center" gap={8}>{r.state === 'full' || r.state === 'stale' || r.state === 'empty' ?
                                <Mark sev={STATE_MARK[r.state]} size={10}
                                      title={STATE_TXT[r.state]}/> : null}<span>{r.main || 'Empty container'}</span></Flex>
                        },
@@ -180,26 +181,31 @@ export default function Storage({go}) {
         setView('containers');
     };
     const stat = (f, title, value, on) => (
-        <Button type="text" aria-pressed={on} onClick={() => pick(f)}
-                style={{height: 'auto', padding: '4px 8px', textAlign: 'left', fontWeight: on ? 600 : undefined}}>
+        <Card.Grid key={f} hoverable className={on ? 'gridon' : ''} role="button" tabIndex={0} aria-pressed={on}
+                   style={{flex: '1 1 150px', width: 'auto', padding: '10px 16px', cursor: 'pointer'}}
+                   onClick={() => pick(f)}
+                   onKeyDown={(e) => {
+                       if (e.key === 'Enter' || e.key === ' ') {
+                           e.preventDefault();
+                           pick(f);
+                       }
+                   }}>
             <Statistic title={title} value={value}/>
-        </Button>
+        </Card.Grid>
     );
 
     return (
         <div className="stack">
-            <Card size="small">
-                <Flex wrap gap={16}>
-                    {stat('all', 'Containers', stores.length, view === 'containers' && filter === 'all')}
-                    {stat('full', <Flex align="center" gap={6}><Mark sev="blocked"
-                                                                     size={10}/>Full</Flex>, full, view === 'containers' && filter === 'full')}
-                    {stat('stale', <Flex align="center" gap={6}><Mark sev="stale" size={10}/>Unchanged 30+
-                        min</Flex>, count('stale'), view === 'containers' && filter === 'stale')}
-                    {stat('empty', <Flex align="center" gap={6}><Mark sev="grey"
-                                                                      size={10}/>Empty</Flex>, count('empty'), view === 'containers' && filter === 'empty')}
-                </Flex>
+            <Card size="small" className="topgrid" styles={{body: {padding: 0, display: 'flex', flexWrap: 'wrap'}}}>
+                {stat('all', 'Containers', stores.length, view === 'containers' && filter === 'all')}
+                {stat('full', <Flex align="center" gap={6}><Mark sev="blocked"
+                                                                 size={10}/>Full</Flex>, full, view === 'containers' && filter === 'full')}
+                {stat('stale', <Flex align="center" gap={6}><Mark sev="stale" size={10}/>Unchanged 30+
+                    min</Flex>, count('stale'), view === 'containers' && filter === 'stale')}
+                {stat('empty', <Flex align="center" gap={6}><Mark sev="grey"
+                                                                  size={10}/>Empty</Flex>, count('empty'), view === 'containers' && filter === 'empty')}
             </Card>
-            <Segmented value={view} onChange={setView}
+            <Segmented size="small" aria-label="Storage view" value={view} onChange={setView}
                        options={[{value: 'containers', label: 'Containers'}, {value: 'item', label: 'By item'}]}/>
             {view === 'item' ? stockCard : listCard}
             <Modal open={!!opened} onCancel={() => setOpenId(null)} footer={null} centered destroyOnHidden
@@ -215,7 +221,7 @@ export default function Storage({go}) {
                             ? <Flex gap={4} wrap>{opened.contents.map((c) => <Tag key={c.item} bordered={false}>{c.item}
                                 <span className="num">{fmt(c.n)}</span></Tag>)}</Flex>
                             : <Typography.Text type="secondary">Nothing</Typography.Text>}
-                        <Flex><Button icon={<EnvironmentOutlined/>} onClick={() => {
+                        <Flex><Button type="primary" icon={<EnvironmentOutlined/>} onClick={() => {
                             setOpenId(null);
                             go('map', 'store:' + opened.id);
                         }}>Show on map</Button></Flex>

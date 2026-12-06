@@ -82,7 +82,7 @@ function useSection(key) {
 function Row({id, label, error, children, wide}) {
     return (
         <div className={wide ? 'setrow wide' : 'setrow'}>
-            <label htmlFor={id}>{label}</label>
+            {id ? <label htmlFor={id}>{label}</label> : <span>{label}</span>}
             <Flex vertical align={wide ? 'stretch' : 'flex-end'} gap={4} className="setctl">
                 {children}
                 {error ? <Typography.Text type="danger" role="alert">{error}</Typography.Text> : null}
@@ -93,10 +93,11 @@ function Row({id, label, error, children, wide}) {
 
 /* The section name, its actions on the right, then the rows. `reset` is the Reset to recommended button. */
 function Section({title, actions, reset, children}) {
+    const sid = `sec-${title.toLowerCase().replace(/\s+/g, '-')}`;
     return (
-        <section className="setsec" aria-labelledby={`sec-${title}`}>
+        <section className="setsec" aria-labelledby={sid}>
             <Flex align="center" justify="space-between" gap={16} wrap className="sethead">
-                <h2 id={`sec-${title}`}>{title}</h2>
+                <h2 id={sid}>{title}</h2>
                 <Flex gap={8} wrap>{actions}{reset}</Flex>
             </Flex>
             {children}
@@ -168,8 +169,8 @@ function TestAlert() {
         .then(() => setLeft(TEST_DELAY))
         .catch((e) => message.error(e.message ? `Could not send a test alert: ${e.message}.` : NO_ANSWER));
     return (
-        <Row id="al-test" label="Test alert">
-            <Button id="al-test" onClick={send} disabled={left > 0}>
+        <Row label="Test alert">
+            <Button onClick={send} disabled={left > 0}>
                 {left > 0 ? `Sending in ${left} s` : 'Send a test alert'}
             </Button>
             <Typography.Text type="secondary">

@@ -172,42 +172,46 @@ const KeyGroup = ({title, items}) => (
 
 /* Marks for the key: the shapes the canvas draws. */
 function KeyMark({sev}) {
-    const s = 12;
+    const s = 16;
     const g = {
-        producing: <circle cx="6" cy="6" r="4.5" fill={C.text2}/>,
+        producing: <circle cx="8" cy="8" r="4.5" fill={C.text2}/>,
         blocked: <g>
-            <circle cx="6" cy="6" r="4.5" fill="none" stroke={C.text2} strokeWidth="1.5"/>
-            <circle cx="6" cy="6" r="1.6" fill={C.text2}/>
+            <circle cx="8" cy="8" r="5" fill="none" stroke={C.text2} strokeWidth="1.6"/>
+            <circle cx="8" cy="8" r="1.8" fill={C.text2}/>
         </g>,
-        idle: <circle cx="6" cy="6" r="4.5" fill="none" stroke={C.text3} strokeWidth="1.5" strokeDasharray="2 2"/>,
-        red: <polygon points="6,1 11,11 1,11" fill={C.red}/>,
+        idle: <circle cx="8" cy="8" r="5" fill="none" stroke={C.text3} strokeWidth="1.5" strokeDasharray="2.2 2"/>,
+        red: <g>
+            <circle cx="8" cy="8" r="7" fill={C.red}/>
+            <path d="M9 3.5L5.2 8.8h2.6L7 12.5l3.8-5.3H8.2L9 3.5z" fill={C.ink}/>
+        </g>,
         derailed: <g>
-            <circle cx="6" cy="6" r="5.5" fill={C.red}/>
-            <path d="M3.5 3.5L8.5 8.5M8.5 3.5L3.5 8.5" stroke={C.ink} strokeWidth="1.6"/>
+            <circle cx="8" cy="8" r="7" fill={C.red}/>
+            <path d="M5 5l6 6M11 5l-6 6" stroke={C.ink} strokeWidth="1.8" strokeLinecap="round"/>
         </g>,
-        docked: <rect x="1.5" y="1.5" width="9" height="9" fill={C.text3}/>,
-        moving: <polygon points="1,1.5 11,6 1,10.5" fill={C.text}/>,
+        docked: <rect x="3" y="3" width="10" height="10" rx="1.5" fill={C.text3}/>,
+        moving: <g>
+            <circle cx="8" cy="8" r="6.8" fill={C.surface} stroke={C.text} strokeWidth="1.5"/>
+            <rect x="4.5" y="5.8" width="7" height="3.8" rx="1" fill={C.text}/>
+            <circle cx="6.2" cy="10.8" r="1" fill={C.text}/>
+            <circle cx="9.8" cy="10.8" r="1" fill={C.text}/>
+        </g>,
         supply: <g>
-            <circle cx="6" cy="6" r="4.8" fill="none" stroke={C.orange} strokeWidth="1.8"/>
-            <circle cx="6" cy="6" r="1.6" fill={C.orange}/>
+            <circle cx="8" cy="8" r="5.5" fill="none" stroke={C.orange} strokeWidth="1.8"/>
+            <circle cx="8" cy="8" r="1.8" fill={C.orange}/>
         </g>,
         merged: <g>
-            <rect x="1" y="1" width="10" height="10" rx="2" fill={C.raised} stroke={C.line}/>
-            <circle cx="6" cy="6" r="2" fill={C.text2}/>
+            <rect x="2" y="2" width="12" height="12" rx="2.5" fill={C.raised} stroke={C.line}/>
+            <circle cx="8" cy="8" r="2.2" fill={C.text2}/>
         </g>,
-        pipe: <path d="M0 6H12" stroke={PIPE_COLOR} strokeWidth="2.4"/>,
-        tube: <path d="M0 6H12" stroke={TUBE_COLOR} strokeWidth="2.4" strokeDasharray="1 3.5"/>,
+        pipe: <path d="M0 8H16" stroke={PIPE_COLOR} strokeWidth="2.4"/>,
+        tube: <path d="M0 8H16" stroke={TUBE_COLOR} strokeWidth="2.4" strokeDasharray="1.5 3.5"/>,
         hatch: <g>
-            <defs>
-                <pattern id="keyhatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <rect width="4" height="4" fill={C.surface}/>
-                    <rect width="2" height="4" fill={C.orange}/>
-                </pattern>
-            </defs>
-            <rect x="1.5" y="1.5" width="9" height="9" fill="url(#keyhatch)" stroke={C.orange} strokeWidth="1.5"/>
+            <circle cx="8" cy="8" r="7" fill={C.orange}/>
+            <rect x="5.4" y="4.8" width="1.8" height="6.4" rx="0.4" fill={C.ink}/>
+            <rect x="8.8" y="4.8" width="1.8" height="6.4" rx="0.4" fill={C.ink}/>
         </g>,
     }[sev];
-    return <svg width={s} height={s} viewBox="0 0 12 12" aria-hidden="true"
+    return <svg width={s} height={s} viewBox="0 0 16 16" aria-hidden="true"
                 style={{flex: 'none', display: 'block'}}>{g}</svg>;
 }
 
@@ -451,7 +455,7 @@ function infoOf(o, M, S) {
             title: q.title,
             where: `${q.where} · ${cell}`,
             rule: d.rule,
-            ruleSev: backed ? 'orange' : d.sev,
+            ruleSev: backed ? 'blocked' : d.sev,
             items: backed ? q.docs.slice(0, 6).map((x) => ({key: x.key, label: x.item || x.title, children: x.where}))
                 : d.loss ? [{key: 'l', label: 'Lost', children: d.loss}] : [],
             machines: M.machines.filter((x) => ids.has(x.id)),
@@ -472,7 +476,7 @@ function infoOf(o, M, S) {
                 key: 'p',
                 label: 'Productive',
                 children: a.pct == null ? 'None producing' : `${a.pct}%`
-            }, {key: 'w', label: 'Power', children: `${fmt(a.mw)} MW, peak ${fmt(a.peakMw)} MW`}],
+            }, {key: 'w', label: 'Power', children: `${fmt(a.mw)} MW, max consumption ${fmt(a.peakMw)} MW`}],
             box: [[a.box[0], a.box[1]], [a.box[2], a.box[3]]],
             machines: M.machinesOf(a.id)
         };
@@ -539,7 +543,13 @@ function MachinesBlock({machines, starved, onPick}) {
         <div className="dlist">
             <div className="ktitle">Machines <b className="num">{machines.length}</b></div>
             <List size="small" dataSource={list} renderItem={(m) => (
-                        <List.Item key={m.id} className="mrow" onClick={() => onPick(m)} onContextMenu={withContext([{
+                        <List.Item key={m.id} className="mrow" role="button" tabIndex={0} onClick={() => onPick(m)}
+                                   onKeyDown={(e) => {
+                                       if (e.key === 'Enter' || e.key === ' ') {
+                                           e.preventDefault();
+                                           onPick(m);
+                                       }
+                                   }} onContextMenu={withContext([{
                             key: 'show',
                             icon: <AimOutlined/>,
                             label: 'Show on map'
@@ -564,7 +574,13 @@ function ProblemsBlock({list, onPick}) {
     return (
         <div className="dlist">
             <List size="small" dataSource={list} renderItem={(q) => (
-                <List.Item key={q.key} className="mrow" onClick={() => onPick(q)} onContextMenu={withContext([{
+                <List.Item key={q.key} className="mrow" role="button" tabIndex={0} onClick={() => onPick(q)}
+                           onKeyDown={(e) => {
+                               if (e.key === 'Enter' || e.key === ' ') {
+                                   e.preventDefault();
+                                   onPick(q);
+                               }
+                           }} onContextMenu={withContext([{
                     key: 'show', icon: <AimOutlined/>, label: 'Show on map'
                 }], () => onPick(q))}>
                     <Flex align="center" gap={10} style={{width: '100%', minWidth: 0}}><Mark
@@ -1448,19 +1464,18 @@ export default function MapPage({go}) {
                           filterOption={(input, o) => o.label && String(o.search ?? o.label).toLowerCase().includes(input.toLowerCase())}
                           popupMatchSelectWidth={320}>
                 <Input prefix={<SearchOutlined style={{color: C.text3}}/>}
+                       aria-label="Find an area, machine, train, station or pin"
                        placeholder="Find an area, machine, train, station or pin" allowClear/>
             </AutoComplete>
-            <Space.Compact>
-                <Tooltip
-                    title={placing ? 'Click the map to place the pin (Esc to cancel)' : 'Add a pin: click the button, then the map'}>
-                    <Button icon={<PushpinOutlined/>} aria-pressed={!!placing} type={placing ? 'primary' : 'default'}
-                            onContextMenu={pinCtx}
-                            onClick={() => setPlacing(placing ? null : 'new')}>{placing ? 'Click the map' : 'Pin'}</Button>
-                </Tooltip>
-                <Dropdown menu={pinMenu} trigger={['click']} placement="bottomRight"><Button icon={<DownOutlined/>}
-                                                                                             aria-label="Pin options"
-                                                                                             onContextMenu={pinCtx}/></Dropdown>
-            </Space.Compact>
+            <Tooltip
+                title={placing ? 'Click the map to place the pin (Esc to cancel)' : 'Add a pin: click the button, then the map'}>
+                <Button icon={<PushpinOutlined/>} aria-pressed={!!placing} type={placing ? 'primary' : 'default'}
+                        onContextMenu={pinCtx}
+                        onClick={() => setPlacing(placing ? null : 'new')}>{placing ? 'Click the map' : 'Pin'}</Button>
+            </Tooltip>
+            <Dropdown menu={pinMenu} trigger={['click']} placement="bottomLeft">
+                <Button icon={<Tabler name="shape" size={14}/>} onContextMenu={pinCtx}>Draw / Area <DownOutlined style={{fontSize: 10}}/></Button>
+            </Dropdown>
             <input ref={fileIn} type="file" accept="application/json,.json" hidden onChange={(e) => {
                 importPins(e.target.files?.[0]);
                 e.target.value = '';
@@ -1486,7 +1501,7 @@ export default function MapPage({go}) {
     const sidePanel = showPanel ? (
         <aside className="mapside" aria-label="Key and layers">
             <div className="mapside-tabs">
-                <Segmented block value={panelTab} onChange={setPanelTab}
+                <Segmented block aria-label="Map panel tab" value={panelTab} onChange={setPanelTab}
                            options={[{value: 'key', label: 'Key'}, {
                                value: 'layers',
                                label: <>Layers{anyFilter ? <Badge dot color={C.text} offset={[4, -8]}/> : null}</>

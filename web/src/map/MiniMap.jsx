@@ -23,7 +23,7 @@ export default function MiniMap({M, focus = [], trains = [], box, picked, label,
     const st = useStaticLayers();
     const S = useMemo(() => prepOnce(st), [st]);
     const [layers] = useStore('sc-map-layers', LAYERS0);
-    const [mode] = useStore('sc-map-bg', 'colour');
+    const [mode] = useStore('sc-map-bg', 'dark');
     const bg = useWorldBg(mode);
     const L = useMemo(() => new Set(layers.filter((l) => l !== 'grid' && l !== 'areas' && l !== 'areaboxes' && l !== 'drawings' && l !== 'pins' && l !== 'players')), [layers]);
     const problemIds = useMemo(() => problemIdsOf(M), [M]);

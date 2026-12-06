@@ -200,7 +200,7 @@ test('Work: a task added under a phase, dragged to another phase, then moved to 
     await expect(groupOf('Walls')).toContainText('Pour the floor');
     await expect(page.locator('.ant-message')).toContainText('Moved to Walls');
     // the … menu moves it to the Uncategorized project
-    await page.getByRole('button', {name: 'Move Pour the floor'}).click();
+    await page.getByRole('button', {name: 'Actions for Pour the floor'}).click();
     await page.locator('.ant-dropdown').getByRole('menuitem', {name: 'Move to project'}).hover();
     await page.locator('.ant-dropdown-menu-sub').getByRole('menuitem', {name: 'Uncategorized'}).click();
     await expect(page.locator('.taskrow', {hasText: 'Pour the floor'})).toHaveCount(0);
@@ -341,7 +341,7 @@ test('Overview lists every factory, filters to problems, and a new factory is re
 test('Storage lists containers, filters full ones, and shows one on the map', async ({page}) => {
     const errors = await openApp(page, '#/storage');
     await expect(page.getByRole('heading', {name: 'Storage'})).toBeVisible();
-    await page.locator('.ant-segmented-item', {hasText: /^Full/}).click();
+    await page.locator('.topgrid [role="button"]', {hasText: /^Full/}).click();
     await expect(page.locator('.ant-table-row').first()).toBeVisible();
     await page.getByRole('button', {name: 'Show on map'}).first().click();
     await expect(page).toHaveURL(/#\/map\?show=store%3A/);
@@ -569,7 +569,7 @@ test('Simple mode shows the top problem without the rail, is remembered, and a p
     await expect(page.getByRole('button', {name: 'Full view'})).toBeVisible();
     await expect(page.getByRole('menuitem', {name: 'Overview'})).toHaveCount(0); // no rail
     await expect(page.locator('.simple-now')).toContainText('What to do');
-    await expect(page.getByText('Power used')).toBeVisible();
+    await expect(page.getByText('Consumption')).toBeVisible();
     await page.reload();
     await expect(page.getByRole('button', {name: 'Full view'})).toBeVisible(); // remembered
     await page.locator('.simple-row').first().click();

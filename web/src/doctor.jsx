@@ -15,13 +15,13 @@ import {
     UndoOutlined
 } from '@ant-design/icons';
 import {C} from './theme.js';
-import {Mark, RefMark, cropBox, fmt} from './common.jsx';
+import {Mark, RefMark, cropBox, fmt, isRed} from './common.jsx';
 import {useStore} from './store.js';
 import {useCompanion, useStaticLayers} from './companion.jsx';
 import {buildModel} from './model.jsx';
 import MiniMap from './map/MiniMap.jsx';
 import {prepStatic} from './map/MapCanvas.jsx';
-import {SNOOZE_OPTIONS, HOW_LABEL, fixKey, hidKey, hiddenNow, minLabel, useDoctorActions} from './doctorstate.jsx';
+import {SNOOZE_OPTIONS, HOW_LABEL, fixKey, hidKey, hiddenNow, isEitherFix, minLabel, useDoctorActions} from './doctorstate.jsx';
 
 export const TYPES = ['Power', 'Transport', 'Supply'];
 const STATE = {producing: 'Producing', idle: 'Idle', blocked: 'Backed up'};
@@ -85,12 +85,14 @@ function Fixes({d}) {
         setDone(n);
     };
     const rows = d.fixes.map(([what, eff, now, target], i) => ({i, what, eff, now, target, done: !!done[fixKey(d.key, i)]}));
+    const either = isEitherFix(d);
+    const doneN = rows.filter((r) => r.done).length;
     const val = (v) => <span className="num">{v ?? '–'}</span>;
     return (
         <div className="dsect">
             <Flex justify="space-between" align="baseline">
                 <div className="dsect-h">Fixes</div>
-                <span className="sub num">{rows.filter((r) => r.done).length} of {rows.length} done</span>
+                <span className="sub num">{either ? (doneN ? '1 of 1 done' : 'Pick one') : `${doneN} of ${rows.length} done`}</span>
             </Flex>
             <Table size="small" pagination={false} rowKey="i" dataSource={rows} scroll={{x: 480}} className="wrap2"
                    rowClassName={(r) => `dfix${r.done ? ' taskdone' : ''}`}
@@ -157,6 +159,7 @@ function Machines({d}) {
             render: (_, m) => (m.slotMax ? (
                 <Flex align="center" gap={8}>
                     <Progress percent={Math.round((m.slot / m.slotMax) * 100)} showInfo={false} size="small"
+                              role="meter" aria-valuetext={`${m.slot} of ${m.slotMax}`}
                               strokeColor={C.text3} railColor={C.border} style={{flex: 1, margin: 0}}/>
                     <span className="num sub">{m.slot}/{m.slotMax}</span>
                 </Flex>
@@ -259,7 +262,7 @@ export function DiagActions({d, size = 'small'}) {
     return (
         <Space size={4} wrap>
             <Tooltip title="Hides it for now. It comes back if the doctor finds it again.">
-                <Button size={size} icon={<CheckOutlined/>} onClick={() => a.resolve(d)}>Resolve</Button>
+                <Button size={size} icon={<CheckOutlined/>} onClick={() => a.resolve(d)}>Mark fixed</Button>
             </Tooltip>
             <Space.Compact>
                 <Button size={size} icon={<ClockCircleOutlined/>}
@@ -289,7 +292,7 @@ export function DiagDetail({d, onPick, go, actions}) {
     return (
         <div className="dlead" style={{gap: 20}}>
             <div className="dwhere">{d.type} · {d.areaName} · {d.where}</div>
-            <div className="dact" style={{borderLeftColor: d.sev === 'red' ? C.red : C.orange}}>
+            <div className="dact" style={{borderLeftColor: isRed(d.sev) ? C.red : d.sev === 'blocked' ? C.line : C.orange}}>
                 <div className="ktitle">What to do</div>
                 <div className="dacttext">{d.rule}</div>
             </div>

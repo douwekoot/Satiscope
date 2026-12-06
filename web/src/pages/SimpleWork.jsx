@@ -8,7 +8,7 @@ import {useStore} from '../store.js';
 import {useWorkList, workGroups} from '../workdata.js';
 import {headOf} from '../shared.js';
 
-export const WORK0 = {open: true, scope: 'all', group: 'phase'};
+export const WORK0 = {open: null, scope: 'all', group: 'phase'};
 
 export default function SimpleWork({M, open, onClose}) {
     const [opt, setOpt] = useStore('sc-simple-work', WORK0);
@@ -52,7 +52,7 @@ export default function SimpleWork({M, open, onClose}) {
         {key: 'done', icon: <CheckOutlined/>, label: W.done[t.key] ? 'Mark not done' : 'Mark done'},
         {key: 'work', icon: <EyeOutlined/>, label: 'Open in Work'},
         ...(t.area ? [{key: 'map', icon: <AimOutlined/>, label: 'Show on map'}] : []),
-    ], (k) => (k === 'done' ? W.toggle(t.key) : k === 'map' ? open('map', `area:${t.area.id}`) : open('work'))];
+    ], (k) => (k === 'done' ? W.toggle(t.key) : k === 'map' ? open('map', `area:${t.area.id}`) : open('work', `task:${t.key}`))];
 
     return (
         <aside className="simplecell simple-work" aria-label="Work list">
@@ -77,7 +77,7 @@ export default function SimpleWork({M, open, onClose}) {
                                 <Checkbox checked={!!W.done[t.key]} onChange={() => W.toggle(t.key)}
                                           aria-label={`Done: ${t.text}`}/>
                                 <button type="button" className="simplework-text" title={t.text}
-                                        onClick={() => open('work')}>
+                                        onClick={() => open('work', `task:${t.key}`)}>
                                     <span className="tasktext">{t.rule ? headOf(t.text) : t.text}</span>
                                     {group !== 'area' && t.area ? <span className="sub">{t.area.name}</span> : null}
                                 </button>
