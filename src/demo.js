@@ -3,6 +3,7 @@
 // The fixtures hold only the fast (live) endpoints, so the static layers (belts, rails, power) are drawn
 // from the machine and station positions: plausible lines, not the recorded world's real ones.
 import {loadFixtures} from '../test/fixtures/load.js';
+import {DEMO_SERVER_WORLD} from './demoserver.js';
 import {staticLayers} from './geometry.js';
 import {WorldStore} from './worlds.js';
 
@@ -143,8 +144,8 @@ export function createDemoFetch({alerts = false, menu = false, stepMs = 20000, n
 }
 
 /**
- * --demo worlds: the recorded one is played; two more are cut-down copies of it, shown as saves. The dedicated server
- * and multiplayer entries only show where such worlds will sit in the switcher: their data is not read yet.
+ * --demo worlds: the recorded one is played; two more are cut-down copies of it, shown as saves, and so is the made-up
+ * dedicated server's world (src/demoserver.js). The multiplayer entry only shows where such a world will sit.
  */
 export function createDemoWorlds({fx = loadFixtures(), now = Date.now()} = {}) {
     const OTHERS = {'Fresh start': {share: 0.15, age: 3600000, playSeconds: 6300, modded: false}, 'Test world': {share: 0.4, age: 80 * 86400000, playSeconds: 14400, modded: true}};
@@ -158,11 +159,10 @@ export function createDemoWorlds({fx = loadFixtures(), now = Date.now()} = {}) {
         store,
         list: async () => saved,
         fixed: [
-            {name: 'Home server', kind: 'server', placeholder: true, time: null},
             {name: 'Co-op factory', kind: 'joined', placeholder: true, time: null},
         ],
         async build(name) {
-            const o = OTHERS[name];
+            const o = name === DEMO_SERVER_WORLD ? {share: 0.3, age: 120000} : OTHERS[name];
             if (!o) return null;
             const cut = (list = []) => list.slice(0, Math.max(1, Math.round(list.length * o.share)));
             const data = structuredClone({
