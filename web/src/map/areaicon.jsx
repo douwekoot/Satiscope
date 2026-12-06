@@ -39,7 +39,7 @@ function Preview({icon, images, size}) {
         const ctx = cv.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         drawAreaIcon(ctx, size / 2 + 2, size / 2 + 2, size, icon, images);
-    });
+    }, [size, icon, images]);
     return <canvas ref={ref} aria-hidden="true" style={{width: size + 4, height: size + 4}}/>;
 }
 
@@ -57,8 +57,6 @@ function Colors({label, value, onChange}) {
                 {ICON_COLORS.map((c) => <Button key={c} className="iconswatch" aria-label={`${label} ${c}`}
                                                 aria-pressed={value.toLowerCase() === c} style={{background: c}}
                                                 onClick={() => onChange(c)}/>)}
-                <ColorPicker value={value} disabledAlpha aria-label={`${label}, custom`}
-                             onChangeComplete={(c) => onChange(c.toHexString())}/>
             </Flex>
         </div>
     );

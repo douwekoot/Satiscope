@@ -58,14 +58,18 @@ export default function Trains({go}) {
     return (
         <div className="stack">
             <Card size="small" className="topgrid" styles={{body: {padding: 0, display: 'flex', flexWrap: 'wrap'}}}>
-                {ORDER.slice().reverse().map((k) => (
-                    <Card.Grid key={k} hoverable={false}
-                               style={{flex: '1 1 150px', width: 'auto', padding: '12px 16px'}}>
-                        <Statistic title={<Flex align="center" gap={6}><Mark sev={TSTATE[k][0]}
-                                                                             size={10}/>{TSTATE[k][1]}{TSTATE[k][2] ? ` ${TSTATE[k][2]}` : ''}
-                        </Flex>} value={n(k)} suffix={`/ ${TRAINS.length}`}/>
-                    </Card.Grid>
-                ))}
+                {ORDER.map((k) => {
+                    const cnt = n(k);
+                    const sev = cnt === 0 && (k === 'derailed' || k === 'stopped') ? 'grey' : TSTATE[k][0];
+                    return (
+                        <Card.Grid key={k} hoverable={false}
+                                   style={{flex: '1 1 150px', width: 'auto', padding: '12px 16px'}}>
+                            <Statistic title={<Flex align="center" gap={6}><Mark sev={sev}
+                                                                                 size={10}/>{TSTATE[k][1]}{TSTATE[k][2] ? ` ${TSTATE[k][2]}` : ''}
+                            </Flex>} value={cnt} suffix={`/ ${TRAINS.length}`}/>
+                        </Card.Grid>
+                    );
+                })}
             </Card>
             <Split id="trains" cls="split" bp={1100} init={50} min={25}>
                 <Card size="small" title="Trains">
@@ -73,7 +77,10 @@ export default function Trains({go}) {
                            onRow={(r) => ({
                                tabIndex: 0, onClick: () => setSel(r.key),
                                onKeyDown: (e) => {
-                                   if (e.key === 'Enter') setSel(r.key);
+                                   if (e.key === 'Enter' || e.key === ' ') {
+                                       e.preventDefault();
+                                       setSel(r.key);
+                                   }
                                },
                                onContextMenu: withContext([
                                    {key: 'open', icon: <EyeOutlined/>, label: 'Open details'},
@@ -110,7 +117,7 @@ export default function Trains({go}) {
                 </Card>
                 <Card size="small" className="detail"
                       title={<Flex align="center" gap={8}><Mark sev={mk}/>{t.name}<RefMark m={ref} sev={mk}/></Flex>}
-                      extra={<Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `train-${t.id}`)}>Show
+                      extra={<Button size="small" type="primary" icon={<AimOutlined/>} onClick={() => go('map', `train-${t.id}`)}>Show
                           on map</Button>}>
                     <div className="dbody">
                         <DetailLead s={detail}/>

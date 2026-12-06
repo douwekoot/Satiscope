@@ -105,7 +105,7 @@ function FactoryDrawer({f, M, onClose, onDelete, go, saved = false}) {
         <Modal open onCancel={onClose} width={560} title={f.name}
                modalRender={(node) => <div className="withpanel">{node}{floorsPanel}</div>} footer={(
             <Space>
-                <Button icon={<EnvironmentOutlined/>} onClick={() => go('map', 'area:' + f.areas[0])}>Show on
+                <Button type="primary" icon={<EnvironmentOutlined/>} onClick={() => go('map', 'area:' + f.areas[0])}>Show on
                     map</Button>
                 {f.auto ? null : (
                     <Popconfirm title="Remove this factory?"
@@ -120,8 +120,8 @@ function FactoryDrawer({f, M, onClose, onDelete, go, saved = false}) {
                 <Flex wrap gap={24}>
                     <Statistic title="Producing" value={s.producing} suffix={`/ ${s.n}`}/>
                     <Statistic title="Productivity" value={s.pct} suffix="%"/>
-                    {saved ? null : <Statistic title="Power now" value={s.mw} suffix="MW"/>}
-                    {saved ? null : <Statistic title="Peak" value={s.peak} suffix="MW"/>}
+                    {saved ? null : <Statistic title="Consumption" value={s.mw} suffix="MW"/>}
+                    {saved ? null : <Statistic title="Max consumption" value={s.peak} suffix="MW"/>}
                 </Flex>
                 {s.unpowered ? <Alert type="error" showIcon={false}
                                       title={`${s.unpowered} machine${s.unpowered > 1 ? 's have' : ' has'} no power. Connect or remove ${s.unpowered > 1 ? 'them' : 'it'}.`}/> : null}
@@ -254,7 +254,7 @@ function rowsOf(M, custom) {
         const out = s.out.length ? s.out.map((x) => x.name) : [...new Set(us.map((u) => u.makes).filter(Boolean))];
         const makes = out.length ? names(out) : gens ? 'Power' : null;
         return {
-            f, st, makes, boxes: boxesOf(us),
+            f, st, makes, tot: us.length, boxes: boxesOf(us),
             rule: st === 'red' ? RULES.noPower(unp) : st === 'orange' ? s.rule : st === 'blocked' ? RULES.backedUp(backed)
                 : st === 'idle' && us.length ? RULES.idle : null,
         };
@@ -294,7 +294,7 @@ function FactoryRow({r, onOpen, ctx}) {
 
 const Legend = () => (
     <div className="ovlegend" aria-label="Key">
-        {[['orange', 'Needs attention'], ['blocked', 'Backed up: output has nowhere to go'], ['producing', 'Producing'], ['idle', 'Idle'], ['red', 'No power']]
+        {[['red', 'No power'], ['orange', 'Needs attention'], ['blocked', 'Backed up: output has nowhere to go'], ['idle', 'Idle'], ['producing', 'Producing']]
             .map(([s, l]) => <span key={s}><Mark sev={s} size={10}/>{l}</span>)}
     </div>
 );

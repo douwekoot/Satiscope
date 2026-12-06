@@ -100,7 +100,7 @@ function Backups({s, openSettings}) {
     const rows = [
         ['Every', backup.enabled ? `${backup.intervalMin} min` : 'Off'],
         ['Next', !backup.enabled ? '—' : isAway(s) ? 'Waiting for the server' : inTime(backup.nextAt)],
-        ['Kept', `${backup.count} of ${backup.keep}`],
+        ['Kept', backup.count != null && backup.keep != null ? `${backup.count} of ${backup.keep}` : '—'],
         ['Space used', backup.bytes ? bytes(backup.bytes) : 'None'],
     ];
     return (

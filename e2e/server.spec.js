@@ -83,7 +83,7 @@ test('alerts when FRM is not detected on the server and offers install instructi
     await page.goto('/#/server');
     const alert = page.locator('.ant-alert');
     await expect(alert.getByText(/Ficsit Remote Monitoring was not detected on 192\.168\.1\.20:8080/)).toBeVisible();
-    await alert.getByRole('button', {name: 'Install FRM…'}).click();
+    await alert.getByRole('button', {name: 'Install FRM'}).click();
     const modal = page.getByRole('dialog', {name: 'Install Ficsit Remote Monitoring'});
     await expect(modal).toBeVisible();
     await expect(modal.getByRole('button', {name: 'Open Mod Manager'})).toBeVisible();

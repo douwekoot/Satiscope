@@ -7,6 +7,8 @@ import {parseSaveHeader} from '../src/saveheader.js';
 import {chooseOwner, detectPlaying, FRESH_SAVE_MS, WorldStore} from '../src/worlds.js';
 import {HistoryStore} from '../src/history.js';
 import {loadWorldState, saveLastState} from '../src/laststate.js';
+import {CompanionServer} from '../src/server.js';
+import {staticLayers} from '../src/geometry.js';
 
 const dir = () => mkdtempSync(path.join(tmpdir(), 'sc-worlds-'));
 const int = (n) => {
@@ -81,4 +83,33 @@ test('each world keeps its own last state, and the file from before is copied on
     await saveLastState({time: 3, world: 'Old', live: {n: 3}}, file);
     assert.equal(loadWorldState(file, 'Old').live.n, 3);
     assert.equal(loadWorldState(file, 'New').live.n, 2);
+});
+
+test('a nameless last-state does not hide the world when a per-world state exists', async () => {
+    const file = path.join(dir(), 'last-state.json');
+    const live = {factories: [], extractors: [], generators: [], storage: [], trains: [], stations: [], players: [], areas: []};
+    await saveLastState({time: 10_000, world: 'Main', live, health: {world: 'Main'}}, file);
+    await saveLastState({time: 15_000, world: null, live, health: {world: null}}, file);
+    const srv = new CompanionServer({
+        port: 0,
+        cacheFile: file,
+        fetchFn: async () => {
+            throw new Error('offline');
+        },
+        loadSave: async () => ({
+            file: 'Main.sav',
+            time: 9_000,
+            header: {sessionName: 'Main'},
+            static: staticLayers({}),
+        }),
+        worlds: {
+            store: new WorldStore(null),
+            list: async () => [{name: 'Main', time: 9_000, files: [], playSeconds: 100, modded: false}],
+        },
+    });
+    srv.loadCached();
+    assert.equal(srv.status().world.shown, null);
+    await srv.getStatic();
+    assert.equal(srv.status().world.shown, 'Main');
+    assert.equal(srv.status().last.world, 'Main');
 });

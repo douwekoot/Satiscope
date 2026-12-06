@@ -2,7 +2,7 @@
 // several, like the Dashboard's Select. The rest of the map is dimmed. A floor is renamed in place; the name is
 // saved on the companion per world (POST /api/floors/name) and follows the floor by where it sits.
 import {useEffect, useState} from 'react';
-import {Button, Dropdown, Flex, Input, Table, Typography} from 'antd';
+import {Button, Flex, Input, Table, Typography} from 'antd';
 import {Tabler} from '../tabler.jsx';
 import {useStore} from '../store.js';
 
@@ -76,9 +76,18 @@ export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
                    rowClassName={(f) => (ids.includes(f.id) ? 'floor-on' : '')}
                    rowSelection={selecting ? {selectedRowKeys: ids, onChange: setIds, columnWidth: 32} : undefined}
                    onRow={(f) => ({
+                       tabIndex: 0,
                        onClick: (e) => {
                            if (!e.target.closest('.ant-table-selection-column')) pick(f.id);
-                       }, style: {cursor: 'pointer'}
+                       },
+                       onKeyDown: (e) => {
+                           if (e.target.closest('input, button')) return;
+                           if (e.key === 'Enter' || e.key === ' ') {
+                               e.preventDefault();
+                               pick(f.id);
+                           }
+                       },
+                       style: {cursor: 'pointer'}
                    })}/>
             {selecting ? <div className="sub" style={{marginTop: 4}}>{ids.length} of {floors.length} selected</div> : null}
         </div>
@@ -89,10 +98,38 @@ export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
  must be positioned). Hide folds it into a thin tab; the choice is remembered (sc-floors-open). areas: the areas with
  floors; ids(a) / setIds(a, ids): the picked floors of an area. */
 export function FloorsPanel({areas, ids, setIds, onError}) {
-    const [open, setOpen] = useStore('sc-floors-open', typeof window === 'undefined' || window.innerWidth >= 960);
+    const [open, setOpen] = useStore('sc-floors-open', typeof window === 'undefined' || window.innerWidth >= 1500);
+    const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1500);
+    useEffect(() => {
+        const f = () => setNarrow(window.innerWidth < 1500);
+        window.addEventListener('resize', f);
+        return () => window.removeEventListener('resize', f);
+    }, []);
     const list = areas.filter((a) => a?.levels?.length > 1);
     const count = list.reduce((n, a) => n + a.levels.length, 0);
     if (!count) return null;
+    if (narrow) {
+        return (
+            <div className="floorspanel-inline">
+                <Flex align="center" justify="space-between" style={{marginBottom: open ? 8 : 0}}>
+                    <Button size="small" type="text" icon={<Tabler name="stack-2" size={14}/>}
+                            aria-expanded={open} onClick={() => setOpen(!open)}>
+                        Floors <span className="num sub">{count}</span> {open ? '▾' : '▸'}
+                    </Button>
+                </Flex>
+                {open ? (
+                    <div className="fpbody-inline">
+                        {list.map((a) => (
+                            <div key={a.id}>
+                                {list.length > 1 ? <div className="sub">{a.name}</div> : null}
+                                <FloorsBlock area={a} ids={ids(a)} setIds={(v) => setIds(a, v)} onError={onError} scrollY={220}/>
+                            </div>
+                        ))}
+                    </div>
+                ) : null}
+            </div>
+        );
+    }
     if (!open) return <button type="button" className="floorstab" onClick={() => setOpen(true)}>Floors · {count} ›</button>;
     return (
         <aside className="floorspanel" aria-label="Floors">

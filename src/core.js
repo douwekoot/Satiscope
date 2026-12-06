@@ -259,6 +259,7 @@ export async function startCore(o = {}) {
     };
     const ts = () => new Date().toLocaleTimeString();
 
+    let playedWorld = null;
     poller.on('online', () => {
         source.releaseAll(); // FRM is back (maybe a restarted game): quarantined endpoints get a new chance
         log(`[${ts()}] Connected to ${demo ? 'the demo data' : `FRM at ${host}`}`);
@@ -266,6 +267,7 @@ export async function startCore(o = {}) {
     });
     poller.on('offline', (err) => {
         server?.setOnline(false);
+        playedWorld = null;
         log(`[${ts()}] FRM unreachable (${err.message}). Is the game running and did you run "/frm http start"?`);
         if (once) finish();
     });
@@ -296,7 +298,6 @@ export async function startCore(o = {}) {
         }
     });
 
-    let playedWorld = null;
     const onSnapshot = (snap, hist) => {
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
         const name = [].concat(snap.data.getSessionInfo ?? [])[0]?.SessionName?.trim() || null;
@@ -306,6 +307,7 @@ export async function startCore(o = {}) {
             alerts.reset();
         }
         if (name) playedWorld = name;
+        const world = name ?? playedWorld;
         const summary = analyze(hist);
         const text = formatSummary(summary);
         retries = 0;
@@ -320,7 +322,7 @@ export async function startCore(o = {}) {
         // Paused game: data is frozen, so trains look stuck and nothing changes. Show the summary, no tips, no history.
         const session = [].concat(snap.data.getSessionInfo ?? [])[0];
         const paused = !!session?.IsPaused;
-        const health = healthOf(summary, {paused, world: session?.SessionName ?? null});
+        const health = healthOf(summary, {paused, world});
         server?.setSummary(summary);
         const raised = alerts.update(summary, {paused});
         for (const a of raised) log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
@@ -332,7 +334,7 @@ export async function startCore(o = {}) {
             return;
         }
         try {
-            history?.record(summary, snap.time, name);
+            history?.record(summary, snap.time, world);
         } catch (e) {
             log(`  history: ${e.message}`);
         }
