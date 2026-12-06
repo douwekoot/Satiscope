@@ -1444,7 +1444,7 @@ export default function MapPage({go}) {
     const toolbar = (
         <Flex className="mapbar" gap={8} wrap align="center">
             <AutoComplete value={q} onChange={setQ} options={searchOpts} onSelect={onFind}
-                          style={{width: narrow ? '100%' : 280}}
+                          style={{width: narrow ? '100%' : 360}}
                           filterOption={(input, o) => o.label && String(o.search ?? o.label).toLowerCase().includes(input.toLowerCase())}
                           popupMatchSelectWidth={320}>
                 <Input prefix={<SearchOutlined style={{color: C.text3}}/>}
