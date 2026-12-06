@@ -35,6 +35,9 @@ export function mergeDetail(saved) {
     };
 }
 
+/** Zoomed out, your own labels hide; large text boxes stay, as headings for a region. */
+export const textStays = (p) => p.size === 'l';
+
 export const bandOf = (scale, d) => (scale < d.machinesFrom ? 'overview' : scale < d.detailFrom ? 'area' : 'detail');
 export const levelOf = (scale) => Math.floor(Math.log2(scale));
 /** Side of a grouping cell in metres: `px` to 2 x `px` on screen anywhere within one power-of-two zoom step. */

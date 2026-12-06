@@ -286,8 +286,9 @@ automatically.
 
 **Detail by zoom.** Zoomed out, each factory area is an icon with a count of its problems (red when something has no
 power or a train is derailed). Closer in you get area boxes and names, with nearby machines merged into counted badges;
-closest, every machine, belt, pipe, pole and local power line. Rails, tower lines, hypertubes and your coloured networks
-show at every zoom, and so do problems: only root causes, with backed-up lines added once you zoom in. Click an icon or
+closest, every machine, belt, pipe, pole and local power line. Zoomed out, your own labels hide (pin titles, names on drawings
+and areas you drew, network names, and small and medium text boxes; large text boxes stay). Rails, tower lines,
+hypertubes and your coloured networks show at every zoom, and so do problems: only root causes, with backed-up lines added once you zoom in. Click an icon or
 badge to zoom to it or open a problem. **Change icon** on an area's card picks a game image, a symbol, letters or a
 number and its colours, saved per world. **Settings** > **Map** chooses which problems show, where each zoom step starts
 and how far apart markers merge.
