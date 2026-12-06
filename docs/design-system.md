@@ -157,7 +157,9 @@ Detail by zoom (`map/zoom.js`): overview (areas are icons with a problem count, 
 derailed train, else orange), area (boxes and names, healthy items merged into white counted badges on a world-fixed
 grid), detail (every machine, belts, pipes, poles, local power lines, machine names). Problem marks are drawn above
 everything; area icons and badges above all lines and stations, below players and pins. Backed-up marks are grey and
-appear from the area band. Resource nodes show at every zoom. Area icons are your choice (`AreaIconModal`) in muted
+appear from the area band. Resource nodes show at every zoom. In the overview your own labels
+hide (pin titles, drawing, drawn-area and network names, small and medium text boxes), except on the selected or ringed
+item; large text boxes stay. Area icons are your choice (`AreaIconModal`) in muted
 colours; orange and red stay reserved. Thresholds and problem types live in Settings > Map.
 
 ### 4.6a Factory doctor

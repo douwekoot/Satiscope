@@ -83,18 +83,18 @@ function glyph(ctx, kind, x, y, tasks) {
     }
 }
 
-/** Draws the pins in view; the title sits on a dark plate from a low zoom. sx/sy map metres to screen px. tasks: { [pinId]: open task count }. */
-export function drawPins(ctx, pins, {sx, sy, inView, scale, sel, ring, tasks = {}, rings}) {
+/** Draws the pins in view; the title sits on a dark plate unless `quiet` (zoomed out), where only the selected or ringed pin keeps it. sx/sy map metres to screen px. tasks: { [pinId]: open task count }. */
+export function drawPins(ctx, pins, {sx, sy, inView, scale, sel, ring, tasks = {}, rings, quiet}) {
     for (const p of pins) {
         if (p.box) {
-            drawAreaPin(ctx, p, {sx, sy, sel, ring, tasks, rings});
+            drawAreaPin(ctx, p, {sx, sy, sel, ring, tasks, rings, quiet});
             continue;
         }
         if (!inView([p.x, p.y])) continue;
         const x = sx(p.x);
         const y = sy(p.y);
         glyph(ctx, p.kind, x, y, tasks[p.id]);
-        if (scale > 0.15 || sel === p.id) {
+        if ((scale > 0.15 && !quiet) || sel === p.id || rings?.has(p.id)) {
             ctx.font = '500 12px Roboto, sans-serif';
             ctx.textBaseline = 'middle';
             const w = ctx.measureText(p.title).width;
@@ -112,7 +112,7 @@ export function drawPins(ctx, pins, {sx, sy, inView, scale, sel, ring, tasks = {
 }
 
 /** An area you drew: a dashed rectangle with its name on a plate at the top left corner. */
-function drawAreaPin(ctx, p, {sx, sy, sel, ring, tasks, rings}) {
+function drawAreaPin(ctx, p, {sx, sy, sel, ring, tasks, rings, quiet}) {
     const x0 = sx(p.box[0]);
     const y0 = sy(p.box[1]);
     const x1 = sx(p.box[2]);
@@ -128,6 +128,7 @@ function drawAreaPin(ctx, p, {sx, sy, sel, ring, tasks, rings}) {
     ctx.strokeStyle = on ? C.orange : C.text;
     ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
     ctx.restore();
+    if (quiet && !on) return;
     ctx.font = '500 12px Roboto, sans-serif';
     ctx.textBaseline = 'middle';
     const n = tasks?.[p.id] ? `  ${tasks[p.id]}` : '';
@@ -143,12 +144,12 @@ function drawAreaPin(ctx, p, {sx, sy, sel, ring, tasks, rings}) {
 }
 
 /** Does a click at screen (px, py) hit this area pin: its name plate or a 6 px band around its edge. */
-export function hitAreaPin(p, px, py, {sx, sy}) {
+export function hitAreaPin(p, px, py, {sx, sy, quiet}) {
     const x0 = sx(p.box[0]);
     const y0 = sy(p.box[1]);
     const x1 = sx(p.box[2]);
     const y1 = sy(p.box[3]);
-    const inPlate = px >= x0 && px <= x0 + Math.max(60, p.title.length * 7 + 14) && py >= y0 - 18 && py <= y0;
+    const inPlate = !quiet && px >= x0 && px <= x0 + Math.max(60, p.title.length * 7 + 14) && py >= y0 - 18 && py <= y0;
     const inOuter = px >= x0 - 6 && px <= x1 + 6 && py >= y0 - 6 && py <= y1 + 6;
     const inInner = px > x0 + 6 && px < x1 - 6 && py > y0 + 6 && py < y1 - 6;
     return inPlate || (inOuter && !inInner);
