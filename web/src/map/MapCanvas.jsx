@@ -22,7 +22,7 @@ import {
     drawLineProblem,
     drawProblemBadge
 } from './markers.js';
-import {planOf} from './zoom.js';
+import {planOf, textStays} from './zoom.js';
 import {COLLECT_FILTER0, collectFilterCount, collectShown, drawCollectible, prepCollect} from './collect.jsx';
 import {drawAreaIcon, iconFor} from './areaicons.js';
 
@@ -454,7 +454,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         ctx.font = '500 12px Roboto, sans-serif';
         ctx.textBaseline = 'middle';
         for (const n of nets) {
-            if (!n.name || !L.has(n.layer) || v.scale < 0.05 || !inView(n.at)) continue;
+            if (!n.name || !L.has(n.layer) || plan?.band === 'overview' || v.scale < 0.05 || !inView(n.at)) continue;
             const x = sx(n.at[0]);
             const y = sy(n.at[1]);
             const w = ctx.measureText(n.name).width;
@@ -639,7 +639,8 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         sx,
         sy,
         on: sel === p.id || !!pinRings?.has(p.id),
-        handles: sel === p.id
+        handles: sel === p.id,
+        quiet: zoomedOut
     });
     // Merged badges and area icons sit above every line and station; only problem marks and rings go above them.
     for (const b of plan?.badges || []) {
@@ -773,7 +774,8 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         sel,
         ring,
         tasks: pinTasks,
-        rings: pinRings
+        rings: pinRings,
+        quiet: zoomedOut
     });
     drawMarks();
     return plan;
@@ -1099,7 +1101,10 @@ const MapCanvas = forwardRef(function MapCanvas({
             if (!p.unit) return {id: top.id, kind: 'problem', xy: top.xy, problem: p};
             return {...p.unit, kind: p.ref};
         }
-        if (L.has('drawings')) for (const p of pl) if (p.shape && hitShapePin(p, px, py, {
+        // zoomed out, hidden labels take no clicks
+        const quiet = plan?.band === 'overview';
+        const away = (p) => quiet && p.shape === 'text' && !textStays(p) && props.current.selId !== p.id && !props.current.pinRings?.has(p.id);
+        if (L.has('drawings')) for (const p of pl) if (p.shape && !away(p) && hitShapePin(p, px, py, {
             sx: toX,
             sy: toY
         }, segDist)) return {id: p.id, kind: 'pin', xy: [p.x, p.y]};
@@ -1110,7 +1115,7 @@ const MapCanvas = forwardRef(function MapCanvas({
             for (const p of pl) {
                 if (p.shape || (p.box && props.current.areaHidden?.has(p.id))) continue;
                 if (p.box) {
-                    if (hitAreaPin(p, px, py, {sx: toX, sy: toY}) && 100 < pd) {
+                    if (hitAreaPin(p, px, py, {sx: toX, sy: toY, quiet: quiet && props.current.selId !== p.id}) && 100 < pd) {
                         pb = p;
                     }
                     continue;

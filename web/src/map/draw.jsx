@@ -7,6 +7,7 @@ import {useState} from 'react';
 import {Button, Card, Flex, Form, Input, Segmented} from 'antd';
 import {CheckOutlined, CloseOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
+import {textStays} from './zoom.js';
 import {C} from '../theme.js';
 
 /* Five muted colours that are not the attention orange or the problem red, plus the app's white. */
@@ -66,8 +67,9 @@ export function resizedBox(p, i, wx, wy) {
     return b;
 }
 
-/** Draws one drawing. sx/sy map metres to screen px; `on` is selected or ringed (orange); `handles` draws the resize handles. */
-export function drawShapePin(ctx, p, {sx, sy, on, handles}) {
+/** Draws one drawing. sx/sy map metres to screen px; `on` is selected or ringed (orange); `handles` draws the resize handles; `quiet` (zoomed out) leaves your labels out. */
+export function drawShapePin(ctx, p, {sx, sy, on, handles, quiet}) {
+    if (quiet && !on && p.shape === 'text' && !textStays(p)) return;
     const col = on ? C.orange : colorOf(p);
     const [a, b, c, d] = p.box ? [sx(p.box[0]), sy(p.box[1]), sx(p.box[2]), sy(p.box[3])] : [sx(p.x), sy(p.y), sx(p.x), sy(p.y)];
     ctx.save();
@@ -91,7 +93,7 @@ export function drawShapePin(ctx, p, {sx, sy, on, handles}) {
         }
         ctx.stroke();
         ctx.setLineDash([]);
-        if (p.title) plate(ctx, p.title, x0, y0 - 22, null, 12);
+        if (p.title && (!quiet || on)) plate(ctx, p.title, x0, y0 - 22, null, 12);
     } else if (p.shape === 'line' || p.shape === 'arrow') {
         ctx.beginPath();
         ctx.moveTo(a, b);
@@ -108,7 +110,7 @@ export function drawShapePin(ctx, p, {sx, sy, on, handles}) {
             ctx.fillStyle = col;
             ctx.fill();
         }
-        if (p.title) plate(ctx, p.title, (a + c) / 2 + 6, (b + d) / 2 - 22, null, 12);
+        if (p.title && (!quiet || on)) plate(ctx, p.title, (a + c) / 2 + 6, (b + d) / 2 - 22, null, 12);
     } else {
         const [w, h] = plate(ctx, p.title || 'Text', a, b, col, FONT[p.size] || 15);
         if (on) {
