@@ -159,7 +159,9 @@ grid), detail (every machine, belts, pipes, poles, local power lines, machine na
 everything; area icons and badges above all lines and stations, below players and pins. Backed-up marks are grey and
 appear from the area band. Resource nodes show at every zoom. Collectibles (`map/collect.jsx`) also show at every zoom,
 each kind its own shape and letter: hexagon B / Y / P for power slugs, ringed disc for a Mercer Sphere, four-point
-star S for a Somersloop, rounded square D for a drop pod (an outline once looted); muted colours, never orange or red. Area icons are your choice (`AreaIconModal`) in muted
+star S for a Somersloop, rounded square D for a drop pod (an outline once looted); muted colours, never orange or red. In the overview your own labels
+hide (pin titles, drawing, drawn-area and network names, small and medium text boxes), except on the selected or ringed
+item; large text boxes stay. Area icons are your choice (`AreaIconModal`) in muted
 colours; orange and red stay reserved. Thresholds and problem types live in Settings > Map.
 
 ### 4.6a Factory doctor

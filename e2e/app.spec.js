@@ -814,3 +814,25 @@ test('Settings changes what the map marks and where detail starts', async ({page
     expect((await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-detail')))).machinesFrom).toBe(0.45);
     expect(errors).toEqual([]);
 });
+
+test('zoomed out, a small text box hides and takes no clicks; a large one stays', async ({page}) => {
+    const errors = await openApp(page, '#/map');
+    const {centre} = await firstArea(page);
+    const spot = [centre[0] + 600, centre[1] + 600]; // clear of the factory
+    const click = async (size, scale) => {
+        await page.evaluate(([k, x, y, s]) => localStorage.setItem(k, JSON.stringify([{id: 't1', x, y, shape: 'text', title: 'Spare ground here', size: s, color: '#f5f5f5', kind: 'Note'}])),
+            [PINS_KEY, ...spot, size]);
+        await mapAt(page, scale, spot);
+        const box = await page.locator('canvas.bigmap').boundingBox();
+        await page.mouse.click(box.x + box.width / 2 + 20, box.y + box.height / 2 + 10);
+    };
+    await click('s', 0.2);
+    await page.waitForTimeout(300);
+    await expect(page.getByText('Spare ground here')).toHaveCount(0);
+    await click('l', 0.2);
+    await expect(page.locator('.mapfloat')).toContainText('Spare ground here');
+    await click('s', 0.8);
+    await expect(page.locator('.mapfloat')).toContainText('Spare ground here');
+    await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
+    expect(errors).toEqual([]);
+});
