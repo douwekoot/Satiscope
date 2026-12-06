@@ -23,7 +23,7 @@ export default function Connect({current, onDone, onCancel}) {
         }
     };
     return (
-        <Card size="small" className="sv-connect" title="Connect your dedicated server"
+        <Card size="small" className="sv-connect" title="Connect dedicated server"
               extra={onCancel ? <Button size="small" type="text" onClick={onCancel}>Cancel</Button> : null}>
             <Steps size="small" current={step} items={[{title: 'Address'}, {title: 'Token'}, {title: 'Certificate'}]}/>
             <div className="sv-gap">

@@ -25,6 +25,11 @@ test('the tabs sit under Server in the rail and above the page', async ({page}) 
     await expect(page.getByText('Before coal power').first()).toBeVisible();
     await page.locator('.ant-segmented-item', {hasText: 'Factory'}).click();
     await expect(page.getByText(/Estimated from the save of/)).toBeVisible();
+    await rail.getByRole('menuitem', {name: 'Dashboard'}).click();
+    await expect(rail.getByRole('menuitem', {name: 'Performance'})).toHaveCount(0);
+    await rail.getByText('Server', {exact: true}).click();
+    await expect(page.getByText('Coming up')).toBeVisible();
+    await expect(rail.getByRole('menuitem', {name: 'Performance'})).toBeVisible();
     expect(errors).toEqual([]);
 });
 
@@ -58,9 +63,11 @@ test('save now saves on the server, and settings show its options', async ({page
 test('a connection can be removed and set up again', async ({page}) => {
     const errors = watch(page);
     await page.goto('/#/server');
+    const rail = page.locator('.ant-layout-sider');
     await page.getByRole('button', {name: 'Server settings'}).click();
     await page.getByRole('dialog', {name: 'Server settings'}).getByRole('button', {name: 'Remove'}).click();
     await page.getByRole('tooltip').getByRole('button', {name: 'Remove'}).click();
+    await expect(rail.getByRole('menuitem', {name: 'Performance'})).toHaveCount(0);
     await page.getByLabel('Server address').fill('192.168.1.20');
     await page.getByRole('button', {name: 'Next'}).click();
     await page.getByLabel('Token', {exact: true}).fill('demo-token');
@@ -68,5 +75,6 @@ test('a connection can be removed and set up again', async ({page}) => {
     await page.getByRole('button', {name: 'Trust and connect'}).click();
     await expect(page.getByText('Server connected')).toBeVisible();
     await expect(page.getByText('Coming up')).toBeVisible();
+    await expect(rail.getByRole('menuitem', {name: 'Performance'})).toBeVisible();
     expect(errors).toEqual([]);
 });

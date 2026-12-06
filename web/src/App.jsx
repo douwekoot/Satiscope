@@ -361,21 +361,33 @@ function Shell() {
     const empty = noWorlds(c.status);
     // On a phone a horizontal menu collapsed to one page and "…"; the pages go in a drawer instead.
     const serverTab = useServerTab();
+    const serverConfigured = !!c.server?.configured;
     // Server carries an orange mark while the server needs you; its tabs sit under it.
     const serverNeeds = ['slow', 'off', 'blocked'].includes(c.server?.reach);
     const shut = collapsed && !narrow;
     const menu = useMemo(() => (
-        <Menu key={shut ? 'shut' : 'open'} mode="inline" selectedKeys={[page === 'server' ? `server/${serverTab}` : page]}
-              defaultOpenKeys={shut ? [] : ['server']} items={NAV.map((n) => (n.key === 'server' && serverNeeds ? {
-            ...n, label: <Flex justify="space-between" align="center">Server<ExclamationCircleFilled aria-label="Needs attention" style={{color: C.orange}}/></Flex>,
-        } : n))} onClick={(e) => {
+        <Menu key={shut ? 'shut' : 'open'} mode="inline" selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page]}
+              openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={NAV.map((n) => {
+                  if (n.key !== 'server') return n;
+                  return {
+                      ...n,
+                      children: serverConfigured ? n.children : undefined,
+                      onTitleClick: serverConfigured ? () => {
+                          setNavOpen(false);
+                          go('server', 'status');
+                      } : undefined,
+                      label: serverNeeds
+                          ? <Flex justify="space-between" align="center">Server<ExclamationCircleFilled aria-label="Needs attention" style={{color: C.orange}}/></Flex>
+                          : n.label,
+                  };
+        })} onClick={(e) => {
             setNavOpen(false);
             const [p, show] = e.key.split('/');
             go(p, show);
         }}
               style={{borderInlineEnd: 0, flex: 'none', minWidth: 0, background: 'transparent'}}/>
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    ), [page, serverTab, serverNeeds, shut]);
+    ), [page, serverTab, serverNeeds, serverConfigured, shut]);
 
     /* Simple mode (Dashboard only, remembered as sc-simple): no rail, just the problems and a few figures for a window
        beside the game. Leaving it, or clicking a problem in it, opens the full app. */
