@@ -23,7 +23,8 @@ test('the tabs sit under Server in the rail and above the page', async ({page}) 
     expect(box.height).toBeLessThanOrEqual(160);
     await rail.getByRole('menuitem', {name: 'Saves'}).click();
     await expect(page.getByText('Before coal power').first()).toBeVisible();
-    await page.locator('.ant-segmented-item', {hasText: 'Factory'}).click();
+    await expect(page.locator('[aria-label="Server section"]')).toHaveCount(0);
+    await rail.getByRole('menuitem', {name: 'Factory'}).click();
     await expect(page.getByText(/Estimated from the save of/)).toBeVisible();
     await rail.getByRole('menuitem', {name: 'Dashboard'}).click();
     await expect(rail.getByRole('menuitem', {name: 'Performance'})).toHaveCount(0);
@@ -58,6 +59,39 @@ test('save now saves on the server, and settings show its options', async ({page
     const settings = page.getByRole('dialog', {name: 'Server settings'});
     await expect(settings.getByText('5 min', {exact: true})).toBeVisible();
     await expect(settings.getByText('192.168.1.20')).toBeVisible();
+});
+
+test('alerts when FRM is not detected on the server and offers install instructions', async ({page}) => {
+    const errors = watch(page);
+    await page.addInitScript(() => {
+        const NativeES = window.EventSource;
+        window.EventSource = class extends NativeES {
+            addEventListener(type, fn, opts) {
+                if (type !== 'server') return super.addEventListener(type, fn, opts);
+                return super.addEventListener(type, (e) => {
+                    const data = JSON.stringify({...JSON.parse(e.data), frm: false});
+                    fn(new MessageEvent('server', {data}));
+                }, opts);
+            }
+        };
+    });
+    await page.route('**/api/server', async (route) => {
+        const res = await route.fetch();
+        const json = await res.json();
+        await route.fulfill({response: res, json: {...json, frm: false}});
+    });
+    await page.goto('/#/server');
+    const alert = page.locator('.ant-alert');
+    await expect(alert.getByText(/Ficsit Remote Monitoring was not detected on 192\.168\.1\.20:8080/)).toBeVisible();
+    await alert.getByRole('button', {name: 'Install FRM…'}).click();
+    const modal = page.getByRole('dialog', {name: 'Install Ficsit Remote Monitoring'});
+    await expect(modal).toBeVisible();
+    await expect(modal.getByRole('button', {name: 'Open Mod Manager'})).toBeVisible();
+    await modal.getByRole('button', {name: 'Close'}).last().click();
+    await expect(modal).toBeHidden();
+    await alert.getByRole('button', {name: 'Snooze'}).click();
+    await expect(alert).toHaveCount(0);
+    expect(errors).toEqual([]);
 });
 
 test('a connection can be removed and set up again', async ({page}) => {

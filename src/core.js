@@ -5,6 +5,8 @@ import {lastStateFile} from './laststate.js';
 import {WorldStore} from './worlds.js';
 import path from 'node:path';
 import {Poller} from './poller.js';
+import {fetchEndpoint} from './frm.js';
+import {FRM_INSTALL_URI, smmInstalled} from './deps.js';
 import {FrmSource} from './source.js';
 import {blameEndpoint} from './blame.js';
 import {analyze, formatSummary, healthOf} from './analysis.js';
@@ -140,6 +142,8 @@ export async function startCore(o = {}) {
                 tokens: memoryServerStore(conn),
                 apiFor: () => api,
                 probe: async () => fake.DEMO_FINGERPRINT,
+                probeFrm: async () => true,
+                installFrm: async () => ({opened: true}),
                 copies: new MemoryCopies([]),
                 persist: () => {
                 },
@@ -160,6 +164,20 @@ export async function startCore(o = {}) {
                 tokens: dpapiServerStore(),
                 apiFor: (c) => new DedicatedApi(c),
                 probe: probeCertificate,
+                probeFrm: async (host) => {
+                    try {
+                        const addr = host.includes(':') ? `[${host}]` : host;
+                        const d = await fetchEndpoint('getSessionInfo', {host: `http://${addr}:8080`, timeoutMs: 2500});
+                        return !!d && typeof d === 'object';
+                    } catch (e) {
+                        return e.kind === 'http' && /401|403/.test(e.message);
+                    }
+                },
+                installFrm: process.platform === 'win32' ? async () => {
+                    if (!smmInstalled()) return {opened: false};
+                    spawn('cmd.exe', ['/c', 'start', '', FRM_INSTALL_URI], {detached: true, stdio: 'ignore', windowsHide: true}).unref();
+                    return {opened: true};
+                } : null,
                 copies: new DiskCopies(USER_DIR ? path.join(own, 'server-backups') : null),
                 stateFile: path.join(own, 'server-history.json'),
                 persist: (block) => settingsFile && saveSetting(settingsFile, 'server', block),

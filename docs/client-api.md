@@ -104,7 +104,7 @@ including load and restart.
 
 | Request                      | Answers                                                                                       |
 |------------------------------|-----------------------------------------------------------------------------------------------|
-| `GET /api/server`            | `configured`, `address`, `reach` (`none`, `checking`, `ok`, `slow`, `off`, `loading`, `restarting`, `blocked`), `problem`, `state`, `options`, `saves`, `backup`, `alerts`, `autoRestart`, `waiting`, `op`, `away`, `notice`, `lastAutosave`, `nextAutosave`, `build`, `modded`, `segments` (24 h), `spark`, `activity`, `factory` |
+| `GET /api/server`            | `configured`, `address`, `reach` (`none`, `checking`, `ok`, `slow`, `off`, `loading`, `restarting`, `blocked`), `problem`, `state`, `options`, `saves`, `backup`, `alerts`, `autoRestart`, `waiting`, `op`, `away`, `notice`, `lastAutosave`, `nextAutosave`, `build`, `modded`, `segments` (24 h), `spark`, `activity`, `factory`, `frm`, `canInstallFrm` |
 | `GET /api/server/history?range=3h\|24h\|7d` | `points` `[{ t, tick, players }]`, `slowAt`, `segments`, `minutes`, `weeks` `[{ start, bytes, machines, tick, slowMin }]` |
 | `GET /api/server/factory`    | Counts and items from the server's newest save; asking starts a download when that save is new |
 | `GET /api/server/local`      | Worlds on this PC that can be uploaded                                                        |
@@ -127,6 +127,7 @@ including load and restart.
 | `keep`            | `{ key }`                                         | Copies a server save to this PC                                      |
 | `backup`          | `{}`                                              | Copies the newest save of the running world now                      |
 | `folder`          | `{}`                                              | Opens the folder with the copies (Windows)                           |
+| `frm-install`     | `{}`                                              | Opens Satisfactory Mod Manager on the FRM mod (Windows)              |
 | `refresh`         | `{}`                                              | Polls now                                                            |
 
 `players` is the count the person saw: when it differs from the server's, nothing happens (`409`). Only one action runs

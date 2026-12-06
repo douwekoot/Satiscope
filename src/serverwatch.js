@@ -174,6 +174,8 @@ export class ServerWatch {
         this.sessions = [];
         this.options = null;
         this.listsAt = 0;
+        this.frm = null;
+        this.frmAt = 0;
         this.lastAnswer = null;
         this.updatedAt = null;
         this.failures = 0;
@@ -334,6 +336,12 @@ export class ServerWatch {
             this.#arrived(state, t);
             this.#players(before, state, t);
             if (t - this.listsAt >= LISTS_MS) await this.#lists();
+            if (this.d.probeFrm && !this.away && (this.frm === null || t - this.frmAt >= LISTS_MS)) {
+                const ok = await this.d.probeFrm(this.config.host).catch(() => false);
+                if (api !== this.api) return undefined;
+                this.frm = !!ok;
+                this.frmAt = this.now();
+            }
         } catch (e) {
             if (api !== this.api) return undefined;
             this.#failed(e);
@@ -756,6 +764,11 @@ export class ServerWatch {
         return {opened: true};
     }
 
+    async installFrm() {
+        if (!this.d.installFrm) throw new OpError('Satisfactory Mod Manager cannot be opened here');
+        return this.d.installFrm();
+    }
+
     // --- the server world's factory, from its newest save ---
     newest() {
         return this.current()[0] ?? this.sessions[0] ?? null;
@@ -813,6 +826,7 @@ export class ServerWatch {
     // --- for the page ---
     async refresh() {
         this.listsAt = 0;
+        this.frmAt = 0;
         await this.tick();
         this.copyCache = await this.d.copies.list();
         return this.info();
@@ -862,6 +876,8 @@ export class ServerWatch {
             spark: this.samples.slice(-30).map((s) => s[2]),
             activity: this.activity.slice(0, 50),
             factory: {...this.factory, key: undefined},
+            frm: this.frm,
+            canInstallFrm: !!this.d.installFrm,
         };
     }
 
@@ -889,6 +905,7 @@ const ACTIONS = {
     keep: (w, b) => w.keep(b),
     backup: (w) => w.backupNow(),
     folder: (w) => w.openFolder(),
+    'frm-install': (w) => w.installFrm(),
 };
 
 /** GET /api/server[/history|/factory|/local], POST /api/server/<action> (same guard as the settings). */

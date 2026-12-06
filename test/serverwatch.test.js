@@ -173,3 +173,21 @@ test('settings and answers are read strictly or leniently where the sources diff
     assert.equal(parseState({ServerGameState: {ActiveSessionName: DEMO_SERVER_WORLD, NumConnectedPlayers: 3}}).players, 3);
     assert.equal(parseSaveTime('2024.09.28-04.00.32'), Date.UTC(2024, 8, 28, 4, 0, 32));
 });
+
+test('probes FRM on the server host and refreshes on demand', async () => {
+    let frm = false;
+    let opened = 0;
+    const {watch, step} = setup();
+    watch.d.probeFrm = async () => frm;
+    watch.d.installFrm = async () => ({opened: ++opened > 0});
+    await step();
+    assert.equal(watch.info().frm, false);
+    assert.equal(watch.info().canInstallFrm, true);
+    frm = true;
+    await step(10000);
+    assert.equal(watch.info().frm, false); // cached until LISTS_MS or refresh
+    const info = await watch.refresh();
+    assert.equal(info.frm, true);
+    assert.deepEqual(await watch.installFrm(), {opened: true});
+    assert.equal(opened, 1);
+});

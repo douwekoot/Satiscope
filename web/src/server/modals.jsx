@@ -1,7 +1,7 @@
 // The Server page's dialogs: settings, and the confirmations for restart, load, restore and upload.
 import {useEffect, useState} from 'react';
-import {Button, Checkbox, Divider, Flex, Form, InputNumber, Modal, Popconfirm, Radio, Select, Switch, Typography} from 'antd';
-import {addressOf, getServer, isAway, playtime, useAct, when} from './shared.jsx';
+import {App as AntApp, Button, Checkbox, Divider, Flex, Form, InputNumber, Modal, Popconfirm, Radio, Select, Switch, Typography} from 'antd';
+import {addressOf, getServer, isAway, playtime, postServer, useAct, when} from './shared.jsx';
 
 const row = (label, control) => <Flex key={label} justify="space-between" align="center" gap={16} className="sv-row"><span>{label}</span>{control}</Flex>;
 const head = (t) => <Typography.Title level={5} className="sv-sect">{t}</Typography.Title>;
@@ -160,6 +160,72 @@ export function ConfirmModal({s, q, onClose}) {
             </Flex>
         }>
             {body}
+        </Modal>
+    );
+}
+
+function InstallFrmBody({s, onClose}) {
+    const {message} = AntApp.useApp();
+    const [checking, setChecking] = useState(false);
+    const [opening, setOpening] = useState(false);
+    const [missingSmm, setMissingSmm] = useState(false);
+    const host = s.address?.host;
+    const openSmm = async () => {
+        setOpening(true);
+        try {
+            const d = await postServer('frm-install');
+            if (d.result?.opened) message.info('Opened Satisfactory Mod Manager');
+            else setMissingSmm(true);
+        } catch (e) {
+            message.error(`${String(e.message).replace(/\.$/, '')}.`);
+        } finally {
+            setOpening(false);
+        }
+    };
+    const checkAgain = async () => {
+        setChecking(true);
+        try {
+            const d = await postServer('refresh');
+            if (d.server?.frm) {
+                message.success('Ficsit Remote Monitoring detected');
+                onClose();
+            } else {
+                message.info(`FRM is still not answering${host ? ` on ${host}:8080` : ''}`);
+            }
+        } catch (e) {
+            message.error(`${String(e.message).replace(/\.$/, '')}.`);
+        } finally {
+            setChecking(false);
+        }
+    };
+    return (
+        <>
+            <ol className="sv-howto">
+                <li>In <b>Satisfactory Mod Manager</b>, select your dedicated server profile (or add the server under Server Manager) and install <b>Ficsit Remote Monitoring</b>. For Docker containers with a mod list, add <Typography.Text code copyable>FicsitRemoteMonitoring</Typography.Text>.</li>
+                <li>Switch on FRM’s web server autostart (<Typography.Text code>FicsitRemoteMonitoring.uWS.Autostart</Typography.Text>) or run <Typography.Text code>/frm http start</Typography.Text>, and allow port <span className="num">8080</span>{host ? <> on <span className="num">{host}</span></> : ''} from this PC.</li>
+                <li>Restart the server if needed, then click <b>Check again</b>.</li>
+            </ol>
+            {missingSmm ? (
+                <p className="sub">
+                    Satisfactory Mod Manager was not found on this PC. Download it from{' '}
+                    <a href="https://smm.ficsit.app/" target="_blank" rel="noopener noreferrer">smm.ficsit.app</a>.
+                </p>
+            ) : null}
+            <Flex justify="flex-end" gap={8} className="sv-gap">
+                <Button type="text" onClick={onClose}>Close</Button>
+                {s.canInstallFrm && !missingSmm
+                    ? <Button loading={opening} onClick={openSmm}>Open Mod Manager</Button>
+                    : <Button href="https://smm.ficsit.app/" target="_blank" rel="noopener noreferrer">Get Mod Manager</Button>}
+                <Button type="primary" loading={checking} onClick={checkAgain}>Check again</Button>
+            </Flex>
+        </>
+    );
+}
+
+export function InstallFrmModal({s, open, onClose}) {
+    return (
+        <Modal open={open} onCancel={onClose} centered width={500} title="Install Ficsit Remote Monitoring" footer={null} destroyOnHidden>
+            <InstallFrmBody s={s} onClose={onClose}/>
         </Modal>
     );
 }
