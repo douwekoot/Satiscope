@@ -112,6 +112,17 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `keep`
   change live through `POST /api/settings` (`dir` only in the file). `DemoBackups` is the in-memory stand-in under
   `--demo`.
+- Dedicated server (Server page): `src/dedicated.js` is the HTTPS API client (certificate pinned by SHA-256, each
+  request its own TLS connection checked before anything is written; token with address and fingerprint DPAPI-protected
+  in `USER_DIR/server-token.dat`, never logged or returned). `src/serverwatch.js` `ServerWatch` polls it, keeps history
+  (`server-history.json`), activity, alerts (kinds `server*`), backups (`src/servercopies.js`, `server-backups/`) and
+  does the changing actions. Rules, don't weaken: one action at a time; load, restart and upload-and-load need
+  `confirm` and the unchanged player count; a save is verified in the server's list before Shutdown or load; Restart
+  needs `autoRestart` (the user states the server comes back); a 401/403 or another certificate stops all calls; upload
+  never sets load-on-upload. The server's world joins the world switcher (`WorldViews` `source.remote`, built from its
+  newest save) and never becomes the owner or the played world. `--demo` and the tests use `src/demoserver.js`; never
+  test against a real server. Config key `server`. Not ported: the server's daily restart time (format undocumented).
+  Web: `pages/Server.jsx` and `web/src/server/`; tabs are also a rail submenu (`#/server?show=<tab>`); graphs stay small.
 - `src/areas.js`: groups machines into areas (150 m single-link clusters) and derives tasks per area and phase
   for the Work layer. Each task has a stable `key`; the map stores check-offs by it in `localStorage`. Floors are
   named after the Personnel Elevator stops (`getElevators`). World-specific plan options come from the config's

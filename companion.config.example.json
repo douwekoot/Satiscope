@@ -39,5 +39,22 @@
     "intervalMin": 30,
     "keep": 20,
     "dir": null
+  },
+  "server": {
+    "host": null,
+    "port": 7777,
+    "fingerprint": null,
+    "autoRestart": false,
+    "backup": {
+      "enabled": true,
+      "intervalMin": 30,
+      "keep": 20
+    },
+    "alerts": {
+      "off": true,
+      "slow": true,
+      "noAutosave": true,
+      "join": false
+    }
   }
 }

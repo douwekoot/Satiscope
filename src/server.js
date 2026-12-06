@@ -21,6 +21,7 @@ import {frmFromSave} from './savesource.js';
 import {loadLastState, loadWorldState, saveLastState} from './laststate.js';
 import {WorldViews, worldRoutes} from './worldviews.js';
 import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
+import {serverRoutes} from './serverwatch.js';
 
 const VERSION = (() => {
     try {
@@ -102,6 +103,7 @@ export class CompanionServer {
                     recipes = null, // RecipeBook (src/recipes.js): rates for pages shown from a save; learns from live data
                     worlds = null, // { store: WorldStore, list(dir), build?(name) } (src/worlds.js); null = no world switching
                     saveDir = null, // the save folder, for listing worlds; loadSave gets { files } for one world
+                    dedicated = null, // ServerWatch (src/serverwatch.js): the Server page and /api/server
                 } = {}) {
         Object.assign(this, {
             source,
@@ -150,6 +152,7 @@ export class CompanionServer {
         this.doctor = new Doctor(doctor);
         this.recipes = recipes ?? new RecipeBook();
         this.saveDir = saveDir;
+        this.dedicated = dedicated;
         this.areaCtx = null;
         this.worlds = worlds ? new WorldViews(this, worlds) : null;
     }
@@ -794,6 +797,9 @@ export class CompanionServer {
         if (this.worlds && p.startsWith('/api/worlds')) {
             return worldRoutes(this.worlds, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
+        if (this.dedicated && (p === '/api/server' || p.startsWith('/api/server/'))) {
+            return serverRoutes(this.dedicated, p, req, res, {url, allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
+        }
         if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
         if (req.method === 'POST' && p === '/api/floors/name') return this.#postFloorName(req, res);
         if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
@@ -937,6 +943,7 @@ export class CompanionServer {
             res.write(': connected\n\n'); // a comment line, so the headers go out even when no event is due yet
             if (!only || only.has('status')) res.write(`event: status\ndata: ${JSON.stringify(this.status())}\n\n`);
             if (!only || only.has('tips')) res.write(`event: tips\ndata: ${JSON.stringify(this.feed)}\n\n`);
+            if (this.dedicated && (!only || only.has('server'))) res.write(`event: server\ndata: ${JSON.stringify(this.dedicated.info())}\n\n`);
             this.clients.set(res, only);
             req.on('close', () => this.clients.delete(res));
             return;
@@ -957,6 +964,7 @@ export class CompanionServer {
     close() {
         clearInterval(this.gameTimer);
         this.worlds?.stop();
+        this.dedicated?.stop();
         for (const res of this.clients.keys()) res.end();
         this.clients.clear();
         return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));

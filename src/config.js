@@ -22,6 +22,7 @@ export const DEFAULTS = {
     alerts: {}, // Windows toasts: on/off per kind, quiet hours, reminders; see src/alerts.js ALERT_DEFAULTS
     history: {enabled: true, retentionDays: 30, sampleSeconds: 60}, // saved metrics for graphs (src/history.js); retentionDays 0 = off
     forecast: {windowMin: 60, watchMinutes: 240, warnMinutes: 60}, // power outlook thresholds (src/forecast.js)
+    server: {}, // dedicated server: host, port, fingerprint, backups, alerts; see src/serverwatch.js SERVER_DEFAULTS
     updates: {}, // update check and install: enabled, auto, repo, checkHours; see src/updater.js UPDATE_DEFAULTS
     backups: {}, // local save backups: enabled, intervalMin, keep, dir; see src/backups.js BACKUP_DEFAULTS
 };
@@ -57,6 +58,7 @@ export function loadConfig(explicit) {
         forecast: {...DEFAULTS.forecast, ...(raw.forecast || {})},
         backups: {...DEFAULTS.backups, ...(raw.backups || {})},
         updates: {...DEFAULTS.updates, ...(raw.updates || {})},
+        server: {...DEFAULTS.server, ...(raw.server || {})},
         file
     };
 }
