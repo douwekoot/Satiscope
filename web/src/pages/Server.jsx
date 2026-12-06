@@ -1,14 +1,15 @@
-// The Server page: your dedicated server through its HTTPS API (src/serverwatch.js). The status strip stays above four
-// tabs, which are also under Server in the rail.
+// The Server page: your dedicated server through its HTTPS API (src/serverwatch.js). The status strip stays above the
+// active tab pane (selected in the rail; sub-page section bars are parked for individual tabs like Status later).
 import {useState} from 'react';
-import {Button, Card, Flex, Segmented, Tooltip} from 'antd';
+import {Alert, Button, Card, Flex, Tooltip} from 'antd';
 import {SettingOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
+import {Mark} from '../common.jsx';
 import {Tabler} from '../tabler.jsx';
 import {C} from '../theme.js';
-import {addressOf, ago, clock, isAway, TABS, useAct, useServerTab, when} from '../server/shared.jsx';
+import {addressOf, ago, clock, isAway, useAct, useServerTab, when} from '../server/shared.jsx';
 import Connect from '../server/Connect.jsx';
-import {ConfirmModal, SettingsModal} from '../server/modals.jsx';
+import {ConfirmModal, InstallFrmModal, SettingsModal} from '../server/modals.jsx';
 import StatusTab from '../server/Status.jsx';
 import PerformanceTab from '../server/Performance.jsx';
 import SavesTab from '../server/Saves.jsx';
@@ -93,6 +94,42 @@ function Strip({s, ask, openSettings}) {
     );
 }
 
+function FrmAlert({s, onInstall}) {
+    const act = useAct();
+    const [busy, setBusy] = useState(false);
+    const [snoozed, setSnoozed] = useState(() => sessionStorage.getItem('sc-server-frm-snooze') === '1');
+    if (isAway(s) || s.frm !== false || snoozed) return null;
+    const host = s.address?.host;
+    return (
+        <Alert
+            type="warning"
+            showIcon={false}
+            title={(
+                <Flex align="center" justify="space-between" wrap gap={8}>
+                    <Flex align="center" gap={8}>
+                        <Mark sev="orange" title="Ficsit Remote Monitoring not detected"/>
+                        <span>
+                            <b>Ficsit Remote Monitoring was not detected{host ? ` on ${host}:8080` : ''}. </b>
+                            Install FRM on the server and enable its web server for live factory data.
+                        </span>
+                    </Flex>
+                    <Flex gap={8} wrap>
+                        <Button size="small" type="primary" icon={<Tabler name="download"/>} onClick={onInstall}>Install FRM</Button>
+                        <Button size="small" icon={<Tabler name="refresh"/>} loading={busy} onClick={() => {
+                            setBusy(true);
+                            act('refresh').finally(() => setBusy(false));
+                        }}>Refresh</Button>
+                        <Button size="small" icon={<Tabler name="alarm-snooze"/>} onClick={() => {
+                            sessionStorage.setItem('sc-server-frm-snooze', '1');
+                            setSnoozed(true);
+                        }}>Snooze</Button>
+                    </Flex>
+                </Flex>
+            )}
+        />
+    );
+}
+
 const PANES = {status: StatusTab, performance: PerformanceTab, saves: SavesTab, factory: FactoryTab};
 
 export default function Server({go}) {
@@ -100,6 +137,7 @@ export default function Server({go}) {
     const tab = useServerTab();
     const [q, setQ] = useState(null); // { kind: 'restart' | 'load' | 'restore' | 'upload', row }
     const [settings, setSettings] = useState(false);
+    const [installFrm, setInstallFrm] = useState(false);
     const [reconnect, setReconnect] = useState(false);
     if (!s) return <div className="pageload" role="status" aria-label="Loading"/>;
     if (!s.configured || reconnect) {
@@ -112,13 +150,13 @@ export default function Server({go}) {
         <>
             <Problem s={s} ask={ask} reconnect={() => setReconnect(true)}/>
             <Strip s={s} ask={ask} openSettings={openSettings}/>
-            <div><Segmented value={tab} onChange={(v) => go('server', v)} aria-label="Server section"
-                            options={TABS.map(([value, label]) => ({value, label}))}/></div>
+            <FrmAlert s={s} onInstall={() => setInstallFrm(true)}/>
             <Pane s={s} ask={ask} go={go} openSettings={openSettings}/>
             <SettingsModal s={s} open={settings} onClose={() => setSettings(false)} reconnect={() => {
                 setSettings(false);
                 setReconnect(true);
             }}/>
+            <InstallFrmModal s={s} open={installFrm} onClose={() => setInstallFrm(false)}/>
             {q ? <ConfirmModal key={`${q.kind}${q.row?.key ?? ''}`} s={s} q={q} onClose={() => setQ(null)}/> : null}
         </>
     );

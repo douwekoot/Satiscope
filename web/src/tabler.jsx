@@ -10,6 +10,8 @@ import selector from '@tabler/icons/outline/selector.svg?raw';
 import worldIcon from '@tabler/icons/outline/world.svg?raw';
 import hourglass from '@tabler/icons/outline/hourglass.svg?raw';
 import refresh from '@tabler/icons/outline/refresh.svg?raw';
+import alarmSnooze from '@tabler/icons/outline/alarm-snooze.svg?raw';
+import download from '@tabler/icons/outline/download.svg?raw';
 import upload from '@tabler/icons/outline/upload.svg?raw';
 import hammer from '@tabler/icons/outline/hammer.svg?raw';
 import diamond from '@tabler/icons/outline/diamond.svg?raw';
@@ -77,6 +79,8 @@ const RAW = {
     world: worldIcon,
     hourglass,
     refresh,
+    'alarm-snooze': alarmSnooze,
+    download,
     upload
 };
 const cache = {};
