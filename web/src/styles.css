@@ -436,8 +436,11 @@ html.electron #root {
     align-items: flex-start;
 }
 
-.dlead {
+.dbody > .dlead {
     flex: 1 1 280px;
+}
+
+.dlead {
     min-width: 0;
     display: flex;
     flex-direction: column;
