@@ -1,6 +1,6 @@
 // Server Factory tab: the newest save read in the background, its machine counts and per-item rates, and a way to open that world on the Dashboard.
-import {useEffect, useState} from 'react';
-import {App as AntApp, Button, Card, Empty, Flex, Spin, Table} from 'antd';
+import {useCallback, useEffect, useState} from 'react';
+import {App as AntApp, Button, Card, Empty, Flex, Skeleton, Table} from 'antd';
 import {getServer, isAway, when} from './shared.jsx';
 import {postWorld} from '../worlds.jsx';
 
@@ -9,11 +9,17 @@ const STATS = ['Machines', 'Producing', 'Idle', 'Generators', 'Full storage'];
 export default function FactoryTab({s, go}) {
     const {message} = AntApp.useApp();
     const [opening, setOpening] = useState(false);
+    const [reqErr, setReqErr] = useState(null);
     const f = s.factory ?? {};
 
+    const load = useCallback(() => {
+        setReqErr(null);
+        getServer('factory').catch(() => setReqErr('Could not read the server factory.'));
+    }, []);
+
     useEffect(() => {
-        getServer('factory').catch(() => {});
-    }, [s.state?.session, s.saves?.[0]?.key]);
+        load();
+    }, [load, s.state?.session, s.saves?.[0]?.key]);
 
     const open = async () => {
         setOpening(true);
@@ -55,20 +61,20 @@ export default function FactoryTab({s, go}) {
                 <div className="sub sv-foot">Estimated from the save of {when(f.time).toLowerCase()}</div>
             </>
         );
-    } else if (f.status === 'error') {
+    } else if (f.status === 'error' || (!ready && reqErr)) {
         body = (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={f.error}>
-                <Button size="small" onClick={() => getServer('factory').catch(() => {})}>Try again</Button>
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={f.error || reqErr}>
+                <Button size="small" onClick={load}>Try again</Button>
             </Empty>
         );
     } else if (isAway(s)) {
         body = <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Waiting for the server"/>;
     } else {
         body = (
-            <Flex justify="center" align="center" gap={8} className="sv-foot">
-                <Spin/>
-                <span className="sub">Reading the newest save</span>
-            </Flex>
+            <div className="sv-pad" role="status" aria-label="Reading the newest save">
+                <div className="sub" style={{marginBottom: 8}}>Reading the newest save.</div>
+                <Skeleton active paragraph={{rows: 3}} title={false}/>
+            </div>
         );
     }
 

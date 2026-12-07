@@ -420,7 +420,15 @@ function Shell() {
     const content = (
         <Layout.Content className={`content${page === 'map' ? ' mappage' : page === 'doctor' ? ' fitpage' : ''}`}>
             <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
-                <h1>{TITLES[page]}</h1>
+                <Flex align="baseline" gap={8}>
+                    <h1>{TITLES[page]}</h1>
+                    {page === 'server' && serverConfigured ? (
+                        <>
+                            <span className="sv-crumb" aria-hidden="true">/</span>
+                            <h2 className="sv-tabhead">{SERVER_TABS.find(([k]) => k === serverTab)?.[1] ?? 'Status'}</h2>
+                        </>
+                    ) : null}
+                </Flex>
                 <Flex align="center" gap={12} wrap>
                     {page === 'server' ? <ServerHead/> : <StatusLine onWorlds={openWorlds}/>}
                     {page === 'dashboard' ? (
