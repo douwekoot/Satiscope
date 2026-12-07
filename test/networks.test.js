@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {components, networkOf, resolveNetworks} from '../web/src/map/netcore.js';
+import {components, isReservedNetColor, networkOf, resolveNetworks, safeNetColor} from '../web/src/map/netcore.js';
 
 const line = (id, pts) => {
     const p = Float32Array.from(pts.flat());
@@ -121,4 +121,20 @@ test('save: wireNetsFromObjects joins wires by shared connector and building, an
     assert.notEqual(w.W4.n, w.W5.n);
     assert.deepEqual(w.W4.s[0], ['Build_PriorityPowerSwitch_C_1', 0, 1]);
     assert.deepEqual(w.W5.s[0], ['Build_PriorityPowerSwitch_C_1', 1, 1]);
+});
+
+test('networks: reserved orange and red are rejected and shifted to safe colours while presets stay unchanged', () => {
+    for (const preset of ['#f5f5f5', '#a3a3a3', '#8fa8c8', '#e3c04d', '#2f9e6a', '#fff']) {
+        assert.equal(isReservedNetColor(preset), false, `${preset} should not be reserved`);
+        assert.equal(safeNetColor(preset), preset);
+    }
+    for (const bad of ['#ff6f00', '#ff8326', '#ff4d4f', '#ff0000', '#d9363e']) {
+        assert.equal(isReservedNetColor(bad), true, `${bad} should be reserved`);
+        const safe = safeNetColor(bad);
+        assert.notEqual(safe, bad);
+        assert.equal(isReservedNetColor(safe), false, `clamped ${safe} should be safe`);
+    }
+    const S = world();
+    const got = resolveNetworks(S, [{id: 'n1', name: 'Hot', color: '#ff6f00', layer: 'belts', seeds: ['a']}], {machines: [], switches: []});
+    assert.equal(isReservedNetColor(got[0].color), false);
 });

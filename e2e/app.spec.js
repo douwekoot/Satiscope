@@ -167,14 +167,14 @@ test('Work: tasks can be grouped by project', async ({page}) => {
     const groupOf = (name) => page.locator('.phasegroup').filter({has: page.locator('.taskgroup b', {hasText: name})});
     await expect(groupOf('Project One')).toContainText('Task one');
     await expect(groupOf('Project Two')).toContainText('Task two');
-    await expect(groupOf('Uncategorized')).toContainText('Unassigned task');
+    await expect(groupOf('Uncategorised')).toContainText('Unassigned task');
     await page.locator('.projnav').getByText('Project One', {exact: true}).click();
     await expect(page.getByText('By project', {exact: true})).toHaveCount(0);
     await expect(page.locator('.phasegroup')).not.toHaveCount(0);
     await page.evaluate(() => ['sc-work-projects', 'sc-work-user'].forEach((k) => localStorage.removeItem(k)));
 });
 
-test('Work: a task added under a phase, dragged to another phase, then moved to Uncategorized from its menu', async ({page}) => {
+test('Work: a task added under a phase, dragged to another phase, then moved to Uncategorised from its menu', async ({page}) => {
     await openApp(page, '#/work');
     await page.evaluate(() => {
         localStorage.setItem('sc-work-projects', JSON.stringify([{id: 'p-test', name: 'Test project', areas: []}]));
@@ -199,12 +199,12 @@ test('Work: a task added under a phase, dragged to another phase, then moved to 
     await groupOf('Foundations').locator('.taskrow', {hasText: 'Pour the floor'}).dragTo(groupOf('Walls').locator('.taskgroup'));
     await expect(groupOf('Walls')).toContainText('Pour the floor');
     await expect(page.locator('.ant-message')).toContainText('Moved to Walls');
-    // the … menu moves it to the Uncategorized project
+    // the … menu moves it to the Uncategorised project
     await page.getByRole('button', {name: 'Actions for Pour the floor'}).click();
     await page.locator('.ant-dropdown').getByRole('menuitem', {name: 'Move to project'}).hover();
-    await page.locator('.ant-dropdown-menu-sub').getByRole('menuitem', {name: 'Uncategorized'}).click();
+    await page.locator('.ant-dropdown-menu-sub').getByRole('menuitem', {name: 'Uncategorised'}).click();
     await expect(page.locator('.taskrow', {hasText: 'Pour the floor'})).toHaveCount(0);
-    await page.locator('.projnav').getByText('Uncategorized').click();
+    await page.locator('.projnav').getByText('Uncategorised').click();
     await expect(page.getByText('Pour the floor')).toBeVisible();
     await page.evaluate(() => ['sc-work-projects', 'sc-work-phases', 'sc-work-user', 'sc-work-extra'].forEach((k) => localStorage.removeItem(k)));
 });

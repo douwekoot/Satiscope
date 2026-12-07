@@ -5,13 +5,13 @@
 // Saved per world in localStorage `sc-nets-<world>`: [{ id, name, color, layer, seeds: [lineId], through }], hidden ones in
 // `sc-nets-hidden-<world>`. A saved network follows the lines by position, so new pieces built onto it take its colour.
 import {useState} from 'react';
-import {Button, ColorPicker, Flex, Input, List, Modal, Popconfirm, Select, Space, Switch, Typography} from 'antd';
+import {App as AntApp, Button, ColorPicker, Flex, Input, List, Modal, Popconfirm, Select, Space, Switch, Typography} from 'antd';
 import {DeleteOutlined, EditOutlined} from '@ant-design/icons';
 import {useStore} from '../store.js';
 import {DRAW_COLORS} from './draw.jsx';
-import {NET_LAYERS, networkOf, optOf} from './netcore.js';
+import {NET_LAYERS, isReservedNetColor, networkOf, optOf, safeNetColor} from './netcore.js';
 
-export {NET_LAYERS, linesInBox, networkOf, optOf, resolveNetworks} from './netcore.js';
+export {NET_LAYERS, isReservedNetColor, linesInBox, networkOf, optOf, resolveNetworks, safeNetColor} from './netcore.js';
 
 export function useNetworks(world) {
     const w = world || 'default';
@@ -50,12 +50,19 @@ export function mergeInto(N, target, targetLines, addLines, mergedId = null) {
 
 export const newNetId = () => `net-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
-// Any colour: Ant's ColorPicker with the five preset colours as swatches, saved as a hex string.
+// Any colour except reserved orange and red: Ant's ColorPicker with the five preset colours as swatches, saved as hex.
 function Swatches({value, onChange}) {
+    const {message} = AntApp.useApp();
     return (
-        <ColorPicker value={value} disabledAlpha showText format="hex" aria-label="Colour"
+        <ColorPicker value={safeNetColor(value)} disabledAlpha showText format="hex" aria-label="Colour"
                      presets={[{label: 'Presets', colors: DRAW_COLORS.map(([, c]) => c)}]}
-                     onChangeComplete={(c) => onChange(c.toHexString())}/>
+                     onChangeComplete={(c) => {
+                         const raw = c.toHexString();
+                         if (isReservedNetColor(raw)) {
+                             message.info({key: 'net-color', content: 'Orange and red are reserved for problems and selection.'});
+                         }
+                         onChange(safeNetColor(raw));
+                     }}/>
     );
 }
 
@@ -74,7 +81,7 @@ export function NetworkBlock({S, line, ctx, N, resolved, onEdit}) {
     // A saved network shows all its lines (a network you added another one to has more than the clicked part).
     const lines = mine && !changed ? mine.lines : networkOf(S, layer, line.id, optOf(f, ctx));
     const [name, setName] = useState(mine?.name || '');
-    const [color, setColor] = useState(mine?.color || DRAW_COLORS[3][1]);
+    const [color, setColor] = useState(() => safeNetColor(mine?.color || DRAW_COLORS[3][1]));
     const word = NET_LAYERS[layer].toLowerCase();
     // Saved networks of the same kind this one can be added to (Add to another network).
     const others = resolved.filter((n) => n.layer === layer && n.id !== mine?.id);

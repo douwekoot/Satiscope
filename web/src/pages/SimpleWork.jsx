@@ -31,7 +31,7 @@ export default function SimpleWork({M, open, onClose}) {
                             value: p.id,
                             label: p.name
                         })),
-                            {value: 'none', label: 'Uncategorized'}, {value: 'rules', label: 'Suggested'}]}/>
+                            {value: 'none', label: 'Uncategorised'}, {value: 'rules', label: 'Suggested'}]}/>
             </Flex>
             <Flex vertical gap={4}>
                 <span className="ktitle">Group by</span>

@@ -12,6 +12,52 @@ const TOWER_H = 35; // metres up from a Power Tower Platform's middle where its 
 const THROUGH = 14; // metres from a machine's middle to a line end, for "Through machines"
 const SWITCH_R = 5; // metres: a line end this close to a switch belongs to that switch
 export const NET_LAYERS = {cables: 'Power', belts: 'Belts', pipes: 'Pipes', rails: 'Rails', hypertubes: 'Hypertubes'};
+const FALLBACK_NET_COLOR = '#e3c04d';
+
+function parseHex(hex) {
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return null;
+    const s = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
+    return [parseInt(s.slice(0, 2), 16) / 255, parseInt(s.slice(2, 4), 16) / 255, parseInt(s.slice(4, 6), 16) / 255];
+}
+
+function rgbToHsl(r, g, b) {
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const d = max - min;
+    if (d === 0) return [0, 0, l];
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h * 60, s, l];
+}
+
+function hslToHex(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+        : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    const toHex = (v) => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+/** Orange (selection/attention) and red (no power/derailed) stay reserved on the map. */
+export function isReservedNetColor(hex) {
+    const rgb = parseHex(hex);
+    if (!rgb) return false;
+    const [h, s, l] = rgbToHsl(...rgb);
+    return s >= 0.22 && l >= 0.15 && l <= 0.9 && (h < 45 || h > 315);
+}
+
+export function safeNetColor(hex) {
+    const rgb = parseHex(hex);
+    if (!rgb) return FALLBACK_NET_COLOR;
+    if (!isReservedNetColor(hex)) return hex;
+    const [h, s, l] = rgbToHsl(...rgb);
+    const nextH = h >= 12 && h < 45 ? 48 : 300;
+    return hslToHex(nextH, Math.min(s, 0.75), Math.min(0.75, Math.max(0.35, l)));
+}
 
 class Dsu {
     constructor(n) {
@@ -223,7 +269,7 @@ export function resolveNetworks(S, saved, ctx) {
             }
         }
         if (!lines.length) continue;
-        out.push({...n, lines, at: mid(lines)});
+        out.push({...n, color: safeNetColor(n.color), lines, at: mid(lines)});
     }
     return out;
 }
