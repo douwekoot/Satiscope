@@ -6,6 +6,7 @@ import {WorldStore} from './worlds.js';
 import path from 'node:path';
 import {FAST_ENDPOINTS, Poller} from './poller.js';
 import {FrmSocket} from './frmsocket.js';
+import {FrmGate} from './frmgate.js';
 import {fetchEndpoint} from './frm.js';
 import {FRM_INSTALL_URI, smmInstalled} from './deps.js';
 import {FrmSource} from './source.js';
@@ -246,6 +247,8 @@ export async function startCore(o = {}) {
         ? new FrmSocket({host, endpoints: FAST_ENDPOINTS, accept: (e, json) => source.accept(e, json)})
         : null;
     const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn: source.fetch, socket});
+    // FRM's HTTP and push sides crash it when they work at once: requests go one at a time, in the gap after a push burst.
+    if (socket) source.gate = new FrmGate({socket, staleMs: poller.staleMs});
     poller.on('feed', (feed) => {
         log(`[${new Date().toLocaleTimeString()}] ${feed === 'push' ? 'Live: FRM pushes over its WebSocket' : `Polling FRM every ${intervalS} s`}`);
         server?.setFeed(feed);

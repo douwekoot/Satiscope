@@ -71,6 +71,12 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   stop for `staleMs` (15 s). Endpoints FRM does not push (measured: `getSessionInfo`) are fetched at `interval` and
   merged (`#topUp`, logged once). History keeps about `interval` between pushed snapshots (the newest replaces the
   last) so analysis streaks and tip poll thresholds keep their meaning; pages get every push. Status `feed`.
+  `src/frmgate.js` `FrmGate` (set as `source.gate` by core.js whenever the socket exists): FRM crashed in uWS
+  `AsyncSocket::cork()` answering an HTTP request while its push loop ran (game log 2026-12-07; an earlier crash was in
+  `PushUpdatedData`). While the socket is live every FRM HTTP request (poller top-up, `/api/static` layers) runs one at
+  a time and only in the gap right after a push burst (`windowMs` 250); with no live socket nothing waits. Never add an
+  FRM request that bypasses `source.fetch`, and never query FRM beside the companion while the game runs (its crashes
+  take the game down). `--no-push` avoids the push side entirely.
 - `src/analysis.js`: history to `Summary` (power, items, machines, storage, trains); `formatSummary`
   for the terminal; `healthOf` for the map's timetable sheet.
 - `src/tips.js`: deterministic rule engine with dedupe and grouping. It is the only source of tips.
