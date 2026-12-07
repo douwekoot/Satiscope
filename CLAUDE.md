@@ -128,7 +128,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   never sets load-on-upload. The server's world joins the world switcher (`WorldViews` `source.remote`, built from its
   newest save) and never becomes the owner or the played world. `--demo` and the tests use `src/demoserver.js`; never
   test against a real server. Config key `server`. Not ported: the server's daily restart time (format undocumented).
-  Web: `pages/Server.jsx` and `web/src/server/`; tabs are also a rail submenu (`#/server?show=<tab>`); graphs stay small.
+  Web: `pages/Server.jsx` and `web/src/server/`; tabs are also a rail submenu (`#/server?show=<tab>`) with the active tab named in the page head; Performance uses `TimeChart`; graphs stay small.
 - `src/areas.js`: groups machines into areas (150 m single-link clusters) and derives tasks per area and phase
   for the Work layer. Each task has a stable `key`; the map stores check-offs by it in `localStorage`. Floors are
   named after the Personnel Elevator stops (`getElevators`). World-specific plan options come from the config's
@@ -180,7 +180,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   loads them, and the canvas and key fall back to coloured discs without them.
 - Detail by zoom: `web/src/map/zoom.js` (pure, `test/zoom.test.js`) turns the model and scale into a plan (`planOf`:
   band overview / area / detail, hidden ids, counted badges grouped on a world-fixed grid that changes only at
-  power-of-two zoom steps, area icons, problem marks). `MapCanvas.jsx` draws it (problem marks last; `planFor` returns
+  power-of-two zoom steps, area icons and loose marks nudged apart (`placeClear`) so dense clusters never overlap, problem marks). `MapCanvas.jsx` draws it (problem marks last; `planFor` returns
   null without a `detail` prop, so mini maps are unchanged) and writes `data-band/icons/badges/marks` on its wrapper
   for the browser tests. Area icons: `map/areaicons.js` (draw, defaults) and `map/areaicon.jsx` (editor, hooks), saved
   per world in `sc-area-icons-<world>` by position; thresholds and problem types in `sc-map-detail` (Settings > Map).
@@ -193,7 +193,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   search). None from a save. Images: the wiki's slug/sphere/sloop PNGs in `assets/res/` via `map:fetch`, loaded by
   `nodeicons.js`.
 - Network colours (`map/netcore.js` pure logic, `map/networks.jsx` UI): clicking a power line, belt, pipe, rail or
-  hypertube shows a Network block (name, any colour from an Ant ColorPicker with five preset swatches, Through machines,
+  hypertube shows a Network block (name, any colour except reserved orange and red (`isReservedNetColor`/`safeNetColor`) from an Ant ColorPicker with five preset swatches, Through machines,
   Colour this network). Lines are joined by their end points (power lines the newest save lists carry `n` (real wiring:
   shared connectors, one building's connectors, switch sides apart) and `s` (ends on a switch) from `loadWireNets` in
   `src/save.js`, applied by `server.js` `#annotateWires` (save reread at most every 2 min, line ids match FRM's) and
@@ -358,7 +358,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   Layers panel's Filters (`FILTERS0`/`mergeFilters` in `MapCanvas.jsx`, saved as `sc-map-filters` as hidden lists; nodes
   by resource, purity and miner, machines and generators by state and type; hydro sites hidden by default). Resource
   nodes: colour per resource, shape per form, size per purity; FRM's `Name` is the resource (`NodeType` is only Node,
-  Fracking Satellite, Geyser). Every marker, node, line and player opens a small card floating top right over the map
+  Fracking Satellite, Geyser). Every marker, node, line and player opens a small card floating top left over the map
   (`MapInfo`, `.mapfloat`). Remembered: `sc-page` (last page), `sc-map-view`, `sc-map-only-problems`, `sc-map-filters`,
   `sc-work-scope/group/show-done`, `sc-st-area`. Map pins are light, large heads with a Tabler glyph per kind
   (`map/pins.jsx`, glyph paths from `tabler.jsx`, which reads `@tabler/icons` svg files as raw text; a number badge

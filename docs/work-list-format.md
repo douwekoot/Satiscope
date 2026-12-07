@@ -30,7 +30,7 @@ Rule-based suggestions are not part of the file (they come from the live factory
 | `format`   | top            | Required. Exactly `"satiscope-work"`.                                                                                                      |
 | `version`  | top            | Required whole number. Currently `1`; a higher number is refused.                                                                          |
 | `projects` | top            | Optional list. At most 100.                                                                                                                |
-| `tasks`    | top            | Optional list: tasks in no project (Uncategorized).                                                                                        |
+| `tasks`    | top            | Optional list: tasks in no project (Uncategorised).                                                                                        |
 | `name`     | project, phase | Required, 1 to 120 characters.                                                                                                             |
 | `phases`   | project        | Optional list, at most 100. Each has `name` and `tasks`.                                                                                   |
 | `tasks`    | project, phase | Optional list. Project-level tasks have no phase.                                                                                          |

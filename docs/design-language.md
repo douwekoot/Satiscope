@@ -79,7 +79,7 @@ matched. Orange is not used for "ok".
   the figures (power with its meter, machines, trains, items short, storage full). Below 900 px the strip stacks; in a
   small window the figures give way to the map. A Work column (300 px, `pages/SimpleWork.jsx`) sits beside the map and
   the strip: open tasks grouped by phase, area or project, tick to check off (the list scrolls inside), right-click for
-  Open in Work and Show on map. Its Filter button sets Project (All tasks, a project, Uncategorized, Suggested) and
+  Open in Work and Show on map. Its Filter button sets Project (All tasks, a project, Uncategorised, Suggested) and
   Group by; Show done and Show suggested are the Work page's own switches. Open or closed and the choice are remembered
   (`sc-simple-work`); closed leaves a small button on the map. Hidden below 900 px. Any click leaves Simple mode and
   opens the full app at that problem. Full storage and backed-up machines are grey with their own shape everywhere;
@@ -127,7 +127,7 @@ docked right of the map switches between Key and Layers (grouped checkboxes: Fac
 floats over the factories. It starts open from 992 px. Below the detail zoom only large areas (8 machines or a power
 plant) carry their name, and zoomed out each area has one problem count. The map fills the rest of the window. Vertical zoom buttons (+, −, whole map, go to player)
 top right, a scale bar with the grid cell and metre readout bottom left, and a "Colour map / Dark map" Segmented bottom
-right. A 360 px detail card floats over the right of the map, the zoom buttons stepping left of it, so the map keeps its
+right. A 360 px detail card floats over the left of the map while the zoom buttons stay top right, so the map keeps its
 size (a bottom Drawer on narrow screens); it is built like the Dashboard detail: action sentence, facts, machine rows.
 Adding or editing a pin opens a small form card next to the pin's point on the map, not a dialog. Selection is an orange
 ring, heavier than the highlight ring. A dismissible info Alert says what is being shown when the map was opened from a
@@ -140,10 +140,10 @@ no action slot). Mark fixed is message.success, the others message.info. Alerts 
 focused (fuse blown, batteries low or empty, train derailed, storage full) use the Ant notification API at the bottom
 right with a "Show" action, and stay until closed. A minimised or hidden window gets Electron's Windows toast instead.
 
-Work page. Projects on the left (All tasks, your projects, Uncategorized, then Suggested for rule tasks, set apart by a
+Work page. Projects on the left (All tasks, your projects, Uncategorised, then Suggested for rule tasks, set apart by a
 divider), the task list on the right. One row above the list: a small add-task input in a Space.Compact with an "Add"
 button (max 420 px, Enter also adds), then Show done and Add phase buttons. Tasks group by phase or area; By project is
-an additional grouping available only on All tasks. Project grouping includes Uncategorized and Suggested when they have
+an additional grouping available only on All tasks. Project grouping includes Uncategorised and Suggested when they have
 visible tasks. While Show done is off, a phase whose tasks are all done is hidden too; a phase with no tasks stays. Rule
 phases are fixed; inside a project you can add, rename, reorder and delete your own phases from the "…" menu on each
 phase header, and pick a task's phase in its side panel. Suggested tasks carry a dashed "Rule" tag. A task opens an Ant
@@ -151,7 +151,7 @@ Drawer with phase, why, project and subtasks. Each phase ends in a quiet "Add ta
 a task straight in that phase (Enter adds and stays open, Escape closes). Tasks move by dragging a row onto another
 phase or onto a project in the list on the left (valid targets get a dashed outline, the one under the pointer the
 raised fill), or through the "…" button on each row (Move to phase, split into this project's phases, No phase and the
-rule phases; Move to project, including Uncategorized). Every move shows a message with Undo. Your tasks can sit in any
+rule phases; Move to project, including Uncategorised). Every move shows a message with Undo. Your tasks can sit in any
 phase or in "No phase"; a rule task stays in its rule phase or one of its project's own phases.
 
 History charts live on Power; there is no History page
@@ -170,7 +170,7 @@ stays on text fields, selected text and the map canvas, and with Shift held. Ele
 `withContext(items, onSelect)` on `onContextMenu` (innermost element first); the app-wide items show only on plain
 background, never beside an element's own options, so the menu offers what the "…" menus offer: on the Work page a task
 gives Mark done, Open details, Show on map, Move to phase and Move to project, and a phase adds Rename, Move up, Move
-down and Delete. On the Work page All tasks, Uncategorized and Suggested show only Open details, a project in the list
+down and Delete. On the Work page All tasks, Uncategorised and Suggested show only Open details, a project in the list
 adds Open details, Rename and Delete project, your own tasks add Rename and Delete task, and every phase adds Open phase
 details. Details of a task, a phase and a project open as a centred window (Ant Modal), never as a side drawer. Add
 items to this menu, not a second one. Charts are the second custom surface after the map: hand-drawn SVG, thin lines, a
@@ -187,8 +187,7 @@ exclamation), the first rule note as "What to do" (orange rule only at Needs att
 use trend, capacity trend, limit in, batteries. As a Dashboard favourite ("Power forecast") the tile shows the time to
 the limit and one line with the trend and battery time; it opens History.
 
-Settings page. Cards of Form items in a two-column grid, max 900 px. Switches for alerts, InputNumber for reminders,
-TimePicker range for quiet hours, Segmented for navigation and density.
+Settings page. A left section Menu (208 px, horizontal below 768 px) with one section's divided rows on the right (max 720 px). Switches save at once, whole-number fields save on blur or Enter, and each section has Reset to recommended.
 
 Empty, loading and closed states. Skeleton while connecting, Empty with one sentence when the game is closed, the map
 falls back to the newest save.
