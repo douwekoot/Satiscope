@@ -161,7 +161,7 @@ function TaskDrawer({
                                         label: 'Suggested'
                                     }] : []), ...projects.map((p) => ({value: p.id, label: p.name})), {
                                         value: 'none',
-                                        label: 'Uncategorized'
+                                        label: 'Uncategorised'
                                     }]}/>
                         )
                     },
@@ -384,7 +384,7 @@ export default function Work({go}) {
         area: t.area ? M.areaById[t.area] : null
     })), ...TASKS], [userTasks, TASKS, M]);
 
-    /* A task's project: your choice, else the project that lists its area, else Suggested (rules) or Uncategorized. */
+    /* A task's project: your choice, else the project that lists its area, else Suggested (rules) or Uncategorised. */
     const projectOf = (t) => {
         const x = extra[t.key];
         if (x?.project) return x.project;
@@ -426,7 +426,7 @@ export default function Work({go}) {
     const projectChoices = (t) => [...(t.rule ? [{
         value: 'rules',
         label: 'Suggested'
-    }] : []), ...projects.map((p) => ({value: p.id, label: p.name})), {value: 'none', label: 'Uncategorized'}];
+    }] : []), ...projects.map((p) => ({value: p.id, label: p.name})), {value: 'none', label: 'Uncategorised'}];
     const canProject = (t, proj) => proj !== 'all' && proj !== projectOf(t) && (proj !== 'rules' || t.rule);
     /* Every move keeps the state before it, so the message can undo it. */
     const moved = (t, where) => {
@@ -457,7 +457,7 @@ export default function Work({go}) {
     };
     const setProject = (t, proj) => {
         if (!canProject(t, proj)) return;
-        moved(t, proj === 'none' ? 'Uncategorized' : proj === 'rules' ? 'Suggested' : projects.find((p) => p.id === proj)?.name || proj);
+        moved(t, proj === 'none' ? 'Uncategorised' : proj === 'rules' ? 'Suggested' : projects.find((p) => p.id === proj)?.name || proj);
         setExtra({...extra, [t.key]: {...(extra[t.key] || {}), project: proj}});
     };
     const dragT = drag ? ALL.find((t) => t.key === drag) : null;
@@ -661,7 +661,7 @@ export default function Work({go}) {
         : [];
     const count = (id) => ALL.filter((t) => (id === 'all' ? inAll(t) : projectOf(t) === id) && !done[t.key]).length;
     const sugN = ALL.filter((t) => t.rule && !done[t.key]).length;
-    const cur = scope === 'all' ? {name: 'All tasks'} : scope === 'none' ? {name: 'Uncategorized'} : scope === 'rules' ? {
+    const cur = scope === 'all' ? {name: 'All tasks'} : scope === 'none' ? {name: 'Uncategorised'} : scope === 'rules' ? {
         name: 'Suggested',
         rules: true
     } : projects.find((p) => p.id === scope) || {name: 'All tasks'};
@@ -676,7 +676,7 @@ export default function Work({go}) {
         label: p.name,
         n: count(p.id),
         areas: p.areas
-    })), {key: 'none', label: 'Uncategorized', n: count('none')},
+    })), {key: 'none', label: 'Uncategorised', n: count('none')},
         {key: 'rules', label: 'Suggested', n: count('rules'), icon: <ControlOutlined/>, system: true}];
 
     const row = (t) => {
@@ -806,7 +806,7 @@ export default function Work({go}) {
             : group === 'project' && scope === 'all'
                 ? [
                     ...projects.map((p) => [p.name, rows.filter((t) => projectOf(t) === p.id)]),
-                    ['Uncategorized', rows.filter((t) => projectOf(t) === 'none')],
+                    ['Uncategorised', rows.filter((t) => projectOf(t) === 'none')],
                     ['Suggested', rows.filter((t) => projectOf(t) === 'rules')],
                 ].filter(([, r]) => r.length)
                 : [
@@ -973,7 +973,7 @@ export default function Work({go}) {
                 {projectOpen && (projects.some((p) => p.id === projectOpen) || ['all', 'none', 'rules'].includes(projectOpen)) ? (() => {
                     const p = projects.find((x) => x.id === projectOpen) || {
                         id: projectOpen,
-                        name: projectOpen === 'all' ? 'All tasks' : projectOpen === 'none' ? 'Uncategorized' : 'Suggested',
+                        name: projectOpen === 'all' ? 'All tasks' : projectOpen === 'none' ? 'Uncategorised' : 'Suggested',
                         system: true
                     };
                     return <ProjectDetails key={p.id} p={p}

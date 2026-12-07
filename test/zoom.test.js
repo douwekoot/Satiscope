@@ -89,3 +89,30 @@ test('an area left off the map keeps its problems visible', () => {
     assert.equal(p.icons.length, 0);
     assert.ok(p.marks.flatMap((k) => k.list).some((q) => q.key === 'power:m4'));
 });
+
+test('overview: dense cluster of areas spreads icons and loose marks so none overlap', () => {
+    const scale = 0.1;
+    const dense = model({
+        areas: [
+            {id: 'A1', name: 'Main hub', box: [0, 0, 100, 100], machines: 20},
+            {id: 'A2', name: 'Copper', box: [40, 20, 120, 100], machines: 8},
+            {id: 'A3', name: 'Iron', box: [20, 40, 100, 120], machines: 4},
+            {id: 'A4', name: 'Concrete', box: [30, 30, 90, 90], machines: 2},
+        ],
+        trains: [{id: 't1', name: 'Train 1', speed: 0, docked: false, derailed: true, xy: [55, 55]}],
+    });
+    const p = planOf(dense, scale, DETAIL0);
+    assert.equal(p.icons.length, 4);
+    const hub = p.icons.find((i) => i.area.id === 'A1');
+    assert.deepEqual(hub.xy, [50, 50]); // largest area stays anchored at its box centre
+    for (let i = 0; i < p.icons.length; i++) {
+        for (let j = i + 1; j < p.icons.length; j++) {
+            const distPx = Math.hypot(p.icons[i].xy[0] - p.icons[j].xy[0], p.icons[i].xy[1] - p.icons[j].xy[1]) * scale;
+            assert.ok(distPx >= 37.9, `expected >= 38 px between area icons, got ${distPx}`);
+        }
+        for (const mk of p.marks) {
+            const distPx = Math.hypot(p.icons[i].xy[0] - mk.xy[0], p.icons[i].xy[1] - mk.xy[1]) * scale;
+            assert.ok(distPx >= 33.9, `expected >= 34 px between area icon and loose mark, got ${distPx}`);
+        }
+    }
+});

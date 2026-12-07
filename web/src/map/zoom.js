@@ -62,6 +62,56 @@ export function gridGroups(items, cell) {
 
 const centroid = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
 
+/** Nearest spot to `pt` that sits at least `d` world units from every `[qx, qy, d]` in `obs`. */
+export function placeClear(pt, obs) {
+    const [x0, y0] = pt;
+    const ok = (x, y) => obs.every(([qx, qy, d]) => (x - qx) ** 2 + (y - qy) ** 2 >= (d * 0.999) ** 2);
+    if (!obs.length || ok(x0, y0)) return pt;
+    const cands = [];
+    for (const [qx, qy, d] of obs) {
+        const dx = x0 - qx;
+        const dy = y0 - qy;
+        const l = Math.hypot(dx, dy);
+        const r = d * 1.001;
+        if (l > 1e-6) cands.push([qx + (dx / l) * r, qy + (dy / l) * r]);
+        for (let k = 0; k < 16; k++) {
+            const a = (k * Math.PI) / 8;
+            cands.push([qx + Math.cos(a) * r, qy + Math.sin(a) * r]);
+        }
+    }
+    for (let i = 0; i < obs.length; i++) {
+        const [x1, y1, d1] = obs[i];
+        const r1 = d1 * 1.001;
+        for (let j = i + 1; j < obs.length; j++) {
+            const [x2, y2, d2] = obs[j];
+            const r2 = d2 * 1.001;
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 1e-6 && dist < r1 + r2 && dist > Math.abs(r1 - r2)) {
+                const a = (r1 * r1 - r2 * r2 + dist * dist) / (2 * dist);
+                const h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+                const mx = x1 + (a * dx) / dist;
+                const my = y1 + (a * dy) / dist;
+                cands.push([mx + (h * dy) / dist, my - (h * dx) / dist], [mx - (h * dy) / dist, my + (h * dx) / dist]);
+            }
+        }
+    }
+    let best = null;
+    let bd = Infinity;
+    for (const [cx, cy] of cands) {
+        if (!ok(cx, cy)) continue;
+        const d2 = (cx - x0) ** 2 + (cy - y0) ** 2;
+        if (d2 < bd) {
+            bd = d2;
+            best = [cx, cy];
+        }
+    }
+    if (best) return best;
+    const maxR = Math.max(...obs.map(([qx, qy, d]) => Math.hypot(qx - x0, qy - y0) + d));
+    return [x0 + maxR * 1.01, y0];
+}
+
 /**
  * Every problem that has a place on the map. `unit` problems are one object (a machine without power, a train, a full
  * container) and are drawn with that object's own mark; the others are a line of machines (a doctor root cause, or the
@@ -130,6 +180,7 @@ export function planOf(M, scale, d, {shown = () => true, keep = new Set(), iconA
     for (const p of problems) if (p.unit) marked.add(p.unit.id);
     for (const id of marked) hidden.add(id);
 
+    const s = Math.max(1e-4, scale);
     const icons = [];
     const folded = new Set();
     if (band === 'overview') {
@@ -139,7 +190,33 @@ export function planOf(M, scale, d, {shown = () => true, keep = new Set(), iconA
             for (const p of list) folded.add(p.key);
             icons.push({area: a, xy: [(a.box[0] + a.box[2]) / 2, (a.box[1] + a.box[3]) / 2], count: list.length, red: list.some((p) => p.red)});
         }
+        // Anchor larger areas first, nudging smaller neighbours outward so icons and problem counts never overlap.
+        const iconGap = 38 / s;
+        const iconObs = [];
+        const byPri = [...icons].sort((p, q) => ((q.area.machines || 0) + (q.area.generators || 0)) - ((p.area.machines || 0) + (p.area.generators || 0))
+            || q.count - p.count || String(p.area.id).localeCompare(String(q.area.id)));
+        for (const ic of byPri) {
+            ic.xy = placeClear(ic.xy, iconObs);
+            iconObs.push([ic.xy[0], ic.xy[1], iconGap]);
+        }
         icons.sort((p, q) => (p.area.machines || 0) - (q.area.machines || 0)); // the biggest is drawn last, on top
+    }
+
+    // Problem marks. Zoomed in, single objects sit at their own position; below that, neighbours share one counted mark.
+    const marks = [];
+    const loose = problems.filter((p) => !folded.has(p.key));
+    const alone = loose.filter((p) => (p.unit && keep.has(p.unit.id)) || (band === 'detail' && p.unit));
+    for (const p of alone) marks.push({id: `pm-${p.key}`, xy: p.xy, list: [p]});
+    const rest = loose.filter((p) => !alone.includes(p));
+    for (const g of gridGroups(rest, cell * 0.8)) {
+        marks.push({id: g.items.length > 1 ? `pc-${level}-${g.key}` : `pm-${g.items[0].key}`, xy: g.xy, list: g.items});
+    }
+    if (band === 'overview' && marks.length) {
+        const markObs = icons.map((ic) => [ic.xy[0], ic.xy[1], 34 / s]);
+        for (const mk of marks) {
+            mk.xy = placeClear(mk.xy, markObs);
+            markObs.push([mk.xy[0], mk.xy[1], 26 / s]);
+        }
     }
 
     // Badges (area band) or nothing at all (overview) for the healthy items.
@@ -163,15 +240,12 @@ export function planOf(M, scale, d, {shown = () => true, keep = new Set(), iconA
             badges.push({id: `cl-${kind}-${level}-${g.key}`, kind, n: g.items.length, xy: g.xy, items: g.items});
         }
     }
-
-    // Problem marks. Zoomed in, single objects sit at their own position; below that, neighbours share one counted mark.
-    const marks = [];
-    const loose = problems.filter((p) => !folded.has(p.key));
-    const alone = loose.filter((p) => (p.unit && keep.has(p.unit.id)) || (band === 'detail' && p.unit));
-    for (const p of alone) marks.push({id: `pm-${p.key}`, xy: p.xy, list: [p]});
-    const rest = loose.filter((p) => !alone.includes(p));
-    for (const g of gridGroups(rest, cell * 0.8)) {
-        marks.push({id: g.items.length > 1 ? `pc-${level}-${g.key}` : `pm-${g.items[0].key}`, xy: g.xy, list: g.items});
+    if (badges.length) {
+        const badgeObs = marks.map((mk) => [mk.xy[0], mk.xy[1], 26 / s]);
+        for (const b of badges) {
+            b.xy = placeClear(b.xy, badgeObs);
+            badgeObs.push([b.xy[0], b.xy[1], 26 / s]);
+        }
     }
 
     const diagIds = new Set();
