@@ -121,6 +121,40 @@ export function Split({id, cls, bp, init, min, on = true, children}) {
 }
 
 /* A crop of the map around some points (metres): static layers near them, then machines, storage, trains. */
+export function PowerMeter({power, compact}) {
+    const p = power;
+    const pct = p.cap > 0 ? Math.min(100, (p.used / p.cap) * 100) : 0;
+    const peak = p.cap > 0 ? Math.min(100, (p.peak / p.cap) * 100) : 0; // beyond capacity the marker stops at the end of the track
+    return (
+        <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={p.cap} aria-valuenow={p.used}
+             aria-valuetext={`Consumption ${fmt(p.used)} MW of ${fmt(p.cap)} MW capacity, max consumption ${fmt(p.peak)} MW`}>
+            <div className="track">
+                <div className="fill" style={{width: `${pct}%`}}/>
+                <div className="peak" style={{left: `calc(${peak}% - ${peak >= 100 ? 2 : 0}px)`}}/>
+            </div>
+            {compact ? null : (
+                <>
+                    <div className="scale">
+                        <span>0</span>
+                        <span>Capacity {fmt(p.cap)} MW</span>
+                    </div>
+                    {/* Own row under the scale so the label never meets Capacity; it sits left of its marker when the marker is far right. */}
+                    <div className="scale" style={{marginTop: 0, height: 18}}>
+                        <span
+                            className="peaklabel"
+                            style={peak > 50
+                                ? {right: `${Math.max(0, 100 - Math.min(peak, 100))}%`, transform: 'none'}
+                                : {left: `${peak}%`, transform: 'none'}}
+                        >
+                            Max consumption {fmt(p.peak)} MW
+                        </span>
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
+
 export function cropBox(pts, pad = 20) {
     const xs = pts.map((p) => p[0]);
     const ys = pts.map((p) => p[1]);
