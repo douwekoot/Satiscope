@@ -1,7 +1,7 @@
 // Settings: a section list on the left, one section's rows on the right. Options go through POST /api/settings and save
 // at once; each section has "Reset to recommended". The backups list comes from GET /api/backups, "Back up now" posts
 // /api/backups/now, updates use /api/update/*. Doctor's snooze length is a browser setting (sc-doc-snooze).
-import {useCallback, useEffect, useState} from 'react';
+import {createContext, useCallback, useContext, useEffect, useState} from 'react';
 import {
     App as AntApp,
     Button,
@@ -53,14 +53,12 @@ const mb = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 const when = (t) => new Date(t).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
 const sameAs = (cur, rec) => !!cur && !!rec && Object.keys(rec).every((k) => cur[k] === rec[k]);
 
-/* Autosave: every change posts at once. `key` is the settings section; the answer replaces it. */
+const SettingsCtx = createContext(null);
+
+/* Autosave: every change posts at once. `key` is the settings section; the answer updates the shared settings state. */
 function useSection(key) {
     const {message} = AntApp.useApp();
-    const [data, setData] = useState(null); // { [key], defaults, saved }
-    useEffect(() => {
-        fetch('/api/settings').then((r) => r.json()).then(setData)
-            .catch(() => message.error(`Could not read the settings. ${NO_ANSWER}`));
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const {data, err, setData, reload} = useContext(SettingsCtx);
     const save = async (patch) => {
         try {
             const body = await post('/api/settings', {[key]: patch});
@@ -75,7 +73,7 @@ function useSection(key) {
             return false;
         }
     };
-    return {data, save};
+    return {data, err, reload, save};
 }
 
 /* One setting: label left, control right, the error under the control. Rows are divided by a thin line (.setrow). */
@@ -113,8 +111,16 @@ const ResetButton = ({label, disabled, onClick}) => (
 const Missing = ({title, text}) => <Section title={title}><Typography.Text
     type="secondary">{text}</Typography.Text></Section>;
 
+const LoadError = ({title, err, onRetry}) => (
+    <Section title={title}>
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={err}>
+            <Button size="small" onClick={onRetry}>Try again</Button>
+        </Empty>
+    </Section>
+);
+
 /* A whole-number field that saves on blur or Enter. An empty or out-of-range entry shows an error and is not saved. */
-function NumField({id, label, value, min, max, suffix, disabled, error, onCommit}) {
+function NumField({id, label, value, min, max, step, suffix, disabled, error, onCommit}) {
     const [v, setV] = useState(value);
     const [touched, setTouched] = useState(false);
     useEffect(() => {
@@ -130,7 +136,7 @@ function NumField({id, label, value, min, max, suffix, disabled, error, onCommit
     };
     return (
         <Row id={id} label={label} error={shown}>
-            <InputNumber id={id} precision={0} suffix={suffix} value={v} disabled={disabled}
+            <InputNumber id={id} step={step} precision={0} suffix={suffix} value={v} disabled={disabled}
                          status={shown ? 'error' : undefined} style={{width: 128}}
                          onChange={(x) => {
                              setV(x);
@@ -181,7 +187,7 @@ function TestAlert() {
 }
 
 function AlertsSection() {
-    const {data, save} = useSection('alerts');
+    const {data, err, reload, save} = useSection('alerts');
     const a = data?.alerts;
     const [quiet, setQuiet] = useState(QUIET_DEFAULT);
     const [quietErr, setQuietErr] = useState(null);
@@ -189,7 +195,7 @@ function AlertsSection() {
         if (a?.quietHours) setQuiet(a.quietHours.split('-').map((t) => t.padStart(5, '0')));
         setQuietErr(null);
     }, [a?.quietHours]);
-    if (!data) return <Skeleton active/>;
+    if (!data) return err ? <LoadError title="Alerts" err={err} onRetry={reload}/> : <Skeleton active/>;
     if (!a) return <Missing title="Alerts" text="This companion has no alerts."/>;
 
     const off = !a.enabled;
@@ -307,18 +313,12 @@ function UpdatesSection() {
 
 function BackupsSection() {
     const {message} = AntApp.useApp();
-    const [info, setInfo] = useState(null);
-    const [err, setErr] = useState(null);
+    const {backups: info, backupsErr: err, setBackups: setInfo, loadBackups: load} = useContext(SettingsCtx);
     const [busy, setBusy] = useState(false);
 
-    const load = useCallback(() => fetch('/api/backups').then((r) => r.json()).then((d) => {
-        setInfo(d);
-        setErr(null);
-    })
-        .catch(() => setErr(NO_ANSWER)), []);
     useEffect(() => {
-        load();
-    }, [load]);
+        if (!info) load();
+    }, [info, load]);
 
     const change = async (patch) => {
         setInfo((old) => ({...old, ...patch}));
@@ -365,16 +365,12 @@ function BackupsSection() {
             }], () => now())}>
                 <SwitchRow id="bk-on" label="Back up saves" checked={!off} disabled={!info}
                            onChange={(v) => change({enabled: v})}/>
-                <Row id="bk-int" label="Check every">
-                    <InputNumber id="bk-int" min={5} max={1440} step={5} precision={0} value={info?.intervalMin}
-                                 disabled={off} suffix="min" style={{width: 128}}
-                                 onChange={(v) => Number.isInteger(v) && change({intervalMin: v})}/>
-                </Row>
-                <Row id="bk-keep" label="Copies kept per save">
-                    <InputNumber id="bk-keep" min={1} max={500} precision={0} value={info?.keep} disabled={off}
-                                 style={{width: 128}}
-                                 onChange={(v) => Number.isInteger(v) && change({keep: v})}/>
-                </Row>
+                <NumField id="bk-int" label="Check every" min={5} max={1440} step={5} suffix="min"
+                          value={info?.intervalMin ?? REC.intervalMin} disabled={off}
+                          onCommit={(intervalMin) => change({intervalMin})}/>
+                <NumField id="bk-keep" label="Copies kept per save" min={1} max={500}
+                          value={info?.keep ?? REC.keep} disabled={off}
+                          onCommit={(keep) => change({keep})}/>
                 {info?.dir ? (
                     <Row label="Folder">
                         <Typography.Text copyable={{text: info.dir}}
@@ -409,8 +405,8 @@ function BackupsSection() {
 }
 
 function HistorySection() {
-    const {data, save} = useSection('history');
-    if (!data) return <Skeleton active/>;
+    const {data, err, reload, save} = useSection('history');
+    if (!data) return err ? <LoadError title="History" err={err} onRetry={reload}/> : <Skeleton active/>;
     if (!data.history) return <Missing title="History" text="Saved history is not available in this companion."/>;
 
     const d = data.defaults.history;
@@ -442,9 +438,9 @@ function HistorySection() {
 }
 
 function ForecastSection() {
-    const {data, save} = useSection('forecast');
+    const {data, err, reload, save} = useSection('forecast');
     const [errs, setErrs] = useState({});
-    if (!data) return <Skeleton active/>;
+    if (!data) return err ? <LoadError title="Power forecast" err={err} onRetry={reload}/> : <Skeleton active/>;
     if (!data.forecast) return <Missing title="Power forecast"
                                         text="The forecast is not available in this companion."/>;
 
@@ -544,8 +540,38 @@ const read = () => {
 };
 
 export default function Settings() {
+    const {message} = AntApp.useApp();
     const {update} = useCompanion();
     const wide = Grid.useBreakpoint().md !== false;
+    const [data, setData] = useState(null);
+    const [err, setErr] = useState(null);
+    const [backups, setBackups] = useState(null);
+    const [backupsErr, setBackupsErr] = useState(null);
+
+    const reload = useCallback(() => fetch('/api/settings').then((r) => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+    }).then((d) => {
+        setData(d);
+        setErr(null);
+    }).catch(() => {
+        const msg = `Could not read the settings. ${NO_ANSWER}`;
+        setErr(msg);
+        message.error(msg);
+    }), [message]);
+
+    const loadBackups = useCallback(() => fetch('/api/backups').then((r) => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+    }).then((d) => {
+        setBackups(d);
+        setBackupsErr(null);
+    }).catch(() => setBackupsErr(NO_ANSWER)), []);
+
+    useEffect(() => {
+        reload();
+    }, [reload]);
+
     const sections = SECTIONS.filter((s) => s.key !== 'updates' || update);
     const [key, setKey] = useState(() => (SECTIONS.some((s) => s.key === read()) ? read() : 'alerts'));
     const pick = (k) => {
@@ -559,12 +585,14 @@ export default function Settings() {
     const {View} = current;
 
     return (
-        <div className="setlay">
-            <Menu className="setnav" mode={wide ? 'inline' : 'horizontal'} selectedKeys={[current.key]}
-                  aria-label="Settings sections"
-                  items={sections.map(({key: k, label, icon}) => ({key: k, label, icon}))}
-                  onClick={(e) => pick(e.key)}/>
-            <div className="setbody"><View/></div>
-        </div>
+        <SettingsCtx.Provider value={{data, err, setData, reload, backups, backupsErr, setBackups, loadBackups}}>
+            <div className="setlay">
+                <Menu className="setnav" mode={wide ? 'inline' : 'horizontal'} selectedKeys={[current.key]}
+                      aria-label="Settings sections"
+                      items={sections.map(({key: k, label, icon}) => ({key: k, label, icon}))}
+                      onClick={(e) => pick(e.key)}/>
+                <div className="setbody"><View/></div>
+            </div>
+        </SettingsCtx.Provider>
     );
 }
