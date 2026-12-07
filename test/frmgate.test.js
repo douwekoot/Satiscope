@@ -1,0 +1,120 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {EventEmitter} from 'node:events';
+import {FrmGate} from '../src/frmgate.js';
+import {FrmSource} from '../src/source.js';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* A stand-in for FrmSocket: `connected`, `lastCycle`, events `cycle` and `close`. */
+function fakeSocket({connected = true, ago = 0} = {}) {
+    const s = new EventEmitter();
+    s.connected = connected;
+    s.lastCycle = Date.now() - ago;
+    s.burst = () => {
+        s.lastCycle = Date.now();
+        s.emit('cycle', {});
+    };
+    return s;
+}
+
+test('without a live socket requests run at once', async () => {
+    const gate = new FrmGate({socket: fakeSocket({connected: false})});
+    assert.equal(await gate.run(async () => 'ok'), 'ok');
+});
+
+test('requests run one at a time, in order', async () => {
+    const gate = new FrmGate({socket: fakeSocket({connected: false})});
+    let open = 0;
+    let peak = 0;
+    const order = [];
+    const req = (n) => gate.run(async () => {
+        peak = Math.max(peak, ++open);
+        await sleep(5);
+        order.push(n);
+        open--;
+    });
+    await Promise.all([req(1), req(2), req(3), req(4)]);
+    assert.equal(peak, 1);
+    assert.deepEqual(order, [1, 2, 3, 4]);
+});
+
+test('while FRM pushes, a request right after a burst runs at once', async () => {
+    const gate = new FrmGate({socket: fakeSocket({ago: 20}), windowMs: 250});
+    const t0 = Date.now();
+    await gate.run(async () => {});
+    assert.ok(Date.now() - t0 < 100);
+});
+
+test('while FRM pushes, a request mid-cycle waits for the next burst to end', async () => {
+    const socket = fakeSocket({ago: 600});
+    const gate = new FrmGate({socket, windowMs: 250});
+    let ran = false;
+    const p = gate.run(async () => {
+        ran = true;
+    });
+    await sleep(30);
+    assert.equal(ran, false, 'held while a push may be about to start');
+    socket.burst();
+    await p;
+    assert.equal(ran, true);
+});
+
+test('queued requests share one quiet gap, then the next one waits for the next burst', async () => {
+    const socket = fakeSocket({ago: 600});
+    const gate = new FrmGate({socket, windowMs: 80});
+    const ran = [];
+    const reqs = [1, 2, 3].map((n) => gate.run(async () => {
+        ran.push(n);
+        if (n === 2) await sleep(120); // runs past the window
+    }));
+    await sleep(20);
+    socket.burst();
+    await sleep(40);
+    assert.deepEqual(ran, [1, 2], 'the first two start inside the gap');
+    await sleep(150);
+    assert.deepEqual(ran, [1, 2], 'the third waits for another burst');
+    socket.burst();
+    await Promise.all(reqs);
+    assert.deepEqual(ran, [1, 2, 3]);
+});
+
+test('a socket that closes releases waiting requests', async () => {
+    const socket = fakeSocket({ago: 600});
+    const gate = new FrmGate({socket, windowMs: 250});
+    const p = gate.run(async () => 'done');
+    await sleep(20);
+    socket.connected = false;
+    socket.emit('close');
+    assert.equal(await p, 'done');
+});
+
+test('a socket that goes quiet never leaves a request stuck', async () => {
+    const socket = fakeSocket({ago: 600});
+    const gate = new FrmGate({socket, windowMs: 250, staleMs: 700});
+    const t0 = Date.now();
+    assert.equal(await gate.run(async () => 'late'), 'late');
+    assert.ok(Date.now() - t0 < 1000);
+});
+
+test('a failed request does not block the ones behind it', async () => {
+    const gate = new FrmGate({socket: fakeSocket({connected: false})});
+    const bad = gate.run(async () => {
+        throw new Error('boom');
+    });
+    await assert.rejects(bad, /boom/);
+    assert.equal(await gate.run(async () => 'next'), 'next');
+});
+
+test('FrmSource sends its requests through the gate', async () => {
+    const calls = [];
+    const source = new FrmSource({host: 'http://x', fetchFn: async (e) => [{e}]});
+    source.gate = {run: (fn) => (calls.push('gated'), fn())};
+    assert.deepEqual(await source.fetch('getPower'), [{e: 'getPower'}]);
+    assert.deepEqual(calls, ['gated']);
+});
+
+test('FrmSource without a gate fetches directly', async () => {
+    const source = new FrmSource({host: 'http://x', fetchFn: async (e) => [{e}]});
+    assert.deepEqual(await source.fetch('getPower'), [{e: 'getPower'}]);
+});

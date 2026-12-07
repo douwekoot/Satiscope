@@ -33,6 +33,7 @@ export class FrmSource {
     constructor({host, fetchFn = fetchEndpoint, quarantineMs = QUARANTINE_MS, now = Date.now} = {}) {
         Object.assign(this, {host, fetchFn, quarantineMs, now});
         this.health = new Map(); // endpoint -> { ok, kind, message, at, since, quarantinedUntil, reason }
+        this.gate = null; // FrmGate (src/frmgate.js), set by core.js while FRM's WebSocket push is in use
     }
 
     /** Same signature as frm.js fetchEndpoint, so Poller and CompanionServer take `source.fetch` as their fetchFn. */
@@ -45,7 +46,8 @@ export class FrmSource {
             this.release(endpoint);
         }
         try {
-            const data = sanitize(endpoint, await this.fetchFn(endpoint, {host, timeoutMs}));
+            const request = () => this.fetchFn(endpoint, {host, timeoutMs});
+            const data = sanitize(endpoint, await (this.gate ? this.gate.run(request) : request()));
             this.#mark(endpoint, {ok: true});
             return data;
         } catch (e) {
