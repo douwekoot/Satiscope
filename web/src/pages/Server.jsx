@@ -119,7 +119,7 @@ function FrmAlert({s, onInstall}) {
                             setBusy(true);
                             act('refresh').finally(() => setBusy(false));
                         }}>Refresh</Button>
-                        <Button size="small" icon={<Tabler name="x"/>} onClick={() => {
+                        <Button size="small" icon={<Tabler name="x"/>} aria-label="Snooze" onClick={() => {
                             sessionStorage.setItem('sc-server-frm-snooze', '1');
                             setSnoozed(true);
                         }}></Button>

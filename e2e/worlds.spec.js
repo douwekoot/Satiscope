@@ -47,7 +47,7 @@ test('the Worlds window lists every world and renames one', async ({page}) => {
         await expect(dialog.getByText(name, {exact: true})).toBeVisible();
     }
     await dialog.getByRole('button', {name: 'More for Fresh start'}).click();
-    await page.getByRole('menuitem', {name: 'Rename in Satiscope'}).click();
+    await page.getByRole('menuitem', {name: 'Rename', exact: true}).click();
     const rename = page.getByRole('dialog', {name: 'Rename in Satiscope'});
     await rename.getByRole('textbox', {name: 'Name'}).fill('Second base');
     await rename.getByRole('button', {name: 'Rename'}).click();
