@@ -78,8 +78,8 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
         {type: 'divider'},
         {
             key: 'follow', disabled: !shown && !world.pick, label: (
-                <Flex align="center" justify="space-between" gap={16}>Follow the game
-                    <Switch size="small" checked={!world.pick} disabled={!shown && !world.pick} aria-label="Follow the game" tabIndex={-1} style={{pointerEvents: 'none'}}/>
+                <Flex align="center" justify="space-between" gap={16}>Auto-switch
+                    <Switch size="small" checked={!world.pick} disabled={!shown && !world.pick} aria-label="Auto-switch" tabIndex={-1} style={{pointerEvents: 'none'}}/>
                 </Flex>
             ),
         },
@@ -259,9 +259,9 @@ export function WorldsModal({open, onClose}) {
                 </>
             ),
         },
-        {title: 'Play time', key: 'time', align: 'right', render: (_, w) => <span className="num">{playTime(w.playSeconds)}</span>},
-        {title: 'Shown from', key: 'from', render: (_, w) => shownFrom(w, playing)},
-        {title: 'Satiscope data', key: 'data', render: (_, w) => (w.placeholder ? '—' : dataText(w))},
+        {title: 'Playtime', key: 'time', align: 'right', render: (_, w) => <span className="num">{playTime(w.playSeconds)}</span>},
+        {title: 'Last save', key: 'from', render: (_, w) => shownFrom(w, playing)},
+        {title: 'Tracking since', key: 'data', render: (_, w) => (w.placeholder ? '—' : dataText(w))},
         {title: 'Backups', key: 'backups', align: 'right', render: (_, w) => <span className="num">{w.backups || 'None'}</span>},
         {
             title: <span className="sr-only">Actions</span>, key: 'actions', align: 'right', render: (_, w) => (
@@ -272,9 +272,9 @@ export function WorldsModal({open, onClose}) {
                     )}
                     <Dropdown trigger={['click']} disabled={w.placeholder} menu={{
                         items: [
-                            {key: 'rename', label: 'Rename in Satiscope'},
-                            {key: 'hide', label: w.hidden ? 'Show in the switcher' : 'Hide from the switcher'},
-                            {key: 'delete', label: 'Delete Satiscope data…', disabled: w.name === playing},
+                            {key: 'rename', label: 'Rename'},
+                            {key: 'hide', label: w.hidden ? 'Show in switcher' : 'Hide from switcher'},
+                            {key: 'delete', label: 'Delete Satiscope data', disabled: w.name === playing},
                         ],
                         onClick: ({key}) => {
                             if (key === 'rename') setRename({name: w.name, label: w.label});
@@ -299,8 +299,8 @@ export function WorldsModal({open, onClose}) {
             <Modal open={open} onCancel={onClose} title="Worlds" width={940} centered footer={
                 <Flex justify="space-between" align="center">
                     <Flex gap={8} align="center">
-                        <Switch checked={!world.pick} disabled={!shown} aria-label="Follow the game" onChange={(on) => follow(world, post, on)}/>
-                        Follow the game
+                        <Switch checked={!world.pick} disabled={!shown} aria-label="Auto-switch to active save" onChange={(on) => follow(world, post, on)}/>
+                        Auto-switch to active save
                     </Flex>
                     <Button onClick={onClose}>Close</Button>
                 </Flex>
