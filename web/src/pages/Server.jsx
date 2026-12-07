@@ -114,15 +114,15 @@ function FrmAlert({s, onInstall}) {
                         </span>
                     </Flex>
                     <Flex gap={8} wrap>
-                        <Button size="small" type="primary" icon={<Tabler name="download"/>} onClick={onInstall}>Install FRM</Button>
+                        <Button className="railinstall" size="small" type="primary" icon={<Tabler name="download"/>} onClick={onInstall}>Install FRM</Button>
                         <Button size="small" icon={<Tabler name="refresh"/>} loading={busy} onClick={() => {
                             setBusy(true);
                             act('refresh').finally(() => setBusy(false));
                         }}>Refresh</Button>
-                        <Button size="small" icon={<Tabler name="alarm-snooze"/>} onClick={() => {
+                        <Button size="small" icon={<Tabler name="x"/>} onClick={() => {
                             sessionStorage.setItem('sc-server-frm-snooze', '1');
                             setSnoozed(true);
-                        }}>Snooze</Button>
+                        }}></Button>
                     </Flex>
                 </Flex>
             )}

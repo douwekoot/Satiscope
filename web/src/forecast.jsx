@@ -121,10 +121,14 @@ export default function ForecastCard({lead}) {
         if (lead) return null;
         return (
             <Card size="small" className="forecast" aria-label="Power forecast">
-                <Flex align="center" gap={8}>
-                    <lv.Icon style={{color: lv.color}} aria-hidden="true"/>
-                    <b>Power forecast</b>
-                    <span>{lv.label}, {forecastClause(f)}</span></Flex>
+                <Flex align="center" justify="space-between" gap={12} wrap>
+                    <Flex align="center" gap={8}>
+                        <lv.Icon style={{color: lv.color}} aria-hidden="true"/>
+                        <b>Power forecast</b>
+                        <span className="sub">{lv.label}</span>
+                    </Flex>
+                    <span className="num" style={{color: C.text2}}>{forecastClause(f)}</span>
+                </Flex>
             </Card>
         );
     }
