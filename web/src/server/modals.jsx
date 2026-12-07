@@ -86,9 +86,16 @@ export function ConfirmModal({s, q, onClose}) {
     const [saveFirst, setSaveFirst] = useState(true);
     const [loadNow, setLoadNow] = useState(false);
     const [local, setLocal] = useState([]);
+    const [localErr, setLocalErr] = useState(false);
     const [world, setWorld] = useState(null);
     useEffect(() => {
-        if (q.kind === 'upload') getServer('local').then(setLocal, () => setLocal([]));
+        if (q.kind === 'upload') {
+            setLocalErr(false);
+            getServer('local').then(setLocal, () => {
+                setLocal([]);
+                setLocalErr(true);
+            });
+        }
     }, [q.kind]);
 
     const run = async (action, body, done) => {
@@ -143,7 +150,10 @@ export function ConfirmModal({s, q, onClose}) {
             <><p>{r.name}, saved {when(r.time).toLowerCase()}.</p>{loadBox}</>
         ) : (
             <Form layout="vertical">
-                <Form.Item label="Save from this PC" extra={world ? `The server lists it under ${world}.` : null}>
+                <Form.Item label="Save from this PC"
+                           validateStatus={localErr ? 'error' : undefined}
+                           help={localErr ? 'Could not read saves from this PC.' : undefined}
+                           extra={world ? `The server lists it under ${world}.` : null}>
                     <Select value={world} onChange={setWorld} aria-label="Save from this PC" placeholder="Pick a world"
                             options={local.map((w) => ({value: w.name, label: `${w.name}, saved ${when(w.time).toLowerCase()}`}))}/>
                 </Form.Item>

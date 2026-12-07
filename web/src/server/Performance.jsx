@@ -1,17 +1,12 @@
 // Server Performance tab: tick rate and players over 3 h, 24 h or 7 d, and the server load week by week.
-import {useEffect, useState} from 'react';
-import {Card, Empty, Segmented, Table} from 'antd';
+import {useCallback, useEffect, useMemo, useState} from 'react';
+import {Button, Card, Empty, Flex, Segmented, Skeleton, Table} from 'antd';
+import {Legend, TimeChart} from '../chart.jsx';
 import {C} from '../theme.js';
 import {bytes, getServer, span} from './shared.jsx';
 
 const RANGES = [{label: '3 h', value: '3h'}, {label: '24 h', value: '24h'}, {label: '7 d', value: '7d'}];
 const REFRESH_MS = 30000;
-const W = 640;
-const L = 28;
-const R = 8;
-
-/** Tick rate panel: 0..30 ticks per second over y 8..88. */
-const tickY = (t) => 8 + (1 - Math.min(30, Math.max(0, t)) / 30) * 80;
 
 /** Monday 00:00 of the week holding time t, in ms. */
 function mondayOf(t) {
@@ -31,74 +26,71 @@ function weekName(start, thisWeek) {
     return a.getMonth() === b.getMonth() ? `${a.getDate()} to ${b.getDate()} ${month(b)}` : `${a.getDate()} ${month(a)} to ${b.getDate()} ${month(b)}`;
 }
 
-/** SVG path of one series; a null value breaks the line instead of drawing zero. */
-function pathOf(points, key, xOf, yOf, step) {
-    let d = '';
-    let pen = false;
-    points.forEach((p, i) => {
-        const v = p[key];
-        if (v == null) {
-            pen = false;
-            return;
-        }
-        const xi = xOf(i).toFixed(1);
-        const yi = yOf(v).toFixed(1);
-        d += step && pen ? ` H${xi} V${yi}` : ` ${pen ? 'L' : 'M'}${xi},${yi}`;
-        pen = true;
-    });
-    return d.trim();
-}
+const SERIES_META = [
+    {key: 'tick', label: 'Tick rate', color: C.text2, line: 'solid', marker: 'circle', unit: ' /s', digits: 1},
+    {key: 'players', label: 'Players', color: C.text3, line: 'dashed', marker: 'square', step: true, unit: '', digits: 0},
+];
 
-function Chart({data, range}) {
-    const points = data.points ?? [];
-    const n = points.length;
-    const xOf = (i) => L + (n > 1 ? i / (n - 1) : 0) * (W - L - R);
-    const top = Math.max(4, ...points.map((p) => p.players ?? 0));
-    const playerY = (v) => 132 - (v / top) * 30;
-    const tickPath = pathOf(points, 'tick', xOf, tickY, false);
-    const playerPath = pathOf(points, 'players', xOf, playerY, true);
-    const span3 = data.to - data.from;
-    const stamp = (t) => (range === '7d'
-        ? new Date(t).toLocaleDateString([], {day: 'numeric', month: 'short'})
-        : new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}));
-    const times = [data.from, data.from + span3 / 3, data.from + (2 * span3) / 3, data.to];
-    const anchors = ['start', 'middle', 'middle', 'end'];
+function Chart({data, range, hover, setHover}) {
+    const points = useMemo(() => data.points ?? [], [data.points]);
+    const t = useMemo(() => points.map((p) => p.t), [points]);
+    const series = useMemo(() => [
+        {...SERIES_META[0], values: points.map((p) => p.tick)},
+        {...SERIES_META[1], values: points.map((p) => p.players)},
+    ], [points]);
+    const gapMs = Math.max(120000, ((data.to - data.from) / Math.max(1, points.length)) * 2.5);
+    const slowAt = data.slowAt ?? 10;
     const label = RANGES.find((r) => r.value === range)?.label ?? range;
     return (
-        <svg className="sv-chart" viewBox="0 0 640 150" role="img" aria-label={`Tick rate and connected players over ${label}`}>
-            {[0, 10, 20, 30].map((t) => (
-                <g key={t}>
-                    <line x1={L} x2={W - R} y1={tickY(t)} y2={tickY(t)} stroke={t === 10 ? C.line : C.border} strokeDasharray={t === 10 ? '4 4' : undefined}/>
-                    <text x={L - 6} y={tickY(t) + 4} textAnchor="end" fontSize="11" fill={C.text3}>{t}</text>
-                </g>
-            ))}
-            <text x={W - R} y={tickY(10) - 4} textAnchor="end" fontSize="11" fill={C.text3}>Slow below 10 /s</text>
-            <line x1={L} x2={W - R} y1={132} y2={132} stroke={C.border}/>
-            <text x={L - 6} y={136} textAnchor="end" fontSize="11" fill={C.text3}>0</text>
-            <line x1={L} x2={W - R} y1={102} y2={102} stroke={C.border}/>
-            <text x={L - 6} y={106} textAnchor="end" fontSize="11" fill={C.text3}>{top}</text>
-            <path d={tickPath} fill="none" stroke={C.text2} strokeWidth="1.5"/>
-            <path d={playerPath} fill="none" stroke={C.text3} strokeWidth="1.5"/>
-            <text x={L + 4} y={tickY(16)} fontSize="11" fill={C.text2}>Ticks per second</text>
-            <text x={L + 4} y={99} fontSize="11" fill={C.text2}>Players</text>
-            {times.map((t, i) => (
-                <text key={i} x={L + (i / 3) * (W - L - R)} y={147} textAnchor={anchors[i]} fontSize="11" fill={C.text3}>{stamp(t)}</text>
-            ))}
-        </svg>
+        <div className="sv-chartwrap">
+            <TimeChart
+                id="sv-perf"
+                svgClass="sv-chart"
+                label={`Tick rate and connected players over ${label}`}
+                t={t}
+                series={series}
+                from={data.from}
+                to={data.to}
+                gapMs={gapMs}
+                height={150}
+                yMin={0}
+                yMax={30}
+                yTicks={[0, 10, 20, 30]}
+                refLine={{value: slowAt, label: `Slow below ${slowAt} /s`}}
+                unit=" /s"
+                digits={1}
+                hover={hover}
+                onHover={setHover}
+            />
+        </div>
     );
 }
 
 export default function PerformanceTab() {
     const [range, setRange] = useState('24h');
     const [data, setData] = useState(null);
+    const [err, setErr] = useState(null);
+    const [hover, setHover] = useState(null);
+
+    const load = useCallback(() => getServer(`history?range=${range}`).then((d) => {
+        setData(d);
+        setErr(null);
+    }, () => {
+        setErr('Could not read server performance.');
+    }), [range]);
 
     useEffect(() => {
         let live = true;
-        const load = () => getServer(`history?range=${range}`).then((d) => {
-            if (live) setData(d);
-        }, () => {});
-        load();
-        const id = setInterval(load, REFRESH_MS);
+        const run = () => getServer(`history?range=${range}`).then((d) => {
+            if (live) {
+                setData(d);
+                setErr(null);
+            }
+        }, () => {
+            if (live) setErr('Could not read server performance.');
+        });
+        run();
+        const id = setInterval(run, REFRESH_MS);
         return () => {
             live = false;
             clearInterval(id);
@@ -121,12 +113,25 @@ export default function PerformanceTab() {
                 size="small"
                 title="Tick rate and players"
                 className="sv-min0"
-                extra={<Segmented size="small" value={range} onChange={setRange} options={RANGES}/>}
+                extra={(
+                    <Flex align="center" gap={12} wrap>
+                        <Legend series={SERIES_META}/>
+                        <Segmented size="small" value={range} onChange={setRange} options={RANGES}/>
+                    </Flex>
+                )}
             >
-                {data && (hasSamples ? <Chart data={data} range={range}/> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No samples yet"/>)}
+                {!data && !err ? <Skeleton active paragraph={{rows: 3}} title={false}/>
+                    : !data && err ? (
+                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={err}>
+                            <Button size="small" onClick={load}>Try again</Button>
+                        </Empty>
+                    )
+                        : hasSamples ? <Chart data={data} range={range} hover={hover} setHover={setHover}/>
+                            : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No samples yet"/>}
             </Card>
             <Card size="small" title="Server load by week" className="sv-min0" styles={{body: {padding: 0}}}>
-                <Table size="small" pagination={false} rowKey="start" scroll={{x: 520}} dataSource={data?.weeks ?? []} columns={columns}/>
+                {!data && !err ? <div className="sv-pad"><Skeleton active paragraph={{rows: 2}} title={false}/></div>
+                    : <Table size="small" pagination={false} rowKey="start" scroll={{x: 520}} dataSource={data?.weeks ?? []} columns={columns}/>}
             </Card>
         </>
     );

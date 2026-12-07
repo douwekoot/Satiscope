@@ -16,7 +16,9 @@ test('the tabs sit under Server in the rail and above the page', async ({page}) 
     await expect(page.getByText('Running', {exact: true}).first()).toBeVisible();
     await expect(page.getByText('Coming up')).toBeVisible();
     const rail = page.locator('.ant-layout-sider');
+    await expect(page.getByRole('heading', {name: 'Status', exact: true, level: 2})).toBeVisible();
     await rail.getByRole('menuitem', {name: 'Performance'}).click();
+    await expect(page.getByRole('heading', {name: 'Performance', exact: true, level: 2})).toBeVisible();
     await expect(page.getByText('Server load by week')).toBeVisible();
     // graphs stay small
     const box = await page.locator('svg.sv-chart').boundingBox();

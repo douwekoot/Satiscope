@@ -1188,8 +1188,6 @@ html.electron #root {
     white-space: nowrap;
 }
 
-/* Settings: option cards two by two up to 900 px (docs/design-language.md section 5), backups full width below. */
-
 /* Simple mode (pages/Simple.jsx): the page is exactly one window high, no scroll. The map takes the free space; a strip
    under it holds the top problem, the next problems (as many rows as fit) and the figures. Below 900 px the strip
    stacks the problem over Next and the figures. */
@@ -1468,7 +1466,7 @@ html.electron #root {
     }
 }
 
-/* Map overlays: the detail card floats over the right of the map and the zoom buttons step left of it; the pin form
+/* Map overlays: the detail card floats over the left of the map while the zoom buttons stay top right; the pin form
    sits next to its point (MapCanvas moves it with the view). Neither changes the canvas size. */
 .mapfloat {
     position: absolute;
@@ -2603,6 +2601,9 @@ button.sw:hover {
 }
 
 /* ---------- Server ---------- */
+.sv-crumb { color: var(--text3); font-size: 18px; line-height: 28px; }
+.sv-tabhead { margin: 0; font-size: 16px; font-weight: 500; line-height: 28px; color: var(--text2); }
+.sv-pad { padding: 12px 16px; }
 .sv-strip { align-items: stretch; }
 .sv-cell { padding: 10px 16px; border-right: 1px solid var(--border); }
 .sv-acts { margin-left: auto; border-right: 0; }
@@ -2628,6 +2629,7 @@ button.sw:hover {
 .sv-avail.sv-key { display: inline-flex; width: 10px; height: 12px; margin-right: 8px; vertical-align: -1px; }
 
 /* Graphs stay small: no wider than a reading column, and the height follows. */
+.sv-chartwrap { width: 100%; max-width: 640px; }
 .sv-chart { display: block; width: 100%; max-width: 640px; height: auto; }
 
 .sv-connect { max-width: 520px; }

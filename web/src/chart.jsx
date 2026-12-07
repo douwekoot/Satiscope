@@ -93,6 +93,9 @@ export function TimeChart({
                               height = 200,
                               yMin = 0,
                               yMax,
+                              yTicks,
+                              refLine,
+                              svgClass,
                               symmetric,
                               unit = '',
                               digits = 1,
@@ -146,8 +149,8 @@ export function TimeChart({
 
     if (!W) return <div ref={ref} className="tchart" style={{height}}/>;
 
-    // y grid: 4 steps; x ticks every 15 min, 4 h or a day
-    const ys = [0, 1, 2, 3, 4].map((k) => lo + ((hi - lo) * k) / 4);
+    // y grid: 4 steps (or explicit yTicks); x ticks every 15 min, 4 h or a day
+    const ys = yTicks || [0, 1, 2, 3, 4].map((k) => lo + ((hi - lo) * k) / 4);
     const tick = span <= 2 * H ? 15 * 60e3 : span <= 36 * H ? 4 * H : 24 * H;
     const off = new Date().getTimezoneOffset() * 60e3; // ticks on local hours and midnights
     const xs = [];
@@ -157,7 +160,7 @@ export function TimeChart({
     const ends = paths.filter((p) => p.last).map((p) => ({
         key: p.s.key,
         y: p.last.y,
-        text: `${p.s.label} ${nf(p.last.v, digits)}${p.s.unit ?? ''}`
+        text: `${p.s.label} ${nf(p.last.v, p.s.digits ?? digits)}${p.s.unit ?? ''}`
     })).sort((a, b) => a.y - b.y);
     for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
 
@@ -199,15 +202,23 @@ export function TimeChart({
         <div ref={ref} className="tchart" style={{height}} tabIndex={0} onKeyDown={key}
              onBlur={() => hover?.id === id && onHover?.(null)}
              aria-label={`${label}. Left and right arrows step through the values.`}>
-            <svg width={W} height={height} role="img" aria-label={label} onPointerMove={move}
+            <svg className={svgClass} width={W} height={height} role="img" aria-label={label} onPointerMove={move}
                  onPointerLeave={() => onHover?.(null)}>
                 {ys.map((v) => (
                     <g key={v}>
-                        <line x1={padL} x2={padL + pw} y1={Y(v)} y2={Y(v)}
-                              stroke={symmetric && v === 0 ? C.line : C.border}/>
+                        {refLine?.value === v ? null : (
+                            <line x1={padL} x2={padL + pw} y1={Y(v)} y2={Y(v)}
+                                  stroke={symmetric && v === 0 ? C.line : C.border}/>
+                        )}
                         <text x={padL - 6} y={Y(v) + 4} textAnchor="end">{nf(v, 0)}{v === hi ? unit : ''}</text>
                     </g>
                 ))}
+                {refLine ? (
+                    <g>
+                        <line x1={padL} x2={padL + pw} y1={Y(refLine.value)} y2={Y(refLine.value)} stroke={C.line} strokeDasharray="4 4"/>
+                        {refLine.label ? <text x={padL + pw} y={Y(refLine.value) - 4} textAnchor="end">{refLine.label}</text> : null}
+                    </g>
+                ) : null}
                 {xs.map((x) => (
                     <g key={x}>
                         <line x1={X(x)} x2={X(x)} y1={padT + ph} y2={padT + ph + 4} stroke={C.line}/>
@@ -246,7 +257,7 @@ export function TimeChart({
                     {series.map((s) => (
                         <div key={s.key} className="ctiprow">
                             <span><Swatch s={s}/>{s.name ? s.name(hi_) : s.label}</span>
-                            <b>{s.values[hi_] == null ? '–' : `${s.signed && s.values[hi_] > 0 ? '+' : ''}${nf(s.values[hi_], digits)}${s.unit ?? ''}`}</b>
+                            <b>{s.values[hi_] == null ? '–' : `${s.signed && s.values[hi_] > 0 ? '+' : ''}${nf(s.values[hi_], s.digits ?? digits)}${s.unit ?? ''}`}</b>
                         </div>
                     ))}
                     {events.some((ev) => Math.abs(ev.t - t[hi_]) <= gapMs) ?

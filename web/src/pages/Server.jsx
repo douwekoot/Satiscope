@@ -1,7 +1,7 @@
 // The Server page: your dedicated server through its HTTPS API (src/serverwatch.js). The status strip stays above the
 // active tab pane (selected in the rail; sub-page section bars are parked for individual tabs like Status later).
 import {useState} from 'react';
-import {Alert, Button, Card, Flex, Tooltip} from 'antd';
+import {Alert, Button, Card, Flex, Skeleton, Tooltip} from 'antd';
 import {SettingOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {Mark} from '../common.jsx';
@@ -139,7 +139,7 @@ export default function Server({go}) {
     const [settings, setSettings] = useState(false);
     const [installFrm, setInstallFrm] = useState(false);
     const [reconnect, setReconnect] = useState(false);
-    if (!s) return <div className="pageload" role="status" aria-label="Loading"/>;
+    if (!s) return <Card size="small"><Skeleton active paragraph={{rows: 4}}/></Card>;
     if (!s.configured || reconnect) {
         return <Connect current={s.address} onDone={() => setReconnect(false)} onCancel={reconnect ? () => setReconnect(false) : null}/>;
     }
