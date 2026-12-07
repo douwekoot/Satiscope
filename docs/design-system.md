@@ -57,6 +57,7 @@ is a last resort and needs a reason in a comment.
 |------------------------------------------|---------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Primary action                           | `Button type="primary"`                           | Fill `#f5f5f5`, text ink, no shadow. Never orange. One per view.                                                                                      |
 | Secondary action                         | `Button` (default), `size="small"` in cards       | Icon plus label.                                                                                                                                      |
+| Destructive action                       | `Button` (plain in rows/menus; `danger` in modals) | Plain neutral buttons in rows, cards, lists and menus. `danger` is reserved for `Modal` footers, irreversible `Popconfirm` actions, and rail `Quit Satisfactory`. |
 | Icon-only action                         | `Button` + `aria-label`                           | 32 px target.                                                                                                                                         |
 | Link-like action                         | `Button type="link"` or `type="text"`             | Colour text, not orange.                                                                                                                              |
 | View switch, filter, range               | `Segmented size="small"`                          | Counts inside the label.                                                                                                                              |
@@ -65,13 +66,13 @@ is a last resort and needs a reason in a comment.
 | Figures                                  | `Card` + `Statistic`                              | Selected cell: raised fill + 2 px orange underline.                                                                                                   |
 | Coverage, meters                         | `Progress size="small"`                           | Grey while covered, orange below 100%. `role="meter"` with value text.                                                                                |
 | Two sections side by side                | `Splitter` via `Split` in `common.jsx`            | Side by side from 1600 px (Trains 1100), stacked below.                                                                                               |
-| Details of a task, phase, project, alert | `Modal`, centred                                  | Never a side `Drawer`. A map object's details are the exception: a small card floating top right over the map (`.mapfloat`), never a blocking window. |
+| Details of a task, phase, project, alert | `Modal`, centred                                  | Never a side `Drawer`. A map object's details are the exception: a small card floating top left over the map (`.mapfloat`), never a blocking window.  |
 | Banners (paused, closed, map info)       | `Alert`, `showIcon={false}` for game states       | Dismissible only when it explains a map filter.                                                                                                       |
 | Search                                   | `AutoComplete` grouped                            | Select flies to the result.                                                                                                                           |
-| Forms                                    | `Form` + `Form.Item`                              | Settings in a two-column Card grid, max 900 px.                                                                                                       |
+| Forms and Settings                       | `Form` + `Form.Item`; `Menu` + `.setrow`          | Settings has a left section `Menu` (208 px, horizontal below 768 px) and one section's divided rows on the right (max 720 px); switches save at once, whole-number fields (`NumField`) save on blur or Enter, each section has `Reset to recommended`. |
 | Empty, loading                           | `Empty` with one sentence, `Skeleton`             | Never a spinner over content.                                                                                                                         |
 | Menus on elements                        | `Dropdown` via `withContext` in `contextmenu.jsx` | See 4.4.                                                                                                                                              |
-| Icons                                    | `@ant-design/icons` only                          | Status icons come from `Mark` in `common.jsx`.                                                                                                        |
+| Icons                                    | `@ant-design/icons` (existing) + `Tabler` (new)   | Keep existing Ant icons (never swap one); new icons use Tabler Icons (`tabler.jsx`). Status icons come from `Mark` in `common.jsx`.                   |
 
 Orange is allowed on: the selection underline or edge, map rings, "What to do" rule (non-power problems), Needs
 attention and Train stopped marks, coverage below 100%, the Menu selected item. Nowhere else.
@@ -115,7 +116,7 @@ attention and Train stopped marks, coverage below 100%, the Menu selected item. 
 ### 4.3 Details windows
 
 Details of a task, phase, project or alert open in a centred `Modal`. Map object details (marker, line, node, pin) float
-as a card top right over the map instead, so the map stays usable. Edit in place where the row allows it. Footer
+as a card top left over the map instead, so the map and right-hand zoom controls stay usable. Edit in place where the row allows it. Footer
 buttons: secondary left of primary, Cancel as text.
 
 ### 4.4 Right-click menus
@@ -125,7 +126,7 @@ One menu, `contextmenu.jsx`. Plain Ant menu items with icons, no colour, nothing
 - Plain background: Refresh data, Copy link, Go to.
 - On an element: only that element's actions (the same as its "…" menu), never mixed with the app-wide items. Add with
   `withContext(items, onSelect)`.
-- Built-in groups (All tasks, Uncategorized, Suggested) offer Open details only. Your own tasks, phases and projects add
+- Built-in groups (All tasks, Uncategorised, Suggested) offer Open details only. Your own tasks, phases and projects add
   Rename, Delete, Move.
 - The browser menu stays on text fields, selected text, the map canvas and with Shift.
 
@@ -161,8 +162,7 @@ appear from the area band. Resource nodes show at every zoom. Collectibles (`map
 each kind its own shape and letter: hexagon B / Y / P for power slugs, ringed disc for a Mercer Sphere, four-point
 star S for a Somersloop, rounded square D for a drop pod (an outline once looted); muted colours, never orange or red. In the overview your own labels
 hide (pin titles, drawing, drawn-area and network names, small and medium text boxes), except on the selected or ringed
-item; large text boxes stay. Area icons are your choice (`AreaIconModal`) in muted
-colours; orange and red stay reserved. Thresholds and problem types live in Settings > Map.
+item; large text boxes stay. Dense overview area icons (and co-located badges) nudge apart around the largest area so icons and problem counts never overlap. Area icons (`AreaIconModal`) and coloured networks (`networks.jsx`) disallow the reserved orange and red. Thresholds and problem types live in Settings > Map.
 
 ### 4.6a Factory doctor
 
@@ -230,12 +230,12 @@ their card, problems never do.
 | `aria-label` on icon buttons         | an icon button with no name                                      |
 
 Never: gradients, glows, box shadows, a light theme, a second typeface, a hero banner with three cards and a footer,
-emoji as icons, orange button fills (the rail's Play Satisfactory button is the one deliberate exception).
+emoji as icons, orange button fills (the rail's Play Satisfactory button and the Server alert's Install FRM button are the deliberate exceptions).
 
 ## 7. Checklist before you finish UI work
 
-1. Only Ant components and `@ant-design/icons`; colours via `C` or tokens.
-2. Orange used only where section 3 allows; red only for no power and derailed.
+1. Only Ant components, `@ant-design/icons` (kept where already used) and Tabler Icons via `tabler.jsx` (for new icons); colours via `C` or tokens.
+2. Orange used only where section 3 allows; red only for no power, derailed, and the sanctioned `danger` confirmations in section 3.
 3. Every state has a shape and a label.
 4. Every interactive element works by keyboard, icon-only buttons have `aria-label`, text contrast at least 4.5:1, focus
    visible.

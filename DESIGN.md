@@ -56,7 +56,7 @@ orange #ff6f00, red #ff4d4f, ink #1d1d1d
 Fonts: Roboto
 Spacing: 4, 8, 12, 16, 24
 Radius: 2, 4, 6
-Components: Ant Design only (https://ant.design/components, icons from @ant-design/icons). The map drawing and the
+Components: Ant Design only (https://ant.design/components; existing icons from @ant-design/icons, new icons from Tabler Icons via tabler.jsx). The map drawing and the
 History charts (hand-drawn SVG, series told apart by dash and marker, not colour alone) are the only custom surfaces.
 Theme: dark only.
 
