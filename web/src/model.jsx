@@ -144,7 +144,7 @@ export function buildModel(live, status) {
         name: p.name,
         online: p.online,
         hp: p.hp,
-        rot: p.rot, // facing, degrees clockwise from east (UE yaw)
+        rot: p.rot, // facing, degrees clockwise from north (FRM location.rotation; 0 when facing north, per Douwe's check in the game)
         xy: [m(p.x), m(p.y)]
     }));
     const p = health.power;
