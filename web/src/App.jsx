@@ -22,6 +22,7 @@ import {
     CompressOutlined,
     NodeIndexOutlined,
     ExpandOutlined,
+    ExperimentOutlined,
     InboxOutlined,
     MedicineBoxOutlined,
     MenuFoldOutlined,
@@ -38,7 +39,7 @@ import {
 } from '@ant-design/icons';
 import {C, themeConfig} from './theme.js';
 import {ServerHead, TABS as SERVER_TABS, useServerTab} from './server/shared.jsx';
-import {CompanionProvider, useCompanion} from './companion.jsx';
+import {CompanionProvider, useCompanion, useRestartCountdown} from './companion.jsx';
 import {NoSaves, noWorlds, postWorld, StatusLine, WorldsModal, WorldSwitcher} from './worlds.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import {useDoctorLifecycle} from './doctorstate.jsx';
@@ -57,6 +58,7 @@ const Trains = lazy(() => import('./pages/Trains.jsx'));
 const Power = lazy(() => import('./pages/Power.jsx'));
 const Work = lazy(() => import('./pages/Work.jsx'));
 const Storage = lazy(() => import('./pages/Storage.jsx'));
+const Resources = lazy(() => import('./pages/Resources.jsx'));
 const Server = lazy(() => import('./pages/Server.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 
@@ -69,6 +71,7 @@ const NAV = [
     {key: 'power', icon: <ThunderboltOutlined/>, label: 'Power'},
     {key: 'trains', icon: <NodeIndexOutlined/>, label: 'Transport'}, // trains today; drones and trucks later
     {key: 'storage', icon: <InboxOutlined/>, label: 'Storage'},
+    {key: 'resources', icon: <ExperimentOutlined/>, label: 'Resources'},
     {type: 'divider'},
     {key: 'mp', icon: <TeamOutlined/>, label: 'Multiplayer', disabled: true},
     {key: 'server', icon: <CloudServerOutlined/>, label: 'Server', children: SERVER_TABS.map(([k, label]) => ({key: `server/${k}`, label}))},
@@ -83,6 +86,7 @@ const TITLES = {
     trains: 'Transport',
     power: 'Power',
     storage: 'Storage',
+    resources: 'Resources',
     server: 'Server',
     settings: 'Settings'
 };
@@ -97,6 +101,7 @@ const PAGES = {
     power: Power,
     work: Work,
     storage: Storage,
+    resources: Resources,
     server: Server,
     settings: Settings
 };
@@ -493,6 +498,7 @@ function RightClickMenu() {
 function RestartOverlay() {
     const {update} = useCompanion();
     const restarting = update?.busy === 'restarting';
+    const restartIn = useRestartCountdown(update);
     const was = useRef(false);
     useEffect(() => {
         if (restarting) {
@@ -505,9 +511,8 @@ function RestartOverlay() {
     return (
         <Flex className="restarting" role="alert" align="center" justify="center" vertical gap={12}>
             <SyncOutlined spin aria-hidden="true" style={{fontSize: 24}}/>
-            <Typography.Text strong>Restarting Satiscope…</Typography.Text>
-            <Typography.Text type="secondary">Installing {displayVersion(update.latest?.version || '')}. This takes a
-                moment.</Typography.Text>
+            <Typography.Text strong>Restarting in {restartIn} sec.</Typography.Text>
+            <Typography.Text type="secondary">Installing {displayVersion(update.latest?.version || '')}.</Typography.Text>
         </Flex>
     );
 }

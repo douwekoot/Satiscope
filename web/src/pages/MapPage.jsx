@@ -1512,6 +1512,16 @@ export default function MapPage({go}) {
     ) : null;
     const sb = scaleBar(view.scale);
     const player = M.players.find((p) => p.online) || M.players[0];
+    // Follow mode: the view stays centred on the player at the current zoom until you drag the map or switch it off.
+    const [follow, setFollow] = useState(false);
+    const px = player?.xy?.[0];
+    const py = player?.xy?.[1];
+    useEffect(() => {
+        if (follow && px != null) canvas.current?.centerOn([px, py]);
+    }, [follow, px, py]);
+    useEffect(() => {
+        if (follow && px == null) setFollow(false);
+    }, [follow, px]);
     // Zoom in from a card: far enough that a badge splits apart; an area's box fills the view.
     const zoomOn = (o, box) => {
         const c = canvas.current;
@@ -1612,6 +1622,7 @@ export default function MapPage({go}) {
                                 ctxAt.current = [x, y];
                             }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
                                        ringIds={target ? target.ids : new Set()} floorIds={floorIds} selId={picked?.id} onPick={setPicked}
+                                       onUserPan={() => setFollow(false)}
                                        onView={(v) => {
                                            setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? {scale: v.scale} : o));
                                            clearTimeout(viewSave.current);
@@ -1641,6 +1652,10 @@ export default function MapPage({go}) {
                         <Tooltip title={player ? `Go to ${player.name}` : 'No player'} placement="left"><Button
                             icon={<UserOutlined/>} aria-label="Go to player" disabled={!player} onContextMenu={zoomCtx}
                             onClick={() => player && canvas.current?.flyTo([player.xy], 60)}/></Tooltip>
+                        <Tooltip title={follow ? 'Stop following' : 'Follow player'} placement="left"><Button
+                            icon={<AimOutlined/>} aria-label="Follow player" aria-pressed={follow}
+                            type={follow ? 'primary' : 'default'} disabled={!player} onContextMenu={zoomCtx}
+                            onClick={() => setFollow((f) => !f)}/></Tooltip>
                     </Space.Compact>
                     <div className="mapbg" onContextMenu={withContext([
                         {key: 'colour', icon: <EyeOutlined/>, label: 'Colour map', disabled: mode === 'colour'},

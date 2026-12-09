@@ -143,6 +143,19 @@ function TaskDrawer({
                         children: <Flex align="center" gap={6}>{t.impact.sev ?
                             <Mark sev={t.impact.sev} size={10}/> : null}{t.impact.label}</Flex>
                     }] : []),
+                    ...(t.needs?.length ? [{
+                        key: 'n',
+                        label: 'Needs',
+                        children: (
+                            <Flex wrap gap={4}>
+                                {t.needs.map((n) => (
+                                    <Tag key={n.name} style={{margin: 0}}>
+                                        {n.name}{n.perMin != null ? <span className="num"> · {n.perMin}/min</span> : null}
+                                    </Tag>
+                                ))}
+                            </Flex>
+                        )
+                    }] : []),
                     {
                         key: 's',
                         label: 'From',
