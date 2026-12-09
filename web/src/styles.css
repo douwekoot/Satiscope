@@ -2660,3 +2660,6 @@ button.sw:hover {
     border-color: var(--orange-hover);
     color: var(--ink);
 }
+.restable th {
+    white-space: nowrap;
+}

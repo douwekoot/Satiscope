@@ -249,7 +249,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   productivity and full speed), extractor output and container stock (`storage[].stock` from `geometry.js`), for the
   world, each area and each floor (`levels[].ids`). `checkNeeds(book, scope, needs)` is the shortfall check (amounts
   against stock in the scope, rates against the world's full-speed surplus; `buildFirst` puts raw items first). Served
-  at `GET /api/resources`; pure, so the planner and Work list call it directly. No UI yet (mock-up first).
+  at `GET /api/resources`; pure, so the planner and Work list call it directly. UI: `web/src/pages/Resources.jsx` (rail item Resources: items table with Made/Used/Net/In containers/State, one item's by-area split, Check a build through the same endpoint; Add to Work makes `res:` tasks in phase Fix). Shortfall wording is terse and lives in `web/src/resourcetext.js` (`−42/min Iron Plate, build more lines`; no sentences, `test/resourcetext.test.js`). Stores `sc-res-area/check/where` are per world.
 - `src/doctor.js`: factory doctor, rule-based. `diagnose(data, areas)` groups `getFactory` machines into lines (area +
   building + recipe) and finds starved lines (`limit`: input at a belt/pipe tier rate, flagged `likely`; `supply`: world
   makes too little; `delivery`: enough made, too little arrives), backed-up lines (`blocked`) and generators (`fuel`,
