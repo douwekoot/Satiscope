@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Satiscope minimap overlay mock-up</title>
+<meta name="claude:search" content="Mock-up of a small always-on-top minimap window for a Satisfactory companion app, shown over a game screen, plus its Overlay settings page. Dark Ant Design look with one orange accent. Also known as a game overlay or HUD map.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dayjs/1.11.13/dayjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/antd/5.22.2/antd.min.js"></script>
+<style>
+:root{--ground:#1a1a1c;--surface:#202023;--raised:#28282c;--border:#303034;--text:#f5f5f5;--text2:#d4d4d4;--text3:#a3a3a3;--orange:#ff6f00}
+*{box-sizing:border-box}body{margin:0;background:var(--ground);color:var(--text);font:14px/1.5 Roboto,system-ui,sans-serif}
+h1{font-size:20px;font-weight:500;margin:0 0 4px}h2{font-size:14px;font-weight:500;margin:0 0 8px;color:var(--text2)}
+.wrap{max-width:1180px;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.note{color:var(--text3);margin:0 0 16px}
+.game{position:relative;isolation:isolate;aspect-ratio:16/9;background:#101214;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.game svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.game .tag{position:absolute;left:12px;top:10px;color:#5d646b;font-size:12px}
+.ov{position:absolute;z-index:2;overflow:hidden;border:1px solid rgba(255,255,255,.28);background:#0d151c}
+.ov.round{border-radius:50%}.ov.sq{border-radius:6px}
+.ov svg{width:100%;height:100%;display:block}
+.ov .cell{position:absolute;left:8px;bottom:6px;font-size:11px;color:#e6e6e6;font-variant-numeric:tabular-nums;text-shadow:0 0 3px #000}
+.ov .ctl{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:3px;opacity:0;transition:opacity .15s}
+.ov:hover .ctl,.ov.show .ctl{opacity:1}
+.ov .ctl button{width:22px;height:22px;border:1px solid #5a5a5f;background:rgba(32,32,35,.92);color:#f5f5f5;border-radius:4px;cursor:pointer;font-size:13px;line-height:1;padding:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px}
+.setrow{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--border)}
+.setrow:first-of-type{border-top:0}.setrow label,.setrow>span{color:var(--text2)}
+.ctlr{display:flex;flex-direction:column;gap:2px;align-items:flex-end}.ctlr .hint{color:var(--text3);font-size:12px;text-align:right}
+.ctlr .ant-slider{width:100%;min-width:160px}
+kbd{background:var(--raised);border:1px solid #6b6b70;border-radius:4px;padding:1px 6px;font:12px Roboto,sans-serif}
+.cap{margin-top:8px;color:var(--text3);font-size:12px}
+.limits{margin-top:16px}.limits li{margin:2px 0;color:var(--text2)}
+</style></head><body>
+<div class="wrap">
+<section><h1>Minimap overlay</h1><p class="note">A small Satiscope window that stays above the game. Mock-up on made-up positions; the real one draws the same map as the Map page.</p>
+<div id="game"></div>
+<p class="cap">Bottom right is the default corner. Hover shows the zoom and close buttons, unless click-through is on.</p></section>
+<section><div id="settings"></div></section>
+</div>
+<script>
+const {useState}=React;const A=antd;const h=React.createElement;
+function MapSvg({round,rot,zoom}){
+  const s=1/zoom;const vb=`${-80*s} ${-80*s} ${160*s} ${160*s}`;
+  const belts=[[-90,-20,-10,-20],[-10,-20,-10,30],[-10,30,60,30],[-40,-70,-40,10],[-40,10,-10,10],[10,-60,10,30]];
+  return h('svg',{viewBox:vb,preserveAspectRatio:'xMidYMid slice'},
+   h('g',{transform:`rotate(${rot?-45:0})`},
+    h('rect',{x:-300,y:-300,width:600,height:600,fill:'#0d151c'}),
+    h('g',{stroke:'#26343f',strokeWidth:.4},[...Array(13)].map((_,i)=>h('line',{key:'a'+i,x1:-120+i*20,y1:-300,x2:-120+i*20,y2:300})),[...Array(13)].map((_,i)=>h('line',{key:'b'+i,y1:-120+i*20,x1:-300,y2:-120+i*20,x2:300}))),
+    h('path',{d:'M-140 40 C-100 10 -80 60 -30 50 S40 90 100 60 L140 140 L-140 140Z',fill:'#16242d'}),
+    belts.map((b,i)=>h('line',{key:i,x1:b[0],y1:b[1],x2:b[2],y2:b[3],stroke:'#8d96a0',strokeWidth:1.1})),
+    [[-40,-70],[-40,10],[10,-60],[60,30],[-10,30]].map((p,i)=>h('rect',{key:i,x:p[0]-5,y:p[1]-5,width:10,height:10,fill:'#c9ced4',stroke:'#0d151c',strokeWidth:.8})),
+    h('rect',{x:-45,y:5,width:10,height:10,fill:'none',stroke:'#ff6f00',strokeWidth:1.6})),
+   h('g',null,h('circle',{r:5.5,fill:'#e8e8e8',stroke:'#1a1a1c',strokeWidth:1}),h('path',{d:'M0 -11 L5 -4 L-5 -4Z',fill:'#e8e8e8',transform:rot?'':'rotate(40)'})));
+}
+function Overlay({o,style}){
+  const px=o.size;return h('div',{className:'ov '+(o.shape==='round'?'round':'sq')+(o.click?'':' show'),style:{width:px,height:px,opacity:o.opacity/100,...style}},
+    h(MapSvg,{round:o.shape==='round',rot:o.rotate,zoom:o.zoom}),
+    h('span',{className:'cell'},'C4 · 1:'+Math.round(1000/o.zoom)),
+    o.click?null:h('div',{className:'ctl'},h('button',{'aria-label':'Zoom in'},'+'),h('button',{'aria-label':'Zoom out'},'−'),h('button',{'aria-label':'Hide overlay'},'×')));
+}
+const CORNER={tl:{left:16,top:16},tr:{right:16,top:16},bl:{left:16,bottom:16},br:{right:16,bottom:16}};
+function Row({label,hint,children}){return h('div',{className:'setrow'},h('span',null,label),h('div',{className:'ctlr'},children,hint?h('span',{className:'hint'},hint):null));}
+function App(){
+  const [o,set]=useState({on:true,corner:'br',size:260,opacity:85,zoom:1.4,shape:'round',click:false,rotate:false,follow:true,game:true});
+  const u=(k)=>(v)=>set({...o,[k]:v});
+  const scale=.62;
+  return h(A.ConfigProvider,{theme:{algorithm:A.theme.darkAlgorithm,token:{colorPrimary:'#ff6f00',colorBgBase:'#1a1a1c',colorBgContainer:'#202023',colorBgElevated:'#28282c',colorBorder:'#6b6b70',colorBorderSecondary:'#303034',colorInfo:'#d4d4d4',colorSuccess:'#d4d4d4',borderRadius:6,fontFamily:'Roboto,system-ui,sans-serif'}}},
+   h(React.Fragment,null,
+    ReactDOM.createPortal?null:null,
+    h('div',null)));
+}
+function Game({o}){
+  return h('div',{className:'game'},
+    h('svg',{className:'bg',viewBox:'0 0 160 90',preserveAspectRatio:'none'},h('rect',{width:160,height:90,fill:'#14181b'}),h('path',{d:'M0 62 Q40 48 80 60 T160 52 V90 H0Z',fill:'#1a2025'}),h('path',{d:'M0 74 Q50 64 90 72 T160 68 V90 H0Z',fill:'#1f262c'})),
+    h('span',{className:'tag'},'Game view (borderless window)'),
+    o.on?h(Overlay,{o,style:{...CORNER[o.corner],transform:'scale('+(o.size>0?1:1)+')',transformOrigin:'center',position:'absolute',width:o.size*.8,height:o.size*.8}}):null);
+}
+function Settings({o,set}){
+  const u=(k)=>(v)=>set({...o,[k]:v});
+  return h('div',{className:'card'},h('h2',null,'Settings · Overlay'),
+    h(Row,{label:'Show overlay',hint:'Also with the hotkey'},h(A.Switch,{checked:o.on,onChange:u('on'),'aria-label':'Show overlay'})),
+    h(Row,{label:'Hotkey',hint:'Works while the game has focus'},h(A.Input,{value:'Ctrl + Alt + M',readOnly:true,style:{width:160},'aria-label':'Hotkey'})),
+    h(Row,{label:'Corner'},h(A.Segmented,{size:'small',value:o.corner,onChange:u('corner'),options:[{value:'tl',label:'Top left'},{value:'tr',label:'Top right'},{value:'bl',label:'Bottom left'},{value:'br',label:'Bottom right'}]})),
+    h(Row,{label:'Shape'},h(A.Segmented,{size:'small',value:o.shape,onChange:u('shape'),options:[{value:'round',label:'Round'},{value:'sq',label:'Square'}]})),
+    h(Row,{label:'Size',hint:o.size+' px'},h(A.Slider,{min:160,max:480,step:10,value:o.size,onChange:u('size')})),
+    h(Row,{label:'Opacity',hint:o.opacity+' %'},h(A.Slider,{min:30,max:100,step:5,value:o.opacity,onChange:u('opacity')})),
+    h(Row,{label:'Zoom',hint:'Scroll over the overlay to change it'},h(A.Slider,{min:.6,max:4,step:.1,value:o.zoom,onChange:u('zoom')})),
+    h(Row,{label:'Follow player',hint:'Centred on you, north up'},h(A.Switch,{checked:o.follow,onChange:u('follow'),'aria-label':'Follow player'})),
+    h(Row,{label:'Turn with player',hint:'Map turns so you face up'},h(A.Switch,{checked:o.rotate,onChange:u('rotate'),'aria-label':'Turn with player'})),
+    h(Row,{label:'Click through',hint:'Mouse clicks reach the game. Use the hotkey to hide it'},h(A.Switch,{checked:o.click,onChange:u('click'),'aria-label':'Click through'})),
+    h('ul',{className:'limits'},h('li',null,'Shows over Satisfactory in borderless or windowed mode.'),h('li',null,'Not over exclusive fullscreen: Windows hides other windows there.'),h('li',null,'Satiscope never touches the game process.')));
+}
+function Root(){
+  const [o,set]=useState({on:true,corner:'br',size:260,opacity:85,zoom:1.4,shape:'round',click:false,rotate:false,follow:true});
+  const theme={algorithm:A.theme.darkAlgorithm,token:{colorPrimary:'#ff6f00',colorBgBase:'#1a1a1c',colorBgContainer:'#202023',colorBgElevated:'#28282c',colorBorder:'#6b6b70',colorBorderSecondary:'#303034',colorInfo:'#d4d4d4',colorSuccess:'#d4d4d4',borderRadius:6}};
+  return h(A.ConfigProvider,{theme},h(React.Fragment,null,
+    ReactDOM.createPortal(h(Game,{o}),document.getElementById('game')),
+    ReactDOM.createPortal(h(Settings,{o,set}),document.getElementById('settings'))));
+}
+ReactDOM.createRoot(document.getElementById('root')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'root'}))).render(h(Root));
+</script></body></html>
