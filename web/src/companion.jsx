@@ -7,6 +7,23 @@ import {setWorldScope} from './worldscope.js';
 const Ctx = createContext(null);
 export const useCompanion = () => useContext(Ctx);
 
+/* While an update is restarting the app: whole seconds left, counting 2 then 1 (null when not restarting). The
+   installer's own time varies, so the count only tells that the restart has begun; it stays at 1 until the page reloads. */
+export function useRestartCountdown(update) {
+    const restarting = update?.busy === 'restarting';
+    const [left, setLeft] = useState(null);
+    useEffect(() => {
+        if (!restarting) {
+            setLeft(null);
+            return undefined;
+        }
+        setLeft(2);
+        const id = setTimeout(() => setLeft(1), 1000);
+        return () => clearTimeout(id);
+    }, [restarting]);
+    return restarting ? left ?? 2 : null;
+}
+
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${url}: ${r.status}`))));
 
 export function CompanionProvider({children}) {

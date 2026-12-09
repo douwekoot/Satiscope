@@ -797,7 +797,7 @@ const MapCanvas = forwardRef(function MapCanvas({
                                                     floorIds,
                                                     selId,
                                                     onPick,
-                                                    onView,
+                                                    onView, onUserPan,
                                                     onHover,
                                                     areaFor,
                                                     icons,
@@ -902,7 +902,14 @@ const MapCanvas = forwardRef(function MapCanvas({
         clampView();
         dirty.current = true;
     };
-    useImperativeHandle(ref, () => ({flyTo, zoomTo, zoom: (f) => zoom(f), whole, view: () => view.current}));
+        /* Moves the view to a point at the current zoom (follow mode). */
+    const centerOn = (xy) => {
+        view.current = {...view.current, cx: xy[0], cy: xy[1]};
+        fitted.current = true;
+        clampView();
+        dirty.current = true;
+    };
+    useImperativeHandle(ref, () => ({flyTo, centerOn, zoomTo, zoom: (f) => zoom(f), whole, view: () => view.current}));
     // What the last frame drew, on the wrapper element (browser tests read it).
     const report = (plan) => {
         const d = wrap.current?.dataset;
@@ -1316,7 +1323,10 @@ const MapCanvas = forwardRef(function MapCanvas({
         }
         const dx = e.clientX - d.x;
         const dy = e.clientY - d.y;
-        if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
+        if (!d.moved && Math.abs(dx) + Math.abs(dy) > 3) {
+            d.moved = true;
+            onUserPan?.();
+        }
         if (!d.moved) return;
         v.cx = d.cx - dx / v.scale;
         v.cy = d.cy - dy / v.scale;

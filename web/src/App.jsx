@@ -38,7 +38,7 @@ import {
 } from '@ant-design/icons';
 import {C, themeConfig} from './theme.js';
 import {ServerHead, TABS as SERVER_TABS, useServerTab} from './server/shared.jsx';
-import {CompanionProvider, useCompanion} from './companion.jsx';
+import {CompanionProvider, useCompanion, useRestartCountdown} from './companion.jsx';
 import {NoSaves, noWorlds, postWorld, StatusLine, WorldsModal, WorldSwitcher} from './worlds.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import {useDoctorLifecycle} from './doctorstate.jsx';
@@ -493,6 +493,7 @@ function RightClickMenu() {
 function RestartOverlay() {
     const {update} = useCompanion();
     const restarting = update?.busy === 'restarting';
+    const restartIn = useRestartCountdown(update);
     const was = useRef(false);
     useEffect(() => {
         if (restarting) {
@@ -505,9 +506,8 @@ function RestartOverlay() {
     return (
         <Flex className="restarting" role="alert" align="center" justify="center" vertical gap={12}>
             <SyncOutlined spin aria-hidden="true" style={{fontSize: 24}}/>
-            <Typography.Text strong>Restarting Satiscope…</Typography.Text>
-            <Typography.Text type="secondary">Installing {displayVersion(update.latest?.version || '')}. This takes a
-                moment.</Typography.Text>
+            <Typography.Text strong>Restarting in {restartIn} sec.</Typography.Text>
+            <Typography.Text type="secondary">Installing {displayVersion(update.latest?.version || '')}.</Typography.Text>
         </Flex>
     );
 }

@@ -836,3 +836,21 @@ test('zoomed out, a small text box hides and takes no clicks; a large one stays'
     await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
     expect(errors).toEqual([]);
 });
+
+test('Follow player keeps the map on the player until you drag it', async ({page}) => {
+    const errors = await openApp(page);
+    await page.getByRole('menuitem', {name: 'Map'}).click();
+    const canvas = page.locator('canvas.bigmap');
+    await expect(canvas).toBeVisible();
+    const follow = page.getByRole('button', {name: 'Follow player'});
+    await expect(follow).toBeEnabled();
+    await follow.click();
+    await expect(follow).toHaveAttribute('aria-pressed', 'true');
+    const box = await canvas.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 40, {steps: 5});
+    await page.mouse.up();
+    await expect(follow).toHaveAttribute('aria-pressed', 'false');
+    expect(errors).toEqual([]);
+});
