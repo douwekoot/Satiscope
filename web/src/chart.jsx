@@ -4,6 +4,7 @@
 // page share a crosshair: the parent holds { t, id } and every chart draws the line; the hovered one shows the tooltip.
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {C} from './theme.js';
+import {gapsOf} from './chartgaps.js';
 
 export const SERIES_STYLE = {
     solid: {dash: undefined, width: 2},
@@ -150,8 +151,7 @@ export function TimeChart({
     }), [series, t, W, lo, hi, from, to, gapMs, height]);
 
     // time gaps (game off or paused): a hatched band with a dashed edge, so a break reads as "no data", not as a flat line
-    const gaps = [];
-    if (gapMs) for (let i = 1; i < t.length; i++) if (t[i] - t[i - 1] > gapMs) gaps.push({a: t[i - 1], b: t[i]});
+    const gaps = gapsOf(t, from, to, gapMs);
 
     if (!W) return <div ref={ref} className="tchart" style={{height}}/>;
 

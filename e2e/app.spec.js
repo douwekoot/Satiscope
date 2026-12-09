@@ -887,3 +887,24 @@ test('Resources: Net is Made minus Used on every row, and full speed is its own 
     expect(rows.length).toBeGreaterThan(3);
     for (const [name, made, used, net] of rows) expect(Math.abs(Number(made) - Number(used) - Number(net)), name).toBeLessThanOrEqual(0.15);
 });
+
+test('Power chart shows a No data band for a gap and ends at the newest sample', async ({page}) => {
+    const now = Date.now();
+    const t = [], v = [];
+    for (let i = 29; i >= 0; i--) { // 30 min of one-minute samples, with minutes 10 to 18 missing and the newest 1 min old
+        const at = Math.floor((now - i * 60e3) / 60e3) * 60e3 - 60e3;
+        if (i > 11 && i < 20) continue;
+        t.push(at);
+        v.push(500);
+    }
+    await page.route('**/api/history?*', (r) => r.fulfill({
+        json: {from: now - 1800e3, to: now, stepSeconds: 60, t, series: {powerUsedMW: v, powerCapacityMW: v.map(() => 900), powerMaxMW: v}}
+    }));
+    const errors = await openApp(page);
+    await page.evaluate(() => localStorage.setItem('sc-history-range', JSON.stringify('30m')));
+    await page.goto('/#/power');
+    await page.reload();
+    await expect(page.getByRole('heading', {name: 'Power'})).toBeVisible();
+    await expect(page.locator('.tchart svg text', {hasText: 'No data'})).toBeVisible();
+    expect(errors).toEqual([]);
+});

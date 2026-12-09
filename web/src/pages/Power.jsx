@@ -10,6 +10,7 @@ import {RULES, buildModel, plural} from '../model.jsx';
 import {DetailLead, Mark, PowerMeter, RefMark, Split, cropBox, fmt, isRed} from '../common.jsx';
 import {TimeChart} from '../chart.jsx';
 import ForecastCard from '../forecast.jsx';
+import {liveEnd} from '../chartgaps.js';
 import {HistoryGate, RangePick, S, gapOf, lastOf, useHistory, useRange} from '../history.jsx';
 import MiniMap from '../map/MiniMap.jsx';
 
@@ -59,7 +60,7 @@ function PowerGraph({data, info, hover, setHover, now}) {
                         series={series}
                         t={t}
                         from={data.from}
-                        to={data.to}
+                        to={live ? liveEnd(t, data.to, gapMs) : data.to}
                         gapMs={gapMs}
                         unit=" MW"
                         digits={0}
