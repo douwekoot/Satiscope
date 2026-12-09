@@ -1,0 +1,231 @@
+// Resources: every item the factory makes, uses and stores (GET /api/resources, src/resources.js), one item's split by
+// area, and a build check that compares planned amounts and rates with stock. Net and state use full speed, so a stalled
+// line still counts as a need. Shortfalls are one terse line (resourcetext.js), not sentences. Short is orange as the
+// attention colour; spare is grey.
+import {useEffect, useMemo, useState} from 'react';
+import {Button, Card, Empty, Flex, Grid, Input, InputNumber, Segmented, Select, Statistic, Table, Typography} from 'antd';
+import {PlusOutlined, SearchOutlined} from '@ant-design/icons';
+import {useCompanion} from '../companion.jsx';
+import {Mark, fmt} from '../common.jsx';
+import {needLine, shortLine, taskText} from '../resourcetext.js';
+import {useStore} from '../store.js';
+import {C} from '../theme.js';
+
+const POLL_MS = 10000;
+const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), 1).replace(/\.0$/, '');
+const stateOf = (r) => (r.netMax < 0 ? 'short' : r.netMax === 0 ? 'balanced' : 'spare');
+const STATE = {short: ['orange', 'Short'], balanced: ['idle', 'Balanced'], spare: ['grey', 'Spare']};
+
+/* The book (null while loading, false without live data); reloads every 10 s and when the shown world changes. */
+function useBook() {
+    const {live} = useCompanion();
+    const [book, setBook] = useState(null);
+    const has = !!live?.factories;
+    useEffect(() => {
+        let on = true;
+        const load = () => fetch('/api/resources').then((r) => (r.ok ? r.json() : false)).catch(() => false)
+            .then((x) => on && setBook(x && x.items ? x : false));
+        load();
+        const id = setInterval(load, POLL_MS);
+        return () => {
+            on = false;
+            clearInterval(id);
+        };
+    }, [has]);
+    return book;
+}
+
+/* The shortfall check for the needs listed, asked of the server. */
+function useCheck(needs, area, floor) {
+    const [res, setRes] = useState(null);
+    const qs = useMemo(() => {
+        const p = new URLSearchParams();
+        for (const n of needs) if (n.name && n.value > 0) p.append(n.kind === 'rate' ? 'rate' : 'need', `${n.name}:${n.value}`);
+        if (area) p.set('area', area);
+        if (area && floor != null) p.set('floor', floor);
+        return p.toString();
+    }, [needs, area, floor]);
+    useEffect(() => {
+        if (!/need=|rate=/.test(qs)) {
+            setRes(null);
+            return undefined;
+        }
+        let on = true;
+        const t = setTimeout(() => fetch(`/api/resources?${qs}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+            .then((x) => on && setRes(x)), 250);
+        return () => {
+            on = false;
+            clearTimeout(t);
+        };
+    }, [qs]);
+    return res;
+}
+
+function StateCell({r}) {
+    const [sev, label] = STATE[stateOf(r)];
+    return <Flex align="center" gap={6} style={{whiteSpace: 'nowrap'}}><Mark sev={sev} size={10}/>{label}</Flex>;
+}
+
+export default function Resources() {
+    const narrow = !Grid.useBreakpoint().lg;
+    const book = useBook();
+    const [scope, setScope] = useStore('sc-res-area', undefined);
+    const [filter, setFilter] = useStore('sc-res-filter', 'all');
+    const [q, setQ] = useState('');
+    const [pick, setPick] = useState(null);
+    const [needs, setNeeds] = useStore('sc-res-check', []);
+    const [where, setWhere] = useStore('sc-res-where', {area: undefined, floor: undefined});
+    const [tasks, setTasks] = useStore('sc-work-user', []);
+
+    const area = book ? book.areas.find((a) => a.id === scope) : null;
+    const items = area ? area.items : book?.items ?? [];
+    const rows = useMemo(() => {
+        const ql = q.trim().toLowerCase();
+        return items.filter((r) => (filter === 'all' || (filter === 'short' ? r.netMax < 0 : r.raw))
+            && (!ql || r.name.toLowerCase().includes(ql)));
+    }, [items, filter, q]);
+    const world = book?.items ?? [];
+    const selected = items.find((r) => r.name === pick) ?? items.find((r) => r.netMax < 0) ?? items[0];
+
+    const checkArea = book?.areas.find((a) => a.id === where.area);
+    const check = useCheck(needs, where.area, where.floor);
+    const whereText = checkArea ? [checkArea.name, checkArea.floors.find((f) => f.id === where.floor)?.name
+        || (where.floor != null ? `Floor ${checkArea.floors.find((f) => f.id === where.floor)?.number}` : '')].filter(Boolean).join(', ') : 'Whole world';
+
+    if (book === null) return <Card size="small" loading/>;
+    if (!book) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No factory data yet."/></Card>;
+
+    const nShort = world.filter((r) => r.netMax < 0).length;
+    const mined = world.filter((r) => r.raw).reduce((s, r) => s + r.made, 0);
+    const stock = world.reduce((s, r) => s + r.stock, 0);
+
+    const itemOpts = world.map((r) => ({value: r.name, label: r.name}));
+    const setNeed = (i, patch) => setNeeds(needs.map((n, j) => (j === i ? {...n, ...patch} : n)));
+    const shortNeeds = check?.needs?.filter((n) => !n.ok) ?? [];
+    const taskKey = (n) => `res:${where.area ?? 'world'}:${where.floor ?? ''}:${n.kind}:${n.name}`;
+    const allAdded = shortNeeds.length > 0 && shortNeeds.every((n) => tasks.some((t) => t.key === taskKey(n)));
+    const addToWork = () => setTasks([...tasks, ...shortNeeds.filter((n) => !tasks.some((t) => t.key === taskKey(n))).map((n) => ({
+        key: taskKey(n), text: taskText(needLine(n), where.area ? whereText : ''), phase: 'fix', project: 'none', area: where.area ?? null,
+    }))]);
+
+    const num = (v) => <span className="num">{v}</span>;
+    const list = (
+        <Card size="small" title="Items" extra={<span className="sub">{rows.length} of {items.length}</span>}>
+            <Flex gap={8} wrap style={{marginBottom: 12}}>
+                <Select aria-label="Scope" value={scope ?? ''} onChange={(v) => setScope(v || undefined)}
+                        style={{width: narrow ? '100%' : 180}}
+                        options={[{value: '', label: 'Whole world'}, ...book.areas.map((a) => ({value: a.id, label: a.name}))]}/>
+                <Input allowClear aria-label="Find an item" prefix={<SearchOutlined style={{color: C.text3}}/>}
+                       placeholder="Find an item" value={q} onChange={(e) => setQ(e.target.value)}
+                       style={{flex: 1, minWidth: 140}}/>
+                <Segmented aria-label="Show" value={filter} onChange={setFilter}
+                           options={[{value: 'all', label: 'All'}, {value: 'short', label: 'Short'}, {value: 'raw', label: 'Raw'}]}/>
+            </Flex>
+            <Table size="small" className="restable" pagination={false} scroll={{x: 660, y: 520}} rowKey="name" dataSource={rows}
+                   locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No items match."/>}}
+                   rowClassName={(r) => (r.name === selected?.name ? 'picked' : '')}
+                   onRow={(r) => ({
+                       tabIndex: 0, style: {cursor: 'pointer'}, onClick: () => setPick(r.name),
+                       onKeyDown: (e) => {
+                           if (e.key === 'Enter' || e.key === ' ') {
+                               e.preventDefault();
+                               setPick(r.name);
+                           }
+                       },
+                   })}
+                   columns={[
+                       {title: 'Item', dataIndex: 'name', width: 130, sorter: (a, b) => a.name.localeCompare(b.name)},
+                       {title: <span style={{whiteSpace: 'nowrap'}}>Made /min</span>, dataIndex: 'made', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, '')), sorter: (a, b) => a.made - b.made},
+                       {title: 'Used /min', dataIndex: 'used', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, '')), sorter: (a, b) => a.used - b.used},
+                       {title: 'Net /min', dataIndex: 'netMax', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.netMax - b.netMax},
+                       {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, dataIndex: 'stock', align: 'right', width: 130, render: (v) => num(fmt(v)), sorter: (a, b) => a.stock - b.stock},
+                       {title: 'State', key: 's', render: (_, r) => <StateCell r={r}/>},
+                   ]}/>
+            <div className="sub" style={{marginTop: 8}}>Made and Used are what the machines do now. Net and State use full speed.</div>
+        </Card>
+    );
+
+    const byArea = selected ? book.areas.map((a) => ({a, r: a.items.find((x) => x.name === selected.name)})).filter((x) => x.r) : [];
+    const detail = (
+        <Card size="small" title={selected?.name ?? 'Item'}>
+            {selected ? (
+                <Flex vertical gap={16}>
+                    <Flex align="center" gap={8} data-testid="res-lead">
+                        <Mark sev={STATE[stateOf(selected)][0]} size={10}/>
+                        <span>{selected.netMax < 0
+                            ? shortLine(selected, [...book.areas].map((a) => ({name: a.name, perMin: a.items.find((x) => x.name === selected.name)?.netMax ?? 0}))
+                                .filter((x) => x.perMin > 0).sort((a, b) => b.perMin - a.perMin)[0] ?? null)
+                            : `${signed(selected.netMax)}/min ${selected.name}`}</span>
+                    </Flex>
+                    <Table size="small" pagination={false} rowKey={(x) => x.a.id} scroll={{x: 420}} dataSource={byArea}
+                           locale={{emptyText: 'Not in any area'}}
+                           columns={[
+                               {title: 'Area', key: 'n', render: (_, x) => x.a.name},
+                               {title: 'Made', key: 'm', align: 'right', render: (_, x) => num(fmt(x.r.made, 1).replace(/\.0$/, ''))},
+                               {title: 'Used', key: 'u', align: 'right', render: (_, x) => num(fmt(x.r.used, 1).replace(/\.0$/, ''))},
+                               {title: 'Net', key: 'x', align: 'right', render: (_, x) => num(signed(x.r.netMax))},
+                               {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, key: 's', align: 'right', width: 130, render: (_, x) => num(fmt(x.r.stock))},
+                           ]}/>
+                    <Flex vertical gap={8} style={{borderTop: '1px solid var(--border)', paddingTop: 12}}>
+                        <Typography.Text strong>Check a build</Typography.Text>
+                        <Flex gap={8} wrap align="center">
+                            <Select aria-label="Check where" allowClear placeholder="Whole world" value={where.area}
+                                    style={{width: 180}} onChange={(v) => setWhere({area: v, floor: undefined})}
+                                    options={book.areas.map((a) => ({value: a.id, label: a.name}))}/>
+                            {checkArea?.floors?.length ? (
+                                <Select aria-label="Check floor" allowClear placeholder="All floors" value={where.floor}
+                                        style={{width: 140}} onChange={(v) => setWhere({...where, floor: v})}
+                                        options={checkArea.floors.map((f) => ({value: f.id, label: f.name || `Floor ${f.number}`}))}/>
+                            ) : null}
+                        </Flex>
+                        {needs.length ? needs.map((n, i) => {
+                            const c = check?.needs?.find((x) => x.name === n.name && x.kind === n.kind);
+                            return (
+                                <Flex key={i} gap={8} align="center" wrap>
+                                    <Select aria-label="Need item" showSearch value={n.name} options={itemOpts} style={{flex: '1 1 150px', minWidth: 130}}
+                                            onChange={(v) => setNeed(i, {name: v})}/>
+                                    <InputNumber aria-label="Need amount" min={0} value={n.value} style={{width: 96}}
+                                                 onChange={(v) => setNeed(i, {value: v ?? 0})}/>
+                                    <Select aria-label="Need unit" value={n.kind} style={{width: 100}} onChange={(v) => setNeed(i, {kind: v})}
+                                            options={[{value: 'amount', label: 'items'}, {value: 'rate', label: 'per min'}]}/>
+                                    <span className="num sub" style={{width: 88, textAlign: 'right'}}>{c ? `has ${fmt(c.have, 1).replace(/\.0$/, '')}` : ''}</span>
+                                    {c ? <Mark sev={c.ok ? 'grey' : 'orange'} size={10} title={c.ok ? 'Enough' : 'Short'}/> : <span style={{width: 12}}/>}
+                                    <Button size="small" type="text" aria-label="Remove item" onClick={() => setNeeds(needs.filter((_, j) => j !== i))}>Remove</Button>
+                                </Flex>
+                            );
+                        }) : <span className="sub">No items yet.</span>}
+                        {shortNeeds.length ? (
+                            <Flex vertical gap={4} data-testid="res-short" style={{border: '1px solid var(--border)', borderRadius: 6, padding: '8px 12px'}}>
+                                {shortNeeds.map((n) => <span key={n.name + n.kind}>{needLine(n)}</span>)}
+                            </Flex>
+                        ) : null}
+                        <Flex gap={8}>
+                            <Button icon={<PlusOutlined/>} onClick={() => setNeeds([...needs, {name: selected.name, kind: 'amount', value: 100}])}>Add item</Button>
+                            <Button type="primary" disabled={!shortNeeds.length || allAdded} onClick={addToWork}>{allAdded ? 'Added to Work' : 'Add to Work'}</Button>
+                        </Flex>
+                    </Flex>
+                </Flex>
+            ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No items."/>}
+        </Card>
+    );
+
+    const stat = (title, value, suffix) => (
+        <Card.Grid hoverable={false} style={{flex: '1 1 150px', width: 'auto', padding: '10px 16px'}}>
+            <Statistic title={title} value={value} suffix={suffix}/>
+        </Card.Grid>
+    );
+    return (
+        <div className="stack">
+            <Card size="small" className="topgrid" styles={{body: {padding: 0, display: 'flex', flexWrap: 'wrap'}}}>
+                {stat('Items tracked', world.length)}
+                {stat('Short at full speed', nShort)}
+                {stat('Raw mined', Math.round(mined), '/min')}
+                {stat('In containers', stock)}
+            </Card>
+            <Flex gap={16} vertical={narrow} align="flex-start">
+                <div style={{flex: '1.25 1 0', minWidth: 0, width: narrow ? '100%' : undefined}}>{list}</div>
+                <div style={{flex: '1 1 0', minWidth: 0, width: narrow ? '100%' : undefined}}>{detail}</div>
+            </Flex>
+        </div>
+    );
+}
