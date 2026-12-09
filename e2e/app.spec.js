@@ -912,7 +912,10 @@ test('Power chart shows a No data band for a gap and ends at the newest sample',
 test('the overlay window shows the map around the player and changes its width with the buttons', async ({page}) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/');
+    await page.evaluate(() => fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({overlay: {clickThrough: false, viewM: 800}})}));
     await page.goto('/#/overlay');
+    await page.reload();
     const root = page.locator('.mmroot');
     await expect(root).toBeVisible();
     await expect(root.locator('canvas').first()).toBeVisible();
@@ -920,7 +923,7 @@ test('the overlay window shows the map around the player and changes its width w
     await expect(page.locator('.mmcell')).toContainText('800 m');
     await page.getByRole('button', {name: 'Zoom out'}).click({force: true});
     await expect(page.locator('.mmcell')).toContainText('1.0 km'); // 1000 m: the width follows the companion's setting
-    await page.evaluate(() => fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({overlay: {viewM: 800}})}));
+    await page.evaluate(() => fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({overlay: {viewM: 1600, clickThrough: true}})}));
     expect(errors).toEqual([]);
 });
 
@@ -928,9 +931,9 @@ test('Settings has an Overlay section that saves the hotkey area, corner and sha
     await openApp(page, '#/settings');
     await page.getByRole('menuitem', {name: 'Overlay'}).click();
     await expect(page.getByRole('heading', {name: 'Overlay'})).toBeVisible();
-    await page.getByText('Top left', {exact: true}).click();
+    await page.getByText('Top right', {exact: true}).click();
     await expect(page.locator('.ant-message')).toContainText(/Applied|Saved/);
     const o = await page.evaluate(() => fetch('/api/settings').then((r) => r.json()).then((d) => d.overlay));
-    expect(o.corner).toBe('tl');
-    await page.getByText('Bottom right', {exact: true}).click();
+    expect(o.corner).toBe('tr');
+    await page.getByText('Top left', {exact: true}).click();
 });

@@ -4,14 +4,14 @@
 export const OVERLAY_DEFAULTS = {
     enabled: false, // shown now; the hotkey flips it
     hotkey: 'Ctrl+Alt+M',
-    corner: 'br', // tl, tr, bl, br
+    corner: 'tl', // tl, tr, bl, br
     monitor: 'cursor', // 'cursor' = the display the mouse is on when the overlay opens, 'primary'
-    size: 260, // px, the window is square
+    size: 240, // px, the window is square
     opacity: 85, // percent
-    viewM: 800, // metres of map across the window
-    shape: 'round', // round, square
-    clickThrough: false, // mouse clicks pass to the game
-    turn: false, // the map turns so the player faces up (else north is up)
+    viewM: 1600, // metres of map across the window
+    shape: 'square', // round, square
+    clickThrough: true, // mouse clicks pass to the game
+    turn: true, // the map turns so the player faces up (else north is up)
 };
 
 export const CORNERS = ['tl', 'tr', 'bl', 'br'];
