@@ -448,6 +448,8 @@ All settings keys: [companion.config.example.json](companion.config.example.json
 - [x] Work areas, Floor stack and Section view
 - [x] 3D models (as built and rebuild designs)
 - [x] Desktop app and autostart
+- [x] Minimap overlay above the game
+- [ ] Satiscope game mod: a small mod that sends the player's position and facing many times a second, for a fully live minimap (FRM sends everything at one rate, too slow for this)
 
 Open [issues](https://github.com/douwekoot/Satiscope/issues) list proposed features and known problems.
 
