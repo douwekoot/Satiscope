@@ -8,7 +8,10 @@ import {CloseOutlined, MinusOutlined, PlusOutlined} from '@ant-design/icons';
 import {useCompanion, useStaticLayers} from '../companion.jsx';
 import {buildModel} from '../model.jsx';
 import {useStore} from '../store.js';
-import MapCanvas, {cellOf, prepStatic} from '../map/MapCanvas.jsx';
+import MapCanvas, {FILTERS0, cellOf, mergeFilters, prepStatic, problemIdsOf} from '../map/MapCanvas.jsx';
+import {areaKey, useCategories} from '../map/cats.jsx';
+import {resolveNetworks, useNetworks} from '../map/networks.jsx';
+import {usePins} from '../map/pins.jsx';
 import {useAreaIcons, useMapDetail} from '../map/areaicon.jsx';
 import {useNodeIcons} from '../map/nodeicons.js';
 import {useWorldBg} from '../map/worldbg.js';
@@ -60,9 +63,22 @@ export default function OverlayView() {
     const S = useMemo(() => prepStatic(st), [st]);
     const [layers] = useStore('sc-map-layers', LAYERS0);
     const [mode] = useStore('sc-map-bg', 'dark');
+    const [fltRaw] = useStore('sc-map-filters', FILTERS0);
+    const flt = useMemo(() => mergeFilters(fltRaw), [fltRaw]);
+    const [onlyProblems] = useStore('sc-map-only-problems', false);
+    const problemIds = useMemo(() => problemIdsOf(M), [M]);
     const bg = useWorldBg(mode);
     const [detail] = useMapDetail();
-    const [areaIcons] = useAreaIcons(status?.health?.world || 'default');
+    const world = status?.health?.world || 'default';
+    const [areaIcons] = useAreaIcons(world);
+    const [pins] = usePins(world);
+    const CATS = useCategories(world);
+    const N = useNetworks(world);
+    const areaKeys = useMemo(() => [...M.areas.map((a) => areaKey(a.id)), ...pins.filter((p) => p.box && !p.shape).map((p) => p.id)], [M.areas, pins]);
+    const areaHidden = useMemo(() => new Set(areaKeys.filter((k) => CATS.isHidden(k))), [areaKeys, CATS.hiddenList, CATS.cats, CATS.of]); // eslint-disable-line react-hooks/exhaustive-deps
+    const areaCats = useMemo(() => new Map(areaKeys.map((k) => [k, CATS.catOf(k)?.name]).filter(([, n]) => n)), [areaKeys, CATS.cats, CATS.of]); // eslint-disable-line react-hooks/exhaustive-deps
+    const netCtx = useMemo(() => ({machines: [...M.machines, ...M.generators, ...M.extractors, ...M.storage].map((x) => x.xy), switches: M.switches}), [M]);
+    const netDraw = useMemo(() => resolveNetworks(S, N.nets, netCtx).filter((n) => !N.hidden.includes(n.id)), [S, N.nets, N.hidden, netCtx]);
     const nodeIcons = useNodeIcons();
     // The player is drawn here as an arrow in the middle, not as a map marker.
     const L = useMemo(() => new Set(layers.filter((l) => l !== 'players')), [layers]);
@@ -121,7 +137,8 @@ export default function OverlayView() {
              onWheel={(e) => setView(e.deltaY < 0 ? 1 / VIEW_STEP : VIEW_STEP)}>
             <div className="mmmap" style={{width: big, height: big, marginLeft: (o.size - big) / 2, marginTop: (o.size - big) / 2}} ref={mapEl}>
                 <MapCanvas ref={canvas} M={M} S={S} layers={L} bg={bg} mode={mode} detail={detail} icons={nodeIcons}
-                           areaIcons={areaIcons} pins={[]} onlyProblems={false} problemIds={NONE} ringIds={NONE} selId={null}
+                           areaIcons={areaIcons} pins={pins} filters={flt} nets={netDraw} areaHidden={areaHidden} areaCats={areaCats}
+                           onlyProblems={onlyProblems} problemIds={problemIds} ringIds={NONE} selId={null}
                            onPick={() => {}}/>
             </div>
             {px != null ? <Facing ref={arrowEl}/> : <div className="mmnone">Waiting for the player</div>}
