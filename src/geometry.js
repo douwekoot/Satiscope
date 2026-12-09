@@ -137,6 +137,10 @@ const machineExtra = (m) => ({
 /** Live layers: refreshed each poll. */
 export function liveLayers(d = {}) {
     return {
+        // The game's own item table (FRM getProdStats): per minute now and at full speed, generators' fuel and water included.
+        items: arr(d.getProdStats).filter((p) => p?.Name).map((p) => ({
+            name: p.Name, made: num(p.CurrentProd), makeMax: num(p.MaxProd), used: num(p.CurrentConsumed), useMax: num(p.MaxConsumed),
+        })),
         factories: points(d.getFactory, (m) => ({
             kind: m.Name,
             recipe: m.Recipe,

@@ -240,7 +240,7 @@ Metrics:
 Every item's flow and stock, from the live layers (no extra FRM request). `503` without live data.
 
 - No query: `{items, areas}`. `items` is the world, `areas[]` is `{id, name, role, hub, items, floors: [{id, number, name, items}]}`.
-  A row is `{name, raw, made, used, net, makeMax, useMax, netMax, stock}`: `made`/`used`/`net` per minute at the current
+  A world row's flows (`items`) come from the game's item table when FRM or the save gives one (`worldFrom: 'game'`: generators' fuel and water count); areas and floors sum machines and extractors. `net` is `made - used` and `netMax` is `makeMax - useMax`, each on its own basis. A row is `{name, raw, made, used, net, makeMax, useMax, netMax, stock}`: `made`/`used`/`net` per minute at the current
   productivity (idle and blocked machines count 0), `makeMax`/`useMax`/`netMax` per minute at full speed (what a line asks
   for when nothing starves it), `stock` the items in containers. Extractors count as makers of their resource.
 - `?area=A1`: only that area's entry (`404` if unknown).

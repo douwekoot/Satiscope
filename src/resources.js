@@ -37,6 +37,18 @@ function tally(machines, extractors, storages) {
     return map;
 }
 
+/* World totals from the game's own item table when there is one: it counts what generators burn, which the machines
+   lists do not carry. Stock still comes from the containers. Per area the flows stay a sum of machines and extractors. */
+function withTable(map, table) {
+    if (!table.length) return map;
+    const out = new Map();
+    for (const t of table) {
+        out.set(t.name, {made: num(t.made), used: num(t.used), makeMax: num(t.makeMax), useMax: num(t.useMax), stock: map.get(t.name)?.stock ?? 0});
+    }
+    for (const [name, v] of map) if (!out.has(name) && v.stock) out.set(name, {...blank(), stock: v.stock});
+    return out;
+}
+
 const rows = (map) => [...map.entries()].map(([name, v]) => ({
     name,
     raw: RAW.has(name),
@@ -55,6 +67,7 @@ const rows = (map) => [...map.entries()].map(([name, v]) => ({
  *   Row: { name, raw, made, used, net, makeMax, useMax, netMax (per min), stock (items in containers) }
  */
 export function resourcesOf(live = {}, areas = []) {
+    const table = arr(live.items);
     const factories = arr(live.factories), extractors = arr(live.extractors), storage = arr(live.storage);
     const byId = (list) => new Map(list.map((x) => [x.id, x]));
     const f = byId(factories), e = byId(extractors), s = byId(storage);
@@ -63,7 +76,9 @@ export function resourcesOf(live = {}, areas = []) {
         ids.map((id) => e.get(id)).filter(Boolean),
         ids.map((id) => s.get(id)).filter(Boolean));
     return {
-        items: rows(tally(factories, extractors, storage)),
+        items: rows(withTable(tally(factories, extractors, storage), table)),
+        // 'game': world flows are the game's item table (generators included); 'machines': summed from machines and extractors.
+        worldFrom: table.length ? 'game' : 'machines',
         areas: arr(areas).map((a) => ({
             id: a.id,
             name: a.name,
