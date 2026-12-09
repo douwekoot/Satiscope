@@ -2663,3 +2663,79 @@ button.sw:hover {
 .restable th {
     white-space: nowrap;
 }
+
+/* Minimap overlay window (#/overlay, web/src/pages/Overlay.jsx): the window is transparent, the round or square frame is CSS. */
+html.overlay, html.overlay body, html.overlay #root {
+    background: transparent;
+    height: 100vh;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.mmroot {
+    position: relative;
+    overflow: hidden;
+    background: #0d151c;
+    border: 1px solid rgba(255, 255, 255, .3);
+    user-select: none;
+}
+
+.mmroot.round {
+    border-radius: 50%;
+}
+
+.mmroot.square {
+    border-radius: 6px;
+}
+
+.mmmap {
+    position: absolute;
+    pointer-events: none;
+}
+
+.mmfacing {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    pointer-events: none;
+}
+
+.mmnone, .mmcell {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: #e6e6e6;
+    font-size: 11px;
+    text-shadow: 0 0 3px #000;
+    pointer-events: none;
+}
+
+.mmnone {
+    top: 50%;
+    margin-top: 14px;
+}
+
+.mmcell {
+    bottom: 7%;
+}
+
+.mmctl {
+    position: absolute;
+    right: 12%;
+    top: 14%;
+    opacity: 0;
+    transition: opacity .15s;
+}
+
+.mmroot.square .mmctl {
+    right: 6px;
+    top: 6px;
+}
+
+.mmroot:hover .mmctl, .mmctl:focus-within {
+    opacity: 1;
+}

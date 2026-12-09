@@ -7,6 +7,7 @@
 import {readFileSync, existsSync, writeFileSync, mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {OVERLAY_DEFAULTS} from './overlay.js';
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -56,6 +57,7 @@ export function loadConfig(explicit) {
         alerts: {...DEFAULTS.alerts, ...(raw.alerts || {})},
         history: {...DEFAULTS.history, ...(raw.history || {})},
         forecast: {...DEFAULTS.forecast, ...(raw.forecast || {})},
+        overlay: {...OVERLAY_DEFAULTS, ...(raw.overlay || {})},
         backups: {...DEFAULTS.backups, ...(raw.backups || {})},
         updates: {...DEFAULTS.updates, ...(raw.updates || {})},
         server: {...DEFAULTS.server, ...(raw.server || {})},
