@@ -144,6 +144,7 @@ export function buildModel(live, status) {
         name: p.name,
         online: p.online,
         hp: p.hp,
+        rot: p.rot, // facing, degrees clockwise from east (UE yaw)
         xy: [m(p.x), m(p.y)]
     }));
     const p = health.power;

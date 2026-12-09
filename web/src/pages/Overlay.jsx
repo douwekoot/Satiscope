@@ -1,0 +1,102 @@
+/* The minimap overlay: a small window above the game (electron/main.cjs opens it at #/overlay). No page chrome. The map
+   is centred on the player at a fixed width in metres and cannot be panned; it is the Map page's own canvas.
+   Settings come from /api/settings (the Overlay section on the Settings page); the window itself is sized, placed and
+   made click-through by the desktop app. */
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {Button, Space} from 'antd';
+import {CloseOutlined, MinusOutlined, PlusOutlined} from '@ant-design/icons';
+import {useCompanion, useStaticLayers} from '../companion.jsx';
+import {buildModel} from '../model.jsx';
+import {useStore} from '../store.js';
+import MapCanvas, {cellOf, prepStatic} from '../map/MapCanvas.jsx';
+import {useAreaIcons, useMapDetail} from '../map/areaicon.jsx';
+import {useNodeIcons} from '../map/nodeicons.js';
+import {useWorldBg} from '../map/worldbg.js';
+import {LAYERS0} from '../shared.js';
+
+const NONE = new Set();
+const OVERLAY0 = {enabled: true, size: 260, viewM: 800, shape: 'round', clickThrough: false, turn: false};
+const VIEW_STEP = 1.25;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+const postOverlay = (patch) => fetch('/api/settings', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({overlay: patch}),
+}).catch(() => {});
+
+/* The overlay's options, read now and again whenever the companion says they changed. */
+export function useOverlayOptions() {
+    const [o, setO] = useState(OVERLAY0);
+    useEffect(() => {
+        let dead = false;
+        const read = () => fetch('/api/settings').then((r) => r.json()).then((d) => {
+            if (!dead && d.overlay) setO({...OVERLAY0, ...d.overlay});
+        }).catch(() => {});
+        read();
+        const id = setInterval(read, 2000);
+        return () => {
+            dead = true;
+            clearInterval(id);
+        };
+    }, []);
+    return o;
+}
+
+/* Facing arrow in the middle of the overlay: the player is always there. angle = degrees clockwise from the top. */
+function Facing({angle}) {
+    return (
+        <svg className="mmfacing" viewBox="-12 -12 24 24" aria-hidden="true" style={{transform: `rotate(${angle}deg)`}}>
+            <path d="M0 -10 L7 7 L0 3 L-7 7Z" fill="#f5f5f5" stroke="#1a1a1c" strokeWidth="1.4" strokeLinejoin="round"/>
+        </svg>
+    );
+}
+
+export default function OverlayView() {
+    const {live, status} = useCompanion();
+    const o = useOverlayOptions();
+    const M = useMemo(() => buildModel(live, status), [live, status]);
+    const st = useStaticLayers();
+    const S = useMemo(() => prepStatic(st), [st]);
+    const [layers] = useStore('sc-map-layers', LAYERS0);
+    const [mode] = useStore('sc-map-bg', 'dark');
+    const bg = useWorldBg(mode);
+    const [detail] = useMapDetail();
+    const [areaIcons] = useAreaIcons(status?.health?.world || 'default');
+    const nodeIcons = useNodeIcons();
+    // The player is drawn here as an arrow in the middle, not as a map marker.
+    const L = useMemo(() => new Set(layers.filter((l) => l !== 'players')), [layers]);
+    const canvas = useRef(null);
+    const player = M.players.find((p) => p.online) || M.players[0];
+    const px = player?.xy?.[0];
+    const py = player?.xy?.[1];
+    const facing = player?.rot || 0;
+    const scale = o.size / o.viewM; // px per metre
+    useEffect(() => {
+        if (px != null) canvas.current?.zoomTo([px, py], scale);
+    }, [px, py, scale, M.machines.length, o.size]);
+    // The canvas is wider than the window so a turned map still fills the round or square frame.
+    const big = Math.ceil(o.size * 1.45);
+    const turn = o.turn ? -90 - facing : 0;
+    const setView = (f) => postOverlay({viewM: clamp(Math.round(o.viewM * f / 50) * 50, 100, 8000)});
+    const cell = px != null ? cellOf(px, py) : null;
+    return (
+        <div className={`mmroot ${o.shape === 'round' ? 'round' : 'square'}`} style={{width: o.size, height: o.size}}
+             onWheel={(e) => setView(e.deltaY < 0 ? 1 / VIEW_STEP : VIEW_STEP)}>
+            <div className="mmmap" style={{width: big, height: big, marginLeft: (o.size - big) / 2, marginTop: (o.size - big) / 2, transform: `rotate(${turn}deg)`}}>
+                <MapCanvas ref={canvas} M={M} S={S} layers={L} bg={bg} mode={mode} detail={detail} icons={nodeIcons}
+                           areaIcons={areaIcons} pins={[]} onlyProblems={false} problemIds={NONE} ringIds={NONE} selId={null}
+                           onPick={() => {}}/>
+            </div>
+            {px != null ? <Facing angle={o.turn ? 0 : facing + 90}/> : <div className="mmnone">Waiting for the player</div>}
+            {cell ? <span className="mmcell num">{cell} · {o.viewM >= 1000 ? `${(o.viewM / 1000).toFixed(1)} km` : `${o.viewM} m`}</span> : null}
+            {o.clickThrough ? null : (
+                <Space.Compact orientation="vertical" className="mmctl">
+                    <Button size="small" icon={<PlusOutlined/>} aria-label="Zoom in" onClick={() => setView(1 / VIEW_STEP)}/>
+                    <Button size="small" icon={<MinusOutlined/>} aria-label="Zoom out" onClick={() => setView(VIEW_STEP)}/>
+                    <Button size="small" icon={<CloseOutlined/>} aria-label="Hide overlay" onClick={() => postOverlay({enabled: false})}/>
+                </Space.Compact>
+            )}
+        </div>
+    );
+}

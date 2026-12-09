@@ -12,6 +12,7 @@ import {resourcesOf, checkNeeds} from './resources.js';
 import {USER_DIR, saveSetting} from './config.js';
 import {ALERT_DEFAULTS, cleanAlertSettings} from './alerts.js';
 import {HISTORY_DEFAULTS, cleanHistorySettings} from './history.js';
+import {OVERLAY_DEFAULTS, cleanOverlaySettings} from './overlay.js';
 import {FORECAST_DEFAULTS, cleanForecastSettings, forecastOf} from './forecast.js';
 import {BACKUP_DEFAULTS, cleanBackupSettings} from './backups.js';
 import {UPDATE_DEFAULTS, cleanUpdateSettings} from './updater.js';
@@ -92,6 +93,7 @@ export class CompanionServer {
                     alertEngine = null, // AlertEngine whose options the settings panel reads and changes
                     settingsFile = null, // where changed settings are saved; null = only until the companion stops
                     history = null, // HistoryStore behind /api/history (null: those endpoints answer 503)
+                    overlay = {}, // minimap overlay options (src/overlay.js)
                     forecast = {}, // forecast thresholds (src/forecast.js FORECAST_DEFAULTS)
                     updater = null, // Updater (src/updater.js): /api/update and the updates settings; null under --demo
                     backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
@@ -130,6 +132,7 @@ export class CompanionServer {
         });
         updater?.setOnChange?.(() => this.broadcast('update', updater.info()));
         this.forecastOpts = {...FORECAST_DEFAULTS, ...forecast};
+        this.overlayOpts = {...OVERLAY_DEFAULTS, ...overlay};
         this.summary = null; // newest Summary (analysis.analyze), for the forecast's live battery flow
         this.alerts = []; // recent alerts, newest last (the desktop app shows them as toasts)
         this.feed = []; // newest last: { id, time, text, severity, topic }
@@ -596,12 +599,14 @@ export class CompanionServer {
             alerts: this.alertEngine ? {...this.alertEngine.opts} : null,
             history: this.history ? {...this.history.opts} : null,
             forecast: {...this.forecastOpts},
+            overlay: {...this.overlayOpts},
             backups: this.backups ? {...this.backups.opts} : null,
             updates: this.updater ? {...this.updater.opts} : null,
             defaults: {
                 alerts: {...ALERT_DEFAULTS},
                 history: {...HISTORY_DEFAULTS},
                 forecast: {...FORECAST_DEFAULTS},
+                overlay: {...OVERLAY_DEFAULTS},
                 backups: {...BACKUP_DEFAULTS},
                 updates: {...UPDATE_DEFAULTS}
             },
@@ -659,10 +664,11 @@ export class CompanionServer {
         if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
         const body = await this.#readJson(req, res);
         if (!body) return;
-        if (!('alerts' in body) && !('history' in body) && !('forecast' in body) && !('backups' in body) && !('updates' in body)) return json(res, {error: 'Nothing to change: send alerts, history, forecast, backups and/or updates'}, 400);
+        if (!('alerts' in body) && !('history' in body) && !('forecast' in body) && !('overlay' in body) && !('backups' in body) && !('updates' in body)) return json(res, {error: 'Nothing to change: send alerts, history, forecast, overlay, backups and/or updates'}, 400);
         let alerts;
         let historyChange;
         let forecastChange;
+        let overlayChange;
         let backups;
         let updates;
         try {
@@ -673,6 +679,7 @@ export class CompanionServer {
                 const m = {...this.forecastOpts, ...forecastChange};
                 if (m.warnMinutes > m.watchMinutes) throw new Error('warnMinutes must not be larger than watchMinutes');
             }
+            if ('overlay' in body) overlayChange = cleanOverlaySettings(body.overlay);
             if ('backups' in body) backups = cleanBackupSettings(body.backups);
             if ('updates' in body) updates = cleanUpdateSettings(body.updates);
         } catch (e) {
@@ -697,6 +704,11 @@ export class CompanionServer {
         if (forecastChange) {
             this.forecastOpts = {...this.forecastOpts, ...forecastChange};
             saves.push(['forecast', {...this.forecastOpts}]);
+        }
+        if (overlayChange) {
+            this.overlayOpts = {...this.overlayOpts, ...overlayChange};
+            saves.push(['overlay', {...this.overlayOpts}]);
+            this.broadcast('settings', {overlay: {...this.overlayOpts}});
         }
         if (backups) {
             const next = {...this.backups.opts, ...backups};

@@ -234,6 +234,8 @@ machines. Change all of this under Settings in the map. Changes are saved in the
 To try the notifications without the game, run `npm run app -- --demo --demo-alerts`. Windows only shows notifications
 for the installed app, because it needs the Start menu shortcut.
 
+**Overlay.** The desktop app can show a small minimap window above the game: the map centred on you, round or square, with your facing arrow. Turn it on in **Settings** > **Overlay**; the hotkey (default Ctrl+Alt+M) shows and hides it while the game has focus. You choose the corner, display, size, opacity, how many metres it shows, whether the map turns with you, and click through (mouse clicks reach the game). It shows over borderless and windowed mode, not over exclusive fullscreen (Windows hides other windows there). It is a window of its own and does not touch the game.
+
 **Backups.** While the companion runs, it copies your newest world saves (the three most recently played worlds) to
 `%APPDATA%\Satiscope\backups\<save name>\`, at startup and then every 30 minutes. A save is copied only when it changed
 since its last copy, and the newest 20 copies per save are kept; older copies are deleted from the backups folder only.

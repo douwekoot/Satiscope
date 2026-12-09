@@ -15,8 +15,9 @@
 // http://127.0.0.1:<port> load in the app; http(s) links elsewhere open in the default browser. The app never
 // reads the FRM token; the companion stays bound to 127.0.0.1.
 'use strict';
-const {app, BrowserWindow, Menu, Tray, Notification, shell, dialog, screen, session} = require('electron');
+const {app, BrowserWindow, Menu, Tray, Notification, shell, dialog, screen, session, globalShortcut} = require('electron');
 const {toastFor, SseParser} = require('./notify.cjs');
+const {cornerPosition, circleRects} = require('./overlaywin.cjs');
 const {spawn} = require('node:child_process');
 const {parseArgs} = require('node:util');
 const http = require('node:http');
@@ -433,6 +434,113 @@ function listenForAlerts() {
     connect();
 }
 
+// ---- minimap overlay ----
+// A second, small window above the game: the map centred on the player (#/overlay, web/src/pages/Overlay.jsx). It is a
+// separate window of this app and never touches the game. It shows over borderless and windowed fullscreen, not over
+// exclusive fullscreen. Options live in the companion's settings (key overlay); this follows them over SSE `settings`.
+let overlay = null; // BrowserWindow
+let overlayOpts = null; // the options last read
+let overlayKey = null; // the hotkey registered now
+
+function apiJson(method, pathname, body) {
+    return new Promise((resolve) => {
+        const data = body ? JSON.stringify(body) : null;
+        const req = http.request(`${ORIGIN}${pathname}`, {
+            method,
+            timeout: 3000,
+            headers: data ? {'Content-Type': 'application/json', Origin: ORIGIN, 'Content-Length': Buffer.byteLength(data)} : {},
+        }, (res) => {
+            let text = '';
+            res.setEncoding('utf8');
+            res.on('data', (d) => (text += d));
+            res.on('end', () => {
+                try {
+                    resolve(JSON.parse(text));
+                } catch {
+                    resolve(null);
+                }
+            });
+        });
+        req.on('error', () => resolve(null));
+        req.on('timeout', () => req.destroy());
+        if (data) req.write(data);
+        req.end();
+    });
+}
+
+const closeOverlay = () => {
+    if (overlay && !overlay.isDestroyed()) overlay.destroy();
+    overlay = null;
+};
+
+function placeOverlay(o) {
+    const d = o.monitor === 'primary' ? screen.getPrimaryDisplay() : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    const pos = cornerPosition(d.workArea, o.size, o.corner);
+    overlay.setBounds({...pos, width: o.size, height: o.size});
+}
+
+function applyOverlay(o) {
+    overlayOpts = o;
+    // Hotkey: shows or hides the overlay through the companion's setting, so the Settings page follows.
+    if (o.hotkey !== overlayKey) {
+        if (overlayKey) globalShortcut.unregister(overlayKey);
+        overlayKey = null;
+        try {
+            if (globalShortcut.register(o.hotkey, () => apiJson('POST', '/api/settings', {overlay: {enabled: !overlayOpts?.enabled}}))) overlayKey = o.hotkey;
+            else console.log(`[app] overlay hotkey ${o.hotkey} is taken by another program`);
+        } catch (e) {
+            console.log(`[app] overlay hotkey: ${e.message}`);
+        }
+    }
+    if (!o.enabled) return closeOverlay();
+    if (!overlay || overlay.isDestroyed()) {
+        overlay = new BrowserWindow({
+            width: o.size, height: o.size, show: false, frame: false, transparent: true, backgroundColor: '#00000000',
+            resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
+            skipTaskbar: true, focusable: false, hasShadow: false, icon: ICON, webPreferences: WEB_PREFS,
+        });
+        overlay.setAlwaysOnTop(true, 'screen-saver'); // above a borderless fullscreen game
+        overlay.once('ready-to-show', () => overlay && overlay.showInactive());
+        overlay.on('closed', () => {
+            overlay = null;
+        });
+        overlay.loadURL(`${ORIGIN}/#/overlay`);
+    }
+    placeOverlay(o);
+    overlay.setOpacity(o.opacity / 100);
+    overlay.setIgnoreMouseEvents(!!o.clickThrough);
+    overlay.setShape(o.shape === 'round' ? circleRects(o.size) : []);
+}
+
+function watchOverlay() {
+    const read = () => apiJson('GET', '/api/settings').then((d) => d?.overlay && applyOverlay(d.overlay));
+    read();
+    let timer = null;
+    const retry = () => {
+        if (timer || quitting) return;
+        timer = setTimeout(() => {
+            timer = null;
+            connect();
+        }, 5000);
+    };
+    const connect = () => {
+        const req = http.get(`${ORIGIN}/api/events?only=settings`, (res) => {
+            if (res.statusCode !== 200) {
+                res.resume();
+                return retry();
+            }
+            read();
+            const parser = new SseParser((event, data) => event === 'settings' && data?.overlay && applyOverlay(data.overlay));
+            res.setEncoding('utf8');
+            res.on('data', (d) => parser.push(d));
+            res.on('end', retry);
+            res.on('error', retry);
+        });
+        req.on('error', retry);
+    };
+    connect();
+}
+
 // ---- browser mode ("app": false) ----
 const openInBrowser = () => shell.openExternal(`${ORIGIN}/`);
 
@@ -578,6 +686,7 @@ if (!app.requestSingleInstanceLock()) {
         if (!win) return; // closed while the companion started
         win.loadURL(`${ORIGIN}/`);
         listenForAlerts();
+        watchOverlay();
         watchSource();
         createWindowTray();
         if (ATTACH) followCompanion();
@@ -586,6 +695,7 @@ if (!app.requestSingleInstanceLock()) {
     app.on('window-all-closed', () => app.quit());
     app.on('will-quit', () => {
         quitting = true;
+        globalShortcut.unregisterAll();
         stopCompanion();
     });
     process.on('exit', stopCompanion);

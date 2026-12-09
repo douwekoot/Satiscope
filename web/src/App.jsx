@@ -51,6 +51,7 @@ import AppContextMenu from './contextmenu.jsx';
 import './styles.css';
 
 // Every page except the Dashboard (and Simple mode, which shares its code) loads as its own chunk when first opened.
+const OverlayView = lazy(() => import('./pages/Overlay.jsx'));
 const Overview = lazy(() => import('./pages/Overview.jsx'));
 const Doctor = lazy(() => import('./pages/Doctor.jsx'));
 const MapPage = lazy(() => import('./pages/MapPage.jsx'));
@@ -518,6 +519,15 @@ function RestartOverlay() {
 }
 
 export default function App() {
+    // The desktop app's minimap overlay window opens #/overlay: just the map, no shell, no notifications.
+    if (window.location.hash.startsWith('#/overlay')) {
+        document.documentElement.classList.add('overlay');
+        return (
+            <ConfigProvider theme={themeConfig}>
+                <ErrorBoundary><CompanionProvider><Suspense fallback={null}><OverlayView/></Suspense></CompanionProvider></ErrorBoundary>
+            </ConfigProvider>
+        );
+    }
     return (
         <ConfigProvider theme={themeConfig}>
             <AntApp message={{maxCount: 3}} notification={{placement: 'bottomRight'}}>
