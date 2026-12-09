@@ -2,7 +2,7 @@
    is centred on the player at a fixed width in metres and cannot be panned; it is the Map page's own canvas.
    Settings come from /api/settings (the Overlay section on the Settings page); the window itself is sized, placed and
    made click-through by the desktop app. */
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {forwardRef, useEffect, useMemo, useRef, useState} from 'react';
 import {Button, Space} from 'antd';
 import {CloseOutlined, MinusOutlined, PlusOutlined} from '@ant-design/icons';
 import {useCompanion, useStaticLayers} from '../companion.jsx';
@@ -44,13 +44,13 @@ export function useOverlayOptions() {
 }
 
 /* Facing arrow in the middle of the overlay: the player is always there. angle = degrees clockwise from the top. */
-function Facing({angle}) {
+const Facing = forwardRef(function Facing(_p, ref) {
     return (
-        <svg className="mmfacing" viewBox="-12 -12 24 24" aria-hidden="true" style={{transform: `rotate(${angle}deg)`}}>
+        <svg ref={ref} className="mmfacing" viewBox="-12 -12 24 24" aria-hidden="true">
             <path d="M0 -10 L7 7 L0 3 L-7 7Z" fill="#f5f5f5" stroke="#1a1a1c" strokeWidth="1.4" strokeLinejoin="round"/>
         </svg>
     );
-}
+});
 
 export default function OverlayView() {
     const {live, status} = useCompanion();
@@ -72,23 +72,70 @@ export default function OverlayView() {
     const py = player?.xy?.[1];
     const facing = player?.rot || 0;
     const scale = o.size / o.viewM; // px per metre
+    // The companion's data arrives once per FRM push (1 to 5 s). The view glides between samples instead of jumping:
+    // the player is placed where the last two samples say they are heading, and the drawn position chases that.
+    const sm = useRef({s: null, prev: null, cur: null, rot: null, turn: o.turn});
+    sm.current.turn = o.turn;
     useEffect(() => {
-        if (px != null) canvas.current?.zoomTo([px, py], scale);
-    }, [px, py, scale, M.machines.length, o.size]);
-    // The canvas is wider than the window so a turned map still fills the round or square frame.
+        if (px == null) return;
+        const now = performance.now();
+        const m = sm.current;
+        m.prev = m.s;
+        m.s = {x: px, y: py, r: facing, t: now};
+        if (!m.cur || Math.hypot(m.cur.x - px, m.cur.y - py) > 200) m.cur = {x: px, y: py}; // first sample or a teleport
+        if (m.rot == null) m.rot = facing;
+    }, [px, py, facing]);
     const big = Math.ceil(o.size * 1.45);
-    const turn = o.turn ? -90 - facing : 0;
+    const mapEl = useRef(null);
+    const arrowEl = useRef(null);
+    useEffect(() => {
+        let id;
+        let last = performance.now();
+        const loop = (now) => {
+            id = requestAnimationFrame(loop);
+            const dt = Math.min(0.25, (now - last) / 1000);
+            last = now;
+            const m = sm.current;
+            if (!m.s) return;
+            let tx = m.s.x;
+            let ty = m.s.y;
+            if (m.prev && m.s.t > m.prev.t) {
+                const gap = (m.s.t - m.prev.t) / 1000;
+                const f = Math.min((now - m.s.t) / 1000, Math.min(gap * 1.2, 3)); // never run on past the next expected sample
+                const vx = (m.s.x - m.prev.x) / gap;
+                const vy = (m.s.y - m.prev.y) / gap;
+                const v = Math.hypot(vx, vy);
+                const k = v > 80 ? 80 / v : 1; // no faster than 80 m/s: a jump is not a speed
+                tx += vx * k * f;
+                ty += vy * k * f;
+            }
+            const a = 1 - Math.exp(-dt / 0.22);
+            m.cur.x += (tx - m.cur.x) * a;
+            m.cur.y += (ty - m.cur.y) * a;
+            const dr = ((m.s.r - m.rot + 540) % 360) - 180; // shortest way round
+            m.rot += dr * (1 - Math.exp(-dt / 0.1));
+            canvas.current?.centerOn([m.cur.x, m.cur.y]);
+            if (mapEl.current) mapEl.current.style.transform = `rotate(${m.turn ? -90 - m.rot : 0}deg)`;
+            if (arrowEl.current) arrowEl.current.style.transform = `rotate(${m.turn ? 0 : m.rot + 90}deg)`;
+        };
+        id = requestAnimationFrame(loop);
+        return () => cancelAnimationFrame(id);
+    }, []);
+    useEffect(() => {
+        if (px != null) canvas.current?.zoomTo([sm.current.cur?.x ?? px, sm.current.cur?.y ?? py], scale);
+    }, [px != null, scale, M.machines.length, o.size]);
+    // The canvas is wider than the window so a turned map still fills the round or square frame.
     const setView = (f) => postOverlay({viewM: clamp(Math.round(o.viewM * f / 50) * 50, 100, 8000)});
     const cell = px != null ? cellOf(px, py) : null;
     return (
         <div className={`mmroot ${o.shape === 'round' ? 'round' : 'square'}`} style={{width: o.size, height: o.size}}
              onWheel={(e) => setView(e.deltaY < 0 ? 1 / VIEW_STEP : VIEW_STEP)}>
-            <div className="mmmap" style={{width: big, height: big, marginLeft: (o.size - big) / 2, marginTop: (o.size - big) / 2, transform: `rotate(${turn}deg)`}}>
+            <div className="mmmap" style={{width: big, height: big, marginLeft: (o.size - big) / 2, marginTop: (o.size - big) / 2}} ref={mapEl}>
                 <MapCanvas ref={canvas} M={M} S={S} layers={L} bg={bg} mode={mode} detail={detail} icons={nodeIcons}
                            areaIcons={areaIcons} pins={[]} onlyProblems={false} problemIds={NONE} ringIds={NONE} selId={null}
                            onPick={() => {}}/>
             </div>
-            {px != null ? <Facing angle={o.turn ? 0 : facing + 90}/> : <div className="mmnone">Waiting for the player</div>}
+            {px != null ? <Facing ref={arrowEl}/> : <div className="mmnone">Waiting for the player</div>}
             {cell ? <span className="mmcell num">{cell} · {o.viewM >= 1000 ? `${(o.viewM / 1000).toFixed(1)} km` : `${o.viewM} m`}</span> : null}
             {o.clickThrough ? null : (
                 <Space.Compact orientation="vertical" className="mmctl">

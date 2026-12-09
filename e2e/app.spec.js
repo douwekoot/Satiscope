@@ -920,6 +920,7 @@ test('the overlay window shows the map around the player and changes its width w
     await expect(root).toBeVisible();
     await expect(root.locator('canvas').first()).toBeVisible();
     await expect(page.locator('.mmfacing')).toBeVisible();
+    await expect.poll(() => page.locator('.mmmap').evaluate((e) => e.style.transform)).toMatch(/rotate\(/); // the frame loop runs
     await expect(page.locator('.mmcell')).toContainText('800 m');
     await page.getByRole('button', {name: 'Zoom out'}).click({force: true});
     await expect(page.locator('.mmcell')).toContainText('1.0 km'); // 1000 m: the width follows the companion's setting
