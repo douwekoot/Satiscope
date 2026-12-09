@@ -130,7 +130,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   test against a real server. Config key `server`. Not ported: the server's daily restart time (format undocumented).
   Web: `pages/Server.jsx` and `web/src/server/`; tabs are also a rail submenu (`#/server?show=<tab>`) with the active tab named in the page head; Performance uses `TimeChart`; graphs stay small.
 - `src/areas.js`: groups machines into areas (150 m single-link clusters) and derives tasks per area and phase
-  for the Work layer. Each task has a stable `key`; the map stores check-offs by it in `localStorage`. Floors are
+  for the Work layer. Each task has a stable `key` and, for stock, local and starved tasks, `needs` (`[{name, perMin?}]`, shown as Needs in the Work task window); the map stores check-offs by it in `localStorage`. Floors are
   named after the Personnel Elevator stops (`getElevators`). World-specific plan options come from the config's
   `areas` (defaults generic): `hubName` (default "Main factory"; the hub is the area with that name, else the
   largest production area), `halls` (stops that take all storage in their height band), `stockFloor` (null = no
@@ -245,6 +245,11 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   history + live battery flow from the Summary: level ok/watch/warn, minutes to the limit, battery time left). Served at
   `GET /api/forecast`; config key `forecast` (`windowMin`, `watchMinutes`, `warnMinutes`), changed through
   `POST /api/settings` (`cleanForecastSettings`).
+- `src/resources.js`: resource tracking. `resourcesOf(live, areas)` sums per item what machines make and use (current
+  productivity and full speed), extractor output and container stock (`storage[].stock` from `geometry.js`), for the
+  world, each area and each floor (`levels[].ids`). `checkNeeds(book, scope, needs)` is the shortfall check (amounts
+  against stock in the scope, rates against the world's full-speed surplus; `buildFirst` puts raw items first). Served
+  at `GET /api/resources`; pure, so the planner and Work list call it directly. UI: `web/src/pages/Resources.jsx` (rail item Resources: items table with Made/Used/Net/In containers/State, one item's by-area split, Check a build through the same endpoint; Add to Work makes `res:` tasks in phase Fix). Shortfall wording is terse and lives in `web/src/resourcetext.js` (`−42/min Iron Plate, build more lines`; no sentences, `test/resourcetext.test.js`). Stores `sc-res-area/check/where` are per world.
 - `src/doctor.js`: factory doctor, rule-based. `diagnose(data, areas)` groups `getFactory` machines into lines (area +
   building + recipe) and finds starved lines (`limit`: input at a belt/pipe tier rate, flagged `likely`; `supply`: world
   makes too little; `delivery`: enough made, too little arrives), backed-up lines (`blocked`) and generators (`fuel`,

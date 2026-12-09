@@ -4,6 +4,7 @@
 // page share a crosshair: the parent holds { t, id } and every chart draws the line; the hovered one shows the tooltip.
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {C} from './theme.js';
+import {gapsOf} from './chartgaps.js';
 
 export const SERIES_STYLE = {
     solid: {dash: undefined, width: 2},
@@ -81,7 +82,7 @@ function useWidth() {
 /**
  * t: bucket times (ms); series: [{ key, label, values, color, line: solid|dashed|dotted, marker, step, unit, name(i) }];
  * from/to: x range; gapMs: a jump larger than this breaks the line; yMax/yMin fixed or derived; symmetric: centre on 0;
- * events: [{ t, label }] drawn as red triangles on the baseline (fuse trips); hover: { t, id } shared; onHover(next).
+ * emptyText: shown when no series has a value (the frame is still drawn); events: [{ t, label }] drawn as red triangles on the baseline (fuse trips); hover: { t, id } shared; onHover(next).
  */
 export function TimeChart({
                               id,
@@ -103,9 +104,11 @@ export function TimeChart({
                               hover,
                               onHover,
                               label,
+                              emptyText,
                               labels = true
                           }) {
     const [ref, W] = useWidth();
+    const noData = !t.length || !series.some((s) => s.values.some((v) => v != null));
     const padL = unit.trim().length > 1 ? 68 : 48;
     const padR = labels && W > 480 ? 112 : 12;
     const padT = 10;
@@ -146,6 +149,9 @@ export function TimeChart({
         return {s, d, last};
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }), [series, t, W, lo, hi, from, to, gapMs, height]);
+
+    // time gaps (game off or paused): a hatched band with a dashed edge, so a break reads as "no data", not as a flat line
+    const gaps = gapsOf(t, from, to, gapMs);
 
     if (!W) return <div ref={ref} className="tchart" style={{height}}/>;
 
@@ -225,6 +231,26 @@ export function TimeChart({
                         <text x={X(x)} y={height - 4} textAnchor="middle">{timeLabel(x, span)}</text>
                     </g>
                 ))}
+                {gaps.length ? (
+                    <defs>
+                        <pattern id={`gap-${id}`} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                            <line x1={0} y1={0} x2={0} y2={6} stroke={C.line} strokeWidth={1}/>
+                        </pattern>
+                    </defs>
+                ) : null}
+                {gaps.map((g) => {
+                    const x1 = Math.max(padL, X(g.a));
+                    const x2 = Math.min(padL + pw, X(g.b));
+                    if (x2 - x1 < 2) return null;
+                    return (
+                        <g key={g.a} pointerEvents="none">
+                            <rect x={x1} y={padT} width={x2 - x1} height={ph} fill={`url(#gap-${id})`} opacity={0.6}/>
+                            <line x1={x1} x2={x1} y1={padT} y2={padT + ph} stroke={C.line} strokeDasharray="3 3"/>
+                            <line x1={x2} x2={x2} y1={padT} y2={padT + ph} stroke={C.line} strokeDasharray="3 3"/>
+                            {x2 - x1 > 70 ? <text x={(x1 + x2) / 2} y={padT + 14} textAnchor="middle">No data</text> : null}
+                        </g>
+                    );
+                })}
                 {events.map((ev) => <Marker key={ev.t} kind="triangle" x={X(ev.t)} y={padT + ph - 6} color={C.red}
                                             r={4}/>)}
                 {paths.map(({s, d, last}) => {
@@ -247,6 +273,11 @@ export function TimeChart({
                             <circle key={s.key} cx={hx} cy={Y(s.values[hi_])} r={4} fill={C.surface} stroke={s.color}
                                     strokeWidth={2}/>))}
                     </g>
+                ) : null}
+                {noData ? (
+                    <text x={padL + pw / 2} y={padT + ph / 2} textAnchor="middle" pointerEvents="none">
+                        {emptyText || 'No data in this period'}
+                    </text>
                 ) : null}
                 <rect x={padL} y={padT} width={pw} height={ph} fill="transparent" style={{cursor: 'crosshair'}}/>
             </svg>
