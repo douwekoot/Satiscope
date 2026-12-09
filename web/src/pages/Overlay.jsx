@@ -73,14 +73,13 @@ export default function OverlayView() {
     const facing = player?.rot || 0;
     const scale = o.size / o.viewM; // px per metre
     // The companion's data arrives once per FRM push (1 to 5 s). The view glides between samples instead of jumping:
-    // the player is placed where the last two samples say they are heading, and the drawn position chases that.
-    const sm = useRef({s: null, prev: null, cur: null, rot: null, turn: o.turn});
+    // the drawn position and facing ease toward the newest sample. Nothing is predicted: it never goes beyond the data.
+    const sm = useRef({s: null, cur: null, rot: null, turn: o.turn});
     sm.current.turn = o.turn;
     useEffect(() => {
         if (px == null) return;
         const now = performance.now();
         const m = sm.current;
-        m.prev = m.s;
         m.s = {x: px, y: py, r: facing, t: now};
         if (!m.cur || Math.hypot(m.cur.x - px, m.cur.y - py) > 200) m.cur = {x: px, y: py}; // first sample or a teleport
         if (m.rot == null) m.rot = facing;
@@ -97,18 +96,8 @@ export default function OverlayView() {
             last = now;
             const m = sm.current;
             if (!m.s) return;
-            let tx = m.s.x;
-            let ty = m.s.y;
-            if (m.prev && m.s.t > m.prev.t) {
-                const gap = (m.s.t - m.prev.t) / 1000;
-                const f = Math.min((now - m.s.t) / 1000, Math.min(gap * 1.2, 3)); // never run on past the next expected sample
-                const vx = (m.s.x - m.prev.x) / gap;
-                const vy = (m.s.y - m.prev.y) / gap;
-                const v = Math.hypot(vx, vy);
-                const k = v > 80 ? 80 / v : 1; // no faster than 80 m/s: a jump is not a speed
-                tx += vx * k * f;
-                ty += vy * k * f;
-            }
+            const tx = m.s.x;
+            const ty = m.s.y;
             const a = 1 - Math.exp(-dt / 0.22);
             m.cur.x += (tx - m.cur.x) * a;
             m.cur.y += (ty - m.cur.y) * a;
