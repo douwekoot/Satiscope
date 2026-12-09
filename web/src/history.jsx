@@ -135,7 +135,8 @@ export function HistoryGate({res, range, go, children}) {
     if (res.state === 'off') return empty('History is off',
         <Button icon={<SettingOutlined/>} onClick={() => go('settings')}>Open Settings</Button>);
     if (res.state === 'error') return empty('History couldn\'t be read, retrying in 30 seconds');
-    if (!n) return empty(w.custom ? `Nothing recorded from ${w.label}.` : `Nothing recorded in ${w.label}.`);
+    // An empty period still draws the chart frame; the chart itself says there is nothing in it.
+    if (!n && !res.data) return empty(w.custom ? `Nothing recorded from ${w.label}.` : `Nothing recorded in ${w.label}.`);
     return (
         <>
             {children}

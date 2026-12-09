@@ -130,7 +130,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   test against a real server. Config key `server`. Not ported: the server's daily restart time (format undocumented).
   Web: `pages/Server.jsx` and `web/src/server/`; tabs are also a rail submenu (`#/server?show=<tab>`) with the active tab named in the page head; Performance uses `TimeChart`; graphs stay small.
 - `src/areas.js`: groups machines into areas (150 m single-link clusters) and derives tasks per area and phase
-  for the Work layer. Each task has a stable `key`; the map stores check-offs by it in `localStorage`. Floors are
+  for the Work layer. Each task has a stable `key` and, for stock, local and starved tasks, `needs` (`[{name, perMin?}]`, shown as Needs in the Work task window); the map stores check-offs by it in `localStorage`. Floors are
   named after the Personnel Elevator stops (`getElevators`). World-specific plan options come from the config's
   `areas` (defaults generic): `hubName` (default "Main factory"; the hub is the area with that name, else the
   largest production area), `halls` (stops that take all storage in their height band), `stockFloor` (null = no

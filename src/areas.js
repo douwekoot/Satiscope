@@ -421,7 +421,8 @@ export function areasOf(live = {}, ctx = {}, opts = {}) {
 function tasksOf(a, {o, machineCircuitAreas, batteryOn, stockFloor, supplied, hubName}) {
     const t = [];
     // key: stable id of the task within its area (text carries live numbers), used to keep check-offs.
-    const add = (phase, text, key) => t.push({phase, text, key});
+    // needs: items the task needs, [{name, perMin?}], shown by the Work task window ("what it needs").
+    const add = (phase, text, key, needs) => t.push(needs?.length ? {phase, text, key, needs} : {phase, text, key});
     const n = a.counts;
     const idle = n.idle || 0, blocked = n.blocked || 0, producing = n.producing || 0, unpowered = n.unpowered || 0;
 
@@ -453,7 +454,7 @@ function tasksOf(a, {o, machineCircuitAreas, batteryOn, stockFloor, supplied, hu
                 // Done once the stock floor holds every product (belts can't be followed, so a stocked box counts).
                 const missing = a.makes.filter((name) => !stockFloor?.items.includes(name));
                 const where = stockFloor ? `${floorLabel(stockFloor)} in the ${hubName}` : `the ${hubName}'s ${o.stockFloor}`;
-                if (missing.length) add('stock', `Deliver ${missing.join(', ')} straight to ${where}.`, 'stock');
+                if (missing.length) add('stock', `Deliver ${missing.join(', ')} straight to ${where}.`, 'stock', missing.map((name) => ({name})));
             }
         }
         if (a.hub && o.localParts) {
@@ -461,7 +462,7 @@ function tasksOf(a, {o, machineCircuitAreas, batteryOn, stockFloor, supplied, hu
                 const parts = arr(f.takes).filter((x) => !x.raw && !supplied.has(x.name));
                 if (!parts.length) continue;
                 const list = parts.slice(0, 4).map((x) => `${x.name} ${x.perMin}`).join(', ') + (parts.length > 4 ? ` and ${parts.length - 4} more` : '');
-                add('local', `${floorLabel(f)} takes in ${list} per min: build those lines on this floor.`, `local:${floorLabel(f)}`);
+                add('local', `${floorLabel(f)} takes in ${list} per min: build those lines on this floor.`, `local:${floorLabel(f)}`, parts.map((x) => ({name: x.name, perMin: x.perMin})));
             }
         }
         if (a.floors.length >= 2) {
@@ -473,7 +474,8 @@ function tasksOf(a, {o, machineCircuitAreas, batteryOn, stockFloor, supplied, hu
         }
         if (a.factories && ((a.starved / a.factories) * 100 >= o.idlePct || (a.productivityPct ?? 100) < o.starvedPct)) {
             const missing = top(tally(a._prod.filter((m) => m.state === 'idle' || num(m.productivity) < o.starvedPct), (m) => m.inputs), 2);
-            add('fix', `Short of ${missing.length ? missing.join(' and ') : 'input'}: ${a.starved} of ${a.factories} machines starved, ${a.productivityPct ?? 0}% productive on average${missing.length ? `. Supply more ${missing.join(', ')}` : ''}.`, 'starved');
+            const needs = top(tally(a._prod.filter((m) => m.state === 'idle' || num(m.productivity) < o.starvedPct), (m) => m.inputs), 6).map((name) => ({name}));
+            add('fix', `Short of ${missing.length ? missing.join(' and ') : 'input'}: ${a.starved} of ${a.factories} machines starved, ${a.productivityPct ?? 0}% productive on average${missing.length ? `. Supply more ${missing.join(', ')}` : ''}.`, 'starved', needs);
         }
         if (a.machines >= o.smallArea) {
             if ((blocked / a.machines) * 100 >= o.blockedPct) {

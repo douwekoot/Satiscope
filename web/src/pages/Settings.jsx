@@ -29,7 +29,7 @@ import {
     SyncOutlined,
     ThunderboltOutlined
 } from '@ant-design/icons';
-import {useCompanion} from '../companion.jsx';
+import {useCompanion, useRestartCountdown} from '../companion.jsx';
 import {useStore} from '../store.js';
 import {SNOOZE_DEFAULT, SNOOZE_OPTIONS} from '../doctorstate.jsx';
 import {withContext} from '../contextmenu.jsx';
@@ -243,6 +243,7 @@ function AlertsSection() {
 function UpdatesSection() {
     const {message} = AntApp.useApp();
     const {update} = useCompanion();
+    const restartIn = useRestartCountdown(update);
     const {data, save} = useSection('updates');
     const [token, setToken] = useState('');
     const [busy, setBusy] = useState(null); // 'check' | 'install' | 'token'
@@ -265,10 +266,11 @@ function UpdatesSection() {
         setToken('');
         await post('/api/update/check', {});
     }, 'Token saved');
-    const working = ['downloading', 'installing'].includes(update.busy);
-    const status = update.busy === 'checking' ? 'Checking for updates.'
+    const working = ['downloading', 'installing', 'restarting'].includes(update.busy);
+    const status = restartIn != null ? `Restarting in ${restartIn} sec.`
+        : update.busy === 'checking' ? 'Checking for updates.'
         : update.busy === 'downloading' ? 'Downloading the update.'
-            : update.busy === 'installing' ? 'Installing...'
+            : update.busy === 'installing' ? 'Installing.'
                 : update.error ? update.error
                     : update.available ? `Version ${update.latest.version} is available.`
                         : update.checkedAt ? `Up to date (${when(update.checkedAt)})` : 'Not checked yet.';
