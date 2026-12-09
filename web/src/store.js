@@ -31,7 +31,19 @@ export function useStore(name, init) {
             if (k === key && src !== me.current) setState({key, v: n});
         };
         listeners.add(f);
-        return () => listeners.delete(f);
+        // Another window of the app (the minimap overlay) changed the same key: follow it.
+        const onStorage = (e) => {
+            if (e.key !== key || e.storageArea !== localStorage) return;
+            try {
+                setState({key, v: e.newValue == null ? init : JSON.parse(e.newValue)});
+            } catch { /* ignore */
+            }
+        };
+        window.addEventListener('storage', onStorage);
+        return () => {
+            listeners.delete(f);
+            window.removeEventListener('storage', onStorage);
+        };
     }, [key]);
     return [v, (n) => {
         setV(n);

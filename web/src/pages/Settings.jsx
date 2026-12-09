@@ -13,6 +13,7 @@ import {
     Menu,
     Slider,
     Popconfirm,
+    Segmented,
     Select,
     Skeleton,
     Switch,
@@ -24,6 +25,7 @@ import {
     BlockOutlined,
     CloudDownloadOutlined,
     FieldTimeOutlined,
+    BorderOutlined,
     MedicineBoxOutlined,
     SaveOutlined,
     SyncOutlined,
@@ -522,9 +524,87 @@ function MapSection() {
     );
 }
 
+/* Overlay: the small always-on-top minimap window (electron/main.cjs). The hotkey field records a key combination. */
+const OVERLAY_CORNERS = [{value: 'tl', label: 'Top left'}, {value: 'tr', label: 'Top right'}, {value: 'bl', label: 'Bottom left'}, {value: 'br', label: 'Bottom right'}];
+const KEY_NAMES = {' ': 'Space'};
+function hotkeyOf(e) {
+    const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+    if (!/^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4]))$/.test(k)) return null;
+    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
+    return mods.length ? [...mods, KEY_NAMES[k] || k].join('+') : null;
+}
+
+function OverlaySlider({id, label, value, min, max, step, unit, onSave}) {
+    const [v, setV] = useState(value);
+    useEffect(() => setV(value), [value]);
+    return (
+        <Row id={id} label={label}>
+            <Flex align="center" gap={12}>
+                <Slider id={id} min={min} max={max} step={step} value={v} style={{width: 180}} ariaLabelForHandle={label}
+                        tooltip={{open: false}} onChange={setV} onChangeComplete={onSave}/>
+                <span className="num setval">{v} {unit}</span>
+            </Flex>
+        </Row>
+    );
+}
+
+function OverlaySection() {
+    const {data, err, reload, save} = useSection('overlay');
+    const [hk, setHk] = useState(false);
+    if (!data) return err ? <LoadError title="Overlay" err={err} onRetry={reload}/> : <Skeleton active/>;
+    if (!data.overlay) return <Missing title="Overlay" text="This companion has no overlay options."/>;
+    const o = data.overlay;
+    const d = data.defaults.overlay;
+    const inApp = /Electron\//.test(navigator.userAgent);
+    return (
+        <Section title="Overlay"
+                 reset={<ResetButton label="overlay" disabled={sameAs(o, {...d, enabled: o.enabled})}
+                                     onClick={() => save({...d, enabled: o.enabled})}/>}>
+            {inApp ? null : (
+                <Typography.Paragraph type="secondary">
+                    The overlay is a window of the Satiscope desktop app. These settings apply when you use it.
+                </Typography.Paragraph>
+            )}
+            <SwitchRow id="ov-on" label="Show overlay" checked={o.enabled} onChange={(v) => save({enabled: v})}/>
+            <Row id="ov-key" label="Hotkey" wide>
+                <Input id="ov-key" readOnly value={hk ? 'Press the keys' : o.hotkey.replace(/\+/g, ' + ')} style={{width: 180}}
+                       onFocus={() => setHk(true)} onBlur={() => setHk(false)}
+                       onKeyDown={(e) => {
+                           if (e.key === 'Tab') return;
+                           e.preventDefault();
+                           if (e.key === 'Escape') return e.currentTarget.blur();
+                           const h = hotkeyOf(e);
+                           if (h) save({hotkey: h}).then(() => e.target.blur());
+                       }}/>
+                <Typography.Text type="secondary">Click the field, then press the keys. Shows or hides the overlay while the game has focus.</Typography.Text>
+            </Row>
+            <Row label="Corner">
+                <Segmented size="small" value={o.corner} options={OVERLAY_CORNERS} onChange={(v) => save({corner: v})}/>
+            </Row>
+            <Row label="Display">
+                <Segmented size="small" value={o.monitor} onChange={(v) => save({monitor: v})}
+                           options={[{value: 'cursor', label: 'Where the mouse is'}, {value: 'primary', label: 'Primary display'}]}/>
+            </Row>
+            <Row label="Shape">
+                <Segmented size="small" value={o.shape} onChange={(v) => save({shape: v})}
+                           options={[{value: 'round', label: 'Round'}, {value: 'square', label: 'Square', icon: <BorderOutlined/>}]}/>
+            </Row>
+            <OverlaySlider id="ov-size" label="Size" value={o.size} min={160} max={600} step={10} unit="px" onSave={(v) => save({size: v})}/>
+            <OverlaySlider id="ov-opacity" label="Opacity" value={o.opacity} min={30} max={100} step={5} unit="%" onSave={(v) => save({opacity: v})}/>
+            <OverlaySlider id="ov-view" label="Map width" value={o.viewM} min={200} max={4000} step={100} unit="m" onSave={(v) => save({viewM: v})}/>
+            <SwitchRow id="ov-turn" label="Turn with player" checked={o.turn} onChange={(v) => save({turn: v})}/>
+            <SwitchRow id="ov-click" label="Click through" checked={o.clickThrough} onChange={(v) => save({clickThrough: v})}/>
+            <Typography.Paragraph type="secondary" style={{marginTop: 12}}>
+                Shows over Satisfactory in borderless or windowed mode, not over exclusive fullscreen. The map is centred on you, with north up unless Turn with player is on. With Click through on, the overlay cannot be clicked, so use the hotkey to hide it. Scroll over it to change the map width.
+            </Typography.Paragraph>
+        </Section>
+    );
+}
+
 const SECTIONS = [
     {key: 'alerts', label: 'Alerts', icon: <BellOutlined/>, View: AlertsSection},
     {key: 'map', label: 'Map', icon: <BlockOutlined/>, View: MapSection},
+    {key: 'overlay', label: 'Overlay', icon: <BorderOutlined/>, View: OverlaySection},
     {key: 'doctor', label: 'Doctor', icon: <MedicineBoxOutlined/>, View: DoctorSection},
     {key: 'updates', label: 'Updates', icon: <CloudDownloadOutlined/>, View: UpdatesSection},
     {key: 'backups', label: 'Backups', icon: <SaveOutlined/>, View: BackupsSection},

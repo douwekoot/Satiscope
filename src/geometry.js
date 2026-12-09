@@ -198,6 +198,6 @@ export function liveLayers(d = {}) {
             derailed: !!(t.Derailed || t.PendingDerail),
             docked: !!t.Docking && t.Docking !== 'TDS_None',
         })),
-        players: points(d.getPlayer, (p) => ({online: !!p.Online, hp: num(p.PlayerHP)})),
+        players: points(d.getPlayer, (p) => ({online: !!p.Online, hp: num(p.PlayerHP), rot: num(p.location?.rotation)})),
     };
 }

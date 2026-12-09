@@ -93,6 +93,7 @@ try {
         alerts: cfg.alerts,
         history: cfg.history,
         forecast: cfg.forecast,
+        overlay: cfg.overlay,
         backups: cfg.backups,
         updates: cfg.updates,
         settingsFile: settingsFile(cfg),
