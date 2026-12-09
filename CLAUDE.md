@@ -245,6 +245,11 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   history + live battery flow from the Summary: level ok/watch/warn, minutes to the limit, battery time left). Served at
   `GET /api/forecast`; config key `forecast` (`windowMin`, `watchMinutes`, `warnMinutes`), changed through
   `POST /api/settings` (`cleanForecastSettings`).
+- `src/resources.js`: resource tracking. `resourcesOf(live, areas)` sums per item what machines make and use (current
+  productivity and full speed), extractor output and container stock (`storage[].stock` from `geometry.js`), for the
+  world, each area and each floor (`levels[].ids`). `checkNeeds(book, scope, needs)` is the shortfall check (amounts
+  against stock in the scope, rates against the world's full-speed surplus; `buildFirst` puts raw items first). Served
+  at `GET /api/resources`; pure, so the planner and Work list call it directly. No UI yet (mock-up first).
 - `src/doctor.js`: factory doctor, rule-based. `diagnose(data, areas)` groups `getFactory` machines into lines (area +
   building + recipe) and finds starved lines (`limit`: input at a belt/pipe tier rate, flagged `likely`; `supply`: world
   makes too little; `delivery`: enough made, too little arrives), backed-up lines (`blocked`) and generators (`fuel`,
