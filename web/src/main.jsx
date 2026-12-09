@@ -9,7 +9,7 @@ createRoot(document.getElementById('root')).render(<StrictMode><App/></StrictMod
 // Inside the desktop app the window has no frame (electron/main.cjs, frame: false): this bar is the title bar, with
 // Satiscope's own minimise, maximise and close. They ask the app by navigating to /__window/<action>, which
 // electron/main.cjs catches and cancels (no preload, no IPC). The bar drags the window; a double-click maximises.
-if (/Electron\//.test(navigator.userAgent)) {
+if (/Electron\//.test(navigator.userAgent) && !window.location.hash.startsWith('#/overlay')) {
     document.documentElement.classList.add('electron');
     const bar = document.getElementById('titlebar');
     bar.hidden = false;

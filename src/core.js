@@ -210,6 +210,7 @@ export async function startCore(o = {}) {
             floorNames: o.floorNames ?? {},
             history,
             forecast: o.forecast,
+            overlay: o.overlay,
             backups,
             updater,
             settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
