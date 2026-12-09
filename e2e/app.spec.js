@@ -878,3 +878,12 @@ test('Resources lists items, shows a short item in one terse line, and the build
     expect(errors).toEqual([]);
     await page.evaluate(() => ['sc-work-user', 'sc-res-check', 'sc-res-where'].forEach((k) => localStorage.removeItem(k)));
 });
+
+test('Resources: Net is Made minus Used on every row, and full speed is its own column', async ({page}) => {
+    await openApp(page, '#/resources');
+    await expect(page.getByText('Now, per min')).toBeVisible();
+    await expect(page.getByRole('columnheader', {name: 'Full speed'}).first()).toBeVisible();
+    const rows = await page.locator('.restable tbody tr.ant-table-row').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.innerText.replace(/,/g, '').replace('−', '-'))));
+    expect(rows.length).toBeGreaterThan(3);
+    for (const [name, made, used, net] of rows) expect(Math.abs(Number(made) - Number(used) - Number(net)), name).toBeLessThanOrEqual(0.15);
+});

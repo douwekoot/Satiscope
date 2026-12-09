@@ -89,6 +89,48 @@ test('resources: runs on the recorded fixtures and ignores bad input', () => {
     const b = resourcesOf(l, areasOf(l, {circuits: d.getPower}));
     assert.ok(b.items.length > 0);
     assert.ok(b.items.some((i) => i.stock > 0));
-    assert.deepEqual(resourcesOf({}, []), {items: [], areas: []});
+    assert.deepEqual(resourcesOf({}, []), {items: [], worldFrom: 'machines', areas: []});
     assert.equal(checkNeeds(b, {area: 'nope'}, [{name: 'x'}, null]).ok, true);
+});
+
+// A real world's rows (Douwe, 2026-12-09) looked contradictory: Made and Used now, but Net at full speed. Net is now
+// made - used and netMax is makeMax - useMax, each on its own basis, and the world flows come from the game's item table.
+test('resources: net is made minus used and netMax is makeMax minus useMax on every row', () => {
+    const everyRow = [...book.items, ...book.areas.flatMap((a) => [...a.items, ...a.floors.flatMap((f) => f.items)])];
+    for (const r of everyRow) {
+        assert.ok(Math.abs(r.net - (r.made - r.used)) <= 0.11, `${r.name} net`);
+        assert.ok(Math.abs(r.netMax - (r.makeMax - r.useMax)) <= 0.11, `${r.name} netMax`);
+    }
+});
+
+test('resources: a throttled extractor makes 0 now but still has its full-speed rate (Bauxite)', () => {
+    const l = {
+        factories: [], generators: [], storage: [{id: 's', x: 0, y: 0, z: 0, stock: [['Bauxite', 4850]]}],
+        extractors: [{id: 'b', x: 0, y: 0, z: 0, state: 'idle', outputs: ['Bauxite'], rate: 0, maxRate: 380}],
+    };
+    const b = row(resourcesOf(l, []).items, 'Bauxite');
+    assert.deepEqual([b.made, b.used, b.net, b.makeMax, b.useMax, b.netMax, b.stock], [0, 0, 0, 380, 0, 380, 4850]);
+});
+
+test("resources: the game's item table is the world total, so generator burn is counted (Coal, Water, Crude Oil, Caterium)", () => {
+    const l = {
+        factories: [], generators: [], storage: [{id: 's', x: 0, y: 0, z: 0, stock: [['Coal', 93301]]}],
+        extractors: [{id: 'c', x: 0, y: 0, z: 0, state: 'producing', outputs: ['Coal'], rate: 100, maxRate: 100}],
+        items: [
+            {name: 'Coal', made: 1108.7, makeMax: 1500, used: 1050.3, useMax: 1400},
+            {name: 'Water', made: 2925.3, makeMax: 3000, used: 2900, useMax: 3000},
+            {name: 'Crude Oil', made: 1440, makeMax: 1440, used: 1428.6, useMax: 1500},
+            {name: 'Caterium Ore', made: 162.8, makeMax: 162.8, used: 162, useMax: 192.8},
+        ],
+    };
+    const w = resourcesOf(l, []);
+    assert.equal(w.worldFrom, 'game');
+    const coal = row(w.items, 'Coal');
+    assert.deepEqual([coal.made, coal.used, coal.net, coal.netMax, coal.stock], [1108.7, 1050.3, 58.4, 100, 93301]);
+    const cat = row(w.items, 'Caterium Ore');
+    assert.equal(cat.net, 0.8); // running now: a little spare ...
+    assert.equal(cat.netMax, -30); // ... but short if every line ran at full speed
+    assert.equal(row(w.items, 'Crude Oil').net, 11.4);
+    assert.equal(row(w.items, 'Crude Oil').netMax, -60);
+    assert.equal(row(w.items, 'Water').net, 25.3);
 });

@@ -121,7 +121,7 @@ export default function Resources() {
                 <Segmented aria-label="Show" value={filter} onChange={setFilter}
                            options={[{value: 'all', label: 'All'}, {value: 'short', label: 'Short'}, {value: 'raw', label: 'Raw'}]}/>
             </Flex>
-            <Table size="small" className="restable" pagination={false} scroll={{x: 660, y: 520}} rowKey="name" dataSource={rows}
+            <Table size="small" className="restable" pagination={false} scroll={{x: 680, y: 520}} rowKey="name" dataSource={rows}
                    locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No items match."/>}}
                    rowClassName={(r) => (r.name === selected?.name ? 'picked' : '')}
                    onRow={(r) => ({
@@ -134,14 +134,19 @@ export default function Resources() {
                        },
                    })}
                    columns={[
-                       {title: 'Item', dataIndex: 'name', width: 130, sorter: (a, b) => a.name.localeCompare(b.name)},
-                       {title: <span style={{whiteSpace: 'nowrap'}}>Made /min</span>, dataIndex: 'made', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, '')), sorter: (a, b) => a.made - b.made},
-                       {title: 'Used /min', dataIndex: 'used', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, '')), sorter: (a, b) => a.used - b.used},
-                       {title: 'Net /min', dataIndex: 'netMax', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.netMax - b.netMax},
-                       {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, dataIndex: 'stock', align: 'right', width: 130, render: (v) => num(fmt(v)), sorter: (a, b) => a.stock - b.stock},
+                       {title: 'Item', dataIndex: 'name', width: 130, },
+                       {
+                           title: 'Now, per min', align: 'center', children: [
+                               {title: 'Made', dataIndex: 'made', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
+                               {title: 'Used', dataIndex: 'used', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
+                               {title: 'Net', dataIndex: 'net', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.net - b.net},
+                           ],
+                       },
+                       {title: <span style={{whiteSpace: 'nowrap'}}>Full speed</span>, dataIndex: 'netMax', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.netMax - b.netMax},
+                       {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, dataIndex: 'stock', align: 'right', width: 130, render: (v) => num(fmt(v))},
                        {title: 'State', key: 's', render: (_, r) => <StateCell r={r}/>},
                    ]}/>
-            <div className="sub" style={{marginTop: 8}}>Made and Used are what the machines do now. Net and State use full speed.</div>
+            <div className="sub" style={{marginTop: 8}}>Now: what the factory does at this moment, Net = Made − Used. Full speed: Net if every machine and extractor ran flat out; State uses it.</div>
         </Card>
     );
 
@@ -163,9 +168,11 @@ export default function Resources() {
                                {title: 'Area', key: 'n', render: (_, x) => x.a.name},
                                {title: 'Made', key: 'm', align: 'right', render: (_, x) => num(fmt(x.r.made, 1).replace(/\.0$/, ''))},
                                {title: 'Used', key: 'u', align: 'right', render: (_, x) => num(fmt(x.r.used, 1).replace(/\.0$/, ''))},
-                               {title: 'Net', key: 'x', align: 'right', render: (_, x) => num(signed(x.r.netMax))},
+                               {title: 'Net', key: 'x', align: 'right', render: (_, x) => num(signed(x.r.net))},
+                               {title: 'Full speed', key: 'f', align: 'right', render: (_, x) => num(signed(x.r.netMax))},
                                {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, key: 's', align: 'right', width: 130, render: (_, x) => num(fmt(x.r.stock))},
                            ]}/>
+                    <div className="sub" style={{marginTop: -8}}>Areas count machines and extractors, not generators.</div>
                     <Flex vertical gap={8} style={{borderTop: '1px solid var(--border)', paddingTop: 12}}>
                         <Typography.Text strong>Check a build</Typography.Text>
                         <Flex gap={8} wrap align="center">
@@ -223,7 +230,7 @@ export default function Resources() {
                 {stat('In containers', stock)}
             </Card>
             <Flex gap={16} vertical={narrow} align="flex-start">
-                <div style={{flex: '1.25 1 0', minWidth: 0, width: narrow ? '100%' : undefined}}>{list}</div>
+                <div style={{flex: '1.5 1 0', minWidth: 0, width: narrow ? '100%' : undefined}}>{list}</div>
                 <div style={{flex: '1 1 0', minWidth: 0, width: narrow ? '100%' : undefined}}>{detail}</div>
             </Flex>
         </div>
