@@ -854,3 +854,27 @@ test('Follow player keeps the map on the player until you drag it', async ({page
     await expect(follow).toHaveAttribute('aria-pressed', 'false');
     expect(errors).toEqual([]);
 });
+
+test('Resources lists items, shows a short item in one terse line, and the build check adds Work tasks', async ({page}) => {
+    const errors = await openApp(page, '#/resources');
+    await page.evaluate(() => ['sc-work-user', 'sc-res-check', 'sc-res-where'].forEach((k) => localStorage.removeItem(k)));
+    await page.reload();
+    await expect(page.getByRole('heading', {name: 'Resources'})).toBeVisible();
+    await expect(page.getByText('Items tracked')).toBeVisible();
+    await page.locator('.ant-segmented-item', {hasText: 'Short'}).click();
+    await expect(page.getByRole('row').filter({hasText: 'Short'}).first()).toBeVisible();
+    // The lead is a size and an action, not a sentence.
+    await expect(page.getByTestId('res-lead')).toHaveText(/^.?[−+]\d[\d,.]*\/min .+, (add miners|build more lines)/);
+    expect(await page.getByTestId('res-lead').innerText()).not.toMatch(/\bmakes\b|\bask for\b/);
+    // Build check: ask for far more than any container holds.
+    await page.getByRole('button', {name: 'Add item'}).click();
+    await page.getByLabel('Need amount').fill('99999999');
+    await expect(page.getByTestId('res-short')).toContainText(/^.?−[\d,.]+ .+, /);
+    await page.getByRole('button', {name: 'Add to Work'}).click();
+    await expect(page.getByRole('button', {name: 'Added to Work'})).toBeDisabled();
+    const tasks = await page.evaluate(() => JSON.parse(localStorage.getItem('sc-work-user')));
+    expect(tasks.length).toBe(1);
+    expect(tasks[0].text).toMatch(/^−[\d,.]+ .+, .+/);
+    expect(errors).toEqual([]);
+    await page.evaluate(() => ['sc-work-user', 'sc-res-check', 'sc-res-where'].forEach((k) => localStorage.removeItem(k)));
+});

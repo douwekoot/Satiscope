@@ -8,6 +8,7 @@ import {createHash} from 'node:crypto';
 import {fetchEndpoint} from './frm.js';
 import {staticLayers, liveLayers} from './geometry.js';
 import {areasOf, stockList, phasesOf, StorageWatch} from './areas.js';
+import {resourcesOf, checkNeeds} from './resources.js';
 import {USER_DIR, saveSetting} from './config.js';
 import {ALERT_DEFAULTS, cleanAlertSettings} from './alerts.js';
 import {HISTORY_DEFAULTS, cleanHistorySettings} from './history.js';
@@ -744,6 +745,25 @@ export class CompanionServer {
     }
 
     // GET /api/forecast: rule-based power and battery outlook from the last windowMin of history plus the live Summary.
+    // GET /api/resources: flows and stock per item for the world, each area and floor. With `need=Name:amount` and/or
+    // `rate=Name:perMin` (repeatable) and optional `area`, `floor`: the shortfall check (src/resources.js).
+    #getResources(url, res) {
+        const live = this.shown.live;
+        if (!live?.factories) return json(res, {error: 'No live game data'}, 503);
+        const book = resourcesOf(live, live.areas);
+        const q = url.searchParams;
+        const parse = (key, field) => q.getAll(key).map((v) => {
+            const i = v.lastIndexOf(':');
+            return i > 0 ? {name: v.slice(0, i), [field]: Number(v.slice(i + 1))} : null;
+        }).filter(Boolean);
+        const needs = [...parse('need', 'amount'), ...parse('rate', 'perMin')];
+        if (needs.length) return json(res, checkNeeds(book, {area: q.get('area'), floor: q.get('floor')}, needs));
+        const area = q.get('area');
+        if (!area) return json(res, book);
+        const a = book.areas.find((x) => x.id === area);
+        return a ? json(res, a) : json(res, {error: 'Unknown area'}, 404);
+    }
+
     #getForecast(res) {
         if (!this.history) return json(res, {error: 'History is not available'}, 503);
         const now = Date.now();
@@ -911,6 +931,7 @@ export class CompanionServer {
         if (p === '/api/update') return this.updater ? json(res, this.updater.info()) : json(res, {error: 'Updates are not available'}, 503);
         if (p === '/api/history') return this.#getHistory(url, res);
         if (p === '/api/forecast') return this.#getForecast(res);
+        if (p === '/api/resources') return this.#getResources(url, res);
         if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, {error: 'History is not available'}, 503);
         if (p === '/api/models') return json(res, await listModels());
         if (p === '/api/backups') return json(res, this.backups ? await this.backups.info() : {

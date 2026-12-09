@@ -175,6 +175,8 @@ export function liveLayers(d = {}) {
             slots: num(s.Slots),
             used: num(s.SlotsUsed),
             contents: invText(s.Inventory),
+            // Every stack as [name, amount]: the resource totals add these up.
+            stock: arr(parseMaybe(s.Inventory)).filter((i) => i?.Name && num(i.Amount) > 0).map((i) => [i.Name, num(i.Amount)]),
         })),
         // Power switches: the two sides (Primary and Secondary circuit) of a switch are separate networks until it is on.
         switches: points(d.getSwitches, (s) => ({
