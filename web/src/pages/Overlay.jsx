@@ -104,8 +104,8 @@ export default function OverlayView() {
             const dr = ((m.s.r - m.rot + 540) % 360) - 180; // shortest way round
             m.rot += dr * (1 - Math.exp(-dt / 0.1));
             canvas.current?.centerOn([m.cur.x, m.cur.y]);
-            if (mapEl.current) mapEl.current.style.transform = `rotate(${m.turn ? -90 - m.rot : 0}deg)`;
-            if (arrowEl.current) arrowEl.current.style.transform = `rotate(${m.turn ? 0 : m.rot + 90}deg)`;
+            if (mapEl.current) mapEl.current.style.transform = `rotate(${m.turn ? -m.rot : 0}deg)`;
+            if (arrowEl.current) arrowEl.current.style.transform = `rotate(${m.turn ? 0 : m.rot}deg)`;
         };
         id = requestAnimationFrame(loop);
         return () => cancelAnimationFrame(id);
