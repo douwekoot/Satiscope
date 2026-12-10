@@ -63,6 +63,7 @@ Name: "startmenu"; Description: "Start menu shortcut"
 Name: "desktopicon"; Description: "Desktop shortcut"
 Name: "frm"; Description: "Install the Ficsit Remote Monitoring mod if it's missing (via Satisfactory Mod Manager)"; GroupDescription: "Game setup:"
 Name: "frmautostart"; Description: "Turn on FRM's web server when a world loads (FRM autostart)"; GroupDescription: "Game setup:"
+Name: "frmpush"; Description: "Live updates: FRM sends new data every second"; GroupDescription: "Game setup:"
 Name: "firewall"; Description: "Block FRM's port from your network (asks for administrator permission)"; GroupDescription: "Game setup:"
 Name: "map"; Description: "Download the world map background from the Satisfactory wiki"; GroupDescription: "Game setup:"
 
@@ -70,14 +71,15 @@ Name: "map"; Description: "Download the world map background from the Satisfacto
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{userprograms}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: startmenu; AppUserModelID: "local.satiscope"
-Name: "{userdesktop}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: desktopicon; AppUserModelID: "local.satiscope"
-Name: "{userstartup}\Satiscope"; Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; AppUserModelID: "local.satiscope"
+Name: "{userprograms}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: startmenu; IconFilename: "{app}\Satiscope.exe"; AppUserModelID: "local.satiscope"
+Name: "{userdesktop}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: desktopicon; IconFilename: "{app}\Satiscope.exe"; AppUserModelID: "local.satiscope"
+Name: "{userstartup}\Satiscope"; Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; IconFilename: "{app}\Satiscope.exe"; AppUserModelID: "local.satiscope"
 
 [Registry]
 ; The taskbar button and its jump list take their name and icon from the app's AppUserModelID (set in electron/main.cjs).
+; IconUri must be an image file (png or ico), not the exe: Windows shows a blank icon for an exe there.
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\local.satiscope"; ValueType: string; ValueName: "DisplayName"; ValueData: "Satiscope"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\AppUserModelId\local.satiscope"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\Satiscope.exe"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\local.satiscope"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\resources\app\electron\icon.png"; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\Satiscope.exe"; Parameters: "--watch"; Tasks: autostart; Flags: nowait runhidden
@@ -132,6 +134,26 @@ begin
     Result := RemoveBackslashUnlessRoot(S);
 end;
 
+{ A killed process can hold its exe a moment longer (and so can a virus scan): wait until Satiscope.exe can be renamed,
+  up to 15 s, so replacing it does not fail with "DeleteFile failed; code 5". }
+procedure WaitForExeUnlocked(const Exe: String);
+var
+  I: Integer;
+  Tmp: String;
+begin
+  if not FileExists(Exe) then Exit;
+  Tmp := Exe + '.chk';
+  for I := 1 to 30 do
+  begin
+    if RenameFile(Exe, Tmp) then
+    begin
+      RenameFile(Tmp, Exe);
+      Exit;
+    end;
+    Sleep(500);
+  end;
+end;
+
 { Stops every Satiscope.exe that runs from the installed folder: the app window, the companion, the autostart watcher
   and Electron's helper processes. Ending the app from the taskbar leaves the watcher and companion running, and an
   update over running files then keeps the old version alive. It repeats until none is left (something may start
@@ -156,6 +178,7 @@ begin
     if ResultCode = 0 then Break;
     Sleep(400);
   end;
+  WaitForExeUnlocked(InstalledAppDir + '\Satiscope.exe');
 end;
 
 function InitializeSetup: Boolean;
@@ -228,6 +251,7 @@ begin
   Result := Result + ' --frm-port ' + TextPage.Values[1] + ' --port ' + TextPage.Values[2];
   if WizardIsTaskSelected('frm') then Result := Result + ' --frm';
   if WizardIsTaskSelected('frmautostart') then Result := Result + ' --frm-autostart';
+  if WizardIsTaskSelected('frmpush') then Result := Result + ' --frm-push';
   if WizardIsTaskSelected('firewall') then Result := Result + ' --firewall';
   if WizardIsTaskSelected('map') then Result := Result + ' --map';
 end;

@@ -14,7 +14,7 @@
         "rule": "overused-font",
         "value": "roboto",
         "createdAt": "2026-11-29T21:00:06.783Z",
-        "reason": "project design system specifies Roboto (CLAUDE.md, DESIGN.md); not changed in this task"
+        "reason": "DESIGN.md and docs/design-system.md pin Roboto as the one typeface (no second typeface); project decision, not confirmed in this session"
       }
     ]
   }

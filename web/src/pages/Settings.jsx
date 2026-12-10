@@ -1,367 +1,713 @@
 // Settings: a section list on the left, one section's rows on the right. Options go through POST /api/settings and save
 // at once; each section has "Reset to recommended". The backups list comes from GET /api/backups, "Back up now" posts
-// /api/backups/now, updates use /api/update/*. Doctor's snooze length is a browser setting (sc-doc-snooze).
-import { useCallback, useEffect, useState } from 'react';
-import { App as AntApp, Button, Empty, Flex, Grid, Input, InputNumber, Menu, Popconfirm, Select, Skeleton, Switch, Table, Typography } from 'antd';
-import { BellOutlined, CloudDownloadOutlined, FieldTimeOutlined, MedicineBoxOutlined, SaveOutlined, SyncOutlined, ThunderboltOutlined } from '@ant-design/icons';
-import { useCompanion } from '../companion.jsx';
-import { useStore } from '../store.js';
-import { SNOOZE_DEFAULT, SNOOZE_OPTIONS } from '../doctorstate.jsx';
-import { withContext } from '../contextmenu.jsx';
+// /api/backups/now, "Restore" posts /api/backups/restore, updates use /api/update/*. Doctor's snooze length is a browser setting (sc-doc-snooze).
+import {createContext, useCallback, useContext, useEffect, useState} from 'react';
+import {
+    App as AntApp,
+    Button,
+    Empty,
+    Flex,
+    Grid,
+    Input,
+    InputNumber,
+    Menu,
+    Slider,
+    Popconfirm,
+    Segmented,
+    Select,
+    Skeleton,
+    Switch,
+    Table,
+    Typography
+} from 'antd';
+import {
+    BellOutlined,
+    BlockOutlined,
+    CloudDownloadOutlined,
+    FieldTimeOutlined,
+    BorderOutlined,
+    MedicineBoxOutlined,
+    SaveOutlined,
+    SyncOutlined,
+    ThunderboltOutlined
+} from '@ant-design/icons';
+import {useCompanion, useRestartCountdown} from '../companion.jsx';
+import {useStore} from '../store.js';
+import {SNOOZE_DEFAULT, SNOOZE_OPTIONS} from '../doctorstate.jsx';
+import {withContext} from '../contextmenu.jsx';
+import {useMapDetail} from '../map/areaicon.jsx';
+import {DETAIL0, PROBLEM_TYPES, RANGES} from '../map/zoom.js';
 
-const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `${r.status}`); return d; });
+const post = (url, body) => fetch(url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+})
+    .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `${r.status}`);
+        return d;
+    });
 
 /* Errors say what failed and what to try: the companion is local, so "not running" is the usual cause. */
-const NO_ANSWER = 'The companion did not answer. Check that it is still running, then try again.';
+const NO_ANSWER = 'No answer from the companion. Check that it is running.';
 const mb = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
-const when = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const when = (t) => new Date(t).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
 const sameAs = (cur, rec) => !!cur && !!rec && Object.keys(rec).every((k) => cur[k] === rec[k]);
 
-/* Autosave: every change posts at once. `key` is the settings section; the answer replaces it. */
+const SettingsCtx = createContext(null);
+
+/* Autosave: every change posts at once. `key` is the settings section; the answer updates the shared settings state. */
 function useSection(key) {
-  const { message } = AntApp.useApp();
-  const [data, setData] = useState(null); // { [key], defaults, saved }
-  useEffect(() => {
-    fetch('/api/settings').then((r) => r.json()).then(setData)
-      .catch(() => message.error(`Could not read the settings. ${NO_ANSWER}`));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = async (patch) => {
-    try {
-      const body = await post('/api/settings', { [key]: patch });
-      setData(body);
-      message.success({ key: `set-${key}`, content: body.saved ? 'Saved' : 'Applied until the companion stops' });
-      return true;
-    } catch (e) {
-      message.error({ key: `set-${key}`, content: e.message ? `Not saved: ${e.message}.` : `Not saved. ${NO_ANSWER}` });
-      return false;
-    }
-  };
-  return { data, save };
+    const {message} = AntApp.useApp();
+    const {data, err, setData, reload} = useContext(SettingsCtx);
+    const save = async (patch) => {
+        try {
+            const body = await post('/api/settings', {[key]: patch});
+            setData(body);
+            message.success({key: `set-${key}`, content: body.saved ? 'Saved' : 'Applied until the companion stops'});
+            return true;
+        } catch (e) {
+            message.error({
+                key: `set-${key}`,
+                content: e.message ? `Not saved: ${e.message}.` : `Not saved. ${NO_ANSWER}`
+            });
+            return false;
+        }
+    };
+    return {data, err, reload, save};
 }
 
 /* One setting: label left, control right, the error under the control. Rows are divided by a thin line (.setrow). */
-function Row({ id, label, error, children, wide }) {
-  return (
-    <div className={wide ? 'setrow wide' : 'setrow'}>
-      <label htmlFor={id}>{label}</label>
-      <Flex vertical align={wide ? 'stretch' : 'flex-end'} gap={4} className="setctl">
-        {children}
-        {error ? <Typography.Text type="danger" role="alert">{error}</Typography.Text> : null}
-      </Flex>
-    </div>
-  );
+function Row({id, label, error, children, wide}) {
+    return (
+        <div className={wide ? 'setrow wide' : 'setrow'}>
+            {id ? <label htmlFor={id}>{label}</label> : <span>{label}</span>}
+            <Flex vertical align={wide ? 'stretch' : 'flex-end'} gap={4} className="setctl">
+                {children}
+                {error ? <Typography.Text type="danger" role="alert">{error}</Typography.Text> : null}
+            </Flex>
+        </div>
+    );
 }
 
 /* The section name, its actions on the right, then the rows. `reset` is the Reset to recommended button. */
-function Section({ title, actions, reset, children }) {
-  return (
-    <section className="setsec" aria-labelledby={`sec-${title}`}>
-      <Flex align="center" justify="space-between" gap={16} wrap className="sethead">
-        <h2 id={`sec-${title}`}>{title}</h2>
-        <Flex gap={8} wrap>{actions}{reset}</Flex>
-      </Flex>
-      {children}
-    </section>
-  );
+function Section({title, actions, reset, children}) {
+    const sid = `sec-${title.toLowerCase().replace(/\s+/g, '-')}`;
+    return (
+        <section className="setsec" aria-labelledby={sid}>
+            <Flex align="center" justify="space-between" gap={16} wrap className="sethead">
+                <h2 id={sid}>{title}</h2>
+                <Flex gap={8} wrap>{actions}{reset}</Flex>
+            </Flex>
+            {children}
+        </section>
+    );
 }
 
-const ResetButton = ({ label, disabled, onClick }) => (
-  <Button size="small" aria-label={`Reset ${label} to recommended`} disabled={disabled} onClick={onClick}>Reset to recommended</Button>
+const ResetButton = ({label, disabled, onClick}) => (
+    <Button size="small" aria-label={`Reset ${label} to recommended`} disabled={disabled} onClick={onClick}>Reset to
+        recommended</Button>
 );
 
-const Missing = ({ title, text }) => <Section title={title}><Typography.Text type="secondary">{text}</Typography.Text></Section>;
+const Missing = ({title, text}) => <Section title={title}><Typography.Text
+    type="secondary">{text}</Typography.Text></Section>;
+
+const LoadError = ({title, err, onRetry}) => (
+    <Section title={title}>
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={err}>
+            <Button size="small" onClick={onRetry}>Try again</Button>
+        </Empty>
+    </Section>
+);
 
 /* A whole-number field that saves on blur or Enter. An empty or out-of-range entry shows an error and is not saved. */
-function NumField({ id, label, value, min, max, suffix, disabled, error, onCommit }) {
-  const [v, setV] = useState(value);
-  const [touched, setTouched] = useState(false);
-  useEffect(() => { setV(value); setTouched(false); }, [value]);
-  const own = v === null || v === undefined || v === '' ? 'Enter a number.'
-    : !Number.isInteger(v) || v < min || v > max ? `Enter a whole number from ${min} to ${max}.` : null;
-  const shown = error || (touched ? own : null);
-  const commit = () => {
-    setTouched(true);
-    if (!own && v !== value) onCommit(v);
-  };
-  return (
-    <Row id={id} label={label} error={shown}>
-      <InputNumber id={id} precision={0} suffix={suffix} value={v} disabled={disabled} status={shown ? 'error' : undefined} style={{ width: 128 }}
-        onChange={(x) => { setV(x); setTouched(false); }} onBlur={commit} onPressEnter={commit} />
-    </Row>
-  );
+function NumField({id, label, value, min, max, step, suffix, disabled, error, onCommit}) {
+    const [v, setV] = useState(value);
+    const [touched, setTouched] = useState(false);
+    useEffect(() => {
+        setV(value);
+        setTouched(false);
+    }, [value]);
+    const own = v === null || v === undefined || v === '' ? 'Enter a number.'
+        : !Number.isInteger(v) || v < min || v > max ? `Enter a whole number from ${min} to ${max}.` : null;
+    const shown = error || (touched ? own : null);
+    const commit = () => {
+        setTouched(true);
+        if (!own && v !== value) onCommit(v);
+    };
+    return (
+        <Row id={id} label={label} error={shown}>
+            <InputNumber id={id} step={step} precision={0} suffix={suffix} value={v} disabled={disabled}
+                         status={shown ? 'error' : undefined} style={{width: 128}}
+                         onChange={(x) => {
+                             setV(x);
+                             setTouched(false);
+                         }} onBlur={commit} onPressEnter={commit}/>
+        </Row>
+    );
 }
 
-const SwitchRow = ({ id, label, checked, disabled, onChange }) => (
-  <Row id={id} label={label}><Switch id={id} checked={checked} disabled={disabled} onChange={onChange} /></Row>
+const SwitchRow = ({id, label, checked, disabled, onChange}) => (
+    <Row id={id} label={label}><Switch id={id} checked={checked} disabled={disabled} onChange={onChange}/></Row>
 );
 
 const ALERT_KINDS = [
-  ['fuse', 'Fuse tripped'],
-  ['batteryLow', 'Batteries running low'],
-  ['batteryEmpty', 'Batteries empty'],
-  ['derailed', 'Train derailed'],
-  ['storageFull', 'Storage just filled up'],
+    ['fuse', 'Fuse tripped'],
+    ['batteryLow', 'Batteries running low'],
+    ['batteryEmpty', 'Batteries empty'],
+    ['derailed', 'Train derailed'],
+    ['storageFull', 'Storage just filled up'],
 ];
 const QUIET_DEFAULT = ['23:00', '07:00'];
 
+/* Sends a made-up alert through the real path after a few seconds: time to minimise the window or switch to the game,
+   where it arrives as a Windows notification; with the window in front it shows as the app's own notification. */
+const TEST_DELAY = 5;
+
+function TestAlert() {
+    const {message} = AntApp.useApp();
+    const [left, setLeft] = useState(0);
+    useEffect(() => {
+        if (!left) return undefined;
+        const t = setTimeout(() => setLeft(left - 1), 1000);
+        return () => clearTimeout(t);
+    }, [left]);
+    const send = () => post('/api/alerts/test', {delaySec: TEST_DELAY})
+        .then(() => setLeft(TEST_DELAY))
+        .catch((e) => message.error(e.message ? `Could not send a test alert: ${e.message}.` : NO_ANSWER));
+    return (
+        <Row label="Test alert">
+            <Button onClick={send} disabled={left > 0}>
+                {left > 0 ? `Sending in ${left} s` : 'Send a test alert'}
+            </Button>
+            <Typography.Text type="secondary">
+                In {TEST_DELAY} s. Minimise Satiscope to get the Windows one.
+            </Typography.Text>
+        </Row>
+    );
+}
+
 function AlertsSection() {
-  const { data, save } = useSection('alerts');
-  const a = data?.alerts;
-  const [quiet, setQuiet] = useState(QUIET_DEFAULT);
-  const [quietErr, setQuietErr] = useState(null);
-  useEffect(() => {
-    if (a?.quietHours) setQuiet(a.quietHours.split('-').map((t) => t.padStart(5, '0')));
-    setQuietErr(null);
-  }, [a?.quietHours]);
-  if (!data) return <Skeleton active />;
-  if (!a) return <Missing title="Alerts" text="This companion has no alerts." />;
+    const {data, err, reload, save} = useSection('alerts');
+    const a = data?.alerts;
+    const [quiet, setQuiet] = useState(QUIET_DEFAULT);
+    const [quietErr, setQuietErr] = useState(null);
+    useEffect(() => {
+        if (a?.quietHours) setQuiet(a.quietHours.split('-').map((t) => t.padStart(5, '0')));
+        setQuietErr(null);
+    }, [a?.quietHours]);
+    if (!data) return err ? <LoadError title="Alerts" err={err} onRetry={reload}/> : <Skeleton active/>;
+    if (!a) return <Missing title="Alerts" text="This companion has no alerts."/>;
 
-  const off = !a.enabled;
-  const commitQuiet = () => {
-    if (!quiet[0] || !quiet[1]) { setQuietErr('Enter both times.'); return; }
-    setQuietErr(null);
-    const value = `${quiet[0]}-${quiet[1]}`;
-    if (value !== a.quietHours) save({ quietHours: value });
-  };
-  const time = (i, label) => (
-    <Input type="time" aria-label={label} value={quiet[i]} style={{ width: 112 }} disabled={off || !a.quietHours}
-      status={quietErr ? 'error' : undefined}
-      onChange={(e) => setQuiet(quiet.map((t, j) => (j === i ? e.target.value : t)))} onBlur={commitQuiet} onPressEnter={commitQuiet} />
-  );
+    const off = !a.enabled;
+    const commitQuiet = () => {
+        if (!quiet[0] || !quiet[1]) {
+            setQuietErr('Enter both times.');
+            return;
+        }
+        setQuietErr(null);
+        const value = `${quiet[0]}-${quiet[1]}`;
+        if (value !== a.quietHours) save({quietHours: value});
+    };
+    const time = (i, label) => (
+        <Input type="time" aria-label={label} value={quiet[i]} style={{width: 112}} disabled={off || !a.quietHours}
+               status={quietErr ? 'error' : undefined}
+               onChange={(e) => setQuiet(quiet.map((t, j) => (j === i ? e.target.value : t)))} onBlur={commitQuiet}
+               onPressEnter={commitQuiet}/>
+    );
 
-  return (
-    <Section title="Alerts" reset={<ResetButton label="alerts" disabled={sameAs(a, data.defaults.alerts)} onClick={() => save({ ...data.defaults.alerts })} />}>
-      <SwitchRow id="al-enabled" label="Show alerts" checked={!!a.enabled} onChange={(v) => save({ enabled: v })} />
-      {ALERT_KINDS.map(([k, l]) => <SwitchRow key={k} id={`al-${k}`} label={l} checked={!!a[k]} disabled={off} onChange={(v) => save({ [k]: v })} />)}
-      <NumField id="al-battery" label="Batteries low when empty within" suffix="min" min={1} max={120} value={a.batteryMinutes} disabled={off}
-        onCommit={(batteryMinutes) => save({ batteryMinutes })} />
-      <NumField id="al-remind" label="Remind every (0 = once)" suffix="min" min={0} max={1440} value={a.remindMin} disabled={off}
-        onCommit={(remindMin) => save({ remindMin })} />
-      <Row id="al-quiet" label="Quiet hours" error={quietErr}>
-        <Flex align="center" gap={8}>
-          {time(0, 'Quiet from')}<span>to</span>{time(1, 'Quiet until')}
-          <Switch id="al-quiet" checked={!!a.quietHours} disabled={off}
-            onChange={(v) => save({ quietHours: v ? `${quiet[0] || QUIET_DEFAULT[0]}-${quiet[1] || QUIET_DEFAULT[1]}` : null })} />
-        </Flex>
-      </Row>
-    </Section>
-  );
+    return (
+        <Section title="Alerts" reset={<ResetButton label="alerts" disabled={sameAs(a, data.defaults.alerts)}
+                                                    onClick={() => save({...data.defaults.alerts})}/>}>
+            <SwitchRow id="al-enabled" label="Show alerts" checked={!!a.enabled} onChange={(v) => save({enabled: v})}/>
+            {ALERT_KINDS.map(([k, l]) => <SwitchRow key={k} id={`al-${k}`} label={l} checked={!!a[k]} disabled={off}
+                                                    onChange={(v) => save({[k]: v})}/>)}
+            <NumField id="al-battery" label="Batteries low when empty within" suffix="min" min={1} max={120}
+                      value={a.batteryMinutes} disabled={off}
+                      onCommit={(batteryMinutes) => save({batteryMinutes})}/>
+            <NumField id="al-remind" label="Remind every (0 = once)" suffix="min" min={0} max={1440} value={a.remindMin}
+                      disabled={off}
+                      onCommit={(remindMin) => save({remindMin})}/>
+            <Row id="al-quiet" label="Quiet hours" error={quietErr}>
+                <Flex align="center" gap={8}>
+                    {time(0, 'Quiet from')}<span>to</span>{time(1, 'Quiet until')}
+                    <Switch id="al-quiet" checked={!!a.quietHours} disabled={off}
+                            onChange={(v) => save({quietHours: v ? `${quiet[0] || QUIET_DEFAULT[0]}-${quiet[1] || QUIET_DEFAULT[1]}` : null})}/>
+                </Flex>
+            </Row>
+            <TestAlert/>
+        </Section>
+    );
 }
 
 /* Updates: look for a newer version on GitHub Releases (src/updater.js). Installing works only in the installed app. */
 function UpdatesSection() {
-  const { message } = AntApp.useApp();
-  const { update } = useCompanion();
-  const { data, save } = useSection('updates');
-  const [token, setToken] = useState('');
-  const [busy, setBusy] = useState(null); // 'check' | 'install' | 'token'
-  if (!update || !data?.updates) return null;
-  const o = data.updates;
+    const {message} = AntApp.useApp();
+    const {update} = useCompanion();
+    const restartIn = useRestartCountdown(update);
+    const {data, save} = useSection('updates');
+    const [token, setToken] = useState('');
+    const [busy, setBusy] = useState(null); // 'check' | 'install' | 'token'
+    if (!update || !data?.updates) return null;
+    const o = data.updates;
 
-  const run = async (kind, fn, ok) => {
-    setBusy(kind);
-    try { await fn(); if (ok) message.success(ok); } catch (e) { message.error(e.message ? `${e.message}.` : NO_ANSWER); } finally { setBusy(null); }
-  };
-  const saveToken = () => run('token', async () => { await post('/api/update/token', { token }); setToken(''); await post('/api/update/check', {}); }, 'Token saved');
-  const working = ['downloading', 'installing'].includes(update.busy);
-  const status = update.busy === 'checking' ? 'Checking for updates.'
-    : update.busy === 'downloading' ? 'Downloading the update.'
-      : update.busy === 'installing' ? 'Installing. Satiscope restarts when it is done.'
-        : update.error ? update.error
-          : update.available ? `Version ${update.latest.version} is available.`
-            : update.checkedAt ? `Up to date. Checked ${when(update.checkedAt)}.` : 'Not checked yet.';
+    const run = async (kind, fn, ok) => {
+        setBusy(kind);
+        try {
+            await fn();
+            if (ok) message.success(ok);
+        } catch (e) {
+            message.error(e.message ? `${e.message}.` : NO_ANSWER);
+        } finally {
+            setBusy(null);
+        }
+    };
+    const saveToken = () => run('token', async () => {
+        await post('/api/update/token', {token});
+        setToken('');
+        await post('/api/update/check', {});
+    }, 'Token saved');
+    const working = ['downloading', 'installing', 'restarting'].includes(update.busy);
+    const status = restartIn != null ? `Restarting in ${restartIn} sec.`
+        : update.busy === 'checking' ? 'Checking for updates.'
+        : update.busy === 'downloading' ? 'Downloading the update.'
+            : update.busy === 'installing' ? 'Installing.'
+                : update.error ? update.error
+                    : update.available ? `Version ${update.latest.version} is available.`
+                        : update.checkedAt ? `Up to date (${when(update.checkedAt)})` : 'Not checked yet.';
 
-  const actions = [
-    <Button key="check" size="small" icon={<SyncOutlined />} loading={busy === 'check' || update.busy === 'checking'} onClick={() => run('check', () => post('/api/update/check', {}))}>Check now</Button>,
-    update.available ? (update.canInstall
-      ? <Button key="inst" size="small" type="primary" loading={busy === 'install' || working} onClick={() => run('install', () => post('/api/update/install', {}))}>Install {update.latest.version}</Button>
-      : <Button key="inst" size="small" type="primary" href={update.latest.url} target="_blank">Open release page</Button>) : null,
-  ];
+    const actions = [
+        <Button key="check" size="small" icon={<SyncOutlined/>} loading={busy === 'check' || update.busy === 'checking'}
+                onClick={() => run('check', () => post('/api/update/check', {}))}>Check now</Button>,
+        update.available ? (update.canInstall
+            ? <Button key="inst" size="small" type="primary" loading={busy === 'install' || working}
+                      onClick={() => run('install', () => post('/api/update/install', {}))}>Install {update.latest.version}</Button>
+            : <Button key="inst" size="small" type="primary" href={update.latest.url} target="_blank">Open release
+                page</Button>) : null,
+    ];
 
-  return (
-    <Section title="Updates" actions={actions}>
-      <Row label="Version">
-        <Flex vertical align="flex-end">
-          <span className="num">{update.current}</span>
-          <Typography.Text type={update.error ? 'danger' : 'secondary'} role={update.error ? 'alert' : undefined}>{status}</Typography.Text>
-        </Flex>
-      </Row>
-      <SwitchRow id="upd-on" label="Look for updates" checked={o.enabled} onChange={(enabled) => save({ enabled })} />
-      <SwitchRow id="upd-auto" label="Install updates without asking" checked={o.auto} disabled={!o.enabled || !update.canInstall} onChange={(auto) => save({ auto })} />
-      <Row id="upd-token" label="GitHub token (read-only)" wide>
-        <Flex gap={8}>
-          <Input.Password id="upd-token" value={token} autoComplete="off" placeholder={update.tokenSet ? 'A token is stored' : 'For a private repo'}
-            onChange={(e) => setToken(e.target.value)} onPressEnter={() => token && saveToken()} />
-          <Button disabled={!token} loading={busy === 'token'} onClick={saveToken}>Save token</Button>
-          <Button disabled={!update.tokenSet || busy === 'token'} onClick={() => run('token', () => post('/api/update/token', { token: null }), 'Token removed')}>Remove</Button>
-        </Flex>
-      </Row>
-    </Section>
-  );
+    return (
+        <Section title="Updates" actions={actions}>
+            <Row label="Version">
+                <Flex vertical align="flex-end">
+                    <span className="num">{update.current}</span>
+                    <Typography.Text type={update.error ? 'danger' : 'secondary'}
+                                     role={update.error ? 'alert' : undefined}>{status}</Typography.Text>
+                </Flex>
+            </Row>
+            <SwitchRow id="upd-on" label="Look for updates" checked={o.enabled}
+                       onChange={(enabled) => save({enabled})}/>
+            <SwitchRow id="upd-auto" label="Install updates without asking" checked={o.auto}
+                       disabled={!o.enabled || !update.canInstall} onChange={(auto) => save({auto})}/>
+            <Row id="upd-token" label="GitHub token (read-only)" wide>
+                <Flex gap={8}>
+                    <Input.Password id="upd-token" value={token} autoComplete="off"
+                                    placeholder={update.tokenSet ? 'A token is stored' : 'For a private repo'}
+                                    onChange={(e) => setToken(e.target.value)}
+                                    onPressEnter={() => token && saveToken()}/>
+                    <Button disabled={!token} loading={busy === 'token'} onClick={saveToken}>Save token</Button>
+                    <Button disabled={!update.tokenSet || busy === 'token'}
+                            onClick={() => run('token', () => post('/api/update/token', {token: null}), 'Token removed')}>Remove</Button>
+                </Flex>
+            </Row>
+        </Section>
+    );
 }
 
 function BackupsSection() {
-  const { message } = AntApp.useApp();
-  const [info, setInfo] = useState(null);
-  const [err, setErr] = useState(null);
-  const [busy, setBusy] = useState(false);
+    const {message, modal} = AntApp.useApp();
+    const {status} = useCompanion();
+    const {backups: info, backupsErr: err, setBackups: setInfo, loadBackups: load} = useContext(SettingsCtx);
+    const [busy, setBusy] = useState(false);
+    const gameRunning = status?.mode !== 'demo' && !!(status?.online || status?.game?.running);
 
-  const load = useCallback(() => fetch('/api/backups').then((r) => r.json()).then((d) => { setInfo(d); setErr(null); })
-    .catch(() => setErr(NO_ANSWER)), []);
-  useEffect(() => { load(); }, [load]);
+    useEffect(() => {
+        if (!info) load();
+    }, [info, load]);
 
-  const change = async (patch) => {
-    setInfo((old) => ({ ...old, ...patch }));
-    try {
-      const d = await post('/api/settings', { backups: patch });
-      setInfo((old) => ({ ...old, ...d.backups, dir: old?.dir }));
-      if (d.error) message.warning(d.error);
-      else message.success({ key: 'set-backups', content: d.saved ? 'Saved' : 'Applied until the companion stops' });
-    } catch (e) {
-      message.error(`Not saved: ${e.message}.`);
-      load();
-    }
-  };
+    const change = async (patch) => {
+        setInfo((old) => ({...old, ...patch}));
+        try {
+            const d = await post('/api/settings', {backups: patch});
+            setInfo((old) => ({...old, ...d.backups, dir: old?.dir}));
+            if (d.error) message.warning(d.error);
+            else message.success({
+                key: 'set-backups',
+                content: d.saved ? 'Saved' : 'Applied until the companion stops'
+            });
+        } catch (e) {
+            message.error(`Not saved: ${e.message}.`);
+            load();
+        }
+    };
 
-  const now = async () => {
-    setBusy(true);
-    try {
-      const d = await post('/api/backups/now', {});
-      setInfo(d);
-      message.success(d.made.length ? `Backed up ${d.made.length === 1 ? '1 save' : `${d.made.length} saves`}` : 'No changes since the last backup');
-    } catch (e) {
-      message.error(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
+    const now = async () => {
+        setBusy(true);
+        try {
+            const d = await post('/api/backups/now', {});
+            setInfo(d);
+            message.success(d.made.length ? `Backed up ${d.made.length === 1 ? '1 save' : `${d.made.length} saves`}` : 'No changes since the last backup');
+        } catch (e) {
+            message.error(e.message);
+        } finally {
+            setBusy(false);
+        }
+    };
 
-  const off = !info || info.enabled === false;
-  const REC = { enabled: true, intervalMin: 30, keep: 20 }; // BACKUP_DEFAULTS in src/backups.js
-  return (
-    <Section title="Backups"
-      actions={<Button size="small" icon={<SaveOutlined />} loading={busy} disabled={!info || !!info.problem} onClick={now}>Back up now</Button>}
-      reset={<ResetButton label="backups" disabled={!info || sameAs(info, REC)} onClick={() => change(REC)} />}>
-      <div onContextMenu={withContext([{ key: 'now', icon: <SaveOutlined />, label: 'Back up now', disabled: busy || !info || !!info.problem }], () => now())}>
-        <SwitchRow id="bk-on" label="Back up saves" checked={!off} disabled={!info} onChange={(v) => change({ enabled: v })} />
-        <Row id="bk-int" label="Check every">
-          <InputNumber id="bk-int" min={5} max={1440} step={5} precision={0} value={info?.intervalMin} disabled={off} suffix="min" style={{ width: 128 }}
-            onChange={(v) => Number.isInteger(v) && change({ intervalMin: v })} />
-        </Row>
-        <Row id="bk-keep" label="Copies kept per save">
-          <InputNumber id="bk-keep" min={1} max={500} precision={0} value={info?.keep} disabled={off} style={{ width: 128 }}
-            onChange={(v) => Number.isInteger(v) && change({ keep: v })} />
-        </Row>
-        {info?.dir ? (
-          <Row label="Folder">
-            <Typography.Text copyable={{ text: info.dir }} className="num setpath">{info.dir}</Typography.Text>
-          </Row>
-        ) : null}
-        {err ? <Typography.Text type="secondary">Could not load the backups. {err}</Typography.Text> : null}
-        {info?.problem ? <Typography.Paragraph type="secondary">{info.problem}.</Typography.Paragraph> : null}
-        <Table size="small" className="settable" rowKey={(b) => `${b.save}/${b.file}`} loading={!info && !err} dataSource={info?.items || []}
-          pagination={{ pageSize: 10, hideOnSinglePage: true }}
-          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No backups yet" /> }}
-          columns={[
-            { title: 'Save', dataIndex: 'save' },
-            { title: 'Saved', dataIndex: 'time', render: (t) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{when(t)}</span>, sorter: (a, b) => a.time - b.time, defaultSortOrder: 'descend' },
-            { title: 'Size', dataIndex: 'size', align: 'right', render: (n) => <span className="num" style={{ whiteSpace: 'nowrap' }}>{mb(n)}</span> },
-          ]} />
-      </div>
-    </Section>
-  );
+    const confirmRestore = (b) => modal.confirm({
+        title: `Restore ${b.save} from ${when(b.time)}?`,
+        content: 'The current save is backed up first, then overwritten with this copy.',
+        okText: 'Restore',
+        okButtonProps: {danger: true},
+        cancelButtonProps: {type: 'text'},
+        centered: true,
+        onOk: async () => {
+            setBusy(true);
+            try {
+                const d = await post('/api/backups/restore', {save: b.save, file: b.file});
+                setInfo(d);
+                message.success(`Restored ${b.save} from ${when(b.time)}`);
+            } catch (e) {
+                message.error(e.message);
+            } finally {
+                setBusy(false);
+            }
+        },
+    });
+
+    const off = !info || info.enabled === false;
+    const REC = {enabled: true, intervalMin: 30, keep: 20}; // BACKUP_DEFAULTS in src/backups.js
+    return (
+        <Section title="Backups"
+                 actions={<Button size="small" icon={<SaveOutlined/>} loading={busy} disabled={!info || !!info.problem}
+                                  onClick={now}>Back up now</Button>}
+                 reset={<ResetButton label="backups" disabled={!info || sameAs(info, REC)}
+                                     onClick={() => change(REC)}/>}>
+            <div onContextMenu={withContext([{
+                key: 'now',
+                icon: <SaveOutlined/>,
+                label: 'Back up now',
+                disabled: busy || !info || !!info.problem
+            }], () => now())}>
+                <SwitchRow id="bk-on" label="Back up saves" checked={!off} disabled={!info}
+                           onChange={(v) => change({enabled: v})}/>
+                <NumField id="bk-int" label="Check every" min={5} max={1440} step={5} suffix="min"
+                          value={info?.intervalMin ?? REC.intervalMin} disabled={off}
+                          onCommit={(intervalMin) => change({intervalMin})}/>
+                <NumField id="bk-keep" label="Copies kept per save" min={1} max={500}
+                          value={info?.keep ?? REC.keep} disabled={off}
+                          onCommit={(keep) => change({keep})}/>
+                {info?.dir ? (
+                    <Row label="Folder">
+                        <Typography.Text copyable={{text: info.dir}}
+                                         className="num setpath">{info.dir}</Typography.Text>
+                    </Row>
+                ) : null}
+                {err ? <Typography.Text type="secondary">Could not load the backups. {err}</Typography.Text> : null}
+                {info?.problem ? <Typography.Paragraph type="secondary">{info.problem}.</Typography.Paragraph> : null}
+                <Table size="small" className="settable" rowKey={(b) => `${b.save}/${b.file}`} loading={!info && !err}
+                       dataSource={info?.items || []}
+                       pagination={{pageSize: 10, hideOnSinglePage: true}}
+                       locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No backups yet"/>}}
+                       columns={[
+                           {title: 'Save', dataIndex: 'save'},
+                           {
+                               title: 'Saved',
+                               dataIndex: 'time',
+                               render: (t) => <span className="num" style={{whiteSpace: 'nowrap'}}>{when(t)}</span>,
+                               sorter: (a, b) => a.time - b.time,
+                               defaultSortOrder: 'descend'
+                           },
+                           {
+                               title: 'Size',
+                               dataIndex: 'size',
+                               align: 'right',
+                               render: (n) => <span className="num" style={{whiteSpace: 'nowrap'}}>{mb(n)}</span>
+                           },
+                           {
+                               title: '',
+                               key: 'actions',
+                               align: 'right',
+                               width: 96,
+                               render: (_, b) => (
+                                   <Button size="small" disabled={busy || !!info?.problem || gameRunning}
+                                           onClick={() => confirmRestore(b)}>Restore</Button>
+                               ),
+                           },
+                       ]}/>
+            </div>
+        </Section>
+    );
 }
 
 function HistorySection() {
-  const { data, save } = useSection('history');
-  if (!data) return <Skeleton active />;
-  if (!data.history) return <Missing title="History" text="Saved history is not available in this companion." />;
+    const {data, err, reload, save} = useSection('history');
+    if (!data) return err ? <LoadError title="History" err={err} onRetry={reload}/> : <Skeleton active/>;
+    if (!data.history) return <Missing title="History" text="Saved history is not available in this companion."/>;
 
-  const d = data.defaults.history;
-  const h = data.history;
-  return (
-    <Section title="History" reset={<ResetButton label="history" disabled={h.enabled === d.enabled && h.retentionDays === d.retentionDays} onClick={() => save({ enabled: d.enabled, retentionDays: d.retentionDays })} />}>
-      <Row id="hist-on" label="Save history">
-        <Popconfirm title="Turn history off?" description="This deletes every stored sample. It cannot be undone." okText="Turn off and delete" okButtonProps={{ danger: true }} cancelText="Keep history"
-          disabled={!h.enabled} onConfirm={() => save({ enabled: false, retentionDays: h.retentionDays })}>
-          <Switch id="hist-on" checked={h.enabled} onChange={h.enabled ? undefined : (enabled) => save({ enabled, retentionDays: h.retentionDays })} />
-        </Popconfirm>
-      </Row>
-      <NumField id="hist-days" label="Keep for" suffix="days" min={1} max={3650} value={h.retentionDays} disabled={!h.enabled}
-        onCommit={(retentionDays) => save({ enabled: h.enabled, retentionDays })} />
-    </Section>
-  );
+    const d = data.defaults.history;
+    const h = data.history;
+    return (
+        <Section title="History" reset={<ResetButton label="history"
+                                                     disabled={h.enabled === d.enabled && h.retentionDays === d.retentionDays}
+                                                     onClick={() => save({
+                                                         enabled: d.enabled,
+                                                         retentionDays: d.retentionDays
+                                                     })}/>}>
+            <Row id="hist-on" label="Save history">
+                <Popconfirm title="Turn history off?"
+                            description="Deletes every stored sample for good."
+                            okText="Turn off and delete" okButtonProps={{danger: true}} cancelText="Keep history"
+                            disabled={!h.enabled}
+                            onConfirm={() => save({enabled: false, retentionDays: h.retentionDays})}>
+                    <Switch id="hist-on" checked={h.enabled} onChange={h.enabled ? undefined : (enabled) => save({
+                        enabled,
+                        retentionDays: h.retentionDays
+                    })}/>
+                </Popconfirm>
+            </Row>
+            <NumField id="hist-days" label="Keep for" suffix="days" min={1} max={3650} value={h.retentionDays}
+                      disabled={!h.enabled}
+                      onCommit={(retentionDays) => save({enabled: h.enabled, retentionDays})}/>
+        </Section>
+    );
 }
 
 function ForecastSection() {
-  const { data, save } = useSection('forecast');
-  const [errs, setErrs] = useState({});
-  if (!data) return <Skeleton active />;
-  if (!data.forecast) return <Missing title="Power forecast" text="The forecast is not available in this companion." />;
+    const {data, err, reload, save} = useSection('forecast');
+    const [errs, setErrs] = useState({});
+    if (!data) return err ? <LoadError title="Power forecast" err={err} onRetry={reload}/> : <Skeleton active/>;
+    if (!data.forecast) return <Missing title="Power forecast"
+                                        text="The forecast is not available in this companion."/>;
 
-  const d = data.defaults.forecast;
-  const f = data.forecast;
-  const commit = (key) => async (v) => {
-    const next = { ...f, [key]: v };
-    if (next.warnMinutes > next.watchMinutes) {
-      setErrs(key === 'watchMinutes' ? { watchMinutes: 'Watch must not be shorter than warn.' } : { warnMinutes: 'Warn must not be longer than watch.' });
-      return;
-    }
-    setErrs({});
-    await save(next);
-  };
-  const num = (id, label, key, min, max) => (
-    <NumField id={id} label={label} suffix="min" min={min} max={max} value={f[key]} error={errs[key]} onCommit={commit(key)} />
-  );
+    const d = data.defaults.forecast;
+    const f = data.forecast;
+    const commit = (key) => async (v) => {
+        const next = {...f, [key]: v};
+        if (next.warnMinutes > next.watchMinutes) {
+            setErrs(key === 'watchMinutes' ? {watchMinutes: 'Watch must not be shorter than warn.'} : {warnMinutes: 'Warn must not be longer than watch.'});
+            return;
+        }
+        setErrs({});
+        await save(next);
+    };
+    const num = (id, label, key, min, max) => (
+        <NumField id={id} label={label} suffix="min" min={min} max={max} value={f[key]} error={errs[key]}
+                  onCommit={commit(key)}/>
+    );
 
-  return (
-    <Section title="Power forecast" reset={<ResetButton label="power forecast" disabled={sameAs(f, d)} onClick={async () => { setErrs({}); await save(d); }} />}>
-      {num('fc-window', 'Trend window', 'windowMin', 10, 1440)}
-      {num('fc-watch', 'Watch when the limit is within', 'watchMinutes', 1, 10080)}
-      {num('fc-warn', 'Warn when the limit is within', 'warnMinutes', 1, 10080)}
-    </Section>
-  );
+    return (
+        <Section title="Power forecast"
+                 reset={<ResetButton label="power forecast" disabled={sameAs(f, d)} onClick={async () => {
+                     setErrs({});
+                     await save(d);
+                 }}/>}>
+            {num('fc-window', 'Trend window', 'windowMin', 10, 1440)}
+            {num('fc-watch', 'Watch when the limit is within', 'watchMinutes', 1, 10080)}
+            {num('fc-warn', 'Warn when the limit is within', 'warnMinutes', 1, 10080)}
+        </Section>
+    );
 }
 
 /* Doctor: how long Snooze hides a diagnosis (the Snooze buttons on Doctor use it). A browser setting, not a companion one. */
 function DoctorSection() {
-  const [snooze, setSnooze] = useStore('sc-doc-snooze', SNOOZE_DEFAULT);
-  return (
-    <Section title="Doctor" reset={<ResetButton label="doctor" disabled={snooze === SNOOZE_DEFAULT} onClick={() => setSnooze(SNOOZE_DEFAULT)} />}>
-      <Row id="doc-snooze" label="Snooze for">
-        <Select id="doc-snooze" value={snooze} style={{ width: 160 }} options={SNOOZE_OPTIONS.map(([value, label]) => ({ value, label }))} onChange={setSnooze} />
-      </Row>
-    </Section>
-  );
+    const [snooze, setSnooze] = useStore('sc-doc-snooze', SNOOZE_DEFAULT);
+    return (
+        <Section title="Doctor" reset={<ResetButton label="doctor" disabled={snooze === SNOOZE_DEFAULT}
+                                                    onClick={() => setSnooze(SNOOZE_DEFAULT)}/>}>
+            <Row id="doc-snooze" label="Snooze for">
+                <Select id="doc-snooze" value={snooze} style={{width: 160}}
+                        options={SNOOZE_OPTIONS.map(([value, label]) => ({value, label}))} onChange={setSnooze}/>
+            </Row>
+        </Section>
+    );
+}
+
+/* Map: which problems the map marks and where each level of detail starts. A browser setting, like the map's layers. */
+const THRESHOLDS = [
+    ['machinesFrom', 'Machines show from', 'px/m'],
+    ['detailFrom', 'Belts, poles and names from', 'px/m'],
+    ['cluster', 'Merge markers within', 'px'],
+];
+
+function MapSection() {
+    const [d, setDetail] = useMapDetail();
+    const same = THRESHOLDS.every(([k]) => d[k] === DETAIL0[k]) && PROBLEM_TYPES.every(([k]) => d.problems[k] === DETAIL0.problems[k]);
+    return (
+        <Section title="Map" reset={<ResetButton label="map" disabled={same} onClick={() => setDetail(DETAIL0)}/>}>
+            <h3 className="setsub">Problems on the map</h3>
+            {PROBLEM_TYPES.map(([k, l]) => <SwitchRow key={k} id={`map-${k}`} label={l} checked={d.problems[k]}
+                                                      onChange={(v) => setDetail({...d, problems: {...d.problems, [k]: v}})}/>)}
+            <h3 className="setsub">Detail by zoom</h3>
+            {THRESHOLDS.map(([k, l, unit]) => {
+                const [min, max, step] = RANGES[k];
+                return (
+                    <Row key={k} id={`map-${k}`} label={l}>
+                        <Flex align="center" gap={12}>
+                            <Slider id={`map-${k}`} min={min} max={max} step={step} value={d[k]} style={{width: 180}}
+                                    ariaLabelForHandle={l} tooltip={{open: false}}
+                                    onChange={(v) => setDetail({...d, [k]: v})}/>
+                            <span className="num setval">{d[k]} {unit}</span>
+                        </Flex>
+                    </Row>
+                );
+            })}
+        </Section>
+    );
+}
+
+/* Overlay: the small always-on-top minimap window (electron/main.cjs). The hotkey field records a key combination. */
+const OVERLAY_CORNERS = [{value: 'tl', label: 'Top left'}, {value: 'tr', label: 'Top right'}, {value: 'bl', label: 'Bottom left'}, {value: 'br', label: 'Bottom right'}];
+const KEY_NAMES = {' ': 'Space'};
+function hotkeyOf(e) {
+    const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+    if (!/^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4]))$/.test(k)) return null;
+    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
+    return mods.length ? [...mods, KEY_NAMES[k] || k].join('+') : null;
+}
+
+function OverlaySlider({id, label, value, min, max, step, unit, onSave}) {
+    const [v, setV] = useState(value);
+    useEffect(() => setV(value), [value]);
+    return (
+        <Row id={id} label={label}>
+            <Flex align="center" gap={12}>
+                <Slider id={id} min={min} max={max} step={step} value={v} style={{width: 180}} ariaLabelForHandle={label}
+                        tooltip={{open: false}} onChange={setV} onChangeComplete={onSave}/>
+                <span className="num setval">{v} {unit}</span>
+            </Flex>
+        </Row>
+    );
+}
+
+function OverlaySection() {
+    const {data, err, reload, save} = useSection('overlay');
+    const [hk, setHk] = useState(false);
+    if (!data) return err ? <LoadError title="Overlay" err={err} onRetry={reload}/> : <Skeleton active/>;
+    if (!data.overlay) return <Missing title="Overlay" text="This companion has no overlay options."/>;
+    const o = data.overlay;
+    const d = data.defaults.overlay;
+    const inApp = /Electron\//.test(navigator.userAgent);
+    return (
+        <Section title="Overlay"
+                 reset={<ResetButton label="overlay" disabled={sameAs(o, {...d, enabled: o.enabled})}
+                                     onClick={() => save({...d, enabled: o.enabled})}/>}>
+            {inApp ? null : (
+                <Typography.Paragraph type="secondary">
+                    The overlay is a window of the Satiscope desktop app. These settings apply when you use it.
+                </Typography.Paragraph>
+            )}
+            <SwitchRow id="ov-on" label="Show overlay" checked={o.enabled} onChange={(v) => save({enabled: v})}/>
+            <Row id="ov-key" label="Hotkey" wide>
+                <Input id="ov-key" readOnly value={hk ? 'Press the keys' : o.hotkey.replace(/\+/g, ' + ')} style={{width: 180}}
+                       onFocus={() => setHk(true)} onBlur={() => setHk(false)}
+                       onKeyDown={(e) => {
+                           if (e.key === 'Tab') return;
+                           e.preventDefault();
+                           if (e.key === 'Escape') return e.currentTarget.blur();
+                           const h = hotkeyOf(e);
+                           if (h) save({hotkey: h}).then(() => e.target.blur());
+                       }}/>
+                <Typography.Text type="secondary">Click the field, then press the keys. Shows or hides the overlay while the game has focus.</Typography.Text>
+            </Row>
+            <Row label="Corner">
+                <Segmented size="small" value={o.corner} options={OVERLAY_CORNERS} onChange={(v) => save({corner: v})}/>
+            </Row>
+            <Row label="Display">
+                <Segmented size="small" value={o.monitor} onChange={(v) => save({monitor: v})}
+                           options={[{value: 'cursor', label: 'Where the mouse is'}, {value: 'primary', label: 'Primary display'}]}/>
+            </Row>
+            <Row label="Shape">
+                <Segmented size="small" value={o.shape} onChange={(v) => save({shape: v})}
+                           options={[{value: 'round', label: 'Round'}, {value: 'square', label: 'Square', icon: <BorderOutlined/>}]}/>
+            </Row>
+            <OverlaySlider id="ov-size" label="Size" value={o.size} min={160} max={600} step={10} unit="px" onSave={(v) => save({size: v})}/>
+            <OverlaySlider id="ov-opacity" label="Opacity" value={o.opacity} min={30} max={100} step={5} unit="%" onSave={(v) => save({opacity: v})}/>
+            <OverlaySlider id="ov-view" label="Map width" value={o.viewM} min={200} max={4000} step={100} unit="m" onSave={(v) => save({viewM: v})}/>
+            <SwitchRow id="ov-turn" label="Turn with player" checked={o.turn} onChange={(v) => save({turn: v})}/>
+            <SwitchRow id="ov-click" label="Click through" checked={o.clickThrough} onChange={(v) => save({clickThrough: v})}/>
+            <Typography.Paragraph type="secondary" style={{marginTop: 12}}>
+                Shows over Satisfactory in borderless or windowed mode, not over exclusive fullscreen. The map is centred on you, with north up unless Turn with player is on. With Click through on, the overlay cannot be clicked, so use the hotkey to hide it. Scroll over it to change the map width.
+            </Typography.Paragraph>
+        </Section>
+    );
 }
 
 const SECTIONS = [
-  { key: 'alerts', label: 'Alerts', icon: <BellOutlined />, View: AlertsSection },
-  { key: 'doctor', label: 'Doctor', icon: <MedicineBoxOutlined />, View: DoctorSection },
-  { key: 'updates', label: 'Updates', icon: <CloudDownloadOutlined />, View: UpdatesSection },
-  { key: 'backups', label: 'Backups', icon: <SaveOutlined />, View: BackupsSection },
-  { key: 'history', label: 'History', icon: <FieldTimeOutlined />, View: HistorySection },
-  { key: 'forecast', label: 'Power forecast', icon: <ThunderboltOutlined />, View: ForecastSection },
+    {key: 'alerts', label: 'Alerts', icon: <BellOutlined/>, View: AlertsSection},
+    {key: 'map', label: 'Map', icon: <BlockOutlined/>, View: MapSection},
+    {key: 'overlay', label: 'Overlay', icon: <BorderOutlined/>, View: OverlaySection},
+    {key: 'doctor', label: 'Doctor', icon: <MedicineBoxOutlined/>, View: DoctorSection},
+    {key: 'updates', label: 'Updates', icon: <CloudDownloadOutlined/>, View: UpdatesSection},
+    {key: 'backups', label: 'Backups', icon: <SaveOutlined/>, View: BackupsSection},
+    {key: 'history', label: 'History', icon: <FieldTimeOutlined/>, View: HistorySection},
+    {key: 'forecast', label: 'Power forecast', icon: <ThunderboltOutlined/>, View: ForecastSection},
 ];
 
 const KEY = 'sc-settings-section';
-const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+const read = () => {
+    try {
+        return localStorage.getItem(KEY);
+    } catch {
+        return null;
+    }
+};
 
 export default function Settings() {
-  const { update } = useCompanion();
-  const wide = Grid.useBreakpoint().md !== false;
-  const sections = SECTIONS.filter((s) => s.key !== 'updates' || update);
-  const [key, setKey] = useState(() => (SECTIONS.some((s) => s.key === read()) ? read() : 'alerts'));
-  const pick = (k) => { setKey(k); try { localStorage.setItem(KEY, k); } catch { /* storage blocked: the choice just is not remembered */ } };
-  const current = sections.find((s) => s.key === key) || sections[0];
-  const { View } = current;
+    const {message} = AntApp.useApp();
+    const {update} = useCompanion();
+    const wide = Grid.useBreakpoint().md !== false;
+    const [data, setData] = useState(null);
+    const [err, setErr] = useState(null);
+    const [backups, setBackups] = useState(null);
+    const [backupsErr, setBackupsErr] = useState(null);
 
-  return (
-    <div className="setlay">
-      <Menu className="setnav" mode={wide ? 'inline' : 'horizontal'} selectedKeys={[current.key]} aria-label="Settings sections"
-        items={sections.map(({ key: k, label, icon }) => ({ key: k, label, icon }))} onClick={(e) => pick(e.key)} />
-      <div className="setbody"><View /></div>
-    </div>
-  );
+    const reload = useCallback(() => fetch('/api/settings').then((r) => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+    }).then((d) => {
+        setData(d);
+        setErr(null);
+    }).catch(() => {
+        const msg = `Could not read the settings. ${NO_ANSWER}`;
+        setErr(msg);
+        message.error(msg);
+    }), [message]);
+
+    const loadBackups = useCallback(() => fetch('/api/backups').then((r) => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+    }).then((d) => {
+        setBackups(d);
+        setBackupsErr(null);
+    }).catch(() => setBackupsErr(NO_ANSWER)), []);
+
+    useEffect(() => {
+        reload();
+    }, [reload]);
+
+    const sections = SECTIONS.filter((s) => s.key !== 'updates' || update);
+    const [key, setKey] = useState(() => (SECTIONS.some((s) => s.key === read()) ? read() : 'alerts'));
+    const pick = (k) => {
+        setKey(k);
+        try {
+            localStorage.setItem(KEY, k);
+        } catch { /* storage blocked: the choice just is not remembered */
+        }
+    };
+    const current = sections.find((s) => s.key === key) || sections[0];
+    const {View} = current;
+
+    return (
+        <SettingsCtx.Provider value={{data, err, setData, reload, backups, backupsErr, setBackups, loadBackups}}>
+            <div className="setlay">
+                <Menu className="setnav" mode={wide ? 'inline' : 'horizontal'} selectedKeys={[current.key]}
+                      aria-label="Settings sections"
+                      items={sections.map(({key: k, label, icon}) => ({key: k, label, icon}))}
+                      onClick={(e) => pick(e.key)}/>
+                <div className="setbody"><View/></div>
+            </div>
+        </SettingsCtx.Provider>
+    );
 }

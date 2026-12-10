@@ -1,609 +1,1060 @@
 // Local web server for the map and the tip page. Binds to 127.0.0.1 only (see README, Security).
 import http from 'node:http';
-import { readFile, readdir } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import {readFile, readdir} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
-import { fetchEndpoint } from './frm.js';
-import { staticLayers, liveLayers } from './geometry.js';
-import { areasOf, stockList, phasesOf, StorageWatch } from './areas.js';
-import { USER_DIR, saveSetting } from './config.js';
-import { ALERT_DEFAULTS, cleanAlertSettings } from './alerts.js';
-import { HISTORY_DEFAULTS, cleanHistorySettings } from './history.js';
-import { FORECAST_DEFAULTS, cleanForecastSettings, forecastOf } from './forecast.js';
-import { BACKUP_DEFAULTS, cleanBackupSettings } from './backups.js';
-import { UPDATE_DEFAULTS, cleanUpdateSettings } from './updater.js';
-import { Doctor } from './doctor.js';
-import { loadLastState, saveLastState } from './laststate.js';
-import { gameLauncher, gameRunning, launchGame } from './game.js';
+import {createHash} from 'node:crypto';
+import {fetchEndpoint} from './frm.js';
+import {staticLayers, liveLayers} from './geometry.js';
+import {areasOf, stockList, phasesOf, StorageWatch} from './areas.js';
+import {resourcesOf, checkNeeds} from './resources.js';
+import {USER_DIR, saveSetting} from './config.js';
+import {ALERT_DEFAULTS, cleanAlertSettings} from './alerts.js';
+import {HISTORY_DEFAULTS, cleanHistorySettings} from './history.js';
+import {OVERLAY_DEFAULTS, cleanOverlaySettings} from './overlay.js';
+import {FORECAST_DEFAULTS, cleanForecastSettings, forecastOf} from './forecast.js';
+import {BACKUP_DEFAULTS, cleanBackupSettings} from './backups.js';
+import {UPDATE_DEFAULTS, cleanUpdateSettings} from './updater.js';
+import {Doctor} from './doctor.js';
+import {analyze, formatSummary, healthOf} from './analysis.js';
+import {RecipeBook} from './recipes.js';
+import {frmFromSave} from './savesource.js';
+import {loadLastState, loadWorldState, saveLastState} from './laststate.js';
+import {WorldViews, worldRoutes} from './worldviews.js';
+import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
+import {serverRoutes} from './serverwatch.js';
 
+const VERSION = (() => {
+    try {
+        return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+    } catch {
+        return null;
+    }
+})();
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 export const STATIC_ENDPOINTS = [
-  'getBelts', 'getPipes', 'getTrainRails', 'getHypertube',
-  'getCables', 'getPowerPoles', 'getResourceNode', 'getHyperEntrance',
+    'getBelts', 'getPipes', 'getTrainRails', 'getHypertube',
+    'getCables', 'getPowerPoles', 'getResourceNode', 'getHyperEntrance',
+    'getPowerSlug', 'getArtifacts', 'getDropPod',
 ];
-const PAGES = { '/map': 'map.html', '/tips': 'tips.html', '/model': 'model.html' };
+// After Play, the launcher may update the game before it starts: the button shows Starting for up to this long.
+const STARTING_MS = 15 * 60 * 1000;
+const PAGES = {'/map': 'map.html', '/tips': 'tips.html', '/model': 'model.html'};
 const TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-  '.jpg': 'image/jpeg',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.json': 'application/json; charset=utf-8',
-  '.md': 'text/markdown; charset=utf-8',
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.woff2': 'font/woff2',
+    '.woff': 'font/woff',
+    '.jpg': 'image/jpeg',
+    '.png': 'image/png',
+    '.svg': 'image/svg+xml',
+    '.gif': 'image/gif',
+    '.json': 'application/json; charset=utf-8',
+    '.md': 'text/markdown; charset=utf-8',
 };
 // Flat file names only (no slashes, so no path traversal): page scripts, fonts, optional world map.
 // 3D models: public/models/<slug>/{as-built,rebuild}.json and notes.md.
 const ASSET = /^\/(?:[\w-]+\.(?:js|css)|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png|models\/[\w-]+\/(?:as-built\.json|rebuild\.json|notes\.md))$/;
 // Bundle files of the new app (public/app/assets): one flat name each, hashed by the build.
-const APP_ASSET = /^\/app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg)$/;
+const APP_ASSET = /^\/app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg|gif)$/;
 // three.js for the 3D model page, a fixed list from node_modules (no path from the request reaches the disk).
 const NODE_MODULES = path.join(PUBLIC, '..', 'node_modules');
 const VENDOR = {
-  '/vendor/three.module.js': 'three/build/three.module.js',
-  '/vendor/three.core.js': 'three/build/three.core.js',
-  '/vendor/OrbitControls.js': 'three/examples/jsm/controls/OrbitControls.js',
+    '/vendor/three.module.js': 'three/build/three.module.js',
+    '/vendor/three.core.js': 'three/build/three.core.js',
+    '/vendor/OrbitControls.js': 'three/examples/jsm/controls/OrbitControls.js',
 };
 
 // public/ first; the world map image may also sit in %APPDATA%\Satiscope\assets (where the installer puts it,
 // so it survives updates and never ships inside the app).
 async function readAsset(file) {
-  try {
-    return await readFile(path.join(PUBLIC, file));
-  } catch (e) {
-    if (!USER_DIR || !file.startsWith('assets/')) throw e;
-    return readFile(path.join(USER_DIR, file));
-  }
+    try {
+        return await readFile(path.join(PUBLIC, file));
+    } catch (e) {
+        if (!USER_DIR || !file.startsWith('assets/')) throw e;
+        return readFile(path.join(USER_DIR, file));
+    }
 }
 
 export class CompanionServer {
-  constructor({
-    port = 8091,
-    frmHost,
-    staticTtlMs = 60 * 1000,
-    fetchFn = fetchEndpoint,
-    loadWires = null, // async () => ({ file, time, wires }): which power lines the newest save wires together
-    loadSave = null, // async () => ({ static, live, file, time }) when the game is not running
-    maxFeed = 30,
-    areaOpts = {}, // Work layer options (companion.config.json "areas")
-    alertEngine = null, // AlertEngine whose options the settings panel reads and changes
-    settingsFile = null, // where changed settings are saved; null = only until the companion stops
-    history = null, // HistoryStore behind /api/history (null: those endpoints answer 503)
-    forecast = {}, // forecast thresholds (src/forecast.js FORECAST_DEFAULTS)
-    updater = null, // Updater (src/updater.js): /api/update and the updates settings; null under --demo
-    backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
-    gameWatch = false, // look for the game process while FRM is unreachable (the Play Satisfactory button); off for tests and --demo
-    cacheFile = null, // last-state file (src/laststate.js); null = no caching (demo, tests)
-    doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
-  } = {}) {
-    Object.assign(this, { gameWatch, cacheFile, port, frmHost, staticTtlMs, fetchFn, loadSave, loadWires, maxFeed, areaOpts, alertEngine, settingsFile, history, backups, updater });
-    updater?.setOnChange?.(() => this.#broadcast('update', updater.info()));
-    this.forecastOpts = { ...FORECAST_DEFAULTS, ...forecast };
-    this.summary = null; // newest Summary (analysis.analyze), for the forecast's live battery flow
-    this.alerts = []; // recent alerts, newest last (the desktop app shows them as toasts)
-    this.feed = []; // newest last: { id, time, text, severity, topic }
-    this.nextId = 1;
-    this.summaryText = '';
-    this.health = null; // compact structured summary for the map sheet (analysis.healthOf)
-    this.online = false;
-    this.live = null;
-    this.static = null;
-    this.staticAt = 0;
-    this.staticLoading = null;
-    this.save = null; // { file, time } when layers come from a save
-    this.cached = null; // { time, world } when the live layers are the last known state from a previous run
-    this.cacheWrittenAt = 0;
-    this.game = null; // { running, launcher } while the game watch is on
-    this.launcher = undefined;
-    this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
-    this.storageWatch = new StorageWatch();
-    this.doctor = new Doctor(doctor);
-  }
-
-  // --- state updates from index.js ---
-  setOnline(online) {
-    // Back online (or online for the first time): reload the layers from FRM now, so the map's next fetch is instant.
-    // Layers that came from a save are replaced right away; FRM layers are kept until they expire.
-    if (online && !this.online) {
-      if (this.staticFromSave) this.staticAt = 0;
-      this.warm();
+    constructor({
+                    port = 8091,
+                    frmHost,
+                    staticTtlMs = 60 * 1000,
+                    fetchFn = fetchEndpoint,
+                    loadWires = null, // async () => ({ file, time, wires }): which power lines the newest save wires together
+                    loadSave = null, // async () => ({ static, live, file, time }) when the game is not running
+                    maxFeed = 30,
+                    areaOpts = {}, // Work layer options (companion.config.json "areas")
+                    areaEdits = {}, // your area names and boxes per world (settings key areaEdits, POST /api/areas/edit)
+                    floorNames = {}, // your floor names per world (settings key floorNames, POST /api/floors/name)
+                    alertEngine = null, // AlertEngine whose options the settings panel reads and changes
+                    settingsFile = null, // where changed settings are saved; null = only until the companion stops
+                    history = null, // HistoryStore behind /api/history (null: those endpoints answer 503)
+                    overlay = {}, // minimap overlay options (src/overlay.js)
+                    forecast = {}, // forecast thresholds (src/forecast.js FORECAST_DEFAULTS)
+                    updater = null, // Updater (src/updater.js): /api/update and the updates settings; null under --demo
+                    backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
+                    gameWatch = false, // look for the game process while FRM is unreachable (the Play Satisfactory button); off for tests and --demo
+                    cacheFile = null, // last-state file (src/laststate.js); null = no caching (demo, tests)
+                    mode = 'live', // 'live' or 'demo': reported in /api/status so the app can refuse a companion of the wrong kind
+                    onStop = null, // POST /api/stop calls it (the desktop app closes a companion of the wrong kind); null = 404
+                    doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
+                    source = null, // FrmSource (src/source.js): per-endpoint health for status.sources
+                    recipes = null, // RecipeBook (src/recipes.js): rates for pages shown from a save; learns from live data
+                    worlds = null, // { store: WorldStore, list(dir), build?(name) } (src/worlds.js); null = no world switching
+                    saveDir = null, // the save folder, for listing worlds; loadSave gets { files } for one world
+                    dedicated = null, // ServerWatch (src/serverwatch.js): the Server page and /api/server
+                } = {}) {
+        Object.assign(this, {
+            source,
+            mode,
+            onStop,
+            gameWatch,
+            cacheFile,
+            port,
+            frmHost,
+            staticTtlMs,
+            fetchFn,
+            loadSave,
+            loadWires,
+            maxFeed,
+            areaOpts,
+            areaEdits: areaEdits && typeof areaEdits === 'object' ? areaEdits : {},
+            floorNames: floorNames && typeof floorNames === 'object' ? floorNames : {},
+            alertEngine,
+            settingsFile,
+            history,
+            backups,
+            updater
+        });
+        updater?.setOnChange?.(() => this.broadcast('update', updater.info()));
+        this.forecastOpts = {...FORECAST_DEFAULTS, ...forecast};
+        this.overlayOpts = {...OVERLAY_DEFAULTS, ...overlay};
+        this.summary = null; // newest Summary (analysis.analyze), for the forecast's live battery flow
+        this.alerts = []; // recent alerts, newest last (the desktop app shows them as toasts)
+        this.feed = []; // newest last: { id, time, text, severity, topic }
+        this.nextId = 1;
+        this.summaryText = '';
+        this.health = null; // compact structured summary for the map sheet (analysis.healthOf)
+        this.online = false;
+        this.live = null;
+        this.static = null;
+        this.staticAt = 0;
+        this.staticLoading = null;
+        this.save = null; // { file, time } when layers come from a save
+        this.cached = null; // { time, world } when the live layers are the last known state from a previous run
+        this.cacheWrittenAt = 0;
+        this.game = null; // { running, launcher, starting } while the game watch is on
+        this.launchedAt = 0; // Play was pressed: the launcher may first update the game, so wait up to STARTING_MS for it
+        this.launcher = undefined;
+        this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
+        this.storageWatch = new StorageWatch();
+        this.doctorOpts = doctor;
+        this.doctor = new Doctor(doctor);
+        this.recipes = recipes ?? new RecipeBook();
+        this.saveDir = saveDir;
+        this.dedicated = dedicated;
+        this.areaCtx = null;
+        this.worlds = worlds ? new WorldViews(this, worlds) : null;
     }
-    if (this.online && !online && !this.cached) this.#writeCache(Date.now(), true); // the game just closed: keep the very last poll
-    this.online = online;
-    this.#broadcast('status', this.status());
-  }
 
-  /** Load the last known state from the previous run, so the app has something to show before (or without) the game. */
-  loadCached() {
-    if (this.cacheFile === null || this.live) return;
-    const c = loadLastState(this.cacheFile);
-    if (!c) return;
-    this.live = c.live;
-    this.health = c.health ? { ...c.health, paused: false } : null;
-    this.summaryText = c.summaryText || '';
-    this.cached = { time: c.time, world: c.world ?? null };
-  }
-
-  #writeCache(now, force = false) {
-    if (this.cacheFile === null || !this.live || (!force && now - this.cacheWrittenAt < 20000)) return;
-    this.cacheWrittenAt = now;
-    const state = { time: now, world: this.health?.world ?? null, live: this.live, health: this.health, summaryText: this.summaryText };
-    saveLastState(state, this.cacheFile).catch(() => {}); // a failed write only means a staler cache
-  }
-
-  setSummary(summary) {
-    this.summary = summary;
-  }
-
-  updateSnapshot(snapshot, summaryText, health = null) {
-    this.summaryText = summaryText;
-    this.health = health;
-    this.live = liveLayers(snapshot.data);
-    // Storage use needs history: the watch remembers when each storage last changed (paused time excluded).
-    const now = snapshot.time ?? Date.now();
-    const use = this.storageWatch.update(snapshot.data?.getStorageInv, now, { paused: !!health?.paused });
-    for (const st of this.live.storage) Object.assign(st, use.get(st.id) || {});
-    this.live.storageWatchMin = this.storageWatch.watchedMin(now);
-    this.live.areas = areasOf(this.live, {
-      circuits: snapshot.data?.getPower,
-      switches: snapshot.data?.getSwitches,
-      elevators: snapshot.data?.getElevators,
-    }, this.areaOpts);
-    this.live.stock = stockList(this.live.areas, this.areaOpts);
-    this.live.phases = phasesOf(this.areaOpts);
-    // Factory doctor: rule-based diagnoses of slow lines and generators (src/doctor.js), held while paused.
-    this.live.doctor = this.doctor.update(snapshot.data, this.live.areas, { paused: !!health?.paused, now });
-    this.save = null;
-    this.cached = null;
-    this.#writeCache(now);
-    this.#broadcast('status', this.status());
-    this.#broadcast('live', this.live);
-  }
-
-  addTips(texts) {
-    const items = texts.map((t) => ({
-      id: this.nextId++,
-      time: Date.now(),
-      text: typeof t === 'string' ? t : t.text,
-      severity: typeof t === 'string' ? 1 : t.severity ?? 1,
-      topic: typeof t === 'string' ? undefined : t.topic,
-    }));
-    if (!items.length) return;
-    this.feed.push(...items);
-    this.feed.splice(0, Math.max(0, this.feed.length - this.maxFeed));
-    this.#broadcast('tips', items);
-  }
-
-  // Alerts from AlertEngine: one SSE event per batch, so the app can group a burst into one toast.
-  addAlerts(list) {
-    if (!list?.length) return;
-    this.alerts.push(...list);
-    this.alerts.splice(0, Math.max(0, this.alerts.length - this.maxFeed));
-    this.#broadcast('alerts', list);
-  }
-
-  /** Is the game process running? Only looked at while FRM is unreachable, every 10 s. */
-  startGameWatch() {
-    if (!this.gameWatch) return;
-    this.launcher = gameLauncher();
-    const look = async () => {
-      if (this.online) { if (this.game?.running !== true) this.game = { running: true, launcher: this.launcher?.kind ?? null }; return; }
-      const running = await gameRunning();
-      if (this.game?.running !== running) { this.game = { running, launcher: this.launcher?.kind ?? null }; this.#broadcast('status', this.status()); }
-    };
-    look();
-    this.gameTimer = setInterval(look, 10000); this.gameTimer.unref?.();
-  }
-
-  status() {
-    return { online: this.online, summary: this.summaryText, health: this.health, save: this.save, last: this.cached, game: this.game };
-  }
-
-  // --- layers ---
-  // Stale-while-revalidate: an expired copy is served at once while a fresh one loads behind it
-  // (FRM takes about a second for all layers, a save parse longer). Only the very first load is waited for.
-  async getStatic() {
-    if (this.static && Date.now() - this.staticAt < this.staticTtlMs) return this.static;
-    this.staticLoading ??= this.#loadStatic().finally(() => (this.staticLoading = null));
-    if (this.static) {
-      this.staticLoading.catch(() => {}); // a failed refresh keeps the last good copy
-      return this.static;
-    }
-    return this.staticLoading;
-  }
-
-  /** Load the layers now, whatever their age (the map's Refresh button). Open maps get them via the `static` event. */
-  async refreshStatic() {
-    this.staticLoading ??= this.#loadStatic().finally(() => (this.staticLoading = null));
-    await this.staticLoading;
-    return { at: this.staticAt, fromSave: !!this.staticFromSave };
-  }
-
-  /** Start loading the layers in the background (at startup and when the game comes back). */
-  warm() {
-    this.getStatic().catch(() => {});
-  }
-
-  // /api/static body, serialised once per layer set rather than per request (about 1 MB).
-  async staticJson() {
-    const st = await this.getStatic();
-    if (this.staticJsonOf !== st) {
-      this.staticJsonOf = st;
-      this.staticJsonText = JSON.stringify(st);
-    }
-    return this.staticJsonText;
-  }
-
-  async #loadStatic() {
-    const res = await Promise.allSettled(
-      STATIC_ENDPOINTS.map((e) => this.fetchFn(e, { host: this.frmHost, timeoutMs: 20000 })),
-    );
-    const data = {};
-    res.forEach((r, i) => r.status === 'fulfilled' && (data[STATIC_ENDPOINTS[i]] = r.value));
-    if (Object.keys(data).length) {
-      this.static = staticLayers(data);
-      this.staticFromSave = false;
-      this.staticAt = Date.now();
-      this.#annotateWires(this.static);
-      this.#broadcast('static', { at: this.staticAt }); // open maps fetch the new layers
-      return this.static;
-    }
-    // Game not running: fall back to the newest save, if a loader is configured.
-    if (this.loadSave) {
-      const s = await this.loadSave();
-      this.static = s.static;
-      this.staticFromSave = true;
-      this.staticAt = Date.now();
-      // The last known state from a previous run (states, speeds, power) beats a save unless the save is newer.
-      const keepCached = this.cached && !this.online && this.cached.time >= (s.time ?? 0) - 60000;
-      if (!this.online && !keepCached) {
-        this.cached = null;
-        this.live = { ...s.live, areas: areasOf(s.live, {}, this.areaOpts), phases: phasesOf(this.areaOpts) };
-        this.save = { file: s.file, time: s.time };
-      }
-      this.#broadcast('static', { at: this.staticAt });
-      return this.static;
-    }
-    if (this.static) return this.static; // keep the last good copy
-    throw new Error('FRM unreachable and no save fallback available');
-  }
-
-  // The save knows which power lines are wired together (FRM does not): lines it lists get `n` (network) and `s` (switch ends).
-  // Lines it does not know yet (built since the last autosave) keep the distance rule until a save lists them.
-  #applyWires(st) {
-    const w = this.wireNets?.wires;
-    if (!w || !st?.powerLines) return false;
-    let any = false;
-    for (const l of st.powerLines) { const e = w[l.id]; if (e) { l.n = e.n; if (e.s) l.s = e.s; any = true; } }
-    return any;
-  }
-
-  #annotateWires(st) {
-    if (!this.loadWires) return;
-    if (this.#applyWires(st)) { this.staticJsonOf = null; }
-    if (this.wireLoading || Date.now() - (this.wireAt || 0) < 120000) return;
-    this.wireLoading = this.loadWires().then((r) => {
-      this.wireAt = Date.now();
-      if (r && r.file !== this.wireNets?.file || r && r.time !== this.wireNets?.time) {
-        this.wireNets = r;
-        if (this.#applyWires(this.static)) { this.staticJsonOf = null; this.#broadcast('static', { at: this.staticAt }); }
-      }
-    }).catch(() => { this.wireAt = Date.now(); }).finally(() => (this.wireLoading = null));
-  }
-
-  // --- HTTP ---
-  #broadcast(event, data) {
-    let msg = null; // serialised once, only if a client wants it
-    for (const [res, only] of this.clients) {
-      if (only && !only.has(event)) continue;
-      msg ??= `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-      res.write(msg);
-    }
-  }
-
-  #hostAllowed(req) {
-    // Reject foreign Host headers (DNS rebinding): only loopback names on our port.
-    const h = String(req.headers.host || '').toLowerCase();
-    return h === `127.0.0.1:${this.port}` || h === `localhost:${this.port}`;
-  }
-
-  // Writes come only from our own pages: same Origin and a JSON body (a form post from another site has neither,
-  // and a cross-site JSON post needs a CORS preflight this server never answers).
-  #writeAllowed(req) {
-    const o = String(req.headers.origin || '').toLowerCase();
-    const json = /^application\/json\b/i.test(String(req.headers['content-type'] || ''));
-    return json && (o === `http://127.0.0.1:${this.port}` || o === `http://localhost:${this.port}`);
-  }
-
-  settings() {
-    return {
-      alerts: this.alertEngine ? { ...this.alertEngine.opts } : null,
-      history: this.history ? { ...this.history.opts } : null,
-      forecast: { ...this.forecastOpts },
-      backups: this.backups ? { ...this.backups.opts } : null,
-      updates: this.updater ? { ...this.updater.opts } : null,
-      defaults: { alerts: { ...ALERT_DEFAULTS }, history: { ...HISTORY_DEFAULTS }, forecast: { ...FORECAST_DEFAULTS }, backups: { ...BACKUP_DEFAULTS }, updates: { ...UPDATE_DEFAULTS } },
-      saved: !!this.settingsFile,
-    };
-  }
-
-  // The request body as JSON (small bodies only); null after an error reply.
-  async #readJson(req, res) {
-    let body = '';
-    for await (const chunk of req) {
-      body += chunk;
-      if (body.length > 16384) { json(res, { error: 'Too large' }, 413); return null; }
-    }
-    try {
-      const v = JSON.parse(body || '{}');
-      if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Expected an object');
-      return v;
-    } catch (e) {
-      json(res, { error: e.message }, 400);
-      return null;
-    }
-  }
-
-  // Body: { alerts?, history?, forecast?, backups? }. Everything is checked before anything is applied.
-  async #postSettings(req, res) {
-    if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
-    const body = await this.#readJson(req, res);
-    if (!body) return;
-    if (!('alerts' in body) && !('history' in body) && !('forecast' in body) && !('backups' in body) && !('updates' in body)) return json(res, { error: 'Nothing to change: send alerts, history, forecast, backups and/or updates' }, 400);
-    let alerts; let historyChange; let forecastChange; let backups; let updates;
-    try {
-      if ('alerts' in body) alerts = cleanAlertSettings(body.alerts);
-      if ('history' in body) historyChange = cleanHistorySettings(body.history);
-      if ('forecast' in body) {
-        forecastChange = cleanForecastSettings(body.forecast);
-        const m = { ...this.forecastOpts, ...forecastChange };
-        if (m.warnMinutes > m.watchMinutes) throw new Error('warnMinutes must not be larger than watchMinutes');
-      }
-      if ('backups' in body) backups = cleanBackupSettings(body.backups);
-      if ('updates' in body) updates = cleanUpdateSettings(body.updates);
-    } catch (e) {
-      return json(res, { error: e.message }, 400);
-    }
-    if (alerts && !this.alertEngine) return json(res, { error: 'No alerts in this companion' }, 409);
-    if (historyChange && !this.history) return json(res, { error: 'No history in this companion' }, 409);
-    if (backups && !this.backups) return json(res, { error: 'No backups in this companion' }, 409);
-    if (updates && !this.updater) return json(res, { error: 'No updates in this companion' }, 409);
-    const saves = [];
-    if (alerts) {
-      const next = { ...this.alertEngine.opts, ...alerts };
-      this.alertEngine.setOptions(next);
-      // Saved as full blocks, so the file shows every option the panel offers.
-      const { clearMin, ...keep } = next;
-      saves.push(['alerts', keep]);
-    }
-    if (historyChange) {
-      this.history.setOptions(historyChange);
-      saves.push(['history', { ...this.history.opts }]);
-    }
-    if (forecastChange) {
-      this.forecastOpts = { ...this.forecastOpts, ...forecastChange };
-      saves.push(['forecast', { ...this.forecastOpts }]);
-    }
-    if (backups) {
-      const next = { ...this.backups.opts, ...backups };
-      this.backups.setOptions(next);
-      saves.push(['backups', next]);
-    }
-    if (updates) {
-      this.updater.setOptions(updates);
-      saves.push(['updates', { ...this.updater.opts }]);
-    }
-    if (this.settingsFile) {
-      try {
-        for (const [key, value] of saves) saveSetting(this.settingsFile, key, value);
-      } catch (e) {
-        return json(res, { ...this.settings(), error: `Applied, but not saved: ${e.message}` }, 500);
-      }
-    }
-    return json(res, this.settings());
-  }
-
-  // GET /api/history?from&to&step&metrics: from/to are ms since epoch or ISO dates, step in seconds, metrics comma-separated.
-  #getHistory(url, res) {
-    if (!this.history) return json(res, { error: 'History is not available' }, 503);
-    const q = url.searchParams;
-    const time = (k) => {
-      const v = q.get(k);
-      if (v === null || v === '') return undefined;
-      const n = /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : Date.parse(v);
-      if (!Number.isFinite(n)) throw new RangeError(`${k} must be a time (ms since epoch or an ISO date)`);
-      return n;
-    };
-    try {
-      const metrics = q.get('metrics') ? q.get('metrics').split(',').map((m) => m.trim()).filter(Boolean) : undefined;
-      const step = q.get('step');
-      return json(res, this.history.query({ from: time('from'), to: time('to'), stepSeconds: step === null || step === '' ? undefined : Number(step), metrics }));
-    } catch (e) {
-      if (e instanceof RangeError) return json(res, { error: e.message }, 400);
-      throw e;
-    }
-  }
-
-  // GET /api/forecast: rule-based power and battery outlook from the last windowMin of history plus the live Summary.
-  #getForecast(res) {
-    if (!this.history) return json(res, { error: 'History is not available' }, 503);
-    const now = Date.now();
-    const data = this.history.query({ from: now - this.forecastOpts.windowMin * 60000, to: now });
-    return json(res, forecastOf({ data, summary: this.summary, opts: this.forecastOpts, now }));
-  }
-
-  // Back up the saves now (only those that changed since their newest copy). Same guard as the settings.
-  async #postBackupNow(req, res) {
-    if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
-    if (!this.backups) return json(res, { error: 'No backups in this companion' }, 409);
-    if (!(await this.#readJson(req, res))) return;
-    const why = this.backups.problem();
-    if (why) return json(res, { error: why }, 409);
-    try {
-      const r = await this.backups.run();
-      if (r.skipped) return json(res, { error: r.skipped }, 409);
-      return json(res, { ...r, ...(await this.backups.info()) });
-    } catch (e) {
-      return json(res, { error: `Backup failed: ${e.message}` }, 500);
-    }
-  }
-
-  // POST /api/update/check | install | token  (same guard as settings; token body: { token: string | null }).
-  async #postUpdate(p, req, res) {
-    if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
-    const body = await this.#readJson(req, res);
-    if (!body) return;
-    if (!this.updater) return json(res, { error: 'Updates are not available' }, 503);
-    try {
-      if (p === '/api/update/check') return json(res, await this.updater.check());
-      if (p === '/api/update/install') {
-        await this.updater.install();
-        return json(res, this.updater.info());
-      }
-      if (p === '/api/update/token') {
-        this.updater.setToken(body.token ?? null);
-        return json(res, this.updater.info());
-      }
-    } catch (e) {
-      return json(res, { error: e.message }, 409);
-    }
-    return send(res, 404, 'text/plain', 'Not found');
-  }
-
-  async #handle(req, res) {
-    if (!this.#hostAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
-    const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
-    const p = url.pathname;
-    if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
-    if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
-    if (req.method === 'POST' && p === '/api/game/launch') {
-      if (!this.#writeAllowed(req)) return json(res, { error: 'Not allowed' }, 403);
-      if (this.online || this.game?.running) return json(res, { error: 'The game is already running.' }, 409);
-      try { return json(res, { started: launchGame(this.launcher ?? gameLauncher()) }); } catch (e) { return json(res, { error: e.message }, 404); }
-    }
-    if (req.method === 'POST' && p.startsWith('/api/update/')) return this.#postUpdate(p, req, res);
-    if (req.method !== 'GET') return send(res, 405, 'text/plain', 'Method not allowed');
-
-    if (VENDOR[p]) {
-      try {
-        return send(res, 200, TYPES['.js'], await readFile(path.join(NODE_MODULES, VENDOR[p])));
-      } catch {
-        return send(res, 404, 'text/plain', 'Not found');
-      }
-    }
-    // The new app (npm run web:build writes public/app): the page at / and /app, and its hashed bundle files.
-    // The old map stays at /map; / shows it only while the new app is not built.
-    if (p === '/') {
-      try {
-        return send(res, 200, TYPES['.html'], await readAsset('app/index.html'));
-      } catch {
-        return send(res, 200, TYPES['.html'], await readAsset('map.html'));
-      }
-    }
-    if (p === '/app' || p === '/app/' || APP_ASSET.test(p)) {
-      const file = p.startsWith('/app/assets/') ? p.slice(1) : 'app/index.html';
-      try {
-        return send(res, 200, TYPES[path.extname(file)] ?? 'application/octet-stream', await readAsset(file));
-      } catch {
-        return send(res, 404, 'text/plain', p.startsWith('/app/assets/') ? 'Not found' : 'The new app is not built yet: run npm run web:build');
-      }
-    }
-    if (PAGES[p] || ASSET.test(p)) {
-      const file = PAGES[p] || p.slice(1);
-      try {
-        const body = await readAsset(file);
-        if (file.startsWith('assets/')) {
-          // The world map images are big (HD: 8 MB): the browser keeps them and only asks whether they changed.
-          const etag = `"${createHash('sha1').update(body).digest('hex').slice(0, 20)}"`;
-          if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); return res.end(); }
-          res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)], 'X-Content-Type-Options': 'nosniff', ETag: etag, 'Cache-Control': 'no-cache' });
-          return res.end(body);
+    // --- state updates from index.js ---
+    setOnline(online) {
+        // Back online (or online for the first time): reload the layers from FRM now, so the map's next fetch is instant.
+        // Layers that came from a save are replaced right away; FRM layers are kept until they expire.
+        if (online && !this.online) {
+            if (this.staticFromSave) this.staticAt = 0;
+            this.warm();
         }
-        return send(res, 200, TYPES[path.extname(file)], body);
-      } catch {
+        if (this.online && !online && !this.cached) this.#writeCache(Date.now(), true); // the game just closed: keep the very last poll
+        this.online = online;
+        this.worlds?.changed();
+        this.broadcast('status', this.status());
+    }
+
+    setGameRunning(running) {
+        if (running) this.launchedAt = 0;
+        const starting = !running && !!this.launchedAt && Date.now() - this.launchedAt < STARTING_MS;
+        if (!starting) this.launchedAt = 0;
+        if (this.game && this.game.running === running && !!this.game.starting === starting) return;
+        this.worlds?.gameRunning(running, this.game?.running);
+        this.game = {running, launcher: this.launcher?.kind ?? null, starting};
+        this.broadcast('status', this.status());
+    }
+
+    /** Load the last known state from the previous run, so the app has something to show before (or without) the game. */
+    loadCached() {
+        if (this.cacheFile === null || this.live) return;
+        const c = loadLastState(this.cacheFile);
+        if (c) this.#useState(c);
+    }
+
+    /** A saved state as the factory to show: { live, health, summaryText, areaCtx, save, cached }. */
+    stateBundle(c) {
+        const live = c.live;
+        this.recipes.learnLayers(live); // rates the save cannot give (modded recipes, extractors on their nodes)
+        // A state saved before floors existed: work them out from the data in hand (no elevator names until the game answers).
+        if (live.factories && live.areas?.some((a) => !a.levels)) {
+            try {
+                const fresh = new Map(areasOf(live, {}, this.areaOptsFor(c.world)).map((a) => [a.id, a.levels]));
+                for (const a of live.areas) a.levels ??= fresh.get(a.id) || [];
+            } catch { /* keep the cached areas */ }
+        }
+        live.world = c.world ?? null;
+        return {
+            live,
+            health: c.health ? {...c.health, paused: false} : null,
+            summaryText: c.summaryText || '',
+            areaCtx: null,
+            save: null,
+            cached: {time: c.time, world: c.world ?? null},
+        };
+    }
+
+    #useState(c) {
+        Object.assign(this, this.stateBundle(c));
+    }
+
+    #writeCache(now, force = false) {
+        if (this.cacheFile === null || !this.live || (!force && now - this.cacheWrittenAt < 20000)) return;
+        this.cacheWrittenAt = now;
+        const state = {
+            time: now,
+            world: this.health?.world ?? null,
+            live: this.live,
+            health: this.health,
+            summaryText: this.summaryText
+        };
+        saveLastState(state, this.cacheFile).catch(() => {
+        }); // a failed write only means a staler cache
+    }
+
+    // Area options with your edits for one world (names and boxes you set on the area card).
+    areaOptsFor(world) {
+        const w = world || 'default';
+        return {...this.areaOpts, edits: this.areaEdits[w] || [], floorNames: this.floorNames[w] || []};
+    }
+
+    /** What pages see: the world you picked while another is followed, else this server's own state. */
+    get shown() {
+        return this.worlds?.view ?? this;
+    }
+
+    /** Your area edits or floor names changed: work the areas out again from the data in hand and tell open pages. */
+    #recomputeAreas() {
+        for (const s of new Set([this, this.shown])) {
+            if (!s.live?.factories) continue;
+            s.live.areas = areasOf(s.live, s.areaCtx || {}, this.areaOptsFor(s.health?.world));
+            s.live.stock = stockList(s.live.areas, this.areaOpts);
+        }
+        this.broadcastLive();
+    }
+
+    broadcastLive() {
+        if (this.shown.live) this.broadcast('live', this.shown.live);
+    }
+
+    // POST /api/areas/edit { x, y, name?, box?, reset? } in cm: x, y is where the area sits (its centre, or the anchor
+    // of an earlier edit, which this replaces). name: your name (empty = the made-up one); box: [x0, y0, x1, y1].
+    async #postAreaEdit(req, res) {
+        if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+        const b = await this.#readJson(req, res);
+        if (!b) return;
+        const x = Number(b.x), y = Number(b.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return json(res, {error: 'x and y are needed'}, 400);
+        const name = typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '';
+        let box = null;
+        if (b.box != null) {
+            if (!Array.isArray(b.box) || b.box.length !== 4 || !b.box.every(Number.isFinite)) return json(res, {error: 'box must be [x0, y0, x1, y1]'}, 400);
+            box = [Math.min(b.box[0], b.box[2]), Math.min(b.box[1], b.box[3]), Math.max(b.box[0], b.box[2]), Math.max(b.box[1], b.box[3])].map(Math.round);
+        }
+        const world = this.shown.health?.world || 'default';
+        const list = (this.areaEdits[world] || []).filter((e) => Math.hypot(e.x - x, e.y - y) > 100); // same anchor: replaced
+        const prev = (this.areaEdits[world] || []).find((e) => Math.hypot(e.x - x, e.y - y) <= 100);
+        if (!b.reset) {
+            const e = {x: Math.round(x), y: Math.round(y)};
+            const n = 'name' in b ? name : prev?.name;
+            const bx = 'box' in b ? box : prev?.box;
+            if (n) e.name = n;
+            if (bx) e.box = bx;
+            if (e.name || e.box) list.push(e);
+        }
+        this.areaEdits = {...this.areaEdits, [world]: list};
+        if (this.settingsFile) {
+            try {
+                saveSetting(this.settingsFile, 'areaEdits', this.areaEdits);
+            } catch (e) {
+                return json(res, {error: `Could not save: ${e.message}`}, 500);
+            }
+        }
+        this.#recomputeAreas();
+        return json(res, {edits: list});
+    }
+
+    /** An FRM endpoint was quarantined or released: tell open pages. */
+    sourcesChanged() {
+        this.broadcast('status', this.status());
+    }
+
+    setSummary(summary) {
+        this.summary = summary;
+    }
+
+    /** Another world is being played: what was built up about the previous one does not apply. */
+    worldChanged() {
+        this.storageWatch = new StorageWatch();
+        this.doctor = new Doctor(this.doctorOpts);
+        this.alerts = [];
+        this.feed = [];
+        this.static = null;
+        this.staticAt = 0;
+    }
+
+    updateSnapshot(snapshot, summaryText, health = null) {
+        const before = this.health?.world;
+        if (before && health?.world && before !== health.world) {
+            this.worldChanged();
+            this.worlds?.switched(before);
+        }
+        this.summaryText = summaryText;
+        this.health = health;
+        this.live = liveLayers(snapshot.data);
+        this.recipes.learn(snapshot.data?.getFactory);
+        this.recipes.learnLayers(this.live);
+        // Storage use needs history: the watch remembers when each storage last changed (paused time excluded).
+        const now = snapshot.time ?? Date.now();
+        const use = this.storageWatch.update(snapshot.data?.getStorageInv, now, {paused: !!health?.paused});
+        for (const st of this.live.storage) Object.assign(st, use.get(st.id) || {});
+        this.live.storageWatchMin = this.storageWatch.watchedMin(now);
+        this.live.world = health?.world ?? null;
+        this.areaCtx = {
+            circuits: snapshot.data?.getPower,
+            switches: snapshot.data?.getSwitches,
+            elevators: snapshot.data?.getElevators,
+        };
+        this.live.areas = areasOf(this.live, this.areaCtx, this.areaOptsFor(this.health?.world));
+        this.live.stock = stockList(this.live.areas, this.areaOpts);
+        this.live.phases = phasesOf(this.areaOpts);
+        // Factory doctor: rule-based diagnoses of slow lines and generators (src/doctor.js), held while paused.
+        this.live.doctor = this.doctor.update(snapshot.data, this.live.areas, {paused: !!health?.paused, now});
+        this.save = null;
+        this.cached = null;
+        this.#writeCache(now);
+        this.worlds?.seen(this.health?.world);
+        this.broadcast('status', this.status());
+        if (!this.worlds?.view) this.broadcast('live', this.live);
+    }
+
+    addTips(texts) {
+        const items = texts.map((t) => ({
+            id: this.nextId++,
+            time: Date.now(),
+            text: typeof t === 'string' ? t : t.text,
+            severity: typeof t === 'string' ? 1 : t.severity ?? 1,
+            topic: typeof t === 'string' ? undefined : t.topic,
+        }));
+        if (!items.length) return;
+        this.feed.push(...items);
+        this.feed.splice(0, Math.max(0, this.feed.length - this.maxFeed));
+        this.broadcast('tips', items);
+    }
+
+    // Alerts from AlertEngine: one SSE event per batch, so the app can group a burst into one toast.
+    addAlerts(list) {
+        if (!list?.length) return;
+        this.worlds?.markAlerts(list);
+        this.alerts.push(...list);
+        this.alerts.splice(0, Math.max(0, this.alerts.length - this.maxFeed));
+        this.broadcast('alerts', list);
+    }
+
+    /** Is the game process running? Only looked at while FRM is unreachable, every 10 s. */
+    startGameWatch() {
+        if (!this.gameWatch) return;
+        this.launcher = gameLauncher();
+        const look = async () => {
+            if (this.online) {
+                this.setGameRunning(true);
+                return;
+            }
+            const running = await gameRunning();
+            this.setGameRunning(running);
+        };
+        look();
+        this.gameTimer = setInterval(look, 10000);
+        this.gameTimer.unref?.();
+    }
+
+    /** How FRM data arrives: 'push' (WebSocket) or 'poll'. */
+    setFeed(feed) {
+        if (this.frmFeed === feed) return;
+        this.frmFeed = feed;
+        this.broadcast('status', this.status());
+    }
+
+    status() {
+        const s = this.shown;
+        return {
+            mode: this.mode,
+            version: VERSION,
+            feed: this.frmFeed ?? 'poll',
+            online: this.worlds?.view ? false : this.online,
+            sources: this.source?.info() ?? [],
+            summary: s.summaryText,
+            health: s.health,
+            save: s.save,
+            last: s.cached,
+            game: this.game,
+            ...(this.worlds ? {world: this.worlds.status()} : {})
+        };
+    }
+
+    // --- layers ---
+    // Stale-while-revalidate: an expired copy is served at once while a fresh one loads behind it
+    // (FRM takes about a second for all layers, a save parse longer). Only the very first load is waited for.
+    async getStatic() {
+        if (this.worlds?.view) return this.worlds.view.static;
+        return this.getPlayedStatic();
+    }
+
+    async getPlayedStatic() {
+        if (this.static && Date.now() - this.staticAt < this.staticTtlMs) return this.static;
+        this.staticLoading ??= this.#loadStatic().finally(() => (this.staticLoading = null));
+        if (this.static) {
+            this.staticLoading.catch(() => {
+            }); // a failed refresh keeps the last good copy
+            return this.static;
+        }
+        return this.staticLoading;
+    }
+
+    /** Load the layers now, whatever their age (the map's Refresh button). Open maps get them via the `static` event. */
+    async refreshStatic() {
+        this.staticLoading ??= this.#loadStatic().finally(() => (this.staticLoading = null));
+        await this.staticLoading;
+        return {at: this.staticAt, fromSave: !!this.staticFromSave};
+    }
+
+    /** Start loading the layers in the background (at startup and when the game comes back). */
+    warm() {
+        this.getPlayedStatic().catch(() => {
+        });
+    }
+
+    // /api/static body, serialised once per layer set rather than per request (about 1 MB).
+    async staticJson() {
+        const st = await this.getStatic();
+        if (this.staticJsonOf !== st) {
+            this.staticJsonOf = st;
+            this.staticJsonText = JSON.stringify(st);
+        }
+        return this.staticJsonText;
+    }
+
+    async #loadStatic() {
+        const res = await Promise.allSettled(
+            STATIC_ENDPOINTS.map((e) => this.fetchFn(e, {host: this.frmHost, timeoutMs: 20000})),
+        );
+        const data = {};
+        res.forEach((r, i) => r.status === 'fulfilled' && (data[STATIC_ENDPOINTS[i]] = r.value));
+        if (Object.keys(data).length) {
+            this.static = staticLayers(data);
+            this.staticFromSave = false;
+            this.staticAt = Date.now();
+            this.#annotateWires(this.static);
+            this.broadcast('static', {at: this.staticAt}); // open maps fetch the new layers
+            return this.static;
+        }
+        // Game not running: fall back to the newest save, if a loader is configured.
+        if (this.loadSave) {
+            let s = await this.loadSave();
+            if (!this.online) s = await this.#offlineState(s);
+            this.static = s.static;
+            this.staticFromSave = true;
+            this.staticAt = Date.now();
+            this.#annotateWires(this.static); // the save's own wiring: without it power networks join by distance only
+            this.broadcast('static', {at: this.staticAt});
+            return this.static;
+        }
+        if (this.static) return this.static; // keep the last good copy
+        throw new Error('FRM unreachable and no save fallback available');
+    }
+
+    // The game is away: show the newest world. Its last live state (states, speeds, power) beats its save unless the
+    // save is clearly newer (one autosave interval with worlds, a minute without). Returns the save to draw layers from.
+    async #offlineState(s) {
+        const world = s.header?.sessionName?.trim() || null;
+        const slack = this.worlds ? 600000 : 60000;
+        const before = this.health?.world;
+        const newer = (c) => c.time >= (s.time ?? 0) - slack;
+        // The last played world was seen live after anything was saved: keep it, with its own save's layers if it has one.
+        if (this.cached?.world && this.cached.world !== world && world && this.cached.time >= (s.time ?? 0)) {
+            return (await this.worlds?.saveOf(this.cached.world)) ?? s;
+        }
+        if (this.cached && (this.cached.world === world || !world) && newer(this.cached)) return s;
+        const own = this.worlds && this.cacheFile && world ? loadWorldState(this.cacheFile, world) : null;
+        if (own && newer(own)) this.#useState(own);
+        else if (this.save?.file !== s.file || this.save?.time !== s.time) Object.assign(this, this.saveBundle(s));
+        else return s;
+        if (before && before !== this.health?.world) this.worlds?.switched(before);
+        this.broadcast('status', this.status());
+        if (!this.worlds?.view) this.broadcast('live', this.live);
+        return s;
+    }
+
+    // A save as a factory to show: the save answers the FRM endpoints (src/savesource.js) and the same pipeline as a
+    // live poll turns them into layers, areas, floors and the item table. Tips, alerts, history and the doctor stay
+    // live-only: a save is one moment, and its rates are estimates.
+    saveBundle(s) {
+        const data = frmFromSave(s, this.recipes);
+        return this.dataBundle(data, s, {file: s.file, time: s.time, rates: this.recipes.source ? 'game' : 'learned'});
+    }
+
+    dataBundle(data, s, save) {
+        const summary = analyze([{time: s.time, durationMs: 0, data, errors: {}}]);
+        const world = data.getSessionInfo?.SessionName?.trim() || null;
+        const health = healthOf(summary, {world});
+        const live = liveLayers(data);
+        // A save has no power figures or circuits: leave them out rather than show 0 MW.
+        for (const m of [...live.factories, ...live.extractors]) {
+            delete m.mw;
+            delete m.maxMw;
+            delete m.circuit;
+        }
+        for (const t of live.trains) t.saved = true;
+        const areaCtx = {switches: data.getSwitches, elevators: data.getElevators};
+        live.areas = areasOf(live, areaCtx, this.areaOptsFor(world));
+        live.stock = stockList(live.areas, this.areaOpts);
+        live.phases = phasesOf(this.areaOpts);
+        live.world = world;
+        return {live, health, summaryText: formatSummary(summary), areaCtx, save: {...save, world}, cached: null};
+    }
+
+    // The save knows which power lines are wired together (FRM does not): lines it lists get `n` (network) and `s` (switch ends).
+    // Lines it does not know yet (built since the last autosave) keep the distance rule until a save lists them.
+    #applyWires(st) {
+        const w = this.wireNets?.wires;
+        if (!w || !st?.powerLines) return false;
+        let any = false;
+        for (const l of st.powerLines) {
+            const e = w[l.id];
+            if (e) {
+                l.n = e.n;
+                if (e.s) l.s = e.s;
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    #annotateWires(st) {
+        if (!this.loadWires) return;
+        if (this.#applyWires(st)) {
+            this.staticJsonOf = null;
+        }
+        if (this.wireLoading || Date.now() - (this.wireAt || 0) < 120000) return;
+        this.wireLoading = this.loadWires().then((r) => {
+            this.wireAt = Date.now();
+            if (r && r.file !== this.wireNets?.file || r && r.time !== this.wireNets?.time) {
+                this.wireNets = r;
+                if (this.#applyWires(this.static)) {
+                    this.staticJsonOf = null;
+                    this.broadcast('static', {at: this.staticAt});
+                }
+            }
+        }).catch(() => {
+            this.wireAt = Date.now();
+        }).finally(() => (this.wireLoading = null));
+    }
+
+    // --- HTTP ---
+    broadcast(event, data) {
+        let msg = null; // serialised once, only if a client wants it
+        for (const [res, only] of this.clients) {
+            if (only && !only.has(event)) continue;
+            msg ??= `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+            res.write(msg);
+        }
+    }
+
+    #hostAllowed(req) {
+        // Reject foreign Host headers (DNS rebinding): only loopback names on our port.
+        const h = String(req.headers.host || '').toLowerCase();
+        return h === `127.0.0.1:${this.port}` || h === `localhost:${this.port}`;
+    }
+
+    // Writes come only from our own pages: same Origin and a JSON body (a form post from another site has neither,
+    // and a cross-site JSON post needs a CORS preflight this server never answers).
+    #writeAllowed(req) {
+        const o = String(req.headers.origin || '').toLowerCase();
+        const json = /^application\/json\b/i.test(String(req.headers['content-type'] || ''));
+        return json && (o === `http://127.0.0.1:${this.port}` || o === `http://localhost:${this.port}`);
+    }
+
+    settings() {
+        return {
+            alerts: this.alertEngine ? {...this.alertEngine.opts} : null,
+            history: this.history ? {...this.history.opts} : null,
+            forecast: {...this.forecastOpts},
+            overlay: {...this.overlayOpts},
+            backups: this.backups ? {...this.backups.opts} : null,
+            updates: this.updater ? {...this.updater.opts} : null,
+            defaults: {
+                alerts: {...ALERT_DEFAULTS},
+                history: {...HISTORY_DEFAULTS},
+                forecast: {...FORECAST_DEFAULTS},
+                overlay: {...OVERLAY_DEFAULTS},
+                backups: {...BACKUP_DEFAULTS},
+                updates: {...UPDATE_DEFAULTS}
+            },
+            saved: !!this.settingsFile,
+        };
+    }
+
+    // POST /api/floors/name { x, y, z, name } in cm: x, y, z is where the floor sits now (its centre and bottom, as listed
+    // in live.areas[].levels). An empty name resets it to the elevator stop's name or "Floor n".
+    async #postFloorName(req, res) {
+        if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+        const b = await this.#readJson(req, res);
+        if (!b) return;
+        const x = Number(b.x), y = Number(b.y), z = Number(b.z);
+        if (![x, y, z].every(Number.isFinite)) return json(res, {error: 'x, y and z are needed'}, 400);
+        const name = typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '';
+        const world = this.shown.health?.world || 'default';
+        // The same floor (near in x, y and z) is replaced.
+        const list = (this.floorNames[world] || []).filter((n) => !(Math.hypot(n.x - x, n.y - y) <= 30000 && Math.abs(n.z - z) <= 300));
+        if (name) list.push({x: Math.round(x), y: Math.round(y), z: Math.round(z), name});
+        this.floorNames = {...this.floorNames, [world]: list};
+        if (this.settingsFile) {
+            try {
+                saveSetting(this.settingsFile, 'floorNames', this.floorNames);
+            } catch (e) {
+                return json(res, {error: `Could not save: ${e.message}`}, 500);
+            }
+        }
+        this.#recomputeAreas();
+        return json(res, {names: list});
+    }
+
+    // The request body as JSON (small bodies only); null after an error reply.
+    async #readJson(req, res) {
+        let body = '';
+        for await (const chunk of req) {
+            body += chunk;
+            if (body.length > 16384) {
+                json(res, {error: 'Too large'}, 413);
+                return null;
+            }
+        }
+        try {
+            const v = JSON.parse(body || '{}');
+            if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Expected an object');
+            return v;
+        } catch (e) {
+            json(res, {error: e.message}, 400);
+            return null;
+        }
+    }
+
+    // Body: { alerts?, history?, forecast?, backups? }. Everything is checked before anything is applied.
+    async #postSettings(req, res) {
+        if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        const body = await this.#readJson(req, res);
+        if (!body) return;
+        if (!('alerts' in body) && !('history' in body) && !('forecast' in body) && !('overlay' in body) && !('backups' in body) && !('updates' in body)) return json(res, {error: 'Nothing to change: send alerts, history, forecast, overlay, backups and/or updates'}, 400);
+        let alerts;
+        let historyChange;
+        let forecastChange;
+        let overlayChange;
+        let backups;
+        let updates;
+        try {
+            if ('alerts' in body) alerts = cleanAlertSettings(body.alerts);
+            if ('history' in body) historyChange = cleanHistorySettings(body.history);
+            if ('forecast' in body) {
+                forecastChange = cleanForecastSettings(body.forecast);
+                const m = {...this.forecastOpts, ...forecastChange};
+                if (m.warnMinutes > m.watchMinutes) throw new Error('warnMinutes must not be larger than watchMinutes');
+            }
+            if ('overlay' in body) overlayChange = cleanOverlaySettings(body.overlay);
+            if ('backups' in body) backups = cleanBackupSettings(body.backups);
+            if ('updates' in body) updates = cleanUpdateSettings(body.updates);
+        } catch (e) {
+            return json(res, {error: e.message}, 400);
+        }
+        if (alerts && !this.alertEngine) return json(res, {error: 'No alerts in this companion'}, 409);
+        if (historyChange && !this.history) return json(res, {error: 'No history in this companion'}, 409);
+        if (backups && !this.backups) return json(res, {error: 'No backups in this companion'}, 409);
+        if (updates && !this.updater) return json(res, {error: 'No updates in this companion'}, 409);
+        const saves = [];
+        if (alerts) {
+            const next = {...this.alertEngine.opts, ...alerts};
+            this.alertEngine.setOptions(next);
+            // Saved as full blocks, so the file shows every option the panel offers.
+            const {clearMin, ...keep} = next;
+            saves.push(['alerts', keep]);
+        }
+        if (historyChange) {
+            this.history.setOptions(historyChange);
+            saves.push(['history', {...this.history.opts}]);
+        }
+        if (forecastChange) {
+            this.forecastOpts = {...this.forecastOpts, ...forecastChange};
+            saves.push(['forecast', {...this.forecastOpts}]);
+        }
+        if (overlayChange) {
+            this.overlayOpts = {...this.overlayOpts, ...overlayChange};
+            saves.push(['overlay', {...this.overlayOpts}]);
+            this.broadcast('settings', {overlay: {...this.overlayOpts}});
+        }
+        if (backups) {
+            const next = {...this.backups.opts, ...backups};
+            this.backups.setOptions(next);
+            saves.push(['backups', next]);
+        }
+        if (updates) {
+            this.updater.setOptions(updates);
+            saves.push(['updates', {...this.updater.opts}]);
+        }
+        if (this.settingsFile) {
+            try {
+                for (const [key, value] of saves) saveSetting(this.settingsFile, key, value);
+            } catch (e) {
+                return json(res, {...this.settings(), error: `Applied, but not saved: ${e.message}`}, 500);
+            }
+        }
+        return json(res, this.settings());
+    }
+
+    // GET /api/history?from&to&step&metrics: from/to are ms since epoch or ISO dates, step in seconds, metrics comma-separated.
+    #getHistory(url, res) {
+        if (!this.history) return json(res, {error: 'History is not available'}, 503);
+        const q = url.searchParams;
+        const time = (k) => {
+            const v = q.get(k);
+            if (v === null || v === '') return undefined;
+            const n = /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : Date.parse(v);
+            if (!Number.isFinite(n)) throw new RangeError(`${k} must be a time (ms since epoch or an ISO date)`);
+            return n;
+        };
+        try {
+            const metrics = q.get('metrics') ? q.get('metrics').split(',').map((m) => m.trim()).filter(Boolean) : undefined;
+            const step = q.get('step');
+            return json(res, this.history.query({
+                world: this.worlds ? this.shown.health?.world : undefined,
+                from: time('from'),
+                to: time('to'),
+                stepSeconds: step === null || step === '' ? undefined : Number(step),
+                metrics
+            }));
+        } catch (e) {
+            if (e instanceof RangeError) return json(res, {error: e.message}, 400);
+            throw e;
+        }
+    }
+
+    // GET /api/forecast: rule-based power and battery outlook from the last windowMin of history plus the live Summary.
+    // GET /api/resources: flows and stock per item for the world, each area and floor. With `need=Name:amount` and/or
+    // `rate=Name:perMin` (repeatable) and optional `area`, `floor`: the shortfall check (src/resources.js).
+    #getResources(url, res) {
+        const live = this.shown.live;
+        if (!live?.factories) return json(res, {error: 'No live game data'}, 503);
+        const book = resourcesOf(live, live.areas);
+        const q = url.searchParams;
+        const parse = (key, field) => q.getAll(key).map((v) => {
+            const i = v.lastIndexOf(':');
+            return i > 0 ? {name: v.slice(0, i), [field]: Number(v.slice(i + 1))} : null;
+        }).filter(Boolean);
+        const needs = [...parse('need', 'amount'), ...parse('rate', 'perMin')];
+        if (needs.length) return json(res, checkNeeds(book, {area: q.get('area'), floor: q.get('floor')}, needs));
+        const area = q.get('area');
+        if (!area) return json(res, book);
+        const a = book.areas.find((x) => x.id === area);
+        return a ? json(res, a) : json(res, {error: 'Unknown area'}, 404);
+    }
+
+    #getForecast(res) {
+        if (!this.history) return json(res, {error: 'History is not available'}, 503);
+        const now = Date.now();
+        if (this.worlds?.view) return json(res, {error: 'The forecast is for the world being played'}, 404);
+        const data = this.history.query({from: now - this.forecastOpts.windowMin * 60000, to: now, world: this.worlds ? this.health?.world : undefined});
+        return json(res, forecastOf({data, summary: this.summary, opts: this.forecastOpts, now}));
+    }
+
+    // Back up the saves now (only those that changed since their newest copy). Same guard as the settings.
+    async #postBackupNow(req, res) {
+        if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        if (!this.backups) return json(res, {error: 'No backups in this companion'}, 409);
+        if (!(await this.#readJson(req, res))) return;
+        const why = this.backups.problem();
+        if (why) return json(res, {error: why}, 409);
+        try {
+            const r = await this.backups.run();
+            if (r.skipped) return json(res, {error: r.skipped}, 409);
+            return json(res, {...r, ...(await this.backups.info())});
+        } catch (e) {
+            return json(res, {error: `Backup failed: ${e.message}`}, 500);
+        }
+    }
+
+    // Restore one backup copy into the game's save folder. Same guard as settings; refused while the game runs.
+    async #postBackupRestore(req, res) {
+        if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        if (!this.backups) return json(res, {error: 'No backups in this companion'}, 409);
+        const body = await this.#readJson(req, res);
+        if (!body) return;
+        const why = this.backups.problem();
+        if (why) return json(res, {error: why}, 409);
+        const running = this.mode === 'demo'
+            ? !!this.game?.running
+            : (this.online || this.game?.running || (this.gameWatch && await gameRunning()));
+        if (running) return json(res, {error: 'Close the game before restoring a backup'}, 409);
+        try {
+            const r = await this.backups.restore({save: body.save, file: body.file});
+            return json(res, {...r, ...(await this.backups.info())});
+        } catch (e) {
+            if (e.message === 'Backup not found') return json(res, {error: e.message}, 404);
+            if (/Close the game|No backups|No save|outside the save/.test(e.message)) return json(res, {error: e.message}, 409);
+            if (/Specify|Invalid/.test(e.message)) return json(res, {error: e.message}, 400);
+            return json(res, {error: `Restore failed: ${e.message}`}, 500);
+        }
+    }
+
+    // POST /api/update/check | install | token  (same guard as settings; token body: { token: string | null }).
+    async #postUpdate(p, req, res) {
+        if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        const body = await this.#readJson(req, res);
+        if (!body) return;
+        if (!this.updater) return json(res, {error: 'Updates are not available'}, 503);
+        try {
+            if (p === '/api/update/check') return json(res, await this.updater.check());
+            if (p === '/api/update/install') {
+                await this.updater.install();
+                return json(res, this.updater.info());
+            }
+            if (p === '/api/update/token') {
+                this.updater.setToken(body.token ?? null);
+                return json(res, this.updater.info());
+            }
+        } catch (e) {
+            return json(res, {error: e.message}, 409);
+        }
         return send(res, 404, 'text/plain', 'Not found');
-      }
     }
-    if (p === '/api/status') return json(res, this.status());
-    if (p === '/api/tips') {
-      const since = Number(url.searchParams.get('since')) || 0;
-      return json(res, this.feed.filter((t) => t.id > since));
-    }
-    if (p === '/api/live') return json(res, this.live ?? {});
-    if (p === '/api/doctor') return this.live?.doctor ? json(res, this.live.doctor) : json(res, { error: 'No live game data' }, 503);
-    if (p === '/api/alerts') return json(res, this.alerts);
-    if (p === '/api/settings') return json(res, this.settings());
-    if (p === '/api/update') return this.updater ? json(res, this.updater.info()) : json(res, { error: 'Updates are not available' }, 503);
-    if (p === '/api/history') return this.#getHistory(url, res);
-    if (p === '/api/forecast') return this.#getForecast(res);
-    if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, { error: 'History is not available' }, 503);
-    if (p === '/api/models') return json(res, await listModels());
-    if (p === '/api/backups') return json(res, this.backups ? await this.backups.info() : { enabled: false, items: [], problem: 'No backups in this companion' });
-    if (p === '/api/static') {
-      try {
-        return send(res, 200, 'application/json; charset=utf-8', await this.staticJson());
-      } catch (e) {
-        return json(res, { error: e.message }, 503);
-      }
-    }
-    if (p === '/api/refresh') {
-      try {
-        return json(res, await this.refreshStatic());
-      } catch (e) {
-        return json(res, { error: e.message }, 503);
-      }
-    }
-    if (p === '/api/events') {
-      // ?only=alerts,status: just those events (the desktop app listens for alerts without the big live layers).
-      const only = url.searchParams.get('only') ? new Set(url.searchParams.get('only').split(',')) : null;
-      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      res.write(': connected\n\n'); // a comment line, so the headers go out even when no event is due yet
-      if (!only || only.has('status')) res.write(`event: status\ndata: ${JSON.stringify(this.status())}\n\n`);
-      if (!only || only.has('tips')) res.write(`event: tips\ndata: ${JSON.stringify(this.feed)}\n\n`);
-      this.clients.set(res, only);
-      req.on('close', () => this.clients.delete(res));
-      return;
-    }
-    send(res, 404, 'text/plain', 'Not found');
-  }
 
-  listen() {
-    this.http = http.createServer((req, res) =>
-      this.#handle(req, res).catch((e) => send(res, 500, 'text/plain', String(e?.message ?? e))),
-    );
-    return new Promise((resolve, reject) => {
-      this.http.once('error', reject);
-      this.http.listen(this.port, '127.0.0.1', () => resolve(this.http.address()));
-    });
-  }
+    async #handle(req, res) {
+        if (!this.#hostAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
+        const p = url.pathname;
+        if (this.worlds && p.startsWith('/api/worlds')) {
+            return worldRoutes(this.worlds, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
+        }
+        if (this.dedicated && (p === '/api/server' || p.startsWith('/api/server/'))) {
+            return serverRoutes(this.dedicated, p, req, res, {url, allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
+        }
+        if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
+        if (req.method === 'POST' && p === '/api/floors/name') return this.#postFloorName(req, res);
+        if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
+        if (req.method === 'POST' && p === '/api/backups/restore') return this.#postBackupRestore(req, res);
+        // A made-up alert through the real path (SSE, the app's toast or notification), so alerts can be tried without a
+        // real problem. It comes after `delaySec` (0 to 30), so there is time to switch to the game first.
+        if (req.method === 'POST' && p === '/api/areas/edit') return this.#postAreaEdit(req, res);
+        if (req.method === 'POST' && p === '/api/alerts/test') {
+            if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+            const body = await this.#readJson(req, res);
+            if (!body) return;
+            const delaySec = Math.min(30, Math.max(0, Number(body?.delaySec) || 0));
+            const timer = setTimeout(() => this.addAlerts([{
+                key: 'test', kind: 'test', test: true, time: Date.now(),
+                title: 'Test alert from Satiscope',
+                body: 'This is how an alert looks. Nothing is wrong in your factory.',
+            }]), delaySec * 1000);
+            timer.unref?.();
+            return json(res, {sending: true, delaySec});
+        }
+        if (req.method === 'POST' && p === '/api/game/launch') {
+            if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+            if (this.online || this.game?.running) return json(res, {error: 'The game is already running.'}, 409);
+            try {
+                const started = launchGame(this.launcher ?? gameLauncher());
+                this.launchedAt = Date.now();
+                this.setGameRunning(false); // now "starting" until the game process shows up
+                return json(res, {started});
+            } catch (e) {
+                return json(res, {error: e.message}, 404);
+            }
+        }
+        if (req.method === 'POST' && p === '/api/stop' && this.onStop) {
+            if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+            json(res, {stopping: true});
+            setTimeout(() => this.onStop(), 50); // answer first, then shut down
+            return;
+        }
+        if (req.method === 'POST' && p === '/api/game/quit') {
+            if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+            if (!this.game?.running) return json(res, {error: 'Game is not running'}, 409);
+            try {
+                if (!await quitGame()) return json(res, {error: 'Game is not running'}, 409);
+                return json(res, {stopped: true});
+            } catch (e) {
+                return json(res, {error: e.message}, 500);
+            }
+        }
+        if (req.method === 'POST' && p.startsWith('/api/update/')) return this.#postUpdate(p, req, res);
+        if (req.method !== 'GET') return send(res, 405, 'text/plain', 'Method not allowed');
 
-  close() {
-    clearInterval(this.gameTimer);
-    for (const res of this.clients.keys()) res.end();
-    this.clients.clear();
-    return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));
-  }
+        if (VENDOR[p]) {
+            try {
+                return send(res, 200, TYPES['.js'], await readFile(path.join(NODE_MODULES, VENDOR[p])));
+            } catch {
+                return send(res, 404, 'text/plain', 'Not found');
+            }
+        }
+        // The new app (npm run web:build writes public/app): the page at / and /app, and its hashed bundle files.
+        // The old map stays at /map; / shows it only while the new app is not built.
+        if (p === '/') {
+            try {
+                return send(res, 200, TYPES['.html'], await readAsset('app/index.html'));
+            } catch {
+                return send(res, 200, TYPES['.html'], await readAsset('map.html'));
+            }
+        }
+        if (p === '/app' || p === '/app/' || APP_ASSET.test(p)) {
+            const file = p.startsWith('/app/assets/') ? p.slice(1) : 'app/index.html';
+            try {
+                return send(res, 200, TYPES[path.extname(file)] ?? 'application/octet-stream', await readAsset(file));
+            } catch {
+                return send(res, 404, 'text/plain', p.startsWith('/app/assets/') ? 'Not found' : 'The new app is not built yet: run npm run web:build');
+            }
+        }
+        if (PAGES[p] || ASSET.test(p)) {
+            const file = PAGES[p] || p.slice(1);
+            try {
+                const body = await readAsset(file);
+                if (file.startsWith('assets/')) {
+                    // The world map images are big (HD: 8 MB): the browser keeps them and only asks whether they changed.
+                    const etag = `"${createHash('sha1').update(body).digest('hex').slice(0, 20)}"`;
+                    if (req.headers['if-none-match'] === etag) {
+                        res.writeHead(304, {ETag: etag, 'Cache-Control': 'no-cache'});
+                        return res.end();
+                    }
+                    res.writeHead(200, {
+                        'Content-Type': TYPES[path.extname(file)],
+                        'X-Content-Type-Options': 'nosniff',
+                        ETag: etag,
+                        'Cache-Control': 'no-cache'
+                    });
+                    return res.end(body);
+                }
+                return send(res, 200, TYPES[path.extname(file)], body);
+            } catch {
+                return send(res, 404, 'text/plain', 'Not found');
+            }
+        }
+        if (p === '/api/status') return json(res, this.status());
+        if (p === '/api/tips') {
+            const since = Number(url.searchParams.get('since')) || 0;
+            if (this.worlds?.view) return json(res, []);
+            return json(res, this.feed.filter((t) => t.id > since));
+        }
+        if (p === '/api/live') return json(res, this.shown.live ?? {});
+        if (p === '/api/doctor') return this.shown.live?.doctor ? json(res, this.shown.live.doctor) : json(res, {error: 'No live game data'}, 503);
+        if (p === '/api/alerts') return json(res, this.alerts);
+        if (p === '/api/settings') return json(res, this.settings());
+        if (p === '/api/update') return this.updater ? json(res, this.updater.info()) : json(res, {error: 'Updates are not available'}, 503);
+        if (p === '/api/history') return this.#getHistory(url, res);
+        if (p === '/api/forecast') return this.#getForecast(res);
+        if (p === '/api/resources') return this.#getResources(url, res);
+        if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, {error: 'History is not available'}, 503);
+        if (p === '/api/models') return json(res, await listModels());
+        if (p === '/api/backups') return json(res, this.backups ? await this.backups.info() : {
+            enabled: false,
+            items: [],
+            problem: 'No backups in this companion'
+        });
+        if (p === '/api/static') {
+            try {
+                return send(res, 200, 'application/json; charset=utf-8', await this.staticJson());
+            } catch (e) {
+                return json(res, {error: e.message}, 503);
+            }
+        }
+        if (p === '/api/refresh') {
+            try {
+                return json(res, await this.refreshStatic());
+            } catch (e) {
+                return json(res, {error: e.message}, 503);
+            }
+        }
+        if (p === '/api/events') {
+            // ?only=alerts,status: just those events (the desktop app listens for alerts without the big live layers).
+            const only = url.searchParams.get('only') ? new Set(url.searchParams.get('only').split(',')) : null;
+            res.writeHead(200, {
+                'Content-Type': 'text/event-stream',
+                'Cache-Control': 'no-cache',
+                Connection: 'keep-alive'
+            });
+            res.write(': connected\n\n'); // a comment line, so the headers go out even when no event is due yet
+            if (!only || only.has('status')) res.write(`event: status\ndata: ${JSON.stringify(this.status())}\n\n`);
+            if (!only || only.has('tips')) res.write(`event: tips\ndata: ${JSON.stringify(this.feed)}\n\n`);
+            if (this.dedicated && (!only || only.has('server'))) res.write(`event: server\ndata: ${JSON.stringify(this.dedicated.info())}\n\n`);
+            this.clients.set(res, only);
+            req.on('close', () => this.clients.delete(res));
+            return;
+        }
+        send(res, 404, 'text/plain', 'Not found');
+    }
+
+    listen() {
+        this.http = http.createServer((req, res) =>
+            this.#handle(req, res).catch((e) => send(res, 500, 'text/plain', String(e?.message ?? e))),
+        );
+        return new Promise((resolve, reject) => {
+            this.http.once('error', reject);
+            this.http.listen(this.port, '127.0.0.1', () => resolve(this.http.address()));
+        });
+    }
+
+    close() {
+        clearInterval(this.gameTimer);
+        this.worlds?.stop();
+        this.dedicated?.stop();
+        for (const res of this.clients.keys()) res.end();
+        this.clients.clear();
+        return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));
+    }
 }
 
 // Local 3D models (public/models/<slug>/): slug, name, the area they model, and whether a rebuild design exists.
 async function listModels() {
-  const dir = path.join(PUBLIC, 'models');
-  const read = (slug, f) => readFile(path.join(dir, slug, f), 'utf8').then(JSON.parse).catch(() => null);
-  let slugs = [];
-  try { slugs = (await readdir(dir, { withFileTypes: true })).filter((d) => d.isDirectory() && /^[\w-]+$/.test(d.name)).map((d) => d.name); } catch { return []; }
-  const out = await Promise.all(slugs.map(async (slug) => {
-    const [built, plan] = await Promise.all([read(slug, 'as-built.json'), read(slug, 'rebuild.json')]);
-    if (!built && !plan) return null;
-    return { slug, name: built?.name || plan?.name || slug, areaId: built?.areaId || null, rebuild: !!plan, summary: plan?.summary || '' };
-  }));
-  return out.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+    const dir = path.join(PUBLIC, 'models');
+    const read = (slug, f) => readFile(path.join(dir, slug, f), 'utf8').then(JSON.parse).catch(() => null);
+    let slugs = [];
+    try {
+        slugs = (await readdir(dir, {withFileTypes: true})).filter((d) => d.isDirectory() && /^[\w-]+$/.test(d.name)).map((d) => d.name);
+    } catch {
+        return [];
+    }
+    const out = await Promise.all(slugs.map(async (slug) => {
+        const [built, plan] = await Promise.all([read(slug, 'as-built.json'), read(slug, 'rebuild.json')]);
+        if (!built && !plan) return null;
+        return {
+            slug,
+            name: built?.name || plan?.name || slug,
+            areaId: built?.areaId || null,
+            rebuild: !!plan,
+            summary: plan?.summary || ''
+        };
+    }));
+    return out.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function send(res, code, type, body) {
-  res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
-  res.end(body);
+    res.writeHead(code, {'Content-Type': type, 'X-Content-Type-Options': 'nosniff'});
+    res.end(body);
 }
+
 const json = (res, data, code = 200) => send(res, code, 'application/json; charset=utf-8', JSON.stringify(data));

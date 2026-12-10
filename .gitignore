@@ -34,3 +34,6 @@ history.sqlite*
 
 tools/map-extract/bin/
 tools/map-extract/obj/
+
+# ProvenMap plugin files (hold credentials), local only
+.provenmap/

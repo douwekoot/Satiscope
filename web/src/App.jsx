@@ -1,354 +1,538 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Tabler } from './tabler.jsx';
-import { Alert, App as AntApp, Badge, Button, ConfigProvider, Drawer, Empty, Flex, Grid, Layout, Menu, Tooltip, Typography } from 'antd';
+import {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react';
+import {Tabler} from './tabler.jsx';
 import {
-  AppstoreOutlined, BarChartOutlined, CloudServerOutlined, CompassOutlined, CompressOutlined, NodeIndexOutlined, ExpandOutlined, InboxOutlined,
-  MedicineBoxOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PauseOutlined, ReloadOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined, CheckSquareOutlined,
-  DownloadOutlined, SyncOutlined,
+    App as AntApp,
+    Button,
+    ConfigProvider,
+    Drawer,
+    Empty,
+    Flex,
+    Grid,
+    Layout,
+    Menu,
+    Popconfirm,
+    Tooltip,
+    Typography
+} from 'antd';
+import {
+    AppstoreOutlined,
+    BarChartOutlined,
+    CloudServerOutlined,
+    CompassOutlined,
+    CompressOutlined,
+    NodeIndexOutlined,
+    ExpandOutlined,
+    ExperimentOutlined,
+    InboxOutlined,
+    MedicineBoxOutlined,
+    MenuFoldOutlined,
+    MenuOutlined,
+    MenuUnfoldOutlined,
+    ReloadOutlined,
+    SettingOutlined,
+    TeamOutlined,
+    ThunderboltOutlined,
+    CheckSquareOutlined,
+    DownloadOutlined,
+    ExclamationCircleFilled,
+    SyncOutlined,
 } from '@ant-design/icons';
-import { C, themeConfig } from './theme.js';
-import { CompanionProvider, gameState, useCompanion } from './companion.jsx';
+import {C, themeConfig} from './theme.js';
+import {ServerHead, TABS as SERVER_TABS, useServerTab} from './server/shared.jsx';
+import {CompanionProvider, useCompanion, useRestartCountdown} from './companion.jsx';
+import {NoSaves, noWorlds, postWorld, StatusLine, WorldsModal, WorldSwitcher} from './worlds.jsx';
 import Dashboard from './pages/Dashboard.jsx';
-import MapPage from './pages/MapPage.jsx';
-import Trains from './pages/Trains.jsx';
-import Power from './pages/Power.jsx';
-import Work from './pages/Work.jsx';
-import Overview from './pages/Overview.jsx';
-import Doctor from './pages/Doctor.jsx';
-import { useDoctorLifecycle } from './doctorstate.jsx';
-import Storage from './pages/Storage.jsx';
-import Settings from './pages/Settings.jsx';
+import {useDoctorLifecycle} from './doctorstate.jsx';
 import Simple from './pages/Simple.jsx';
-import { useStore } from './store.js';
+
+import ErrorBoundary from './ErrorBoundary.jsx';
+import {useStore} from './store.js';
 import AppContextMenu from './contextmenu.jsx';
 import './styles.css';
 
+// Every page except the Dashboard (and Simple mode, which shares its code) loads as its own chunk when first opened.
+const OverlayView = lazy(() => import('./pages/Overlay.jsx'));
+const Overview = lazy(() => import('./pages/Overview.jsx'));
+const Doctor = lazy(() => import('./pages/Doctor.jsx'));
+const MapPage = lazy(() => import('./pages/MapPage.jsx'));
+const Trains = lazy(() => import('./pages/Trains.jsx'));
+const Power = lazy(() => import('./pages/Power.jsx'));
+const Work = lazy(() => import('./pages/Work.jsx'));
+const Storage = lazy(() => import('./pages/Storage.jsx'));
+const Resources = lazy(() => import('./pages/Resources.jsx'));
+const Server = lazy(() => import('./pages/Server.jsx'));
+const Settings = lazy(() => import('./pages/Settings.jsx'));
+
 const NAV = [
-  { key: 'dashboard', icon: <AppstoreOutlined />, label: 'Dashboard' },
-  { key: 'overview', icon: <BarChartOutlined />, label: 'Overview' },
-  { key: 'doctor', icon: <MedicineBoxOutlined />, label: 'Doctor' },
-  { key: 'map', icon: <CompassOutlined />, label: 'Map' },
-  { key: 'work', icon: <CheckSquareOutlined />, label: 'Work' },
-  { key: 'power', icon: <ThunderboltOutlined />, label: 'Power' },
-  { key: 'trains', icon: <NodeIndexOutlined />, label: 'Transport' }, // trains today; drones and trucks later
-  { key: 'storage', icon: <InboxOutlined />, label: 'Storage' },
-  { type: 'divider' },
-  { key: 'mp', icon: <TeamOutlined />, label: 'Multiplayer', disabled: true },
-  { key: 'server', icon: <CloudServerOutlined />, label: 'Server', disabled: true },
+    {key: 'dashboard', icon: <AppstoreOutlined/>, label: 'Dashboard'},
+    {key: 'overview', icon: <BarChartOutlined/>, label: 'Overview'},
+    {key: 'doctor', icon: <MedicineBoxOutlined/>, label: 'Doctor'},
+    {key: 'map', icon: <CompassOutlined/>, label: 'Map'},
+    {key: 'work', icon: <CheckSquareOutlined/>, label: 'Work'},
+    {key: 'power', icon: <ThunderboltOutlined/>, label: 'Power'},
+    {key: 'trains', icon: <NodeIndexOutlined/>, label: 'Transport'}, // trains today; drones and trucks later
+    {key: 'storage', icon: <InboxOutlined/>, label: 'Storage'},
+    {key: 'resources', icon: <ExperimentOutlined/>, label: 'Resources'},
+    {type: 'divider'},
+    {key: 'mp', icon: <TeamOutlined/>, label: 'Multiplayer', disabled: true},
+    {key: 'server', icon: <CloudServerOutlined/>, label: 'Server', children: SERVER_TABS.map(([k, label]) => ({key: `server/${k}`, label}))},
 ];
-const FOOT = [{ key: 'settings', icon: <SettingOutlined />, label: 'Settings' }];
-const TITLES = { overview: 'Overview', doctor: 'Doctor', dashboard: 'Dashboard', map: 'Map', work: 'Work', trains: 'Transport', power: 'Power', storage: 'Storage', settings: 'Settings' };
+const FOOT = [{key: 'settings', icon: <SettingOutlined/>, label: 'Settings'}];
+const TITLES = {
+    overview: 'Overview',
+    doctor: 'Doctor',
+    dashboard: 'Dashboard',
+    map: 'Map',
+    work: 'Work',
+    trains: 'Transport',
+    power: 'Power',
+    storage: 'Storage',
+    resources: 'Resources',
+    server: 'Server',
+    settings: 'Settings'
+};
 
 // Pages register here as the port goes on. Until a page exists it shows a placeholder.
-const PAGES = { dashboard: Dashboard, overview: Overview, doctor: Doctor, map: MapPage, trains: Trains, power: Power, work: Work, storage: Storage, settings: Settings };
+const PAGES = {
+    dashboard: Dashboard,
+    overview: Overview,
+    doctor: Doctor,
+    map: MapPage,
+    trains: Trains,
+    power: Power,
+    work: Work,
+    storage: Storage,
+    resources: Resources,
+    server: Server,
+    settings: Settings
+};
 
 function useHashPage() {
-  const read = () => { const k0 = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]; const k = k0 === 'history' ? 'power' : k0; /* History became charts on Power and Overview */ return TITLES[k] ? k : 'dashboard'; };
-  // The app opens on the page it was left on (an explicit link, like a toast click, wins).
-  const [page, setPage] = useState(() => {
-    if (!window.location.hash.replace(/^#\/?/, '')) { const last = localStorage.getItem('sc-page'); if (last && TITLES[last]) window.location.hash = `/${last}`; }
-    return read();
-  });
-  useEffect(() => { localStorage.setItem('sc-page', page); }, [page]);
-  useEffect(() => { const f = () => setPage(read()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
-  // go('map', 'np-A9') opens the Map tab with that target ringed (#/map?show=...)
-  return [page, (p, show) => { window.location.hash = `/${p}${show ? `?show=${encodeURIComponent(show)}` : ''}`; }];
+    const read = () => {
+        const k0 = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+        const k = k0 === 'history' ? 'power' : k0; /* History became charts on Power and Overview */
+        return TITLES[k] ? k : 'dashboard';
+    };
+    // The app opens on the page it was left on (an explicit link, like a toast click, wins).
+    const [page, setPage] = useState(() => {
+        if (!window.location.hash.replace(/^#\/?/, '')) {
+            const last = localStorage.getItem('sc-page');
+            if (last && TITLES[last]) window.location.hash = `/${last}`;
+        }
+        return read();
+    });
+    useEffect(() => {
+        localStorage.setItem('sc-page', page);
+    }, [page]);
+    useEffect(() => {
+        const f = () => setPage(read());
+        window.addEventListener('hashchange', f);
+        return () => window.removeEventListener('hashchange', f);
+    }, []);
+    // go('map', 'np-A9') opens the Map tab with that target ringed (#/map?show=...)
+    return [page, (p, show) => {
+        window.location.hash = `/${p}${show ? `?show=${encodeURIComponent(show)}` : ''}`;
+    }];
 }
 
 // The Satiscope logo: the app icon's timetable roundel (scripts/app-icon.js). Raised grey ground, white ring and rule, orange tick.
-function Logo({ size = 24 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="Satiscope logo">
-      <rect width="100" height="100" rx="20" fill="#28282c" />
-      <circle cx="50" cy="50" r="31.25" fill="none" stroke="#f5f5f5" strokeWidth="8.5" />
-      <rect x="12" y="45.5" width="76" height="9" fill="#f5f5f5" />
-      <rect x="45.5" y="60" width="9" height="12" fill="#ff6f00" />
-    </svg>
-  );
+function Logo({size = 24}) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="Satiscope logo">
+            <rect width="100" height="100" rx="20" fill="#28282c"/>
+            <circle cx="50" cy="50" r="31.25" fill="none" stroke="#f5f5f5" strokeWidth="8.5"/>
+            <rect x="12" y="45.5" width="76" height="9" fill="#f5f5f5"/>
+            <rect x="45.5" y="60" width="9" height="12" fill="#ff6f00"/>
+        </svg>
+    );
 }
 
 /* The rail's collapse control: an icon and a word on a bar at the foot of the rail, so it is seen. */
-function SiderTrigger({ collapsed }) {
-  return (
-    <Tooltip title={collapsed ? 'Expand the menu' : null} placement="right">
-      <Flex className="sider-trigger" align="center" justify={collapsed ? 'center' : 'flex-start'} gap={12}>
-        {collapsed ? <MenuUnfoldOutlined aria-label="Expand the menu" /> : <MenuFoldOutlined aria-hidden="true" />}
-        {collapsed ? null : <span>Collapse menu</span>}
-      </Flex>
-    </Tooltip>
-  );
+function SiderTrigger({collapsed}) {
+    return (
+        <Tooltip title={collapsed ? 'Expand the menu' : null} placement="right">
+            <Flex className="sider-trigger" align="center" justify={collapsed ? 'center' : 'flex-start'} gap={12}>
+                {collapsed ? <MenuUnfoldOutlined aria-label="Expand the menu"/> :
+                    <MenuFoldOutlined aria-hidden="true"/>}
+                {collapsed ? null : <span>Collapse menu</span>}
+            </Flex>
+        </Tooltip>
+    );
 }
 
-function Brand({ collapsed }) {
-  return (
-    <div className="brand">
-      <Logo />
-      {collapsed ? null : <span>Satiscope</span>}
-    </div>
-  );
+function Brand({collapsed}) {
+    return (
+        <div className="brand">
+            <Logo/>
+            {collapsed ? null : <span>Satiscope</span>}
+        </div>
+    );
 }
 
-function useSecondsSince(t) {
-  const [, tick] = useState(0);
-  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(id); }, []);
-  return t ? Math.max(0, Math.round((Date.now() - t) / 1000)) : null;
-}
-
-/* "17:25" today, "29 Nov, 17:25" otherwise. */
-function seenAt(t) {
-  const d = new Date(t); const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`;
-}
-
-function StatusLine() {
-  const c = useCompanion();
-  const gs = gameState(c);
-  const secs = useSecondsSince(c.updatedAt);
-  const world = c.status?.health?.world || 'Your world';
-  const m = {
-    live: ['Live', `${world}, updated ${secs ?? 0} s ago`],
-    paused: ['Paused', `${world}, figures frozen`],
-    closed: ['Game closed', c.status?.last ? `Last known state, ${seenAt(c.status.last.time)}` : c.status?.save ? 'Showing the newest save' : 'Waiting for the game'],
-    loading: ['Connecting', 'Waiting for the companion'],
-  }[gs];
-  return (
-    <Flex align="center" gap={8} className="status">
-      {/* Paused is a normal state (text3, pause shape), not attention. */}
-      {gs === 'paused' ? <Flex align="center" gap={6}><PauseOutlined style={{ color: C.text3 }} aria-hidden="true" /><b>{m[0]}</b></Flex> : <Badge status={gs === 'live' ? 'success' : 'default'} text={<b>{m[0]}</b>} />}
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>{m[1]}</Typography.Text>
-    </Flex>
-  );
-}
-
-function Banner({ go }) {
-  const c = useCompanion(); const gs = gameState(c);
-  const { message } = AntApp.useApp();
-  const [starting, setStarting] = useState(false);
-  const g = c.status?.game;
-  // The game is not running at all (not "running but no world loaded"): offer to start it, like the launcher's Play button.
-  const canPlay = !!g && !g.running && !!g.launcher;
-  const play = () => {
-    setStarting(true);
-    fetch('/api/game/launch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then((r) => (r.ok ? message.success('Starting Satisfactory in your launcher.') : r.json().then((d) => Promise.reject(new Error(d.error || r.status)))))
-      .catch((e) => message.error(`Could not start Satisfactory: ${e.message}.`))
-      .finally(() => setTimeout(() => setStarting(false), 8000));
-  };
-  if (gs === 'paused') return <Alert type="info" showIcon={false} title="Game paused" description="Figures are frozen. Tips and alerts wait until you unpause." />;
-  if (gs === 'closed') {
-    return <Alert type="info" showIcon={false} title="Satisfactory is not running" description={c.status?.last ? `Showing the last known state from ${seenAt(c.status.last.time)}. Figures update when you load a world.` : 'Live figures need the game. The map still works from your newest save.'}
-      action={<Flex gap={8}>{canPlay ? <Button type="primary" icon={<Tabler name="player-play" />} loading={starting} onClick={play}>Play Satisfactory</Button> : null}<Button onClick={() => go('map')}>Open map</Button></Flex>} />;
-  }
-  return null;
+/* Play / Quit Satisfactory, in the rail just above the foot's separator. Play shows while the game is not running at all
+   (not "running but no world loaded"), like the launcher's Play button; Quit while it runs, after a confirmation. Play keeps its
+   primary (orange) fill on purpose, Douwe's call; Quit is Ant's danger (red) button, Douwe's call. */
+function PlayGame({collapsed}) {
+    const c = useCompanion();
+    const {message} = AntApp.useApp();
+    const [busy, setBusy] = useState(false);
+    const g = c.status?.game;
+    const running = !!g?.running;
+    const starting = !running && !!g?.starting; // the launcher may update the game first: the companion waits for it
+    // The game starting or stopping is the answer to the click: drop the spinner then.
+    useEffect(() => setBusy(false), [running, starting]);
+    if (!g || !g.launcher) return null;
+    // No message on success: the button itself shows Starting, then Quit. Only a failure gets one.
+    const send = (path, fail) => {
+        setBusy(true);
+        fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
+            .then((r) => (r.ok ? null : r.json().then((d) => Promise.reject(new Error(d.error || r.status)))))
+            .catch((e) => {
+                message.error(`${fail}: ${e.message}.`);
+                setBusy(false);
+            });
+        // Quitting: do not leave the button spinning forever. Starting is held by the companion (status.game.starting).
+        setTimeout(() => setBusy(false), 30000);
+    };
+    const label = running ? 'Quit Satisfactory' : starting ? 'Starting Satisfactory' : 'Play Satisfactory';
+    return (
+        <Tooltip title={collapsed ? label : null} placement="right">
+            {running ? (
+                <Popconfirm title="Quit Satisfactory?" description="The game closes at once. Unsaved progress is lost."
+                            okText="Quit" cancelText="Cancel" placement="right"
+                            onConfirm={() => send('/api/game/quit', 'Could not quit Satisfactory')}>
+                    <Button className="railplay" danger icon={<Tabler name="door-exit"/>} loading={busy} aria-label={label}>
+                        {collapsed ? null : label}
+                    </Button>
+                </Popconfirm>
+            ) : (
+                <Button className="railplay" type="primary" icon={<Tabler name="player-play"/>} loading={busy || starting}
+                        aria-label={label}
+                        onClick={() => !starting && send('/api/game/launch', 'Could not start Satisfactory')}>
+                    {collapsed ? null : label}
+                </Button>
+            )}
+        </Tooltip>
+    );
 }
 
 /* After an update the new version starts, and says so once: a small friendly message ("Updated to 0.1-a7!"). The version the
    app last ran as is remembered in localStorage; a first run only records it. */
 function UpdatedNotice() {
-  const { message } = AntApp.useApp();
-  const { update } = useCompanion();
-  const current = update?.current;
-  useEffect(() => {
-    if (!current) return;
-    const seen = localStorage.getItem('sc-seen-version');
-    if (seen && seen !== current) message.success({ key: 'updated', duration: 8, content: `Updated to ${displayVersion(current)}!` });
-    localStorage.setItem('sc-seen-version', current);
-  }, [current, message]);
-  return null;
+    const {message} = AntApp.useApp();
+    const {update} = useCompanion();
+    const current = update?.current;
+    useEffect(() => {
+        // The page that played the restart reloads in a moment: leave the message to the page that loads next.
+        if (!current || window.__scRestarting) return;
+        const seen = localStorage.getItem('sc-seen-version');
+        if (seen && seen !== current) message.success({
+            key: 'updated',
+            duration: 8,
+            content: `Updated to ${displayVersion(current)}!`
+        });
+        localStorage.setItem('sc-seen-version', current);
+    }, [current, message]);
+    return null;
 }
 
-function Placeholder({ page }) {
-  return (
-    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`${TITLES[page]} is not ported to the new app yet.`}>
-      <Button href="/map">Open the old map</Button>
-    </Empty>
-  );
+function Placeholder({page}) {
+    return (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`${TITLES[page]} is not ported to the new app yet.`}>
+            <Button href="/map">Open the old map</Button>
+        </Empty>
+    );
 }
 
 // Alerts raised while the Satiscope window is not focused (fuse, batteries, derailed train, full storage) show as an
 // Ant notification with a Show action. In-app feedback uses messages instead. A minimised or hidden window gets
 // Electron's own Windows toast (electron/main.cjs).
-const ALERT_PAGE = { fuse: 'power', batteryEmpty: 'power', batteryLow: 'power', derailed: 'trains', storageFull: 'storage' };
+const ALERT_PAGE = {
+    fuse: 'power',
+    batteryEmpty: 'power',
+    batteryLow: 'power',
+    derailed: 'trains',
+    storageFull: 'storage',
+    serverOff: 'server',
+    serverSlow: 'server',
+    serverNoAutosave: 'server',
+    serverJoin: 'server'
+};
+
 function useDesktopAlerts(go) {
-  const { notification } = AntApp.useApp();
-  const { onAlerts } = useCompanion();
-  useEffect(() => onAlerts((list) => {
-    if (document.hasFocus()) return;
-    for (const a of list) {
-      const key = `alert-${a.kind}-${Date.now()}`;
-      const page = ALERT_PAGE[a.kind] || 'dashboard';
-      notification[a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
-        key, placement: 'bottomRight', duration: 0, title: a.title, description: a.body,
-        actions: <Button size="small" onClick={() => { go(page); notification.destroy(key); }}>Show</Button>,
-      });
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [notification, onAlerts]);
+    const {notification, message} = AntApp.useApp();
+    const {onAlerts, status} = useCompanion();
+    const away = useRef(false);
+    away.current = !!status?.world?.away;
+    useEffect(() => onAlerts((list) => {
+        // A test alert (Settings, Send a test alert) shows here even when the window has focus, so it is never lost.
+        const shown = document.hasFocus() ? list.filter((a) => a.test) : list;
+        for (const a of shown) {
+            const key = `alert-${a.kind}-${Date.now()}`;
+            const page = ALERT_PAGE[a.kind] || 'dashboard';
+            notification[a.test ? 'info' : a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
+                key, placement: 'bottomRight', duration: 0, title: a.title, description: a.body,
+                actions: <Button size="small" onClick={async () => {
+                    notification.destroy(key);
+                    // An alert about the played world while another is on screen: switch back first.
+                    if (a.world && away.current) {
+                        try {
+                            await postWorld('view', {world: null});
+                        } catch (e) {
+                            message.error(`Could not switch world: ${e.message}.`);
+                            return;
+                        }
+                    }
+                    go(page);
+                }}>Show</Button>,
+            });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [notification, message, onAlerts]);
 }
 
 // Install from the rail button. The progress shows as the button's state (update.busy comes from the companion); only a failure is announced.
 function startInstall(message) {
-  return fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-    .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); })
-    .catch((e) => message.error(`Could not install the update: ${e.message}.`));
+    return fetch('/api/update/install', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
+        .then(async (r) => {
+            if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+        })
+        .catch((e) => message.error(`Could not install the update: ${e.message}.`));
 }
+
 const isBusy = (update) => ['downloading', 'installing', 'restarting'].includes(update?.busy);
 
 /* Short display form of a SemVer version (docs/versioning.md): x.y.0-alpha.N -> x.y-aN, x.y.0-beta.N -> x.y-bN,
    x.y.0 -> x.y, x.y.Z (Z >= 1) -> x.y.Z. Anything else is shown as it is. */
 export function displayVersion(v) {
-  const m = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.(\d+))?$/i.exec(String(v));
-  if (!m) return String(v);
-  const [, x, y, z, stage, n] = m;
-  if (stage) return z === '0' ? `${x}.${y}-${stage[0].toLowerCase()}${n}` : String(v);
-  return z === '0' ? `${x}.${y}` : `${x}.${y}.${z}`;
+    const m = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.(\d+))?$/i.exec(String(v));
+    if (!m) return String(v);
+    const [, x, y, z, stage, n] = m;
+    if (stage) return z === '0' ? `${x}.${y}-${stage[0].toLowerCase()}${n}` : String(v);
+    return z === '0' ? `${x}.${y}` : `${x}.${y}.${z}`;
 }
 
 /* Foot of the rail, above the collapse control: the update (when one is available) and Settings. Clicking the update installs it
    in the installed app, else opens the release page. */
-function RailFoot({ page, go, collapsed, onPick }) {
-  const { message } = AntApp.useApp();
-  const { update } = useCompanion();
-  const working = isBusy(update);
-  const install = () => {
-    if (!update.canInstall) { window.open(update.latest.url, '_blank', 'noopener'); return; }
-    startInstall(message);
-  };
-  const label = working ? 'Installing update' : `Update to ${displayVersion(update?.latest?.version || '')}`;
-  return (
-    <div className="railfoot">
-      {update?.available ? (
-        <Tooltip title={collapsed ? label : null} placement="right">
-          <Button className="railupdate" icon={working ? <SyncOutlined spin /> : <DownloadOutlined />} disabled={working} onClick={install} aria-label={label}>
-            {collapsed ? null : label}
-          </Button>
-        </Tooltip>
-      ) : null}
-      <Menu mode="inline" selectedKeys={[page]} items={FOOT} onClick={(e) => { onPick?.(); go(e.key); }} style={{ borderInlineEnd: 0, background: 'transparent' }} />
-    </div>
-  );
+function RailFoot({page, go, collapsed, onPick}) {
+    const {message} = AntApp.useApp();
+    const {update} = useCompanion();
+    const working = isBusy(update);
+    const install = () => {
+        if (!update.canInstall) {
+            window.open(update.latest.url, '_blank', 'noopener');
+            return;
+        }
+        startInstall(message);
+    };
+    const label = working ? 'Installing update' : `Update to ${displayVersion(update?.latest?.version || '')}`;
+    return (
+        <div className="railfoot">
+            {update?.available ? (
+                <Tooltip title={collapsed ? label : null} placement="right">
+                    <Button className="railupdate" icon={working ? <SyncOutlined spin/> : <DownloadOutlined/>}
+                            disabled={working} onClick={install} aria-label={label}>
+                        {collapsed ? null : label}
+                    </Button>
+                </Tooltip>
+            ) : null}
+            <Menu mode="inline" selectedKeys={[page]} items={FOOT} onClick={(e) => {
+                onPick?.();
+                go(e.key);
+            }} style={{borderInlineEnd: 0, background: 'transparent'}}/>
+        </div>
+    );
 }
 
 function Shell() {
-  const [page, go] = useHashPage();
-  useDesktopAlerts(go);
-  useDoctorLifecycle();
-  const c = useCompanion();
-  const narrow = !Grid.useBreakpoint().md;
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
-  const setCollapsedStored = (v) => { setCollapsed(v); try { localStorage.setItem('sc-rail-collapsed', v ? '1' : '0'); } catch { /* ignore */ } };
-  const Page = PAGES[page];
+    const [page, go] = useHashPage();
+    useDesktopAlerts(go);
+    useDoctorLifecycle();
+    const c = useCompanion();
+    const narrow = !Grid.useBreakpoint().md;
+    const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
+    const setCollapsedStored = (v) => {
+        setCollapsed(v);
+        try {
+            localStorage.setItem('sc-rail-collapsed', v ? '1' : '0');
+        } catch { /* ignore */
+        }
+    };
+    const Page = PAGES[page];
 
-  const [navOpen, setNavOpen] = useState(false);
-  // On a phone a horizontal menu collapsed to one page and "…"; the pages go in a drawer instead.
-  const menu = useMemo(() => (
-    <Menu mode="inline" selectedKeys={[page]} items={NAV} onClick={(e) => { setNavOpen(false); go(e.key); }}
-      style={{ borderInlineEnd: 0, flex: 'none', minWidth: 0, background: 'transparent' }} />
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [page]);
+    const [navOpen, setNavOpen] = useState(false);
+    const [worlds, setWorlds] = useState(false);
+    const openWorlds = () => setWorlds(true);
+    const shownWorld = c.status?.world?.shown ?? ''; // pages start over when another world comes on screen
+    const empty = noWorlds(c.status);
+    // On a phone a horizontal menu collapsed to one page and "…"; the pages go in a drawer instead.
+    const serverTab = useServerTab();
+    const serverConfigured = !!c.server?.configured;
+    // Server carries an orange mark while the server needs you; its tabs sit under it.
+    const serverNeeds = ['slow', 'off', 'blocked'].includes(c.server?.reach);
+    const shut = collapsed && !narrow;
+    const menu = useMemo(() => (
+        <Menu key={shut ? 'shut' : 'open'} mode="inline" selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page]}
+              openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={NAV.map((n) => {
+                  if (n.key !== 'server') return n;
+                  return {
+                      ...n,
+                      children: serverConfigured ? n.children : undefined,
+                      onTitleClick: serverConfigured ? () => {
+                          setNavOpen(false);
+                          go('server', 'status');
+                      } : undefined,
+                      label: serverNeeds
+                          ? <Flex justify="space-between" align="center">Server<ExclamationCircleFilled aria-label="Needs attention" style={{color: C.orange}}/></Flex>
+                          : n.label,
+                  };
+        })} onClick={(e) => {
+            setNavOpen(false);
+            const [p, show] = e.key.split('/');
+            go(p, show);
+        }}
+              style={{borderInlineEnd: 0, flex: 'none', minWidth: 0, background: 'transparent'}}/>
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    ), [page, serverTab, serverNeeds, serverConfigured, shut]);
 
-  /* Simple mode (Dashboard only, remembered as sc-simple): no rail, just the problems and a few figures for a window
-     beside the game. Leaving it, or clicking a problem in it, opens the full app. */
-  const [simple, setSimple] = useStore('sc-simple', false);
-  if (simple && page === 'dashboard') {
-    const open = (p, show) => { setSimple(false); go(p, show); };
-    return (
-      <Layout style={{ minHeight: '100vh' }}>
-        <Layout.Content className="content simple">
-          <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
-            <Flex align="center" gap={10}><Logo /><h1>Satiscope</h1></Flex>
-            <Flex align="center" gap={12} wrap>
-              <StatusLine />
-              <Tooltip title="Back to the full app with every page">
-                <Button icon={<ExpandOutlined />} onClick={() => setSimple(false)}>Full view</Button>
-              </Tooltip>
+    /* Simple mode (Dashboard only, remembered as sc-simple): no rail, just the problems and a few figures for a window
+       beside the game. Leaving it, or clicking a problem in it, opens the full app. */
+    const [simple, setSimple] = useStore('sc-simple', false);
+    if (simple && page === 'dashboard') {
+        const open = (p, show) => {
+            setSimple(false);
+            go(p, show);
+        };
+        return (
+            <Layout style={{minHeight: 'var(--vh)'}}>
+                <Layout.Content className="content simple">
+                    <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
+                        <Flex align="center" gap={10}><Logo/><h1>Satiscope</h1></Flex>
+                        <Flex align="center" gap={12} wrap>
+                            <StatusLine onWorlds={openWorlds}/>
+                            <Tooltip title="Back to the full app with every page">
+                                <Button icon={<ExpandOutlined/>} onClick={() => setSimple(false)}>Full view</Button>
+                            </Tooltip>
+                        </Flex>
+                    </Flex>
+                    <UpdatedNotice/>
+                    {empty ? <NoSaves/> : <Simple key={shownWorld} open={open}/>}
+                    <WorldsModal open={worlds} onClose={() => setWorlds(false)}/>
+                </Layout.Content>
+            </Layout>
+        );
+    }
+
+    const content = (
+        <Layout.Content className={`content${page === 'map' ? ' mappage' : page === 'doctor' ? ' fitpage' : ''}`}>
+            <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
+                <Flex align="baseline" gap={8}>
+                    <h1>{TITLES[page]}</h1>
+                    {page === 'server' && serverConfigured ? (
+                        <>
+                            <span className="sv-crumb" aria-hidden="true">/</span>
+                            <h2 className="sv-tabhead">{SERVER_TABS.find(([k]) => k === serverTab)?.[1] ?? 'Status'}</h2>
+                        </>
+                    ) : null}
+                </Flex>
+                <Flex align="center" gap={12} wrap>
+                    {page === 'server' ? <ServerHead/> : <StatusLine onWorlds={openWorlds}/>}
+                    {page === 'dashboard' ? (
+                        <Tooltip title="Only the problems and a few figures, for a window beside the game">
+                            <Button icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
+                        </Tooltip>
+                    ) : null}
+                    {page === 'server' ? null : <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}
+                                                       aria-label="Refresh">Refresh</Button>}
+                </Flex>
             </Flex>
-          </Flex>
-          <UpdatedNotice />
-          <Banner go={open} />
-          <Simple open={open} />
+            <UpdatedNotice/>
+            <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
+                <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
+                    {empty && page !== 'settings' && page !== 'server' ? <NoSaves/>
+                        : Page ? <Page key={page === 'server' ? 'server' : `${shownWorld}${window.location.hash}`} go={go}/> : <Placeholder page={page}/>}
+                </Suspense>
+            </ErrorBoundary>
+            <WorldsModal open={worlds} onClose={() => setWorlds(false)}/>
         </Layout.Content>
-      </Layout>
     );
-  }
 
-  const content = (
-    <Layout.Content className={`content${page === 'map' ? ' mappage' : ''}`}>
-      <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
-        <h1>{TITLES[page]}</h1>
-        <Flex align="center" gap={12} wrap>
-          <StatusLine />
-          {page === 'dashboard' ? (
-            <Tooltip title="Only the problems and a few figures, for a window beside the game">
-              <Button icon={<CompressOutlined />} onClick={() => setSimple(true)}>Simple</Button>
-            </Tooltip>
-          ) : null}
-          <Button icon={<ReloadOutlined />} loading={c.refreshing} onClick={c.refresh} aria-label="Refresh">Refresh</Button>
-        </Flex>
-      </Flex>
-      <UpdatedNotice />
-      <Banner go={go} />
-      {Page ? <Page key={window.location.hash} go={go} /> : <Placeholder page={page} />}
-    </Layout.Content>
-  );
-
-  return narrow
-    ? (
-      <Layout style={{ minHeight: '100vh' }}>
-        <Layout.Header className="topbar">
-          <Brand /><span style={{ flex: 1 }} />
-          <Button icon={<MenuOutlined />} onClick={() => setNavOpen(true)} aria-label="Open pages" aria-expanded={navOpen}>Pages</Button>
-        </Layout.Header>
-        <Drawer open={navOpen} onClose={() => setNavOpen(false)} placement="left" width={240} title={<Brand />} closable={{ 'aria-label': 'Close pages' }}
-          styles={{ body: { padding: 4, display: 'flex', flexDirection: 'column' } }}>{menu}<RailFoot page={page} go={go} onPick={() => setNavOpen(false)} /></Drawer>
-        {content}
-      </Layout>
-    )
-    : (
-      <Layout style={{ minHeight: '100vh' }}>
-        <Layout.Sider collapsible collapsed={collapsed} onCollapse={setCollapsedStored} width={200} collapsedWidth={64} className="sider"
-                      trigger={<SiderTrigger collapsed={collapsed} />}>
-          <Brand collapsed={collapsed} />
-          <div className="railbody">{menu}<RailFoot page={page} go={go} collapsed={collapsed} /></div>
-        </Layout.Sider>
-        <Layout>{content}</Layout>
-      </Layout>
-    );
+    return narrow
+        ? (
+            <Layout style={{minHeight: 'var(--vh)'}}>
+                <Layout.Header className="topbar">
+                    <Brand/><span style={{flex: 1}}/>
+                    <Button icon={<MenuOutlined/>} onClick={() => setNavOpen(true)} aria-label="Open pages"
+                            aria-expanded={navOpen}>Pages</Button>
+                </Layout.Header>
+                <Drawer open={navOpen} onClose={() => setNavOpen(false)} placement="left" width={240} title={<Brand/>}
+                        closable={{'aria-label': 'Close pages'}}
+                        styles={{body: {padding: 4, display: 'flex', flexDirection: 'column'}}}><WorldSwitcher
+                    onWorlds={openWorlds} onPick={() => setNavOpen(false)}/>{menu}<PlayGame/><RailFoot
+                    page={page} go={go} onPick={() => setNavOpen(false)}/></Drawer>
+                {content}
+            </Layout>
+        )
+        : (
+            <Layout style={{minHeight: 'var(--vh)'}}>
+                <Layout.Sider collapsible collapsed={collapsed} onCollapse={setCollapsedStored} width={200}
+                              collapsedWidth={64} className="sider"
+                              trigger={<SiderTrigger collapsed={collapsed}/>}>
+                    <Brand collapsed={collapsed}/>
+                    <WorldSwitcher collapsed={collapsed} onWorlds={openWorlds}/>
+                    <div className="railbody">{menu}<PlayGame collapsed={collapsed}/><RailFoot page={page} go={go} collapsed={collapsed}/></div>
+                </Layout.Sider>
+                <Layout>{content}</Layout>
+            </Layout>
+        );
 }
 
 function RightClickMenu() {
-  const [page, go] = useHashPage();
-  const c = useCompanion();
-  const pages = useMemo(() => NAV.filter((n) => !n.type && !n.disabled), []);
-  return <AppContextMenu page={page} pages={pages} go={go} refresh={c.refresh} />;
+    const [page, go] = useHashPage();
+    const c = useCompanion();
+    const pages = useMemo(() => NAV.filter((n) => !n.type && !n.disabled), []);
+    return <AppContextMenu page={page} pages={pages} go={go} refresh={c.refresh}/>;
 }
 
 /* The installer closes Satiscope and starts the new version. The companion reports busy 'restarting' (the demo plays it), the
    page covers the app with a plain message and loads again when that ends, so it runs as the new version. */
 function RestartOverlay() {
-  const { update } = useCompanion();
-  const restarting = update?.busy === 'restarting';
-  const was = useRef(false);
-  useEffect(() => {
-    if (restarting) was.current = true;
-    else if (was.current) window.location.reload();
-  }, [restarting]);
-  if (!restarting) return null;
-  return (
-    <Flex className="restarting" role="alert" align="center" justify="center" vertical gap={12}>
-      <SyncOutlined spin aria-hidden="true" style={{ fontSize: 24 }} />
-      <Typography.Text strong>Restarting Satiscope…</Typography.Text>
-      <Typography.Text type="secondary">Installing {displayVersion(update.latest?.version || '')}. This takes a moment.</Typography.Text>
-    </Flex>
-  );
+    const {update} = useCompanion();
+    const restarting = update?.busy === 'restarting';
+    const restartIn = useRestartCountdown(update);
+    const was = useRef(false);
+    useEffect(() => {
+        if (restarting) {
+            was.current = true;
+            window.__scRestarting = true;
+        }
+        else if (was.current) window.location.reload();
+    }, [restarting]);
+    if (!restarting) return null;
+    return (
+        <Flex className="restarting" role="alert" align="center" justify="center" vertical gap={12}>
+            <SyncOutlined spin aria-hidden="true" style={{fontSize: 24}}/>
+            <Typography.Text strong>Restarting in {restartIn} sec.</Typography.Text>
+            <Typography.Text type="secondary">Installing {displayVersion(update.latest?.version || '')}.</Typography.Text>
+        </Flex>
+    );
 }
 
 export default function App() {
-  return (
-    <ConfigProvider theme={themeConfig}>
-      <AntApp message={{ maxCount: 3 }} notification={{ placement: 'bottomRight' }}>
-        <CompanionProvider><Shell /><RightClickMenu /><RestartOverlay /></CompanionProvider>
-      </AntApp>
-    </ConfigProvider>
-  );
+    // The desktop app's minimap overlay window opens #/overlay: just the map, no shell, no notifications.
+    if (window.location.hash.startsWith('#/overlay')) {
+        document.documentElement.classList.add('overlay');
+        return (
+            <ConfigProvider theme={themeConfig}>
+                <ErrorBoundary><CompanionProvider><Suspense fallback={null}><OverlayView/></Suspense></CompanionProvider></ErrorBoundary>
+            </ConfigProvider>
+        );
+    }
+    return (
+        <ConfigProvider theme={themeConfig}>
+            <AntApp message={{maxCount: 3}} notification={{placement: 'bottomRight'}}>
+                <ErrorBoundary><CompanionProvider><Shell/><RightClickMenu/><RestartOverlay/></CompanionProvider></ErrorBoundary>
+            </AntApp>
+        </ConfigProvider>
+    );
 }

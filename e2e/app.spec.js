@@ -1,627 +1,952 @@
 // Browser tests for the new app (React + Ant Design, served at /) on the demo data. The old map's tests are in map.spec.js.
-import { test, expect } from '@playwright/test';
+import {test, expect} from '@playwright/test';
+
+/* The layers sit on their own tab in the panel beside the map. */
+const openLayers = (page) => page.locator('.mapside-tabs .ant-segmented-item', {hasText: 'Layers'}).click();
 
 async function openApp(page, hash = '') {
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`/${hash}`);
-  await expect(page.getByText('Demo world', { exact: false }).first()).toBeVisible(); // the status line has the live data
-  return errors;
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`/${hash}`);
+    await expect(page.getByText('Demo world', {exact: false}).first()).toBeVisible(); // the status line has the live data
+    return errors;
 }
 
-test('the dashboard shows the demo world and its problems', async ({ page }) => {
-  const errors = await openApp(page);
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  await expect(page.getByText('Favourites')).toBeVisible();
-  await expect(page.getByText('No power').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: /on the map/ })).toBeVisible();
-  expect(errors).toEqual([]);
+test('the dashboard shows the demo world and its problems', async ({page}) => {
+    const errors = await openApp(page);
+    await expect(page.getByRole('heading', {name: 'Dashboard'})).toBeVisible();
+    await expect(page.getByText('Favourites')).toBeVisible();
+    await expect(page.getByText('No power').first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /on the map/})).toBeVisible();
+    expect(errors).toEqual([]);
 });
 
-test('Mark fixed hides a problem with an Undo message, and it stays hidden after a reload', async ({ page }) => {
-  await openApp(page);
-  await page.evaluate(() => localStorage.removeItem('sc-hidden'));
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Mark fixed' })).toBeVisible();
-  await page.getByRole('button', { name: 'Mark fixed' }).click();
-  await expect(page.locator('.ant-message')).toContainText('Marked fixed');
-  await expect(page.getByRole('button', { name: /1 hidden/ })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('button', { name: /1 hidden/ })).toBeVisible();
-  await page.evaluate(() => localStorage.removeItem('sc-hidden'));
+test('Mark fixed hides a problem with an Undo message, and it stays hidden after a reload', async ({page}) => {
+    await openApp(page);
+    await page.evaluate(() => localStorage.removeItem('sc-hidden'));
+    await page.reload();
+    await expect(page.getByRole('button', {name: 'Mark fixed'})).toBeVisible();
+    await page.getByRole('button', {name: 'Mark fixed'}).click();
+    await expect(page.locator('.ant-message')).toContainText('Marked fixed');
+    await expect(page.getByRole('button', {name: /1 hidden/})).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('button', {name: /1 hidden/})).toBeVisible();
+    await page.evaluate(() => localStorage.removeItem('sc-hidden'));
 });
 
-test('Undo brings the problem back', async ({ page }) => {
-  await openApp(page);
-  await page.evaluate(() => localStorage.removeItem('sc-hidden'));
-  await page.reload();
-  await page.getByRole('button', { name: 'Mark fixed' }).click();
-  await page.locator('.ant-message').getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: /hidden/ })).toHaveCount(0);
-  await page.evaluate(() => localStorage.removeItem('sc-hidden'));
+test('Undo brings the problem back', async ({page}) => {
+    await openApp(page);
+    await page.evaluate(() => localStorage.removeItem('sc-hidden'));
+    await page.reload();
+    await page.getByRole('button', {name: 'Mark fixed'}).click();
+    await page.locator('.ant-message').getByRole('button', {name: 'Undo'}).click();
+    await expect(page.getByRole('button', {name: /hidden/})).toHaveCount(0);
+    await page.evaluate(() => localStorage.removeItem('sc-hidden'));
 });
 
-test('the pages open from the rail', async ({ page }) => {
-  const errors = await openApp(page);
-  for (const name of ['Transport', 'Power', 'Work']) {
-    await page.getByRole('menuitem', { name }).click();
-    await expect(page.getByRole('heading', { name })).toBeVisible();
-  }
-  await page.getByRole('menuitem', { name: 'Map' }).click();
-  await expect(page.locator('canvas.bigmap')).toBeVisible();
-  expect(errors).toEqual([]);
+test('the pages open from the rail', async ({page}) => {
+    const errors = await openApp(page);
+    for (const name of ['Transport', 'Power', 'Work']) {
+        await page.getByRole('menuitem', {name}).click();
+        await expect(page.getByRole('heading', {name})).toBeVisible();
+    }
+    await page.getByRole('menuitem', {name: 'Map'}).click();
+    await expect(page.locator('canvas.bigmap')).toBeVisible();
+    expect(errors).toEqual([]);
 });
 
-test('right click opens the app menu, Go to changes page, and text fields keep the browser menu', async ({ page }) => {
-  const errors = await openApp(page);
-  await page.getByRole('heading').first().click({ button: 'right' });
-  const menu = page.locator('.ant-dropdown:visible');
-  await expect(menu.getByText('Refresh data')).toBeVisible();
-  await expect(menu.getByText('Copy link to this page')).toBeVisible();
-  await menu.getByText('Go to').hover();
-  await page.locator('.ant-dropdown-menu-submenu-popup:visible').getByText('Power', { exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Power' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.goto('/#/work');
-  await page.getByPlaceholder(/Add a task/).click({ button: 'right' });
-  await expect(page.locator('.ant-dropdown:visible')).toHaveCount(0);
-  expect(errors).toEqual([]);
+test('right click opens the app menu, Go to changes page, and text fields keep the browser menu', async ({page}) => {
+    const errors = await openApp(page);
+    await page.getByRole('heading').first().click({button: 'right'});
+    const menu = page.locator('.ant-dropdown:visible');
+    await expect(menu.getByText('Refresh data')).toBeVisible();
+    await expect(menu.getByText('Copy link to this page')).toBeVisible();
+    await menu.getByText('Go to').hover();
+    await page.locator('.ant-dropdown-menu-submenu-popup:visible').getByText('Power', {exact: true}).click();
+    await expect(page.getByRole('heading', {name: 'Power'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.goto('/#/work');
+    await page.getByPlaceholder(/Add a task/).click({button: 'right'});
+    await expect(page.locator('.ant-dropdown:visible')).toHaveCount(0);
+    expect(errors).toEqual([]);
 });
 
-test('right click on a Work task and phase adds their actions to the menu', async ({ page }) => {
-  const errors = await openApp(page, '#/work');
-  await page.evaluate(() => localStorage.setItem('sc-work-show-suggested', 'true'));
-  await page.reload();
-  await page.locator('.taskrow').first().click({ button: 'right' });
-  const menu = page.locator('.ant-dropdown:visible');
-  await expect(menu.getByText('Open details', { exact: true })).toBeVisible();
-  await expect(menu.getByText('Open phase details')).toBeVisible();
-  await expect(menu.getByText('Move to phase')).toBeVisible();
-  await expect(menu.getByText('Move to project')).toBeVisible();
-  await expect(menu.getByText('Refresh data')).toHaveCount(0); // an element's own menu replaces the app-wide items
-  await page.keyboard.press('Escape');
-  await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
-  expect(errors).toEqual([]);
+test('right click on a Work task and phase adds their actions to the menu', async ({page}) => {
+    const errors = await openApp(page, '#/work');
+    await page.evaluate(() => localStorage.setItem('sc-work-show-suggested', 'true'));
+    await page.reload();
+    await page.locator('.taskrow').first().click({button: 'right'});
+    const menu = page.locator('.ant-dropdown:visible');
+    await expect(menu.getByText('Open details', {exact: true})).toBeVisible();
+    await expect(menu.getByText('Open phase details')).toBeVisible();
+    await expect(menu.getByText('Move to phase')).toBeVisible();
+    await expect(menu.getByText('Move to project')).toBeVisible();
+    await expect(menu.getByText('Refresh data')).toHaveCount(0); // an element's own menu replaces the app-wide items
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
+    expect(errors).toEqual([]);
 });
 
-test('Work: a project has a right-click menu with details, rename and delete in centred windows', async ({ page }) => {
-  const errors = await openApp(page, '#/work');
-  await page.evaluate(() => localStorage.setItem('sc-work-projects', JSON.stringify([{ id: 'p-1', name: 'Copper expansion', areas: [] }])));
-  await page.reload();
-  await page.getByRole('menuitem', { name: /Copper expansion/ }).click({ button: 'right' });
-  const menu = page.locator('.ant-dropdown:visible');
-  await expect(menu.getByText('Open details')).toBeVisible();
-  await expect(menu.getByText('Rename')).toBeVisible();
-  await expect(menu.getByText('Delete project')).toBeVisible();
-  await menu.getByText('Open details').click();
-  await expect(page.locator('.ant-modal')).toContainText('Copper expansion');
-  await expect(page.locator('.ant-drawer')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await page.getByRole('menuitem', { name: /Copper expansion/ }).click({ button: 'right' });
-  await page.locator('.ant-dropdown:visible').getByText('Rename').click();
-  await page.locator('.ant-modal').getByRole('textbox').fill('Copper phase 2');
-  await page.locator('.ant-modal').getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('menuitem', { name: /Copper phase 2/ })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.getByRole('menuitem', { name: /All tasks/ }).click({ button: 'right' });
-  await expect(page.locator('.ant-dropdown:visible').getByText('Open details')).toBeVisible();
-  await expect(page.locator('.ant-dropdown:visible').getByText('Refresh data')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await page.getByRole('menuitem', { name: /Suggested/ }).click({ button: 'right' });
-  const sys = page.locator('.ant-dropdown:visible');
-  await expect(sys.getByText('Open details')).toBeVisible();
-  await expect(sys.getByText('Rename')).toHaveCount(0);
-  await expect(sys.getByText('Refresh data')).toHaveCount(0);
-  await sys.getByText('Open details').click();
-  await expect(page.locator('.ant-modal')).toContainText('Suggested');
-  await page.evaluate(() => localStorage.removeItem('sc-work-projects'));
-  expect(errors).toEqual([]);
+test('Work: a project has a right-click menu with details, rename and delete in centred windows', async ({page}) => {
+    const errors = await openApp(page, '#/work');
+    await page.evaluate(() => localStorage.setItem('sc-work-projects', JSON.stringify([{
+        id: 'p-1',
+        name: 'Copper expansion',
+        areas: []
+    }])));
+    await page.reload();
+    await page.getByRole('menuitem', {name: /Copper expansion/}).click({button: 'right'});
+    const menu = page.locator('.ant-dropdown:visible');
+    await expect(menu.getByText('Open details')).toBeVisible();
+    await expect(menu.getByText('Rename')).toBeVisible();
+    await expect(menu.getByText('Delete project')).toBeVisible();
+    await menu.getByText('Open details').click();
+    await expect(page.locator('.ant-modal')).toContainText('Copper expansion');
+    await expect(page.locator('.ant-drawer')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByRole('menuitem', {name: /Copper expansion/}).click({button: 'right'});
+    await page.locator('.ant-dropdown:visible').getByText('Rename').click();
+    await page.locator('.ant-modal').getByRole('textbox').fill('Copper phase 2');
+    await page.locator('.ant-modal').getByRole('button', {name: 'Save'}).click();
+    await expect(page.getByRole('menuitem', {name: /Copper phase 2/})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('menuitem', {name: /All tasks/}).click({button: 'right'});
+    await expect(page.locator('.ant-dropdown:visible').getByText('Open details')).toBeVisible();
+    await expect(page.locator('.ant-dropdown:visible').getByText('Refresh data')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByRole('menuitem', {name: /Suggested/}).click({button: 'right'});
+    const sys = page.locator('.ant-dropdown:visible');
+    await expect(sys.getByText('Open details')).toBeVisible();
+    await expect(sys.getByText('Rename')).toHaveCount(0);
+    await expect(sys.getByText('Refresh data')).toHaveCount(0);
+    await sys.getByText('Open details').click();
+    await expect(page.locator('.ant-modal')).toContainText('Suggested');
+    await page.evaluate(() => localStorage.removeItem('sc-work-projects'));
+    expect(errors).toEqual([]);
 });
 
-test('Work: All tasks shows suggested tasks until Show suggested is switched off', async ({ page }) => {
-  const errors = await openApp(page, '#/work');
-  await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
-  await page.reload();
-  const box = page.getByRole('switch', { name: /Show suggested/ });
-  await expect(box).toBeChecked();
-  await expect(page.locator('.ruletag').first()).toBeVisible();
-  await box.click();
-  await expect(page.locator('.ruletag')).toHaveCount(0);
-  await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
-  expect(errors).toEqual([]);
+test('Work: All tasks hides suggested tasks until Show suggested is switched on', async ({page}) => {
+    const errors = await openApp(page, '#/work');
+    await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
+    await page.reload();
+    const box = page.getByRole('switch', {name: /Show suggested/});
+    await expect(box).not.toBeChecked();
+    await expect(page.locator('.ant-card', {hasText: 'Start here'}).locator('.ruletag')).toHaveCount(3); // no own tasks: the top three
+    await box.click();
+    await expect(page.locator('.ant-card', {hasText: 'Start here'})).toHaveCount(0);
+    expect(await page.locator('.ruletag').count()).toBeGreaterThan(3);
+    await page.evaluate(() => localStorage.removeItem('sc-work-show-suggested'));
+    expect(errors).toEqual([]);
 });
 
-test('Work: adding a task shows it in the list', async ({ page }) => {
-  await openApp(page, '#/work');
-  await page.evaluate(() => localStorage.removeItem('sc-work-user'));
-  await page.reload();
-  await page.getByPlaceholder('Add a task', { exact: true }).fill('Check the new belt');
-  await page.getByPlaceholder('Add a task', { exact: true }).press('Enter');
-  await expect(page.getByText('Check the new belt')).toBeVisible();
-  await page.evaluate(() => localStorage.removeItem('sc-work-user'));
+test('Work: adding a task shows it in the list', async ({page}) => {
+    await openApp(page, '#/work');
+    await page.evaluate(() => localStorage.removeItem('sc-work-user'));
+    await page.reload();
+    await page.getByPlaceholder('Add a task', {exact: true}).fill('Check the new belt');
+    await page.getByPlaceholder('Add a task', {exact: true}).press('Enter');
+    await expect(page.getByText('Check the new belt')).toBeVisible();
+    await page.evaluate(() => localStorage.removeItem('sc-work-user'));
 });
 
-test('Work: tasks can be grouped by project', async ({ page }) => {
-  await openApp(page, '#/work');
-  await page.evaluate(() => {
-    localStorage.setItem('sc-work-projects', JSON.stringify([
-      { id: 'p-one', name: 'Project One', areas: [] },
-      { id: 'p-two', name: 'Project Two', areas: [] },
-    ]));
-    localStorage.setItem('sc-work-user', JSON.stringify([
-      { key: 'u-one', text: 'Task one', phase: 'own', project: 'p-one', area: null },
-      { key: 'u-two', text: 'Task two', phase: 'own', project: 'p-two', area: null },
-      { key: 'u-none', text: 'Unassigned task', phase: 'own', project: 'none', area: null },
-    ]));
-  });
-  await page.reload();
-  await page.getByText('By project', { exact: true }).click();
-  const groupOf = (name) => page.locator('.phasegroup').filter({ has: page.locator('.taskgroup b', { hasText: name }) });
-  await expect(groupOf('Project One')).toContainText('Task one');
-  await expect(groupOf('Project Two')).toContainText('Task two');
-  await expect(groupOf('Uncategorized')).toContainText('Unassigned task');
-  await page.locator('.projnav').getByText('Project One', { exact: true }).click();
-  await expect(page.getByText('By project', { exact: true })).toHaveCount(0);
-  await expect(page.locator('.phasegroup')).not.toHaveCount(0);
-  await page.evaluate(() => ['sc-work-projects', 'sc-work-user'].forEach((k) => localStorage.removeItem(k)));
+test('Work: tasks can be grouped by project', async ({page}) => {
+    await openApp(page, '#/work');
+    await page.evaluate(() => {
+        localStorage.setItem('sc-work-projects', JSON.stringify([
+            {id: 'p-one', name: 'Project One', areas: []},
+            {id: 'p-two', name: 'Project Two', areas: []},
+        ]));
+        localStorage.setItem('sc-work-user', JSON.stringify([
+            {key: 'u-one', text: 'Task one', phase: 'own', project: 'p-one', area: null},
+            {key: 'u-two', text: 'Task two', phase: 'own', project: 'p-two', area: null},
+            {key: 'u-none', text: 'Unassigned task', phase: 'own', project: 'none', area: null},
+        ]));
+    });
+    await page.reload();
+    await page.getByText('By project', {exact: true}).click();
+    const groupOf = (name) => page.locator('.phasegroup').filter({has: page.locator('.taskgroup b', {hasText: name})});
+    await expect(groupOf('Project One')).toContainText('Task one');
+    await expect(groupOf('Project Two')).toContainText('Task two');
+    await expect(groupOf('Uncategorised')).toContainText('Unassigned task');
+    await page.locator('.projnav').getByText('Project One', {exact: true}).click();
+    await expect(page.getByText('By project', {exact: true})).toHaveCount(0);
+    await expect(page.locator('.phasegroup')).not.toHaveCount(0);
+    await page.evaluate(() => ['sc-work-projects', 'sc-work-user'].forEach((k) => localStorage.removeItem(k)));
 });
 
-test('Work: a task added under a phase, dragged to another phase, then moved to Uncategorized from its menu', async ({ page }) => {
-  await openApp(page, '#/work');
-  await page.evaluate(() => {
-    localStorage.setItem('sc-work-projects', JSON.stringify([{ id: 'p-test', name: 'Test project', areas: [] }]));
-    localStorage.setItem('sc-work-phases', JSON.stringify({ 'p-test': [{ id: 'ph-a', label: 'Foundations' }, { id: 'ph-b', label: 'Walls' }] }));
-    localStorage.removeItem('sc-work-user'); localStorage.removeItem('sc-work-extra');
-  });
-  await page.reload();
-  await page.locator('.projnav').getByText('Test project').click();
-  const groupOf = (name) => page.locator('.phasegroup').filter({ has: page.locator('.taskgroup b', { hasText: name }) });
-  // add directly under Foundations
-  await groupOf('Foundations').getByRole('button', { name: 'Add task' }).click();
-  await page.getByLabel('New task in Foundations').fill('Pour the floor');
-  await page.getByLabel('New task in Foundations').press('Enter');
-  await expect(groupOf('Foundations')).toContainText('Pour the floor');
-  // drag it to Walls
-  await groupOf('Foundations').locator('.taskrow', { hasText: 'Pour the floor' }).dragTo(groupOf('Walls').locator('.taskgroup'));
-  await expect(groupOf('Walls')).toContainText('Pour the floor');
-  await expect(page.locator('.ant-message')).toContainText('Moved to Walls');
-  // the … menu moves it to the Uncategorized project
-  await page.getByRole('button', { name: 'Move Pour the floor' }).click();
-  await page.locator('.ant-dropdown').getByRole('menuitem', { name: 'Move to project' }).hover();
-  await page.locator('.ant-dropdown-menu-sub').getByRole('menuitem', { name: 'Uncategorized' }).click();
-  await expect(page.locator('.taskrow', { hasText: 'Pour the floor' })).toHaveCount(0);
-  await page.locator('.projnav').getByText('Uncategorized').click();
-  await expect(page.getByText('Pour the floor')).toBeVisible();
-  await page.evaluate(() => ['sc-work-projects', 'sc-work-phases', 'sc-work-user', 'sc-work-extra'].forEach((k) => localStorage.removeItem(k)));
+test('Work: a task added under a phase, dragged to another phase, then moved to Uncategorised from its menu', async ({page}) => {
+    await openApp(page, '#/work');
+    await page.evaluate(() => {
+        localStorage.setItem('sc-work-projects', JSON.stringify([{id: 'p-test', name: 'Test project', areas: []}]));
+        localStorage.setItem('sc-work-phases', JSON.stringify({
+            'p-test': [{
+                id: 'ph-a',
+                label: 'Foundations'
+            }, {id: 'ph-b', label: 'Walls'}]
+        }));
+        localStorage.removeItem('sc-work-user');
+        localStorage.removeItem('sc-work-extra');
+    });
+    await page.reload();
+    await page.locator('.projnav').getByText('Test project').click();
+    const groupOf = (name) => page.locator('.phasegroup').filter({has: page.locator('.taskgroup b', {hasText: name})});
+    // add directly under Foundations
+    await groupOf('Foundations').getByRole('button', {name: 'Add task'}).click();
+    await page.getByLabel('New task in Foundations').fill('Pour the floor');
+    await page.getByLabel('New task in Foundations').press('Enter');
+    await expect(groupOf('Foundations')).toContainText('Pour the floor');
+    // drag it to Walls
+    await groupOf('Foundations').locator('.taskrow', {hasText: 'Pour the floor'}).dragTo(groupOf('Walls').locator('.taskgroup'));
+    await expect(groupOf('Walls')).toContainText('Pour the floor');
+    await expect(page.locator('.ant-message')).toContainText('Moved to Walls');
+    // the … menu moves it to the Uncategorised project
+    await page.getByRole('button', {name: 'Actions for Pour the floor'}).click();
+    await page.locator('.ant-dropdown').getByRole('menuitem', {name: 'Move to project'}).hover();
+    await page.locator('.ant-dropdown-menu-sub').getByRole('menuitem', {name: 'Uncategorised'}).click();
+    await expect(page.locator('.taskrow', {hasText: 'Pour the floor'})).toHaveCount(0);
+    await page.locator('.projnav').getByText('Uncategorised').click();
+    await expect(page.getByText('Pour the floor')).toBeVisible();
+    await page.evaluate(() => ['sc-work-projects', 'sc-work-phases', 'sc-work-user', 'sc-work-extra'].forEach((k) => localStorage.removeItem(k)));
 });
 
-test('the old map is still at /map', async ({ page }) => {
-  await page.goto('/map');
-  await page.waitForFunction(() => typeof data !== 'undefined' && data.live?.factories?.length > 0);
+test('the old map is still at /map', async ({page}) => {
+    await page.goto('/map');
+    await page.waitForFunction(() => typeof data !== 'undefined' && data.live?.factories?.length > 0);
 });
 
 // ---- Map tab ----
 // A 1x1 PNG stands in for the world map (the real image is never in the repo); createImageBitmap resizes it.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64'); // a valid 1x1 grey PNG (the old one did not decode)
-const withMapImage = (page) => page.route('**/assets/world-map.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+const withMapImage = (page) => page.route('**/assets/world-map.jpg', (r) => r.fulfill({
+    status: 200,
+    contentType: 'image/png',
+    body: PNG
+}));
 
-test('the Map tab draws the map and finds a machine through the search', async ({ page }) => {
-  await withMapImage(page);
-  const errors = await openApp(page, '#/map');
-  await expect(page.locator('canvas.bigmap')).toBeVisible();
-  await expect(page.locator('iframe')).toHaveCount(0); // the old map page is not embedded any more
-  await page.getByPlaceholder(/Find an area/).fill('Constructor');
-  await page.getByText('Constructor, Concrete factory').click();
-  await expect(page.locator('.mapinfo')).toContainText('Constructor');
-  expect(errors).toEqual([]);
+test('the Map tab draws the map and finds a machine through the search', async ({page}) => {
+    await withMapImage(page);
+    const errors = await openApp(page, '#/map');
+    await expect(page.locator('canvas.bigmap')).toBeVisible();
+    await expect(page.locator('iframe')).toHaveCount(0); // the old map page is not embedded any more
+    await page.getByPlaceholder(/Find an area/).fill('Constructor');
+    await page.getByText('Constructor, Concrete factory').click();
+    await expect(page.locator('.mapinfo')).toContainText('Constructor');
+    expect(errors).toEqual([]);
 });
 
-test('clicking a machine on the map selects it', async ({ page }) => {
-  await withMapImage(page);
-  await openApp(page, '#/map');
-  await page.getByPlaceholder(/Find an area/).fill('Constructor');
-  await page.getByText('Constructor, Concrete factory').click();
-  await page.getByRole('button', { name: 'Close details' }).click();
-  await expect(page.locator('.mapinfo')).toHaveCount(0);
-  const box = await page.locator('canvas.bigmap').boundingBox(); // the search flew to the machine, so it sits at the centre
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.locator('.mapinfo')).toContainText('Constructor');
+test('the search finds the nearest power slug, and Next nearest walks to another one', async ({page}) => {
+    await withMapImage(page);
+    const errors = await openApp(page, '#/map');
+    await page.getByPlaceholder(/Find an area/).fill('slug');
+    await page.getByText('Nearest Blue Power Slug').click();
+    const card = page.locator('.mapinfo');
+    await expect(card).toContainText('Blue Power Slug');
+    await expect(card).toContainText('6 Blue slugs');
+    const first = await card.textContent();
+    await card.getByRole('button', {name: 'Next nearest'}).click();
+    await expect(card).not.toHaveText(first);
+    await expect(card).toContainText('Blue Power Slug');
+    await card.getByRole('button', {name: 'Show only Blue slugs'}).click();
+    const filters = await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-filters')));
+    expect(filters.collect.kind).toContain('mercer');
+    expect(filters.collect.kind).not.toContain('slugBlue');
+    expect(errors).toEqual([]);
 });
 
-test('Show on map from the dashboard rings the problem', async ({ page }) => {
-  await withMapImage(page);
-  await openApp(page);
-  await page.evaluate(() => localStorage.removeItem('sc-hidden'));
-  await page.reload();
-  await page.getByRole('button', { name: /on the map/ }).click();
-  await expect(page.locator('.ant-alert')).toContainText(/without power/);
-  await expect(page.locator('canvas.bigmap')).toBeVisible();
+test('clicking a machine on the map selects it', async ({page}) => {
+    await withMapImage(page);
+    await openApp(page, '#/map');
+    await page.getByPlaceholder(/Find an area/).fill('Constructor');
+    await page.getByText('Constructor, Concrete factory').click();
+    await page.getByRole('button', {name: 'Close details'}).click();
+    await expect(page.locator('.mapinfo')).toHaveCount(0);
+    const box = await page.locator('canvas.bigmap').boundingBox(); // the search flew to the machine, so it sits at the centre
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.locator('.mapinfo')).toContainText('Constructor');
 });
 
-test('layer choices and the background switch are remembered', async ({ page }) => {
-  await withMapImage(page);
-  await openApp(page, '#/map');
-  await page.evaluate(() => { localStorage.removeItem('sc-map-layers'); localStorage.removeItem('sc-map-bg'); });
-  await page.reload();
-  await page.getByRole('button', { name: 'Layers' }).click();
-  await page.getByLabel('Belts').uncheck();
-  await page.locator('.mapbg').getByText('Colour map').click(); // the dark map is the default
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-layers')))).not.toContain('belts');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-bg')))).toBe('colour');
-  await page.reload();
-  await expect(page.locator('.mapbg .ant-segmented-item-selected')).toHaveText('Colour map');
-  await page.getByRole('button', { name: 'Layers' }).click();
-  await expect(page.getByLabel('Belts')).not.toBeChecked();
-  await page.evaluate(() => { localStorage.removeItem('sc-map-layers'); localStorage.removeItem('sc-map-bg'); });
+test('Show on map from the dashboard rings the problem', async ({page}) => {
+    await withMapImage(page);
+    await openApp(page);
+    await page.evaluate(() => localStorage.removeItem('sc-hidden'));
+    await page.reload();
+    await page.getByRole('button', {name: /on the map/}).click();
+    await expect(page.locator('.ant-alert')).toContainText(/without power/);
+    await expect(page.locator('canvas.bigmap')).toBeVisible();
 });
 
-test('without the world image the map says so and still works', async ({ page }) => {
-  await page.route(/\/assets\/world-map(-hd)?\.jpg$/, (r) => r.fulfill({ status: 404, body: 'Not found' }));
-  await openApp(page, '#/map');
-  await expect(page.getByText('World map not downloaded')).toBeVisible();
-  await expect(page.locator('canvas.bigmap')).toBeVisible();
+test('layer choices and the background switch are remembered', async ({page}) => {
+    await withMapImage(page);
+    await openApp(page, '#/map');
+    await page.evaluate(() => {
+        localStorage.removeItem('sc-map-layers');
+        localStorage.removeItem('sc-map-bg');
+    });
+    await page.reload();
+    await openLayers(page);
+    await page.getByLabel('Belts').uncheck();
+    await page.locator('.mapbg').getByText('Colour map').click(); // the dark map is the default
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-layers')))).not.toContain('belts');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-bg')))).toBe('colour');
+    await page.reload();
+    await expect(page.locator('.mapbg .ant-segmented-item-selected')).toHaveText('Colour map');
+    await openLayers(page);
+    await expect(page.getByLabel('Belts')).not.toBeChecked();
+    await page.evaluate(() => {
+        localStorage.removeItem('sc-map-layers');
+        localStorage.removeItem('sc-map-bg');
+    });
 });
 
-test('Overview lists production and factories, and a new factory is remembered', async ({ page }) => {
-  const errors = await openApp(page, '#/overview');
-  await page.evaluate(() => localStorage.removeItem('sc-factories'));
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  await expect(page.getByText('Items per minute', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'New factory' }).click();
-  await page.getByLabel('Name').fill('Test works');
-  await page.getByLabel('Areas').click();
-  await page.locator('.ant-select-item-option').first().click();
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Add factory' }).click();
-  await expect(page.getByText('Test works').first()).toBeVisible();
-  await page.reload();
-  await expect(page.getByText('Test works').first()).toBeVisible();
-  await page.getByRole('option', { name: /Test works/ }).click();
-  await page.getByRole('button', { name: 'Open details' }).click();
-  await expect(page.locator('.ant-modal')).toContainText('Lines');
-  await page.keyboard.press('Escape');
-  await page.locator('.ant-segmented-item', { hasText: 'Chart' }).click();
-  await expect(page.getByRole('group', { name: /Flow of resources/ })).toBeVisible();
-  expect(errors).toEqual([]);
+test('without the world image the map says so and still works', async ({page}) => {
+    await page.route(/\/assets\/world-map(-hd)?\.jpg$/, (r) => r.fulfill({status: 404, body: 'Not found'}));
+    await openApp(page, '#/map');
+    await expect(page.getByText('World map missing')).toBeVisible();
+    await expect(page.locator('canvas.bigmap')).toBeVisible();
 });
 
-test('Storage lists containers, filters full ones, and shows one on the map', async ({ page }) => {
-  const errors = await openApp(page, '#/storage');
-  await expect(page.getByRole('heading', { name: 'Storage' })).toBeVisible();
-  await page.locator('.ant-segmented-item', { hasText: /^Full/ }).click();
-  await expect(page.locator('.ant-table-row').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Show on map' }).first().click();
-  await expect(page).toHaveURL(/#\/map\?show=store%3A/);
-  expect(errors).toEqual([]);
+test('Overview lists every factory, filters to problems, and a new factory is remembered', async ({page}) => {
+    const errors = await openApp(page, '#/overview');
+    await page.evaluate(() => localStorage.removeItem('sc-factories'));
+    await page.reload();
+    await expect(page.getByRole('heading', {name: 'Overview'})).toBeVisible();
+    const rows = page.getByRole('list', {name: 'Factories'}).getByRole('listitem');
+    await expect(rows.first().getByRole('button', {name: /^Open details/})).toBeVisible();
+    const all = await rows.count();
+    await page.getByLabel('Problems only').check();
+    expect(await rows.count()).toBeLessThanOrEqual(all);
+    await expect(rows.filter({hasText: 'Nothing to do.'})).toHaveCount(0);
+    await page.getByLabel('Problems only').uncheck();
+    await rows.first().getByRole('button', {name: /^Open details/}).click();
+    await expect(page.locator('.ant-modal')).toContainText('Diagnosis');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('meter', {name: 'Consumption'})).toBeVisible();
+    await page.getByRole('button', {name: 'New factory'}).click();
+    await page.getByLabel('Name').fill('Test works');
+    await page.getByLabel('Areas').click();
+    await page.locator('.ant-select-item-option').first().click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', {name: 'Add factory'}).click();
+    await expect(page.getByText('Test works').first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Test works').first()).toBeVisible();
+    await page.getByRole('button', {name: 'Open details of Test works'}).click();
+    await expect(page.locator('.ant-modal')).toContainText('Lines');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', {name: 'Power, open the Power page'}).click();
+    await expect(page.getByRole('heading', {name: 'Power'})).toBeVisible();
+    expect(errors).toEqual([]);
 });
 
-test('Settings shows the history retention and saves a change', async ({ page }) => {
-  const errors = await openApp(page, '#/settings');
-  await page.getByRole('menuitem', { name: 'History' }).click();
-  await expect(page.getByText('Save history')).toBeVisible();
-  const days = page.getByLabel('Keep for');
-  await expect(days).toHaveValue('30');
-  await days.fill('14');
-  await days.press('Enter');
-  await expect(page.locator('.ant-message')).toContainText('Applied');
-  await page.getByRole('button', { name: 'Reset history to recommended' }).click();
-  await expect(days).toHaveValue('30');
-  expect(errors).toEqual([]);
+test('Storage lists containers, filters full ones, and shows one on the map', async ({page}) => {
+    const errors = await openApp(page, '#/storage');
+    await expect(page.getByRole('heading', {name: 'Storage'})).toBeVisible();
+    await page.locator('.topgrid [role="button"]', {hasText: /^Full/}).click();
+    await expect(page.locator('.ant-table-row').first()).toBeVisible();
+    await page.getByRole('button', {name: 'Show on map'}).first().click();
+    await expect(page).toHaveURL(/#\/map\?show=store%3A/);
+    expect(errors).toEqual([]);
 });
 
-test('Settings lists the demo backups and Back up now adds one', async ({ page }) => {
-  const errors = await openApp(page, '#/settings');
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await page.getByRole('menuitem', { name: 'Backups' }).click();
-  await expect(page.getByRole('heading', { name: 'Backups' })).toBeVisible();
-  const rows = page.locator('.ant-table-tbody tr.ant-table-row');
-  const before = await rows.count();
-  expect(before).toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Back up now' }).click();
-  await expect(page.locator('.ant-message')).toContainText('Backed up 1 save');
-  await expect(rows).toHaveCount(before + 1);
-  expect(errors).toEqual([]);
-  expect(errors).toEqual([]);
+test('Settings shows the history retention and saves a change', async ({page}) => {
+    const errors = await openApp(page, '#/settings');
+    await page.getByRole('menuitem', {name: 'History'}).click();
+    await expect(page.getByText('Save history')).toBeVisible();
+    const days = page.getByLabel('Keep for');
+    await expect(days).toHaveValue('30');
+    await days.fill('14');
+    await days.press('Enter');
+    await expect(page.locator('.ant-message')).toContainText('Applied');
+    await page.getByRole('button', {name: 'Reset history to recommended'}).click();
+    await expect(days).toHaveValue('30');
+    expect(errors).toEqual([]);
+});
+
+test('Settings lists the demo backups and Back up now adds one', async ({page}) => {
+    const errors = await openApp(page, '#/settings');
+    await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible();
+    await page.getByRole('menuitem', {name: 'Backups'}).click();
+    await expect(page.getByRole('heading', {name: 'Backups'})).toBeVisible();
+    const rows = page.locator('.ant-table-tbody tr.ant-table-row');
+    const before = await rows.count();
+    expect(before).toBeGreaterThan(0);
+    await page.getByRole('button', {name: 'Back up now'}).click();
+    await expect(page.locator('.ant-message')).toContainText('Backed up 1 save');
+    await expect(rows).toHaveCount(before + 1);
+    expect(errors).toEqual([]);
+});
+
+test('Settings restores a demo backup after confirming the dialog', async ({page}) => {
+    const errors = await openApp(page, '#/settings');
+    await page.getByRole('menuitem', {name: 'Backups'}).click();
+    const firstRow = page.locator('.ant-table-tbody tr.ant-table-row').first();
+    await expect(firstRow).toBeVisible();
+    await firstRow.getByRole('button', {name: 'Restore'}).click();
+    const dlg = page.getByRole('dialog');
+    await expect(dlg).toContainText(/Restore Demo world from /);
+    await dlg.getByRole('button', {name: 'Restore'}).click();
+    await expect(page.locator('.ant-message')).toContainText(/Restored Demo world from /);
+    expect(errors).toEqual([]);
 });
 
 // ---- Map pins (localStorage sc-pins-<world>; the demo world is "Demo world") ----
 const PINS_KEY = 'sc-pins-Demo world';
+
 async function addPin(page, title, note) {
-  await page.getByRole('button', { name: 'pushpin Pin', exact: true }).click();
-  await expect(page.locator('canvas.bigmap.placing')).toBeVisible();
-  const box = await page.locator('canvas.bigmap').boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  const dlg = page.getByRole('dialog', { name: 'New pin' });
-  await dlg.getByLabel('Title').fill(title);
-  if (note) await dlg.getByLabel('Note').fill(note);
-  await dlg.getByRole('button', { name: 'Add pin' }).click();
-  await expect(page.locator('.mapinfo')).toContainText(title);
+    await page.getByRole('button', {name: 'pushpin Pin', exact: true}).click();
+    await expect(page.locator('canvas.bigmap.placing')).toBeVisible();
+    const box = await page.locator('canvas.bigmap').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const dlg = page.getByRole('dialog', {name: 'New pin'});
+    await dlg.getByLabel('Title').fill(title);
+    if (note) await dlg.getByLabel('Note').fill(note);
+    await dlg.getByRole('button', {name: 'Add pin'}).click();
+    await expect(page.locator('.mapinfo')).toContainText(title);
 }
 
-test('a pin added on the map persists after a reload and the search finds it by its note', async ({ page }) => {
-  await withMapImage(page);
-  const errors = await openApp(page, '#/map');
-  await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
-  await page.reload();
-  await addPin(page, 'Future oil refinery', 'Needs two water extractors');
-  expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).map((p) => p.title), PINS_KEY)).toEqual(['Future oil refinery']);
-  await page.reload();
-  await expect(page.locator('canvas.bigmap')).toBeVisible();
-  await page.getByPlaceholder(/Find an area/).fill('water extractors');
-  await page.getByText('Future oil refinery (note pin)').click();
-  await expect(page.locator('.mapinfo')).toContainText('Needs two water extractors');
-  await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
-  expect(errors).toEqual([]);
+test('a pin added on the map persists after a reload and the search finds it by its note', async ({page}) => {
+    await withMapImage(page);
+    const errors = await openApp(page, '#/map');
+    await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
+    await page.reload();
+    await addPin(page, 'Future oil refinery', 'Needs two water extractors');
+    expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).map((p) => p.title), PINS_KEY)).toEqual(['Future oil refinery']);
+    await page.reload();
+    await expect(page.locator('canvas.bigmap')).toBeVisible();
+    await page.getByPlaceholder(/Find an area/).fill('water extractors');
+    await page.getByText('Future oil refinery (note pin)').click();
+    await expect(page.locator('.mapinfo')).toContainText('Needs two water extractors');
+    await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
+    expect(errors).toEqual([]);
 });
 
-test('Escape leaves pin mode without adding a pin', async ({ page }) => {
-  await withMapImage(page);
-  await openApp(page, '#/map');
-  await page.getByRole('button', { name: 'pushpin Pin', exact: true }).click();
-  await expect(page.locator('canvas.bigmap.placing')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('canvas.bigmap.placing')).toHaveCount(0);
+test('Escape leaves pin mode without adding a pin', async ({page}) => {
+    await withMapImage(page);
+    await openApp(page, '#/map');
+    await page.getByRole('button', {name: 'pushpin Pin', exact: true}).click();
+    await expect(page.locator('canvas.bigmap.placing')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('canvas.bigmap.placing')).toHaveCount(0);
 });
 
-test('deleting a pin shows a message, and Undo brings it back', async ({ page }) => {
-  await withMapImage(page);
-  await openApp(page, '#/map');
-  await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
-  await page.reload();
-  await addPin(page, 'Spare coal node');
-  await page.locator('.mapinfo').getByRole('button', { name: 'Delete' }).click();
-  await page.locator('.ant-popconfirm').getByRole('button', { name: 'Delete' }).click();
-  await expect(page.locator('.ant-message')).toContainText('Pin deleted');
-  expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).length, PINS_KEY)).toBe(0);
-  await page.locator('.ant-message').getByRole('button', { name: 'Undo' }).click();
-  expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).map((p) => p.title), PINS_KEY)).toEqual(['Spare coal node']);
-  await page.getByPlaceholder(/Find an area/).fill('Spare coal');
-  await page.getByText('Spare coal node (note pin)').click();
-  await expect(page.locator('.mapinfo')).toContainText('Spare coal node');
-  await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
+test('deleting a pin shows a message, and Undo brings it back', async ({page}) => {
+    await withMapImage(page);
+    await openApp(page, '#/map');
+    await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
+    await page.reload();
+    await addPin(page, 'Spare coal node');
+    await page.locator('.mapinfo').getByRole('button', {name: 'Delete'}).click();
+    await page.locator('.ant-popconfirm').getByRole('button', {name: 'Delete'}).click();
+    await expect(page.locator('.ant-message')).toContainText('Pin deleted');
+    expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).length, PINS_KEY)).toBe(0);
+    await page.locator('.ant-message').getByRole('button', {name: 'Undo'}).click();
+    expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).map((p) => p.title), PINS_KEY)).toEqual(['Spare coal node']);
+    await page.getByPlaceholder(/Find an area/).fill('Spare coal');
+    await page.getByText('Spare coal node (note pin)').click();
+    await expect(page.locator('.mapinfo')).toContainText('Spare coal node');
+    await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
 });
 
 /* History charts on Power and Overview. /api/forecast is routed in these tests, so they do not depend on the server side of the forecast. */
 const FORECAST = {
-  at: Date.now(),
-  power: { usedMW: 1842, capacityMW: 2400, headroomMW: 558, trendMWPerHour: 38, capacityTrendMWPerHour: 0, minutesToLimit: 880, level: 'warn', windowMin: 60, samples: 60 },
-  battery: { state: 'draining', pct: 62, netMW: -40, minutesLeft: 130, minutesToFull: null },
-  notes: ['Use is climbing 38 MW an hour. Add generators before the evening peak.'],
+    at: Date.now(),
+    power: {
+        usedMW: 1842,
+        capacityMW: 2400,
+        headroomMW: 558,
+        trendMWPerHour: 38,
+        capacityTrendMWPerHour: 0,
+        minutesToLimit: 880,
+        level: 'warn',
+        windowMin: 60,
+        samples: 60
+    },
+    battery: {state: 'draining', pct: 62, netMW: -40, minutesLeft: 130, minutesToFull: null},
+    notes: ['Use is climbing 38 MW an hour. Add generators before the evening peak.'],
 };
-const routeForecast = (page, body) => page.route('**/api/forecast', (r) => (body ? r.fulfill({ json: body }) : r.fulfill({ status: 404, json: { error: 'Not found' } })));
+const routeForecast = (page, body) => page.route('**/api/forecast', (r) => (body ? r.fulfill({json: body}) : r.fulfill({
+    status: 404,
+    json: {error: 'Not found'}
+})));
 
-test('Power draws the demo power graph, remembers the range and shows values on hover', async ({ page }) => {
-  await routeForecast(page, null);
-  const errors = await openApp(page, '#/power');
-  await page.evaluate(() => localStorage.removeItem('sc-history-range'));
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Power' })).toBeVisible();
-  const power = page.getByRole('img', { name: 'Power consumption and capacity in MW over time' });
-  await expect(power).toBeVisible();
-  await expect(page.locator('.plegend')).toContainText('Consumption');
-  await expect(page.getByText('Power forecast')).toHaveCount(0); // no forecast endpoint: the card stays hidden
-  const box = await power.boundingBox();
-  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
-  await expect(page.locator('.ctip')).toContainText('Capacity');
-  await page.getByText('7 d', { exact: true }).click();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('sc-history-range'))).toBe('"7d"');
-  await page.reload();
-  await expect(page.locator('.ant-segmented-item-selected')).toContainText('7 d');
-  await page.evaluate(() => localStorage.removeItem('sc-history-range'));
-  expect(errors).toEqual([]);
+test('Power draws the demo power graph, remembers the range and shows values on hover', async ({page}) => {
+    await routeForecast(page, null);
+    const errors = await openApp(page, '#/power');
+    await page.evaluate(() => localStorage.removeItem('sc-history-range'));
+    await page.reload();
+    await expect(page.getByRole('heading', {name: 'Power'})).toBeVisible();
+    const power = page.getByRole('img', {name: 'Power consumption and capacity in MW over time'});
+    await expect(power).toBeVisible();
+    await expect(page.locator('.plegend')).toContainText('Consumption');
+    await expect(page.getByText('Power forecast')).toHaveCount(0); // no forecast endpoint: the card stays hidden
+    const box = await power.boundingBox();
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    await expect(page.locator('.ctip')).toContainText('Capacity');
+    await page.getByText('10 min', {exact: true}).click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('sc-history-range'))).toBe('"10m"');
+    await page.reload();
+    await expect(page.locator('.ant-segmented-item-selected')).toContainText('10 min');
+    await page.evaluate(() => localStorage.removeItem('sc-history-range'));
+    expect(errors).toEqual([]);
 });
 
-test('Overview draws machines and storage over time, and the old History address opens Power', async ({ page }) => {
-  await routeForecast(page, null);
-  const errors = await openApp(page, '#/overview');
-  await expect(page.getByRole('img', { name: /Machines producing/ })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Storage containers full over time' })).toBeVisible();
-  await page.goto('/#/history');
-  await expect(page.getByRole('heading', { name: 'Power' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'History' })).toHaveCount(0);
-  expect(errors).toEqual([]);
+test('the old History address opens Power', async ({page}) => {
+    await routeForecast(page, null);
+    const errors = await openApp(page, '#/overview');
+    await page.goto('/#/history');
+    await expect(page.getByRole('heading', {name: 'Power'})).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: 'History'})).toHaveCount(0);
+    expect(errors).toEqual([]);
 });
 
-test('Power still draws against an older companion that does not know max consumption', async ({ page }) => {
-  await routeForecast(page, null);
-  await page.route('**/api/history?*', (r) => (r.request().url().includes('powerMaxMW') ? r.fulfill({ status: 400, json: { error: 'Unknown metric' } }) : r.continue()));
-  const errors = await openApp(page, '#/power');
-  await expect(page.getByRole('img', { name: 'Power consumption and capacity in MW over time' })).toBeVisible();
-  await expect(page.locator('.plegend')).not.toContainText('Max consumption');
-  await expect(page.getByText('Could not read the history')).toHaveCount(0);
-  expect(errors.filter((e) => !/400/.test(e))).toEqual([]);
+test('Power still draws against an older companion that does not know max consumption', async ({page}) => {
+    await routeForecast(page, null);
+    await page.route('**/api/history?*', (r) => (r.request().url().includes('powerMaxMW') ? r.fulfill({
+        status: 400,
+        json: {error: 'Unknown metric'}
+    }) : r.continue()));
+    const errors = await openApp(page, '#/power');
+    await expect(page.getByRole('img', {name: 'Power consumption and capacity in MW over time'})).toBeVisible();
+    await expect(page.locator('.plegend')).not.toContainText('Max consumption');
+    await expect(page.getByText('Could not read the history')).toHaveCount(0);
+    expect(errors.filter((e) => !/400/.test(e))).toEqual([]);
 });
 
-test('Power says when history is off and points to Settings', async ({ page }) => {
-  await routeForecast(page, null);
-  await page.route('**/api/history/info', (r) => r.fulfill({ json: { enabled: false, active: false, retentionDays: 30, sampleSeconds: 60, samples: 0 } }));
-  await page.route('**/api/history?*', (r) => r.fulfill({ json: { from: 0, to: 0, stepSeconds: 300, t: [], series: {} } }));
-  await openApp(page, '#/power');
-  await expect(page.getByText('History is off.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Open Settings' }).click();
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+test('Power says when history is off and points to Settings', async ({page}) => {
+    await routeForecast(page, null);
+    await page.route('**/api/history/info', (r) => r.fulfill({
+        json: {
+            enabled: false,
+            active: false,
+            retentionDays: 30,
+            sampleSeconds: 60,
+            samples: 0
+        }
+    }));
+    await page.route('**/api/history?*', (r) => r.fulfill({
+        json: {
+            from: 0,
+            to: 0,
+            stepSeconds: 300,
+            t: [],
+            series: {}
+        }
+    }));
+    await openApp(page, '#/power');
+    await expect(page.getByText('History is off', {exact: false})).toBeVisible();
+    await page.getByRole('button', {name: 'Open Settings'}).click();
+    await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible();
 });
 
-test('the power forecast shows on Power and as a Dashboard favourite', async ({ page }) => {
-  await routeForecast(page, FORECAST);
-  const errors = await openApp(page, '#/power');
-  const card = page.locator('.forecast');
-  await expect(card).toContainText('Needs attention');
-  await expect(card).toContainText('14 h 40 min');
-  await expect(card).toContainText('Draining, 62%, 2 h 10 min left');
-  await page.evaluate(() => localStorage.setItem('sc-favs', JSON.stringify(['power', 'forecast'])));
-  await page.goto('/#/dashboard');
-  const tile = page.locator('.topgrid').getByRole('button', { name: /Power forecast/ });
-  await expect(tile).toContainText('to limit');
-  await expect(tile).toContainText('batteries 2 h 10 min left');
-  await tile.click();
-  await expect(page.getByRole('heading', { name: 'Power' })).toBeVisible();
-  await expect(page.locator('.forecast')).toBeVisible();
-  await page.evaluate(() => localStorage.removeItem('sc-favs'));
-  expect(errors).toEqual([]);
+test('the power forecast shows on Power and as a Dashboard favourite', async ({page}) => {
+    await routeForecast(page, FORECAST);
+    const errors = await openApp(page, '#/power');
+    const card = page.locator('.forecast');
+    await expect(card).toContainText('Needs attention');
+    await expect(card).toContainText('14 h 40 min');
+    await expect(card).toContainText('Draining, 62%, 2 h 10 min left');
+    await page.evaluate(() => localStorage.setItem('sc-favs', JSON.stringify(['power', 'forecast'])));
+    await page.goto('/#/dashboard');
+    const tile = page.locator('.topgrid').getByRole('button', {name: /Power forecast/});
+    await expect(tile).toContainText('to limit');
+    await expect(tile).toContainText('batteries 2 h 10 min left');
+    await tile.click();
+    await expect(page.getByRole('heading', {name: 'Power'})).toBeVisible();
+    await expect(page.locator('.forecast')).toBeVisible();
+    await page.evaluate(() => localStorage.removeItem('sc-favs'));
+    expect(errors).toEqual([]);
 });
 
-test('Settings saves a forecast threshold and resets it', async ({ page }) => {
-  const errors = await openApp(page, '#/settings');
-  await page.getByRole('menuitem', { name: 'Power forecast' }).click();
-  const warn = page.getByLabel('Warn when the limit is within');
-  await expect(warn).toHaveValue('60');
-  await warn.fill('30');
-  await warn.press('Enter');
-  await expect(page.locator('.ant-message')).toContainText('Applied');
-  await page.getByRole('button', { name: 'Reset power forecast to recommended' }).click();
-  await expect(warn).toHaveValue('60');
-  expect(errors).toEqual([]);
+test('Settings saves a forecast threshold and resets it', async ({page}) => {
+    const errors = await openApp(page, '#/settings');
+    await page.getByRole('menuitem', {name: 'Power forecast'}).click();
+    const warn = page.getByLabel('Warn when the limit is within');
+    await expect(warn).toHaveValue('60');
+    await warn.fill('30');
+    await warn.press('Enter');
+    await expect(page.locator('.ant-message')).toContainText('Applied');
+    await page.getByRole('button', {name: 'Reset power forecast to recommended'}).click();
+    await expect(warn).toHaveValue('60');
+    expect(errors).toEqual([]);
 });
 
-test('Simple mode shows the top problem without the rail, is remembered, and a problem opens the full Dashboard', async ({ page }) => {
-  const errors = await openApp(page, '#/dashboard');
-  await page.evaluate(() => { localStorage.removeItem('sc-hidden'); localStorage.removeItem('sc-simple'); });
-  await page.reload();
-  await page.getByRole('button', { name: 'Simple' }).click();
-  await expect(page.getByRole('button', { name: 'Full view' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Overview' })).toHaveCount(0); // no rail
-  await expect(page.locator('.simple-now')).toContainText('What to do');
-  await expect(page.getByText('Power used')).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Full view' })).toBeVisible(); // remembered
-  await page.locator('.simple-row').first().click();
-  await expect(page).toHaveURL(/#\/dashboard\?show=/);
-  await expect(page.getByRole('button', { name: 'Simple' })).toBeVisible();
-  await expect(page.locator('#detail-d .detail')).toBeVisible();
-  await page.evaluate(() => localStorage.removeItem('sc-simple'));
-  expect(errors).toEqual([]);
+test('Simple mode shows the top problem without the rail, is remembered, and a problem opens the full Dashboard', async ({page}) => {
+    const errors = await openApp(page, '#/dashboard');
+    await page.evaluate(() => {
+        localStorage.removeItem('sc-hidden');
+        localStorage.removeItem('sc-simple');
+    });
+    await page.reload();
+    await page.getByRole('button', {name: 'Simple'}).click();
+    await expect(page.getByRole('button', {name: 'Full view'})).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: 'Overview'})).toHaveCount(0); // no rail
+    await expect(page.locator('.simple-now')).toContainText('What to do');
+    await expect(page.getByText('Consumption')).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('button', {name: 'Full view'})).toBeVisible(); // remembered
+    await page.locator('.simple-row').first().click();
+    await expect(page).toHaveURL(/#\/dashboard\?show=/);
+    await expect(page.getByRole('button', {name: 'Simple'})).toBeVisible();
+    await expect(page.locator('#detail-d .detail')).toBeVisible();
+    await page.evaluate(() => localStorage.removeItem('sc-simple'));
+    expect(errors).toEqual([]);
 });
 
-test('Simple mode lists the open work beside the map; the column filters, hides and remembers', async ({ page }) => {
-  const errors = await openApp(page, '#/dashboard');
-  await page.evaluate(() => { localStorage.setItem('sc-simple', 'true'); localStorage.removeItem('sc-simple-work'); localStorage.removeItem('sc-work-done'); });
-  await page.reload();
-  const col = page.getByRole('complementary', { name: 'Work list' });
-  await expect(col).toContainText('Fix factories');
-  const open0 = await col.locator('.simplework-row').count();
-  await col.getByRole('checkbox').first().click(); // done tasks leave the list
-  await expect(col.locator('.simplework-row')).toHaveCount(open0 - 1);
-  await col.getByRole('button', { name: 'Filter the work list' }).click();
-  await page.getByText('Area', { exact: true }).click();
-  await page.keyboard.press('Escape');
-  await page.reload();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-simple-work')).group)).toBe('area'); // remembered
-  await page.getByRole('button', { name: 'Hide the work list' }).click();
-  await expect(col).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show the work list' }).click();
-  await expect(col).toBeVisible();
-  await page.evaluate(() => { localStorage.removeItem('sc-simple'); localStorage.removeItem('sc-simple-work'); localStorage.removeItem('sc-work-done'); });
-  expect(errors).toEqual([]);
+test('Simple mode lists the open work beside the map; the column filters, hides and remembers', async ({page}) => {
+    const errors = await openApp(page, '#/dashboard');
+    await page.evaluate(() => {
+        localStorage.setItem('sc-simple', 'true');
+        localStorage.setItem('sc-work-show-suggested', 'true'); // suggestions are off by default
+        localStorage.removeItem('sc-simple-work');
+        localStorage.removeItem('sc-work-done');
+    });
+    await page.reload();
+    const col = page.getByRole('complementary', {name: 'Work list'});
+    await expect(col).toContainText('Fix factories');
+    const open0 = await col.locator('.simplework-row').count();
+    await col.getByRole('checkbox').first().click(); // done tasks leave the list
+    await expect(col.locator('.simplework-row')).toHaveCount(open0 - 1);
+    await col.getByRole('button', {name: 'Filter the work list'}).click();
+    await page.getByText('Area', {exact: true}).click();
+    await page.keyboard.press('Escape');
+    await page.reload();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-simple-work')).group)).toBe('area'); // remembered
+    await page.getByRole('button', {name: 'Hide the work list'}).click();
+    await expect(col).toHaveCount(0);
+    await page.getByRole('button', {name: 'Show the work list'}).click();
+    await expect(col).toBeVisible();
+    await page.evaluate(() => {
+        localStorage.removeItem('sc-simple');
+        localStorage.removeItem('sc-simple-work');
+        localStorage.removeItem('sc-work-done');
+    });
+    expect(errors).toEqual([]);
 });
 
 
 // ---- Map layers, filters and remembered state ----
-test('the Layers panel has pipes, hypertubes and filters, and the map remembers its state after a reload', async ({ page }) => {
-  await withMapImage(page);
-  await openApp(page, '#/map');
-  await page.evaluate(() => { ['sc-map-layers', 'sc-map-layers-v', 'sc-map-filters', 'sc-map-only-problems', 'sc-map-view'].forEach((k) => localStorage.removeItem(k)); });
-  await page.reload();
-  await page.getByRole('button', { name: /Layers/ }).click();
-  await expect(page.locator('#layer-pipes')).toBeChecked();
-  await expect(page.locator('#layer-hypertubes')).toBeChecked();
-  await page.getByText('Resource nodes').last().click(); // opens the node filter
-  await page.getByRole('checkbox', { name: /Copper Ore/ }).uncheck();
-  await page.keyboard.press('Escape');
-  await page.locator('#only-problems').click();
-  await page.reload();
-  await expect(page.locator('#only-problems')).toBeChecked();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-filters')).nodes.res)).toContain('Copper Ore');
+test('the map panel holds the key and the layers beside the map, and stays hidden when you hide it', async ({page}) => {
+    const errors = await openApp(page, '#/map');
+    await page.evaluate(() => ['sc-map-panel', 'sc-map-tab'].forEach((k) => localStorage.removeItem(k)));
+    await page.reload();
+    const panel = page.getByRole('complementary', {name: 'Key and layers'});
+    await expect(panel).toContainText('Number of problems in an area');
+    await page.getByRole('button', {name: 'Hide panel'}).click();
+    await expect(panel).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('button', {name: 'Key and layers'})).toBeVisible();
+    await page.evaluate(() => localStorage.removeItem('sc-map-panel'));
+    expect(errors).toEqual([]);
 });
 
-test('the Layers panel has a Power poles layer that is off by default and remembered', async ({ page }) => {
-  await withMapImage(page);
-  const errors = await openApp(page, '#/map');
-  await page.evaluate(() => { ['sc-map-layers', 'sc-map-layers-v'].forEach((k) => localStorage.removeItem(k)); });
-  await page.reload();
-  await page.getByRole('button', { name: /Layers/ }).click();
-  await expect(page.locator('#layer-poles')).not.toBeChecked();
-  await page.locator('#layer-poles').check();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-layers')))).toContain('poles');
-  await page.reload();
-  await page.getByRole('button', { name: /Layers/ }).click();
-  await expect(page.locator('#layer-poles')).toBeChecked();
-  await page.evaluate(() => { localStorage.removeItem('sc-map-layers'); });
-  expect(errors).toEqual([]);
+test('the Layers panel has pipes, hypertubes and filters, and the map remembers its state after a reload', async ({page}) => {
+    await withMapImage(page);
+    await openApp(page, '#/map');
+    await page.evaluate(() => {
+        ['sc-map-layers', 'sc-map-layers-v', 'sc-map-filters', 'sc-map-only-problems', 'sc-map-view'].forEach((k) => localStorage.removeItem(k));
+    });
+    await page.reload();
+    await openLayers(page);
+    await expect(page.locator('#layer-pipes')).toBeChecked();
+    await expect(page.locator('#layer-hypertubes')).toBeChecked();
+    await page.getByText('Resource nodes').last().click(); // opens the node filter
+    await page.getByRole('checkbox', {name: /Copper Ore/}).uncheck();
+    await page.locator('.mapbar .ant-segmented-item', {hasText: 'Problems only'}).click();
+    await page.reload();
+    await expect(page.locator('.mapbar .ant-segmented-item-selected')).toHaveText('Problems only');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-filters')).nodes.res)).toContain('Copper Ore');
 });
 
-test('the app opens on the page it was left on', async ({ page }) => {
-  await openApp(page, '#/power');
-  await page.goto('/');
-  await expect(page).toHaveURL(/#\/power/);
+test('the Layers panel has a Power poles layer that is off by default and remembered', async ({page}) => {
+    await withMapImage(page);
+    const errors = await openApp(page, '#/map');
+    await page.evaluate(() => {
+        ['sc-map-layers', 'sc-map-layers-v'].forEach((k) => localStorage.removeItem(k));
+    });
+    await page.reload();
+    await openLayers(page);
+    await expect(page.locator('#layer-poles')).not.toBeChecked();
+    await page.locator('#layer-poles').check();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-layers')))).toContain('poles');
+    await page.reload();
+    await openLayers(page);
+    await expect(page.locator('#layer-poles')).toBeChecked();
+    await page.evaluate(() => {
+        localStorage.removeItem('sc-map-layers');
+    });
+    expect(errors).toEqual([]);
 });
 
-test('Doctor lists diagnoses with exact fixes, adds a fix to Work, filters by type and shows one on the map', async ({ page }) => {
-  const errors = await openApp(page, '#/doctor');
-  await expect(page.getByRole('heading', { name: 'Doctor' })).toBeVisible();
-  await page.evaluate(() => localStorage.removeItem('sc-work-user'));
-  await expect(page.getByText('What to do')).toBeVisible();
-  await expect(page.getByText('Belt limit').first()).toBeVisible();
-  await expect(page.getByText('Likely').first()).toBeVisible();
-  // Picking a row shows its own detail; Add to Work makes a task in the Fix phase, with Undo.
-  await page.locator('.ant-table-row', { hasText: 'Belt limit' }).click();
-  await expect(page.locator('.dacttext')).toContainText('belt limit');
-  await page.getByRole('button', { name: 'Add to Work' }).first().click();
-  await expect(page.getByRole('button', { name: /Task added/ }).first()).toBeVisible();
-  const mine = () => page.evaluate(() => JSON.parse(localStorage.getItem('sc-work-user') || '[]'));
-  expect((await mine()).length).toBe(1);
-  expect((await mine())[0].doctor).toBeTruthy();
-  // Added tasks are removed with one click, no confirmation.
-  await page.getByRole('button', { name: /Task added/ }).first().click();
-  expect((await mine()).length).toBe(0);
-  // Type filter and the factory view.
-  await page.locator('.ant-segmented-item', { hasText: /^Supply/ }).click();
-  await expect(page.locator('.ant-table-row', { hasText: 'Belt limit' })).toHaveCount(0);
-  await page.locator('.ant-segmented-item', { hasText: /^All/ }).click();
-  await page.locator('.ant-segmented-item', { hasText: 'By factory' }).click();
-  await expect(page.getByText('Top cause')).toBeVisible();
-  await page.locator('.ant-segmented-item', { hasText: /^Diagnoses/ }).click();
-  await page.getByRole('button', { name: 'Show on map' }).click();
-  await expect(page).toHaveURL(/#\/map\?show=doc-/);
-  await expect(page.locator('canvas.bigmap')).toBeVisible();
-  expect(errors).toEqual([]);
+test('the app opens on the page it was left on', async ({page}) => {
+    await openApp(page, '#/power');
+    await page.goto('/');
+    await expect(page).toHaveURL(/#\/power/);
 });
 
-test('Doctor resolves, snoozes and dismisses, and ticking every fix resolves the diagnosis', async ({ page }) => {
-  const errors = await openApp(page, '#/doctor');
-  await page.evaluate(() => { localStorage.removeItem('sc-hidden'); localStorage.removeItem('sc-work-done'); localStorage.removeItem('sc-doc-auto'); });
-  await page.reload();
-  const row = page.locator('.ant-table-row', { hasText: 'Belt limit' });
-  await row.click();
-  await expect(page.locator('.crop canvas').first()).toBeVisible();
-  const hidden = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('sc-hidden') || '{}')).filter((k) => k.startsWith('doc-')));
-  await page.getByRole('button', { name: 'Snooze 1 hour' }).click();
-  expect((await hidden()).length).toBe(1);
-  await page.locator('.ant-message').getByRole('button', { name: 'Undo' }).first().click();
-  expect((await hidden()).length).toBe(0);
-  await page.getByRole('button', { name: 'Dismiss' }).click();
-  expect((await hidden()).length).toBe(1);
-  await page.getByRole('button', { name: 'Restore' }).click();
-  expect((await hidden()).length).toBe(0);
-  // Every fix ticked: the diagnosis resolves by itself.
-  const boxes = page.locator('.dfix .ant-checkbox-input');
-  const n = await boxes.count();
-  for (let i = 0; i < n; i += 1) await boxes.nth(i).check();
-  await expect.poll(hidden).toHaveLength(1);
-  expect(errors).toEqual([]);
+test('Doctor lists diagnoses with exact fixes, adds a fix to Work, filters by type and shows one on the map', async ({page}) => {
+    const errors = await openApp(page, '#/doctor');
+    await expect(page.getByRole('heading', {name: 'Doctor'})).toBeVisible();
+    await page.evaluate(() => localStorage.removeItem('sc-work-user'));
+    await expect(page.getByText('What to do')).toBeVisible();
+    await expect(page.getByText('Belt limit').first()).toBeVisible();
+    await expect(page.getByText('Likely').first()).toBeVisible();
+    // Picking a row shows its own detail; Add to Work makes a task in the Fix phase, with Undo.
+    await page.locator('.doclist .ant-table-row', {hasText: 'Belt limit'}).click();
+    await expect(page.locator('.dacttext')).toContainText('belt limit');
+    await page.getByRole('button', {name: 'Add to Work'}).first().click();
+    await expect(page.getByRole('button', {name: /Task added/}).first()).toBeVisible();
+    const mine = () => page.evaluate(() => JSON.parse(localStorage.getItem('sc-work-user') || '[]'));
+    expect((await mine()).length).toBe(1);
+    expect((await mine())[0].doctor).toBeTruthy();
+    // Added tasks are removed with one click, no confirmation.
+    await page.getByRole('button', {name: /Task added/}).first().click();
+    expect((await mine()).length).toBe(0);
+    // The Show menu holds the extra lists and stays open while you tick.
+    await page.getByRole('button', {name: 'Show', exact: false}).filter({hasText: /^Show$/}).click();
+    await page.getByRole('menuitem', {name: /Backed up lines/}).click();
+    await expect(page.getByRole('menuitem', {name: /Backed up lines/})).toBeVisible();
+    await expect(page.getByText('1 extra on')).toBeVisible();
+    await page.getByRole('menuitem', {name: /Backed up lines/}).click();
+    await page.keyboard.press('Escape');
+    // Type filter and the factory view.
+    await page.locator('.ant-segmented-item', {hasText: /^Supply/}).click();
+    await expect(page.locator('.doclist .ant-table-row', {hasText: 'Belt limit'})).toHaveCount(0);
+    await page.locator('.ant-segmented-item', {hasText: /^All/}).click();
+    await page.locator('.ant-segmented-item', {hasText: 'By factory'}).click();
+    await expect(page.getByText('Top cause')).toBeVisible();
+    await page.locator('.ant-segmented-item', {hasText: /^Diagnoses/}).click();
+    await page.getByRole('button', {name: 'Show on map'}).click();
+    await expect(page).toHaveURL(/#\/map\?show=doc-/);
+    await expect(page.locator('canvas.bigmap')).toBeVisible();
+    expect(errors).toEqual([]);
 });
 
-test('a factory window on Overview lists its diagnoses and opens one in the Doctor', async ({ page }) => {
-  const errors = await openApp(page, '#/doctor');
-  const area = await page.evaluate(() => fetch('/api/doctor').then((r) => r.json()).then((d) => d.diagnoses.find((x) => x.kind === 'limit').area));
-  await page.goto(`/#/overview?show=area:${area}`);
-  await page.reload();
-  const win = page.locator('.ant-modal');
-  await expect(win.getByText('Diagnosis')).toBeVisible();
-  await expect(win.getByText('Belt limit', { exact: true })).toBeVisible();
-  await win.getByRole('button', { name: 'Open in Doctor' }).first().click();
-  await expect(page).toHaveURL(/#\/doctor\?show=/);
-  await expect(page.locator('.dacttext')).toBeVisible();
-  expect(errors).toEqual([]);
+test('Doctor resolves, snoozes and dismisses, and ticking every fix resolves the diagnosis', async ({page}) => {
+    const errors = await openApp(page, '#/doctor');
+    await page.evaluate(() => {
+        localStorage.removeItem('sc-hidden');
+        localStorage.removeItem('sc-work-done');
+        localStorage.removeItem('sc-doc-auto');
+    });
+    await page.reload();
+    const row = page.locator('.doclist .ant-table-row', {hasText: 'Belt limit'});
+    await row.click();
+    await page.getByRole('button', {name: 'Map preview'}).click();
+    await expect(page.locator('.crop canvas').first()).toBeVisible();
+    const hidden = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('sc-hidden') || '{}')).filter((k) => k.startsWith('doc-')));
+    await page.getByRole('button', {name: 'Snooze 1 hour'}).click();
+    expect((await hidden()).length).toBe(1);
+    await page.locator('.ant-message').getByRole('button', {name: 'Undo'}).first().click();
+    expect((await hidden()).length).toBe(0);
+    await page.getByRole('button', {name: 'Dismiss'}).click();
+    expect((await hidden()).length).toBe(1);
+    await page.getByRole('button', {name: 'Restore'}).click();
+    expect((await hidden()).length).toBe(0);
+    // Every fix ticked: the diagnosis resolves by itself.
+    const boxes = page.locator('.dfix .ant-checkbox-input');
+    const n = await boxes.count();
+    for (let i = 0; i < n; i += 1) await boxes.nth(i).check();
+    await expect.poll(hidden).toHaveLength(1);
+    expect(errors).toEqual([]);
+});
+
+test('a factory window on Overview lists its diagnoses and opens one in the Doctor', async ({page}) => {
+    const errors = await openApp(page, '#/doctor');
+    const area = await page.evaluate(() => fetch('/api/doctor').then((r) => r.json()).then((d) => d.diagnoses.find((x) => x.kind === 'limit').area));
+    await page.goto(`/#/overview?show=area:${area}`);
+    await page.reload();
+    const win = page.locator('.ant-modal');
+    await expect(win.getByText('Diagnosis')).toBeVisible();
+    await expect(win.getByText('Belt limit', {exact: true})).toBeVisible();
+    await win.getByRole('button', {name: 'Open in Doctor'}).first().click();
+    await expect(page).toHaveURL(/#\/doctor\?show=/);
+    await expect(page.locator('.dacttext')).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+// The map's wrapper reports what the last frame drew (data-band, data-icons, data-badges, data-marks).
+const mapAt = async (page, scale, centre) => {
+    await page.evaluate(([cx, cy, s]) => localStorage.setItem('sc-map-view', JSON.stringify({cx, cy, scale: s})), [...centre, scale]);
+    await page.reload();
+    await expect(page.locator('canvas.bigmap')).toBeVisible();
+    return page.locator('.bigmapwrap[data-band]');
+};
+const firstArea = (page) => page.evaluate(async () => {
+    const a = (await (await fetch('/api/live')).json()).areas[0];
+    return {name: a.name, centre: [(a.box[0] + a.box[2]) / 200, (a.box[1] + a.box[3]) / 200]};
+});
+
+test('the map shows icons zoomed out, merged badges closer in and single machines closest', async ({page}) => {
+    const errors = await openApp(page, '#/map');
+    const {centre} = await firstArea(page);
+    let map = await mapAt(page, 0.2, centre);
+    await expect(map).toHaveAttribute('data-band', 'overview');
+    await expect(map).not.toHaveAttribute('data-icons', '0');
+    await expect(map).toHaveAttribute('data-badges', '0');
+    map = await mapAt(page, 0.6, centre);
+    await expect(map).toHaveAttribute('data-band', 'area');
+    await expect(map).not.toHaveAttribute('data-badges', '0');
+    await expect(map).toHaveAttribute('data-icons', '0');
+    map = await mapAt(page, 3, centre);
+    await expect(map).toHaveAttribute('data-band', 'detail');
+    await expect(map).toHaveAttribute('data-badges', '0');
+    expect(errors).toEqual([]);
+});
+
+test('an area icon opens the area, and a changed icon is remembered', async ({page}) => {
+    const errors = await openApp(page, '#/map');
+    const {name, centre} = await firstArea(page);
+    await mapAt(page, 0.2, centre);
+    const box = await page.locator('canvas.bigmap').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.locator('.mapfloat')).toContainText(name);
+    await page.locator('.mapfloat').getByRole('button', {name: 'Change icon'}).click();
+    const modal = page.locator('.ant-modal');
+    await modal.getByText('Number', {exact: true}).click();
+    await modal.getByRole('textbox', {name: /Number/}).fill('42');
+    await modal.getByRole('button', {name: 'Save icon'}).click();
+    const saved = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sc-area-icons-')).map((k) => JSON.parse(localStorage.getItem(k)))[0]);
+    expect(saved[0].v).toBe('42');
+    await page.locator('.mapfloat').getByRole('button', {name: 'Zoom to area'}).click();
+    await expect(page.locator('.bigmapwrap[data-band]')).not.toHaveAttribute('data-band', 'overview');
+    expect(errors).toEqual([]);
+});
+
+test('Settings changes what the map marks and where detail starts', async ({page}) => {
+    const errors = await openApp(page, '#/settings');
+    await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible(); // the page loads as its own chunk
+    await expect(page.getByRole('menuitem', {name: 'Map'})).toHaveCount(2); // the rail's, and the section once the chunk is in
+    await page.getByRole('menuitem', {name: 'Map'}).last().click();
+    await page.getByRole('switch', {name: /Storage full/}).click();
+    await page.getByRole('slider', {name: 'Machines show from'}).press('ArrowRight');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-detail')));
+    expect(saved.problems.full).toBe(false);
+    expect(saved.machinesFrom).toBeGreaterThan(0.45);
+    await page.getByRole('button', {name: 'Reset map to recommended'}).click();
+    expect((await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-detail')))).machinesFrom).toBe(0.45);
+    expect(errors).toEqual([]);
+});
+
+test('zoomed out, a small text box hides and takes no clicks; a large one stays', async ({page}) => {
+    const errors = await openApp(page, '#/map');
+    const {centre} = await firstArea(page);
+    const spot = [centre[0] + 600, centre[1] + 600]; // clear of the factory
+    const click = async (size, scale) => {
+        await page.evaluate(([k, x, y, s]) => localStorage.setItem(k, JSON.stringify([{id: 't1', x, y, shape: 'text', title: 'Spare ground here', size: s, color: '#f5f5f5', kind: 'Note'}])),
+            [PINS_KEY, ...spot, size]);
+        await mapAt(page, scale, spot);
+        const box = await page.locator('canvas.bigmap').boundingBox();
+        await page.mouse.click(box.x + box.width / 2 + 20, box.y + box.height / 2 + 10);
+    };
+    await click('s', 0.2);
+    await page.waitForTimeout(300);
+    await expect(page.getByText('Spare ground here')).toHaveCount(0);
+    await click('l', 0.2);
+    await expect(page.locator('.mapfloat')).toContainText('Spare ground here');
+    await click('s', 0.8);
+    await expect(page.locator('.mapfloat')).toContainText('Spare ground here');
+    await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
+    expect(errors).toEqual([]);
+});
+
+test('Follow player keeps the map on the player until you drag it', async ({page}) => {
+    const errors = await openApp(page);
+    await page.getByRole('menuitem', {name: 'Map'}).click();
+    const canvas = page.locator('canvas.bigmap');
+    await expect(canvas).toBeVisible();
+    const follow = page.getByRole('button', {name: 'Follow player'});
+    await expect(follow).toBeEnabled();
+    await follow.click();
+    await expect(follow).toHaveAttribute('aria-pressed', 'true');
+    const box = await canvas.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 40, {steps: 5});
+    await page.mouse.up();
+    await expect(follow).toHaveAttribute('aria-pressed', 'false');
+    expect(errors).toEqual([]);
+});
+
+test('Resources lists items, shows a short item in one terse line, and the build check adds Work tasks', async ({page}) => {
+    const errors = await openApp(page, '#/resources');
+    await page.evaluate(() => ['sc-work-user', 'sc-res-check', 'sc-res-where'].forEach((k) => localStorage.removeItem(k)));
+    await page.reload();
+    await expect(page.getByRole('heading', {name: 'Resources'})).toBeVisible();
+    await expect(page.getByText('Items tracked')).toBeVisible();
+    await page.locator('.ant-segmented-item', {hasText: 'Short'}).click();
+    await expect(page.getByRole('row').filter({hasText: 'Short'}).first()).toBeVisible();
+    // The lead is a size and an action, not a sentence.
+    await expect(page.getByTestId('res-lead')).toHaveText(/^.?[−+]\d[\d,.]*\/min .+, (add miners|build more lines)/);
+    expect(await page.getByTestId('res-lead').innerText()).not.toMatch(/\bmakes\b|\bask for\b/);
+    // Build check: ask for far more than any container holds.
+    await page.getByRole('button', {name: 'Add item'}).click();
+    await page.getByLabel('Need amount').fill('99999999');
+    await expect(page.getByTestId('res-short')).toContainText(/^.?−[\d,.]+ .+, /);
+    await page.getByRole('button', {name: 'Add to Work'}).click();
+    await expect(page.getByRole('button', {name: 'Added to Work'})).toBeDisabled();
+    const tasks = await page.evaluate(() => JSON.parse(localStorage.getItem('sc-work-user')));
+    expect(tasks.length).toBe(1);
+    expect(tasks[0].text).toMatch(/^−[\d,.]+ .+, .+/);
+    expect(errors).toEqual([]);
+    await page.evaluate(() => ['sc-work-user', 'sc-res-check', 'sc-res-where'].forEach((k) => localStorage.removeItem(k)));
+});
+
+test('Resources: Net is Made minus Used on every row, and full speed is its own column', async ({page}) => {
+    await openApp(page, '#/resources');
+    await expect(page.getByText('Now, per min')).toBeVisible();
+    await expect(page.getByRole('columnheader', {name: 'Full speed'}).first()).toBeVisible();
+    const rows = await page.locator('.restable tbody tr.ant-table-row').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.innerText.replace(/,/g, '').replace('−', '-'))));
+    expect(rows.length).toBeGreaterThan(3);
+    for (const [name, made, used, net] of rows) expect(Math.abs(Number(made) - Number(used) - Number(net)), name).toBeLessThanOrEqual(0.15);
+});
+
+test('Power chart shows a No data band for a gap and ends at the newest sample', async ({page}) => {
+    const now = Date.now();
+    const t = [], v = [];
+    for (let i = 29; i >= 0; i--) { // 30 min of one-minute samples, with minutes 10 to 18 missing and the newest 1 min old
+        const at = Math.floor((now - i * 60e3) / 60e3) * 60e3 - 60e3;
+        if (i > 11 && i < 20) continue;
+        t.push(at);
+        v.push(500);
+    }
+    await page.route('**/api/history?*', (r) => r.fulfill({
+        json: {from: now - 1800e3, to: now, stepSeconds: 60, t, series: {powerUsedMW: v, powerCapacityMW: v.map(() => 900), powerMaxMW: v}}
+    }));
+    const errors = await openApp(page);
+    await page.evaluate(() => localStorage.setItem('sc-history-range', JSON.stringify('30m')));
+    await page.goto('/#/power');
+    await page.reload();
+    await expect(page.getByRole('heading', {name: 'Power'})).toBeVisible();
+    await expect(page.locator('.tchart svg text', {hasText: 'No data'})).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('the overlay window shows the map around the player and changes its width with the buttons', async ({page}) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/');
+    await page.evaluate(() => fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({overlay: {clickThrough: false, viewM: 800}})}));
+    await page.goto('/#/overlay');
+    await page.reload();
+    const root = page.locator('.mmroot');
+    await expect(root).toBeVisible();
+    await expect(root.locator('canvas').first()).toBeVisible();
+    await expect(page.locator('.mmfacing')).toBeVisible();
+    await expect.poll(() => page.locator('.mmmap').evaluate((e) => e.style.transform)).toMatch(/rotate\(/); // the frame loop runs
+    await expect(page.locator('.mmcell')).toContainText('800 m');
+    await page.getByRole('button', {name: 'Zoom out'}).click({force: true});
+    await expect(page.locator('.mmcell')).toContainText('1.0 km'); // 1000 m: the width follows the companion's setting
+    await page.evaluate(() => fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({overlay: {viewM: 1600, clickThrough: true}})}));
+    expect(errors).toEqual([]);
+});
+
+test('Settings has an Overlay section that saves the hotkey area, corner and shape', async ({page}) => {
+    await openApp(page, '#/settings');
+    await page.getByRole('menuitem', {name: 'Overlay'}).click();
+    await expect(page.getByRole('heading', {name: 'Overlay'})).toBeVisible();
+    await page.getByText('Top right', {exact: true}).click();
+    await expect(page.locator('.ant-message')).toContainText(/Applied|Saved/);
+    const o = await page.evaluate(() => fetch('/api/settings').then((r) => r.json()).then((d) => d.overlay));
+    expect(o.corner).toBe('tr');
+    await page.getByText('Top left', {exact: true}).click();
 });
