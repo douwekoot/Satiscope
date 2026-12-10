@@ -129,7 +129,8 @@ export const GROUP_NOUN = {m: ['machine', 'machines'], g: ['generator', 'generat
 
 /** One line naming what is under the mouse. */
 function describe(o) {
-    if (!o || o.kind === 'pin' || o.kind === 'line') return null;
+    if (!o || o.kind === 'pin') return null;
+    if (o.kind === 'line') return o.name || null;
     if (o.kind === 'area') return `${o.name} · ${o.role === 'power' ? plural(o.generators, 'generator', 'generators') : plural(o.machines, 'machine', 'machines')}${o.problems ? ` · ${plural(o.problems, 'problem', 'problems')}` : ''}`;
     if (o.kind === 'cluster') return plural(o.n, ...GROUP_NOUN[o.group]);
     if (o.kind === 'pcluster') return `${o.list.length} problems: ${[...new Set(o.list.map((p) => p.title))].slice(0, 3).join(', ')}`;
@@ -287,7 +288,7 @@ export function prepStatic(st) {
 
 /* The whole scene (world image, grid lines, lines, markers, area labels, pins) for view v on a w x h px surface.
    It is drawn into the cache, not the screen: see frame() below. */
-export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
+export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
     const {
         M: m,
         S: s,
@@ -307,7 +308,7 @@ export function drawScene(ctx, v, w, h, P, part) { // part: 'bg' = ground and wo
         nets
     } = P;
     const flt = mergeFilters(P.filters);
-    const plan = part === 'bg' ? null : planFor(P, v.scale);
+    const plan = part === 'bg' ? null : (prePlan !== undefined ? prePlan : planFor(P, v.scale));
     const gone = (id) => !!plan?.hidden.has(id);
     const sx = (x) => (x - v.cx) * v.scale + w / 2;
     const sy = (y) => (y - v.cy) * v.scale + h / 2;
@@ -920,7 +921,15 @@ const MapCanvas = forwardRef(function MapCanvas({
         d.marks = plan.marks.length;
     };
 
-    const scene = (ctx, v, w, h, part) => drawScene(ctx, v, w, h, props.current, part);
+    const cachedPlan = useRef(null);
+    const getPlan = (scale) => {
+        const c = cachedPlan.current;
+        if (c && c.scale === scale) return c.plan;
+        const plan = planFor(props.current, scale);
+        cachedPlan.current = {scale, plan};
+        return plan;
+    };
+    const scene = (ctx, v, w, h, part) => drawScene(ctx, v, w, h, props.current, part, part === 'bg' ? null : getPlan(v.scale));
 
     /* Grid labels stick to the window edge while their cell is partly out of view, so they are drawn per frame. */
     const gridLabels = (ctx, v, w, h) => {
@@ -1009,6 +1018,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         at(c.cv);
         // While zooming only the ground is scaled; markers and lines keep their pixel sizes, so they are drawn live at the real scale.
         if (k !== 1) report(scene(ctx, v, w, h, 'overlay')); else at(c.ov);
+        if (hovered.current && hovered.current.id !== props.current.selId) drawHover(ctx, v, w, h, props.current, hovered.current);
         gridLabels(ctx, v, w, h);
         // An element pinned to a map point (the pin form) follows the view without a React render.
         const a = props.current.anchor;
@@ -1041,6 +1051,7 @@ const MapCanvas = forwardRef(function MapCanvas({
     useEffect(() => {
         stale.current = true;
         dirty.current = true;
+        cachedPlan.current = null;
     }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, floorIds, selId, pins, pinTasks, pinRings, icons, icons?.size, areaHidden, areaCats, nets, hiLines, detail, areaIcons, edit?.layer]);
     useEffect(() => {
         dirty.current = true;
@@ -1081,7 +1092,7 @@ const MapCanvas = forwardRef(function MapCanvas({
     // pointer: drag pans, a click without a drag picks
     const drag = useRef(null);
     const rubber = useRef(null); // the box drawn while picking lines for a network
-    const hit = (px, py, hovering) => {
+    const hit = (px, py) => {
         const {M: m, S: s, layers: L, pins: pl} = props.current;
         const v = view.current;
         const {w, h} = size.current;
@@ -1090,7 +1101,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         // pins sit on top: the head (above the point) or the point itself wins over anything under it
         const toX = (X) => (X - v.cx) * v.scale + w / 2;
         const toY = (Y) => (Y - v.cy) * v.scale + h / 2;
-        const plan = planFor(props.current, v.scale);
+        const plan = getPlan(v.scale);
         const gone = (o) => !!plan?.hidden.has(o.id);
         // problem marks are drawn on top, so they win
         let top = null;
@@ -1184,7 +1195,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         if (L.has('nodes')) for (const n of s.nodes) if (nodeShown(n, flt)) consider(n.xy, 7, n);
         if (L.has('collect')) for (const c of s.collect) if (collectShown(c, flt.collect)) consider(c.xy, 8, c);
         // lines: the nearest one within 6 px of the click
-        if (!best && !hovering) {
+        if (!best) {
             const tol = 6 / v.scale;
             let ld = Infinity;
             for (const layer of ['pipes', 'hypertubes', 'belts', 'rails', 'cables']) {
@@ -1228,9 +1239,73 @@ const MapCanvas = forwardRef(function MapCanvas({
         }
         return best;
     };
-    // What is under the mouse, by name: icons, badges and names left out for room. Written to the DOM, no React state.
+    // What is under the mouse, by name and visual highlight: icons, badges and names left out for room. Written to the DOM/canvas, no React state.
     const tip = useRef(null);
     const pointer = useRef(null);
+    const hovered = useRef(null);
+    const drawHover = (ctx, v, w, h, P, hov) => {
+        const sx = (x) => (x - v.cx) * v.scale + w / 2;
+        const sy = (y) => (y - v.cy) * v.scale + h / 2;
+        const ring = (x, y, r) => {
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, 6.2832);
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = C.text;
+            ctx.stroke();
+        };
+        ctx.save();
+        if (hov.kind === 'line' && hov.p) {
+            const p = hov.p;
+            ctx.beginPath();
+            ctx.moveTo(sx(p[0]), sy(p[1]));
+            for (let i = 2; i < p.length; i += 2) ctx.lineTo(sx(p[i]), sy(p[i + 1]));
+            ctx.lineWidth = 4.5;
+            ctx.strokeStyle = C.ground;
+            ctx.stroke();
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = C.text;
+            ctx.stroke();
+        } else if (hov.kind === 'area') {
+            const icon = getPlan(v.scale)?.icons?.find((i) => i.area.id === hov.areaId);
+            if (icon) {
+                ring(sx(icon.xy[0]), sy(icon.xy[1]), ICON_PX / 2 + 6);
+            } else if (hov.box) {
+                const box = [sx(hov.box[0]) - 4, sy(hov.box[1]) - 4, (hov.box[2] - hov.box[0]) * v.scale + 8, (hov.box[3] - hov.box[1]) * v.scale + 8];
+                ctx.fillStyle = 'rgba(245,245,245,0.06)';
+                ctx.fillRect(...box);
+                ctx.strokeStyle = C.text2;
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(...box);
+            }
+        } else if (hov.kind === 'pin') {
+            const p = P.pins?.find((x) => x.id === hov.id);
+            if (p?.box && !p.shape) {
+                const box = [sx(p.box[0]), sy(p.box[1]), (p.box[2] - p.box[0]) * v.scale, (p.box[3] - p.box[1]) * v.scale];
+                ctx.fillStyle = 'rgba(245,245,245,0.06)';
+                ctx.fillRect(...box);
+                ctx.strokeStyle = C.text2;
+                ctx.lineWidth = 1.8;
+                ctx.strokeRect(...box);
+            } else if (p?.shape) {
+                drawShapePin(ctx, {...p, color: C.text}, {sx, sy, on: false, handles: false, quiet: false});
+            } else if (hov.xy) {
+                ring(sx(hov.xy[0]), sy(hov.xy[1]) - PIN_HEAD, 14);
+            }
+        } else if (hov.xy) {
+            const x = sx(hov.xy[0]);
+            const y = sy(hov.xy[1]);
+            if (hov.kind === 'cluster' || hov.kind === 'pcluster') ring(x, y, 17);
+            else if (hov.kind === 'problem' || hov.kind === 'player') ring(x, y, 13);
+            else if (hov.kind === 'pole') ring(x, y, hov.form === 'tower' ? 9 : 7);
+            else if (hov.kind === 'node') ring(x, y, (PURITY_R[hov.purity] || 4) + 5);
+            else if (hov.kind === 'collect') ring(x, y, 11);
+            else {
+                const isProb = hov.state === 'unpowered' || hov.derailed || (hov.kind === 'train' && !hov.speed && !hov.docked);
+                ring(x, y, isProb ? 14 : 10);
+            }
+        }
+        ctx.restore();
+    };
     const hover = (px, py) => {
         const queued = pointer.current;
         pointer.current = [px, py];
@@ -1240,7 +1315,14 @@ const MapCanvas = forwardRef(function MapCanvas({
             pointer.current = null;
             const el = tip.current;
             if (!at || !el || !props.current.detail || drag.current) return;
-            const text = props.current.placing || props.current.edit ? null : describe(hit(at[0], at[1], true));
+            const disabled = props.current.placing || props.current.edit;
+            const h = disabled ? null : hit(at[0], at[1]);
+            if ((hovered.current?.id || null) !== (h?.id || null)) {
+                hovered.current = h;
+                dirty.current = true;
+            }
+            if (canvas.current) canvas.current.style.cursor = h ? 'pointer' : '';
+            const text = describe(h);
             el.style.display = text ? 'block' : 'none';
             if (!text) return;
             el.textContent = text;
@@ -1251,6 +1333,11 @@ const MapCanvas = forwardRef(function MapCanvas({
     const hideTip = () => {
         pointer.current = null;
         if (tip.current) tip.current.style.display = 'none';
+        if (canvas.current) canvas.current.style.cursor = '';
+        if (hovered.current) {
+            hovered.current = null;
+            dirty.current = true;
+        }
     };
     const toWorld = (e) => {
         const r = canvas.current.getBoundingClientRect();
