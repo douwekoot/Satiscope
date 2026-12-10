@@ -796,7 +796,7 @@ function scaleBar(scale) {
 
 export default function MapPage({go}) {
     const screens = Grid.useBreakpoint();
-    const narrow = !screens.md;
+    const narrow = !screens.lg;
     const {live, status} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const st = useStaticLayers();
