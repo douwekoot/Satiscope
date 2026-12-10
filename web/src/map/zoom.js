@@ -67,8 +67,11 @@ export function placeClear(pt, obs) {
     const [x0, y0] = pt;
     const ok = (x, y) => obs.every(([qx, qy, d]) => (x - qx) ** 2 + (y - qy) ** 2 >= (d * 0.999) ** 2);
     if (!obs.length || ok(x0, y0)) return pt;
+    // Only nearby obstacles affect candidates near (x0, y0); keeps dense maps O(N) instead of O(N^3).
+    const near = obs.filter(([qx, qy, d]) => (qx - x0) ** 2 + (qy - y0) ** 2 <= (d * 8) ** 2);
+    const src = near.length ? near : obs;
     const cands = [];
-    for (const [qx, qy, d] of obs) {
+    for (const [qx, qy, d] of src) {
         const dx = x0 - qx;
         const dy = y0 - qy;
         const l = Math.hypot(dx, dy);
@@ -79,11 +82,11 @@ export function placeClear(pt, obs) {
             cands.push([qx + Math.cos(a) * r, qy + Math.sin(a) * r]);
         }
     }
-    for (let i = 0; i < obs.length; i++) {
-        const [x1, y1, d1] = obs[i];
+    for (let i = 0; i < src.length; i++) {
+        const [x1, y1, d1] = src[i];
         const r1 = d1 * 1.001;
-        for (let j = i + 1; j < obs.length; j++) {
-            const [x2, y2, d2] = obs[j];
+        for (let j = i + 1; j < src.length; j++) {
+            const [x2, y2, d2] = src[j];
             const r2 = d2 * 1.001;
             const dx = x2 - x1;
             const dy = y2 - y1;

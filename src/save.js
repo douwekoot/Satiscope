@@ -56,7 +56,11 @@ const POINT_CLASSES = [
     [/Char_Player/i, 'players'],
 ];
 
-const className = (typePath) => String(typePath || '').split('.').pop();
+const className = (typePath) => {
+    const s = String(typePath || '');
+    const i = s.lastIndexOf('.');
+    return i >= 0 ? s.slice(i + 1) : s;
+};
 // Readable name from the class: Build_SmelterMk1_C -> Smelter Mk1
 // Matches FRM's names where it matters for the machine filter (Constructor, Refinery, Train).
 const RENAME = {
