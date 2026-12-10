@@ -207,4 +207,92 @@ test('backups: demo keeps a made-up list in memory', async () => {
     const r = await d.run();
     assert.equal(r.made.length, 1);
     assert.equal((await d.info()).items.length, 4);
+    const pick = (await d.list())[1];
+    const res = await d.restore({save: pick.save, file: pick.file});
+    assert.equal(res.restored.file, pick.file);
+    assert.ok(res.backedUp);
+    assert.equal((await d.list())[0].file, res.backedUp);
+    await assert.rejects(() => d.restore({save: 'Demo world', file: '20250101-000000-Nope.sav'}), /Backup not found/);
+});
+
+test('backups: restore backs up the current save first, overwrites with original name, and never deletes in saveDir', async () => {
+    const {saves, id, root, write} = setup();
+    const target = write('World_autosave_0.sav', 'v1', T0);
+    write('Other.sav', 'keep me', T0 + 30);
+    const b = new SaveBackups({saveDir: saves, dir: root});
+    const r1 = await b.run();
+    const first = r1.made.find((m) => m.save === 'World');
+
+    // Game overwrites the save with newer progress.
+    write('World_autosave_0.sav', 'v2-newer', T0 + 120);
+
+    const res = await b.restore({save: first.save, file: first.file});
+    assert.equal(res.restored.target, 'World_autosave_0.sav');
+    assert.ok(res.backedUp, 'current save was backed up before overwriting');
+    assert.equal(readFileSync(target, 'utf8'), 'v1');
+    assert.equal(readFileSync(path.join(root, 'World', res.backedUp), 'utf8'), 'v2-newer');
+    assert.deepEqual(readdirSync(id).sort(), ['Other.sav', 'World_autosave_0.sav']);
+    assert.equal(readFileSync(path.join(id, 'Other.sav'), 'utf8'), 'keep me');
+});
+
+test('backups: restore refuses while the game is running and rejects bad paths', async () => {
+    const {saves, root, write} = setup();
+    write('World.sav', 'v1', T0);
+    const running = new SaveBackups({saveDir: saves, dir: root, gameRunning: () => true});
+    const r = await running.run();
+    await assert.rejects(() => running.restore({save: 'World', file: r.made[0].file}), /Close the game/);
+
+    const b = new SaveBackups({saveDir: saves, dir: root});
+    await assert.rejects(() => b.restore({save: '../World', file: r.made[0].file}), /Invalid save name/);
+    await assert.rejects(() => b.restore({save: 'World', file: '../bad.sav'}), /Invalid backup file/);
+    await assert.rejects(() => b.restore({save: 'World', file: 'not-a-backup.sav'}), /Invalid backup file/);
+    await assert.rejects(() => b.restore({save: 'World', file: '20250101-000000-Nope.sav'}), /Backup not found/);
+});
+
+test('server: POST /api/backups/restore enforces same-origin JSON, refuses while game runs, and restores', async (t) => {
+    const {saves, id, root, write} = setup();
+    const target = write('World_autosave_0.sav', 'v1', T0);
+    const backups = new SaveBackups({saveDir: saves, dir: root});
+    const r1 = await backups.run();
+    const first = r1.made[0];
+    write('World_autosave_0.sav', 'v2', T0 + 120);
+
+    const srv = new CompanionServer({port: 0, backups});
+    const {port} = await srv.listen();
+    srv.port = port;
+    t.after(() => srv.close());
+    const good = {'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`};
+    const payload = JSON.stringify({save: first.save, file: first.file});
+
+    assert.equal((await request(port, 'POST', '/api/backups/restore', {
+        body: payload,
+        headers: {...good, Origin: 'https://evil.example'}
+    })).status, 403);
+    assert.equal((await request(port, 'POST', '/api/backups/restore', {
+        body: payload,
+        headers: {...good, 'Content-Type': 'text/plain'}
+    })).status, 403);
+
+    srv.online = true;
+    const whileOnline = await request(port, 'POST', '/api/backups/restore', {body: payload, headers: good});
+    assert.equal(whileOnline.status, 409);
+    assert.match(JSON.parse(whileOnline.body).error, /Close the game/);
+    srv.online = false;
+
+    srv.setGameRunning(true);
+    assert.equal((await request(port, 'POST', '/api/backups/restore', {body: payload, headers: good})).status, 409);
+    srv.setGameRunning(false);
+
+    assert.equal((await request(port, 'POST', '/api/backups/restore', {
+        body: JSON.stringify({save: 'World', file: '20250101-000000-Nope.sav'}),
+        headers: good
+    })).status, 404);
+
+    const ok = await request(port, 'POST', '/api/backups/restore', {body: payload, headers: good});
+    assert.equal(ok.status, 200);
+    const body = JSON.parse(ok.body);
+    assert.equal(body.restored.target, 'World_autosave_0.sav');
+    assert.ok(body.backedUp);
+    assert.equal(readFileSync(target, 'utf8'), 'v1');
+    assert.deepEqual(readdirSync(id), ['World_autosave_0.sav']);
 });

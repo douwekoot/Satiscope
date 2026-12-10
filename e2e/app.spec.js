@@ -374,6 +374,18 @@ test('Settings lists the demo backups and Back up now adds one', async ({page}) 
     await expect(page.locator('.ant-message')).toContainText('Backed up 1 save');
     await expect(rows).toHaveCount(before + 1);
     expect(errors).toEqual([]);
+});
+
+test('Settings restores a demo backup after confirming the dialog', async ({page}) => {
+    const errors = await openApp(page, '#/settings');
+    await page.getByRole('menuitem', {name: 'Backups'}).click();
+    const firstRow = page.locator('.ant-table-tbody tr.ant-table-row').first();
+    await expect(firstRow).toBeVisible();
+    await firstRow.getByRole('button', {name: 'Restore'}).click();
+    const dlg = page.getByRole('dialog');
+    await expect(dlg).toContainText(/Restore Demo world from /);
+    await dlg.getByRole('button', {name: 'Restore'}).click();
+    await expect(page.locator('.ant-message')).toContainText(/Restored Demo world from /);
     expect(errors).toEqual([]);
 });
 

@@ -1,6 +1,6 @@
 // Settings: a section list on the left, one section's rows on the right. Options go through POST /api/settings and save
 // at once; each section has "Reset to recommended". The backups list comes from GET /api/backups, "Back up now" posts
-// /api/backups/now, updates use /api/update/*. Doctor's snooze length is a browser setting (sc-doc-snooze).
+// /api/backups/now, "Restore" posts /api/backups/restore, updates use /api/update/*. Doctor's snooze length is a browser setting (sc-doc-snooze).
 import {createContext, useCallback, useContext, useEffect, useState} from 'react';
 import {
     App as AntApp,
@@ -316,9 +316,11 @@ function UpdatesSection() {
 }
 
 function BackupsSection() {
-    const {message} = AntApp.useApp();
+    const {message, modal} = AntApp.useApp();
+    const {status} = useCompanion();
     const {backups: info, backupsErr: err, setBackups: setInfo, loadBackups: load} = useContext(SettingsCtx);
     const [busy, setBusy] = useState(false);
+    const gameRunning = status?.mode !== 'demo' && !!(status?.online || status?.game?.running);
 
     useEffect(() => {
         if (!info) load();
@@ -352,6 +354,27 @@ function BackupsSection() {
             setBusy(false);
         }
     };
+
+    const confirmRestore = (b) => modal.confirm({
+        title: `Restore ${b.save} from ${when(b.time)}?`,
+        content: 'The current save is backed up first, then overwritten with this copy.',
+        okText: 'Restore',
+        okButtonProps: {danger: true},
+        cancelButtonProps: {type: 'text'},
+        centered: true,
+        onOk: async () => {
+            setBusy(true);
+            try {
+                const d = await post('/api/backups/restore', {save: b.save, file: b.file});
+                setInfo(d);
+                message.success(`Restored ${b.save} from ${when(b.time)}`);
+            } catch (e) {
+                message.error(e.message);
+            } finally {
+                setBusy(false);
+            }
+        },
+    });
 
     const off = !info || info.enabled === false;
     const REC = {enabled: true, intervalMin: 30, keep: 20}; // BACKUP_DEFAULTS in src/backups.js
@@ -401,6 +424,16 @@ function BackupsSection() {
                                dataIndex: 'size',
                                align: 'right',
                                render: (n) => <span className="num" style={{whiteSpace: 'nowrap'}}>{mb(n)}</span>
+                           },
+                           {
+                               title: '',
+                               key: 'actions',
+                               align: 'right',
+                               width: 96,
+                               render: (_, b) => (
+                                   <Button size="small" disabled={busy || !!info?.problem || gameRunning}
+                                           onClick={() => confirmRestore(b)}>Restore</Button>
+                               ),
                            },
                        ]}/>
             </div>
