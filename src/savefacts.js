@@ -6,7 +6,12 @@
 
 const SHORT = /^Persistent_Level:PersistentLevel\./;
 const short = (p) => String(p ?? '').replace(SHORT, '');
-const clsOf = (path) => String(path ?? '').split('.').pop() || null;
+const clsOf = (path) => {
+    if (!path) return null;
+    const s = String(path);
+    const i = s.lastIndexOf('.');
+    return (i >= 0 ? s.slice(i + 1) : s) || null;
+};
 const val = (o, k) => o?.properties?.[k]?.value;
 const vals = (o, k) => o?.properties?.[k]?.values;
 const fin = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
@@ -51,7 +56,10 @@ export function productivityOf(o) {
 
 export function saveFacts(objects) {
     const byName = new Map();
-    for (const o of objects) byName.set(o.instanceName, o);
+    for (const o of objects) {
+        const tp = o.typePath;
+        if (tp && (tp.endsWith('FGInventoryComponent') || tp.includes('FloorStop'))) byName.set(o.instanceName, o);
+    }
     const ref = (o, k) => byName.get(val(o, k)?.pathName);
     const out = {machines: [], storage: [], switches: [], elevators: [], stations: []};
     const stationAt = new Map();
