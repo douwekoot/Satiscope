@@ -7,14 +7,14 @@
 // --session: only start for this world (save session name); default: "world" in companion.config.json, else any world.
 // Started hidden at Windows logon by `npm run autostart:install` (see scripts/autostart.js), or by the installer's
 // Startup shortcut `Satiscope.exe --watch` (see electron/main.cjs).
-import { spawn, execFile } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { parseArgs } from 'node:util';
-import { appendFileSync, mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import {spawn, execFile} from 'node:child_process';
+import {createRequire} from 'node:module';
+import {parseArgs} from 'node:util';
+import {appendFileSync, mkdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-import { fetchEndpoint, DEFAULT_HOST } from './frm.js';
-import { loadConfig, USER_DIR } from './config.js';
+import {fetchEndpoint, DEFAULT_HOST} from './frm.js';
+import {loadConfig, USER_DIR} from './config.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Installed app (Satiscope.exe --watch runs this file through Electron as Node): the install folder may not be
@@ -22,15 +22,15 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGED = !!process.versions.electron;
 const GAME_EXE = /^FactoryGame.*-Win64-Shipping\.exe$/i;
 
-const { values: opts, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    session: { type: 'string' },
-    host: { type: 'string' },
-    config: { type: 'string' },
-    check: { type: 'string', default: '15' },
-    'no-app': { type: 'boolean', default: false },
-  },
+const {values: opts, positionals} = parseArgs({
+    allowPositionals: true,
+    options: {
+        session: {type: 'string'},
+        host: {type: 'string'},
+        config: {type: 'string'},
+        check: {type: 'string', default: '15'},
+        'no-app': {type: 'boolean', default: false},
+    },
 });
 const cfg = loadConfig(opts.config);
 opts.session ??= cfg.world || null;
@@ -40,31 +40,34 @@ const companionArgs = opts.config && !positionals.includes('--config') ? ['--con
 const checkMs = Math.max(5, Number(opts.check) || 15) * 1000;
 
 const logDir = PACKAGED && USER_DIR ? path.join(USER_DIR, 'logs') : path.join(ROOT, 'logs');
-mkdirSync(logDir, { recursive: true });
+mkdirSync(logDir, {recursive: true});
 const logFile = path.join(logDir, 'autostart.log');
 const log = (msg) => {
-  const line = `[${new Date().toISOString()}] ${msg}\n`;
-  try { appendFileSync(logFile, line); } catch { /* ignore */ }
-  process.stdout.write(line);
+    const line = `[${new Date().toISOString()}] ${msg}\n`;
+    try {
+        appendFileSync(logFile, line);
+    } catch { /* ignore */
+    }
+    process.stdout.write(line);
 };
 
 export function gameRunning() {
-  return new Promise((resolve) => {
-    execFile('tasklist.exe', ['/FO', 'CSV', '/NH'], { windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, out) => {
-      if (err) return resolve(false);
-      resolve(String(out).split(/\r?\n/).some((l) => GAME_EXE.test(l.split(',')[0]?.replace(/"/g, '') ?? '')));
+    return new Promise((resolve) => {
+        execFile('tasklist.exe', ['/FO', 'CSV', '/NH'], {windowsHide: true, maxBuffer: 8 * 1024 * 1024}, (err, out) => {
+            if (err) return resolve(false);
+            resolve(String(out).split(/\r?\n/).some((l) => GAME_EXE.test(l.split(',')[0]?.replace(/"/g, '') ?? '')));
+        });
     });
-  });
 }
 
 /** Loaded world name, or null when FRM is not answering (game in main menu, loading, or FRM server off). */
 export async function currentSession(host) {
-  try {
-    const s = await fetchEndpoint('getSessionInfo', { host, timeoutMs: 5000 });
-    return (Array.isArray(s) ? s[0] : s)?.SessionName ?? null;
-  } catch {
-    return null;
-  }
+    try {
+        const s = await fetchEndpoint('getSessionInfo', {host, timeoutMs: 5000});
+        return (Array.isArray(s) ? s[0] : s)?.SessionName ?? null;
+    } catch {
+        return null;
+    }
 }
 
 let child = null;
@@ -75,119 +78,144 @@ let failures = 0; // companion runs that ended in the first seconds (port taken,
 let nextStartAt = 0;
 
 const portOf = () => {
-  const i = companionArgs.indexOf('--port');
-  return i >= 0 ? companionArgs[i + 1] : String(cfg.port);
+    const i = companionArgs.indexOf('--port');
+    return i >= 0 ? companionArgs[i + 1] : String(cfg.port);
 };
 
 /** True when something already answers as a companion on our port (started by hand, by `npm run dev`, or by the app itself). */
 async function companionUp() {
-  try {
-    const res = await fetch(`http://127.0.0.1:${portOf()}/api/status`, { signal: AbortSignal.timeout(2000) });
-    return res.ok;
-  } catch {
-    return false;
-  }
+    try {
+        const res = await fetch(`http://127.0.0.1:${portOf()}/api/status`, {signal: AbortSignal.timeout(2000)});
+        return res.ok;
+    } catch {
+        return false;
+    }
 }
 
 function startCompanion() {
-  const out = path.join(logDir, 'companion.log');
-  const args = [path.join(ROOT, 'src', 'index.js'), '--host', opts.host, ...companionArgs];
-  const startedAt = Date.now();
-  child = spawn(process.execPath, args, { cwd: ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  const write = (d) => { try { appendFileSync(out, d); } catch { /* ignore */ } };
-  child.stdout.on('data', write);
-  child.stderr.on('data', write);
-  child.on('exit', (code) => {
-    child = null;
-    if (Date.now() - startedAt < 60000 && code !== null) {
-      failures++;
-      const wait = Math.min(15000 * 2 ** failures, 300000);
-      nextStartAt = Date.now() + wait;
-      log(`companion exited at once (code ${code}); trying again in ${Math.round(wait / 1000)} s (see companion.log)`);
-    } else {
-      failures = 0;
-      log(`companion exited (code ${code})`);
-    }
-  });
-  log(`started companion: ${companionArgs.join(' ')}`);
-  if (!opts['no-app']) openApp();
+    const out = path.join(logDir, 'companion.log');
+    const args = [path.join(ROOT, 'src', 'index.js'), '--host', opts.host, ...companionArgs];
+    const startedAt = Date.now();
+    child = spawn(process.execPath, args, {cwd: ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});
+    const write = (d) => {
+        try {
+            appendFileSync(out, d);
+        } catch { /* ignore */
+        }
+    };
+    child.stdout.on('data', write);
+    child.stderr.on('data', write);
+    child.on('exit', (code) => {
+        child = null;
+        if (Date.now() - startedAt < 60000 && code !== null) {
+            failures++;
+            const wait = Math.min(15000 * 2 ** failures, 300000);
+            nextStartAt = Date.now() + wait;
+            log(`companion exited at once (code ${code}); trying again in ${Math.round(wait / 1000)} s (see companion.log)`);
+        } else {
+            failures = 0;
+            log(`companion exited (code ${code})`);
+        }
+    });
+    log(`started companion: ${companionArgs.join(' ')}`);
+    if (!opts['no-app']) openApp();
 }
 
 function maybeStart() {
-  if (Date.now() < nextStartAt) return;
-  startCompanion();
+    if (Date.now() < nextStartAt) return;
+    startCompanion();
 }
 
 // How to start the map app: the installed Satiscope.exe itself, else the Electron binary from the electron
 // devDependency (plus the project folder), or null when it isn't installed.
 function appCommand() {
-  if (PACKAGED) return { exe: process.execPath, args: [] };
-  try {
-    return { exe: createRequire(import.meta.url)('electron'), args: [ROOT] };
-  } catch {
-    return null;
-  }
+    if (PACKAGED) return {exe: process.execPath, args: []};
+    try {
+        return {exe: createRequire(import.meta.url)('electron'), args: [ROOT]};
+    } catch {
+        return null;
+    }
 }
 
 /** Opens the map app attached to the companion (it waits for the server and quits when the companion stops). */
 function openApp() {
-  const cmd = appCommand();
-  if (!cmd) return log('map app not opened: electron is not installed (npm install)');
-  if (appChild) return; // already open
-  const port = portOf();
-  const env = { ...process.env };
-  delete env.ELECTRON_RUN_AS_NODE;
-  const app = spawn(cmd.exe, [...cmd.args, '--attach', '--port', String(port)], { cwd: ROOT, env, detached: true, stdio: 'ignore' });
-  appChild = app;
-  app.on('error', (e) => { appChild = null; log(`map app failed to start: ${e.message}`); });
-  app.on('exit', () => { appChild = null; });
-  app.unref();
-  log('opened the map app');
+    const cmd = appCommand();
+    if (!cmd) return log('map app not opened: electron is not installed (npm install)');
+    if (appChild) return; // already open
+    const port = portOf();
+    const env = {...process.env};
+    delete env.ELECTRON_RUN_AS_NODE;
+    const app = spawn(cmd.exe, [...cmd.args, '--attach', '--port', String(port)], {
+        cwd: ROOT,
+        env,
+        detached: true,
+        stdio: 'ignore'
+    });
+    appChild = app;
+    app.on('error', (e) => {
+        appChild = null;
+        log(`map app failed to start: ${e.message}`);
+    });
+    app.on('exit', () => {
+        appChild = null;
+    });
+    app.unref();
+    log('opened the map app');
 }
 
 function stopCompanion(reason) {
-  if (!child) return;
-  log(`stopping companion: ${reason}`);
-  child.kill();
+    if (!child) return;
+    log(`stopping companion: ${reason}`);
+    child.kill();
 }
 
 function state(s) {
-  if (s !== lastState) log(s);
-  lastState = s;
+    if (s !== lastState) log(s);
+    lastState = s;
 }
 
 async function tick() {
-  if (!(await gameRunning())) {
-    missStreak = 0;
-    state('waiting for the game');
-    return stopCompanion('game closed');
-  }
-  const session = await currentSession(opts.host);
-  if (session && (!opts.session || session === opts.session)) {
-    missStreak = 0;
-    state(`world ${session} loaded`);
-    if (!child) {
-      if (await companionUp()) state(`world ${session} loaded, a companion already runs on port ${portOf()}: using it`);
-      else maybeStart();
+    if (!(await gameRunning())) {
+        missStreak = 0;
+        state('waiting for the game');
+        return stopCompanion('game closed');
     }
-  } else if (session) {
-    state(`other world loaded (${session})`);
-    stopCompanion(`world changed to ${session}`);
-  } else {
-    // FRM silent while the game runs: loading screen, main menu, or "/frm http start" not run yet.
-    // Give it ~2 minutes before stopping a running companion (it rides out short gaps itself).
-    missStreak++;
-    state('game running, FRM not answering (main menu, loading, or run "/frm http start")');
-    if (child && missStreak * checkMs >= 120000) stopCompanion('FRM silent for 2 minutes');
-  }
+    const session = await currentSession(opts.host);
+    if (session && (!opts.session || session === opts.session)) {
+        missStreak = 0;
+        state(`world ${session} loaded`);
+        if (!child) {
+            if (await companionUp()) state(`world ${session} loaded, a companion already runs on port ${portOf()}: using it`);
+            else maybeStart();
+        }
+    } else if (session) {
+        state(`other world loaded (${session})`);
+        stopCompanion(`world changed to ${session}`);
+    } else {
+        // FRM silent while the game runs: loading screen, main menu, or "/frm http start" not run yet.
+        // Give it ~2 minutes before stopping a running companion (it rides out short gaps itself).
+        missStreak++;
+        state('game running, FRM not answering (main menu, loading, or run "/frm http start")');
+        if (child && missStreak * checkMs >= 120000) stopCompanion('FRM silent for 2 minutes');
+    }
 }
 
 async function loop() {
-  try { await tick(); } catch (e) { log(`watcher error: ${e?.message ?? e}`); }
-  setTimeout(loop, checkMs);
+    try {
+        await tick();
+    } catch (e) {
+        log(`watcher error: ${e?.message ?? e}`);
+    }
+    setTimeout(loop, checkMs);
 }
 
-process.on('SIGINT', () => { stopCompanion('watcher stopped'); process.exit(0); });
-process.on('SIGTERM', () => { stopCompanion('watcher stopped'); process.exit(0); });
+process.on('SIGINT', () => {
+    stopCompanion('watcher stopped');
+    process.exit(0);
+});
+process.on('SIGTERM', () => {
+    stopCompanion('watcher stopped');
+    process.exit(0);
+});
 log(`watcher started (${opts.session ? `world "${opts.session}"` : 'any world'}, every ${checkMs / 1000} s)`);
 loop();

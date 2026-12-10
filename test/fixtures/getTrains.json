@@ -1,721 +1,721 @@
 [
- {
-  "ID": "BP_Train_C_2145904911",
-  "Name": "Train",
-  "ClassName": "BP_Train_C",
-  "location": {
-   "x": 91250.26027810574,
-   "y": 218104.53125,
-   "z": 3426.349853515625,
-   "rotation": 90,
-   "pitch": 0
+  {
+    "ID": "BP_Train_C_2145904911",
+    "Name": "Train",
+    "ClassName": "BP_Train_C",
+    "location": {
+      "x": 91250.26027810574,
+      "y": 218104.53125,
+      "z": 3426.349853515625,
+      "rotation": 90,
+      "pitch": 0
+    },
+    "TotalMass": 698250,
+    "PayloadMass": 278250,
+    "MaxPayloadMass": 280000,
+    "ForwardSpeed": 0,
+    "ThrottlePercent": 0,
+    "TrainStation": "Coal",
+    "Derailed": false,
+    "PendingDerail": false,
+    "Status": "Self-Driving",
+    "TimeTable": [
+      {
+        "StationName": "Sulfur"
+      },
+      {
+        "StationName": "Coal"
+      },
+      {
+        "StationName": "Iron"
+      },
+      {
+        "StationName": "Storage A"
+      },
+      {
+        "StationName": "Quartz"
+      }
+    ],
+    "TimeTableIndex": 1,
+    "SelfDriving": "SDLE_NoError",
+    "Docking": "TDS_Docked",
+    "Path": "PDE_NoError",
+    "Vehicles": [
+      {
+        "Name": "Electric Locomotive",
+        "ClassName": "BP_Locomotive_C",
+        "TotalMass": 300000,
+        "PayloadMass": 0,
+        "MaxPayloadMass": 0,
+        "Inventory": []
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Raw Quartz",
+            "ClassName": "Desc_RawQuartz_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Sulfur",
+            "ClassName": "Desc_Sulfur_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Coal",
+            "ClassName": "Desc_Coal_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 98250,
+        "PayloadMass": 68250,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Iron Ore",
+            "ClassName": "Desc_OreIron_C",
+            "Amount": 3100,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 25,
+      "MaxPowerConsumed": 110
+    }
   },
-  "TotalMass": 698250,
-  "PayloadMass": 278250,
-  "MaxPayloadMass": 280000,
-  "ForwardSpeed": 0,
-  "ThrottlePercent": 0,
-  "TrainStation": "Coal",
-  "Derailed": false,
-  "PendingDerail": false,
-  "Status": "Self-Driving",
-  "TimeTable": [
-   {
-    "StationName": "Sulfur"
-   },
-   {
-    "StationName": "Coal"
-   },
-   {
-    "StationName": "Iron"
-   },
-   {
-    "StationName": "Storage A"
-   },
-   {
-    "StationName": "Quartz"
-   }
-  ],
-  "TimeTableIndex": 1,
-  "SelfDriving": "SDLE_NoError",
-  "Docking": "TDS_Docked",
-  "Path": "PDE_NoError",
-  "Vehicles": [
-   {
-    "Name": "Electric Locomotive",
-    "ClassName": "BP_Locomotive_C",
-    "TotalMass": 300000,
-    "PayloadMass": 0,
-    "MaxPayloadMass": 0,
-    "Inventory": []
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Raw Quartz",
-      "ClassName": "Desc_RawQuartz_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Sulfur",
-      "ClassName": "Desc_Sulfur_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Coal",
-      "ClassName": "Desc_Coal_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 98250,
-    "PayloadMass": 68250,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Iron Ore",
-      "ClassName": "Desc_OreIron_C",
-      "Amount": 3100,
-      "MaxAmount": 100
-     }
-    ]
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 25,
-   "MaxPowerConsumed": 110
-  }
- },
- {
-  "ID": "BP_Train_C_2145817877",
-  "Name": "Train",
-  "ClassName": "BP_Train_C",
-  "location": {
-   "x": -206349.53125,
-   "y": 93839.2135198559,
-   "z": 2492.3331599750522,
-   "rotation": 180,
-   "pitch": 23.6751710123644
+  {
+    "ID": "BP_Train_C_2145817877",
+    "Name": "Train",
+    "ClassName": "BP_Train_C",
+    "location": {
+      "x": -206349.53125,
+      "y": 93839.2135198559,
+      "z": 2492.3331599750522,
+      "rotation": 180,
+      "pitch": 23.6751710123644
+    },
+    "TotalMass": 685125,
+    "PayloadMass": 265125,
+    "MaxPayloadMass": 280000,
+    "ForwardSpeed": 0,
+    "ThrottlePercent": 100,
+    "TrainStation": "Copper",
+    "Derailed": false,
+    "PendingDerail": false,
+    "Status": "Self-Driving",
+    "TimeTable": [
+      {
+        "StationName": "Copper"
+      },
+      {
+        "StationName": "Storage C"
+      },
+      {
+        "StationName": "Refinery"
+      }
+    ],
+    "TimeTableIndex": 0,
+    "SelfDriving": "SDLE_NoError",
+    "Docking": "TDS_None",
+    "Path": "PDE_NoError",
+    "Vehicles": [
+      {
+        "Name": "Electric Locomotive",
+        "ClassName": "BP_Locomotive_C",
+        "TotalMass": 300000,
+        "PayloadMass": 0,
+        "MaxPayloadMass": 0,
+        "Inventory": []
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 91302.5,
+        "PayloadMass": 61302.5,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Packaged Oil",
+            "ClassName": "Desc_PackagedOil_C",
+            "Amount": 2703,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 95572.5,
+        "PayloadMass": 65572.5,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Plastic",
+            "ClassName": "Desc_Plastic_C",
+            "Amount": 5894,
+            "MaxAmount": 200
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Heavy Oil Residue",
+            "ClassName": "Desc_HeavyOilResidue_C",
+            "Amount": 2400,
+            "MaxAmount": 50
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 98250,
+        "PayloadMass": 68250,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Copper Ore",
+            "ClassName": "Desc_OreCopper_C",
+            "Amount": 3100,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 110.00008392333984,
+      "MaxPowerConsumed": 110
+    }
   },
-  "TotalMass": 685125,
-  "PayloadMass": 265125,
-  "MaxPayloadMass": 280000,
-  "ForwardSpeed": 0,
-  "ThrottlePercent": 100,
-  "TrainStation": "Copper",
-  "Derailed": false,
-  "PendingDerail": false,
-  "Status": "Self-Driving",
-  "TimeTable": [
-   {
-    "StationName": "Copper"
-   },
-   {
-    "StationName": "Storage C"
-   },
-   {
-    "StationName": "Refinery"
-   }
-  ],
-  "TimeTableIndex": 0,
-  "SelfDriving": "SDLE_NoError",
-  "Docking": "TDS_None",
-  "Path": "PDE_NoError",
-  "Vehicles": [
-   {
-    "Name": "Electric Locomotive",
-    "ClassName": "BP_Locomotive_C",
-    "TotalMass": 300000,
-    "PayloadMass": 0,
-    "MaxPayloadMass": 0,
-    "Inventory": []
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 91302.5,
-    "PayloadMass": 61302.5,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Packaged Oil",
-      "ClassName": "Desc_PackagedOil_C",
-      "Amount": 2703,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 95572.5,
-    "PayloadMass": 65572.5,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Plastic",
-      "ClassName": "Desc_Plastic_C",
-      "Amount": 5894,
-      "MaxAmount": 200
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Heavy Oil Residue",
-      "ClassName": "Desc_HeavyOilResidue_C",
-      "Amount": 2400,
-      "MaxAmount": 50
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 98250,
-    "PayloadMass": 68250,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Copper Ore",
-      "ClassName": "Desc_OreCopper_C",
-      "Amount": 3100,
-      "MaxAmount": 100
-     }
-    ]
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 110.00008392333984,
-   "MaxPowerConsumed": 110
-  }
- },
- {
-  "ID": "BP_Train_C_2147023207",
-  "Name": "Train",
-  "ClassName": "BP_Train_C",
-  "location": {
-   "x": -69549.5234375,
-   "y": 270104.2424803972,
-   "z": 13026.3515625,
-   "rotation": 180,
-   "pitch": 5.497375466985674e-8
+  {
+    "ID": "BP_Train_C_2147023207",
+    "Name": "Train",
+    "ClassName": "BP_Train_C",
+    "location": {
+      "x": -69549.5234375,
+      "y": 270104.2424803972,
+      "z": 13026.3515625,
+      "rotation": 180,
+      "pitch": 5.497375466985674e-8
+    },
+    "TotalMass": 700000,
+    "PayloadMass": 280000,
+    "MaxPayloadMass": 280000,
+    "ForwardSpeed": 0,
+    "ThrottlePercent": 0,
+    "TrainStation": "Storage A",
+    "Derailed": false,
+    "PendingDerail": false,
+    "Status": "Self-Driving",
+    "TimeTable": [
+      {
+        "StationName": "Quartz"
+      },
+      {
+        "StationName": "Sulfur"
+      },
+      {
+        "StationName": "Coal"
+      },
+      {
+        "StationName": "Iron"
+      },
+      {
+        "StationName": "Storage A"
+      }
+    ],
+    "TimeTableIndex": 4,
+    "SelfDriving": "SDLE_NoError",
+    "Docking": "TDS_Docked",
+    "Path": "PDE_NoError",
+    "Vehicles": [
+      {
+        "Name": "Electric Locomotive",
+        "ClassName": "BP_Locomotive_C",
+        "TotalMass": 300000,
+        "PayloadMass": 0,
+        "MaxPayloadMass": 0,
+        "Inventory": []
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Raw Quartz",
+            "ClassName": "Desc_RawQuartz_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Sulfur",
+            "ClassName": "Desc_Sulfur_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Coal",
+            "ClassName": "Desc_Coal_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Iron Ore",
+            "ClassName": "Desc_OreIron_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 25,
+      "MaxPowerConsumed": 110
+    }
   },
-  "TotalMass": 700000,
-  "PayloadMass": 280000,
-  "MaxPayloadMass": 280000,
-  "ForwardSpeed": 0,
-  "ThrottlePercent": 0,
-  "TrainStation": "Storage A",
-  "Derailed": false,
-  "PendingDerail": false,
-  "Status": "Self-Driving",
-  "TimeTable": [
-   {
-    "StationName": "Quartz"
-   },
-   {
-    "StationName": "Sulfur"
-   },
-   {
-    "StationName": "Coal"
-   },
-   {
-    "StationName": "Iron"
-   },
-   {
-    "StationName": "Storage A"
-   }
-  ],
-  "TimeTableIndex": 4,
-  "SelfDriving": "SDLE_NoError",
-  "Docking": "TDS_Docked",
-  "Path": "PDE_NoError",
-  "Vehicles": [
-   {
-    "Name": "Electric Locomotive",
-    "ClassName": "BP_Locomotive_C",
-    "TotalMass": 300000,
-    "PayloadMass": 0,
-    "MaxPayloadMass": 0,
-    "Inventory": []
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Raw Quartz",
-      "ClassName": "Desc_RawQuartz_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Sulfur",
-      "ClassName": "Desc_Sulfur_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Coal",
-      "ClassName": "Desc_Coal_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Iron Ore",
-      "ClassName": "Desc_OreIron_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 25,
-   "MaxPowerConsumed": 110
-  }
- },
- {
-  "ID": "BP_Train_C_2146325610",
-  "Name": "Train",
-  "ClassName": "BP_Train_C",
-  "location": {
-   "x": 119174.80403906247,
-   "y": 195576.71557617188,
-   "z": 12226.337890625,
-   "rotation": 277.4367804653887,
-   "pitch": 0
+  {
+    "ID": "BP_Train_C_2146325610",
+    "Name": "Train",
+    "ClassName": "BP_Train_C",
+    "location": {
+      "x": 119174.80403906247,
+      "y": 195576.71557617188,
+      "z": 12226.337890625,
+      "rotation": 277.4367804653887,
+      "pitch": 0
+    },
+    "TotalMass": 696500,
+    "PayloadMass": 276500,
+    "MaxPayloadMass": 280000,
+    "ForwardSpeed": 119.7301201171875,
+    "ThrottlePercent": 100,
+    "TrainStation": "Iron",
+    "Derailed": false,
+    "PendingDerail": false,
+    "Status": "Self-Driving",
+    "TimeTable": [
+      {
+        "StationName": "Quartz"
+      },
+      {
+        "StationName": "Sulfur"
+      },
+      {
+        "StationName": "Coal"
+      },
+      {
+        "StationName": "Iron"
+      },
+      {
+        "StationName": "Storage A"
+      }
+    ],
+    "TimeTableIndex": 3,
+    "SelfDriving": "SDLE_NoError",
+    "Docking": "TDS_None",
+    "Path": "PDE_NoError",
+    "Vehicles": [
+      {
+        "Name": "Electric Locomotive",
+        "ClassName": "BP_Locomotive_C",
+        "TotalMass": 300000,
+        "PayloadMass": 0,
+        "MaxPayloadMass": 0,
+        "Inventory": []
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Raw Quartz",
+            "ClassName": "Desc_RawQuartz_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Sulfur",
+            "ClassName": "Desc_Sulfur_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Coal",
+            "ClassName": "Desc_Coal_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 96500,
+        "PayloadMass": 66500,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Iron Ore",
+            "ClassName": "Desc_OreIron_C",
+            "Amount": 3000,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 27.8531494140625,
+      "MaxPowerConsumed": 110
+    }
   },
-  "TotalMass": 696500,
-  "PayloadMass": 276500,
-  "MaxPayloadMass": 280000,
-  "ForwardSpeed": 119.7301201171875,
-  "ThrottlePercent": 100,
-  "TrainStation": "Iron",
-  "Derailed": false,
-  "PendingDerail": false,
-  "Status": "Self-Driving",
-  "TimeTable": [
-   {
-    "StationName": "Quartz"
-   },
-   {
-    "StationName": "Sulfur"
-   },
-   {
-    "StationName": "Coal"
-   },
-   {
-    "StationName": "Iron"
-   },
-   {
-    "StationName": "Storage A"
-   }
-  ],
-  "TimeTableIndex": 3,
-  "SelfDriving": "SDLE_NoError",
-  "Docking": "TDS_None",
-  "Path": "PDE_NoError",
-  "Vehicles": [
-   {
-    "Name": "Electric Locomotive",
-    "ClassName": "BP_Locomotive_C",
-    "TotalMass": 300000,
-    "PayloadMass": 0,
-    "MaxPayloadMass": 0,
-    "Inventory": []
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Raw Quartz",
-      "ClassName": "Desc_RawQuartz_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Sulfur",
-      "ClassName": "Desc_Sulfur_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Coal",
-      "ClassName": "Desc_Coal_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 96500,
-    "PayloadMass": 66500,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Iron Ore",
-      "ClassName": "Desc_OreIron_C",
-      "Amount": 3000,
-      "MaxAmount": 100
-     }
-    ]
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 27.8531494140625,
-   "MaxPowerConsumed": 110
-  }
- },
- {
-  "ID": "BP_Train_C_2146312230",
-  "Name": "Train",
-  "ClassName": "BP_Train_C",
-  "location": {
-   "x": -70349.5234375,
-   "y": 190720.71428656578,
-   "z": 13026.337890625,
-   "rotation": 0,
-   "pitch": 0
+  {
+    "ID": "BP_Train_C_2146312230",
+    "Name": "Train",
+    "ClassName": "BP_Train_C",
+    "location": {
+      "x": -70349.5234375,
+      "y": 190720.71428656578,
+      "z": 13026.337890625,
+      "rotation": 0,
+      "pitch": 0
+    },
+    "TotalMass": 700000,
+    "PayloadMass": 280000,
+    "MaxPayloadMass": 280000,
+    "ForwardSpeed": 119.97899999999998,
+    "ThrottlePercent": 100,
+    "TrainStation": "Storage A",
+    "Derailed": false,
+    "PendingDerail": false,
+    "Status": "Self-Driving",
+    "TimeTable": [
+      {
+        "StationName": "Storage A"
+      },
+      {
+        "StationName": "Quartz"
+      },
+      {
+        "StationName": "Sulfur"
+      },
+      {
+        "StationName": "Coal"
+      },
+      {
+        "StationName": "Iron"
+      }
+    ],
+    "TimeTableIndex": 0,
+    "SelfDriving": "SDLE_NoError",
+    "Docking": "TDS_None",
+    "Path": "PDE_NoError",
+    "Vehicles": [
+      {
+        "Name": "Electric Locomotive",
+        "ClassName": "BP_Locomotive_C",
+        "TotalMass": 300000,
+        "PayloadMass": 0,
+        "MaxPayloadMass": 0,
+        "Inventory": []
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Raw Quartz",
+            "ClassName": "Desc_RawQuartz_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Sulfur",
+            "ClassName": "Desc_Sulfur_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Coal",
+            "ClassName": "Desc_Coal_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 100000,
+        "PayloadMass": 70000,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "Iron Ore",
+            "ClassName": "Desc_OreIron_C",
+            "Amount": 3200,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 27.337095260620117,
+      "MaxPowerConsumed": 110
+    }
   },
-  "TotalMass": 700000,
-  "PayloadMass": 280000,
-  "MaxPayloadMass": 280000,
-  "ForwardSpeed": 119.97899999999998,
-  "ThrottlePercent": 100,
-  "TrainStation": "Storage A",
-  "Derailed": false,
-  "PendingDerail": false,
-  "Status": "Self-Driving",
-  "TimeTable": [
-   {
-    "StationName": "Storage A"
-   },
-   {
-    "StationName": "Quartz"
-   },
-   {
-    "StationName": "Sulfur"
-   },
-   {
-    "StationName": "Coal"
-   },
-   {
-    "StationName": "Iron"
-   }
-  ],
-  "TimeTableIndex": 0,
-  "SelfDriving": "SDLE_NoError",
-  "Docking": "TDS_None",
-  "Path": "PDE_NoError",
-  "Vehicles": [
-   {
-    "Name": "Electric Locomotive",
-    "ClassName": "BP_Locomotive_C",
-    "TotalMass": 300000,
-    "PayloadMass": 0,
-    "MaxPayloadMass": 0,
-    "Inventory": []
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Raw Quartz",
-      "ClassName": "Desc_RawQuartz_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Sulfur",
-      "ClassName": "Desc_Sulfur_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Coal",
-      "ClassName": "Desc_Coal_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 100000,
-    "PayloadMass": 70000,
-    "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "Iron Ore",
-      "ClassName": "Desc_OreIron_C",
-      "Amount": 3200,
-      "MaxAmount": 100
-     }
-    ]
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 27.337095260620117,
-   "MaxPowerConsumed": 110
-  }
- },
- {
-  "ID": "BP_Train_C_2147204319",
-  "Name": "Train",
-  "ClassName": "BP_Train_C",
-  "location": {
-   "x": -84318.71142130927,
-   "y": 76700.05716453101,
-   "z": 29301.229095458984,
-   "rotation": 294.99999999999926,
-   "pitch": 0.326028137032742
-  },
-  "TotalMass": 399597.5,
-  "PayloadMass": 69597.5,
-  "MaxPayloadMass": 70000,
-  "ForwardSpeed": 107.06145117187499,
-  "ThrottlePercent": 100,
-  "TrainStation": "SAM",
-  "Derailed": false,
-  "PendingDerail": false,
-  "Status": "Self-Driving",
-  "TimeTable": [
-   {
-    "StationName": "Storage B"
-   },
-   {
-    "StationName": "SAM"
-   }
-  ],
-  "TimeTableIndex": 1,
-  "SelfDriving": "SDLE_NoError",
-  "Docking": "TDS_None",
-  "Path": "PDE_NoError",
-  "Vehicles": [
-   {
-    "Name": "Electric Locomotive",
-    "ClassName": "BP_Locomotive_C",
-    "TotalMass": 300000,
-    "PayloadMass": 0,
-    "MaxPayloadMass": 0,
-    "Inventory": []
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 99597.5,
+  {
+    "ID": "BP_Train_C_2147204319",
+    "Name": "Train",
+    "ClassName": "BP_Train_C",
+    "location": {
+      "x": -84318.71142130927,
+      "y": 76700.05716453101,
+      "z": 29301.229095458984,
+      "rotation": 294.99999999999926,
+      "pitch": 0.326028137032742
+    },
+    "TotalMass": 399597.5,
     "PayloadMass": 69597.5,
     "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "SAM",
-      "ClassName": "Desc_SAM_C",
-      "Amount": 3177,
-      "MaxAmount": 100
-     }
-    ]
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 52.68021774291992,
-   "MaxPowerConsumed": 110
-  }
- },
- {
-  "ID": "BP_Train_C_2147190575",
-  "Name": "Train",
-  "ClassName": "BP_Train_C",
-  "location": {
-   "x": -128656.74435170255,
-   "y": -58810.62296234759,
-   "z": 22874.569192886353,
-   "rotation": 129.99999999999858,
-   "pitch": 14.795281632394152
+    "ForwardSpeed": 107.06145117187499,
+    "ThrottlePercent": 100,
+    "TrainStation": "SAM",
+    "Derailed": false,
+    "PendingDerail": false,
+    "Status": "Self-Driving",
+    "TimeTable": [
+      {
+        "StationName": "Storage B"
+      },
+      {
+        "StationName": "SAM"
+      }
+    ],
+    "TimeTableIndex": 1,
+    "SelfDriving": "SDLE_NoError",
+    "Docking": "TDS_None",
+    "Path": "PDE_NoError",
+    "Vehicles": [
+      {
+        "Name": "Electric Locomotive",
+        "ClassName": "BP_Locomotive_C",
+        "TotalMass": 300000,
+        "PayloadMass": 0,
+        "MaxPayloadMass": 0,
+        "Inventory": []
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 99597.5,
+        "PayloadMass": 69597.5,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "SAM",
+            "ClassName": "Desc_SAM_C",
+            "Amount": 3177,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 52.68021774291992,
+      "MaxPowerConsumed": 110
+    }
   },
-  "TotalMass": 399300,
-  "PayloadMass": 69300,
-  "MaxPayloadMass": 70000,
-  "ForwardSpeed": 81.33133007812499,
-  "ThrottlePercent": 100,
-  "TrainStation": "Storage B",
-  "Derailed": false,
-  "PendingDerail": false,
-  "Status": "Self-Driving",
-  "TimeTable": [
-   {
-    "StationName": "Storage B"
-   },
-   {
-    "StationName": "SAM"
-   }
-  ],
-  "TimeTableIndex": 0,
-  "SelfDriving": "SDLE_NoError",
-  "Docking": "TDS_None",
-  "Path": "PDE_NoError",
-  "Vehicles": [
-   {
-    "Name": "Electric Locomotive",
-    "ClassName": "BP_Locomotive_C",
-    "TotalMass": 300000,
-    "PayloadMass": 0,
-    "MaxPayloadMass": 0,
-    "Inventory": []
-   },
-   {
-    "Name": "Freight Car",
-    "ClassName": "BP_FreightWagon_C",
-    "TotalMass": 99300,
+  {
+    "ID": "BP_Train_C_2147190575",
+    "Name": "Train",
+    "ClassName": "BP_Train_C",
+    "location": {
+      "x": -128656.74435170255,
+      "y": -58810.62296234759,
+      "z": 22874.569192886353,
+      "rotation": 129.99999999999858,
+      "pitch": 14.795281632394152
+    },
+    "TotalMass": 399300,
     "PayloadMass": 69300,
     "MaxPayloadMass": 70000,
-    "Inventory": [
-     {
-      "Name": "SAM",
-      "ClassName": "Desc_SAM_C",
-      "Amount": 3160,
-      "MaxAmount": 100
-     }
-    ]
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 85.22193908691406,
-   "MaxPowerConsumed": 110
+    "ForwardSpeed": 81.33133007812499,
+    "ThrottlePercent": 100,
+    "TrainStation": "Storage B",
+    "Derailed": false,
+    "PendingDerail": false,
+    "Status": "Self-Driving",
+    "TimeTable": [
+      {
+        "StationName": "Storage B"
+      },
+      {
+        "StationName": "SAM"
+      }
+    ],
+    "TimeTableIndex": 0,
+    "SelfDriving": "SDLE_NoError",
+    "Docking": "TDS_None",
+    "Path": "PDE_NoError",
+    "Vehicles": [
+      {
+        "Name": "Electric Locomotive",
+        "ClassName": "BP_Locomotive_C",
+        "TotalMass": 300000,
+        "PayloadMass": 0,
+        "MaxPayloadMass": 0,
+        "Inventory": []
+      },
+      {
+        "Name": "Freight Car",
+        "ClassName": "BP_FreightWagon_C",
+        "TotalMass": 99300,
+        "PayloadMass": 69300,
+        "MaxPayloadMass": 70000,
+        "Inventory": [
+          {
+            "Name": "SAM",
+            "ClassName": "Desc_SAM_C",
+            "Amount": 3160,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 85.22193908691406,
+      "MaxPowerConsumed": 110
+    }
   }
- }
 ]

@@ -1,8 +1,8 @@
 // What Satiscope needs outside itself, for the installer's setup step (scripts/setup.js): the game, the
 // Ficsit Remote Monitoring mod (installed through Satisfactory Mod Manager) and FRM's web server autostart.
 // Read-only helpers plus one pure ini edit; scripts/setup.js does the downloads and writes.
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import {readFileSync, existsSync, readdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 
 export const STEAM_APP_ID = '526870';
@@ -12,71 +12,88 @@ export const SMM_RELEASE_API = 'https://api.github.com/repos/satisfactorymodding
 export const SMM_SETUP_ASSET = 'SatisfactoryModManager-Setup.exe';
 export const SMM_SIGNER = /SignPath Foundation/i; // Windows builds are signed through SignPath (see the SMM README)
 export const AUTOSTART_KEY = 'FicsitRemoteMonitoring.uWS.Autostart';
+// FRM's WebSocket sends every subscribed endpoint once per cycle (its default is 5 s); the companion asks for 1 s.
+export const PUSH_CYCLE_KEY = 'FicsitRemoteMonitoring.uWS.PushCycle';
+export const PUSH_CYCLE_S = 1;
 
 /** Library folders listed in Steam's libraryfolders.vdf text. */
 export function steamLibraries(vdfText) {
-  return [...String(vdfText).matchAll(/"path"\s+"([^"]+)"/g)].map((m) => m[1].replace(/\\\\/g, '\\'));
+    return [...String(vdfText).matchAll(/"path"\s+"([^"]+)"/g)].map((m) => m[1].replace(/\\\\/g, '\\'));
 }
 
 /** Folders that hold a Satisfactory install (Steam and Epic). */
 export function findGameDirs(env = process.env) {
-  const dirs = new Set();
-  const steamRoots = [env['ProgramFiles(x86)'] && path.join(env['ProgramFiles(x86)'], 'Steam'), env.ProgramFiles && path.join(env.ProgramFiles, 'Steam')].filter(Boolean);
-  for (const root of steamRoots) {
-    let libs = [root];
-    try { libs = [root, ...steamLibraries(readFileSync(path.join(root, 'steamapps', 'libraryfolders.vdf'), 'utf8'))]; } catch { /* no Steam here */ }
-    for (const lib of libs) {
-      try {
-        const acf = readFileSync(path.join(lib, 'steamapps', `appmanifest_${STEAM_APP_ID}.acf`), 'utf8');
-        const dir = acf.match(/"installdir"\s+"([^"]+)"/)?.[1];
-        if (dir) dirs.add(path.join(lib, 'steamapps', 'common', dir));
-      } catch { /* not in this library */ }
+    const dirs = new Set();
+    const steamRoots = [env['ProgramFiles(x86)'] && path.join(env['ProgramFiles(x86)'], 'Steam'), env.ProgramFiles && path.join(env.ProgramFiles, 'Steam')].filter(Boolean);
+    for (const root of steamRoots) {
+        let libs = [root];
+        try {
+            libs = [root, ...steamLibraries(readFileSync(path.join(root, 'steamapps', 'libraryfolders.vdf'), 'utf8'))];
+        } catch { /* no Steam here */
+        }
+        for (const lib of libs) {
+            try {
+                const acf = readFileSync(path.join(lib, 'steamapps', `appmanifest_${STEAM_APP_ID}.acf`), 'utf8');
+                const dir = acf.match(/"installdir"\s+"([^"]+)"/)?.[1];
+                if (dir) dirs.add(path.join(lib, 'steamapps', 'common', dir));
+            } catch { /* not in this library */
+            }
+        }
     }
-  }
-  const epic = env.ProgramData && path.join(env.ProgramData, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
-  try {
-    for (const f of readdirSync(epic).filter((n) => n.endsWith('.item'))) {
-      try {
-        const m = JSON.parse(readFileSync(path.join(epic, f), 'utf8'));
-        if (/satisfactory/i.test(m.DisplayName || '') && m.InstallLocation) dirs.add(m.InstallLocation);
-      } catch { /* unreadable manifest */ }
+    const epic = env.ProgramData && path.join(env.ProgramData, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
+    try {
+        for (const f of readdirSync(epic).filter((n) => n.endsWith('.item'))) {
+            try {
+                const m = JSON.parse(readFileSync(path.join(epic, f), 'utf8'));
+                if (/satisfactory/i.test(m.DisplayName || '') && m.InstallLocation) dirs.add(m.InstallLocation);
+            } catch { /* unreadable manifest */
+            }
+        }
+    } catch { /* no Epic here */
     }
-  } catch { /* no Epic here */ }
-  return [...dirs].filter((d) => existsSync(path.join(d, 'FactoryGame')));
+    return [...dirs].filter((d) => existsSync(path.join(d, 'FactoryGame')));
 }
 
 export const frmInstalledIn = (gameDir) => existsSync(path.join(gameDir, 'FactoryGame', 'Mods', FRM_REF));
 
 /** True when Satisfactory Mod Manager has registered its smmanager:// links. */
 export function smmInstalled() {
-  for (const key of ['HKCU\\Software\\Classes\\smmanager', 'HKLM\\Software\\Classes\\smmanager']) {
-    try {
-      execFileSync('reg.exe', ['query', key], { stdio: 'ignore', windowsHide: true });
-      return true;
-    } catch { /* not under this key */ }
-  }
-  return false;
+    for (const key of ['HKCU\\Software\\Classes\\smmanager', 'HKLM\\Software\\Classes\\smmanager']) {
+        try {
+            execFileSync('reg.exe', ['query', key], {stdio: 'ignore', windowsHide: true});
+            return true;
+        } catch { /* not under this key */
+        }
+    }
+    return false;
 }
 
 /**
- * GameUserSettings.ini text with FRM's web server autostart switched on, or null when it already is.
- * The game keeps its settings as one line per type: mIntValues=(("key", 1),("key2", 2)).
+ * GameUserSettings.ini text with one game setting set, or null when it already has that value. The game keeps its
+ * settings as one line per type: mIntValues=(("key", 1),("key2", 2)), mStringValues=(("key", "text")). `value` is
+ * the entry's value as written (1, or "1.0" with its quotes). Only that one entry is matched or changed.
  */
-export function withFrmAutostart(ini) {
-  const text = String(ini);
-  const entry = `("${AUTOSTART_KEY}", 1)`;
-  const keyRe = new RegExp(`\\("${AUTOSTART_KEY.replace(/\./g, '\\.')}",\\s*(-?\\d+)\\)`);
-  const found = text.match(keyRe);
-  if (found) return found[1] === '1' ? null : text.replace(keyRe, entry);
-  const nl = text.includes('\r\n') ? '\r\n' : '\n';
-  const section = '[/Script/FactoryGame.FGGameUserSettings]';
-  const lineRe = /^mIntValues=([^\r\n]*)/m; // [^\r\n]: keep the CRLF line ends
-  const line = lineRe.exec(text);
-  if (line) {
-    const list = line[1].trim();
-    const next = list.startsWith('((') ? `${list.slice(0, -1)},${entry})` : `(${entry})`;
-    return text.replace(lineRe, `mIntValues=${next}`);
-  }
-  if (text.includes(section)) return text.replace(section, `${section}${nl}mIntValues=(${entry})`);
-  return `${text}${text && !text.endsWith(nl) ? nl : ''}${section}${nl}mIntValues=(${entry})${nl}`;
+export function withGameSetting(ini, list, key, value) {
+    const text = String(ini);
+    const entry = `("${key}", ${value})`;
+    const keyRe = new RegExp(`\\("${key.replace(/\./g, '\\.')}",\\s*("[^"]*"|-?[\\d.]+)\\)`);
+    const found = text.match(keyRe);
+    if (found) return found[1] === String(value) ? null : text.replace(keyRe, entry);
+    const nl = text.includes('\r\n') ? '\r\n' : '\n';
+    const section = '[/Script/FactoryGame.FGGameUserSettings]';
+    const lineRe = new RegExp(`^${list}=([^\\r\\n]*)`, 'm'); // [^\r\n]: keep the CRLF line ends
+    const line = lineRe.exec(text);
+    if (line) {
+        const items = line[1].trim();
+        const next = items.startsWith('((') ? `${items.slice(0, -1)},${entry})` : `(${entry})`;
+        return text.replace(lineRe, `${list}=${next}`);
+    }
+    if (text.includes(section)) return text.replace(section, `${section}${nl}${list}=(${entry})`);
+    return `${text}${text && !text.endsWith(nl) ? nl : ''}${section}${nl}${list}=(${entry})${nl}`;
 }
+
+/** GameUserSettings.ini text with FRM's web server autostart switched on, or null when it already is. */
+export const withFrmAutostart = (ini) => withGameSetting(ini, 'mIntValues', AUTOSTART_KEY, 1);
+
+/** GameUserSettings.ini text with FRM's WebSocket push cycle (seconds) set, or null when it already is. */
+export const withFrmPushCycle = (ini, seconds = PUSH_CYCLE_S) => withGameSetting(ini, 'mStringValues', PUSH_CYCLE_KEY, `"${Number(seconds).toFixed(1)}"`);

@@ -1,21 +1,56 @@
 // useState that remembers its value in localStorage (the Work page's projects, tasks and check-offs).
 // Every hook that uses the same key follows the others, so the Doctor, Work and Dashboard agree on shared state
 // (check-offs, hidden problems) without a reload.
-import { useEffect, useRef, useState } from 'react';
+import {useEffect, useRef, useState} from 'react';
+import {storeKey} from './worldscope.js';
 
 const listeners = new Set();
-const read = (key, init) => { try { const x = JSON.parse(localStorage.getItem(key)); return x == null ? init : x; } catch { return init; } };
+const read = (key, init) => {
+    try {
+        const x = JSON.parse(localStorage.getItem(key));
+        return x == null ? init : x;
+    } catch {
+        return init;
+    }
+};
 
-export function useStore(key, init) {
-  const [v, setV] = useState(() => read(key, init));
-  const me = useRef({});
-  useEffect(() => {
-    const f = (k, src, n) => { if (k === key && src !== me.current) setV(n); };
-    listeners.add(f); return () => listeners.delete(f);
-  }, [key]);
-  return [v, (n) => {
-    setV(n);
-    try { localStorage.setItem(key, JSON.stringify(n)); } catch { /* ignore */ }
-    listeners.forEach((f) => f(key, me.current, n));
-  }];
+export function useStore(name, init) {
+    const key = storeKey(name); // some stores are kept per world (worldscope.js)
+    // The value is held with the key it belongs to: a key that changes (per-world stores such as sc-nets-<world>, where
+    // the world name arrives after the first render) reads the new key at once instead of keeping the old key's value.
+    const [state, setState] = useState(() => ({key, v: read(key, init)}));
+    let v = state.v;
+    if (state.key !== key) {
+        v = read(key, init);
+        setState({key, v});
+    }
+    const setV = (n) => setState({key, v: n});
+    const me = useRef({});
+    useEffect(() => {
+        const f = (k, src, n) => {
+            if (k === key && src !== me.current) setState({key, v: n});
+        };
+        listeners.add(f);
+        // Another window of the app (the minimap overlay) changed the same key: follow it.
+        const onStorage = (e) => {
+            if (e.key !== key || e.storageArea !== localStorage) return;
+            try {
+                setState({key, v: e.newValue == null ? init : JSON.parse(e.newValue)});
+            } catch { /* ignore */
+            }
+        };
+        window.addEventListener('storage', onStorage);
+        return () => {
+            listeners.delete(f);
+            window.removeEventListener('storage', onStorage);
+        };
+    }, [key]);
+    return [v, (n) => {
+        setV(n);
+        try {
+            localStorage.setItem(key, JSON.stringify(n));
+        } catch { /* ignore */
+        }
+        listeners.forEach((f) => f(key, me.current, n));
+    }];
 }

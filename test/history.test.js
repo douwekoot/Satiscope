@@ -1,269 +1,294 @@
-import { test } from 'node:test';
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
-import { HistoryStore, metricsOf, cleanHistorySettings, METRICS } from '../src/history.js';
-import { analyze } from '../src/analysis.js';
-import { CompanionServer } from '../src/server.js';
-import { AlertEngine } from '../src/alerts.js';
-import { DEFAULTS, loadConfig } from '../src/config.js';
-import { seedDemoHistory } from '../src/demo.js';
-import { loadFixtures } from './fixtures/load.js';
-import { startCore } from '../src/core.js';
+import {HistoryStore, metricsOf, cleanHistorySettings, METRICS} from '../src/history.js';
+import {analyze} from '../src/analysis.js';
+import {CompanionServer} from '../src/server.js';
+import {AlertEngine} from '../src/alerts.js';
+import {DEFAULTS, loadConfig} from '../src/config.js';
+import {seedDemoHistory} from '../src/demo.js';
+import {loadFixtures} from './fixtures/load.js';
+import {startCore} from '../src/core.js';
 
 const DAY = 86400000;
 const MIN = 60000;
 const T0 = Date.UTC(2026, 0, 10, 12, 0, 0);
-const summary = () => analyze([{ time: T0, data: loadFixtures(), errors: {} }]);
-const row = (n) => ({ powerUsedMW: n, powerCapacityMW: 100, machinesTotal: 10, topItem: 'Iron Plate', topItemNetPerMin: n });
+const summary = () => analyze([{time: T0, data: loadFixtures(), errors: {}}]);
+const row = (n) => ({
+    powerUsedMW: n,
+    powerCapacityMW: 100,
+    machinesTotal: 10,
+    topItem: 'Iron Plate',
+    topItemNetPerMin: n
+});
 
 function request(port, method, p, body, headers = {}) {
-  return new Promise((resolve, reject) => {
-    const data = body === undefined ? null : JSON.stringify(body);
-    const req = http.request({ host: '127.0.0.1', port, path: p, method, headers: {
-      Host: `127.0.0.1:${port}`,
-      ...(data ? { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` } : {}),
-      ...headers,
-    } }, (res) => {
-      let b = '';
-      res.on('data', (c) => (b += c));
-      res.on('end', () => resolve({ status: res.statusCode, body: b, json: () => JSON.parse(b) }));
+    return new Promise((resolve, reject) => {
+        const data = body === undefined ? null : JSON.stringify(body);
+        const req = http.request({
+            host: '127.0.0.1', port, path: p, method, headers: {
+                Host: `127.0.0.1:${port}`,
+                ...(data ? {'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`} : {}),
+                ...headers,
+            }
+        }, (res) => {
+            let b = '';
+            res.on('data', (c) => (b += c));
+            res.on('end', () => resolve({status: res.statusCode, body: b, json: () => JSON.parse(b)}));
+        });
+        req.on('error', reject);
+        if (data) req.write(data);
+        req.end();
     });
-    req.on('error', reject);
-    if (data) req.write(data);
-    req.end();
-  });
 }
 
 test('history: metricsOf turns a Summary into a compact row', () => {
-  const m = metricsOf(summary());
-  assert.deepEqual(Object.keys(m), Object.keys(METRICS));
-  assert.ok(m.powerCapacityMW > 0);
-  assert.equal(m.machinesTotal, 40);
-  assert.ok(Number.isInteger(m.storageFull));
-  assert.equal(typeof m.topItem, 'string');
-  const empty = metricsOf(analyze([]));
-  assert.equal(empty.powerUsedMW, null);
-  assert.equal(empty.topItem, null);
+    const m = metricsOf(summary());
+    assert.deepEqual(Object.keys(m), Object.keys(METRICS));
+    assert.ok(m.powerCapacityMW > 0);
+    assert.equal(m.machinesTotal, 40);
+    assert.ok(Number.isInteger(m.storageFull));
+    assert.equal(typeof m.topItem, 'string');
+    const empty = metricsOf(analyze([]));
+    assert.equal(empty.powerUsedMW, null);
+    assert.equal(empty.topItem, null);
 });
 
 test('history: a database from an older version gets the newer columns and keeps its rows', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'hist-'));
-  const file = path.join(dir, 'old.sqlite');
-  const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(file);
-  db.exec('CREATE TABLE samples (t INTEGER PRIMARY KEY, powerUsedMW REAL)');
-  db.exec(`INSERT INTO samples (t, powerUsedMW) VALUES (${T0 - MIN}, 5)`);
-  db.close();
-  const s = new HistoryStore({ file, sampleSeconds: 60, now: () => T0 });
-  s.insertRow(T0, { powerUsedMW: 6, powerMaxMW: 9 });
-  assert.deepEqual(s.db.prepare('SELECT powerMaxMW FROM samples ORDER BY t').all().map((r) => r.powerMaxMW), [null, 9]);
-  s.close?.();
+    const dir = mkdtempSync(path.join(tmpdir(), 'hist-'));
+    const file = path.join(dir, 'old.sqlite');
+    const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(file);
+    db.exec('CREATE TABLE samples (t INTEGER PRIMARY KEY, powerUsedMW REAL)');
+    db.exec(`INSERT INTO samples (t, powerUsedMW) VALUES (${T0 - MIN}, 5)`);
+    db.close();
+    const s = new HistoryStore({file, sampleSeconds: 60, now: () => T0});
+    s.insertRow(T0, {powerUsedMW: 6, powerMaxMW: 9});
+    assert.deepEqual(s.db.prepare('SELECT powerMaxMW FROM samples ORDER BY t').all().map((r) => r.powerMaxMW), [null, 9]);
+    s.close?.();
 });
 
 test('history: samples at most once per sampleSeconds, even across a restart', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'hist-'));
-  const file = path.join(dir, 'h.sqlite');
-  let now = T0;
-  const s = new HistoryStore({ file, sampleSeconds: 60, now: () => now });
-  const sum = summary();
-  assert.equal(s.record(sum, T0), true);
-  assert.equal(s.record(sum, T0 + 30000), false, 'inside the interval');
-  assert.equal(s.record(sum, T0 + 59999), false);
-  assert.equal(s.record(sum, T0 + 60000), true);
-  assert.equal(s.info().samples, 2);
-  s.close();
-  const again = new HistoryStore({ file, sampleSeconds: 60, now: () => T0 + 61000 });
-  assert.equal(again.record(sum, T0 + 61000), false, 'restart keeps the last sample time');
-  assert.equal(again.record(sum, T0 + 120000), true);
-  assert.equal(again.info().storage, 'file');
-  assert.ok(again.info().sizeBytes > 0);
-  again.close();
+    const dir = mkdtempSync(path.join(tmpdir(), 'hist-'));
+    const file = path.join(dir, 'h.sqlite');
+    let now = T0;
+    const s = new HistoryStore({file, sampleSeconds: 60, now: () => now});
+    const sum = summary();
+    assert.equal(s.record(sum, T0), true);
+    assert.equal(s.record(sum, T0 + 30000), false, 'inside the interval');
+    assert.equal(s.record(sum, T0 + 59999), false);
+    assert.equal(s.record(sum, T0 + 60000), true);
+    assert.equal(s.info().samples, 2);
+    s.close();
+    const again = new HistoryStore({file, sampleSeconds: 60, now: () => T0 + 61000});
+    assert.equal(again.record(sum, T0 + 61000), false, 'restart keeps the last sample time');
+    assert.equal(again.record(sum, T0 + 120000), true);
+    assert.equal(again.info().storage, 'file');
+    assert.ok(again.info().sizeBytes > 0);
+    again.close();
 });
 
 test('history: retention prunes on write; 0 days keeps and records nothing', () => {
-  let now = T0;
-  const s = new HistoryStore({ retentionDays: 2, sampleSeconds: 10, now: () => now });
-  s.insertRow(T0 - 3 * DAY, row(1));
-  s.insertRow(T0 - 1 * DAY, row(2));
-  assert.equal(s.info().samples, 2);
-  now = T0;
-  assert.equal(s.record(summary(), T0), true);
-  const info = s.info();
-  assert.equal(info.samples, 2, 'the 3-day-old row is gone');
-  assert.equal(info.oldest, T0 - DAY);
-  s.setOptions({ retentionDays: 1 });
-  assert.equal(s.info().samples, 2, 'exactly one day old is kept');
-  s.setOptions({ retentionDays: 0 });
-  assert.equal(s.info().samples, 0, 'off removes everything');
-  assert.equal(s.active, false);
-  assert.equal(s.record(summary(), T0 + DAY), false);
-  s.setOptions({ retentionDays: 5, enabled: false });
-  assert.equal(s.record(summary(), T0 + DAY), false, 'disabled');
-  s.setOptions({ enabled: true });
-  assert.equal(s.record(summary(), T0 + DAY), true);
+    let now = T0;
+    const s = new HistoryStore({retentionDays: 2, sampleSeconds: 10, now: () => now});
+    s.insertRow(T0 - 3 * DAY, row(1));
+    s.insertRow(T0 - 1 * DAY, row(2));
+    assert.equal(s.info().samples, 2);
+    now = T0;
+    assert.equal(s.record(summary(), T0), true);
+    const info = s.info();
+    assert.equal(info.samples, 2, 'the 3-day-old row is gone');
+    assert.equal(info.oldest, T0 - DAY);
+    s.setOptions({retentionDays: 1});
+    assert.equal(s.info().samples, 2, 'exactly one day old is kept');
+    s.setOptions({retentionDays: 0});
+    assert.equal(s.info().samples, 0, 'off removes everything');
+    assert.equal(s.active, false);
+    assert.equal(s.record(summary(), T0 + DAY), false);
+    s.setOptions({retentionDays: 5, enabled: false});
+    assert.equal(s.record(summary(), T0 + DAY), false, 'disabled');
+    s.setOptions({enabled: true});
+    assert.equal(s.record(summary(), T0 + DAY), true);
 });
 
 test('history: query buckets by step (avg, max for incidents), picks the biggest item, validates input', () => {
-  const s = new HistoryStore({ now: () => T0 + 10 * MIN });
-  for (let i = 0; i < 10; i++) {
-    s.insertRow(T0 + i * MIN, { ...row(i), trainsDerailed: i === 3 ? 1 : 0, topItemNetPerMin: i === 4 ? -50 : i, topItem: i === 4 ? 'Screw' : 'Iron Plate' });
-  }
-  const q = s.query({ from: T0, to: T0 + 10 * MIN, stepSeconds: 300, metrics: ['powerUsedMW', 'trainsDerailed', 'topItem', 'topItemNetPerMin'] });
-  assert.equal(q.stepSeconds, 300);
-  assert.equal(q.t.length, 2);
-  assert.deepEqual(q.series.powerUsedMW, [2, 7]); // avg of 0..4 and 5..9
-  assert.deepEqual(q.series.trainsDerailed, [1, 0]);
-  assert.deepEqual(q.series.topItem, ['Screw', 'Iron Plate']);
-  assert.deepEqual(q.series.topItemNetPerMin, [-50, 9]);
-  assert.equal(Object.keys(q.series).length, 4);
-  // default step = the sample interval, all metrics
-  const all = s.query({ from: T0, to: T0 + 10 * MIN });
-  assert.equal(all.t.length, 10);
-  assert.deepEqual(Object.keys(all.series), Object.keys(METRICS));
-  // a wide range gets a step big enough for at most 2000 points
-  assert.ok(s.query({ from: T0 - 30 * DAY, to: T0 }).stepSeconds >= 1296);
-  assert.throws(() => s.query({ from: T0, to: T0 - 1 }), RangeError);
-  assert.throws(() => s.query({ metrics: ['nope'] }), /unknown metric/);
-  assert.throws(() => s.query({ stepSeconds: -5 }), RangeError);
-  assert.throws(() => s.query({ from: 'x' }), RangeError);
-  s.close();
+    const s = new HistoryStore({now: () => T0 + 10 * MIN});
+    for (let i = 0; i < 10; i++) {
+        s.insertRow(T0 + i * MIN, {
+            ...row(i),
+            trainsDerailed: i === 3 ? 1 : 0,
+            topItemNetPerMin: i === 4 ? -50 : i,
+            topItem: i === 4 ? 'Screw' : 'Iron Plate'
+        });
+    }
+    const q = s.query({
+        from: T0,
+        to: T0 + 10 * MIN,
+        stepSeconds: 300,
+        metrics: ['powerUsedMW', 'trainsDerailed', 'topItem', 'topItemNetPerMin']
+    });
+    assert.equal(q.stepSeconds, 300);
+    assert.equal(q.t.length, 2);
+    assert.deepEqual(q.series.powerUsedMW, [2, 7]); // avg of 0..4 and 5..9
+    assert.deepEqual(q.series.trainsDerailed, [1, 0]);
+    assert.deepEqual(q.series.topItem, ['Screw', 'Iron Plate']);
+    assert.deepEqual(q.series.topItemNetPerMin, [-50, 9]);
+    assert.equal(Object.keys(q.series).length, 4);
+    // default step = the sample interval, all metrics
+    const all = s.query({from: T0, to: T0 + 10 * MIN});
+    assert.equal(all.t.length, 10);
+    assert.deepEqual(Object.keys(all.series), Object.keys(METRICS));
+    // a wide range gets a step big enough for at most 2000 points
+    assert.ok(s.query({from: T0 - 30 * DAY, to: T0}).stepSeconds >= 1296);
+    assert.throws(() => s.query({from: T0, to: T0 - 1}), RangeError);
+    assert.throws(() => s.query({metrics: ['nope']}), /unknown metric/);
+    assert.throws(() => s.query({stepSeconds: -5}), RangeError);
+    assert.throws(() => s.query({from: 'x'}), RangeError);
+    s.close();
 });
 
 test('history: cleanHistorySettings validates and clamps nothing silently', () => {
-  assert.deepEqual(cleanHistorySettings({ enabled: false, retentionDays: 7, sampleSeconds: 120 }), { enabled: false, retentionDays: 7, sampleSeconds: 120 });
-  assert.deepEqual(cleanHistorySettings({ retentionDays: 0 }), { retentionDays: 0 });
-  assert.deepEqual(cleanHistorySettings({ junk: 1 }), {}, 'unknown keys are ignored');
-  for (const bad of [
-    null, [], 'x', { enabled: 'yes' }, { retentionDays: -1 }, { retentionDays: 3651 }, { retentionDays: 1.5 }, { retentionDays: '7' },
-    { retentionDays: null }, { retentionDays: true }, { sampleSeconds: 9 }, { sampleSeconds: 3601 },
-  ]) assert.throws(() => cleanHistorySettings(bad), Error, JSON.stringify(bad));
+    assert.deepEqual(cleanHistorySettings({enabled: false, retentionDays: 7, sampleSeconds: 120}), {
+        enabled: false,
+        retentionDays: 7,
+        sampleSeconds: 120
+    });
+    assert.deepEqual(cleanHistorySettings({retentionDays: 0}), {retentionDays: 0});
+    assert.deepEqual(cleanHistorySettings({junk: 1}), {}, 'unknown keys are ignored');
+    for (const bad of [
+        null, [], 'x', {enabled: 'yes'}, {retentionDays: -1}, {retentionDays: 3651}, {retentionDays: 1.5}, {retentionDays: '7'},
+        {retentionDays: null}, {retentionDays: true}, {sampleSeconds: 9}, {sampleSeconds: 3601},
+    ]) assert.throws(() => cleanHistorySettings(bad), Error, JSON.stringify(bad));
 });
 
 test('history: config defaults and merge', () => {
-  assert.deepEqual(DEFAULTS.history, { enabled: true, retentionDays: 30, sampleSeconds: 60 });
-  const dir = mkdtempSync(path.join(tmpdir(), 'hist-'));
-  const file = path.join(dir, 'c.json');
-  writeFileSync(file, JSON.stringify({ history: { retentionDays: 7 } }));
-  assert.deepEqual(loadConfig(file).history, { enabled: true, retentionDays: 7, sampleSeconds: 60 });
-  const example = JSON.parse(readFileSync(new URL('../companion.config.example.json', import.meta.url), 'utf8'));
-  assert.deepEqual(example.history, DEFAULTS.history);
+    assert.deepEqual(DEFAULTS.history, {enabled: true, retentionDays: 30, sampleSeconds: 60});
+    const dir = mkdtempSync(path.join(tmpdir(), 'hist-'));
+    const file = path.join(dir, 'c.json');
+    writeFileSync(file, JSON.stringify({history: {retentionDays: 7}}));
+    assert.deepEqual(loadConfig(file).history, {enabled: true, retentionDays: 7, sampleSeconds: 60});
+    const example = JSON.parse(readFileSync(new URL('../companion.config.example.json', import.meta.url), 'utf8'));
+    assert.deepEqual(example.history, DEFAULTS.history);
 });
 
 test('history: endpoints /api/history and /api/history/info', async (t) => {
-  const store = new HistoryStore({ now: () => T0 + 10 * MIN });
-  for (let i = 0; i < 10; i++) store.insertRow(T0 + i * MIN, row(i));
-  const srv = new CompanionServer({ port: 0, history: store, fetchFn: async () => [] });
-  const addr = await srv.listen();
-  srv.port = addr.port;
-  t.after(() => srv.close());
-  const port = addr.port;
+    const store = new HistoryStore({now: () => T0 + 10 * MIN});
+    for (let i = 0; i < 10; i++) store.insertRow(T0 + i * MIN, row(i));
+    const srv = new CompanionServer({port: 0, history: store, fetchFn: async () => []});
+    const addr = await srv.listen();
+    srv.port = addr.port;
+    t.after(() => srv.close());
+    const port = addr.port;
 
-  const info = (await request(port, 'GET', '/api/history/info')).json();
-  assert.equal(info.samples, 10);
-  assert.equal(info.retentionDays, 30);
-  assert.equal(info.newest, T0 + 9 * MIN);
+    const info = (await request(port, 'GET', '/api/history/info')).json();
+    assert.equal(info.samples, 10);
+    assert.equal(info.retentionDays, 30);
+    assert.equal(info.newest, T0 + 9 * MIN);
 
-  const r = await request(port, 'GET', `/api/history?from=${T0}&to=${T0 + 10 * MIN}&step=300&metrics=powerUsedMW,machinesTotal`);
-  assert.equal(r.status, 200);
-  const h = r.json();
-  assert.deepEqual(h.series.powerUsedMW, [2, 7]);
-  assert.deepEqual(Object.keys(h.series), ['powerUsedMW', 'machinesTotal']);
-  // ISO dates work too
-  const iso = (await request(port, 'GET', `/api/history?from=${new Date(T0).toISOString()}&to=${new Date(T0 + 10 * MIN).toISOString()}&metrics=powerUsedMW`)).json();
-  assert.equal(iso.t.length, 10);
-  assert.equal((await request(port, 'GET', '/api/history?metrics=bogus')).status, 400);
-  assert.equal((await request(port, 'GET', '/api/history?from=yesterday')).status, 400);
-  assert.equal((await request(port, 'GET', '/api/history?step=abc')).status, 400);
-  assert.equal((await request(port, 'GET', '/api/history', undefined, { Host: 'evil.example' })).status, 403);
+    const r = await request(port, 'GET', `/api/history?from=${T0}&to=${T0 + 10 * MIN}&step=300&metrics=powerUsedMW,machinesTotal`);
+    assert.equal(r.status, 200);
+    const h = r.json();
+    assert.deepEqual(h.series.powerUsedMW, [2, 7]);
+    assert.deepEqual(Object.keys(h.series), ['powerUsedMW', 'machinesTotal']);
+    // ISO dates work too
+    const iso = (await request(port, 'GET', `/api/history?from=${new Date(T0).toISOString()}&to=${new Date(T0 + 10 * MIN).toISOString()}&metrics=powerUsedMW`)).json();
+    assert.equal(iso.t.length, 10);
+    assert.equal((await request(port, 'GET', '/api/history?metrics=bogus')).status, 400);
+    assert.equal((await request(port, 'GET', '/api/history?from=yesterday')).status, 400);
+    assert.equal((await request(port, 'GET', '/api/history?step=abc')).status, 400);
+    assert.equal((await request(port, 'GET', '/api/history', undefined, {Host: 'evil.example'})).status, 403);
 
-  const none = new CompanionServer({ port: 0, fetchFn: async () => [] });
-  const a2 = await none.listen();
-  none.port = a2.port;
-  t.after(() => none.close());
-  assert.equal((await request(a2.port, 'GET', '/api/history')).status, 503);
-  assert.equal((await request(a2.port, 'GET', '/api/history/info')).status, 503);
+    const none = new CompanionServer({port: 0, fetchFn: async () => []});
+    const a2 = await none.listen();
+    none.port = a2.port;
+    t.after(() => none.close());
+    assert.equal((await request(a2.port, 'GET', '/api/history')).status, 503);
+    assert.equal((await request(a2.port, 'GET', '/api/history/info')).status, 503);
 });
 
 test('history: /api/settings reads and changes history (same-origin JSON only, validated, saved)', async (t) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'hist-'));
-  const file = path.join(dir, 'config.json');
-  writeFileSync(file, JSON.stringify({ port: 9000, history: { retentionDays: 30 } }));
-  const store = new HistoryStore({ now: () => T0 });
-  store.insertRow(T0 - 10 * DAY, row(1));
-  const srv = new CompanionServer({ port: 0, history: store, alertEngine: new AlertEngine(), settingsFile: file });
-  const addr = await srv.listen();
-  srv.port = addr.port;
-  t.after(() => srv.close());
-  const port = addr.port;
+    const dir = mkdtempSync(path.join(tmpdir(), 'hist-'));
+    const file = path.join(dir, 'config.json');
+    writeFileSync(file, JSON.stringify({port: 9000, history: {retentionDays: 30}}));
+    const store = new HistoryStore({now: () => T0});
+    store.insertRow(T0 - 10 * DAY, row(1));
+    const srv = new CompanionServer({port: 0, history: store, alertEngine: new AlertEngine(), settingsFile: file});
+    const addr = await srv.listen();
+    srv.port = addr.port;
+    t.after(() => srv.close());
+    const port = addr.port;
 
-  const got = (await request(port, 'GET', '/api/settings')).json();
-  assert.deepEqual(got.history, { enabled: true, retentionDays: 30, sampleSeconds: 60 });
-  assert.deepEqual(got.defaults.history, DEFAULTS.history);
+    const got = (await request(port, 'GET', '/api/settings')).json();
+    assert.deepEqual(got.history, {enabled: true, retentionDays: 30, sampleSeconds: 60});
+    assert.deepEqual(got.defaults.history, DEFAULTS.history);
 
-  assert.equal((await request(port, 'POST', '/api/settings', { history: { retentionDays: 7 } }, { Origin: 'https://evil.example' })).status, 403);
-  assert.equal((await request(port, 'POST', '/api/settings', { history: { retentionDays: 7 } }, { Origin: '' })).status, 403);
-  assert.equal((await request(port, 'POST', '/api/settings', { history: { retentionDays: 7 } }, { 'Content-Type': 'text/plain' })).status, 403);
-  for (const bad of [{ retentionDays: -1 }, { retentionDays: 'x' }, { sampleSeconds: 5 }, { enabled: 1 }, null]) {
-    assert.equal((await request(port, 'POST', '/api/settings', { history: bad })).status, 400, JSON.stringify(bad));
-  }
-  assert.equal((await request(port, 'POST', '/api/settings', {})).status, 400, 'nothing to change');
-  // a bad history part rejects the whole post: alerts are not applied either
-  assert.equal((await request(port, 'POST', '/api/settings', { alerts: { fuse: false }, history: { retentionDays: -1 } })).status, 400);
-  assert.equal(srv.alertEngine.opts.fuse, true);
-  assert.equal(store.opts.retentionDays, 30);
+    assert.equal((await request(port, 'POST', '/api/settings', {history: {retentionDays: 7}}, {Origin: 'https://evil.example'})).status, 403);
+    assert.equal((await request(port, 'POST', '/api/settings', {history: {retentionDays: 7}}, {Origin: ''})).status, 403);
+    assert.equal((await request(port, 'POST', '/api/settings', {history: {retentionDays: 7}}, {'Content-Type': 'text/plain'})).status, 403);
+    for (const bad of [{retentionDays: -1}, {retentionDays: 'x'}, {sampleSeconds: 5}, {enabled: 1}, null]) {
+        assert.equal((await request(port, 'POST', '/api/settings', {history: bad})).status, 400, JSON.stringify(bad));
+    }
+    assert.equal((await request(port, 'POST', '/api/settings', {})).status, 400, 'nothing to change');
+    // a bad history part rejects the whole post: alerts are not applied either
+    assert.equal((await request(port, 'POST', '/api/settings', {
+        alerts: {fuse: false},
+        history: {retentionDays: -1}
+    })).status, 400);
+    assert.equal(srv.alertEngine.opts.fuse, true);
+    assert.equal(store.opts.retentionDays, 30);
 
-  const ok = await request(port, 'POST', '/api/settings', { history: { retentionDays: 7, sampleSeconds: 120 } });
-  assert.equal(ok.status, 200);
-  assert.deepEqual(ok.json().history, { enabled: true, retentionDays: 7, sampleSeconds: 120 });
-  assert.equal(store.info().samples, 0, 'rows older than the new retention are pruned');
-  const saved = JSON.parse(readFileSync(file, 'utf8'));
-  assert.deepEqual(saved.history, { enabled: true, retentionDays: 7, sampleSeconds: 120 });
-  assert.equal(saved.port, 9000, 'other settings stay');
+    const ok = await request(port, 'POST', '/api/settings', {history: {retentionDays: 7, sampleSeconds: 120}});
+    assert.equal(ok.status, 200);
+    assert.deepEqual(ok.json().history, {enabled: true, retentionDays: 7, sampleSeconds: 120});
+    assert.equal(store.info().samples, 0, 'rows older than the new retention are pruned');
+    const saved = JSON.parse(readFileSync(file, 'utf8'));
+    assert.deepEqual(saved.history, {enabled: true, retentionDays: 7, sampleSeconds: 120});
+    assert.equal(saved.port, 9000, 'other settings stay');
 
-  // alerts and history in one post
-  const both = await request(port, 'POST', '/api/settings', { alerts: { fuse: false }, history: { enabled: false } });
-  assert.equal(both.status, 200);
-  assert.equal(both.json().alerts.fuse, false);
-  assert.equal(both.json().history.enabled, false);
+    // alerts and history in one post
+    const both = await request(port, 'POST', '/api/settings', {alerts: {fuse: false}, history: {enabled: false}});
+    assert.equal(both.status, 200);
+    assert.equal(both.json().alerts.fuse, false);
+    assert.equal(both.json().history.enabled, false);
 
-  // without a history store the change is refused
-  const bare = new CompanionServer({ port: 0, alertEngine: new AlertEngine() });
-  const a2 = await bare.listen();
-  bare.port = a2.port;
-  t.after(() => bare.close());
-  assert.equal((await request(a2.port, 'POST', '/api/settings', { history: { retentionDays: 7 } })).status, 409);
+    // without a history store the change is refused
+    const bare = new CompanionServer({port: 0, alertEngine: new AlertEngine()});
+    const a2 = await bare.listen();
+    bare.port = a2.port;
+    t.after(() => bare.close());
+    assert.equal((await request(a2.port, 'POST', '/api/settings', {history: {retentionDays: 7}})).status, 409);
 });
 
 test('history: demo seed gives a plausible past with every metric', () => {
-  const s = new HistoryStore({ now: () => T0 });
-  seedDemoHistory(s, { days: 2, now: T0 });
-  const info = s.info();
-  assert.equal(info.samples, 2 * 1440 + 1);
-  const q = s.query({ from: T0 - DAY, to: T0, stepSeconds: 3600 });
-  assert.equal(q.t.length, 25);
-  for (const [name, values] of Object.entries(q.series)) assert.ok(values.some((v) => v !== null), name);
-  const used = q.series.powerUsedMW;
-  assert.ok(Math.max(...used) > Math.min(...used), 'power varies over the day');
-  assert.ok(q.series.powerUsedMW.every((v, i) => v <= q.series.powerCapacityMW[i]));
-  s.close();
+    const s = new HistoryStore({now: () => T0});
+    seedDemoHistory(s, {days: 2, now: T0});
+    const info = s.info();
+    assert.equal(info.samples, 2 * 1440 + 1);
+    const q = s.query({from: T0 - DAY, to: T0, stepSeconds: 3600});
+    assert.equal(q.t.length, 25);
+    for (const [name, values] of Object.entries(q.series)) assert.ok(values.some((v) => v !== null), name);
+    const used = q.series.powerUsedMW;
+    assert.ok(Math.max(...used) > Math.min(...used), 'power varies over the day');
+    assert.ok(q.series.powerUsedMW.every((v, i) => v <= q.series.powerCapacityMW[i]));
+    s.close();
 });
 
 test('core: headless run with history in memory records samples and serves the API', async (t) => {
-  const lines = [];
-  const core = await startCore({
-    host: 'http://127.0.0.1:1', intervalS: 5, port: 0, demo: true, log: (l) => lines.push(l),
-    history: { sampleSeconds: 10 }, alerts: {},
-  });
-  t.after(() => core.stop());
-  // demo seeds the past; the first poll adds a live row
-  await new Promise((r) => core.poller.once('snapshot', r));
-  const port = core.server.http.address().port;
-  core.server.port = port;
-  const status = await request(port, 'GET', '/api/status');
-  assert.equal(status.status, 200);
-  const info = (await request(port, 'GET', '/api/history/info')).json();
-  assert.ok(info.samples > 4000);
-  assert.ok(lines.every((l) => !/poll \d+ ms/.test(l)), 'no per-poll summary without printSummary');
+    const lines = [];
+    const core = await startCore({
+        host: 'http://127.0.0.1:1', intervalS: 5, port: 0, demo: true, log: (l) => lines.push(l),
+        history: {sampleSeconds: 10}, alerts: {},
+    });
+    t.after(() => core.stop());
+    // demo seeds the past; the first poll adds a live row
+    await new Promise((r) => core.poller.once('snapshot', r));
+    const port = core.server.http.address().port;
+    core.server.port = port;
+    const status = await request(port, 'GET', '/api/status');
+    assert.equal(status.status, 200);
+    const info = (await request(port, 'GET', '/api/history/info')).json();
+    assert.ok(info.samples > 4000);
+    assert.ok(lines.every((l) => !/poll \d+ ms/.test(l)), 'no per-poll summary without printSummary');
 });

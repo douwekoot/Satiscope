@@ -1,78 +1,175 @@
 // Live data from the companion on the same origin: /api/status, /api/live, /api/tips, /api/alerts and the
 // /api/events stream. One provider at the top of the app; pages read it with useCompanion().
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
+
+import {setWorldScope} from './worldscope.js';
 
 const Ctx = createContext(null);
 export const useCompanion = () => useContext(Ctx);
 
+/* While an update is restarting the app: whole seconds left, counting 2 then 1 (null when not restarting). The
+   installer's own time varies, so the count only tells that the restart has begun; it stays at 1 until the page reloads. */
+export function useRestartCountdown(update) {
+    const restarting = update?.busy === 'restarting';
+    const [left, setLeft] = useState(null);
+    useEffect(() => {
+        if (!restarting) {
+            setLeft(null);
+            return undefined;
+        }
+        setLeft(2);
+        const id = setTimeout(() => setLeft(1), 1000);
+        return () => clearTimeout(id);
+    }, [restarting]);
+    return restarting ? left ?? 2 : null;
+}
+
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${url}: ${r.status}`))));
 
-export function CompanionProvider({ children }) {
-  const [status, setStatus] = useState(null); // { online, summary, health, save }
-  const [live, setLive] = useState(null);
-  const [tips, setTips] = useState([]);
-  const [alerts, setAlerts] = useState([]);
-  const [connected, setConnected] = useState(false);
-  const [updatedAt, setUpdatedAt] = useState(null);
-  const [staticAt, setStaticAt] = useState(0); // changes when the companion has reloaded the static layers
-  const [refreshing, setRefreshing] = useState(false);
-  const [update, setUpdate] = useState(null); // /api/update: { current, available, latest, error, busy, tokenSet, canInstall }; null when not offered
-  const alertListeners = useRef(new Set());
+export function CompanionProvider({children}) {
+    const [status, setStatus] = useState(null); // { online, summary, health, save }
+    const [live, setLive] = useState(null);
+    const [tips, setTips] = useState([]);
+    const [alerts, setAlerts] = useState([]);
+    const [connected, setConnected] = useState(false);
+    const [updatedAt, setUpdatedAt] = useState(null);
+    const [staticAt, setStaticAt] = useState(0); // changes when the companion has reloaded the static layers
+    const [refreshing, setRefreshing] = useState(false);
+    const [update, setUpdate] = useState(null); // /api/update: { current, available, latest, error, busy, tokenSet, canInstall }; null when not offered
+    const [unreachable, setUnreachable] = useState(false);
+    const [server, setServer] = useState(null); // the dedicated server (/api/server); null when the companion has none
+    const alertListeners = useRef(new Set());
+    const world = useRef(null);
+    const followed = useRef(null);
 
-  useEffect(() => {
-    let closed = false;
-    getJson('/api/live').then((d) => { if (!closed && d && Object.keys(d).length) { setLive(d); setUpdatedAt(Date.now()); } }).catch(() => {});
-    getJson('/api/update').then((d) => !closed && setUpdate(d)).catch(() => {});
-    getJson('/api/alerts').then((d) => !closed && setAlerts(d)).catch(() => {});
-    const es = new EventSource('/api/events');
-    es.onopen = () => setConnected(true);
-    es.onerror = () => setConnected(false); // EventSource reconnects by itself
-    const on = (name, fn) => es.addEventListener(name, (e) => { try { fn(JSON.parse(e.data)); } catch { /* ignore a bad frame */ } });
-    on('status', (d) => setStatus(d));
-    on('live', (d) => { setLive(d); setUpdatedAt(Date.now()); });
-    on('tips', (d) => setTips((old) => {
-      // The first frame is the whole feed, later frames add to it.
-      const seen = new Set(old.map((t) => t.id));
-      return [...old, ...d.filter((t) => !seen.has(t.id))].slice(-60);
-    }));
-    on('alerts', (d) => { setAlerts((old) => [...old, ...d].slice(-30)); alertListeners.current.forEach((fn) => fn(d)); });
-    on('static', (d) => setStaticAt(d.at));
-    on('update', (d) => setUpdate(d));
-    return () => { closed = true; es.close(); };
-  }, []);
+    useEffect(() => {
+        let closed = false;
+        getJson('/api/live').then((d) => {
+            if (!closed && d && Object.keys(d).length) {
+                setLive(d);
+                setUpdatedAt(Date.now());
+            }
+        }).catch(() => {
+        });
+        getJson('/api/update').then((d) => !closed && setUpdate(d)).catch(() => {
+        });
+        getJson('/api/server').then((d) => !closed && setServer(d)).catch(() => {
+        });
+        getJson('/api/alerts').then((d) => !closed && setAlerts(d)).catch(() => {
+        });
+        const es = new EventSource('/api/events');
+        es.onopen = () => setConnected(true);
+        es.onerror = () => {
+            setConnected(false); // EventSource reconnects by itself
+            setUnreachable(true);
+        };
+        const on = (name, fn) => es.addEventListener(name, (e) => {
+            try {
+                fn(JSON.parse(e.data));
+            } catch { /* ignore a bad frame */
+            }
+        });
+        on('status', (d) => {
+            setWorldScope(d.world); // before anything renders for this world
+            const shown = d.world?.shown ?? null;
+            if (world.current !== shown) {
+                world.current = shown;
+                staticCache = null;
+            }
+            // Another world is followed: the feed and the alert list were about the previous one.
+            const now = d.world?.followed ?? null;
+            if (followed.current && now && followed.current !== now) {
+                setTips([]);
+                setAlerts([]);
+            }
+            if (now) followed.current = now;
+            setStatus(d);
+        });
+        on('live', (d) => {
+            setLive(d);
+            setUpdatedAt(Date.now());
+        });
+        on('tips', (d) => setTips((old) => {
+            // The first frame is the whole feed, later frames add to it.
+            const seen = new Set(old.map((t) => t.id));
+            return [...old, ...d.filter((t) => !seen.has(t.id))].slice(-60);
+        }));
+        on('alerts', (d) => {
+            setAlerts((old) => [...old, ...d].slice(-30));
+            alertListeners.current.forEach((fn) => fn(d));
+        });
+        on('static', (d) => setStaticAt(d.at));
+        on('update', (d) => setUpdate(d));
+        on('server', (d) => setServer(d));
+        return () => {
+            closed = true;
+            es.close();
+        };
+    }, []);
 
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
-    try { await getJson('/api/refresh'); } catch { /* the status line shows the state */ } finally { setRefreshing(false); }
-  }, []);
+    const refresh = useCallback(async () => {
+        setRefreshing(true);
+        try {
+            await getJson('/api/refresh');
+        } catch { /* the status line shows the state */
+        } finally {
+            setRefreshing(false);
+        }
+    }, []);
 
-  const onAlerts = useCallback((fn) => { alertListeners.current.add(fn); return () => alertListeners.current.delete(fn); }, []);
+    const onAlerts = useCallback((fn) => {
+        alertListeners.current.add(fn);
+        return () => alertListeners.current.delete(fn);
+    }, []);
 
-  const value = useMemo(
-    () => ({ status, live, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update }),
-    [status, live, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update],
-  );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+    // Pages only get data of the world the status names: live data of another one waits for its status.
+    const shown = status?.world?.shown;
+    const match = live && shown && live.world && live.world !== shown ? null : live;
+    const away = !!status?.world?.away;
+    const value = useMemo(
+        () => ({
+            status, live: match, tips: away ? [] : tips, alerts: away ? [] : alerts, connected, updatedAt, staticAt,
+            refresh, refreshing, onAlerts, update, server,
+        }),
+        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server],
+    );
+    // Nothing renders before the first status: until it names the world, a page could write into the wrong one's stores.
+    return <Ctx.Provider value={value}>{status || unreachable ? children : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;
 }
 
 // The static layers (belts, rails, power lines, about 1 MB): loaded on first use and again when the companion reloads them.
 let staticCache = null;
+
 export function useStaticLayers() {
-  const { staticAt } = useCompanion();
-  const [layers, setLayers] = useState(staticCache?.layers ?? null);
-  useEffect(() => {
-    let live = true;
-    if (staticCache && staticCache.at === staticAt) { setLayers(staticCache.layers); return undefined; }
-    getJson('/api/static').then((d) => { staticCache = { at: staticAt, layers: d }; if (live) setLayers(d); }).catch(() => {});
-    return () => { live = false; };
-  }, [staticAt]);
-  return layers;
+    const {staticAt} = useCompanion();
+    const [layers, setLayers] = useState(staticCache?.layers ?? null);
+    useEffect(() => {
+        let live = true;
+        if (staticCache && staticCache.at === staticAt) {
+            setLayers(staticCache.layers);
+            return undefined;
+        }
+        getJson('/api/static').then((d) => {
+            staticCache = {at: staticAt, layers: d};
+            if (live) setLayers(d);
+        }).catch(() => {
+        });
+        return () => {
+            live = false;
+        };
+    }, [staticAt]);
+    return layers;
 }
 
-// 'live' | 'paused' | 'closed' | 'loading': what the header and banner show.
-export function gameState({ status, connected }) {
-  if (!connected && !status) return 'loading';
-  if (!status) return 'loading';
-  if (status.online) return status.health?.paused ? 'paused' : 'live';
-  return 'closed';
+/* True while the figures on screen come from a .sav: no power, tips or doctor, and item rates are estimates. */
+export const fromSave = (status) => !!status?.save && !status.online;
+
+// 'live' | 'paused' | 'menu' | 'closed' | 'away' | 'loading': what the header shows.
+export function gameState({status, connected}) {
+    if (!connected && !status) return 'loading';
+    if (!status) return 'loading';
+    if (status.world?.away) return 'away'; // another world than the followed one: saved data
+    if (status.online) return status.health?.paused ? 'paused' : 'live';
+    if (status.game?.running === true && status.online === false) return 'menu';
+    return 'closed';
 }

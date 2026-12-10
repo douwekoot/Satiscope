@@ -46,37 +46,76 @@ export function parseWork(text) {
         return {ok: false, errors: [`The file is not valid JSON (${e.message}).`]};
     }
     if (!isObj(raw)) return {ok: false, errors: ['The file must hold one JSON object.']};
-    if (raw.format !== FORMAT) return {ok: false, errors: [`"format" must be "${FORMAT}"; this is not a Satiscope work list.`]};
-    if (!Number.isInteger(raw.version) || raw.version < 1) return {ok: false, errors: ['"version" must be a whole number, 1 or higher.']};
-    if (raw.version > VERSION) return {ok: false, errors: [`This file is version ${raw.version}; this Satiscope reads up to version ${VERSION}. Update Satiscope.`]};
+    if (raw.format !== FORMAT) return {
+        ok: false,
+        errors: [`"format" must be "${FORMAT}"; this is not a Satiscope work list.`]
+    };
+    if (!Number.isInteger(raw.version) || raw.version < 1) return {
+        ok: false,
+        errors: ['"version" must be a whole number, 1 or higher.']
+    };
+    if (raw.version > VERSION) return {
+        ok: false,
+        errors: [`This file is version ${raw.version}; this Satiscope reads up to version ${VERSION}. Update Satiscope.`]
+    };
 
     const str = (v, path, max, what) => {
-        if (typeof v !== 'string' || !v.trim()) { errors.push(`${path}: ${what} must be non-empty text.`); return null; }
-        if (v.trim().length > max) { errors.push(`${path}: ${what} is longer than ${max} characters.`); return null; }
+        if (typeof v !== 'string' || !v.trim()) {
+            errors.push(`${path}: ${what} must be non-empty text.`);
+            return null;
+        }
+        if (v.trim().length > max) {
+            errors.push(`${path}: ${what} is longer than ${max} characters.`);
+            return null;
+        }
         return v.trim();
     };
     const list = (v, path, max) => {
         if (v == null) return [];
-        if (!Array.isArray(v)) { errors.push(`${path}: must be a list.`); return []; }
-        if (v.length > max) { errors.push(`${path}: more than ${max} entries.`); return []; }
+        if (!Array.isArray(v)) {
+            errors.push(`${path}: must be a list.`);
+            return [];
+        }
+        if (v.length > max) {
+            errors.push(`${path}: more than ${max} entries.`);
+            return [];
+        }
         return v;
     };
     const doneOf = (v, path) => {
         if (v == null) return false;
-        if (typeof v !== 'boolean') { errors.push(`${path}: "done" must be true or false.`); return false; }
+        if (typeof v !== 'boolean') {
+            errors.push(`${path}: "done" must be true or false.`);
+            return false;
+        }
         return v;
     };
     let taskCount = 0;
     const tasks = (v, path) => list(v, path, MAX.tasks).map((t, i) => {
         const at = `${path}[${i}]`;
-        if (++taskCount > MAX.tasks) { if (taskCount === MAX.tasks + 1) errors.push(`More than ${MAX.tasks} tasks in total.`); return null; }
-        if (typeof t === 'string') { const s = str(t, at, MAX.text, 'the task'); return s ? {text: s, done: false, subtasks: []} : null; }
-        if (!isObj(t)) { errors.push(`${at}: a task is text or an object with "text".`); return null; }
+        if (++taskCount > MAX.tasks) {
+            if (taskCount === MAX.tasks + 1) errors.push(`More than ${MAX.tasks} tasks in total.`);
+            return null;
+        }
+        if (typeof t === 'string') {
+            const s = str(t, at, MAX.text, 'the task');
+            return s ? {text: s, done: false, subtasks: []} : null;
+        }
+        if (!isObj(t)) {
+            errors.push(`${at}: a task is text or an object with "text".`);
+            return null;
+        }
         const s = str(t.text, `${at}.text`, MAX.text, '"text"');
         const subtasks = list(t.subtasks, `${at}.subtasks`, MAX.subtasks).map((st, j) => {
             const sat = `${at}.subtasks[${j}]`;
-            if (typeof st === 'string') { const x = str(st, sat, MAX.text, 'the subtask'); return x ? {text: x, done: false} : null; }
-            if (!isObj(st)) { errors.push(`${sat}: a subtask is text or an object with "text".`); return null; }
+            if (typeof st === 'string') {
+                const x = str(st, sat, MAX.text, 'the subtask');
+                return x ? {text: x, done: false} : null;
+            }
+            if (!isObj(st)) {
+                errors.push(`${sat}: a subtask is text or an object with "text".`);
+                return null;
+            }
             const x = str(st.text, `${sat}.text`, MAX.text, '"text"');
             const d = doneOf(st.done, sat);
             return x ? {text: x, done: d} : null;
@@ -88,11 +127,17 @@ export function parseWork(text) {
     const data = {projects: [], tasks: tasks(raw.tasks, 'tasks')};
     list(raw.projects, 'projects', MAX.projects).forEach((p, i) => {
         const at = `projects[${i}]`;
-        if (!isObj(p)) { errors.push(`${at}: a project is an object with "name".`); return; }
+        if (!isObj(p)) {
+            errors.push(`${at}: a project is an object with "name".`);
+            return;
+        }
         const name = str(p.name, `${at}.name`, MAX.name, '"name"');
         const phases = list(p.phases, `${at}.phases`, MAX.phases).map((ph, j) => {
             const pat = `${at}.phases[${j}]`;
-            if (!isObj(ph)) { errors.push(`${pat}: a phase is an object with "name".`); return null; }
+            if (!isObj(ph)) {
+                errors.push(`${pat}: a phase is an object with "name".`);
+                return null;
+            }
             const pn = str(ph.name, `${pat}.name`, MAX.name, '"name"');
             const t = tasks(ph.tasks, `${pat}.tasks`);
             return pn ? {name: pn, tasks: t} : null;
@@ -118,10 +163,19 @@ export function mergeWork(state, data, now = Date.now()) {
     const put = (list, projectId, phaseId) => {
         for (const t of list) {
             const same = userTasks.some((u) => norm(u.text) === norm(t.text) && effProject(u) === projectId && (u.phase || 'own') === phaseId);
-            if (same) { added.skipped++; continue; }
+            if (same) {
+                added.skipped++;
+                continue;
+            }
             const key = `u-${now}-${n++}`;
             userTasks.push({key, text: t.text, phase: phaseId, project: projectId, area: null});
-            if (t.subtasks.length) extra[key] = {subs: t.subtasks.map((s, i) => ({id: now + i + n * 1000, text: s.text, done: s.done}))};
+            if (t.subtasks.length) extra[key] = {
+                subs: t.subtasks.map((s, i) => ({
+                    id: now + i + n * 1000,
+                    text: s.text,
+                    done: s.done
+                }))
+            };
             if (t.done) done[key] = now;
             added.tasks++;
         }

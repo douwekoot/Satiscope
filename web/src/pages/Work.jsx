@@ -8,7 +8,6 @@ import {
     Button,
     Card,
     Checkbox,
-    Drawer,
     Descriptions,
     Dropdown,
     Empty,
@@ -40,10 +39,11 @@ import {
     EllipsisOutlined,
     EyeInvisibleOutlined,
     EyeOutlined,
+    HolderOutlined,
     PlusOutlined,
     RightOutlined,
     UploadOutlined,
-    UnorderedListOutlined, DownSquareOutlined, UpSquareOutlined,
+    UnorderedListOutlined,
 } from '@ant-design/icons';
 import {C} from '../theme.js';
 import {useCompanion} from '../companion.jsx';
@@ -55,20 +55,9 @@ import {ArrowLeftOutlined} from '@ant-design/icons';
 import {buildModel} from '../model.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
+import {PHASE_LABEL, PHASE_ORDER, headOf} from '../shared.js';
 import {withContext} from '../contextmenu.jsx';
 import {EXTENSION, exportWork, mergeWork, parseWork} from '../workfile.js';
-
-// "own" is the phase of your tasks that sit in no phase.
-export const PHASE_LABEL = {
-    own: 'No phase',
-    power: 'Power circuits',
-    floors: 'Clear floors and storage',
-    stock: 'Outposts',
-    local: 'Local parts',
-    ore: 'Miners',
-    fix: 'Fix factories'
-};
-export const PHASE_ORDER = ['own', 'fix', 'power', 'floors', 'stock', 'local', 'ore'];
 
 /* Impact, rule-based: machines without power first, then machines starved, then MW at stake, then machines to remove. */
 const impactOf = (a, t) => {
@@ -82,12 +71,11 @@ const impactOf = (a, t) => {
         label: `${a.starved} starved, ${a.pct}% productive`,
         sev: 'orange'
     };
-    if (t.phase === 'power') return {score: 100 + (a.peakMw || 0) / 10, label: `${fmt(a.peakMw)} MW peak`, sev: null};
+    if (t.phase === 'power') return {score: 100 + (a.peakMw || 0) / 10, label: a.peakMw ? `${fmt(a.peakMw)} MW peak` : null, sev: null};
     return {score: 10 + a.machines, label: `${a.machines} machine${a.machines === 1 ? '' : 's'}`, sev: null};
 };
 
 /* The row shows only the verb and the object of a rule sentence ("Retire 3 Coal Generators"); the full sentence is in the details. */
-export const headOf = (text) => text.split(/[:.;]/)[0].trim() || text;
 
 function TaskDrawer({
                         t,
@@ -121,9 +109,13 @@ function TaskDrawer({
             <Flex vertical gap={20}>
                 {back || t.area || pin.length || !t.rule ? <Flex gap={8} wrap>
                     {back ? <Button size="small" icon={<ArrowLeftOutlined/>} onClick={back}>Back</Button> : null}
-                    {t.area ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `area:${t.area.id}`)}>View on map</Button> : null}
-                    {pin.length ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `taskpins:${t.key}`)}>{pin.length === 1 ? 'View pin on map' : `View ${pin.length} pins on map`}</Button> : null}
-                    {!t.rule ? <Button size="small" icon={<Tabler name="map-pin"/>} onClick={() => { window.location.hash = `/map?show=${encodeURIComponent(`newpin:${t.key}`)}&title=${encodeURIComponent(t.text)}`; }}>{pin.length ? 'Add another pin' : 'Add pin on map'}</Button> : null}
+                    {t.area ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `area:${t.area.id}`)}>View
+                        on map</Button> : null}
+                    {pin.length ? <Button size="small" icon={<AimOutlined/>}
+                                          onClick={() => go('map', `taskpins:${t.key}`)}>{pin.length === 1 ? 'View pin on map' : `View ${pin.length} pins on map`}</Button> : null}
+                    {!t.rule ? <Button size="small" icon={<Tabler name="map-pin"/>} onClick={() => {
+                        window.location.hash = `/map?show=${encodeURIComponent(`newpin:${t.key}`)}&title=${encodeURIComponent(t.text)}`;
+                    }}>{pin.length ? 'Add another pin' : 'Add pin on map'}</Button> : null}
                 </Flex> : null}
                 <Flex gap={12} align="flex-start">
                     <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label="Task done"
@@ -151,12 +143,27 @@ function TaskDrawer({
                         children: <Flex align="center" gap={6}>{t.impact.sev ?
                             <Mark sev={t.impact.sev} size={10}/> : null}{t.impact.label}</Flex>
                     }] : []),
+                    ...(t.needs?.length ? [{
+                        key: 'n',
+                        label: 'Needs',
+                        children: (
+                            <Flex wrap gap={4}>
+                                {t.needs.map((n) => (
+                                    <Tag key={n.name} style={{margin: 0}}>
+                                        {n.name}{n.perMin != null ? <span className="num"> · {n.perMin}/min</span> : null}
+                                    </Tag>
+                                ))}
+                            </Flex>
+                        )
+                    }] : []),
                     {
                         key: 's',
                         label: 'From',
                         children: t.rule ?
                             <Flex align="center" gap={6}><ControlOutlined style={{color: C.text3}}/>Suggested by a fixed
-                                rule</Flex> : t.doctor ? <Flex align="center" gap={6}><MedicineBoxOutlined style={{color: C.text3}}/>Added from the Doctor</Flex> : 'Added by you'
+                                rule</Flex> : t.doctor ?
+                                <Flex align="center" gap={6}><MedicineBoxOutlined style={{color: C.text3}}/>Added from
+                                    the Doctor</Flex> : 'Added by you'
                     },
                     {
                         key: 'j', label: 'Project', children: (
@@ -167,7 +174,7 @@ function TaskDrawer({
                                         label: 'Suggested'
                                     }] : []), ...projects.map((p) => ({value: p.id, label: p.name})), {
                                         value: 'none',
-                                        label: 'Uncategorized'
+                                        label: 'Uncategorised'
                                     }]}/>
                         )
                     },
@@ -219,11 +226,28 @@ function ProjectDetails({p, tasks, done, phases, areaName, onClose, onRename, on
                ]}>
             <Flex vertical gap={16}>
                 <Descriptions size="small" column={1} items={p.system ? [
-                    {key: 't', label: 'Tasks', children: `${tasks.filter((t) => !done[t.key]).length} open, ${tasks.filter((t) => done[t.key]).length} done`},
+                    {
+                        key: 't',
+                        label: 'Tasks',
+                        children: `${tasks.filter((t) => !done[t.key]).length} open, ${tasks.filter((t) => done[t.key]).length} done`
+                    },
                 ] : [
-                    {key: 'a', label: 'Areas', children: (p.areas || []).length ? <Flex gap={6} wrap>{p.areas.map((id) => <Tag key={id} style={{margin: 0}}>{areaName(id)}</Tag>)}</Flex> : 'None'},
-                    {key: 't', label: 'Tasks', children: `${tasks.filter((t) => !done[t.key]).length} open, ${tasks.filter((t) => done[t.key]).length} done`},
-                    {key: 'p', label: 'Phases', children: phases.length ? phases.map((x) => x.label).join(', ') : 'None'},
+                    {
+                        key: 'a',
+                        label: 'Areas',
+                        children: (p.areas || []).length ? <Flex gap={6} wrap>{p.areas.map((id) => <Tag key={id}
+                                                                                                        style={{margin: 0}}>{areaName(id)}</Tag>)}</Flex> : 'None'
+                    },
+                    {
+                        key: 't',
+                        label: 'Tasks',
+                        children: `${tasks.filter((t) => !done[t.key]).length} open, ${tasks.filter((t) => done[t.key]).length} done`
+                    },
+                    {
+                        key: 'p',
+                        label: 'Phases',
+                        children: phases.length ? phases.map((x) => x.label).join(', ') : 'None'
+                    },
                 ]}/>
                 <TaskList tasks={tasks} done={done}/>
             </Flex>
@@ -240,9 +264,19 @@ function PhaseDetails({title, custom, project, tasks, done, onClose, onRename, o
                ] : null}>
             <Flex vertical gap={16}>
                 <Descriptions size="small" column={1} items={[
-                    {key: 'k', label: 'From', children: custom ? 'Added by you' : <Flex align="center" gap={6}><ControlOutlined style={{color: C.text3}}/>A fixed rule phase</Flex>},
+                    {
+                        key: 'k',
+                        label: 'From',
+                        children: custom ? 'Added by you' :
+                            <Flex align="center" gap={6}><ControlOutlined style={{color: C.text3}}/>A fixed rule
+                                phase</Flex>
+                    },
                     ...(custom && project ? [{key: 'j', label: 'Project', children: project.name}] : []),
-                    {key: 't', label: 'Tasks', children: `${tasks.filter((t) => !done[t.key]).length} open, ${tasks.filter((t) => done[t.key]).length} done`},
+                    {
+                        key: 't',
+                        label: 'Tasks',
+                        children: `${tasks.filter((t) => !done[t.key]).length} open, ${tasks.filter((t) => done[t.key]).length} done`
+                    },
                 ]}/>
                 <TaskList tasks={tasks} done={done}/>
             </Flex>
@@ -286,7 +320,7 @@ function PhaseAdd({onAdd, label}) {
 function NewProject({open, onClose, onSave, areas}) {
     const [form] = Form.useForm();
     return (
-        <Modal open={open} title="New project" okText="Create" onCancel={onClose} destroyOnHidden
+        <Modal open={open} title="New project" okText="Create" centered onCancel={onClose} destroyOnHidden
                onOk={() => form.validateFields().then((v) => {
                    onSave({id: `p-${Date.now()}`, name: v.name.trim(), areas: v.areas || []});
                    form.resetFields();
@@ -327,16 +361,21 @@ export default function Work({go}) {
         if (!['all', 'none', 'rules'].includes(scope) && !projects.some((p) => p.id === scope)) setScope('all');
     }, [scope, projects]);
     const [showDone, setShowDone] = useStore('sc-work-show-done', false);
-    const [showSug, setShowSug] = useStore('sc-work-show-suggested', true); // All tasks shows the rule-based suggestions unless switched off
+    const [showSug, setShowSug] = useStore('sc-work-show-suggested', false); // All tasks hides the rule-based suggestions until switched on
     // Opened from the Map ("Work →" under a pin or area): #/work?show=task:<key>&from=<map target>. Back returns there.
     const hashQ = useMemo(() => new URLSearchParams(window.location.hash.split('?')[1] || ''), []);
     const from = hashQ.get('from');
-    const [openKey, setOpenKey] = useState(() => { const s = hashQ.get('show'); return s && s.startsWith('task:') ? s.slice(5) : null; });
+    const [openKey, setOpenKey] = useState(() => {
+        const s = hashQ.get('show');
+        return s && s.startsWith('task:') ? s.slice(5) : null;
+    });
     const [pins] = usePins(status?.health?.world || 'default');
     const backToMap = from ? () => go('map', from) : null;
     const CATS = useCategories(status?.health?.world || 'default');
     // A task's area category: its area's, else that of the first pin of an area you drew.
-    useEffect(() => { if (group === 'category' && !CATS.cats.length) setGroup('phase'); }, [group, CATS.cats.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        if (group === 'category' && !CATS.cats.length) setGroup('phase');
+    }, [group, CATS.cats.length]); // eslint-disable-line react-hooks/exhaustive-deps
     const catIdOf = (t) => (t.area ? CATS.of[areaKey(t.area.id)] : pinsOf(t).map((id) => CATS.of[id]).find(Boolean)) || null;
     const [adding, setAdding] = useState(false);
     const [renameFor, setRenameFor] = useState(null); // { kind: 'task' | 'project', id } while the rename window is open
@@ -358,7 +397,7 @@ export default function Work({go}) {
         area: t.area ? M.areaById[t.area] : null
     })), ...TASKS], [userTasks, TASKS, M]);
 
-    /* A task's project: your choice, else the project that lists its area, else Suggested (rules) or Uncategorized. */
+    /* A task's project: your choice, else the project that lists its area, else Suggested (rules) or Uncategorised. */
     const projectOf = (t) => {
         const x = extra[t.key];
         if (x?.project) return x.project;
@@ -400,7 +439,7 @@ export default function Work({go}) {
     const projectChoices = (t) => [...(t.rule ? [{
         value: 'rules',
         label: 'Suggested'
-    }] : []), ...projects.map((p) => ({value: p.id, label: p.name})), {value: 'none', label: 'Uncategorized'}];
+    }] : []), ...projects.map((p) => ({value: p.id, label: p.name})), {value: 'none', label: 'Uncategorised'}];
     const canProject = (t, proj) => proj !== 'all' && proj !== projectOf(t) && (proj !== 'rules' || t.rule);
     /* Every move keeps the state before it, so the message can undo it. */
     const moved = (t, where) => {
@@ -431,7 +470,7 @@ export default function Work({go}) {
     };
     const setProject = (t, proj) => {
         if (!canProject(t, proj)) return;
-        moved(t, proj === 'none' ? 'Uncategorized' : proj === 'rules' ? 'Suggested' : projects.find((p) => p.id === proj)?.name || proj);
+        moved(t, proj === 'none' ? 'Uncategorised' : proj === 'rules' ? 'Suggested' : projects.find((p) => p.id === proj)?.name || proj);
         setExtra({...extra, [t.key]: {...(extra[t.key] || {}), project: proj}});
     };
     const dragT = drag ? ALL.find((t) => t.key === drag) : null;
@@ -472,7 +511,10 @@ export default function Work({go}) {
     /* Rename and delete: your own tasks and projects. Rule tasks come from the game and cannot be renamed or deleted. */
     const saveRename = () => renameForm.validateFields().then((v) => {
         const name = v.name.trim();
-        if (renameFor.kind === 'task') setUserTasks(userTasks.map((u) => (u.key === renameFor.id ? {...u, text: name} : u)));
+        if (renameFor.kind === 'task') setUserTasks(userTasks.map((u) => (u.key === renameFor.id ? {
+            ...u,
+            text: name
+        } : u)));
         else setProjects(projects.map((p) => (p.id === renameFor.id ? {...p, name} : p)));
         setRenameFor(null);
     });
@@ -480,40 +522,71 @@ export default function Work({go}) {
         renameForm.setFieldsValue({name});
         setRenameFor({kind, id});
     };
-    const deleteTask = (t) => modal.confirm({
-        title: `Delete the task "${t.text}"?`, content: 'It is removed from the list for good.',
-        okText: 'Delete task', okButtonProps: {danger: true}, cancelText: 'Keep it',
-        onOk: () => {
-            setUserTasks(userTasks.filter((u) => u.key !== t.key));
-            const e = {...extra};
-            delete e[t.key];
-            setExtra(e);
-            const d = {...done};
-            delete d[t.key];
-            setDone(d);
-            if (openKey === t.key) setOpenKey(null);
-        },
-    });
-    const deleteProject = (p) => modal.confirm({
-        title: `Delete the project "${p.name}"?`, content: 'Its tasks stay and move to Uncategorized. Its phases are removed.',
-        okText: 'Delete project', okButtonProps: {danger: true}, cancelText: 'Keep it',
-        onOk: () => {
-            setExtra(Object.fromEntries(Object.entries(extra).map(([k, x]) => [k, x?.project === p.id ? (({project, ...rest}) => rest)(x) : x])));
-            setUserTasks(userTasks.map((u) => (u.project === p.id ? {...u, project: 'none'} : u)));
-            const ph = {...phaseMap};
-            delete ph[p.id];
-            setPhaseMap(ph);
-            setProjects(projects.filter((x) => x.id !== p.id));
-            if (scope === p.id) setScope('all');
-            setProjectOpen(null);
-        },
-    });
+    const deleteTask = (t) => {
+        const prev = {userTasks, extra, done};
+        setUserTasks(userTasks.filter((u) => u.key !== t.key));
+        const e = {...extra};
+        delete e[t.key];
+        setExtra(e);
+        const d = {...done};
+        delete d[t.key];
+        setDone(d);
+        if (openKey === t.key) setOpenKey(null);
+        const mk = `del-task-${Date.now()}`;
+        message.info({
+            key: mk, duration: 6,
+            content: <span>Deleted “{t.text}”. <Button size="small" type="link" onClick={() => {
+                setUserTasks(prev.userTasks);
+                setExtra(prev.extra);
+                setDone(prev.done);
+                message.destroy(mk);
+            }}>Undo</Button></span>,
+        });
+    };
+    const deleteProject = (p) => {
+        const prev = {extra, userTasks, phaseMap, projects, scope};
+        setExtra(Object.fromEntries(Object.entries(extra).map(([k, x]) => [k, x?.project === p.id ? (({
+                                                                                                          project,
+                                                                                                          ...rest
+                                                                                                      }) => rest)(x) : x])));
+        setUserTasks(userTasks.map((u) => (u.project === p.id ? {...u, project: 'none'} : u)));
+        const ph = {...phaseMap};
+        delete ph[p.id];
+        setPhaseMap(ph);
+        setProjects(projects.filter((x) => x.id !== p.id));
+        if (scope === p.id) setScope('all');
+        setProjectOpen(null);
+        const mk = `del-proj-${Date.now()}`;
+        message.info({
+            key: mk, duration: 6,
+            content: <span>Deleted project “{p.name}”. <Button size="small" type="link" onClick={() => {
+                setExtra(prev.extra);
+                setUserTasks(prev.userTasks);
+                setPhaseMap(prev.phaseMap);
+                setProjects(prev.projects);
+                setScope(prev.scope);
+                message.destroy(mk);
+            }}>Undo</Button></span>,
+        });
+    };
+    const deletePhase = (pid, title) => {
+        const prev = myPhases;
+        setMy(myPhases.filter((x) => x.id !== pid));
+        const mk = `del-ph-${Date.now()}`;
+        message.info({
+            key: mk, duration: 6,
+            content: <span>Deleted phase “{title}”. <Button size="small" type="link" onClick={() => {
+                setMy(prev);
+                message.destroy(mk);
+            }}>Undo</Button></span>,
+        });
+    };
     /* Right-click on a project in the list on the left. */
     const projectCtx = (p) => [[
         {key: 'details', icon: <EyeOutlined/>, label: 'Open details'},
         {key: 'rename', icon: <EditOutlined/>, label: 'Rename'},
         {type: 'divider'},
-        {key: 'delete', icon: <DeleteOutlined/>, label: 'Delete project', danger: true},
+        {key: 'delete', icon: <DeleteOutlined/>, label: 'Delete project'},
     ], (key) => {
         if (key === 'details') setProjectOpen(p.id); else if (key === 'rename') askRename('project', p.id, p.name); else deleteProject(p);
     }];
@@ -521,8 +594,17 @@ export default function Work({go}) {
     /* Work list files (.stsc, src/workfile.js, docs/work-list-format.md): export your projects and tasks, import by merging. */
     const fileInput = useRef(null);
     const exportList = () => {
-        if (!userTasks.length && !projects.length) { message.info('Nothing to export yet. Add a project or a task first.'); return; }
-        const blob = new Blob([JSON.stringify(exportWork({projects, phaseMap, userTasks, extra, done}), null, 2)], {type: 'application/json'});
+        if (!userTasks.length && !projects.length) {
+            message.info('Nothing to export');
+            return;
+        }
+        const blob = new Blob([JSON.stringify(exportWork({
+            projects,
+            phaseMap,
+            userTasks,
+            extra,
+            done
+        }), null, 2)], {type: 'application/json'});
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = `satiscope-work-${new Date().toISOString().slice(0, 10)}${EXTENSION}`;
@@ -532,27 +614,46 @@ export default function Work({go}) {
     };
     const importList = async (file) => {
         if (!file) return;
-        if (file.size > 2_000_000) { message.error('That file is too large for a work list (over 2 MB).'); return; }
+        if (file.size > 2_000_000) {
+            message.error('That file is too large for a work list (over 2 MB).');
+            return;
+        }
         const res = parseWork(await file.text());
         if (!res.ok) {
             modal.error({
                 title: `Could not import ${file.name}`, centered: true, width: 560, okText: 'Close',
-                content: <Flex vertical gap={8}><span>Nothing was changed. Fix these and try again:</span>
-                    <ul style={{margin: 0, paddingLeft: 20, maxHeight: 240, overflow: 'auto'}}>{res.errors.slice(0, 20).map((e, i) => <li key={i}>{e}</li>)}</ul>
-                    {res.errors.length > 20 ? <span className="sub">+ {res.errors.length - 20} more</span> : null}</Flex>,
+                content: <Flex vertical gap={8}><span>Nothing imported. Fix these first:</span>
+                    <ul style={{
+                        margin: 0,
+                        paddingLeft: 20,
+                        maxHeight: 240,
+                        overflow: 'auto'
+                    }}>{res.errors.slice(0, 20).map((e, i) => <li key={i}>{e}</li>)}</ul>
+                    {res.errors.length > 20 ? <span className="sub">+ {res.errors.length - 20} more</span> : null}
+                </Flex>,
             });
             return;
         }
         const before = {projects, phaseMap, userTasks, extra, done};
         const {state, added} = mergeWork(before, res.data);
-        setProjects(state.projects); setPhaseMap(state.phaseMap); setUserTasks(state.userTasks); setExtra(state.extra); setDone(state.done);
+        setProjects(state.projects);
+        setPhaseMap(state.phaseMap);
+        setUserTasks(state.userTasks);
+        setExtra(state.extra);
+        setDone(state.done);
         const mk = `import-${Date.now()}`;
         message.success({
             key: mk, duration: 8,
-            content: <span>{added.tasks ? `Added ${added.tasks} task${added.tasks === 1 ? '' : 's'}` : 'No new tasks'}{added.projects ? `, ${added.projects} project${added.projects === 1 ? '' : 's'}` : ''}{added.phases ? `, ${added.phases} phase${added.phases === 1 ? '' : 's'}` : ''}{added.skipped ? `. ${added.skipped} already there` : ''}. {added.tasks || added.projects || added.phases ? <Button size="small" type="link" onClick={() => {
-                setProjects(before.projects); setPhaseMap(before.phaseMap); setUserTasks(before.userTasks); setExtra(before.extra); setDone(before.done);
-                message.destroy(mk);
-            }}>Undo</Button> : null}</span>,
+            content:
+                <span>{added.tasks ? `Added ${added.tasks} task${added.tasks === 1 ? '' : 's'}` : 'No new tasks'}{added.projects ? `, ${added.projects} project${added.projects === 1 ? '' : 's'}` : ''}{added.phases ? `, ${added.phases} phase${added.phases === 1 ? '' : 's'}` : ''}{added.skipped ? `. ${added.skipped} already there` : ''}. {added.tasks || added.projects || added.phases ?
+                    <Button size="small" type="link" onClick={() => {
+                        setProjects(before.projects);
+                        setPhaseMap(before.phaseMap);
+                        setUserTasks(before.userTasks);
+                        setExtra(before.extra);
+                        setDone(before.done);
+                        message.destroy(mk);
+                    }}>Undo</Button> : null}</span>,
         });
     };
     const fileCtx = [[
@@ -568,9 +669,12 @@ export default function Work({go}) {
     const inAll = (t) => showSug || !t.rule;
     const scoped = ALL.filter((t) => (scope === 'all' ? inAll(t) : projectOf(t) === scope));
     const rows = scoped.filter((t) => showDone || !done[t.key]);
+    const startTasks = scope === 'all' && !userTasks.length && !showSug
+        ? TASKS.filter((t) => !done[t.key]).slice(0, 3)
+        : [];
     const count = (id) => ALL.filter((t) => (id === 'all' ? inAll(t) : projectOf(t) === id) && !done[t.key]).length;
     const sugN = ALL.filter((t) => t.rule && !done[t.key]).length;
-    const cur = scope === 'all' ? {name: 'All tasks'} : scope === 'none' ? {name: 'Uncategorized'} : scope === 'rules' ? {
+    const cur = scope === 'all' ? {name: 'All tasks'} : scope === 'none' ? {name: 'Uncategorised'} : scope === 'rules' ? {
         name: 'Suggested',
         rules: true
     } : projects.find((p) => p.id === scope) || {name: 'All tasks'};
@@ -585,7 +689,7 @@ export default function Work({go}) {
         label: p.name,
         n: count(p.id),
         areas: p.areas
-    })), {key: 'none', label: 'Uncategorized', n: count('none')},
+    })), {key: 'none', label: 'Uncategorised', n: count('none')},
         {key: 'rules', label: 'Suggested', n: count('rules'), icon: <ControlOutlined/>, system: true}];
 
     const row = (t) => {
@@ -593,6 +697,7 @@ export default function Work({go}) {
         const subs = x.subs || [];
         return (
             <List.Item key={t.key}
+                       tabIndex={0}
                        className={`taskrow${done[t.key] ? ' taskdone' : ''}${drag === t.key ? ' dragging' : ''}`}
                        draggable onDragStart={(e) => {
                 e.dataTransfer.setData('text/plain', t.key);
@@ -605,51 +710,60 @@ export default function Work({go}) {
                        onClick={(e) => {
                            if (!e.target.closest('.ant-checkbox-wrapper, .taskmenu, .ant-dropdown')) setOpenKey(t.key);
                        }}
+                       onKeyDown={(e) => {
+                           if (e.target.closest('input, button, .ant-dropdown')) return;
+                           if (e.key === 'Enter' || e.key === ' ') {
+                               e.preventDefault();
+                               setOpenKey(t.key);
+                           }
+                       }}
                        onContextMenu={withContext(taskCtx(t), (key) => taskPick(t, key))}
                        actions={[
                            <Dropdown key="m" trigger={['click']} menu={{
-                               items: [
-                                   {key: 'phase', label: 'Move to phase', children: phaseMenu(t)},
-                                   {
-                                       key: 'project',
-                                       label: 'Move to project',
-                                       children: projectChoices(t).map((o) => ({
-                                           key: `pr:${o.value}`,
-                                           label: o.label,
-                                           disabled: o.value === projectOf(t)
-                                       }))
-                                   },
-                               ],
+                               items: taskCtx(t),
                                onClick: ({key, domEvent}) => {
                                    domEvent.stopPropagation();
-                                   if (key.startsWith('ph:')) setPhase(t, key.slice(3)); else if (key.startsWith('pr:')) setProject(t, key.slice(3));
+                                   taskPick(t, key);
                                },
                            }}>
                                <Button size="small" type="text" className="taskmenu" icon={<EllipsisOutlined/>}
-                                       aria-label={`Move ${t.text}`} onClick={(e) => e.stopPropagation()}/>
+                                       aria-label={`Actions for ${t.text}`} onClick={(e) => e.stopPropagation()}/>
                            </Dropdown>,
                            ...(narrow ? [] : [<RightOutlined key="r" style={{color: C.text3, fontSize: 12}}
                                                              aria-hidden="true"/>]),
                        ]}>
-                <Flex gap={12} align="center" style={{width: '100%'}}>
-                    <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label={`Done: ${t.text}`}/>
-                    <span className="tasktext" title={t.text}
-                          style={{flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{t.rule ? headOf(t.text) : t.text}</span>
-                    <Flex gap={8} align="center" justify="flex-end" style={{fontSize: 12, color: C.text3, flex: '0 0 auto', whiteSpace: 'nowrap'}}>
+                <div className="taskrow-main">
+                    <div className="taskrow-head">
+                        <span className="taskgrip" aria-hidden="true"><HolderOutlined/></span>
+                        <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label={`Done: ${t.text}`}/>
+                        <span className="tasktext" title={t.text}
+                              style={{
+                                  flex: 1,
+                                  minWidth: 0,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap'
+                              }}>{t.rule ? headOf(t.text) : t.text}</span>
+                    </div>
+                    <div className="taskrow-meta">
                         {t.rule && scope !== 'rules' ?
                             <Tooltip title="Suggested by a fixed rule"><Tag className="ruletag" style={{margin: 0}}
-                                                                            icon={<ControlOutlined/>}>Suggested</Tag></Tooltip> : null}
+                                                                            icon={
+                                                                                <ControlOutlined/>}>Suggested</Tag></Tooltip> : null}
                         {t.doctor ? <Tooltip title="Added from the Doctor"><Tag className="ruletag" style={{margin: 0}}
-                                                                              icon={<MedicineBoxOutlined/>}>Doctor</Tag></Tooltip> : null}
-                        {pinsOf(t).length ? <Tooltip title="Has a pin on the map"><Tag style={{margin: 0}} icon={<Tabler name="map-pin" size={12}/>}>{pinsOf(t).length > 1 ? `${pinsOf(t).length} pins` : 'Pin'}</Tag></Tooltip> : null}
+                                                                                icon={
+                                                                                    <MedicineBoxOutlined/>}>Doctor</Tag></Tooltip> : null}
+                        {pinsOf(t).length ? <Tooltip title="Has a pin on the map"><Tag style={{margin: 0}}
+                                                                                       icon={<Tabler name="map-pin"
+                                                                                                     size={12} style={{verticalAlign: 'middle'}}/>}>{pinsOf(t).length > 1 ? `${pinsOf(t).length} pins` : 'Pin'}</Tag></Tooltip> : null}
                         {group !== 'area' && t.area ? <span>{t.area.name}</span> : null}
                         {group !== 'phase' ? <Tag style={{margin: 0}}>{phaseName(phaseOf(t))}</Tag> : null}
                         {t.impact ? <Flex align="center" gap={4}>{t.impact.sev ?
                             <Mark sev={t.impact.sev} size={10}/> : null}{t.impact.label}</Flex> : null}
-                        {subs.length ? <Tag style={{margin: 0}} icon={
-                            <UnorderedListOutlined/>}>{subs.filter((y) => y.done).length}/{subs.length}</Tag> : null}
-                    </Flex>
-                </Flex>
+                        {subs.length ? <Tag className="num" style={{margin: 0}} icon={
+                                                                    <UnorderedListOutlined/>}>{subs.filter((y) => y.done).length}/{subs.length}</Tag> : null}
+                    </div>
+                </div>
             </List.Item>
         );
     };
@@ -660,8 +774,20 @@ export default function Work({go}) {
         ...(t.area ? [{key: 'map', icon: <AimOutlined/>, label: 'Show on map'}] : []),
         {type: 'divider'},
         {key: 'phase', label: 'Move to phase', children: phaseMenu(t)},
-        {key: 'project', label: 'Move to project', children: projectChoices(t).map((o) => ({key: `pr:${o.value}`, label: o.label, disabled: o.value === projectOf(t)}))},
-        ...(t.rule ? [] : [{type: 'divider'}, {key: 'rename', icon: <EditOutlined/>, label: 'Rename'}, {key: 'delete', icon: <DeleteOutlined/>, label: 'Delete task', danger: true}]),
+        {
+            key: 'project',
+            label: 'Move to project',
+            children: projectChoices(t).map((o) => ({
+                key: `pr:${o.value}`,
+                label: o.label,
+                disabled: o.value === projectOf(t)
+            }))
+        },
+        ...(t.rule ? [] : [{type: 'divider'}, {key: 'rename', icon: <EditOutlined/>, label: 'Rename'}, {
+            key: 'delete',
+            icon: <DeleteOutlined/>,
+            label: 'Delete task'
+        }]),
     ];
     const taskPick = (t, key) => {
         if (key === 'done') toggle(t.key); else if (key === 'open') setOpenKey(t.key); else if (key === 'map') go('map', `area:${t.area.id}`);
@@ -676,41 +802,40 @@ export default function Work({go}) {
             {key: 'up', icon: <ArrowUpOutlined/>, label: 'Move phase up', disabled: ci === 0},
             {key: 'down', icon: <ArrowDownOutlined/>, label: 'Move phase down', disabled: ci === myPhases.length - 1},
             {type: 'divider'},
-            {key: 'delete', icon: <DeleteOutlined/>, label: 'Delete phase', danger: true},
+            {key: 'delete', icon: <DeleteOutlined/>, label: 'Delete phase'},
         ]),
     ], (key) => {
         if (key === 'details') setPhaseOpen({id: pid, title});
-        else if (key === 'rename') { phaseForm.setFieldsValue({name: title}); setPhaseModal({id: pid}); }
-        else if (key === 'up') movePhase(ci, -1); else if (key === 'down') movePhase(ci, 1);
-        else modal.confirm({
-            title: `Delete the phase "${title}"?`, content: 'Its tasks stay in the project and go back to their own phase.',
-            okText: 'Delete phase', okButtonProps: {danger: true}, cancelText: 'Keep it', onOk: () => setMy(myPhases.filter((x) => x.id !== pid)),
-        });
+        else if (key === 'rename') {
+            phaseForm.setFieldsValue({name: title});
+            setPhaseModal({id: pid});
+        } else if (key === 'up') movePhase(ci, -1); else if (key === 'down') movePhase(ci, 1);
+        else deletePhase(pid, title);
     }];
     const groups = group === 'category'
         ? [...CATS.cats.map((c) => [c.name, rows.filter((t) => catIdOf(t) === c.id)]), ['No category', rows.filter((t) => !CATS.cats.some((c) => c.id === catIdOf(t)))]].filter(([, r]) => r.length)
         : group === 'area'
-        ? [...M.areas.map((a) => [a.name, rows.filter((t) => t.area === a)]), ['No area', rows.filter((t) => !t.area)]].filter(([, r]) => r.length)
-        : group === 'project' && scope === 'all'
-            ? [
-                ...projects.map((p) => [p.name, rows.filter((t) => projectOf(t) === p.id)]),
-                ['Uncategorized', rows.filter((t) => projectOf(t) === 'none')],
-                ['Suggested', rows.filter((t) => projectOf(t) === 'rules')],
-            ].filter(([, r]) => r.length)
-            : [
-            // a project shows all its own phases (empty ones too, to add to); other views show the own phases that have tasks
-            // while done tasks are hidden, a phase whose tasks are all done goes too; a phase with no tasks at all stays
-            ...(isProject ? myPhases.filter((ph) => showDone || rows.some((t) => phaseOf(t) === ph.id) || !scoped.some((t) => phaseOf(t) === ph.id)) : Object.values(phaseMap).flat().filter((ph) => rows.some((t) => phaseOf(t) === ph.id)))
-                .map((ph) => [ph.label, rows.filter((t) => phaseOf(t) === ph.id), ph.id]),
-            // rule phases with tasks; "No phase" also while a task is dragged, so it can be dropped there
-            ...PHASE_ORDER.map((p) => [PHASE_LABEL[p], rows.filter((t) => phaseOf(t) === p), p])
-                .filter(([, r, p]) => r.length || (p === 'own' && dragT && !dragT.rule)),
-        ];
+            ? [...M.areas.map((a) => [a.name, rows.filter((t) => t.area === a)]), ['No area', rows.filter((t) => !t.area)]].filter(([, r]) => r.length)
+            : group === 'project' && scope === 'all'
+                ? [
+                    ...projects.map((p) => [p.name, rows.filter((t) => projectOf(t) === p.id)]),
+                    ['Uncategorised', rows.filter((t) => projectOf(t) === 'none')],
+                    ['Suggested', rows.filter((t) => projectOf(t) === 'rules')],
+                ].filter(([, r]) => r.length)
+                : [
+                    // a project shows all its own phases (empty ones too, to add to); other views show the own phases that have tasks
+                    // while done tasks are hidden, a phase whose tasks are all done goes too; a phase with no tasks at all stays
+                    ...(isProject ? myPhases.filter((ph) => showDone || rows.some((t) => phaseOf(t) === ph.id) || !scoped.some((t) => phaseOf(t) === ph.id)) : Object.values(phaseMap).flat().filter((ph) => rows.some((t) => phaseOf(t) === ph.id)))
+                        .map((ph) => [ph.label, rows.filter((t) => phaseOf(t) === ph.id), ph.id]),
+                    // rule phases with tasks; "No phase" also while a task is dragged, so it can be dropped there
+                    ...PHASE_ORDER.map((p) => [PHASE_LABEL[p], rows.filter((t) => phaseOf(t) === p), p])
+                        .filter(([, r, p]) => r.length || (p === 'own' && dragT && !dragT.rule)),
+                ];
     const openT = ALL.find((t) => t.key === openKey);
     const doneN = scoped.filter((t) => done[t.key]).length;
 
     const nav = narrow
-        ? <Select value={scope} onChange={setScope} style={{width: '100%'}}
+        ? <Select aria-label="Project" value={scope} onChange={setScope} style={{width: '100%'}}
                   options={scopeItems.map((s) => ({value: s.key, label: `${s.label} (${s.n})`}))}/>
         : (
             <Card size="small" title="Projects" className="projnav"
@@ -725,7 +850,11 @@ export default function Work({go}) {
                           label: <Flex justify="space-between"
                                        align="center" {...dropOn(`pr:${s.key}`, dragT && canProject(dragT, s.key), () => setProject(dragT, s.key))}
                                        onContextMenu={projects.some((p) => p.id === s.key) ? withContext(...projectCtx(projects.find((p) => p.id === s.key)))
-                                           : s.key === 'all' || s.key === 'none' || s.key === 'rules' ? withContext([{key: 'details', icon: <EyeOutlined/>, label: 'Open details'}], () => setProjectOpen(s.key)) : undefined}><span>{s.label}</span><span
+                                           : s.key === 'all' || s.key === 'none' || s.key === 'rules' ? withContext([{
+                                               key: 'details',
+                                               icon: <EyeOutlined/>,
+                                               label: 'Open details'
+                                           }], () => setProjectOpen(s.key)) : undefined}><span>{s.label}</span><span
                               className="num sub">{s.n}</span></Flex>,
                       }])}/>
             </Card>
@@ -733,176 +862,188 @@ export default function Work({go}) {
 
     return (
         <>
-        {backToMap ? <Button type="text" icon={<ArrowLeftOutlined/>} onClick={backToMap} style={{alignSelf: 'flex-start', marginBottom: 8}}>Back to map</Button> : null}
-        <div className="workgrid">
-            {nav}
-            <Card size="small" title={<Flex align="center" gap={8}><span>{cur.name}</span>{cur.areas?.length ?
-                <span className="sub">{cur.areas.map(M.areaName).join(', ')}</span> : null}</Flex>}
-                  extra={(
-                      <Flex gap={12} align="center" wrap>
-                          <Typography.Text type="secondary" className="num"
-                                           style={{fontSize: 12}}>{doneN} of {scoped.length} done</Typography.Text>
-                          <Segmented size="small" value={group} onChange={setGroup}
-                                     options={[{
-                                         value: 'phase',
-                                         label: 'By phase'}, {
-                                         value: 'area',
-                                         label: 'By area'}, ...(CATS.cats.length ? [{
-                                         value: 'category',
-                                         label: 'By category'}] : []), ...(scope === 'all' ? [{
-                                         value: 'project',
-                                         label: 'By project'
-                                     }] : [])]}/>
-                      </Flex>
-                  )}>
-                <Flex align="center" wrap gap={8} style={{marginBottom: 8}} onContextMenu={withContext(...fileCtx)}>
-                    {cur.rules ? null : (
-                        <Space.Compact size="small" block style={{flex: '1 1 240px', maxWidth: 420}}>
-                            <Input size="small"
-                                   placeholder={(cur.name) === 'All tasks' ? 'Add a task' : `Add a task to ${cur.name}`}
-                                   value={newText} onChange={(e) => setNewText(e.target.value)}
-                                   onPressEnter={() => addTask()}/>
-                            <Button size="small" icon={<PlusOutlined/>} disabled={!newText.trim()}
-                                    onClick={() => addTask()}>Add</Button>
-                        </Space.Compact>
-                    )}
-                    <Button size="small" icon={showDone ? <EyeInvisibleOutlined/> : <EyeOutlined/>}
-                            onClick={() => setShowDone(!showDone)} aria-pressed={showDone}>
-                        {showDone ? 'Hide done' : 'Show done'} <span className="num"
-                                                                     style={{color: C.text3}}>{doneN}</span>
-                    </Button>
-                    {scope === 'all' ? <Flex align="center" gap={6}>
-                        <Switch size="small" checked={showSug} onChange={setShowSug} aria-label="Show suggested"/>
-                        <span>Show suggested <span className="num" style={{color: C.text3}}>{sugN}</span></span>
-                    </Flex> : null}
+            {backToMap ? <Button type="text" icon={<ArrowLeftOutlined/>} onClick={backToMap}
+                                 style={{alignSelf: 'flex-start', marginBottom: 8}}>Back to map</Button> : null}
+            <div className="workgrid">
+                {nav}
+                <Card size="small" title={<Flex align="center" gap={8}><span>{cur.name}</span>{cur.areas?.length ?
+                    <span className="sub">{cur.areas.map(M.areaName).join(', ')}</span> : null}
+                    {isProject ? (() => {
+                        const pr = projects.find((x) => x.id === scope);
+                        return pr ? (
+                            <Dropdown trigger={['click']} menu={{items: projectCtx(pr)[0], onClick: ({key}) => projectCtx(pr)[1](key)}}>
+                                <Button size="small" type="text" icon={<EllipsisOutlined/>} aria-label={`Project actions for ${pr.name}`}/>
+                            </Dropdown>
+                        ) : null;
+                    })() : null}
+                </Flex>}
+                      extra={scoped.length ? (
+                          <Flex gap={12} align="center" wrap>
+                              <Typography.Text type="secondary" className="num"
+                                               style={{fontSize: 12}}>{doneN} of {scoped.length} done</Typography.Text>
+                              <Segmented size="small" aria-label="Group tasks" value={group} onChange={setGroup}
+                                         options={[{
+                                             value: 'phase',
+                                             label: 'By phase'
+                                         }, {
+                                             value: 'area',
+                                             label: 'By area'
+                                         }, ...(CATS.cats.length ? [{
+                                             value: 'category',
+                                             label: 'By category'
+                                         }] : []), ...(scope === 'all' ? [{
+                                             value: 'project',
+                                             label: 'By project'
+                                         }] : [])]}/>
+                          </Flex>
+                      ) : null}>
+                    <Flex align="center" wrap gap={8} style={{marginBottom: 8}} onContextMenu={withContext(...fileCtx)}>
+                        {cur.rules ? null : (
+                            <Space.Compact size="small" block style={{flex: '1 1 240px', maxWidth: 420}}>
+                                <Input size="small"
+                                       aria-label="Add a task"
+                                       placeholder={(cur.name) === 'All tasks' ? 'Add a task' : `Add a task to ${cur.name}`}
+                                       value={newText} onChange={(e) => setNewText(e.target.value)}
+                                       onPressEnter={() => addTask()}/>
+                                <Button size="small" icon={<PlusOutlined/>} disabled={!newText.trim()}
+                                        onClick={() => addTask()}>Add</Button>
+                            </Space.Compact>
+                        )}
+                        {doneN || showDone ? <Button size="small" icon={showDone ? <EyeInvisibleOutlined/> : <EyeOutlined/>}
+                                onClick={() => setShowDone(!showDone)} aria-pressed={showDone}>
+                            {showDone ? 'Hide done' : 'Show done'} <span className="num"
+                                                                         style={{color: C.text3}}>{doneN}</span>
+                        </Button> : null}
+                        {scope === 'all' ? <Flex align="center" gap={6}>
+                            <Switch size="small" checked={showSug} onChange={setShowSug} aria-label="Show suggested"/>
+                            <span>Show suggested <span className="num" style={{color: C.text3}}>{sugN}</span></span>
+                        </Flex> : null}
 
-                    {isProject && group === 'phase' ? <Button size="small" icon={<PlusOutlined/>} onClick={() => {
-                        phaseForm.resetFields();
-                        setPhaseModal({});
-                    }}>Add phase</Button> : null}
-                    {narrow ? <Button size="small" icon={<PlusOutlined/>} onClick={() => setAdding(true)}>New
-                        project</Button> : null}
-                    <Space.Compact size="small" style={{marginLeft: 'auto'}}>
-                        <Button size="small" icon={<UploadOutlined/>} onClick={() => fileInput.current?.click()}>Import</Button>
-                        <Button size="small" icon={<DownloadOutlined/>} onClick={exportList}>Export</Button>
-                    </Space.Compact>
-                    <input ref={fileInput} type="file" accept={`${EXTENSION},.json,application/json`} hidden aria-label="Import a work list file"
-                           onChange={(e) => { importList(e.target.files?.[0]); e.target.value = ''; }}/>
-                </Flex>
-                {groups.length ? groups.map(([title, r, pid]) => {
-                    const ci = myPhases.findIndex((x) => x.id === pid);
-                    const target = `ph:${pid}`;
-                    const canDrop = group === 'phase' && pid && dragT && canPhase(dragT, pid) && phaseOf(dragT) !== pid;
-                    return (
-                        <div key={pid || title}
-                             className={`phasegroup${over === target ? ' dropon' : ''}${canDrop ? ' dropok' : ''}`} {...dropOn(target, canDrop, () => setPhase(dragT, pid))}
-                             onContextMenu={pid ? withContext(...phaseCtx(ci, pid, title)) : undefined}>
-                            <Flex justify="space-between" align="center" className="taskgroup"><b>{title}</b>
-                                <Flex align="center" gap={8}>
-                                    <Typography.Text type="secondary" className="num"
-                                                     style={{fontSize: 12}}>{r.filter((t) => !done[t.key]).length} open</Typography.Text>
-                                    {ci >= 0 ? (
-                                        <Dropdown trigger={['click']} menu={{
-                                            items: [
-                                                {key: 'rename', icon: <EditOutlined/>, label: 'Rename'},
-                                                {
-                                                    key: 'up',
-                                                    icon: <ArrowUpOutlined/>,
-                                                    label: 'Move up',
-                                                    disabled: ci === 0
-                                                },
-                                                {
-                                                    key: 'down',
-                                                    icon: <ArrowDownOutlined/>,
-                                                    label: 'Move down',
-                                                    disabled: ci === myPhases.length - 1
-                                                },
-                                                {type: 'divider'},
-                                                {
-                                                    key: 'delete',
-                                                    icon: <DeleteOutlined/>,
-                                                    label: 'Delete phase',
-                                                    danger: true
-                                                },
-                                            ],
-                                            onClick: ({key}) => {
-                                                if (key === 'rename') {
-                                                    phaseForm.setFieldsValue({name: title});
-                                                    setPhaseModal({id: pid});
-                                                } else if (key === 'up') movePhase(ci, -1); else if (key === 'down') movePhase(ci, 1);
-                                                else {
-                                                    modal.confirm({
-                                                        title: `Delete the phase "${title}"?`,
-                                                        content: 'Its tasks stay in the project and go back to their own phase.',
-                                                        okText: 'Delete phase',
-                                                        okButtonProps: {danger: true},
-                                                        cancelText: 'Keep it',
-                                                        onOk: () => setMy(myPhases.filter((x) => x.id !== pid)),
-                                                    });
-                                                }
-                                            },
-                                        }}>
-                                            <Button size="small" type="text" icon={<EllipsisOutlined/>}
-                                                    aria-label={`Phase actions for ${title}`}/>
-                                        </Dropdown>
-                                    ) : null}
+                        {isProject && group === 'phase' ? <Button size="small" icon={<PlusOutlined/>} onClick={() => {
+                            phaseForm.resetFields();
+                            setPhaseModal({});
+                        }}>Add phase</Button> : null}
+                        {narrow ? <Button size="small" icon={<PlusOutlined/>} onClick={() => setAdding(true)}>New
+                            project</Button> : null}
+                        <Space.Compact size="small" style={{marginLeft: 'auto'}}>
+                            <Button size="small" icon={<UploadOutlined/>}
+                                    onClick={() => fileInput.current?.click()}>Import</Button>
+                            <Button size="small" icon={<DownloadOutlined/>} onClick={exportList}>Export</Button>
+                        </Space.Compact>
+                        <input ref={fileInput} type="file" accept={`${EXTENSION},.json,application/json`} hidden
+                               aria-label="Import a work list file"
+                               onChange={(e) => {
+                                   importList(e.target.files?.[0]);
+                                   e.target.value = '';
+                               }}/>
+                    </Flex>
+                    {startTasks.length ? <Card size="small" title="Start here"
+                                               extra={<Flex align="center" gap={8}><span className="sub">Top 3 suggested</span>
+                                                   {sugN > 3 ? <Button size="small" type="link" style={{paddingInline: 0, height: 'auto'}}
+                                                                       onClick={() => setShowSug(true)}>Show all {sugN}</Button> : null}
+                                               </Flex>} style={{marginBottom: 16}}>
+                        <List size="small" dataSource={startTasks} renderItem={row}/>
+                    </Card> : null}
+                    {groups.length ? groups.map(([title, r, pid]) => {
+                        const ci = myPhases.findIndex((x) => x.id === pid);
+                        const target = `ph:${pid}`;
+                        const canDrop = group === 'phase' && pid && dragT && canPhase(dragT, pid) && phaseOf(dragT) !== pid;
+                        return (
+                            <div key={pid || title}
+                                 className={`phasegroup${over === target ? ' dropon' : ''}${canDrop ? ' dropok' : ''}`} {...dropOn(target, canDrop, () => setPhase(dragT, pid))}
+                                 onContextMenu={pid ? withContext(...phaseCtx(ci, pid, title)) : undefined}>
+                                <Flex justify="space-between" align="center" className="taskgroup"><b>{title}</b>
+                                    <Flex align="center" gap={8}>
+                                        <Typography.Text type="secondary" className="num"
+                                                         style={{fontSize: 12}}>{r.filter((t) => !done[t.key]).length} open</Typography.Text>
+                                        {ci >= 0 ? (
+                                            <Dropdown trigger={['click']} menu={{
+                                                items: phaseCtx(ci, pid, title)[0],
+                                                onClick: ({key}) => phaseCtx(ci, pid, title)[1](key),
+                                            }}>
+                                                <Button size="small" type="text" icon={<EllipsisOutlined/>}
+                                                        aria-label={`Phase actions for ${title}`}/>
+                                            </Dropdown>
+                                        ) : null}
+                                    </Flex>
                                 </Flex>
-                            </Flex>
-                            <List size="small" dataSource={r} renderItem={row}
-                                  locale={{emptyText: pid === 'own' ? 'Drop a task here to take it out of its phase.' : 'No tasks in this phase yet. Add one, or drag a task here.'}}/>
-                            {group === 'phase' && pid && !cur.rules ?
-                                <PhaseAdd label={title} onAdd={(text) => addTask(text, pid)}/> : null}
-                        </div>
-                    );
-                }) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-                            description={scope === 'none' ? 'Every task belongs to a project.' : 'Nothing open here.'}/>}
-            </Card>
-            {openT ? <TaskDrawer key={openT.key} t={openT} extra={extra} setExtra={setExtra} projects={projects}
-                                 phaseId={phaseOf(openT)} phaseChoices={phaseChoices(openT)}
-                                 onPhase={(id) => setPhase(openT, id)}
-                                 projectId={projectOf(openT)} onProject={(p) => setProject(openT, p)}
-                                 onClose={() => setOpenKey(null)} done={done} toggle={toggle} go={go}
-                                 pin={pinsOf(openT).map((id) => pins.find((p) => p.id === id)).filter(Boolean)} back={backToMap}/> : null}
-            {projectOpen && (projects.some((p) => p.id === projectOpen) || ['all', 'none', 'rules'].includes(projectOpen)) ? (() => {
-                const p = projects.find((x) => x.id === projectOpen) || {id: projectOpen, name: projectOpen === 'all' ? 'All tasks' : projectOpen === 'none' ? 'Uncategorized' : 'Suggested', system: true};
-                return <ProjectDetails key={p.id} p={p} tasks={ALL.filter((t) => (p.id === 'all' ? inAll(t) : projectOf(t) === p.id))} done={done} phases={phaseMap[p.id] || []}
-                                       areaName={M.areaName} onClose={() => setProjectOpen(null)}
-                                       onRename={() => { setProjectOpen(null); askRename('project', p.id, p.name); }}
-                                       onDelete={() => deleteProject(p)}/>;
-            })() : null}
-            {phaseOpen ? (() => {
-                const custom = Object.values(phaseMap).flat().some((x) => x.id === phaseOpen.id);
-                const project = projects.find((p) => (phaseMap[p.id] || []).some((x) => x.id === phaseOpen.id));
-                const ci = (phaseMap[project?.id] || []).findIndex((x) => x.id === phaseOpen.id);
-                return <PhaseDetails key={phaseOpen.id} title={phaseOpen.title} custom={custom && ci >= 0 && project?.id === scope} project={project}
-                                     tasks={scoped.filter((t) => phaseOf(t) === phaseOpen.id)} done={done} onClose={() => setPhaseOpen(null)}
-                                     onRename={() => { setPhaseOpen(null); phaseForm.setFieldsValue({name: phaseOpen.title}); setPhaseModal({id: phaseOpen.id}); }}
-                                     onDelete={() => { setPhaseOpen(null); setMy(myPhases.filter((x) => x.id !== phaseOpen.id)); }}/>;
-            })() : null}
-            <Modal open={!!renameFor} title={renameFor?.kind === 'task' ? 'Rename task' : 'Rename project'} okText="Save" centered
-                   onCancel={() => setRenameFor(null)} onOk={saveRename} destroyOnHidden>
-                <Form form={renameForm} layout="vertical" requiredMark={false}>
-                    <Form.Item name="name" label="Name" rules={[{required: true, whitespace: true, message: 'Give it a name.'}]}>
-                        <Input onPressEnter={saveRename} autoFocus/>
-                    </Form.Item>
-                </Form>
-            </Modal>
-            <Modal open={!!phaseModal} title={phaseModal?.id ? 'Rename phase' : 'Add phase'}
-                   okText={phaseModal?.id ? 'Save' : 'Add'} onCancel={() => setPhaseModal(null)} onOk={savePhase}
-                   destroyOnHidden>
-                <Form form={phaseForm} layout="vertical" requiredMark={false}>
-                    <Form.Item name="name" label="Name" help="Phases belong to this project. Rule phases stay fixed."
-                               rules={[{required: true, whitespace: true, message: 'Give the phase a name.'}]}>
-                        <Input placeholder="For example: Foundations" onPressEnter={savePhase} autoFocus/>
-                    </Form.Item>
-                </Form>
-            </Modal>
-            <NewProject open={adding} onClose={() => setAdding(false)} areas={M.areas} onSave={(p) => {
-                setProjects([...projects, p]);
-                setScope(p.id);
-                setAdding(false);
-            }}/>
-        </div>
+                                <List size="small" dataSource={r} renderItem={row}
+                                      locale={{emptyText: pid === 'own' ? 'Drop a task here to remove its phase' : 'No tasks in this phase'}}/>
+                                {group === 'phase' && pid && !cur.rules ?
+                                    <PhaseAdd label={title} onAdd={(text) => addTask(text, pid)}/> : null}
+                            </div>
+                        );
+                    }) : startTasks.length ? null : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                description={scope === 'none' ? 'Every task belongs to a project.' : 'Nothing open here.'}/>}
+                </Card>
+                {openT ? <TaskDrawer key={openT.key} t={openT} extra={extra} setExtra={setExtra} projects={projects}
+                                     phaseId={phaseOf(openT)} phaseChoices={phaseChoices(openT)}
+                                     onPhase={(id) => setPhase(openT, id)}
+                                     projectId={projectOf(openT)} onProject={(p) => setProject(openT, p)}
+                                     onClose={() => setOpenKey(null)} done={done} toggle={toggle} go={go}
+                                     pin={pinsOf(openT).map((id) => pins.find((p) => p.id === id)).filter(Boolean)}
+                                     back={backToMap}/> : null}
+                {projectOpen && (projects.some((p) => p.id === projectOpen) || ['all', 'none', 'rules'].includes(projectOpen)) ? (() => {
+                    const p = projects.find((x) => x.id === projectOpen) || {
+                        id: projectOpen,
+                        name: projectOpen === 'all' ? 'All tasks' : projectOpen === 'none' ? 'Uncategorised' : 'Suggested',
+                        system: true
+                    };
+                    return <ProjectDetails key={p.id} p={p}
+                                           tasks={ALL.filter((t) => (p.id === 'all' ? inAll(t) : projectOf(t) === p.id))}
+                                           done={done} phases={phaseMap[p.id] || []}
+                                           areaName={M.areaName} onClose={() => setProjectOpen(null)}
+                                           onRename={() => {
+                                               setProjectOpen(null);
+                                               askRename('project', p.id, p.name);
+                                           }}
+                                           onDelete={() => deleteProject(p)}/>;
+                })() : null}
+                {phaseOpen ? (() => {
+                    const custom = Object.values(phaseMap).flat().some((x) => x.id === phaseOpen.id);
+                    const project = projects.find((p) => (phaseMap[p.id] || []).some((x) => x.id === phaseOpen.id));
+                    const ci = (phaseMap[project?.id] || []).findIndex((x) => x.id === phaseOpen.id);
+                    return <PhaseDetails key={phaseOpen.id} title={phaseOpen.title}
+                                         custom={custom && ci >= 0 && project?.id === scope} project={project}
+                                         tasks={scoped.filter((t) => phaseOf(t) === phaseOpen.id)} done={done}
+                                         onClose={() => setPhaseOpen(null)}
+                                         onRename={() => {
+                                             setPhaseOpen(null);
+                                             phaseForm.setFieldsValue({name: phaseOpen.title});
+                                             setPhaseModal({id: phaseOpen.id});
+                                         }}
+                                         onDelete={() => {
+                                             setPhaseOpen(null);
+                                             deletePhase(phaseOpen.id, phaseOpen.title);
+                                         }}/>;
+                })() : null}
+                <Modal open={!!renameFor} title={renameFor?.kind === 'task' ? 'Rename task' : 'Rename project'}
+                       okText="Save" centered
+                       onCancel={() => setRenameFor(null)} onOk={saveRename} destroyOnHidden>
+                    <Form form={renameForm} layout="vertical" requiredMark={false}>
+                        <Form.Item name="name" label="Name"
+                                   rules={[{required: true, whitespace: true, message: 'Give it a name.'}]}>
+                            <Input onPressEnter={saveRename} autoFocus/>
+                        </Form.Item>
+                    </Form>
+                </Modal>
+                <Modal open={!!phaseModal} title={phaseModal?.id ? 'Rename phase' : 'Add phase'} centered
+                       okText={phaseModal?.id ? 'Save' : 'Add'} onCancel={() => setPhaseModal(null)} onOk={savePhase}
+                       destroyOnHidden>
+                    <Form form={phaseForm} layout="vertical" requiredMark={false}>
+                        <Form.Item name="name" label="Name"
+                                   help="Phases belong to this project"
+                                   rules={[{required: true, whitespace: true, message: 'Give the phase a name.'}]}>
+                            <Input placeholder="For example: Foundations" onPressEnter={savePhase} autoFocus/>
+                        </Form.Item>
+                    </Form>
+                </Modal>
+                <NewProject open={adding} onClose={() => setAdding(false)} areas={M.areas} onSave={(p) => {
+                    setProjects([...projects, p]);
+                    setScope(p.id);
+                    setAdding(false);
+                }}/>
+            </div>
         </>
     );
 }

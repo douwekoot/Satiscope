@@ -1,0 +1,127 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {saveFacts, productivityOf} from '../src/savefacts.js';
+import {RecipeBook, parseItemList} from '../src/recipes.js';
+
+const P = 'Persistent_Level:PersistentLevel.';
+const obj = (prop) => ({value: {levelName: 'Persistent_Level', pathName: prop}});
+const at = (x, y, z) => ({translation: {x, y, z}});
+const stack = (cls, n) => ({
+    properties: {
+        Item: {value: {itemReference: {pathName: `/Game/X/${cls}.${cls}`}}},
+        NumItems: {value: n},
+    },
+});
+const inv = (name, stacks) => ({typePath: '/Script/FactoryGame.FGInventoryComponent', instanceName: P + name, properties: {mInventoryStacks: {values: stacks}}});
+
+const OBJECTS = [
+    {
+        typePath: '/Game/X/Build_SmelterMk1.Build_SmelterMk1_C',
+        instanceName: `${P}Build_SmelterMk1_C_1`,
+        transform: at(1000, 2000, 300),
+        properties: {
+            mCurrentRecipe: {value: {pathName: '/Game/X/Recipe_IngotIron.Recipe_IngotIron_C'}},
+            mCurrentPotential: {value: 0.5},
+            mLastProductivityMeasurementProduceDuration: {value: 150},
+            mLastProductivityMeasurementDuration: {value: 300},
+            mInputInventory: obj(`${P}Build_SmelterMk1_C_1.InputInventory`),
+            mOutputInventory: obj(`${P}Build_SmelterMk1_C_1.OutputInventory`),
+        },
+    },
+    inv('Build_SmelterMk1_C_1.InputInventory', [stack('Desc_OreIron_C', 40)]),
+    inv('Build_SmelterMk1_C_1.OutputInventory', [stack('Desc_IronIngot_C', 100), stack('Desc_IronIngot_C', 0)]),
+    {
+        typePath: '/Game/X/Build_StorageContainerMk1.Build_StorageContainerMk1_C',
+        instanceName: `${P}Build_StorageContainerMk1_C_2`,
+        transform: at(0, 0, 0),
+        properties: {mStorageInventory: obj(`${P}Build_StorageContainerMk1_C_2.StorageInventory`)},
+    },
+    inv('Build_StorageContainerMk1_C_2.StorageInventory', [stack('Desc_Cement_C', 500), stack('Desc_Cement_C', 0)]),
+    {
+        typePath: '/Game/X/Build_PriorityPowerSwitch.Build_PriorityPowerSwitch_C',
+        instanceName: `${P}Build_PriorityPowerSwitch_C_3`,
+        transform: at(5, 5, 5),
+        properties: {mBuildingTag: {value: 'P1'}, mIsSwitchOn: {value: true}, mPriority: {value: 2}},
+    },
+    {
+        typePath: '/Game/X/Build_Elevator.Build_Elevator_C',
+        instanceName: `${P}Build_Elevator_C_4`,
+        transform: at(100, 100, 0),
+        properties: {
+            mFloorStopInfos: {
+                values: [
+                    {properties: {FloorStop: obj(`${P}Build_ElevatorFloorStop_C_6`), FloorName: {value: 'Top'}}},
+                    {properties: {FloorStop: obj(`${P}Build_ElevatorFloorStop_C_5`), FloorName: {value: 'Ground'}}},
+                ],
+            },
+        },
+    },
+    {typePath: '/Game/X/Build_ElevatorFloorStop.Build_ElevatorFloorStop_C', instanceName: `${P}Build_ElevatorFloorStop_C_5`, transform: at(100, 100, 0)},
+    {typePath: '/Game/X/Build_ElevatorFloorStop.Build_ElevatorFloorStop_C', instanceName: `${P}Build_ElevatorFloorStop_C_6`, transform: at(100, 100, 800)},
+    {
+        typePath: '/Script/FactoryGame.FGTrainStationIdentifier',
+        instanceName: `${P}FGTrainStationIdentifier_7`,
+        properties: {mStation: obj(`${P}Build_TrainStation_C_8`), mStationName: {value: {value: 'North'}}},
+    },
+];
+
+test('saveFacts reads machines, storage, switches, elevators and stations', () => {
+    const f = saveFacts(OBJECTS);
+    assert.equal(f.machines.length, 1);
+    const m = f.machines[0];
+    assert.deepEqual({id: m.id, kind: m.kind, recipe: m.recipe, clock: m.clock, productivity: m.productivity, z: m.z},
+        {id: 'Build_SmelterMk1_C_1', kind: 'factory', recipe: 'Recipe_IngotIron_C', clock: 0.5, productivity: 0.5, z: 300});
+    assert.deepEqual(m.input, [{item: 'Desc_OreIron_C', n: 40}]);
+    assert.deepEqual(m.output, [{item: 'Desc_IronIngot_C', n: 100}, {item: null, n: 0}]);
+    assert.deepEqual(f.storage[0].stacks, [{item: 'Desc_Cement_C', n: 500}, {item: null, n: 0}]);
+    assert.deepEqual(f.switches.map(({tag, on, priority}) => ({tag, on, priority})), [{tag: 'P1', on: true, priority: 2}]);
+    assert.deepEqual(f.elevators[0].stops, [{name: 'Ground', z: 0}, {name: 'Top', z: 800}]);
+    assert.deepEqual(f.stations, [{id: 'Build_TrainStation_C_8', name: 'North'}]);
+});
+
+test('productivityOf falls back to the current window and is null without one', () => {
+    assert.equal(productivityOf({properties: {mCurrentProductivityMeasurementProduceDuration: {value: 30}, mCurrentProductivityMeasurementDuration: {value: 60}}}), 0.5);
+    assert.equal(productivityOf({properties: {}}), null);
+});
+
+test('RecipeBook reads the docs format and converts fluids to m³', () => {
+    const item = (path) => `(ItemClass="/Script/Engine.BlueprintGeneratedClass'${path}'",Amount=`;
+    assert.deepEqual(parseItemList(`(${item('/Game/A/Desc_OreIron.Desc_OreIron_C')}1))`), [['Desc_OreIron_C', 1]]);
+    const book = new RecipeBook().loadDocs([
+        {NativeClass: "/Script/CoreUObject.Class'/Script/FactoryGame.FGItemDescriptor'", Classes: [{ClassName: 'Desc_Plastic_C', mDisplayName: 'Plastic', mForm: 'RF_SOLID', mStackSize: 'SS_BIG'}]},
+        {NativeClass: "/Script/CoreUObject.Class'/Script/FactoryGame.FGResourceDescriptor'", Classes: [{ClassName: 'Desc_LiquidOil_C', mDisplayName: 'Crude Oil', mForm: 'RF_LIQUID', mStackSize: 'SS_FLUID'}]},
+        {
+            NativeClass: "/Script/CoreUObject.Class'/Script/FactoryGame.FGRecipe'",
+            Classes: [{
+                ClassName: 'Recipe_Plastic_C', mDisplayName: 'Plastic', mManufactoringDuration: '6.000000',
+                mIngredients: `(${item('/Game/A/Desc_LiquidOil.Desc_LiquidOil_C')}3000))`,
+                mProduct: `(${item('/Game/A/Desc_Plastic.Desc_Plastic_C')}2))`,
+            }],
+        },
+    ]);
+    assert.deepEqual(book.rates('Recipe_Plastic_C', 0.5), {name: 'Plastic', out: [['Plastic', 10]], in: [['Crude Oil', 15]]});
+    assert.equal(book.rates('Recipe_Unknown_C'), null);
+});
+
+test('RecipeBook learns 100% rates from FRM data for recipes the docs lack', () => {
+    const book = new RecipeBook().learn([{Recipe: 'Modded Thing', ManuSpeed: 50, production: [{Name: 'Thing', MaxProd: 5}], ingredients: [{Name: 'Ore', MaxConsumed: 10}]}]);
+    assert.deepEqual(book.rates('Recipe_ModdedThing_C', 1), {name: 'Modded Thing', out: [['Thing', 10]], in: [['Ore', 20]]});
+});
+
+test('frmFromSave: generators burn fuel and water; raw items drop out while an extractor rate is unknown', async () => {
+    const {frmFromSave} = await import('../src/savesource.js');
+    const book = new RecipeBook();
+    book.items.set('Desc_Coal_C', {name: 'Coal', fluid: false, stack: 100, energy: 300, raw: true});
+    book.items.set('Desc_Water_C', {name: 'Water', fluid: true, stack: 50, energy: 0, raw: true});
+    book.generators.set('Build_GeneratorCoal_C', {mw: 75, water: 10});
+    const gen = {id: 'G1', cls: 'Build_GeneratorCoal_C', kind: 'generator', x: 0, y: 0, z: 0, clock: 1, productivity: 1, paused: false, fuel: 'Desc_Coal_C', input: [], output: []};
+    const miner = {id: 'M1', cls: 'Build_MinerMk1_C', kind: 'extractor', x: 0, y: 0, z: 0, clock: 1, productivity: 1, paused: false, input: [], output: []};
+    const facts = (machines) => ({facts: {machines, storage: [], switches: [], elevators: [], stations: []}});
+    const used = (d) => Object.fromEntries(d.getProdStats.map((p) => [p.Name, p.CurrentConsumed]));
+    assert.deepEqual(used(frmFromSave(facts([gen]), book)), {Coal: 15, Water: 45});
+    assert.deepEqual(used(frmFromSave(facts([gen, miner]), book)), {});
+    book.extractorRates.set('M1', {item: 'Coal', perMin: 60});
+    const d = frmFromSave(facts([gen, miner]), book);
+    assert.deepEqual(d.getProdStats.find((p) => p.Name === 'Coal'), {Name: 'Coal', CurrentProd: 60, MaxProd: 60, CurrentConsumed: 15, MaxConsumed: 15, ProdPercent: 100, ConsPercent: 100});
+    assert.equal(d.getGenerators[0].Name, 'Coal-Powered Generator');
+});

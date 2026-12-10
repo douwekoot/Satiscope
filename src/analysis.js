@@ -1,79 +1,79 @@
 // Poller history -> compact Summary, plus a short text formatter.
-import { hmsToSec } from './alerts.js';
+import {hmsToSec} from './alerts.js';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const round1 = (n) => Math.round(n * 10) / 10;
 
 function powerSection(list) {
-  const circuits = list.map((c) => {
-    const consumedMW = num(c.PowerConsumed);
-    const capacityMW = num(c.PowerCapacity);
+    const circuits = list.map((c) => {
+        const consumedMW = num(c.PowerConsumed);
+        const capacityMW = num(c.PowerCapacity);
+        return {
+            id: c.CircuitGroupID,
+            productionMW: num(c.PowerProduction),
+            consumedMW,
+            capacityMW,
+            maxConsumedMW: num(c.PowerMaxConsumed),
+            usagePct: capacityMW > 0 ? (consumedMW / capacityMW) * 100 : 0,
+            fuseTripped: !!c.FuseTriggered,
+            batteryPct: num(c.BatteryPercent),
+            batteryCapacity: num(c.BatteryCapacity),
+            batteryInputMW: num(c.BatteryInput),
+            batteryOutputMW: num(c.BatteryOutput),
+            batteryEmptySec: hmsToSec(c.BatteryTimeEmpty),
+            circuits: arr(c.AssociatedCircuits).map(Number).filter(Number.isFinite), // circuit ids machines carry
+        };
+    });
+    const sum = (k) => circuits.reduce((a, c) => a + c[k], 0);
+    const consumedMW = sum('consumedMW');
+    const capacityMW = sum('capacityMW');
     return {
-      id: c.CircuitGroupID,
-      productionMW: num(c.PowerProduction),
-      consumedMW,
-      capacityMW,
-      maxConsumedMW: num(c.PowerMaxConsumed),
-      usagePct: capacityMW > 0 ? (consumedMW / capacityMW) * 100 : 0,
-      fuseTripped: !!c.FuseTriggered,
-      batteryPct: num(c.BatteryPercent),
-      batteryCapacity: num(c.BatteryCapacity),
-      batteryInputMW: num(c.BatteryInput),
-      batteryOutputMW: num(c.BatteryOutput),
-      batteryEmptySec: hmsToSec(c.BatteryTimeEmpty),
-      circuits: arr(c.AssociatedCircuits).map(Number).filter(Number.isFinite), // circuit ids machines carry
+        circuits,
+        consumedMW,
+        capacityMW,
+        maxConsumedMW: sum('maxConsumedMW'),
+        headroomMW: capacityMW - consumedMW,
+        usagePct: capacityMW > 0 ? (consumedMW / capacityMW) * 100 : 0,
+        anyFuseTripped: circuits.some((c) => c.fuseTripped),
     };
-  });
-  const sum = (k) => circuits.reduce((a, c) => a + c[k], 0);
-  const consumedMW = sum('consumedMW');
-  const capacityMW = sum('capacityMW');
-  return {
-    circuits,
-    consumedMW,
-    capacityMW,
-    maxConsumedMW: sum('maxConsumedMW'),
-    headroomMW: capacityMW - consumedMW,
-    usagePct: capacityMW > 0 ? (consumedMW / capacityMW) * 100 : 0,
-    anyFuseTripped: circuits.some((c) => c.fuseTripped),
-  };
 }
 
 function itemsSection(list, eps) {
-  return list
-    .map((p) => {
-      const prodPerMin = num(p.CurrentProd);
-      const consPerMin = num(p.CurrentConsumed);
-      const netPerMin = prodPerMin - consPerMin;
-      const status = consPerMin - prodPerMin > eps ? 'deficit' : prodPerMin - consPerMin > eps ? 'surplus' : 'balanced';
-      return { name: p.Name, className: p.ClassName, prodPerMin, consPerMin, netPerMin, status };
-    })
-    .filter((i) => i.prodPerMin > 0 || i.consPerMin > 0)
-    .sort((a, b) => a.netPerMin - b.netPerMin);
+    return list
+        .map((p) => {
+            const prodPerMin = num(p.CurrentProd);
+            const consPerMin = num(p.CurrentConsumed);
+            const netPerMin = prodPerMin - consPerMin;
+            const status = consPerMin - prodPerMin > eps ? 'deficit' : prodPerMin - consPerMin > eps ? 'surplus' : 'balanced';
+            return {name: p.Name, className: p.ClassName, prodPerMin, consPerMin, netPerMin, status};
+        })
+        .filter((i) => i.prodPerMin > 0 || i.consPerMin > 0)
+        .sort((a, b) => a.netPerMin - b.netPerMin);
 }
 
 // Output slot full: the machine is backed up (normal when overproducing), not broken.
 const outputFull = (m) =>
-  arr(m.OutputInventory).some((i) => i && num(i.MaxAmount) > 0 && num(i.Amount) >= num(i.MaxAmount));
+    arr(m.OutputInventory).some((i) => i && num(i.MaxAmount) > 0 && num(i.Amount) >= num(i.MaxAmount));
 
 // Classify a machine: 'unpowered' | 'paused' | 'producing' | 'blocked' | 'idle' | null (unconfigured).
 function machineState(m) {
-  const pi = m.PowerInfo;
-  if (pi && (pi.CircuitID === -1 || pi.CircuitGroupID === -1)) return 'unpowered';
-  if (m.IsPaused) return 'paused';
-  if (m.IsProducing || num(m.Productivity) > 0) return 'producing';
-  if (!m.IsConfigured) return null;
-  return outputFull(m) ? 'blocked' : 'idle';
+    const pi = m.PowerInfo;
+    if (pi && (pi.CircuitID === -1 || pi.CircuitGroupID === -1)) return 'unpowered';
+    if (m.IsPaused) return 'paused';
+    if (m.IsProducing || num(m.Productivity) > 0) return 'producing';
+    if (!m.IsConfigured) return null;
+    return outputFull(m) ? 'blocked' : 'idle';
 }
 
 function storagePct(s) {
-  const inv = arr(s.Inventory).filter((i) => i && num(i.MaxAmount) > 0);
-  if (inv.length) {
-    const amt = inv.reduce((a, i) => a + num(i.Amount), 0);
-    const max = inv.reduce((a, i) => a + num(i.MaxAmount), 0);
-    return Math.min(100, (amt / max) * 100);
-  }
-  return num(s.Slots) > 0 ? Math.min(100, (num(s.SlotsUsed) / num(s.Slots)) * 100) : 0;
+    const inv = arr(s.Inventory).filter((i) => i && num(i.MaxAmount) > 0);
+    if (inv.length) {
+        const amt = inv.reduce((a, i) => a + num(i.Amount), 0);
+        const max = inv.reduce((a, i) => a + num(i.MaxAmount), 0);
+        return Math.min(100, (amt / max) * 100);
+    }
+    return num(s.Slots) > 0 ? Math.min(100, (num(s.SlotsUsed) / num(s.Slots)) * 100) : 0;
 }
 
 const isDocked = (t) => !!t.Docking && t.Docking !== 'TDS_None';
@@ -81,148 +81,161 @@ const isSelfDriving = (t) => /self/i.test(t.Status || '');
 
 // Consecutive snapshots ending at the latest where pred(snapshotData) contains the key.
 function streak(history, keyFn) {
-  return (key) => {
-    let n = 0;
-    for (let i = history.length - 1; i >= 0; i--) {
-      if (!keyFn(history[i], key)) break;
-      n++;
-    }
-    return n;
-  };
+    return (key) => {
+        let n = 0;
+        for (let i = history.length - 1; i >= 0; i--) {
+            if (!keyFn(history[i], key)) break;
+            n++;
+        }
+        return n;
+    };
 }
 
 export function analyze(history, opts = {}) {
-  const { storageFullPct = 95, itemEpsilon = 0.5, trainStuckSpeed = 1 } = opts;
-  const hist = arr(history);
-  const last = hist.at(-1);
-  const data = last?.data && typeof last.data === 'object' ? last.data : {};
+    const {storageFullPct = 95, itemEpsilon = 0.5, trainStuckSpeed = 1} = opts;
+    const hist = arr(history);
+    const last = hist.at(-1);
+    const data = last?.data && typeof last.data === 'object' ? last.data : {};
 
-  const factory = arr(data.getFactory).filter((m) => m && typeof m === 'object');
-  const trains = arr(data.getTrains).filter((t) => t && typeof t === 'object');
-  const storage = arr(data.getStorageInv).filter((s) => s && typeof s === 'object');
+    const factory = arr(data.getFactory).filter((m) => m && typeof m === 'object');
+    const trains = arr(data.getTrains).filter((t) => t && typeof t === 'object');
+    const storage = arr(data.getStorageInv).filter((s) => s && typeof s === 'object');
 
-  const stateAt = (snap, id, state) =>
-    arr(snap?.data?.getFactory).some((m) => m && m.ID === id && machineState(m) === state);
-  const machinePolls = (state) => streak(hist, (snap, id) => stateAt(snap, id, state));
-  const trainPolls = (pred) =>
-    streak(hist, (snap, key) => arr(snap?.data?.getTrains).some((t) => t && trainKey(t) === key && pred(t)));
+    const stateAt = (snap, id, state) =>
+        arr(snap?.data?.getFactory).some((m) => m && m.ID === id && machineState(m) === state);
+    const machinePolls = (state) => streak(hist, (snap, id) => stateAt(snap, id, state));
+    const trainPolls = (pred) =>
+        streak(hist, (snap, key) => arr(snap?.data?.getTrains).some((t) => t && trainKey(t) === key && pred(t)));
 
-  const states = factory.map((m) => [m, machineState(m)]);
-  const listOf = (state) => {
-    const polls = machinePolls(state);
-    return states
-      .filter(([, s]) => s === state)
-      .map(([m]) => ({ id: m.ID, name: m.Name, recipe: m.Recipe, polls: polls(m.ID) }));
-  };
+    const states = factory.map((m) => [m, machineState(m)]);
+    const listOf = (state) => {
+        const polls = machinePolls(state);
+        return states
+            .filter(([, s]) => s === state)
+            .map(([m]) => ({id: m.ID, name: m.Name, recipe: m.Recipe, polls: polls(m.ID)}));
+    };
 
-  const trainKey = (t) => t.ID ?? t.Name;
-  const trainLabel = (t) => (t.TrainStation ? `${t.Name ?? 'Train'} to ${t.TrainStation}` : t.Name ?? 'Train');
-  const derailedP = (t) => !!(t.Derailed || t.PendingDerail);
-  const stuckP = (t) => Math.abs(num(t.ForwardSpeed)) <= trainStuckSpeed && !isDocked(t) && isSelfDriving(t);
-  const dp = trainPolls(derailedP);
-  const sp = trainPolls(stuckP);
+    const trainKey = (t) => t.ID ?? t.Name;
+    const trainLabel = (t) => (t.TrainStation ? `${t.Name ?? 'Train'} to ${t.TrainStation}` : t.Name ?? 'Train');
+    const derailedP = (t) => !!(t.Derailed || t.PendingDerail);
+    const stuckP = (t) => Math.abs(num(t.ForwardSpeed)) <= trainStuckSpeed && !isDocked(t) && isSelfDriving(t);
+    const dp = trainPolls(derailedP);
+    const sp = trainPolls(stuckP);
 
-  return {
-    time: last?.time,
-    polls: hist.length,
-    errors: { ...(last?.errors || {}) },
-    power: powerSection(arr(data.getPower).filter((c) => c && typeof c === 'object')),
-    items: itemsSection(arr(data.getProdStats).filter((p) => p && typeof p === 'object'), itemEpsilon),
-    machines: {
-      total: factory.length,
-      producing: states.filter(([, s]) => s === 'producing').length,
-      paused: states.filter(([, s]) => s === 'paused').length,
-      blocked: states.filter(([, s]) => s === 'blocked').length,
-      idle: listOf('idle'),
-      unpowered: listOf('unpowered'),
-    },
-    storage: {
-      total: storage.length,
-      // newlyFull: below the threshold in some earlier snapshot, so it filled up recently.
-      full: storage
-        .map((s) => ({ id: s.ID, name: s.Name, pctFull: storagePct(s) }))
-        .filter((s) => s.pctFull >= storageFullPct)
-        .map((s) => ({
-          ...s,
-          newlyFull: hist.slice(0, -1).some((snap) =>
-            arr(snap?.data?.getStorageInv).some((x) => x && x.ID === s.id && storagePct(x) < storageFullPct)),
-        })),
-    },
-    trains: {
-      total: trains.length,
-      moving: trains.filter((t) => Math.abs(num(t.ForwardSpeed)) > trainStuckSpeed).length,
-      derailed: trains.filter(derailedP).map((t) => ({ id: trainKey(t), name: trainLabel(t), polls: dp(trainKey(t)) })),
-      stuck: trains.filter(stuckP).map((t) => ({ id: trainKey(t), name: trainLabel(t), status: t.Status, polls: sp(trainKey(t)) })),
-    },
-  };
+    return {
+        time: last?.time,
+        polls: hist.length,
+        errors: {...(last?.errors || {})},
+        power: powerSection(arr(data.getPower).filter((c) => c && typeof c === 'object')),
+        items: itemsSection(arr(data.getProdStats).filter((p) => p && typeof p === 'object'), itemEpsilon),
+        machines: {
+            total: factory.length,
+            producing: states.filter(([, s]) => s === 'producing').length,
+            paused: states.filter(([, s]) => s === 'paused').length,
+            blocked: states.filter(([, s]) => s === 'blocked').length,
+            idle: listOf('idle'),
+            unpowered: listOf('unpowered'),
+        },
+        storage: {
+            total: storage.length,
+            // newlyFull: below the threshold in some earlier snapshot, so it filled up recently.
+            full: storage
+                .map((s) => ({id: s.ID, name: s.Name, pctFull: storagePct(s)}))
+                .filter((s) => s.pctFull >= storageFullPct)
+                .map((s) => ({
+                    ...s,
+                    newlyFull: hist.slice(0, -1).some((snap) =>
+                        arr(snap?.data?.getStorageInv).some((x) => x && x.ID === s.id && storagePct(x) < storageFullPct)),
+                })),
+        },
+        trains: {
+            total: trains.length,
+            moving: trains.filter((t) => Math.abs(num(t.ForwardSpeed)) > trainStuckSpeed).length,
+            derailed: trains.filter(derailedP).map((t) => ({
+                id: trainKey(t),
+                name: trainLabel(t),
+                polls: dp(trainKey(t))
+            })),
+            stuck: trains.filter(stuckP).map((t) => ({
+                id: trainKey(t),
+                name: trainLabel(t),
+                status: t.Status,
+                polls: sp(trainKey(t))
+            })),
+        },
+    };
 }
 
 export function formatSummary(s) {
-  const p = s?.power;
-  const lines = [];
-  if (p?.circuits?.length) {
-    lines.push(
-      `Power: ${round1(p.consumedMW)}/${round1(p.capacityMW)} MW (${round1(p.usagePct)}%), headroom ${round1(p.headroomMW)} MW${p.anyFuseTripped ? ', FUSE TRIPPED' : ''}`,
-    );
-  } else {
-    lines.push('Power: no data');
-  }
-  const items = s?.items || [];
-  const def = items.filter((i) => i.status === 'deficit').slice(0, 3);
-  const sur = items.filter((i) => i.status === 'surplus').slice(-3).reverse();
-  const it = (i) => `${i.name} ${round1(i.netPerMin)}/min`;
-  if (def.length) lines.push(`Deficits: ${def.map(it).join(', ')}`);
-  if (sur.length) lines.push(`Surpluses: ${sur.map(it).join(', ')}`);
-  const m = s?.machines;
-  if (m) lines.push(`Machines: ${m.total} total, ${m.producing} producing, ${m.paused} paused, ${m.blocked ?? 0} backed up, ${m.idle.length} idle, ${m.unpowered.length} unpowered`);
-  if (s?.storage) lines.push(`Storage: ${s.storage.full.length}/${s.storage.total} full (${s.storage.full.filter((f) => f.newlyFull).length} newly)`);
-  const t = s?.trains;
-  if (t) lines.push(`Trains: ${t.total} total, ${t.moving} moving, ${t.derailed.length} derailed, ${t.stuck.length} stuck`);
-  return lines.join('\n');
+    const p = s?.power;
+    const lines = [];
+    if (p?.circuits?.length) {
+        lines.push(
+            `Power: ${round1(p.consumedMW)}/${round1(p.capacityMW)} MW (${round1(p.usagePct)}%), headroom ${round1(p.headroomMW)} MW${p.anyFuseTripped ? ', FUSE TRIPPED' : ''}`,
+        );
+    } else {
+        lines.push('Power: no data');
+    }
+    const items = s?.items || [];
+    const def = items.filter((i) => i.status === 'deficit').slice(0, 3);
+    const sur = items.filter((i) => i.status === 'surplus').slice(-3).reverse();
+    const it = (i) => `${i.name} ${round1(i.netPerMin)}/min`;
+    if (def.length) lines.push(`Deficits: ${def.map(it).join(', ')}`);
+    if (sur.length) lines.push(`Surpluses: ${sur.map(it).join(', ')}`);
+    const m = s?.machines;
+    if (m) lines.push(`Machines: ${m.total} total, ${m.producing} producing, ${m.paused} paused, ${m.blocked ?? 0} backed up, ${m.idle.length} idle, ${m.unpowered.length} unpowered`);
+    if (s?.storage) lines.push(`Storage: ${s.storage.full.length}/${s.storage.total} full (${s.storage.full.filter((f) => f.newlyFull).length} newly)`);
+    const t = s?.trains;
+    if (t) lines.push(`Trains: ${t.total} total, ${t.moving} moving, ${t.derailed.length} derailed, ${t.stuck.length} stuck`);
+    return lines.join('\n');
 }
 
 // Compact, structured health for the map's timetable sheet (no raw dumps).
-export function healthOf(s, { paused = false, world = null } = {}) {
-  const p = s?.power;
-  return {
-    world,
-    paused,
-    power: p?.circuits?.length
-      ? {
-          usedMW: Math.round(p.consumedMW),
-          capacityMW: Math.round(p.capacityMW),
-          peakMW: Math.round(p.maxConsumedMW),
-          fuse: p.anyFuseTripped,
-          // Circuits with a tripped fuse or batteries, so the app can raise them as Power problems.
-          circuits: p.circuits
-            .filter((c) => c.fuseTripped || c.batteryCapacity > 0)
-            .map((c) => ({
-              id: c.id,
-              fuse: c.fuseTripped,
-              batteryPct: c.batteryCapacity > 0 ? Math.round(c.batteryPct) : null,
-              draining: c.batteryOutputMW > c.batteryInputMW,
-              minutesLeft: c.batteryEmptySec > 0 ? Math.round(c.batteryEmptySec / 60) : null,
-              short: c.consumedMW > c.productionMW,
-              circuits: c.circuits?.length ? c.circuits : [c.id],
-            })),
-        }
-      : null,
-    // Every item with its made and used rate per minute (the app's Items table).
-    items: (s?.items || []).map((i) => ({ name: i.name ?? i.className, made: round1(i.prodPerMin), used: round1(i.consPerMin) })),
-    short: (s?.items || [])
-      .filter((i) => i.status === 'deficit')
-      .slice(0, 6)
-      .map((i) => ({ name: i.name ?? i.className, perMin: round1(i.netPerMin) })),
-    trains: s?.trains
-      ? {
-          total: s.trains.total,
-          moving: s.trains.moving,
-          derailed: s.trains.derailed.map((t) => t.id),
-          stuck: s.trains.stuck.map((t) => t.id),
-        }
-      : null,
-    storageFull: s?.storage?.full?.length ?? 0,
-    storageNew: (s?.storage?.full || []).filter((f) => f.newlyFull).map((f) => f.id),
-    storageFullIds: (s?.storage?.full || []).map((f) => f.id), // so the map can highlight them
-  };
+export function healthOf(s, {paused = false, world = null} = {}) {
+    const p = s?.power;
+    return {
+        world,
+        paused,
+        power: p?.circuits?.length
+            ? {
+                usedMW: Math.round(p.consumedMW),
+                capacityMW: Math.round(p.capacityMW),
+                peakMW: Math.round(p.maxConsumedMW),
+                fuse: p.anyFuseTripped,
+                // Circuits with a tripped fuse or batteries, so the app can raise them as Power problems.
+                circuits: p.circuits
+                    .filter((c) => c.fuseTripped || c.batteryCapacity > 0)
+                    .map((c) => ({
+                        id: c.id,
+                        fuse: c.fuseTripped,
+                        batteryPct: c.batteryCapacity > 0 ? Math.round(c.batteryPct) : null,
+                        draining: c.batteryOutputMW > c.batteryInputMW,
+                        minutesLeft: c.batteryEmptySec > 0 ? Math.round(c.batteryEmptySec / 60) : null,
+                        short: c.consumedMW > c.productionMW,
+                        circuits: c.circuits?.length ? c.circuits : [c.id],
+                    })),
+            }
+            : null,
+        // Every item with its made and used rate per minute (the app's Items table).
+        items: (s?.items || []).map((i) => ({
+            name: i.name ?? i.className,
+            made: round1(i.prodPerMin),
+            used: round1(i.consPerMin)
+        })),
+        short: (s?.items || [])
+            .filter((i) => i.status === 'deficit')
+            .slice(0, 6)
+            .map((i) => ({name: i.name ?? i.className, perMin: round1(i.netPerMin)})),
+        trains: s?.trains
+            ? {
+                total: s.trains.total,
+                moving: s.trains.moving,
+                derailed: s.trains.derailed.map((t) => t.id),
+                stuck: s.trains.stuck.map((t) => t.id),
+            }
+            : null,
+        storageFull: s?.storage?.full?.length ?? 0,
+        storageNew: (s?.storage?.full || []).filter((f) => f.newlyFull).map((f) => f.id),
+        storageFullIds: (s?.storage?.full || []).map((f) => f.id), // so the map can highlight them
+    };
 }

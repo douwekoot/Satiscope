@@ -1,806 +1,806 @@
 [
- {
-  "ID": "Build_GeneratorIntegratedBiomass_C_2146154971",
-  "Name": "Biomass Burner",
-  "ClassName": "Build_GeneratorIntegratedBiomass_C",
-  "location": {
-   "x": -43359.52734375,
-   "y": 166706.046875,
-   "z": 3816.33837890625,
-   "rotation": 90,
-   "pitch": 0
+  {
+    "ID": "Build_GeneratorIntegratedBiomass_C_2146154971",
+    "Name": "Biomass Burner",
+    "ClassName": "Build_GeneratorIntegratedBiomass_C",
+    "location": {
+      "x": -43359.52734375,
+      "y": 166706.046875,
+      "z": 3816.33837890625,
+      "rotation": 90,
+      "pitch": 0
+    },
+    "BaseProd": 20,
+    "DynamicProdCapacity": 0,
+    "DynamicProdDemandFactor": 0,
+    "RegulatedDemandProd": 0,
+    "IsFullSpeed": false,
+    "CanStart": false,
+    "IsPaused": false,
+    "LoadPercentage": 0,
+    "ProdPowerConsumption": 0,
+    "CurrentPotential": 100,
+    "ProductionCapacity": 20,
+    "DefaultProductionCapacity": 20,
+    "PowerProductionPotential": 20,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "FuelAmount": 0,
+    "Supplement": {
+      "Name": "N/A",
+      "ClassName": "",
+      "CurrentConsumed": 0,
+      "MaxConsumed": 0,
+      "Amount": 0,
+      "Capacity": 0,
+      "PercentFull": 0
+    },
+    "NuclearWarning": "",
+    "FuelResource": "Geothermal",
+    "GeoMinPower": 0,
+    "GeoMaxPower": 0,
+    "AvailableFuel": [
+      {
+        "Name": "Leaves",
+        "ClassName": "Desc_Leaves_C",
+        "Amount": 15
+      },
+      {
+        "Name": "Wood",
+        "ClassName": "Desc_Wood_C",
+        "Amount": 100
+      },
+      {
+        "Name": "Mycelia",
+        "ClassName": "Desc_Mycelia_C",
+        "Amount": 20
+      },
+      {
+        "Name": "Biomass",
+        "ClassName": "Desc_GenericBiomass_C",
+        "Amount": 180
+      },
+      {
+        "Name": "Solid Biofuel",
+        "ClassName": "Desc_Biofuel_C",
+        "Amount": 450
+      },
+      {
+        "Name": "Packaged Liquid Biofuel",
+        "ClassName": "Desc_PackagedBiofuel_C",
+        "Amount": 750
+      }
+    ],
+    "WasteInventory": [],
+    "FuelInventory": [],
+    "PowerInfo": {
+      "CircuitGroupID": -1,
+      "CircuitID": -1,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
   },
-  "BaseProd": 20,
-  "DynamicProdCapacity": 0,
-  "DynamicProdDemandFactor": 0,
-  "RegulatedDemandProd": 0,
-  "IsFullSpeed": false,
-  "CanStart": false,
-  "IsPaused": false,
-  "LoadPercentage": 0,
-  "ProdPowerConsumption": 0,
-  "CurrentPotential": 100,
-  "ProductionCapacity": 20,
-  "DefaultProductionCapacity": 20,
-  "PowerProductionPotential": 20,
-  "Somersloops": 0,
-  "PowerShards": 0,
-  "FuelAmount": 0,
-  "Supplement": {
-   "Name": "N/A",
-   "ClassName": "",
-   "CurrentConsumed": 0,
-   "MaxConsumed": 0,
-   "Amount": 0,
-   "Capacity": 0,
-   "PercentFull": 0
+  {
+    "ID": "Build_GeneratorIntegratedBiomass_C_2146154969",
+    "Name": "Biomass Burner",
+    "ClassName": "Build_GeneratorIntegratedBiomass_C",
+    "location": {
+      "x": -43739.52734375,
+      "y": 166706.046875,
+      "z": 3816.33837890625,
+      "rotation": 90,
+      "pitch": 0
+    },
+    "BaseProd": 20,
+    "DynamicProdCapacity": 0,
+    "DynamicProdDemandFactor": 0,
+    "RegulatedDemandProd": 0,
+    "IsFullSpeed": false,
+    "CanStart": false,
+    "IsPaused": false,
+    "LoadPercentage": 0,
+    "ProdPowerConsumption": 0,
+    "CurrentPotential": 100,
+    "ProductionCapacity": 20,
+    "DefaultProductionCapacity": 20,
+    "PowerProductionPotential": 20,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "FuelAmount": 0,
+    "Supplement": {
+      "Name": "N/A",
+      "ClassName": "",
+      "CurrentConsumed": 0,
+      "MaxConsumed": 0,
+      "Amount": 0,
+      "Capacity": 0,
+      "PercentFull": 0
+    },
+    "NuclearWarning": "",
+    "FuelResource": "Geothermal",
+    "GeoMinPower": 0,
+    "GeoMaxPower": 0,
+    "AvailableFuel": [
+      {
+        "Name": "Leaves",
+        "ClassName": "Desc_Leaves_C",
+        "Amount": 15
+      },
+      {
+        "Name": "Wood",
+        "ClassName": "Desc_Wood_C",
+        "Amount": 100
+      },
+      {
+        "Name": "Mycelia",
+        "ClassName": "Desc_Mycelia_C",
+        "Amount": 20
+      },
+      {
+        "Name": "Biomass",
+        "ClassName": "Desc_GenericBiomass_C",
+        "Amount": 180
+      },
+      {
+        "Name": "Solid Biofuel",
+        "ClassName": "Desc_Biofuel_C",
+        "Amount": 450
+      },
+      {
+        "Name": "Packaged Liquid Biofuel",
+        "ClassName": "Desc_PackagedBiofuel_C",
+        "Amount": 750
+      }
+    ],
+    "WasteInventory": [],
+    "FuelInventory": [],
+    "PowerInfo": {
+      "CircuitGroupID": -1,
+      "CircuitID": -1,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
   },
-  "NuclearWarning": "",
-  "FuelResource": "Geothermal",
-  "GeoMinPower": 0,
-  "GeoMaxPower": 0,
-  "AvailableFuel": [
-   {
-    "Name": "Leaves",
-    "ClassName": "Desc_Leaves_C",
-    "Amount": 15
-   },
-   {
-    "Name": "Wood",
-    "ClassName": "Desc_Wood_C",
-    "Amount": 100
-   },
-   {
-    "Name": "Mycelia",
-    "ClassName": "Desc_Mycelia_C",
-    "Amount": 20
-   },
-   {
-    "Name": "Biomass",
-    "ClassName": "Desc_GenericBiomass_C",
-    "Amount": 180
-   },
-   {
-    "Name": "Solid Biofuel",
-    "ClassName": "Desc_Biofuel_C",
-    "Amount": 450
-   },
-   {
-    "Name": "Packaged Liquid Biofuel",
-    "ClassName": "Desc_PackagedBiofuel_C",
-    "Amount": 750
-   }
-  ],
-  "WasteInventory": [],
-  "FuelInventory": [],
-  "PowerInfo": {
-   "CircuitGroupID": -1,
-   "CircuitID": -1,
-   "FuseTriggered": false,
-   "PowerConsumed": 0,
-   "MaxPowerConsumed": 0
+  {
+    "ID": "Build_GeneratorCoal_C_2146963316",
+    "Name": "Coal-Powered Generator",
+    "ClassName": "Build_GeneratorCoal_C",
+    "location": {
+      "x": 153629.65625,
+      "y": 231581.90625,
+      "z": -9180.5048828125,
+      "rotation": 310.0000013187863,
+      "pitch": 0
+    },
+    "BaseProd": 75,
+    "DynamicProdCapacity": 75,
+    "DynamicProdDemandFactor": 100,
+    "RegulatedDemandProd": 75,
+    "IsFullSpeed": true,
+    "CanStart": true,
+    "IsPaused": false,
+    "LoadPercentage": 100,
+    "ProdPowerConsumption": 0,
+    "CurrentPotential": 100,
+    "ProductionCapacity": 75,
+    "DefaultProductionCapacity": 75,
+    "PowerProductionPotential": 75,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "FuelAmount": 0.9214756488800049,
+    "Supplement": {
+      "Name": "Water",
+      "ClassName": "Desc_Water_C",
+      "CurrentConsumed": 45.000003814697266,
+      "MaxConsumed": 45.000003814697266,
+      "Amount": 50,
+      "Capacity": 50,
+      "PercentFull": 100
+    },
+    "NuclearWarning": "",
+    "FuelResource": "Solid",
+    "GeoMinPower": 0,
+    "GeoMaxPower": 0,
+    "AvailableFuel": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 300
+      },
+      {
+        "Name": "Compacted Coal",
+        "ClassName": "Desc_CompactedCoal_C",
+        "Amount": 630
+      },
+      {
+        "Name": "Petroleum Coke",
+        "ClassName": "Desc_PetroleumCoke_C",
+        "Amount": 180
+      }
+    ],
+    "WasteInventory": [],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Water",
+        "ClassName": "Desc_Water_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
+  },
+  {
+    "ID": "Build_GeneratorCoal_C_2146962849",
+    "Name": "Coal-Powered Generator",
+    "ClassName": "Build_GeneratorCoal_C",
+    "location": {
+      "x": 152863.625,
+      "y": 230939.109375,
+      "z": -9180.5029296875,
+      "rotation": 310.0000013187863,
+      "pitch": 0
+    },
+    "BaseProd": 75,
+    "DynamicProdCapacity": 75,
+    "DynamicProdDemandFactor": 100,
+    "RegulatedDemandProd": 75,
+    "IsFullSpeed": true,
+    "CanStart": true,
+    "IsPaused": false,
+    "LoadPercentage": 100,
+    "ProdPowerConsumption": 0,
+    "CurrentPotential": 100,
+    "ProductionCapacity": 75,
+    "DefaultProductionCapacity": 75,
+    "PowerProductionPotential": 75,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "FuelAmount": 0.7267423272132874,
+    "Supplement": {
+      "Name": "Water",
+      "ClassName": "Desc_Water_C",
+      "CurrentConsumed": 45.000003814697266,
+      "MaxConsumed": 45.000003814697266,
+      "Amount": 50,
+      "Capacity": 50,
+      "PercentFull": 100
+    },
+    "NuclearWarning": "",
+    "FuelResource": "Solid",
+    "GeoMinPower": 0,
+    "GeoMaxPower": 0,
+    "AvailableFuel": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 300
+      },
+      {
+        "Name": "Compacted Coal",
+        "ClassName": "Desc_CompactedCoal_C",
+        "Amount": 630
+      },
+      {
+        "Name": "Petroleum Coke",
+        "ClassName": "Desc_PetroleumCoke_C",
+        "Amount": 180
+      }
+    ],
+    "WasteInventory": [],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Water",
+        "ClassName": "Desc_Water_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
+  },
+  {
+    "ID": "Build_GeneratorCoal_C_2146962213",
+    "Name": "Coal-Powered Generator",
+    "ClassName": "Build_GeneratorCoal_C",
+    "location": {
+      "x": 152097.578125,
+      "y": 230296.328125,
+      "z": -9180.5029296875,
+      "rotation": 310.0000013187863,
+      "pitch": 0
+    },
+    "BaseProd": 75,
+    "DynamicProdCapacity": 75,
+    "DynamicProdDemandFactor": 100,
+    "RegulatedDemandProd": 75,
+    "IsFullSpeed": true,
+    "CanStart": true,
+    "IsPaused": false,
+    "LoadPercentage": 100,
+    "ProdPowerConsumption": 0,
+    "CurrentPotential": 100,
+    "ProductionCapacity": 75,
+    "DefaultProductionCapacity": 75,
+    "PowerProductionPotential": 75,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "FuelAmount": 0.1977446973323822,
+    "Supplement": {
+      "Name": "Water",
+      "ClassName": "Desc_Water_C",
+      "CurrentConsumed": 45.000003814697266,
+      "MaxConsumed": 45.000003814697266,
+      "Amount": 50,
+      "Capacity": 50,
+      "PercentFull": 100
+    },
+    "NuclearWarning": "",
+    "FuelResource": "Solid",
+    "GeoMinPower": 0,
+    "GeoMaxPower": 0,
+    "AvailableFuel": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 300
+      },
+      {
+        "Name": "Compacted Coal",
+        "ClassName": "Desc_CompactedCoal_C",
+        "Amount": 630
+      },
+      {
+        "Name": "Petroleum Coke",
+        "ClassName": "Desc_PetroleumCoke_C",
+        "Amount": 180
+      }
+    ],
+    "WasteInventory": [],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Water",
+        "ClassName": "Desc_Water_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
+  },
+  {
+    "ID": "Build_GeneratorCoal_C_2146948938",
+    "Name": "Coal-Powered Generator",
+    "ClassName": "Build_GeneratorCoal_C",
+    "location": {
+      "x": 151331.53125,
+      "y": 229653.53125,
+      "z": -9180.5048828125,
+      "rotation": 310.0000013187863,
+      "pitch": 0
+    },
+    "BaseProd": 75,
+    "DynamicProdCapacity": 75,
+    "DynamicProdDemandFactor": 100,
+    "RegulatedDemandProd": 75,
+    "IsFullSpeed": true,
+    "CanStart": true,
+    "IsPaused": false,
+    "LoadPercentage": 100,
+    "ProdPowerConsumption": 0,
+    "CurrentPotential": 100,
+    "ProductionCapacity": 75,
+    "DefaultProductionCapacity": 75,
+    "PowerProductionPotential": 75,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "FuelAmount": 0.060870278626680374,
+    "Supplement": {
+      "Name": "Water",
+      "ClassName": "Desc_Water_C",
+      "CurrentConsumed": 45.000003814697266,
+      "MaxConsumed": 45.000003814697266,
+      "Amount": 50,
+      "Capacity": 50,
+      "PercentFull": 100
+    },
+    "NuclearWarning": "",
+    "FuelResource": "Solid",
+    "GeoMinPower": 0,
+    "GeoMaxPower": 0,
+    "AvailableFuel": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 300
+      },
+      {
+        "Name": "Compacted Coal",
+        "ClassName": "Desc_CompactedCoal_C",
+        "Amount": 630
+      },
+      {
+        "Name": "Petroleum Coke",
+        "ClassName": "Desc_PetroleumCoke_C",
+        "Amount": 180
+      }
+    ],
+    "WasteInventory": [],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Water",
+        "ClassName": "Desc_Water_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
+  },
+  {
+    "ID": "Build_GeneratorCoal_C_2146948320",
+    "Name": "Coal-Powered Generator",
+    "ClassName": "Build_GeneratorCoal_C",
+    "location": {
+      "x": 150565.484375,
+      "y": 229010.75,
+      "z": -9180.50390625,
+      "rotation": 310.0000013187863,
+      "pitch": 0
+    },
+    "BaseProd": 75,
+    "DynamicProdCapacity": 75,
+    "DynamicProdDemandFactor": 100,
+    "RegulatedDemandProd": 75,
+    "IsFullSpeed": true,
+    "CanStart": true,
+    "IsPaused": false,
+    "LoadPercentage": 100,
+    "ProdPowerConsumption": 0,
+    "CurrentPotential": 100,
+    "ProductionCapacity": 75,
+    "DefaultProductionCapacity": 75,
+    "PowerProductionPotential": 75,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "FuelAmount": 0.9798157811164856,
+    "Supplement": {
+      "Name": "Water",
+      "ClassName": "Desc_Water_C",
+      "CurrentConsumed": 45.000003814697266,
+      "MaxConsumed": 45.000003814697266,
+      "Amount": 49.779998779296875,
+      "Capacity": 50,
+      "PercentFull": 99.55999755859375
+    },
+    "NuclearWarning": "",
+    "FuelResource": "Solid",
+    "GeoMinPower": 0,
+    "GeoMaxPower": 0,
+    "AvailableFuel": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 300
+      },
+      {
+        "Name": "Compacted Coal",
+        "ClassName": "Desc_CompactedCoal_C",
+        "Amount": 630
+      },
+      {
+        "Name": "Petroleum Coke",
+        "ClassName": "Desc_PetroleumCoke_C",
+        "Amount": 180
+      }
+    ],
+    "WasteInventory": [],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Water",
+        "ClassName": "Desc_Water_C",
+        "Amount": 49.779998779296875,
+        "MaxAmount": 50
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
+  },
+  {
+    "ID": "Build_GeneratorCoal_C_2146947762",
+    "Name": "Coal-Powered Generator",
+    "ClassName": "Build_GeneratorCoal_C",
+    "location": {
+      "x": 149799.4375,
+      "y": 228367.96875,
+      "z": -9180.51171875,
+      "rotation": 310.0000013187863,
+      "pitch": 0
+    },
+    "BaseProd": 75,
+    "DynamicProdCapacity": 75,
+    "DynamicProdDemandFactor": 100,
+    "RegulatedDemandProd": 75,
+    "IsFullSpeed": true,
+    "CanStart": true,
+    "IsPaused": false,
+    "LoadPercentage": 100,
+    "ProdPowerConsumption": 0,
+    "CurrentPotential": 100,
+    "ProductionCapacity": 75,
+    "DefaultProductionCapacity": 75,
+    "PowerProductionPotential": 75,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "FuelAmount": 0.05395340546965599,
+    "Supplement": {
+      "Name": "Water",
+      "ClassName": "Desc_Water_C",
+      "CurrentConsumed": 45.000003814697266,
+      "MaxConsumed": 45.000003814697266,
+      "Amount": 50,
+      "Capacity": 50,
+      "PercentFull": 100
+    },
+    "NuclearWarning": "",
+    "FuelResource": "Solid",
+    "GeoMinPower": 0,
+    "GeoMaxPower": 0,
+    "AvailableFuel": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 300
+      },
+      {
+        "Name": "Compacted Coal",
+        "ClassName": "Desc_CompactedCoal_C",
+        "Amount": 630
+      },
+      {
+        "Name": "Petroleum Coke",
+        "ClassName": "Desc_PetroleumCoke_C",
+        "Amount": 180
+      }
+    ],
+    "WasteInventory": [],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Water",
+        "ClassName": "Desc_Water_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
+  },
+  {
+    "ID": "Build_GeneratorCoal_C_2146947152",
+    "Name": "Coal-Powered Generator",
+    "ClassName": "Build_GeneratorCoal_C",
+    "location": {
+      "x": 149033.390625,
+      "y": 227725.171875,
+      "z": -9180.50390625,
+      "rotation": 310.0000013187863,
+      "pitch": 0
+    },
+    "BaseProd": 75,
+    "DynamicProdCapacity": 75,
+    "DynamicProdDemandFactor": 100,
+    "RegulatedDemandProd": 75,
+    "IsFullSpeed": true,
+    "CanStart": true,
+    "IsPaused": false,
+    "LoadPercentage": 100,
+    "ProdPowerConsumption": 0,
+    "CurrentPotential": 100,
+    "ProductionCapacity": 75,
+    "DefaultProductionCapacity": 75,
+    "PowerProductionPotential": 75,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "FuelAmount": 0.8956099152565002,
+    "Supplement": {
+      "Name": "Water",
+      "ClassName": "Desc_Water_C",
+      "CurrentConsumed": 45.000003814697266,
+      "MaxConsumed": 45.000003814697266,
+      "Amount": 50,
+      "Capacity": 50,
+      "PercentFull": 100
+    },
+    "NuclearWarning": "",
+    "FuelResource": "Solid",
+    "GeoMinPower": 0,
+    "GeoMaxPower": 0,
+    "AvailableFuel": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 300
+      },
+      {
+        "Name": "Compacted Coal",
+        "ClassName": "Desc_CompactedCoal_C",
+        "Amount": 630
+      },
+      {
+        "Name": "Petroleum Coke",
+        "ClassName": "Desc_PetroleumCoke_C",
+        "Amount": 180
+      }
+    ],
+    "WasteInventory": [],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 98,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Water",
+        "ClassName": "Desc_Water_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
+  },
+  {
+    "ID": "Build_GeneratorCoal_C_2146941272",
+    "Name": "Coal-Powered Generator",
+    "ClassName": "Build_GeneratorCoal_C",
+    "location": {
+      "x": 148267.34375,
+      "y": 227082.390625,
+      "z": -9180.50390625,
+      "rotation": 310.0000013187863,
+      "pitch": 0
+    },
+    "BaseProd": 75,
+    "DynamicProdCapacity": 75,
+    "DynamicProdDemandFactor": 100,
+    "RegulatedDemandProd": 75,
+    "IsFullSpeed": true,
+    "CanStart": true,
+    "IsPaused": false,
+    "LoadPercentage": 100,
+    "ProdPowerConsumption": 0,
+    "CurrentPotential": 100,
+    "ProductionCapacity": 75,
+    "DefaultProductionCapacity": 75,
+    "PowerProductionPotential": 75,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "FuelAmount": 0.0246458537876606,
+    "Supplement": {
+      "Name": "Water",
+      "ClassName": "Desc_Water_C",
+      "CurrentConsumed": 45.000003814697266,
+      "MaxConsumed": 45.000003814697266,
+      "Amount": 50,
+      "Capacity": 50,
+      "PercentFull": 100
+    },
+    "NuclearWarning": "",
+    "FuelResource": "Solid",
+    "GeoMinPower": 0,
+    "GeoMaxPower": 0,
+    "AvailableFuel": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 300
+      },
+      {
+        "Name": "Compacted Coal",
+        "ClassName": "Desc_CompactedCoal_C",
+        "Amount": 630
+      },
+      {
+        "Name": "Petroleum Coke",
+        "ClassName": "Desc_PetroleumCoke_C",
+        "Amount": 180
+      }
+    ],
+    "WasteInventory": [],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 98,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Water",
+        "ClassName": "Desc_Water_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
   }
- },
- {
-  "ID": "Build_GeneratorIntegratedBiomass_C_2146154969",
-  "Name": "Biomass Burner",
-  "ClassName": "Build_GeneratorIntegratedBiomass_C",
-  "location": {
-   "x": -43739.52734375,
-   "y": 166706.046875,
-   "z": 3816.33837890625,
-   "rotation": 90,
-   "pitch": 0
-  },
-  "BaseProd": 20,
-  "DynamicProdCapacity": 0,
-  "DynamicProdDemandFactor": 0,
-  "RegulatedDemandProd": 0,
-  "IsFullSpeed": false,
-  "CanStart": false,
-  "IsPaused": false,
-  "LoadPercentage": 0,
-  "ProdPowerConsumption": 0,
-  "CurrentPotential": 100,
-  "ProductionCapacity": 20,
-  "DefaultProductionCapacity": 20,
-  "PowerProductionPotential": 20,
-  "Somersloops": 0,
-  "PowerShards": 0,
-  "FuelAmount": 0,
-  "Supplement": {
-   "Name": "N/A",
-   "ClassName": "",
-   "CurrentConsumed": 0,
-   "MaxConsumed": 0,
-   "Amount": 0,
-   "Capacity": 0,
-   "PercentFull": 0
-  },
-  "NuclearWarning": "",
-  "FuelResource": "Geothermal",
-  "GeoMinPower": 0,
-  "GeoMaxPower": 0,
-  "AvailableFuel": [
-   {
-    "Name": "Leaves",
-    "ClassName": "Desc_Leaves_C",
-    "Amount": 15
-   },
-   {
-    "Name": "Wood",
-    "ClassName": "Desc_Wood_C",
-    "Amount": 100
-   },
-   {
-    "Name": "Mycelia",
-    "ClassName": "Desc_Mycelia_C",
-    "Amount": 20
-   },
-   {
-    "Name": "Biomass",
-    "ClassName": "Desc_GenericBiomass_C",
-    "Amount": 180
-   },
-   {
-    "Name": "Solid Biofuel",
-    "ClassName": "Desc_Biofuel_C",
-    "Amount": 450
-   },
-   {
-    "Name": "Packaged Liquid Biofuel",
-    "ClassName": "Desc_PackagedBiofuel_C",
-    "Amount": 750
-   }
-  ],
-  "WasteInventory": [],
-  "FuelInventory": [],
-  "PowerInfo": {
-   "CircuitGroupID": -1,
-   "CircuitID": -1,
-   "FuseTriggered": false,
-   "PowerConsumed": 0,
-   "MaxPowerConsumed": 0
-  }
- },
- {
-  "ID": "Build_GeneratorCoal_C_2146963316",
-  "Name": "Coal-Powered Generator",
-  "ClassName": "Build_GeneratorCoal_C",
-  "location": {
-   "x": 153629.65625,
-   "y": 231581.90625,
-   "z": -9180.5048828125,
-   "rotation": 310.0000013187863,
-   "pitch": 0
-  },
-  "BaseProd": 75,
-  "DynamicProdCapacity": 75,
-  "DynamicProdDemandFactor": 100,
-  "RegulatedDemandProd": 75,
-  "IsFullSpeed": true,
-  "CanStart": true,
-  "IsPaused": false,
-  "LoadPercentage": 100,
-  "ProdPowerConsumption": 0,
-  "CurrentPotential": 100,
-  "ProductionCapacity": 75,
-  "DefaultProductionCapacity": 75,
-  "PowerProductionPotential": 75,
-  "Somersloops": 0,
-  "PowerShards": 0,
-  "FuelAmount": 0.9214756488800049,
-  "Supplement": {
-   "Name": "Water",
-   "ClassName": "Desc_Water_C",
-   "CurrentConsumed": 45.000003814697266,
-   "MaxConsumed": 45.000003814697266,
-   "Amount": 50,
-   "Capacity": 50,
-   "PercentFull": 100
-  },
-  "NuclearWarning": "",
-  "FuelResource": "Solid",
-  "GeoMinPower": 0,
-  "GeoMaxPower": 0,
-  "AvailableFuel": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 300
-   },
-   {
-    "Name": "Compacted Coal",
-    "ClassName": "Desc_CompactedCoal_C",
-    "Amount": 630
-   },
-   {
-    "Name": "Petroleum Coke",
-    "ClassName": "Desc_PetroleumCoke_C",
-    "Amount": 180
-   }
-  ],
-  "WasteInventory": [],
-  "FuelInventory": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 100,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Water",
-    "ClassName": "Desc_Water_C",
-    "Amount": 50,
-    "MaxAmount": 50
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 0,
-   "MaxPowerConsumed": 0
-  }
- },
- {
-  "ID": "Build_GeneratorCoal_C_2146962849",
-  "Name": "Coal-Powered Generator",
-  "ClassName": "Build_GeneratorCoal_C",
-  "location": {
-   "x": 152863.625,
-   "y": 230939.109375,
-   "z": -9180.5029296875,
-   "rotation": 310.0000013187863,
-   "pitch": 0
-  },
-  "BaseProd": 75,
-  "DynamicProdCapacity": 75,
-  "DynamicProdDemandFactor": 100,
-  "RegulatedDemandProd": 75,
-  "IsFullSpeed": true,
-  "CanStart": true,
-  "IsPaused": false,
-  "LoadPercentage": 100,
-  "ProdPowerConsumption": 0,
-  "CurrentPotential": 100,
-  "ProductionCapacity": 75,
-  "DefaultProductionCapacity": 75,
-  "PowerProductionPotential": 75,
-  "Somersloops": 0,
-  "PowerShards": 0,
-  "FuelAmount": 0.7267423272132874,
-  "Supplement": {
-   "Name": "Water",
-   "ClassName": "Desc_Water_C",
-   "CurrentConsumed": 45.000003814697266,
-   "MaxConsumed": 45.000003814697266,
-   "Amount": 50,
-   "Capacity": 50,
-   "PercentFull": 100
-  },
-  "NuclearWarning": "",
-  "FuelResource": "Solid",
-  "GeoMinPower": 0,
-  "GeoMaxPower": 0,
-  "AvailableFuel": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 300
-   },
-   {
-    "Name": "Compacted Coal",
-    "ClassName": "Desc_CompactedCoal_C",
-    "Amount": 630
-   },
-   {
-    "Name": "Petroleum Coke",
-    "ClassName": "Desc_PetroleumCoke_C",
-    "Amount": 180
-   }
-  ],
-  "WasteInventory": [],
-  "FuelInventory": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 100,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Water",
-    "ClassName": "Desc_Water_C",
-    "Amount": 50,
-    "MaxAmount": 50
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 0,
-   "MaxPowerConsumed": 0
-  }
- },
- {
-  "ID": "Build_GeneratorCoal_C_2146962213",
-  "Name": "Coal-Powered Generator",
-  "ClassName": "Build_GeneratorCoal_C",
-  "location": {
-   "x": 152097.578125,
-   "y": 230296.328125,
-   "z": -9180.5029296875,
-   "rotation": 310.0000013187863,
-   "pitch": 0
-  },
-  "BaseProd": 75,
-  "DynamicProdCapacity": 75,
-  "DynamicProdDemandFactor": 100,
-  "RegulatedDemandProd": 75,
-  "IsFullSpeed": true,
-  "CanStart": true,
-  "IsPaused": false,
-  "LoadPercentage": 100,
-  "ProdPowerConsumption": 0,
-  "CurrentPotential": 100,
-  "ProductionCapacity": 75,
-  "DefaultProductionCapacity": 75,
-  "PowerProductionPotential": 75,
-  "Somersloops": 0,
-  "PowerShards": 0,
-  "FuelAmount": 0.1977446973323822,
-  "Supplement": {
-   "Name": "Water",
-   "ClassName": "Desc_Water_C",
-   "CurrentConsumed": 45.000003814697266,
-   "MaxConsumed": 45.000003814697266,
-   "Amount": 50,
-   "Capacity": 50,
-   "PercentFull": 100
-  },
-  "NuclearWarning": "",
-  "FuelResource": "Solid",
-  "GeoMinPower": 0,
-  "GeoMaxPower": 0,
-  "AvailableFuel": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 300
-   },
-   {
-    "Name": "Compacted Coal",
-    "ClassName": "Desc_CompactedCoal_C",
-    "Amount": 630
-   },
-   {
-    "Name": "Petroleum Coke",
-    "ClassName": "Desc_PetroleumCoke_C",
-    "Amount": 180
-   }
-  ],
-  "WasteInventory": [],
-  "FuelInventory": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 100,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Water",
-    "ClassName": "Desc_Water_C",
-    "Amount": 50,
-    "MaxAmount": 50
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 0,
-   "MaxPowerConsumed": 0
-  }
- },
- {
-  "ID": "Build_GeneratorCoal_C_2146948938",
-  "Name": "Coal-Powered Generator",
-  "ClassName": "Build_GeneratorCoal_C",
-  "location": {
-   "x": 151331.53125,
-   "y": 229653.53125,
-   "z": -9180.5048828125,
-   "rotation": 310.0000013187863,
-   "pitch": 0
-  },
-  "BaseProd": 75,
-  "DynamicProdCapacity": 75,
-  "DynamicProdDemandFactor": 100,
-  "RegulatedDemandProd": 75,
-  "IsFullSpeed": true,
-  "CanStart": true,
-  "IsPaused": false,
-  "LoadPercentage": 100,
-  "ProdPowerConsumption": 0,
-  "CurrentPotential": 100,
-  "ProductionCapacity": 75,
-  "DefaultProductionCapacity": 75,
-  "PowerProductionPotential": 75,
-  "Somersloops": 0,
-  "PowerShards": 0,
-  "FuelAmount": 0.060870278626680374,
-  "Supplement": {
-   "Name": "Water",
-   "ClassName": "Desc_Water_C",
-   "CurrentConsumed": 45.000003814697266,
-   "MaxConsumed": 45.000003814697266,
-   "Amount": 50,
-   "Capacity": 50,
-   "PercentFull": 100
-  },
-  "NuclearWarning": "",
-  "FuelResource": "Solid",
-  "GeoMinPower": 0,
-  "GeoMaxPower": 0,
-  "AvailableFuel": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 300
-   },
-   {
-    "Name": "Compacted Coal",
-    "ClassName": "Desc_CompactedCoal_C",
-    "Amount": 630
-   },
-   {
-    "Name": "Petroleum Coke",
-    "ClassName": "Desc_PetroleumCoke_C",
-    "Amount": 180
-   }
-  ],
-  "WasteInventory": [],
-  "FuelInventory": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 100,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Water",
-    "ClassName": "Desc_Water_C",
-    "Amount": 50,
-    "MaxAmount": 50
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 0,
-   "MaxPowerConsumed": 0
-  }
- },
- {
-  "ID": "Build_GeneratorCoal_C_2146948320",
-  "Name": "Coal-Powered Generator",
-  "ClassName": "Build_GeneratorCoal_C",
-  "location": {
-   "x": 150565.484375,
-   "y": 229010.75,
-   "z": -9180.50390625,
-   "rotation": 310.0000013187863,
-   "pitch": 0
-  },
-  "BaseProd": 75,
-  "DynamicProdCapacity": 75,
-  "DynamicProdDemandFactor": 100,
-  "RegulatedDemandProd": 75,
-  "IsFullSpeed": true,
-  "CanStart": true,
-  "IsPaused": false,
-  "LoadPercentage": 100,
-  "ProdPowerConsumption": 0,
-  "CurrentPotential": 100,
-  "ProductionCapacity": 75,
-  "DefaultProductionCapacity": 75,
-  "PowerProductionPotential": 75,
-  "Somersloops": 0,
-  "PowerShards": 0,
-  "FuelAmount": 0.9798157811164856,
-  "Supplement": {
-   "Name": "Water",
-   "ClassName": "Desc_Water_C",
-   "CurrentConsumed": 45.000003814697266,
-   "MaxConsumed": 45.000003814697266,
-   "Amount": 49.779998779296875,
-   "Capacity": 50,
-   "PercentFull": 99.55999755859375
-  },
-  "NuclearWarning": "",
-  "FuelResource": "Solid",
-  "GeoMinPower": 0,
-  "GeoMaxPower": 0,
-  "AvailableFuel": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 300
-   },
-   {
-    "Name": "Compacted Coal",
-    "ClassName": "Desc_CompactedCoal_C",
-    "Amount": 630
-   },
-   {
-    "Name": "Petroleum Coke",
-    "ClassName": "Desc_PetroleumCoke_C",
-    "Amount": 180
-   }
-  ],
-  "WasteInventory": [],
-  "FuelInventory": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 100,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Water",
-    "ClassName": "Desc_Water_C",
-    "Amount": 49.779998779296875,
-    "MaxAmount": 50
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 0,
-   "MaxPowerConsumed": 0
-  }
- },
- {
-  "ID": "Build_GeneratorCoal_C_2146947762",
-  "Name": "Coal-Powered Generator",
-  "ClassName": "Build_GeneratorCoal_C",
-  "location": {
-   "x": 149799.4375,
-   "y": 228367.96875,
-   "z": -9180.51171875,
-   "rotation": 310.0000013187863,
-   "pitch": 0
-  },
-  "BaseProd": 75,
-  "DynamicProdCapacity": 75,
-  "DynamicProdDemandFactor": 100,
-  "RegulatedDemandProd": 75,
-  "IsFullSpeed": true,
-  "CanStart": true,
-  "IsPaused": false,
-  "LoadPercentage": 100,
-  "ProdPowerConsumption": 0,
-  "CurrentPotential": 100,
-  "ProductionCapacity": 75,
-  "DefaultProductionCapacity": 75,
-  "PowerProductionPotential": 75,
-  "Somersloops": 0,
-  "PowerShards": 0,
-  "FuelAmount": 0.05395340546965599,
-  "Supplement": {
-   "Name": "Water",
-   "ClassName": "Desc_Water_C",
-   "CurrentConsumed": 45.000003814697266,
-   "MaxConsumed": 45.000003814697266,
-   "Amount": 50,
-   "Capacity": 50,
-   "PercentFull": 100
-  },
-  "NuclearWarning": "",
-  "FuelResource": "Solid",
-  "GeoMinPower": 0,
-  "GeoMaxPower": 0,
-  "AvailableFuel": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 300
-   },
-   {
-    "Name": "Compacted Coal",
-    "ClassName": "Desc_CompactedCoal_C",
-    "Amount": 630
-   },
-   {
-    "Name": "Petroleum Coke",
-    "ClassName": "Desc_PetroleumCoke_C",
-    "Amount": 180
-   }
-  ],
-  "WasteInventory": [],
-  "FuelInventory": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 100,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Water",
-    "ClassName": "Desc_Water_C",
-    "Amount": 50,
-    "MaxAmount": 50
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 0,
-   "MaxPowerConsumed": 0
-  }
- },
- {
-  "ID": "Build_GeneratorCoal_C_2146947152",
-  "Name": "Coal-Powered Generator",
-  "ClassName": "Build_GeneratorCoal_C",
-  "location": {
-   "x": 149033.390625,
-   "y": 227725.171875,
-   "z": -9180.50390625,
-   "rotation": 310.0000013187863,
-   "pitch": 0
-  },
-  "BaseProd": 75,
-  "DynamicProdCapacity": 75,
-  "DynamicProdDemandFactor": 100,
-  "RegulatedDemandProd": 75,
-  "IsFullSpeed": true,
-  "CanStart": true,
-  "IsPaused": false,
-  "LoadPercentage": 100,
-  "ProdPowerConsumption": 0,
-  "CurrentPotential": 100,
-  "ProductionCapacity": 75,
-  "DefaultProductionCapacity": 75,
-  "PowerProductionPotential": 75,
-  "Somersloops": 0,
-  "PowerShards": 0,
-  "FuelAmount": 0.8956099152565002,
-  "Supplement": {
-   "Name": "Water",
-   "ClassName": "Desc_Water_C",
-   "CurrentConsumed": 45.000003814697266,
-   "MaxConsumed": 45.000003814697266,
-   "Amount": 50,
-   "Capacity": 50,
-   "PercentFull": 100
-  },
-  "NuclearWarning": "",
-  "FuelResource": "Solid",
-  "GeoMinPower": 0,
-  "GeoMaxPower": 0,
-  "AvailableFuel": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 300
-   },
-   {
-    "Name": "Compacted Coal",
-    "ClassName": "Desc_CompactedCoal_C",
-    "Amount": 630
-   },
-   {
-    "Name": "Petroleum Coke",
-    "ClassName": "Desc_PetroleumCoke_C",
-    "Amount": 180
-   }
-  ],
-  "WasteInventory": [],
-  "FuelInventory": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 98,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Water",
-    "ClassName": "Desc_Water_C",
-    "Amount": 50,
-    "MaxAmount": 50
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 0,
-   "MaxPowerConsumed": 0
-  }
- },
- {
-  "ID": "Build_GeneratorCoal_C_2146941272",
-  "Name": "Coal-Powered Generator",
-  "ClassName": "Build_GeneratorCoal_C",
-  "location": {
-   "x": 148267.34375,
-   "y": 227082.390625,
-   "z": -9180.50390625,
-   "rotation": 310.0000013187863,
-   "pitch": 0
-  },
-  "BaseProd": 75,
-  "DynamicProdCapacity": 75,
-  "DynamicProdDemandFactor": 100,
-  "RegulatedDemandProd": 75,
-  "IsFullSpeed": true,
-  "CanStart": true,
-  "IsPaused": false,
-  "LoadPercentage": 100,
-  "ProdPowerConsumption": 0,
-  "CurrentPotential": 100,
-  "ProductionCapacity": 75,
-  "DefaultProductionCapacity": 75,
-  "PowerProductionPotential": 75,
-  "Somersloops": 0,
-  "PowerShards": 0,
-  "FuelAmount": 0.0246458537876606,
-  "Supplement": {
-   "Name": "Water",
-   "ClassName": "Desc_Water_C",
-   "CurrentConsumed": 45.000003814697266,
-   "MaxConsumed": 45.000003814697266,
-   "Amount": 50,
-   "Capacity": 50,
-   "PercentFull": 100
-  },
-  "NuclearWarning": "",
-  "FuelResource": "Solid",
-  "GeoMinPower": 0,
-  "GeoMaxPower": 0,
-  "AvailableFuel": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 300
-   },
-   {
-    "Name": "Compacted Coal",
-    "ClassName": "Desc_CompactedCoal_C",
-    "Amount": 630
-   },
-   {
-    "Name": "Petroleum Coke",
-    "ClassName": "Desc_PetroleumCoke_C",
-    "Amount": 180
-   }
-  ],
-  "WasteInventory": [],
-  "FuelInventory": [
-   {
-    "Name": "Coal",
-    "ClassName": "Desc_Coal_C",
-    "Amount": 98,
-    "MaxAmount": 100
-   },
-   {
-    "Name": "Water",
-    "ClassName": "Desc_Water_C",
-    "Amount": 50,
-    "MaxAmount": 50
-   }
-  ],
-  "PowerInfo": {
-   "CircuitGroupID": 0,
-   "CircuitID": 0,
-   "FuseTriggered": false,
-   "PowerConsumed": 0,
-   "MaxPowerConsumed": 0
-  }
- }
 ]
