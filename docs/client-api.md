@@ -10,7 +10,7 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
   `127.0.0.1` only, never `0.0.0.0`.
 - Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` get `403` (DNS rebinding guard).
 - Everything is JSON unless noted. `GET` is the only method except these writes: `POST /api/settings`,
-  `/api/backups/now`, `/api/update/{check,install,token}`, `/api/alerts/test`, `/api/areas/edit`,
+  `/api/backups/{now,restore}`, `/api/update/{check,install,token}`, `/api/alerts/test`, `/api/areas/edit`,
   `/api/floors/name`, `/api/worlds/{view,edit,delete,folder}`, `/api/server/*`, `/api/game/{launch,quit}` and `/api/stop` (when the companion has a stop handler).
 - No authentication: reaching the port means being on this machine. The FRM token is never part of any response.
 - The data is a snapshot of the last poll (default every 30 s). Offline: `status.online` is false and the data
@@ -45,6 +45,7 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 | `POST /api/stop`                               | Stops this companion (answers `{stopping: true}` first). Same guard as `POST /api/settings`. The desktop app uses it to close a companion of the wrong kind (demo vs live) on its port after asking. Available when the server has an `onStop` handler. |
 | `POST /api/game/launch`                        | Starts Satisfactory through its launcher (Steam or Epic URL). Same guard as `POST /api/settings`; `409` when the game is already running, `404` when it is not installed. The app's "Play Satisfactory" button.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `POST /api/backups/now`                        | Back up the changed saves now; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `POST /api/backups/restore`                    | Restore one backup copy into the game's save folder; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `POST /api/floors/name`                        | Name a floor of a factory: `{ x, y, z, name }` in cm, where the floor sits now (`live.areas[].levels[]` has `x`, `y` and `z0` m; send `z0 * 100`). An empty name resets it. Saved per world in the settings file (key `floorNames`; memory only under `--demo`); same guard as settings. |
 | `GET /api/events`                              | Server-sent events; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
@@ -180,12 +181,14 @@ The backups folder (`dir`, default `%APPDATA%\Satiscope\backups`) is set only in
 `409` when the companion has no alert engine, history store or backups (for example `node:sqlite` is missing, or
 `--once`).
 
-## Backups: `POST /api/backups/now`
+## Backups: `POST /api/backups/now` and `POST /api/backups/restore`
 
-Same guard as `POST /api/settings`, with an empty JSON object as body. Copies the newest save of each of the 3 most
+`POST /api/backups/now` uses the same guard as `POST /api/settings`, with an empty JSON object as body. Copies the newest save of each of the 3 most
 recently played worlds when it changed since its newest copy. Answers with `{ made, unchanged }` plus the body of
 `GET /api/backups`. `409 { error }` when backups can't run (no save folder, a folder inside the save folder) or found
-no saves; `500` when a copy failed. The companion only reads the game's save folder and never restores.
+no saves; `500` when a copy failed.
+
+`POST /api/backups/restore` uses the same guard as `POST /api/settings`, with `{ save, file }` from `GET /api/backups` `items`. Refused (`409 { error }`) while the game is running or when backups can't run; `400` on invalid `save`/`file`; `404` when the backup is missing. Before overwriting an existing save in the game's save folder, it copies the current save into the backups folder, then writes only a copy with the original filename (never deleting in the save folder). Answers with `{ restored, backedUp }` plus the body of `GET /api/backups`. Under `--demo` it updates only the in-memory list.
 
 ## History
 

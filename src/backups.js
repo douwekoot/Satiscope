@@ -1,6 +1,6 @@
 // Local save backups: copies of the newest world saves in a folder of our own, before anything else touches them.
-// Only reads the game's save folder; it writes and deletes in the backups folder alone. Restoring is by hand
-// (copy a backup back into the save folder while the game is closed).
+// Only reads the game's save folder during backup; restore writes only a copy with the original name after backing up
+// the current save into the backups folder (never while the game runs, and never deletes in the save folder).
 //
 // Layout: <dir>/<save name>/<YYYYMMDD-HHMMSS>-<file>.sav, the time being the save's own (its mtime), and each
 // copy keeps that mtime. A save is copied again only when its file, mtime or size changed since its newest copy,
@@ -60,10 +60,11 @@ const inside = (root, p) => {
 export class SaveBackups {
     constructor({
                     saveDir = defaultSaveDir(), dir = null, log = () => {
-        }, ...opts
+        }, gameRunning = () => false, ...opts
                 } = {}) {
         this.saveDir = saveDir ? path.resolve(saveDir) : null;
         this.log = log;
+        this.isGameRunning = gameRunning;
         this.opts = {...BACKUP_DEFAULTS, ...opts, dir}; // dir stays as configured, so saving the settings keeps it
         const root = dir || (USER_DIR ? path.join(USER_DIR, 'backups') : null);
         this.root = root ? path.resolve(root) : null; // off Windows without backups.dir: nowhere to put them
@@ -197,6 +198,82 @@ export class SaveBackups {
     async info() {
         return {...this.opts, dir: this.root, problem: this.problem(), lastRun: this.lastRun, items: await this.list()};
     }
+
+    /** Restore one backup copy into the game's save folder, backing up the current save first. */
+    restore(pick) {
+        const prev = this.running ? this.running.catch(() => {}) : Promise.resolve();
+        const next = prev.then(() => this.#restore(pick));
+        const tracked = next.finally(() => {
+            if (this.running === tracked) this.running = null;
+        });
+        this.running = tracked;
+        return tracked;
+    }
+
+    async #restore({save, file} = {}) {
+        if (await this.isGameRunning()) throw new Error('Close the game before restoring a backup');
+        const why = this.problem();
+        if (why) throw new Error(why);
+        if (!save || typeof save !== 'string' || !file || typeof file !== 'string') {
+            throw new Error('Specify which backup to restore');
+        }
+        if (save.includes('/') || save.includes('\\') || save === '.' || save === '..') {
+            throw new Error('Invalid save name');
+        }
+        if (file.includes('/') || file.includes('\\') || !COPY.test(file)) {
+            throw new Error('Invalid backup file');
+        }
+        const src = path.join(this.root, save, file);
+        if (!inside(this.root, src)) throw new Error('Invalid backup path');
+        const srcStat = await stat(src).catch(() => null);
+        if (!srcStat?.isFile()) throw new Error('Backup not found');
+
+        const origName = file.replace(/^\d{8}-\d{6}-/, '');
+        const files = await saveFiles(this.saveDir).catch(() => []);
+        const existing = files.find((f) => path.basename(f.file) === origName);
+        let target;
+        if (existing) {
+            target = existing.file;
+        } else if (files.length) {
+            const sameWorld = files.find((f) => saveNameOf(f.file) === save);
+            target = path.join(path.dirname((sameWorld || files[0]).file), origName);
+        } else {
+            const sub = (await readdir(this.saveDir, {withFileTypes: true}).catch(() => [])).find((e) => e.isDirectory());
+            target = sub ? path.join(this.saveDir, sub.name, origName) : path.join(this.saveDir, origName);
+        }
+        if (!inside(this.saveDir, target)) throw new Error('Invalid save path');
+
+        let backedUp = null;
+        const curStat = await stat(target).catch(() => null);
+        if (curStat?.isFile()) {
+            const curSession = (await readSaveHeader(target))?.sessionName?.trim();
+            const curName = saveNameOf(curSession ? `${curSession}.sav` : target);
+            const folder = path.join(this.root, curName);
+            await mkdir(folder, {recursive: true});
+            let out = path.join(folder, `${stamp(curStat.mtimeMs)}-${origName}`);
+            if (out === src) {
+                out = path.join(folder, `${stamp(curStat.mtimeMs + 1000)}-${origName}`);
+            }
+            const existingBackup = await stat(out).catch(() => null);
+            if (!existingBackup || existingBackup.size !== curStat.size || Math.abs(existingBackup.mtimeMs - curStat.mtimeMs) >= 1000) {
+                const tmp = `${out}.tmp`;
+                await copyFile(target, tmp);
+                await utimes(tmp, curStat.atime, curStat.mtime);
+                await rename(tmp, out);
+                backedUp = path.basename(out);
+                this.log(`Backed up ${origName} before restore`);
+            }
+        }
+
+        await mkdir(path.dirname(target), {recursive: true});
+        await copyFile(src, target);
+        await utimes(target, srcStat.atime, srcStat.mtime);
+        this.log(`Restored ${origName} from ${file}`);
+        return {
+            restored: {save, file, target: origName, time: srcStat.mtimeMs, size: srcStat.size},
+            backedUp,
+        };
+    }
 }
 
 /** --demo: the same face with a small made-up list in memory. Never touches the disk. */
@@ -244,6 +321,20 @@ export class DemoBackups {
             problem: null,
             lastRun: this.lastRun,
             items: await this.list()
+        };
+    }
+
+    async restore({save, file} = {}) {
+        const item = this.items.find((x) => x.save === save && x.file === file);
+        if (!item) throw new Error('Backup not found');
+        const origName = file.replace(/^\d{8}-\d{6}-/, '');
+        const t = Date.now();
+        const preFile = `${stamp(t)}-${origName}`;
+        this.items = [{save, time: t, size: 41_300_000, file: preFile}, ...this.items].slice(0, this.opts.keep);
+        this.lastRun = {at: t, made: 1, error: null};
+        return {
+            restored: {save, file, target: origName, time: item.time, size: item.size},
+            backedUp: preFile,
         };
     }
 }

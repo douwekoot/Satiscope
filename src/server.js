@@ -800,6 +800,29 @@ export class CompanionServer {
         }
     }
 
+    // Restore one backup copy into the game's save folder. Same guard as settings; refused while the game runs.
+    async #postBackupRestore(req, res) {
+        if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        if (!this.backups) return json(res, {error: 'No backups in this companion'}, 409);
+        const body = await this.#readJson(req, res);
+        if (!body) return;
+        const why = this.backups.problem();
+        if (why) return json(res, {error: why}, 409);
+        const running = this.mode === 'demo'
+            ? !!this.game?.running
+            : (this.online || this.game?.running || (this.gameWatch && await gameRunning()));
+        if (running) return json(res, {error: 'Close the game before restoring a backup'}, 409);
+        try {
+            const r = await this.backups.restore({save: body.save, file: body.file});
+            return json(res, {...r, ...(await this.backups.info())});
+        } catch (e) {
+            if (e.message === 'Backup not found') return json(res, {error: e.message}, 404);
+            if (/Close the game|No backups|No save|outside the save/.test(e.message)) return json(res, {error: e.message}, 409);
+            if (/Specify|Invalid/.test(e.message)) return json(res, {error: e.message}, 400);
+            return json(res, {error: `Restore failed: ${e.message}`}, 500);
+        }
+    }
+
     // POST /api/update/check | install | token  (same guard as settings; token body: { token: string | null }).
     async #postUpdate(p, req, res) {
         if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
@@ -835,6 +858,7 @@ export class CompanionServer {
         if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
         if (req.method === 'POST' && p === '/api/floors/name') return this.#postFloorName(req, res);
         if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
+        if (req.method === 'POST' && p === '/api/backups/restore') return this.#postBackupRestore(req, res);
         // A made-up alert through the real path (SSE, the app's toast or notification), so alerts can be tried without a
         // real problem. It comes after `delaySec` (0 to 30), so there is time to switch to the game first.
         if (req.method === 'POST' && p === '/api/areas/edit') return this.#postAreaEdit(req, res);
