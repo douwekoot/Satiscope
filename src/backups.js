@@ -266,8 +266,15 @@ export class SaveBackups {
         }
 
         await mkdir(path.dirname(target), {recursive: true});
-        await copyFile(src, target);
-        await utimes(target, srcStat.atime, srcStat.mtime);
+        const tmpTarget = `${target}.restoring`; // copy beside the target, then rename, so a failed copy never leaves a half-written save
+        try {
+            await copyFile(src, tmpTarget);
+            await utimes(tmpTarget, srcStat.atime, srcStat.mtime);
+            await rename(tmpTarget, target);
+        } catch (e) {
+            await rm(tmpTarget, {force: true}).catch(() => {});
+            throw e;
+        }
         this.log(`Restored ${origName} from ${file}`);
         return {
             restored: {save, file, target: origName, time: srcStat.mtimeMs, size: srcStat.size},
