@@ -812,6 +812,7 @@ const MapCanvas = forwardRef(function MapCanvas({
                                                     pinTasks,
                                                     pinRings,
                                                     placing,
+                                                    previewFrom,
                                                     onPlace,
                                                     onContext,
                                                     anchor,
@@ -845,6 +846,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         pinTasks,
         pinRings,
         placing,
+        previewFrom,
         anchor,
         icons,
         areaHidden,
@@ -1382,6 +1384,20 @@ const MapCanvas = forwardRef(function MapCanvas({
         const {w, h} = size.current;
         onHover?.(((e.clientX - r.left - w / 2) / v.scale) + v.cx, ((e.clientY - r.top - h / 2) / v.scale) + v.cy);
         const d = drag.current;
+        const pf = props.current.previewFrom;
+        if (pf && rubber.current) { // live box from the first click to the pointer (written to the DOM, no render)
+            const x0 = (pf[0] - v.cx) * v.scale + w / 2;
+            const y0 = (pf[1] - v.cy) * v.scale + h / 2;
+            const x = e.clientX - r.left;
+            const y = e.clientY - r.top;
+            const s = rubber.current.style;
+            s.display = 'block';
+            s.left = `${Math.min(x, x0)}px`;
+            s.top = `${Math.min(y, y0)}px`;
+            s.width = `${Math.abs(x - x0)}px`;
+            s.height = `${Math.abs(y - y0)}px`;
+            s.borderColor = C.text;
+        }
         if (!d) {
             hover(e.clientX - r.left, e.clientY - r.top);
             return;
@@ -1456,6 +1472,9 @@ const MapCanvas = forwardRef(function MapCanvas({
         dirty.current = true;
     };
     void areaFor;
+    useEffect(() => {
+        if (!previewFrom && rubber.current) rubber.current.style.display = 'none';
+    }, [previewFrom]);
     return (
         <div className="bigmapwrap" ref={wrap}>
             <div ref={rubber} className="rubber" aria-hidden="true"/>
