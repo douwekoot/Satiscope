@@ -77,3 +77,20 @@ test('core: an endpoint whose data breaks processing is skipped; the rest keeps 
     assert.ok(core.poller.running, 'polling goes on');
     breakPower = false;
 });
+
+test('source: requests run one at a time, a failure does not block the next', async () => {
+    let active = 0, peak = 0;
+    const order = [];
+    const fetchFn = async (e) => {
+        active++; peak = Math.max(peak, active);
+        await new Promise((r) => setTimeout(r, 10));
+        active--; order.push(e);
+        if (e === 'bad') throw new FrmError('bad: down', {endpoint: e, kind: 'http'});
+        return [{e}];
+    };
+    const source = new FrmSource({host: 'x', fetchFn});
+    const res = await Promise.allSettled(['a', 'bad', 'c', 'd'].map((e) => source.fetch(e)));
+    assert.equal(peak, 1);
+    assert.deepEqual(order, ['a', 'bad', 'c', 'd']);
+    assert.deepEqual(res.map((r) => r.status), ['fulfilled', 'rejected', 'fulfilled', 'fulfilled']);
+});

@@ -36,6 +36,16 @@ export class FrmSource {
         this.gate = null; // FrmGate (src/frmgate.js), set by core.js while FRM's WebSocket push is in use
     }
 
+    // FRM crashes when requests overlap, so every request waits for the one before it. A request is never cancelled
+    // while it waits: its own timeout starts when it is sent. A failed request does not block the next.
+    #inTurn(fn) {
+        const result = this.#tail.then(fn);
+        this.#tail = result.catch(() => {});
+        return result;
+    }
+
+    #tail = Promise.resolve();
+
     /** Same signature as frm.js fetchEndpoint, so Poller and CompanionServer take `source.fetch` as their fetchFn. */
     fetch = async (endpoint, {host = this.host, timeoutMs} = {}) => {
         const h = this.health.get(endpoint);
@@ -47,7 +57,7 @@ export class FrmSource {
         }
         try {
             const request = () => this.fetchFn(endpoint, {host, timeoutMs});
-            const data = sanitize(endpoint, await (this.gate ? this.gate.run(request) : request()));
+            const data = sanitize(endpoint, await this.#inTurn(() => (this.gate ? this.gate.run(request) : request())));
             this.#mark(endpoint, {ok: true});
             return data;
         } catch (e) {

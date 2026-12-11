@@ -59,7 +59,8 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - `src/frm.js`: read-only FRM client. Never reads, logs or sends the FRM auth token.
 - `src/source.js`: `FrmSource`, the one path to FRM (poller and server take `source.fetch` as their `fetchFn`; the demo
   fetch is wrapped too). Shape check per endpoint (a list of objects, `getSessionInfo` may be one object), health per
-  endpoint (`status.sources`), quarantine. `src/blame.js` `blameEndpoint`: when a poll's data makes processing throw
+  endpoint (`status.sources`), quarantine. Every HTTP request runs one at a time (a queue in `fetch`, with or without
+  push); a request is never cancelled while it waits. `src/blame.js` `blameEndpoint`: when a poll's data makes processing throw
   (the poller emits `process-error` instead of dying), core.js reruns the pure steps without each endpoint, quarantines
   the culprit for 10 min (or until FRM comes back) and processes the poll without it.
 - `src/poller.js`: polls endpoints, non-overlapping cycles, exponential backoff when offline, short history.
