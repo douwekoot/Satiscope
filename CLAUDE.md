@@ -346,7 +346,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   History retention and Backups; alert options are still in the old map) and the Map tab. The rail order is Dashboard,
   Overview, Doctor, Map, Work, Power, Transport (the `trains` route, page title Transport so drones and trucks can
   join), Storage. Power uses the game's words (Consumption, Max consumption, Capacity, Production), not
-  Used/Peak/Headroom. There is no History page: the saved-history charts live on Power (`ForecastCard`, then "Power over
+  Used/Peak/Headroom. Its Networks card (`networksOf` in `Power.jsx`, one per circuit with machine, generator and MW counts) is a multi-select that narrows Generators and Consumption by area; the grid figures and chart stay world-wide. There is no History page: the saved-history charts live on Power (`ForecastCard`, then "Power over
   time" in the in-game power graph look: `PowerGraph`, plain game-coloured lines, live-value legend, battery gauge) . Data comes from `/api/history` (5 / 10 / 30 min, or Custom: a from-to RangePicker with Last 1 h / 24 h / 7 d kept in `sc-history-custom`,
   polled every 30 s); charts are `chart.jsx` `TimeChart` (hand-drawn SVG, shared crosshair, lines broken at nulls and
   time gaps); `forecast.jsx` `ForecastCard` reads `/api/forecast` and hides on 404/503, `ForecastFigure` is the

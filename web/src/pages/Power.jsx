@@ -1,7 +1,7 @@
 // Power: live power grid figures (Consumption, Max consumption, Production, Capacity), forecast, in-game style
 // power-over-time graph with battery gauge, generator & area consumption breakdown, and power switches.
 import {useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Grid, Modal, Progress, Space, Statistic, Table, Tag, Tooltip} from 'antd';
+import {Button, Card, Empty, Flex, Grid, Modal, Progress, Select, Space, Statistic, Table, Tag, Tooltip} from 'antd';
 import {AimOutlined, BuildOutlined, EnvironmentOutlined, EyeOutlined, ProfileOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
@@ -99,6 +99,23 @@ function PowerGraph({data, info, hover, setHover, now}) {
             ) : null}
         </div>
     );
+}
+
+/* Power networks: one per circuit id, with machine, generator and consumption counts. Biggest first. */
+export function networksOf(M) {
+    const map = new Map();
+    const get = (c) => map.get(c) || map.set(c, {id: c, machines: 0, gens: 0, mw: 0}).get(c);
+    for (const m of [...M.machines, ...M.extractors]) {
+        if (m.circuit == null || m.circuit < 0) continue;
+        const n = get(m.circuit);
+        n.machines++;
+        n.mw += m.mw || 0;
+    }
+    for (const g of M.generators) {
+        if (g.circuit == null || g.circuit < 0) continue;
+        get(g.circuit).gens++;
+    }
+    return [...map.values()].sort((a, b) => b.machines + b.gens - (a.machines + a.gens) || a.id - b.id);
 }
 
 /* Smallest area box holding a point, so generators know which area they stand in. */
@@ -294,6 +311,7 @@ export default function Power({go}) {
     const [hover, setHover] = useState(null);
     const [genPick, setGenPick] = useState(null);
     const [areaPick, setAreaPick] = useState(null);
+    const [netPick, setNetPick] = useState([]);
     const narrow = !Grid.useBreakpoint().md;
     const {live, status} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
@@ -312,7 +330,14 @@ export default function Power({go}) {
 
     const unpowered = [...M.machines, ...M.extractors].filter((m) => m.state === 'unpowered');
     const areaAt = areaFinder(M.areas);
-    const gens = Object.values(M.generators.reduce((acc, g, idx) => {
+
+    // Networks: one per circuit, with what sits on it. The filter narrows Generators and Consumption by area.
+    const nets = networksOf(M);
+    const netIds = new Set(netPick.filter((id) => nets.some((n) => n.id === id)));
+    const filtered = netIds.size > 0;
+    const onNet = (x) => !filtered || netIds.has(x.circuit);
+    const genList = M.generators.filter(onNet);
+    const gens = Object.values(genList.reduce((acc, g, idx) => {
         const hit = areaAt(g.xy);
         const t = acc[g.name] || (acc[g.name] = {
             key: g.name,
@@ -342,21 +367,29 @@ export default function Power({go}) {
     })).sort((a, b) => b.cap - a.cap);
 
     const totalProdMW = gens.reduce((s, g) => s + g.mw, 0);
-    const gensOn = M.generators.filter((g) => g.state === 'producing').length;
+    const gensOn = genList.filter((g) => g.state === 'producing').length;
 
-    const unpoweredByArea = unpowered.reduce((acc, u) => {
+    const unpoweredByArea = unpowered.filter(onNet).reduce((acc, u) => {
         if (u.area) acc[u.area] = (acc[u.area] || 0) + 1;
         return acc;
     }, {});
+    // With a network picked, area figures are summed from the machines on it, since the area totals cover every network.
+    const netUse = filtered ? [...M.machines, ...M.extractors].filter(onNet).reduce((acc, u) => {
+        if (!u.area) return acc;
+        const r = acc[u.area] || (acc[u.area] = {mw: 0, peak: 0});
+        r.mw += u.mw || 0;
+        r.peak += u.maxMw || u.mw || 0;
+        return acc;
+    }, {}) : null;
     const areas = M.areas
-        .filter((a) => a.mw || a.peakMw || unpoweredByArea[a.id])
         .map((a) => ({
             key: a.id,
             name: a.name,
-            mw: a.mw || 0,
-            peak: a.peakMw || 0,
+            mw: netUse ? netUse[a.id]?.mw || 0 : a.mw || 0,
+            peak: netUse ? netUse[a.id]?.peak || 0 : a.peakMw || 0,
             unpowered: unpoweredByArea[a.id] || 0,
         }))
+        .filter((a) => a.mw || a.peak || a.unpowered)
         .sort((a, b) => b.unpowered - a.unpowered || b.peak - a.peak);
     const maxPeak = Math.max(1, ...areas.map((a) => a.peak));
 
@@ -475,11 +508,38 @@ export default function Power({go}) {
                 </div>
             </Card>
 
+            {nets.length > 1 ? (
+                <Card size="small" title="Networks" extra={filtered ? <Button size="small" onClick={() => setNetPick([])}>Show all</Button> : null}>
+                    <Select
+                        mode="multiple"
+                        allowClear
+                        style={{width: '100%'}}
+                        placeholder={`All ${nets.length} networks`}
+                        value={[...netIds]}
+                        onChange={setNetPick}
+                        maxTagCount="responsive"
+                        optionFilterProp="search"
+                        options={nets.map((n) => ({
+                            value: n.id,
+                            search: `Circuit ${n.id}`,
+                            label: (
+                                <Flex align="center" justify="space-between" gap={12}>
+                                    <span>Circuit {n.id}</span>
+                                    <span className="sub num">
+                                        {plural(n.machines, 'machine', 'machines')} · {plural(n.gens, 'generator', 'generators')} · {fmt(n.mw)} MW
+                                    </span>
+                                </Flex>
+                            ),
+                        }))}
+                    />
+                </Card>
+            ) : null}
+
             <Split id="power" cls="wide2" bp={1100} init={46} min={28}>
                 <Card
                     size="small"
                     title="Generators"
-                    extra={<span className="sub num">{gensOn} of {M.generators.length} running</span>}
+                    extra={<span className="sub num">{gensOn} of {genList.length} running</span>}
                     styles={{body: {padding: 0}}}
                 >
                     <Table
