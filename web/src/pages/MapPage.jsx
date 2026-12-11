@@ -1618,7 +1618,8 @@ export default function MapPage({go}) {
                                        edit={edit ? {layer: edit.layer, onLine: editToggle, onBox: editBox} : null}
                                        onResizePin={resizePin} hiLines={hiNet} icons={nodeIcons} areaHidden={areaHidden}
                                        areaCats={areaCats} detail={detail} areaIcons={areaIcons} pins={pins} pinTasks={pinTasks} pinRings={pinRings}
-                                       placing={placing} onPlace={onPlace} onContext={(x, y) => {
+                                       placing={placing} previewFrom={areaStart && placing !== 'shape:line' && placing !== 'shape:arrow' ? areaStart : null}
+                                onPlace={onPlace} onContext={(x, y) => {
                                 ctxAt.current = [x, y];
                             }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
                                        ringIds={target ? target.ids : new Set()} floorIds={floorIds} selId={picked?.id} onPick={setPicked}
