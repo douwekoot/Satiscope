@@ -38,12 +38,17 @@ import squares from '@tabler/icons/outline/squares.svg?raw';
 import chevronLeft from '@tabler/icons/outline/chevron-left.svg?raw';
 import x from '@tabler/icons/outline/x.svg?raw';
 
+import puzzle from '@tabler/icons/outline/puzzle.svg?raw';
+import verified from '@tabler/icons/outline/rosette-discount-check.svg?raw';
 import buildingFactory2 from '@tabler/icons/outline/building-factory-2.svg?raw';
 import bolt from '@tabler/icons/outline/bolt.svg?raw';
 import settings from '@tabler/icons/outline/settings.svg?raw';
 import pick from '@tabler/icons/outline/pick.svg?raw';
 
+export const hasTabler = (name) => Object.prototype.hasOwnProperty.call(RAW, name);
 const RAW = {
+    puzzle,
+    'rosette-discount-check': verified,
     'building-factory-2': buildingFactory2,
     bolt,
     settings,

@@ -45,7 +45,7 @@ export const ROUTES = {
         '/api/history', '/api/history/info', '/api/events', '/api/board', '/app/assets'],
     deny: ['/api/settings', '/api/floors/name', '/api/backups', '/api/backups/now', '/api/backups/restore', '/api/areas/edit',
         '/api/alerts/test', '/api/game/launch', '/api/game/quit', '/api/stop', '/api/update', '/api/update/check', '/api/update/install', '/api/update/token', '/api/models',
-        '/api/refresh', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/map', '/tips', '/model', '/app', '/'],
+        '/api/refresh', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/plugins', '/map', '/tips', '/model', '/app', '/'],
 };
 
 /** Check and clean the options (POST /api/share/options, config key share). Throws RangeError on a bad value. */

@@ -98,6 +98,7 @@ try {
         backups: cfg.backups,
         share: cfg.share,
         updates: cfg.updates,
+        plugins: cfg.plugins,
         settingsFile: settingsFile(cfg),
         demo: opts.demo,
         demoMenu: opts['demo-menu'],

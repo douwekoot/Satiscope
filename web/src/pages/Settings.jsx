@@ -18,8 +18,12 @@ import {
     Skeleton,
     Switch,
     Table,
+    Tag,
+    Tooltip,
     Typography
 } from 'antd';
+import {Tabler} from '../tabler.jsx';
+import {C} from '../theme.js';
 import {
     BellOutlined,
     BlockOutlined,
@@ -636,6 +640,134 @@ function OverlaySection() {
     );
 }
 
+/* Plugins: folders in the plugin folder (docs/plugins.md). Turning one on shows what it may do and asks first; plugins that are not
+   on the curated list carry a warning badge, listed ones a Verified badge. */
+const PERM_TEXT = {
+    'read:status': 'Read status, alerts and tips',
+    'read:live': 'Read live factory data',
+    'read:static': 'Read map layers',
+    'read:history': 'Read saved history',
+    'alerts:raise': 'Raise alerts',
+    'alerts:deliver': 'Receive every alert',
+    'tips:raise': 'Add tips',
+    storage: 'Keep files in its own data folder',
+};
+const permText = (p) => (p.startsWith('net:') ? `Connect to ${p.slice(4)}` : PERM_TEXT[p] ?? p);
+const PLUGIN_STATE = {running: 'On', starting: 'Starting', off: 'Off', failed: 'Failed', 'needs-approval': 'Needs approval', broken: 'Has a problem'};
+
+function PluginBadge({p}) {
+    return p.badge === 'verified'
+        ? <Tag icon={<Tabler name="rosette-discount-check" size={13}/>} style={{margin: 0}}>Verified</Tag>
+        : (
+            <Tooltip title="This plugin is not on the curated list. Install it only if you trust it.">
+                <Tag icon={<Tabler name="alert-triangle" size={13}/>}
+                     style={{margin: 0, color: C.orange, borderColor: C.orange, background: 'transparent'}}>Uncurated, at your own risk</Tag>
+            </Tooltip>
+        );
+}
+
+function PluginOption({s, onSave}) {
+    const key = `${s.key}:${s.value}`;
+    if (s.type === 'boolean') return <Switch key={key} aria-label={s.label} checked={s.value} onChange={(v) => onSave(s.key, v)}/>;
+    if (s.type === 'number') {
+        return <InputNumber key={key} aria-label={s.label} defaultValue={s.value} style={{width: 120}}
+                            onBlur={(e) => e.target.value !== '' && Number(e.target.value) !== s.value && onSave(s.key, Number(e.target.value))}/>;
+    }
+    return <Input key={key} aria-label={s.label} defaultValue={s.value} style={{width: 240}}
+                  onBlur={(e) => e.target.value !== s.value && onSave(s.key, e.target.value)}/>;
+}
+
+function PluginsSection() {
+    const {message, modal} = AntApp.useApp();
+    const {plugins} = useCompanion();
+    const [busy, setBusy] = useState(null);
+    if (!plugins) return <Missing title="Plugins" text="This companion has no plugins."/>;
+
+    const run = async (key, fn) => {
+        setBusy(key);
+        try {
+            await fn();
+        } catch (e) {
+            message.error(e.message ? `${e.message}.` : NO_ANSWER);
+        } finally {
+            setBusy(null);
+        }
+    };
+    const patch = (id, body) => post(`/api/plugins/${id}`, body);
+    const turnOn = (p) => modal.confirm({
+        title: `Turn on ${p.name}?`,
+        okText: 'Turn on',
+        cancelText: 'Cancel',
+        content: (
+            <Flex vertical gap={8}>
+                {p.badge === 'verified' ? null : (
+                    <Typography.Text strong>This plugin is not on the curated list. Install it at your own risk.</Typography.Text>
+                )}
+                <Typography.Text>{p.permissions.length ? 'It will be allowed to:' : 'It asks for no permissions.'}</Typography.Text>
+                <ul style={{margin: 0, paddingLeft: 20}}>{p.permissions.map((x) => <li key={x}>{permText(x)}</li>)}</ul>
+            </Flex>
+        ),
+        onOk: () => run(p.id, () => patch(p.id, {granted: p.permissions, enabled: true})),
+    });
+
+    return (
+        <Section title="Plugins">
+            <SwitchRow id="pl-list" label="Check the curated list" checked={plugins.checkList} disabled={busy === 'list'}
+                       onChange={(v) => run('list', () => post('/api/plugins', {checkList: v}))}/>
+            <Typography.Paragraph type="secondary" style={{marginTop: 8}}>
+                Asks GitHub once a day which plugins are reviewed. Without it, every plugin shows as uncurated.
+            </Typography.Paragraph>
+            {plugins.checkList && plugins.listError ? <Typography.Text type="danger" role="alert">{plugins.listError}</Typography.Text> : null}
+            {plugins.plugins.length === 0 ? (
+                <Typography.Paragraph type="secondary">
+                    No plugins found. Put a plugin folder in {plugins.dir ?? 'the plugins folder'} and restart Satiscope.
+                </Typography.Paragraph>
+            ) : plugins.plugins.map((p) => {
+                const on = ['running', 'starting', 'failed'].includes(p.state);
+                return (
+                    <Row key={p.id} wide label={
+                        <Flex align="center" gap={8} wrap>
+                            <strong>{p.name}</strong>
+                            {p.version ? <span className="num">{p.version}</span> : null}
+                            {p.state === 'broken' ? null : <PluginBadge p={p}/>}
+                        </Flex>
+                    }>
+                        <Flex vertical gap={8}>
+                            {p.description ? <Typography.Text type="secondary">{p.description}</Typography.Text> : null}
+                            {p.state === 'broken' ? p.errors.map((e) => <Typography.Text key={e} type="danger">{e}</Typography.Text>) : (
+                                <Typography.Text type="secondary">
+                                    {p.permissions.length ? `Allowed: ${p.permissions.map(permText).join(', ')}.` : 'Asks for no permissions.'}
+                                </Typography.Text>
+                            )}
+                            {p.state === 'failed' ? <Typography.Text type="danger" role="alert">{p.error}</Typography.Text> : null}
+                            {on ? p.settings.map((s) => (
+                                <Flex key={s.key} align="center" justify="space-between" gap={12} wrap>
+                                    <span>{s.label}</span>
+                                    <PluginOption s={s} onSave={(k, v) => run(p.id, () => patch(p.id, {settings: {[k]: v}}))}/>
+                                </Flex>
+                            )) : null}
+                            <Flex align="center" gap={8} wrap>
+                                <Switch aria-label={`Turn ${p.name} on`} checked={on} disabled={p.state === 'broken' || busy === p.id}
+                                        onChange={(v) => (v ? turnOn(p) : run(p.id, () => patch(p.id, {enabled: false})))}/>
+                                <span>{PLUGIN_STATE[p.state] ?? p.state}</span>
+                                {p.state === 'failed' ? (
+                                    <Button size="small" icon={<SyncOutlined/>} loading={busy === p.id}
+                                            onClick={() => run(p.id, () => post(`/api/plugins/${p.id}/restart`, {}))}>Restart</Button>
+                                ) : null}
+                                {p.page && p.state === 'running' ? (
+                                    <Button size="small" onClick={() => {
+                                        window.location.hash = `/plugin?show=${encodeURIComponent(p.id)}`;
+                                    }}>Open page</Button>
+                                ) : null}
+                            </Flex>
+                        </Flex>
+                    </Row>
+                );
+            })}
+        </Section>
+    );
+}
+
 const SECTIONS = [
     {key: 'alerts', label: 'Alerts', icon: <BellOutlined/>, View: AlertsSection},
     {key: 'map', label: 'Map', icon: <BlockOutlined/>, View: MapSection},
@@ -646,6 +778,7 @@ const SECTIONS = [
     {key: 'sharing', label: 'Sharing', icon: <ShareAltOutlined/>, View: SharingCard},
     {key: 'history', label: 'History', icon: <FieldTimeOutlined/>, View: HistorySection},
     {key: 'forecast', label: 'Power forecast', icon: <ThunderboltOutlined/>, View: ForecastSection},
+    {key: 'plugins', label: 'Plugins', icon: <Tabler name="puzzle" size={14}/>, View: PluginsSection},
 ];
 
 const KEY = 'sc-settings-section';

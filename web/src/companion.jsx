@@ -42,6 +42,7 @@ export function CompanionProvider({children}) {
     const [me, setMe] = useState(undefined); // a friend's link: { name, scope, world }; null on the host's own page; undefined until known
     const [boardReady, setBoardReady] = useState(false); // the Work board has been asked for (or there is none)
     const [polling, setPolling] = useState(false); // a friend's link through a tunnel without a live stream: the app asks every 3 s
+    const [plugins, setPlugins] = useState(null); // /api/plugins: { checkList, listCheckedAt, listError, plugins: [...] }; null when the companion has none
     const alertListeners = useRef(new Set());
     const meP = useRef(null);
     const boardTok = useRef(null);
@@ -71,6 +72,8 @@ export function CompanionProvider({children}) {
         getJson('/api/update').then((d) => !closed && setUpdate(d)).catch(() => {
         });
         getJson('/api/server').then((d) => !closed && setServer(d)).catch(() => {
+        });
+        getJson('/api/plugins').then((d) => !closed && setPlugins(d)).catch(() => {
         });
         getJson('/api/alerts').then((d) => !closed && setAlerts(d)).catch(() => {
         });
@@ -124,6 +127,7 @@ export function CompanionProvider({children}) {
         on('static', (d) => setStaticAt(d.at));
         on('update', (d) => setUpdate(d));
         on('server', (d) => setServer(d));
+        on('plugins', (d) => setPlugins(d));
         return () => {
             closed = true;
             clearTimeout(quiet);
@@ -185,9 +189,9 @@ export function CompanionProvider({children}) {
     const value = useMemo(
         () => ({
             status, live: match, tips: away ? [] : tips, alerts: away ? [] : alerts, connected, updatedAt, staticAt,
-            refresh, refreshing, onAlerts, update, server, guest: me ?? null, polling,
+            refresh, refreshing, onAlerts, update, server, guest: me ?? null, polling, plugins,
         }),
-        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server, me, polling],
+        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server, me, polling, plugins],
     );
     // Nothing renders before the first status: until it names the world, a page could write into the wrong one's stores.
     return <Ctx.Provider value={value}>{(status || unreachable) && me !== undefined && (boardReady || unreachable) ? children : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;

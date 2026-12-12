@@ -184,11 +184,12 @@ export class AlertEngine {
     }
 
     /** Alerts to announce now, each with `reminder: true` when it is a repeat. */
-    update(summary, {paused = false} = {}) {
+    update(summary, {paused = false, extra = []} = {}) {
         const t = this.now();
         if (paused) return []; // frozen data: keep state, announce nothing
         const o = this.opts;
-        const current = evaluateAlerts(summary, o);
+        // `extra`: alerts from plugin rules (src/plugins/host.js); they follow the same on/off, timers and quiet hours.
+        const current = evaluateAlerts(summary, o).concat(o.enabled ? extra : []);
         const keys = new Set(current.map((a) => a.key));
         for (const [k, st] of this.active) if (!keys.has(k) && t - st.seenAt >= o.clearMin * 60000) this.active.delete(k);
         const quiet = inQuietHours(o.quietHours, new Date(t));

@@ -1,0 +1,14 @@
+﻿{
+  "id": "power-page",
+  "name": "Power page",
+  "version": "0.1.0",
+  "api": 1,
+  "description": "Shows power use on its own page and raises an alert when a circuit is above a limit.",
+  "license": "MIT",
+  "permissions": ["read:status", "alerts:raise"],
+  "core": { "entry": "main.js" },
+  "page": { "title": "Power use", "entry": "page/index.html", "icon": "bolt" },
+  "settings": [
+    { "key": "limitPct", "label": "Alert above (% of capacity)", "type": "number", "default": 95 }
+  ]
+}

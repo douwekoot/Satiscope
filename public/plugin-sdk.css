@@ -1,0 +1,75 @@
+/* Optional base style for plugin pages, matching the app: dark, Roboto, one orange for attention. <link rel="stylesheet" href="/plugins/sdk.css"> */
+:root {
+    --sc-ground: #1a1a1c;
+    --sc-surface: #202023;
+    --sc-raised: #28282c;
+    --sc-border: #303034;
+    --sc-text: #f5f5f5;
+    --sc-text2: #d4d4d4;
+    --sc-text3: #a3a3a3;
+    --sc-orange: #ff6f00;
+    --sc-red: #ff4d4f;
+    color-scheme: dark;
+}
+
+html, body {
+    margin: 0;
+    background: var(--sc-ground);
+    color: var(--sc-text);
+    font: 14px/1.5 Roboto, 'Segoe UI', system-ui, sans-serif;
+}
+
+body {
+    padding: 0 0 16px;
+}
+
+h1, h2, h3 {
+    font-weight: 500;
+    margin: 0 0 8px;
+}
+
+h1 {
+    font-size: 20px;
+}
+
+h2 {
+    font-size: 16px;
+}
+
+a {
+    color: var(--sc-text);
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+th, td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--sc-border);
+}
+
+th {
+    color: var(--sc-text3);
+    font-weight: 400;
+}
+
+button {
+    font: inherit;
+    color: var(--sc-text);
+    background: var(--sc-raised);
+    border: 1px solid #6b6b70;
+    border-radius: 4px;
+    padding: 4px 12px;
+    cursor: pointer;
+}
+
+button:hover {
+    border-color: var(--sc-orange);
+}
+
+.sc-muted {
+    color: var(--sc-text3);
+}

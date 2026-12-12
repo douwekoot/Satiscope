@@ -114,6 +114,17 @@ Writes (same guard as `POST /api/settings`), each answering the new `status.worl
 | `POST /api/worlds/delete` | `{ world }`                         | Delete its history, last state and area and floor names. Refused for the played world. Saves are kept. |
 | `POST /api/worlds/folder` | `{ dir }`                           | Use another save folder; refused when it holds no world saves.                                         |
 
+## Plugins
+
+Folders in the plugin folder that add alert rules, alert delivery, tip rules or pages (docs/plugins.md). Writes use the same guard as `POST /api/settings`.
+
+| Request | Answers |
+|---|---|
+| `GET /api/plugins` | `{ dir, checkList, listCheckedAt, listError, plugins: [{ id, name, version, description, state, error, errors, permissions, granted, page, core, settings, badge }] }`. `state` is `off`, `needs-approval`, `starting`, `running`, `failed` or `broken`; `badge` is `verified` or `uncurated`. |
+| `POST /api/plugins` | Body `{ checkList }`: fetch the curated list from GitHub (once a day), or not. Answers the same as `GET`. |
+| `POST /api/plugins/<id>` | Body `{ enabled?, granted?, settings? }`. Turning on needs `granted` to cover every permission (`409` otherwise). |
+| `POST /api/plugins/<id>/restart` | Starts a failed plugin again. |
+| `GET /plugins/<id>/<file>` | A file of the plugin's page folder while the plugin is on, served sandboxed. `/plugins/sdk.js` and `/plugins/sdk.css` are the page SDK. |
 ## Server-sent events: `GET /api/events`
 
 `text/event-stream`. Optional `?only=alerts,status` limits the events (the desktop app listens with
@@ -129,6 +140,7 @@ Writes (same guard as `POST /api/settings`), each answering the new `status.worl
 | `update` | same as `GET /api/update`                     | update state changed                               |
 | `settings` | `{ overlay }`                               | the overlay options changed (the desktop app moves and shows its overlay window) |
 | `server` | same as `GET /api/server` (also on connect)   | after each poll of the dedicated server, and while an action runs |
+| `plugins` | same as `GET /api/plugins` | a plugin changed state, was turned on or off, or the curated list loaded |
 
 A comment line (`: connected`) is sent first so the headers go out at once.
 

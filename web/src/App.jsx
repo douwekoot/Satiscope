@@ -1,5 +1,6 @@
 import {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react';
-import {Tabler} from './tabler.jsx';
+import {Tabler, hasTabler} from './tabler.jsx';
+import {pluginIdOfHash} from './shared.js';
 import {
     App as AntApp,
     Button,
@@ -65,6 +66,7 @@ const Resources = lazy(() => import('./pages/Resources.jsx'));
 const Sink = lazy(() => import('./pages/Sink.jsx'));
 const Server = lazy(() => import('./pages/Server.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
+const PluginPage = lazy(() => import('./pages/PluginPage.jsx'));
 
 const NAV = [
     {key: 'dashboard', icon: <AppstoreOutlined/>, label: 'Dashboard'},
@@ -94,6 +96,7 @@ const TITLES = {
     resources: 'Resources',
     sink: 'AWESOME Sink',
     server: 'Server',
+    plugin: 'Plugin', // a plugin's own page: #/plugin?show=<id>, titled with the plugin's page title
     settings: 'Settings'
 };
 
@@ -110,6 +113,7 @@ const PAGES = {
     resources: Resources,
     sink: Sink,
     server: Server,
+    plugin: PluginPage,
     settings: Settings
 };
 
@@ -128,7 +132,7 @@ function useHashPage() {
         return read();
     });
     useEffect(() => {
-        localStorage.setItem('sc-page', page);
+        if (page !== 'plugin') localStorage.setItem('sc-page', page); // a plugin page needs its id, which the hash carries
     }, [page]);
     useEffect(() => {
         const f = () => setPage(read());
@@ -356,7 +360,7 @@ function Shell() {
     useDoctorLifecycle();
     const c = useCompanion();
     const guest = !!c.guest; // a friend's link: no Settings, no Server, nothing that changes the host
-    const page = guest && (rawPage === 'settings' || rawPage === 'server') ? 'dashboard' : rawPage;
+    const page = guest && (rawPage === 'settings' || rawPage === 'server' || rawPage === 'plugin') ? 'dashboard' : rawPage;
     const nav = guest ? NAV.filter((n) => !n.type && n.key !== 'mp' && n.key !== 'server') : NAV;
     const narrow = !Grid.useBreakpoint().md;
     const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
@@ -374,15 +378,24 @@ function Shell() {
     const openWorlds = () => setWorlds(true);
     const shownWorld = c.status?.world?.shown ?? ''; // pages start over when another world comes on screen
     const empty = noWorlds(c.status);
-    // On a phone a horizontal menu collapsed to one page and "…"; the pages go in a drawer instead.
+    // On a phone a horizontal menu collapsed to one page and "â€¦"; the pages go in a drawer instead.
     const serverTab = useServerTab();
     const serverConfigured = !!c.server?.configured;
     // Server carries an orange mark while the server needs you; its tabs sit under it.
     const serverNeeds = ['slow', 'off', 'blocked'].includes(c.server?.reach);
     const shut = collapsed && !narrow;
+    // Plugins that run and have a page get a rail item each, above the divider (page: src/plugins, docs/plugins.md).
+    const pluginPages = (c.plugins?.plugins ?? []).filter((x) => x.page && x.state === 'running');
+    const pluginKey = pluginPages.map((x) => `${x.id}:${x.page.title}`).join('|');
+    const openId = page === 'plugin' ? pluginIdOfHash() : null;
     const menu = useMemo(() => (
-        <Menu key={shut ? 'shut' : 'open'} mode="inline" selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page]}
-              openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={nav.map((n) => {
+        <Menu key={shut ? 'shut' : 'open'} mode="inline"
+              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page]}
+              openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={(guest ? nav : [
+                  ...NAV.slice(0, NAV.findIndex((n) => n.type === 'divider')),
+                  ...pluginPages.map((x) => ({key: `plugin/${x.id}`, icon: <Tabler name={hasTabler(x.page.icon) ? x.page.icon : 'puzzle'} size={14}/>, label: x.page.title})),
+                  ...NAV.slice(NAV.findIndex((n) => n.type === 'divider')),
+              ]).map((n) => {
                   if (n.key !== 'server') return n;
                   return {
                       ...n,
@@ -402,7 +415,7 @@ function Shell() {
         }}
               style={{borderInlineEnd: 0, flex: 'none', minWidth: 0, background: 'transparent'}}/>
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    ), [page, serverTab, serverNeeds, serverConfigured, shut, guest]);
+    ), [page, serverTab, serverNeeds, serverConfigured, shut, guest, pluginKey, openId]);
 
     /* Simple mode (Dashboard only, remembered as sc-simple): no rail, just the problems and a few figures for a window
        beside the game. Leaving it, or clicking a problem in it, opens the full app. */
@@ -433,10 +446,10 @@ function Shell() {
     }
 
     const content = (
-        <Layout.Content className={`content${page === 'map' ? ' mappage' : page === 'doctor' ? ' fitpage' : ''}`}>
+        <Layout.Content className={`content${page === 'map' ? ' mappage' : page === 'doctor' || page === 'plugin' ? ' fitpage' : ''}`}>
             <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
                 <Flex align="baseline" gap={8}>
-                    <h1>{TITLES[page]}</h1>
+                    <h1>{page === 'plugin' ? (c.plugins?.plugins.find((x) => x.id === openId)?.page?.title ?? TITLES.plugin) : TITLES[page]}</h1>
                     {page === 'server' && serverConfigured ? (
                         <>
                             <span className="sv-crumb" aria-hidden="true">/</span>
