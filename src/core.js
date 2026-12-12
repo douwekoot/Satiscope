@@ -18,6 +18,7 @@ import {loadSaveLayers, loadWireNets} from './save.js';
 import {HistoryStore} from './history.js';
 import {SaveBackups, DemoBackups} from './backups.js';
 import {DEFAULTS, USER_DIR, historyFile, saveSetting} from './config.js';
+import {Tunnel} from './tunnel.js';
 import {AlertEngine, inQuietHours} from './alerts.js';
 import {DedicatedApi, dpapiServerStore, memoryServerStore, probeCertificate} from './dedicated.js';
 import {ServerWatch, factorySummary} from './serverwatch.js';
@@ -198,6 +199,12 @@ export async function startCore(o = {}) {
         }
         server = new CompanionServer({
             dedicated,
+            share: {
+                file: demo || !USER_DIR ? null : path.join(USER_DIR, 'share.json'),
+                opts: o.share,
+                saveOptions: demo || !settingsFile ? null : (s) => saveSetting(settingsFile, 'share', s),
+                tunnel: new Tunnel({command: o.share?.cloudflared}),
+            },
             worlds,
             saveDir: saveDir ?? null,
             port,
