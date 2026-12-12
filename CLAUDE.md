@@ -430,7 +430,7 @@ the DOM directly). The Map page's detail card and pin form float over the map, s
   hero-plus-cards layouts. The shipped `public/` map still uses the older amber look until it is migrated.
 - Icons: Ant Design Icons stay for every icon already in use; new icons come from Tabler Icons (`@tabler/icons-react`, a
   devDependency like the other bundled libraries). Never swap an existing icon for a Tabler one.
-- Git: commit only when asked. `.impeccable/` local state (mocks, review,
+- Git: work directly on `a1-test`; no feature branches or worktrees (Douwe, 2026-12-12). Commit only when asked. `.impeccable/` local state (mocks, review,
   audit, questions, caches, `config.local.json`) is ignored by Impeccable's own `.gitignore` files.
 
 ## Keeping docs current
