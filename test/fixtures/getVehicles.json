@@ -1,0 +1,208 @@
+[
+  {
+    "ID": "BP_Truck_C_2147440001",
+    "Name": "Truck",
+    "ClassName": "BP_Truck_C",
+    "location": {
+      "x": 60000,
+      "y": 200000,
+      "z": 3000,
+      "rotation": 90,
+      "pitch": 0
+    },
+    "LocationSource": "Autopilot",
+    "PathName": "Iron Mine -> Smelter",
+    "Route": [
+      {
+        "Index": 0,
+        "Name": "Iron Mine",
+        "IsStation": true,
+        "IsNextStop": false
+      },
+      {
+        "Index": 1,
+        "Name": "Smelter",
+        "IsStation": true,
+        "IsNextStop": true
+      }
+    ],
+    "NextStop": "Smelter",
+    "NextStopIndex": 1,
+    "IsCurrentlyDocking": false,
+    "AutoPilotStatus": "None",
+    "Driver": "",
+    "ForwardSpeed": 48,
+    "Airborne": false,
+    "FollowingPath": true,
+    "Autopilot": true,
+    "HasFuel": true,
+    "FuelConsumption": 0.05,
+    "Inventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_IronOre_C",
+        "Amount": 2400,
+        "MaxAmount": 2400
+      }
+    ],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 82,
+        "MaxAmount": 100
+      }
+    ]
+  },
+  {
+    "ID": "BP_Truck_C_2147440002",
+    "Name": "Truck",
+    "ClassName": "BP_Truck_C",
+    "location": {
+      "x": 95000,
+      "y": 215000,
+      "z": 3000,
+      "rotation": 90,
+      "pitch": 0
+    },
+    "LocationSource": "Autopilot",
+    "PathName": "Smelter -> Foundry",
+    "Route": [
+      {
+        "Index": 0,
+        "Name": "Smelter",
+        "IsStation": true,
+        "IsNextStop": false
+      },
+      {
+        "Index": 1,
+        "Name": "Foundry",
+        "IsStation": true,
+        "IsNextStop": true
+      }
+    ],
+    "NextStop": "Foundry",
+    "NextStopIndex": 1,
+    "IsCurrentlyDocking": true,
+    "AutoPilotStatus": "None",
+    "Driver": "",
+    "ForwardSpeed": 0,
+    "Airborne": false,
+    "FollowingPath": true,
+    "Autopilot": true,
+    "HasFuel": true,
+    "FuelConsumption": 0.05,
+    "Inventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 600,
+        "MaxAmount": 1200
+      }
+    ],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 64,
+        "MaxAmount": 100
+      }
+    ]
+  },
+  {
+    "ID": "BP_Tractor_C_2147440003",
+    "Name": "Tractor",
+    "ClassName": "BP_Tractor_C",
+    "location": {
+      "x": 120000,
+      "y": 230000,
+      "z": 3000,
+      "rotation": 90,
+      "pitch": 0
+    },
+    "LocationSource": "Autopilot",
+    "PathName": "Truck Station 3 -> Truck Station 1",
+    "Route": [
+      {
+        "Index": 0,
+        "Name": "Truck Station 3",
+        "IsStation": true,
+        "IsNextStop": false
+      },
+      {
+        "Index": 1,
+        "Name": "Truck Station 1",
+        "IsStation": true,
+        "IsNextStop": true
+      }
+    ],
+    "NextStop": "Truck Station 1",
+    "NextStopIndex": 1,
+    "IsCurrentlyDocking": false,
+    "AutoPilotStatus": "None",
+    "Driver": "",
+    "ForwardSpeed": 0,
+    "Airborne": false,
+    "FollowingPath": true,
+    "Autopilot": true,
+    "HasFuel": true,
+    "FuelConsumption": 0.05,
+    "Inventory": [],
+    "FuelInventory": [
+      {
+        "Name": "Biomass",
+        "ClassName": "Desc_Biomass_C",
+        "Amount": 40,
+        "MaxAmount": 100
+      }
+    ]
+  },
+  {
+    "ID": "BP_Truck_C_2147440004",
+    "Name": "Truck",
+    "ClassName": "BP_Truck_C",
+    "location": {
+      "x": 80000,
+      "y": 240000,
+      "z": 3000,
+      "rotation": 90,
+      "pitch": 0
+    },
+    "LocationSource": "Autopilot",
+    "PathName": "Plastic outpost -> Main factory",
+    "Route": [
+      {
+        "Index": 0,
+        "Name": "Plastic outpost",
+        "IsStation": true,
+        "IsNextStop": false
+      },
+      {
+        "Index": 1,
+        "Name": "Main factory",
+        "IsStation": true,
+        "IsNextStop": true
+      }
+    ],
+    "NextStop": "Main factory",
+    "NextStopIndex": 1,
+    "IsCurrentlyDocking": false,
+    "AutoPilotStatus": "None",
+    "Driver": "",
+    "ForwardSpeed": 0,
+    "Airborne": false,
+    "FollowingPath": true,
+    "Autopilot": true,
+    "HasFuel": false,
+    "FuelConsumption": 0.05,
+    "Inventory": [
+      {
+        "Name": "Plastic",
+        "ClassName": "Desc_Plastic_C",
+        "Amount": 800,
+        "MaxAmount": 1200
+      }
+    ],
+    "FuelInventory": []
+  }
+]

@@ -171,6 +171,38 @@ export function drawTrain(ctx, t, x, y) {
     return [0, 8];
 }
 
+/** Vehicle: moving = filled circle, docked or waiting = hollow square, stuck = orange triangle, no fuel = orange diamond. */
+export function drawVehicle(ctx, v, x, y) {
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (v.state === 'stuck') {
+        ctx.moveTo(x, y - 6);
+        ctx.lineTo(x + 5.5, y + 4.5);
+        ctx.lineTo(x - 5.5, y + 4.5);
+        ctx.closePath();
+        ctx.fillStyle = C.orange;
+        ctx.fill();
+    } else if (v.state === 'nofuel') {
+        ctx.moveTo(x, y - 6);
+        ctx.lineTo(x + 5.5, y);
+        ctx.lineTo(x, y + 6);
+        ctx.lineTo(x - 5.5, y);
+        ctx.closePath();
+        ctx.fillStyle = C.orange;
+        ctx.fill();
+    } else if (v.state === 'moving') {
+        ctx.arc(x, y, 4.2, 0, TAU);
+        ctx.fillStyle = C.text2;
+        ctx.fill();
+    } else {
+        ctx.rect(x - 4, y - 4, 8, 8);
+        ctx.strokeStyle = C.text2;
+        ctx.stroke();
+    }
+    halo(ctx, 1.4);
+    return [0, 9];
+}
+
 export function drawStation(ctx, x, y) {
     ctx.beginPath();
     ctx.roundRect(x - 6.5, y - 3.8, 13, 7.6, 2);

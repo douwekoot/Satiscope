@@ -1,6 +1,7 @@
 // Trains: counts per state, the train list with a detail panel (built like the Dashboard detail), grouped by the station each is heading to.
-import {useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Statistic, Table} from 'antd';
+import {lazy, Suspense, useMemo, useState} from 'react';
+import {Button, Card, Empty, Flex, Segmented, Statistic, Table} from 'antd';
+import {useStore} from '../store.js';
 import {AimOutlined, EyeOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {useCompanion} from '../companion.jsx';
@@ -18,7 +19,24 @@ const TSTATE = {
 };
 const ORDER = ['derailed', 'stopped', 'docked', 'moving'];
 
-export default function Trains({go}) {
+const Vehicles = lazy(() => import('./Vehicles.jsx'));
+
+/* Transport: Trains and Vehicles (drones, trucks, tractors) as tabs; the tab is remembered. */
+export default function Transport({go}) {
+    const {live} = useCompanion();
+    const [tab, setTab] = useStore('sc-transport-tab', 'trains');
+    const nV = (live?.vehicles || []).length;
+    const attn = (live?.vehicles || []).filter((v) => v.state === 'stuck' || v.state === 'nofuel').length;
+    return (
+        <div className="stack">
+            <Segmented value={tab} onChange={setTab} options={[{value: 'trains', label: 'Trains'},
+                {value: 'vehicles', label: `Vehicles${nV ? ` ${nV}` : ''}${attn ? ` · ${attn} need attention` : ''}`}]}/>
+            {tab === 'vehicles' ? <Suspense fallback={<Card size="small" loading/>}><Vehicles go={go}/></Suspense> : <Trains go={go}/>}
+        </div>
+    );
+}
+
+function Trains({go}) {
     const {live, status} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const TRAINS = useMemo(() => M.trains.map((t) => ({
