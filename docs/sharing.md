@@ -1,0 +1,77 @@
+# Sharing with friends
+
+Friends open Satiscope in a browser and see the world you follow while you play.
+
+## What friends see
+
+- The app pages for the followed world, read only: map, overview, doctor, power, transport, storage and work.
+- The position of every player.
+- Inventories are hidden by default. Show them in Settings.
+- Nothing about settings, backups, the server page or the game's controls.
+- The factory only updates while your game runs. Co-op is peer to peer, so the data comes from your PC.
+
+## What friends cannot do
+
+- Change settings.
+- Restore backups.
+- Launch or quit the game, or stop Satiscope.
+- Change the work list, unless their link has View and edit Work.
+
+## Turning it on
+
+Turn sharing on in Settings. Sharing is off at every start, so turn it on again after a restart.
+
+A tunnel carries friends' requests to the share port on your PC. Use one of these, in this order.
+
+### Cloudflare quick tunnel
+
+Satiscope starts an installed `cloudflared` with one button. Nothing is downloaded.
+
+The address is new every time you start it. There is no live stream, so the app polls every 3 seconds.
+
+Use it for testing. It allows 200 requests in flight, and Satiscope answers `503` above 150.
+
+### Tailscale Funnel
+
+Funnel gives a public address. It is free.
+
+It uses port 443, 8443 or 10000. Friends need no client. Set the address by hand.
+
+### Tailscale sharing
+
+Friends need their own Tailscale account and client.
+
+Your PC serves the share port with Tailscale Serve.
+
+Invite links last up to 30 days.
+
+ZeroTier's free plan allows 10 devices, so it is not recommended.
+
+## Adding a friend
+
+1. Give the friend a name of up to 40 characters.
+2. Choose View, or View and edit Work.
+3. Choose how many days the link is valid, from 1 to 30. The default is 7.
+4. Send the link. It must be opened within 24 hours.
+
+The link is shown once. Copy new link replaces it, and the old link stops working.
+
+## Revoking a friend
+
+Revoke removes the friend's link and ends their open sessions.
+
+## Sessions
+
+A link can open on 3 devices. A fourth device replaces the oldest one.
+
+## Auto-off
+
+Sharing turns itself off after 4 hours by default. Set the hours to 0 to keep it on.
+
+## Security
+
+- The share port listens on `127.0.0.1:8092` only.
+- Sharing is off at every start.
+- Friends read only the world you follow.
+- The FRM token never leaves your PC.
+- Invite links are stored as hashes.

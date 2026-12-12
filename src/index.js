@@ -35,6 +35,7 @@ const {values: opts} = parseArgs({
         'demo-menu': {type: 'boolean', default: false},
         'demo-alerts': {type: 'boolean', default: false},
         'demo-update': {type: 'boolean', default: false},
+        'demo-board': {type: 'boolean', default: false}, // the shared Work board in memory (the browser tests of sharing); without it --demo keeps Work in the browser
         'no-push': {type: 'boolean', default: false},
     },
 });
@@ -57,8 +58,8 @@ if (!(intervalS >= 5)) {
     console.error('--interval must be a number of seconds >= 5');
     process.exit(1);
 }
-if ((opts['demo-alerts'] || opts['demo-update']) && !opts.demo) {
-    console.error('--demo-alerts and --demo-update need --demo.');
+if ((opts['demo-alerts'] || opts['demo-update'] || opts['demo-board']) && !opts.demo) {
+    console.error('--demo-alerts, --demo-update and --demo-board need --demo.');
     process.exit(1);
 }
 if (opts['demo-menu'] && !opts.demo) {
@@ -102,6 +103,7 @@ try {
         demoMenu: opts['demo-menu'],
         demoAlerts: opts['demo-alerts'],
         demoUpdate: opts['demo-update'],
+        demoBoard: opts['demo-board'],
         printSummary: !opts.headless,
         log: (line) => console.log(line),
         onStop: () => shutdown(),

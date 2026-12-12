@@ -2,7 +2,8 @@
 // /api/events stream. One provider at the top of the app; pages read it with useCompanion().
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 
-import {setWorldScope} from './worldscope.js';
+import {setWorldScope, storeKey} from './worldscope.js';
+import {configureBoard, loadBoard, noteBoard} from './boardstore.js';
 
 const Ctx = createContext(null);
 export const useCompanion = () => useContext(Ctx);
@@ -38,12 +39,28 @@ export function CompanionProvider({children}) {
     const [update, setUpdate] = useState(null); // /api/update: { current, available, latest, error, busy, tokenSet, canInstall }; null when not offered
     const [unreachable, setUnreachable] = useState(false);
     const [server, setServer] = useState(null); // the dedicated server (/api/server); null when the companion has none
+    const [me, setMe] = useState(undefined); // a friend's link: { name, scope, world }; null on the host's own page; undefined until known
+    const [boardReady, setBoardReady] = useState(false); // the Work board has been asked for (or there is none)
+    const [polling, setPolling] = useState(false); // a friend's link through a tunnel without a live stream: the app asks every 3 s
     const alertListeners = useRef(new Set());
+    const meP = useRef(null);
+    const boardTok = useRef(null);
     const world = useRef(null);
     const followed = useRef(null);
 
     useEffect(() => {
         let closed = false;
+        meP.current = fetch('/share/me').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
+            configureBoard({guest: d});
+            if (!closed) setMe(d);
+            return d;
+        });
+        const startBoard = () => {
+            const t = storeKey('sc-work-done'); // names the world; the board of that world is loaded
+            if (boardTok.current === t) return;
+            boardTok.current = t;
+            meP.current.then(() => loadBoard(t, storeKey)).finally(() => !closed && setBoardReady(true));
+        };
         getJson('/api/live').then((d) => {
             if (!closed && d && Object.keys(d).length) {
                 setLive(d);
@@ -58,12 +75,16 @@ export function CompanionProvider({children}) {
         getJson('/api/alerts').then((d) => !closed && setAlerts(d)).catch(() => {
         });
         const es = new EventSource('/api/events');
+        let heard = false;
+        // A tunnel without a live stream accepts the request and never sends: after 10 s of silence the app asks instead.
+        const quiet = setTimeout(() => !heard && meP.current.then((d) => d && !closed && setPolling(true)), 10000);
         es.onopen = () => setConnected(true);
         es.onerror = () => {
             setConnected(false); // EventSource reconnects by itself
             setUnreachable(true);
         };
         const on = (name, fn) => es.addEventListener(name, (e) => {
+            heard = true;
             try {
                 fn(JSON.parse(e.data));
             } catch { /* ignore a bad frame */
@@ -84,7 +105,9 @@ export function CompanionProvider({children}) {
             }
             if (now) followed.current = now;
             setStatus(d);
+            startBoard();
         });
+        on('board', (d) => noteBoard(d, storeKey));
         on('live', (d) => {
             setLive(d);
             setUpdatedAt(Date.now());
@@ -103,9 +126,42 @@ export function CompanionProvider({children}) {
         on('server', (d) => setServer(d));
         return () => {
             closed = true;
+            clearTimeout(quiet);
             es.close();
         };
     }, []);
+
+    // Polling for a friend whose link has no live stream: status and live every 3 s (the server answers 304 when nothing changed).
+    useEffect(() => {
+        if (!polling) return undefined;
+        let n = 0;
+        const tick = () => {
+            n++;
+            getJson('/api/status').then((d) => {
+                setStatus(d);
+                if (!boardTok.current) {
+                    boardTok.current = storeKey('sc-work-done');
+                    loadBoard(boardTok.current, storeKey).finally(() => setBoardReady(true));
+                }
+            }).catch(() => setUnreachable(true));
+            getJson('/api/live').then((d) => {
+                if (d && Object.keys(d).length) {
+                    setLive(d);
+                    setUpdatedAt(Date.now());
+                }
+            }).catch(() => {
+            });
+            if (n % 3 === 0) {
+                getJson('/api/alerts').then((d) => setAlerts(d)).catch(() => {
+                });
+                noteBoard(null, storeKey);
+            }
+            if (n % 20 === 0) setStaticAt(Date.now());
+        };
+        tick();
+        const id = setInterval(tick, 3000);
+        return () => clearInterval(id);
+    }, [polling]);
 
     const refresh = useCallback(async () => {
         setRefreshing(true);
@@ -129,12 +185,12 @@ export function CompanionProvider({children}) {
     const value = useMemo(
         () => ({
             status, live: match, tips: away ? [] : tips, alerts: away ? [] : alerts, connected, updatedAt, staticAt,
-            refresh, refreshing, onAlerts, update, server,
+            refresh, refreshing, onAlerts, update, server, guest: me ?? null, polling,
         }),
-        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server],
+        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server, me, polling],
     );
     // Nothing renders before the first status: until it names the world, a page could write into the wrong one's stores.
-    return <Ctx.Provider value={value}>{status || unreachable ? children : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;
+    return <Ctx.Provider value={value}>{(status || unreachable) && me !== undefined && (boardReady || unreachable) ? children : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;
 }
 
 // The static layers (belts, rails, power lines, about 1 MB): loaded on first use and again when the companion reloads them.

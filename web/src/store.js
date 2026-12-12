@@ -3,6 +3,7 @@
 // (check-offs, hidden problems) without a reload.
 import {useEffect, useRef, useState} from 'react';
 import {storeKey} from './worldscope.js';
+import {BOARD_KEYS, boardActive, boardGet, boardSet, onBoard} from './boardstore.js';
 
 const listeners = new Set();
 const read = (key, init) => {
@@ -16,12 +17,14 @@ const read = (key, init) => {
 
 export function useStore(name, init) {
     const key = storeKey(name); // some stores are kept per world (worldscope.js)
+    const onBoardKey = BOARD_KEYS.includes(name); // the Work data: on the host's board while the companion has one (boardstore.js)
+    const now = () => (onBoardKey && boardActive() ? boardGet(name) ?? init : read(key, init));
     // The value is held with the key it belongs to: a key that changes (per-world stores such as sc-nets-<world>, where
     // the world name arrives after the first render) reads the new key at once instead of keeping the old key's value.
-    const [state, setState] = useState(() => ({key, v: read(key, init)}));
+    const [state, setState] = useState(() => ({key, v: now()}));
     let v = state.v;
     if (state.key !== key) {
-        v = read(key, init);
+        v = now();
         setState({key, v});
     }
     const setV = (n) => setState({key, v: n});
@@ -40,16 +43,21 @@ export function useStore(name, init) {
             }
         };
         window.addEventListener('storage', onStorage);
+        const offBoard = onBoardKey ? onBoard(() => setState({key, v: now()})) : null;
         return () => {
+            offBoard?.();
             listeners.delete(f);
             window.removeEventListener('storage', onStorage);
         };
     }, [key]);
     return [v, (n) => {
         setV(n);
-        try {
-            localStorage.setItem(key, JSON.stringify(n));
-        } catch { /* ignore */
+        if (onBoardKey && boardActive()) boardSet(name, n);
+        else {
+            try {
+                localStorage.setItem(key, JSON.stringify(n));
+            } catch { /* ignore */
+            }
         }
         listeners.forEach((f) => f(key, me.current, n));
     }];

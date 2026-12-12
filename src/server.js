@@ -110,6 +110,7 @@ export class CompanionServer {
                     worlds = null, // { store: WorldStore, list(dir), build?(name) } (src/worlds.js); null = no world switching
                     saveDir = null, // the save folder, for listing worlds; loadSave gets { files } for one world
                     dedicated = null, // ServerWatch (src/serverwatch.js): the Server page and /api/server
+                    board = null, // BoardStore (src/board.js): the Work data on the host, GET/POST /api/board
                     share = null, // { file, opts, saveOptions, tunnel, board }: sharing with friends (src/share.js); null = not available
                 } = {}) {
         Object.assign(this, {
@@ -166,7 +167,8 @@ export class CompanionServer {
         this.dedicated = dedicated;
         this.areaCtx = null;
         this.worlds = worlds ? new WorldViews(this, worlds) : null;
-        this.share = share ? new ShareGate({host: this, version: VERSION, ...share}) : null;
+        this.board = board;
+        this.share = share ? new ShareGate({host: this, version: VERSION, board, ...share}) : null;
     }
 
     // --- state updates from index.js ---
@@ -376,6 +378,7 @@ export class CompanionServer {
     addAlerts(list) {
         if (!list?.length) return;
         this.worlds?.markAlerts(list);
+        this.share?.discord?.send(list).catch(() => {}); // the host's Discord channel, if one is set
         this.alerts.push(...list);
         this.alerts.splice(0, Math.max(0, this.alerts.length - this.maxFeed));
         this.broadcast('alerts', list);
@@ -651,11 +654,11 @@ export class CompanionServer {
     }
 
     // The request body as JSON (small bodies only); null after an error reply.
-    async #readJson(req, res) {
+    async #readJson(req, res, max = 16384) {
         let body = '';
         for await (const chunk of req) {
             body += chunk;
-            if (body.length > 16384) {
+            if (body.length > max) {
                 json(res, {error: 'Too large'}, 413);
                 return null;
             }
@@ -835,6 +838,19 @@ export class CompanionServer {
         }
     }
 
+    // GET/POST /api/board: the Work data on the host (src/board.js), for the host's own pages. Friends use the share port.
+    async #boardRoute(req, res) {
+        const world = this.shown.health?.world || 'default';
+        if (req.method === 'GET') return json(res, this.board.read(world));
+        if (req.method !== 'POST') return send(res, 405, 'text/plain', 'Method not allowed');
+        if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        const b = await this.#readJson(req, res, 262144);
+        if (!b) return;
+        const r = this.board.write(world, b, {name: 'Host'});
+        if (r.status === 200) this.broadcast('board', {world, rev: r.body.rev});
+        return json(res, r.body, r.status);
+    }
+
     // POST /api/update/check | install | token  (same guard as settings; token body: { token: string | null }).
     async #postUpdate(p, req, res) {
         if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
@@ -864,6 +880,7 @@ export class CompanionServer {
         if (this.worlds && p.startsWith('/api/worlds')) {
             return worldRoutes(this.worlds, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
+        if (this.board && p === '/api/board') return this.#boardRoute(req, res);
         if (this.share && (p === '/api/share' || p.startsWith('/api/share/'))) {
             return this.share.hostRoutes(p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }

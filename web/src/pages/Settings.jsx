@@ -29,6 +29,7 @@ import {
     MedicineBoxOutlined,
     SaveOutlined,
     SyncOutlined,
+    ShareAltOutlined,
     ThunderboltOutlined
 } from '@ant-design/icons';
 import {useCompanion, useRestartCountdown} from '../companion.jsx';
@@ -37,6 +38,7 @@ import {SNOOZE_DEFAULT, SNOOZE_OPTIONS} from '../doctorstate.jsx';
 import {withContext} from '../contextmenu.jsx';
 import {useMapDetail} from '../map/areaicon.jsx';
 import {DETAIL0, PROBLEM_TYPES, RANGES} from '../map/zoom.js';
+import SharingCard from './SharingCard.jsx';
 
 const post = (url, body) => fetch(url, {
     method: 'POST',
@@ -641,6 +643,7 @@ const SECTIONS = [
     {key: 'doctor', label: 'Doctor', icon: <MedicineBoxOutlined/>, View: DoctorSection},
     {key: 'updates', label: 'Updates', icon: <CloudDownloadOutlined/>, View: UpdatesSection},
     {key: 'backups', label: 'Backups', icon: <SaveOutlined/>, View: BackupsSection},
+    {key: 'sharing', label: 'Sharing', icon: <ShareAltOutlined/>, View: SharingCard},
     {key: 'history', label: 'History', icon: <FieldTimeOutlined/>, View: HistorySection},
     {key: 'forecast', label: 'Power forecast', icon: <ThunderboltOutlined/>, View: ForecastSection},
 ];

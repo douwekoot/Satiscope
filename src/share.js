@@ -105,7 +105,7 @@ export class ShareGate {
      * @param saveOptions optional (options) => void, persists the options in the settings file
      * @param tunnel optional Tunnel (src/tunnel.js)
      */
-    constructor({host, file = null, opts = {}, version = null, board = null, saveOptions = null, tunnel = null, now = Date.now}) {
+    constructor({host, file = null, opts = {}, version = null, board = null, saveOptions = null, tunnel = null, discord = null, now = Date.now}) {
         this.host = host;
         this.file = file;
         try {
@@ -117,6 +117,7 @@ export class ShareGate {
         this.board = board;
         this.saveOptions = saveOptions;
         this.tunnel = tunnel;
+        this.discord = discord; // DiscordHook (src/discord.js): alerts to the host's channel
         this.now = now;
         this.http = null;
         this.port = null;
@@ -181,6 +182,7 @@ export class ShareGate {
             offAt: this.offAt,
             options: {...this.opts},
             tunnel: this.tunnel?.info() ?? null,
+            discord: this.discord?.info() ?? null,
             invites: [...this.invites.values()].map((i) => ({
                 id: i.id, name: i.name, scope: i.scope, createdAt: i.createdAt, expiresAt: i.expiresAt,
                 opened: !!i.openedAt, lastSeen: i.lastSeen, expired: t > i.expiresAt,
@@ -337,6 +339,10 @@ export class ShareGate {
                     return json(res, this.info());
                 case '/api/share/options':
                     this.setOptions(b);
+                    return json(res, this.info());
+                case '/api/share/discord':
+                    if (!this.discord) return json(res, {error: 'Discord is not available'}, 409);
+                    if (b.url == null) this.discord.clear(); else this.discord.setUrl(b.url);
                     return json(res, this.info());
                 case '/api/share/tunnel': {
                     if (!this.tunnel) return json(res, {error: 'No tunnel program in this companion'}, 409);
@@ -553,7 +559,7 @@ export class ShareGate {
         if (!b) return fixed(res, 400, 'The board change could not be read');
         const world = this.#world();
         const r = this.board.write(world, b, {name: s.invite.name});
-        if (r.status === 200) this.onEvent('board', {world, rev: r.body?.rev ?? null});
+        if (r.status === 200) this.host.broadcast('board', {world, rev: r.body?.rev ?? null}); // the host's pages and every friend
         return jsonReply(res, r.body, r.status);
     }
 
@@ -568,14 +574,14 @@ export class ShareGate {
             this.cache.set(key, c);
         }
         if (req.headers['if-none-match'] === c.etag) {
-            res.writeHead(304, {ETag: c.etag});
+            res.writeHead(304, {ETag: c.etag, 'Cache-Control': 'no-cache'});
             return res.end();
         }
         if (rateKey && !this.#take(`${key}:${rateKey}`, 0.1, 3)) {
             res.setHeader('Retry-After', '10');
             return fixed(res, 429, 'Too many requests');
         }
-        const head = {'Content-Type': 'application/json; charset=utf-8', ETag: c.etag, Vary: 'Accept-Encoding'};
+        const head = {'Content-Type': 'application/json; charset=utf-8', ETag: c.etag, Vary: 'Accept-Encoding', 'Cache-Control': 'no-cache'};
         if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) && c.body.length > 1024) {
             c.gz ??= zlib.gzipSync(c.body, {level: 4});
             res.writeHead(200, {...head, 'Content-Encoding': 'gzip'});

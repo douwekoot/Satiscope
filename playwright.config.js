@@ -4,10 +4,12 @@ import {defineConfig, devices} from '@playwright/test';
 
 const PORT = 8191; // not the default 8091, so a running companion doesn't get in the way
 const WORLDS_PORT = 8192; // which world is shown is companion state: the world tests get their own
-const server = (port) => ({
-    command: `node src/index.js --demo --port ${port} --interval 5`,
+const SHARE_PORT = 8193; // sharing: the host app here, the share listener on 8194 (e2e/share-config.json)
+const server = (port, env, flags = '') => ({
+    command: `node src/index.js --demo${flags} --port ${port} --interval 5`,
     url: `http://127.0.0.1:${port}/api/status`,
     reuseExistingServer: !process.env.CI,
+    ...(env ? {env} : {}),
     timeout: 30_000,
 });
 
@@ -24,8 +26,9 @@ export default defineConfig({
         launchOptions: process.env.PLAYWRIGHT_CHROMIUM ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM} : {},
     },
     projects: [
-        {name: 'chromium', testIgnore: /worlds\.spec/, use: {...devices['Desktop Chrome']}},
+        {name: 'chromium', testIgnore: /(worlds|share)\.spec/, use: {...devices['Desktop Chrome']}},
         {name: 'worlds', testMatch: /worlds\.spec/, use: {...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${WORLDS_PORT}`}},
+        {name: 'share', testMatch: /share\.spec/, use: {...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${SHARE_PORT}`}},
     ],
-    webServer: [server(PORT), server(WORLDS_PORT)],
+    webServer: [server(PORT), server(WORLDS_PORT), server(SHARE_PORT, {SATISCOPE_CONFIG: 'e2e/share-config.json'}, ' --demo-board')],
 });
