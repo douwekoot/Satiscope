@@ -58,6 +58,7 @@ import {useStore} from '../store.js';
 import {PHASE_LABEL, PHASE_ORDER, headOf} from '../shared.js';
 import {withContext} from '../contextmenu.jsx';
 import {EXTENSION, exportWork, mergeWork, parseWork} from '../workfile.js';
+import {ItemIcon} from '../itemicon.jsx';
 
 /* Impact, rule-based: machines without power first, then machines starved, then MW at stake, then machines to remove. */
 const impactOf = (a, t) => {
@@ -150,7 +151,7 @@ function TaskDrawer({
                             <Flex wrap gap={4}>
                                 {t.needs.map((n) => (
                                     <Tag key={n.name} style={{margin: 0}}>
-                                        {n.name}{n.perMin != null ? <span className="num"> · {n.perMin}/min</span> : null}
+                                        <ItemIcon name={n.name}/>{n.name}{n.perMin != null ? <span className="num"> · {n.perMin}/min</span> : null}
                                     </Tag>
                                 ))}
                             </Flex>

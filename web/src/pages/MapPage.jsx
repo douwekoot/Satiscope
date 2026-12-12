@@ -103,7 +103,7 @@ import {
 
 const LAYER_GROUPS = [
     ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['extractors', 'Extractors'], ['storage', 'Storage']]],
-    ['Transport', [['belts', 'Belts'], ['pipes', 'Pipes'], ['rails', 'Rails'], ['hypertubes', 'Hypertubes'], ['trains', 'Trains'], ['stations', 'Stations']]],
+    ['Transport', [['belts', 'Belts'], ['pipes', 'Pipes'], ['rails', 'Rails'], ['hypertubes', 'Hypertubes'], ['trains', 'Trains'], ['vehicles', 'Vehicles'], ['stations', 'Stations']]],
     ['Power', [['cables', 'Power lines'], ['poles', 'Poles and towers']]],
     ['World', [['nodes', 'Resource nodes'], ['collect', 'Collectibles'], ['areaboxes', 'Area boxes'], ['areas', 'Area names'], ['grid', 'Grid'], ['players', 'Players'], ['pins', 'Pins'], ['drawings', 'Drawings']]],
 ];
@@ -311,6 +311,17 @@ function infoOf(o, M, S) {
                 label: 'Holds',
                 children: (o.contents || []).join(', ') || 'Empty'
             }]
+        };
+    }
+    if (o.kind === 'vehicle') {
+        const label = {moving: 'Moving', docked: 'Docked', stuck: 'Stuck', nofuel: 'No fuel', idle: 'Parked'}[o.state];
+        return {
+            sev: o.state === 'moving' ? 'producing' : o.state === 'stuck' ? 'hatch' : o.state === 'nofuel' ? 'blocked' : 'docked',
+            title: o.name,
+            where: o.route ? `${o.route} · ${cell}` : cell,
+            rule: o.state === 'stuck' ? 'Stuck. Check for a blocked path near its next stop.' : o.state === 'nofuel' ? 'No fuel. Load fuel into it or add a supply at its stop.' : null,
+            items: [{key: 's', label: 'State', children: label}, {key: 'v', label: 'Speed', children: `${o.speed} km/h`},
+                ...(o.nextName ? [{key: 'n', label: 'Next stop', children: o.nextName}] : [])],
         };
     }
     if (o.kind === 'train') {
@@ -624,6 +635,7 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, t
             {s.machines?.length ? <MachinesBlock key={o.kind + (o.id ?? o.areaId ?? '')} machines={s.machines} starved={starved}
                                                  onPick={onPick}/> : null}
             {tasks}
+            {o.kind === 'vehicle' ? <Button size="small" style={{marginTop: 12}} onClick={() => go('trains')}>Open in Transport</Button> : null}
             {o.kind === 'train' ? <Button size="small" style={{marginTop: 12}} onClick={() => go('trains')}>Open in
                 Trains</Button> : null}
             {o.kind === 'node' ? <Button size="small" style={{marginTop: 12}} onClick={() => onOnly(o.type)}>Show
@@ -641,6 +653,11 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, t
 function showTarget(show, M) {
     if (!show) return null;
     const mk = (ids, pts, text, pick) => ({ids: new Set(ids), pts, text, pick});
+    if (show === 'vehicles') return mk(M.vehicles.map((v) => v.id), M.vehicles.map((v) => v.xy), `Showing all ${M.vehicles.length} vehicles.`);
+    if (show.startsWith('vehicle-')) {
+        const v = M.vehicles.find((x) => x.id === show.slice(8));
+        return v ? mk([v.id], [v.xy], `${v.name}${v.route ? `: ${v.route}` : ''}.`, {...v, kind: 'vehicle'}) : null;
+    }
     if (show === 'trains') return mk(M.trains.map((t) => t.id), M.trains.map((t) => t.xy), `Showing all ${M.trains.length} trains.`);
     if (show.startsWith('{')) {
         let a;
@@ -669,6 +686,12 @@ function showTarget(show, M) {
             return pts.length ? mk(ms.map((x) => x.id), pts, `${a.title || 'Circuit'}: ${plural(ms.length, 'machine', 'machines')} on it.`) : null;
         }
         return null;
+    }
+    if (show.startsWith('ids:')) {
+        // Machines, containers and extractors by id (Resources > Where it is).
+        const want = new Set(show.slice(4).split(','));
+        const hit = [...M.machines, ...M.generators, ...M.extractors, ...M.storage].filter((x) => want.has(x.id));
+        return hit.length ? mk(hit.map((x) => x.id), hit.map((x) => x.xy), `Showing ${plural(hit.length, 'place', 'places')}.`) : null;
     }
     if (show.startsWith('store:')) {
         const st = M.storage.find((x) => x.id === show.slice(6));

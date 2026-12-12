@@ -17,6 +17,7 @@ import {
     drawStation,
     drawStorage,
     drawTrain,
+    drawVehicle,
     drawBadge,
     drawCount,
     drawLineProblem,
@@ -578,6 +579,20 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
                 block(x, y, 4);
                 name(1, mc.recipe || mc.name, beside(x, y, 11), {color: C.text2, alpha: dim(mc.id)});
             }
+        }
+    }
+    if (L.has('vehicles')) {
+        for (const v of m.vehicles ?? []) {
+            if (!inView(v.xy) || gone(v.id)) continue;
+            const x = sx(v.xy[0]);
+            const y = sy(v.xy[1]);
+            ctx.globalAlpha = dim(v.id);
+            ctx.save();
+            const [dy, r] = drawVehicle(ctx, v, x, y);
+            ctx.restore();
+            ctx.globalAlpha = 1;
+            if (rings.has(v.id)) ring(x, y + dy, r + 2, C.orange);
+            if (sel === v.id) selRing(x, y + dy, r + 5);
         }
     }
     if (L.has('trains')) {
@@ -1167,6 +1182,7 @@ const MapCanvas = forwardRef(function MapCanvas({
             }
         };
         const flt = mergeFilters(props.current.filters);
+        if (L.has('vehicles')) for (const v of m.vehicles ?? []) if (!gone(v)) consider(v.xy, 10, {...v, kind: 'vehicle'});
         if (L.has('trains')) for (const t of m.trains) if (!gone(t)) consider(t.xy, 12, {...t, kind: 'train'});
         if (L.has('players')) for (const p of m.players) if (p.online) consider(p.xy, 12, {
             ...p,

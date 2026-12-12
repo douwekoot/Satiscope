@@ -4,11 +4,12 @@
 // attention colour; spare is grey.
 import {useEffect, useMemo, useState} from 'react';
 import {Button, Card, Empty, Flex, Grid, Input, InputNumber, Segmented, Select, Statistic, Table, Typography} from 'antd';
-import {PlusOutlined, SearchOutlined} from '@ant-design/icons';
+import {EnvironmentOutlined, PlusOutlined, SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {needLine, shortLine, taskText} from '../resourcetext.js';
 import {useStore} from '../store.js';
+import {ItemIcon} from '../itemicon.jsx';
 import {C} from '../theme.js';
 
 const POLL_MS = 10000;
@@ -61,12 +62,58 @@ function useCheck(needs, area, floor) {
     return res;
 }
 
+/* Where one item is held, made and used. Reloads with the live data. */
+function useWhere(name, tick) {
+    const [w, setW] = useState(null);
+    useEffect(() => {
+        if (!name) return undefined;
+        let on = true;
+        fetch(`/api/resources?where=${encodeURIComponent(name)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+            .then((x) => on && setW(x));
+        return () => {
+            on = false;
+        };
+    }, [name, tick]);
+    return w?.name === name ? w : null;
+}
+
+function WhereBlock({w, go}) {
+    const show = (ids) => go('map', `ids:${ids.join(',')}`);
+    const num = (v) => <span className="num">{v}</span>;
+    const count = (n) => String(Math.round(n * 10) / 10).replace(/\.0$/, '');
+    const rows = [
+        ...w.containers.map((c) => ({key: `c${c.id}`, kind: 'Holds', area: c.areaName, what: 'Container', amount: `${c.amount.toLocaleString('en-US')}`, ids: [c.id]})),
+        ...w.makers.map((g, i) => ({key: `m${i}`, kind: 'Makes', area: g.areaName, what: `${g.count} × ${g.building}${g.recipe ? `, ${g.recipe}` : ''}`, amount: `${count(g.perMin)}/min`, ids: g.ids})),
+        ...w.users.map((g, i) => ({key: `u${i}`, kind: 'Uses', area: g.areaName, what: `${g.count} × ${g.building}${g.recipe ? `, ${g.recipe}` : ''}`, amount: `${count(g.perMin)}/min`, ids: g.ids})),
+        ...w.extractors.map((x) => ({key: `e${x.id}`, kind: 'Mines', area: x.areaName, what: 'Extractor', amount: `${count(x.perMin)}/min`, ids: [x.id]})),
+    ];
+    return (
+        <Flex vertical gap={8} style={{borderTop: '1px solid var(--border)', paddingTop: 12}}>
+            <Flex align="center" justify="space-between" gap={8}>
+                <Typography.Text strong>Where it is</Typography.Text>
+                {rows.length ? <Button size="small" icon={<EnvironmentOutlined/>}
+                                       onClick={() => show(rows.flatMap((r) => r.ids))}>Show all on map</Button> : null}
+            </Flex>
+            <Table size="small" pagination={rows.length > 8 ? {pageSize: 8, size: 'small', showSizeChanger: false} : false}
+                   rowKey="key" dataSource={rows} scroll={{x: 420}} locale={{emptyText: `No ${w.name} anywhere.`}}
+                   columns={[
+                       {title: '', dataIndex: 'kind', width: 64},
+                       {title: 'Area', dataIndex: 'area'},
+                       {title: 'Where', dataIndex: 'what'},
+                       {title: 'Amount', dataIndex: 'amount', align: 'right', render: (v) => num(v)},
+                       {title: '', key: 'go', width: 40, render: (_, r) => <Button type="text" size="small" aria-label="Show on map"
+                                                                                     icon={<EnvironmentOutlined/>} onClick={() => show(r.ids)}/>},
+                   ]}/>
+        </Flex>
+    );
+}
+
 function StateCell({r}) {
     const [sev, label] = STATE[stateOf(r)];
     return <Flex align="center" gap={6} style={{whiteSpace: 'nowrap'}}><Mark sev={sev} size={10}/>{label}</Flex>;
 }
 
-export default function Resources() {
+export default function Resources({go}) {
     const narrow = !Grid.useBreakpoint().lg;
     const book = useBook();
     const [scope, setScope] = useStore('sc-res-area', undefined);
@@ -86,6 +133,7 @@ export default function Resources() {
     }, [items, filter, q]);
     const world = book?.items ?? [];
     const selected = items.find((r) => r.name === pick) ?? items.find((r) => r.netMax < 0) ?? items[0];
+    const where_ = useWhere(selected?.name, book);
 
     const checkArea = book?.areas.find((a) => a.id === where.area);
     const check = useCheck(needs, where.area, where.floor);
@@ -134,7 +182,7 @@ export default function Resources() {
                        },
                    })}
                    columns={[
-                       {title: 'Item', dataIndex: 'name', width: 130, },
+                       {title: 'Item', dataIndex: 'name', width: 130, render: (v) => <><ItemIcon name={v}/>{v}</>},
                        {
                            title: 'Now, per min', align: 'center', children: [
                                {title: 'Made', dataIndex: 'made', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
@@ -152,7 +200,7 @@ export default function Resources() {
 
     const byArea = selected ? book.areas.map((a) => ({a, r: a.items.find((x) => x.name === selected.name)})).filter((x) => x.r) : [];
     const detail = (
-        <Card size="small" title={selected?.name ?? 'Item'}>
+        <Card size="small" title={<><ItemIcon name={selected?.name}/>{selected?.name ?? 'Item'}</>}>
             {selected ? (
                 <Flex vertical gap={16}>
                     <Flex align="center" gap={8} data-testid="res-lead">
@@ -173,6 +221,7 @@ export default function Resources() {
                                {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, key: 's', align: 'right', width: 130, render: (_, x) => num(fmt(x.r.stock))},
                            ]}/>
                     <div className="sub" style={{marginTop: -8}}>Areas count machines and extractors, not generators.</div>
+                    {where_ ? <WhereBlock w={where_} go={go}/> : null}
                     <Flex vertical gap={8} style={{borderTop: '1px solid var(--border)', paddingTop: 12}}>
                         <Typography.Text strong>Check a build</Typography.Text>
                         <Flex gap={8} wrap align="center">
