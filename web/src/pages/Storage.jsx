@@ -26,6 +26,7 @@ import {useCompanion} from '../companion.jsx';
 import {buildModel} from '../model.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
+import {ItemIcon} from '../itemicon.jsx';
 
 const STATE_TXT = {full: 'Full', empty: 'Empty', stale: 'Unchanged 30+ min', ok: 'In use'};
 const STATE_MARK = {full: 'blocked', empty: 'grey', stale: 'stale', ok: 'producing'};
@@ -117,7 +118,7 @@ export default function Storage({go}) {
                            key: 'c',
                            render: (_, r) => <Flex align="center" gap={8}>{r.state === 'full' || r.state === 'stale' || r.state === 'empty' ?
                                <Mark sev={STATE_MARK[r.state]} size={10}
-                                     title={STATE_TXT[r.state]}/> : null}<span>{r.main || 'Empty container'}</span></Flex>
+                                     title={STATE_TXT[r.state]}/> : null}<span><ItemIcon name={r.main}/>{r.main || 'Empty container'}</span></Flex>
                        },
                        {
                            title: 'Area',
@@ -157,7 +158,7 @@ export default function Storage({go}) {
                        emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="All containers are empty."/>
                    }}
                    columns={[
-                       {title: 'Item', dataIndex: 'item'},
+                       {title: 'Item', dataIndex: 'item', render: (v) => <><ItemIcon name={v}/>{v}</>},
                        {
                            title: 'In storage',
                            dataIndex: 'n',
@@ -218,7 +219,7 @@ export default function Storage({go}) {
                         <div className="sub">{opened.name || 'Storage'} · {M.areaName(opened.area)}</div>
                         <div>Slots <span className="num">{opened.used} / {opened.slots}</span></div>
                         {opened.contents.length
-                            ? <Flex gap={4} wrap>{opened.contents.map((c) => <Tag key={c.item} bordered={false}>{c.item}
+                            ? <Flex gap={4} wrap>{opened.contents.map((c) => <Tag key={c.item} bordered={false}><ItemIcon name={c.item}/>{c.item}
                                 <span className="num">{fmt(c.n)}</span></Tag>)}</Flex>
                             : <Typography.Text type="secondary">Nothing</Typography.Text>}
                         <Flex><Button type="primary" icon={<EnvironmentOutlined/>} onClick={() => {
