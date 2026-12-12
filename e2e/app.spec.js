@@ -950,3 +950,14 @@ test('Settings has an Overlay section that saves the hotkey area, corner and sha
     expect(o.corner).toBe('tr');
     await page.getByText('Top left', {exact: true}).click();
 });
+
+test('Resources: an item shows where it is held and made, and Show all opens the map on those places', async ({page}) => {
+    const errors = await openApp(page, '#/resources');
+    await page.getByPlaceholder(/find|search/i).first().fill('Iron Plate');
+    await page.getByRole('row').filter({hasText: 'Iron Plate'}).first().click();
+    await expect(page.getByText('Where it is')).toBeVisible();
+    await expect(page.getByRole('row').filter({hasText: /Holds|Makes|Uses/}).first()).toBeVisible();
+    await page.getByRole('button', {name: 'Show all on map'}).click();
+    await expect(page).toHaveURL(/#\/map\?show=ids(:|%3A)/);
+    expect(errors).toEqual([]);
+});
