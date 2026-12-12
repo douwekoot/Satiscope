@@ -91,9 +91,6 @@ export default function Storage({go}) {
                             value: id,
                             label: M.areaName(id)
                         }))}/>
-                <Input allowClear aria-label="Find an item" prefix={<SearchOutlined style={{color: C.text3}}/>}
-                       placeholder="Find an item" value={q} onChange={(e) => setQ(e.target.value)}
-                       style={{width: narrow ? '100%' : 180}}/>
             </Flex>
             <Table size="small" dataSource={rows} pagination={false} scroll={{y: 560}}
                    onRow={(r) => ({
@@ -151,11 +148,13 @@ export default function Storage({go}) {
         </Card>
     );
 
+    const stockRows = q ? stock.filter((r) => r.item.toLowerCase().includes(ql)) : stock;
+
     const stockCard = (
         <Card size="small" title="Stock by item">
-            <Table size="small" pagination={false} dataSource={stock} scroll={{y: 560}}
+            <Table size="small" pagination={false} dataSource={stockRows} scroll={{y: 560}}
                    locale={{
-                       emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="All containers are empty."/>
+                       emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={q ? 'No items match.' : 'All containers are empty.'}/>
                    }}
                    columns={[
                        {title: 'Item', dataIndex: 'item', render: (v) => <><ItemIcon name={v}/>{v}</>},
@@ -206,8 +205,13 @@ export default function Storage({go}) {
                 {stat('empty', <Flex align="center" gap={6}><Mark sev="grey"
                                                                   size={10}/>Empty</Flex>, count('empty'), view === 'containers' && filter === 'empty')}
             </Card>
-            <Segmented size="small" aria-label="Storage view" value={view} onChange={setView}
-                       options={[{value: 'containers', label: 'Containers'}, {value: 'item', label: 'By item'}]}/>
+            <Flex gap={8} wrap align="center">
+                <Segmented size="small" aria-label="Storage view" value={view} onChange={setView}
+                           options={[{value: 'containers', label: 'Containers'}, {value: 'item', label: 'By item'}]}/>
+                <Input allowClear aria-label="Find an item" prefix={<SearchOutlined style={{color: C.text3}}/>}
+                       placeholder="Find an item" value={q} onChange={(e) => setQ(e.target.value)}
+                       style={{width: narrow ? '100%' : 220}}/>
+            </Flex>
             {view === 'item' ? stockCard : listCard}
             <Modal open={!!opened} onCancel={() => setOpenId(null)} footer={null} centered destroyOnHidden
                    title={opened ? (opened.main ? `${opened.main} store` : 'Empty container') : ''}>
