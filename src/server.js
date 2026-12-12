@@ -26,6 +26,7 @@ import {WorldViews, worldRoutes} from './worldviews.js';
 import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
 import {serverRoutes} from './serverwatch.js';
 import {ShareGate} from './share.js';
+import {pluginRoutes} from './plugins/routes.js';
 
 const VERSION = (() => {
     try {
@@ -112,7 +113,9 @@ export class CompanionServer {
                     dedicated = null, // ServerWatch (src/serverwatch.js): the Server page and /api/server
                     board = null, // BoardStore (src/board.js): the Work data on the host, GET/POST /api/board
                     share = null, // { file, opts, saveOptions, tunnel, board }: sharing with friends (src/share.js); null = not available
+                    plugins = null, // PluginHost (src/plugins/host.js): /api/plugins, /plugins/..., alert delivery; null = no plugins
                 } = {}) {
+        this.plugins = plugins;
         Object.assign(this, {
             source,
             mode,
@@ -382,6 +385,7 @@ export class CompanionServer {
         this.alerts.push(...list);
         this.alerts.splice(0, Math.max(0, this.alerts.length - this.maxFeed));
         this.broadcast('alerts', list);
+        this.plugins?.deliver(list);
     }
 
     /** Is the game process running? Only looked at while FRM is unreachable, every 10 s. */
@@ -887,6 +891,8 @@ export class CompanionServer {
         if (this.dedicated && (p === '/api/server' || p.startsWith('/api/server/'))) {
             return serverRoutes(this.dedicated, p, req, res, {url, allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
+        if (this.plugins && (p.startsWith('/api/plugins') || p.startsWith('/plugins/'))
+            && await pluginRoutes(this.plugins, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json})) return;
         if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
         if (req.method === 'POST' && p === '/api/floors/name') return this.#postFloorName(req, res);
         if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);

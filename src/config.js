@@ -27,6 +27,7 @@ export const DEFAULTS = {
     updates: {}, // update check and install: enabled, auto, repo, checkHours; see src/updater.js UPDATE_DEFAULTS
     share: {}, // sharing with friends: port, autoOffHours, showInventory, expiryDays, cloudflared; see src/share.js SHARE_DEFAULTS
     backups: {}, // local save backups: enabled, intervalMin, keep, dir; see src/backups.js BACKUP_DEFAULTS
+    plugins: {}, // plugins: checkList (fetch the curated list), items per plugin id (enabled, granted, settings); see src/plugins/host.js
 };
 
 // Per-user folder: settings file, window state, and the world map image the installer downloads.
@@ -63,6 +64,7 @@ export function loadConfig(explicit) {
         updates: {...DEFAULTS.updates, ...(raw.updates || {})},
         server: {...DEFAULTS.server, ...(raw.server || {})},
         share: {...DEFAULTS.share, ...(raw.share || {})},
+        plugins: {...DEFAULTS.plugins, ...(raw.plugins || {})},
         file
     };
 }

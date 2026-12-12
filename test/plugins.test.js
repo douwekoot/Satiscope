@@ -1,0 +1,372 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {folderChecksum, pathPermission, settingValues, validateManifest, validHost} from '../src/plugins/manifest.js';
+import {PluginHost, cleanPluginsBlock} from '../src/plugins/host.js';
+import {pluginRoutes} from '../src/plugins/routes.js';
+import {AlertEngine} from '../src/alerts.js';
+import {TipEngine} from '../src/tips.js';
+
+const good = (over = {}) => ({
+    id: 'demo', name: 'Demo', version: '1.0.0', api: 1, description: 'A demo plugin.',
+    permissions: ['read:status'], core: {entry: 'main.js'}, ...over,
+});
+
+test('manifest: a good manifest passes and unknown keys are dropped', () => {
+    const v = validateManifest(good({extra: 1, settings: [{key: 'word', label: 'Word', type: 'string', default: 'hi'}]}), 'demo');
+    assert.equal(v.ok, true);
+    assert.equal(v.manifest.extra, undefined);
+    assert.deepEqual(settingValues(v.manifest, {word: 5}), {word: 'hi'});
+    assert.deepEqual(settingValues(v.manifest, {word: 'yo'}), {word: 'yo'});
+});
+
+test('manifest: refuses wrong ids, permissions, entries and API versions', () => {
+    const bad = (m, text) => {
+        const v = validateManifest(m, 'demo');
+        assert.equal(v.ok, false, text);
+        assert.ok(v.errors.join(' ').includes(text), `${text} in ${v.errors}`);
+    };
+    bad(good({id: 'other'}), 'must equal the folder');
+    bad(good({permissions: ['read:status', 'write:everything']}), 'unknown permission');
+    bad(good({permissions: ['net:localhost']}), 'unknown permission');
+    bad(good({permissions: ['net:127.0.0.1']}), 'unknown permission');
+    bad(good({core: {entry: '../x.js'}}), 'core.entry');
+    bad(good({core: {entry: '/etc/x.js'}}), 'core.entry');
+    bad(good({api: 2}), 'needs plugin API 2');
+    bad(good({version: 'one'}), 'SemVer');
+    bad(good({core: undefined}), 'needs a core.entry');
+    bad(good({core: undefined, page: {title: 'P', entry: 'index.html'}}), 'own folder');
+    bad(good({settings: [{key: 'a', label: 'A', type: 'number', default: 'x'}]}), 'setting');
+    assert.equal(validHost('hooks.example.com'), true);
+    assert.equal(validHost('example'), false);
+    assert.equal(validHost('1.2.3.4'), false);
+});
+
+test('manifest: a page needs only its own folder, a core only a js file', () => {
+    assert.equal(validateManifest(good({core: undefined, page: {title: 'P', entry: 'page/index.html', icon: 'note'}}), 'demo').ok, true);
+});
+
+test('API paths: only read paths open, each with its permission', () => {
+    assert.equal(pathPermission('/api/live?x=1'), 'read:live');
+    assert.equal(pathPermission('/api/status'), 'read:status');
+    assert.equal(pathPermission('/api/history/info'), 'read:history');
+    assert.equal(pathPermission('/api/settings'), null);
+    assert.equal(pathPermission('/api/server'), null);
+    assert.equal(pathPermission('/api/game/launch'), null);
+});
+
+test('settings block: only known shapes survive', () => {
+    const b = cleanPluginsBlock({checkList: 1, items: {ok: {enabled: 1, granted: ['read:live', 'bogus'], settings: {a: 1, b: {}}}, 'Bad Id': {enabled: true}}});
+    assert.deepEqual(b, {checkList: true, items: {ok: {enabled: true, granted: ['read:live'], settings: {a: 1}}}});
+});
+
+// ---- host with real plugin processes --------------------------------------------------------------------------
+
+async function plugin(root, id, manifest, files) {
+    const dir = path.join(root, id);
+    await mkdir(dir, {recursive: true});
+    await writeFile(path.join(dir, 'plugin.json'), JSON.stringify({id, name: id, version: '1.0.0', api: 1, description: 'Test plugin.', ...manifest}));
+    for (const [name, text] of Object.entries(files)) {
+        await mkdir(path.dirname(path.join(dir, name)), {recursive: true});
+        await writeFile(path.join(dir, name), text);
+    }
+    return dir;
+}
+
+async function until(fn, ms = 8000) {
+    const t = Date.now();
+    for (; ;) {
+        const v = await fn();
+        if (v) return v;
+        if (Date.now() - t > ms) throw new Error('Timed out waiting');
+        await new Promise((r) => setTimeout(r, 25));
+    }
+}
+
+const MAIN = `
+export async function rules(summary, ctx) {
+  const out = [{title: 'Hello ' + ctx.settings.word, body: summary ? 'summary' : 'no summary', key: 'hello'}];
+  try { await ctx.fetch('https://evil.example.com/x'); out.push({title: 'fetch allowed'}); }
+  catch (e) { out.push({title: 'refused: ' + e.message}); }
+  try { await ctx.get('/api/settings'); out.push({title: 'settings allowed'}); }
+  catch (e) { out.push({title: 'refused: ' + e.message}); }
+  try { await ctx.get('/api/live'); out.push({title: 'live allowed'}); }
+  catch (e) { out.push({title: 'refused: ' + e.message}); }
+  try { fetch('https://evil.example.com'); out.push({title: 'global fetch exists'}); } catch (e) { out.push({title: 'no global fetch'}); }
+  return out;
+}
+export function tips() { return [{text: 'Plugin tip', severity: 2}]; }
+export async function deliver(batch, ctx) { await ctx.store.write('last.json', JSON.stringify(batch)); }
+`;
+
+test('host: a plugin runs in its own process, only after approval, with its permissions enforced', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
+    const calls = [];
+    let saved = null;
+    try {
+        await plugin(root, 'echo', {
+            permissions: ['read:status', 'alerts:raise', 'alerts:deliver', 'tips:raise', 'storage', 'net:hooks.example.com'],
+            core: {entry: 'main.js'},
+            settings: [{key: 'word', label: 'Word', type: 'string', default: 'world'}],
+        }, {'main.js': MAIN});
+        const host = new PluginHost({
+            dir: root, block: {}, persist: (b) => {
+                saved = JSON.parse(JSON.stringify(b));
+            }, gapMs: 0,
+            readApi: async (p) => {
+                calls.push(p);
+                return {ok: true};
+            },
+        });
+        await host.start();
+        let e = host.info().plugins[0];
+        assert.equal(e.state, 'off');
+        assert.equal(e.badge, 'uncurated');
+        host.tick({power: 1});
+        assert.deepEqual(host.extraAlerts(), []);
+
+        await assert.rejects(host.update('echo', {enabled: true}), /Approve every permission/);
+        await assert.rejects(host.update('echo', {granted: ['alerts:raise', 'write:all']}), /own list/);
+        await host.update('echo', {granted: e.permissions, enabled: true, settings: {word: 'there'}});
+        assert.equal(saved.items.echo.enabled, true);
+        await until(() => host.info().plugins[0].state === 'running');
+
+        host.tick({power: 1});
+        const alerts = await until(() => host.extraAlerts().length && host.extraAlerts());
+        const titles = alerts.map((a) => a.title);
+        assert.equal(alerts[0].key, 'plugin:echo:hello');
+        assert.equal(alerts[0].kind, 'plugin:echo');
+        assert.equal(alerts[0].body, 'summary'); // read:status hands the summary over
+        assert.ok(titles.includes('Hello there'));
+        assert.ok(titles.includes('refused: No permission for evil.example.com'));
+        assert.ok(titles.some((t) => /refused: That path is not available/.test(t)), 'settings are not readable');
+        assert.ok(titles.some((t) => /refused: Needs the read:live permission/.test(t)), 'live needs read:live');
+        assert.ok(titles.includes('no global fetch'));
+        assert.deepEqual(calls, []); // refused requests never reached the API
+        assert.deepEqual(host.extraTips().map((t) => [t.text, t.severity, t.topic]), [['Plugin tip', 2, 'plugin:echo:Plugin tip']]);
+
+        host.deliver([{key: 'k', kind: 'fuse', title: 'Fuse', body: 'b', time: 1, secret: 'dropped'}]);
+        const file = path.join(root, 'echo', 'data', 'last.json');
+        const got = await until(async () => readFile(file, 'utf8').catch(() => null));
+        assert.deepEqual(JSON.parse(got)[0], {key: 'k', kind: 'fuse', title: 'Fuse', body: 'b', reminder: false, time: 1, test: false});
+
+        await host.update('echo', {enabled: false});
+        assert.deepEqual(host.extraAlerts(), []);
+        await host.stop();
+    } finally {
+        await rm(root, {recursive: true, force: true});
+    }
+});
+
+test('host: a plugin that throws or sends the wrong shape fails alone and can be restarted', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
+    try {
+        await plugin(root, 'bad', {permissions: ['alerts:raise'], core: {entry: 'main.js'}}, {'main.js': 'export function rules() { return {not: "a list"}; }'});
+        await plugin(root, 'broken', {permissions: [], core: {entry: 'main.js'}}, {'main.js': 'this is not javascript'});
+        await plugin(root, 'fine', {permissions: ['tips:raise'], core: {entry: 'main.js'}}, {'main.js': 'export function tips() { return [{text: "ok"}]; }'});
+        const host = new PluginHost({dir: root, block: {}, gapMs: 0, retryMs: 1e9});
+        await host.start();
+        for (const id of ['bad', 'broken', 'fine']) await host.update(id, {granted: host.info().plugins.find((p) => p.id === id).permissions, enabled: true});
+        await until(() => host.info().plugins.find((p) => p.id === 'broken').state === 'failed');
+        host.tick({});
+        await until(() => host.info().plugins.find((p) => p.id === 'bad').state === 'failed');
+        const bad = host.info().plugins.find((p) => p.id === 'bad');
+        assert.match(bad.error, /wrong shape/);
+        await until(() => host.extraTips().length === 1);
+        assert.equal(host.info().plugins.find((p) => p.id === 'fine').state, 'running');
+        host.restart('bad');
+        assert.equal(host.info().plugins.find((p) => p.id === 'bad').error, null);
+        await host.stop();
+    } finally {
+        await rm(root, {recursive: true, force: true});
+    }
+});
+
+test('host: a call that takes too long marks the plugin failed', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
+    try {
+        await plugin(root, 'slow', {permissions: ['alerts:raise'], core: {entry: 'main.js'}}, {'main.js': 'export function rules() { return new Promise(() => {}); }'});
+        const host = new PluginHost({dir: root, block: {}, gapMs: 0, callMs: 200});
+        await host.start();
+        await host.update('slow', {granted: ['alerts:raise'], enabled: true});
+        await until(() => host.info().plugins[0].state === 'running');
+        host.tick({});
+        await until(() => host.info().plugins[0].state === 'failed');
+        assert.match(host.info().plugins[0].error, /took longer/);
+        await host.stop();
+    } finally {
+        await rm(root, {recursive: true, force: true});
+    }
+});
+
+test('host: net permission lets only the approved host through, over https, without redirects', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
+    const seen = [];
+    try {
+        await plugin(root, 'net', {permissions: ['alerts:raise', 'net:hooks.example.com'], core: {entry: 'main.js'}}, {
+            'main.js': `export async function rules(s, ctx) {
+              const out = [];
+              for (const u of ['https://hooks.example.com/a', 'http://hooks.example.com/a', 'https://other.example.com/a']) {
+                try { const r = await ctx.fetch(u, {method: 'POST', body: 'x'}); out.push({title: u + ' ' + r.status + ' ' + await r.text()}); }
+                catch (e) { out.push({title: u + ' refused: ' + e.message}); }
+              }
+              return out;
+            }`,
+        });
+        const host = new PluginHost({
+            dir: root, block: {}, gapMs: 0,
+            fetchFn: async (url, init) => {
+                seen.push([url, init.redirect]);
+                return new Response('pong', {status: 200});
+            },
+        });
+        await host.start();
+        await host.update('net', {granted: host.info().plugins[0].permissions, enabled: true});
+        await until(() => host.info().plugins[0].state === 'running');
+        host.tick({});
+        const titles = (await until(() => host.extraAlerts().length && host.extraAlerts())).map((a) => a.title);
+        assert.deepEqual(titles, [
+            'https://hooks.example.com/a 200 pong',
+            'http://hooks.example.com/a refused: Only https is allowed',
+            'https://other.example.com/a refused: No permission for other.example.com',
+        ]);
+        assert.deepEqual(seen, [['https://hooks.example.com/a', 'manual']]);
+        await host.stop();
+    } finally {
+        await rm(root, {recursive: true, force: true});
+    }
+});
+
+test('host: the curated list gives the verified badge only for an unchanged, listed plugin, and only when switched on', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
+    try {
+        const dir = await plugin(root, 'listed', {permissions: [], page: {title: 'P', entry: 'page/index.html'}}, {'page/index.html': '<p>hi</p>'});
+        let asked = 0;
+        const entry = () => ({id: 'listed', version: '1.0.0', checksum: folderChecksum(dir)});
+        const fetchFn = async () => {
+            asked++;
+            return new Response(JSON.stringify({plugins: [entry()]}), {status: 200});
+        };
+        const host = new PluginHost({dir: root, block: {}, fetchFn, curatedFile: path.join(root, '.cache.json')});
+        await host.start();
+        assert.equal(asked, 0, 'nothing is fetched while the setting is off');
+        assert.equal(host.info().plugins[0].badge, 'uncurated');
+        await host.setCheckList(true);
+        assert.equal(asked, 1);
+        assert.equal(host.info().plugins[0].badge, 'verified');
+        await host.loadCurated();
+        assert.equal(asked, 1, 'a fresh copy is reused for a day');
+        await writeFile(path.join(dir, 'page', 'index.html'), '<p>changed</p>');
+        await host.stop();
+        const again = new PluginHost({dir: root, block: {checkList: true}, fetchFn, curatedFile: path.join(root, '.cache.json')});
+        await again.start();
+        assert.equal(again.info().plugins[0].badge, 'uncurated', 'changed files lose the badge');
+        await again.stop();
+        await host.setCheckList(false);
+        assert.equal(host.info().plugins[0].badge, 'uncurated');
+    } finally {
+        await rm(root, {recursive: true, force: true});
+    }
+});
+
+test('host: a failing list request leaves every plugin uncurated and says why', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
+    try {
+        await plugin(root, 'p', {permissions: [], page: {title: 'P', entry: 'page/index.html'}}, {'page/index.html': 'x'});
+        const host = new PluginHost({dir: root, block: {checkList: true}, fetchFn: async () => new Response('no', {status: 404})});
+        await host.start();
+        const info = host.info();
+        assert.match(info.listError, /404/);
+        assert.equal(info.plugins[0].badge, 'uncurated');
+        await host.stop();
+    } finally {
+        await rm(root, {recursive: true, force: true});
+    }
+});
+
+// ---- pages and routes -----------------------------------------------------------------------------------------
+
+async function serve(host) {
+    const json = (res, data, code = 200) => {
+        res.writeHead(code, {'Content-Type': 'application/json'});
+        res.end(JSON.stringify(data));
+    };
+    const server = http.createServer(async (req, res) => {
+        const p = new URL(req.url, 'http://x').pathname;
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const body = async () => JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        if (!await pluginRoutes(host, p, req, res, {allowed: () => req.headers.origin === 'http://ok', body, json})) {
+            res.writeHead(404);
+            res.end('no');
+        }
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    return {base, close: () => new Promise((r) => server.close(r))};
+}
+
+test('routes: page files are served sandboxed, only inside the page folder, only while approved', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
+    try {
+        await plugin(root, 'pg', {permissions: ['read:live'], page: {title: 'Notes', entry: 'page/index.html', icon: 'note'}}, {
+            'page/index.html': '<p>hello</p>', 'page/app.js': 'x', 'secret.txt': 'secret',
+        });
+        const host = new PluginHost({dir: root, block: {}});
+        await host.start();
+        const s = await serve(host);
+        try {
+            assert.equal((await fetch(`${s.base}/plugins/pg/index.html`)).status, 404, 'off: not served');
+            const post = (p, b, origin = 'http://ok') => fetch(`${s.base}${p}`, {method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json'}, body: JSON.stringify(b)});
+            assert.equal((await post('/api/plugins/pg', {granted: ['read:live'], enabled: true}, 'http://evil')).status, 403);
+            assert.equal((await post('/api/plugins/pg', {enabled: true})).status, 409);
+            assert.equal((await post('/api/plugins/pg', {granted: ['read:live'], enabled: true})).status, 200);
+            assert.equal((await post('/api/plugins/nope', {enabled: true})).status, 404);
+            const page = await fetch(`${s.base}/plugins/pg/index.html`);
+            assert.equal(page.status, 200);
+            assert.equal(await page.text(), '<p>hello</p>');
+            assert.match(page.headers.get('content-security-policy'), /^sandbox allow-scripts;.*connect-src 'none'/);
+            assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
+            assert.equal((await fetch(`${s.base}/plugins/pg/app.js`)).headers.get('content-type'), 'text/javascript; charset=utf-8');
+            for (const bad of ['../plugin.json', '..%2Fsecret.txt', '%2e%2e/secret.txt', 'missing.html', '']) {
+                assert.equal((await fetch(`${s.base}/plugins/pg/${bad}`)).status, 404, bad);
+            }
+            assert.equal((await fetch(`${s.base}/plugins/sdk.js`)).status, 200);
+            assert.equal((await fetch(`${s.base}/plugins/sdk.css`)).status, 200);
+            const list = await (await fetch(`${s.base}/api/plugins`)).json();
+            assert.equal(list.plugins[0].page.title, 'Notes');
+            assert.equal(list.plugins[0].state, 'running');
+        } finally {
+            await s.close();
+            await host.stop();
+        }
+    } finally {
+        await rm(root, {recursive: true, force: true});
+    }
+});
+
+// ---- engines take extra items ---------------------------------------------------------------------------------
+
+test('alert engine: plugin alerts follow the on switch and the once-then-remind timers', () => {
+    let now = 1e9;
+    const extra = [{key: 'plugin:x:a', kind: 'plugin:x', title: 'A', body: ''}];
+    const engine = new AlertEngine({enabled: true, remindMin: 10, clearMin: 0, quietHours: null}, {now: () => now});
+    assert.equal(engine.update({}, {extra}).length, 1);
+    assert.equal(engine.update({}, {extra}).length, 0, 'once');
+    now += 11 * 60000;
+    const again = engine.update({}, {extra});
+    assert.equal(again.length, 1);
+    assert.equal(again[0].reminder, true);
+    const off = new AlertEngine({enabled: false}, {now: () => now});
+    assert.equal(off.update({}, {extra}).length, 0);
+});
+
+test('tip engine: plugin tips are ranked and de-duplicated with the built-in ones', () => {
+    const engine = new TipEngine({now: () => 1});
+    const tips = engine.update({}, {extra: [{topic: 'plugin:x:a', text: 'Hello', severity: 2}, {topic: 'plugin:x:b', text: 'Hello', severity: 1}]});
+    assert.deepEqual(tips.map((t) => t.text), ['Hello']);
+    assert.deepEqual(engine.update({}, {extra: [{topic: 'plugin:x:a', text: 'Hello', severity: 2}]}), [], 'not repeated while suppressed');
+});

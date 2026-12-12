@@ -19,6 +19,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `PRODUCT.md`                                       | Users, purpose, constraints and product principles (Impeccable product context).                                                                                                                   |
 | `docs/versioning.md`                               | Version numbers: SemVer stored form and short display form (`0.1-a2`, `0.1-b1`, `0.1`), when they go up, release tags, dev build tags, the demo fake update.                                       |
 | `docs/work-list-format.md`                         | The `.stsc` work list file format (export/import of the Work page, `web/src/workfile.js`). Update with it.                                                                                         |
+| `docs/plugins.md` | The plugin system: manifest, permissions, safety, API, pages, curated list. Update with `src/plugins/`. |
 | `docs/client-api.md`                               | The client API: every `/api/*` endpoint, SSE events, settings, history. Update with `src/server.js`.                                                                                               |
 | `docs/design-language.md`                          | The redesign direction (mock-up D): tokens, layout, components, notification and Work rules. The new app in `web/` follows it.                                                                     |
 | `DESIGN.md`                                        | Design system map: tokens, named rules, do's and don'ts (compact; read first). Target design: dark, Ant Design, Roboto, one orange attention colour.                                               |
@@ -94,7 +95,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   (`alertMarks`): the train or storage, or every machine and generator on the circuit, with the view fitted to them.
 - `src/config.js`: optional settings file (`--config`, `SATISCOPE_CONFIG`, `companion.config.json` in the
   project, `%APPDATA%/Satiscope/config.json`): world, host, port, interval, saveDir, app (false = browser + tray instead
-  of a window), `areas`, `alerts`, `history`, `backups`. `USER_DIR` is `%APPDATA%/Satiscope` (settings, window state,
+  of a window), `areas`, `alerts`, `history`, `backups`, `plugins`. `USER_DIR` is `%APPDATA%/Satiscope` (settings, window state,
   installed logs, `assets/world-map.jpg` that the server also serves).
   Flags override it. `companion.config.json` is gitignored; `companion.config.example.json` documents the keys.
   `electron/main.cjs` repeats the lookup (sync, CJS) for the port and `app`.
@@ -267,6 +268,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   first-seen times and shows a diagnosis after `persistMs` (2 min; 0 under `--demo`), held while paused. The server runs
   it on every poll: `live.doctor` and `GET /api/doctor`. Unlike tips and alerts, its sentences are built in the core
   (they need the numbers).
+- Plugins (`src/plugins/`, `docs/plugins.md`): folders in `USER_DIR/plugins` (`SATISCOPE_PLUGINS_DIR`) with a `plugin.json`. `manifest.js` validates it and owns the permission names and the API paths each opens (pure, `test/plugins.test.js`). `host.js` `PluginHost` (made by core.js, passed to the server as `plugins`) runs one child process per active plugin with a `core` (`child.js`; environment holds nothing of the companion's), answers its requests only within the approved permissions (`ctx.fetch` https and approved hosts only, `ctx.get` read paths, `ctx.store`), and collects alerts and tips: `tick` after each poll, then `AlertEngine.update` and `TipEngine.update` take them as `extra`; `server.addAlerts` hands every batch to `deliver`. A plugin that throws, times out or answers the wrong shape fails alone and restarts after 10 min. Settings key `plugins` (`checkList`, `items` per id: `enabled`, `granted`, `settings`), written through `POST /api/plugins/<id>`. Pages are served by `routes.js` at `/plugins/<id>/...` with a sandbox CSP and shown in a sandboxed iframe (`web/src/pages/PluginPage.jsx`) that reaches data through a `postMessage` bridge with the same path-to-permission table. The curated list (`plugins/curated.json` on GitHub) is fetched only when `checkList` is on; it sets the Verified badge, everything else shows the uncurated warning. Never add a plugin request that bypasses the permission check, and never give plugins a write endpoint.
 - `src/updater.js`: update check and install. `Updater` asks GitHub Releases (`updates` config: `enabled`, `auto` off,
   `repo`, `checkHours`) for a newer `Satiscope-Setup-<version>.exe`, downloads it with its `.sha256` asset (refuses
   without or on mismatch), runs it silently (`/VERYSILENT ... /relaunch=1`). Token (fine-grained, Contents read, only

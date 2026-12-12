@@ -16,3 +16,6 @@ export const PHASE_LABEL = {
 export const PHASE_ORDER = ['own', 'fix', 'power', 'floors', 'stock', 'local', 'ore'];
 
 export const headOf = (text) => text.split(/[:.;]/)[0].trim() || text;
+
+/** The plugin id of the open plugin page (#/plugin?show=<id>). */
+export const pluginIdOfHash = () => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('show');

@@ -33,6 +33,7 @@ import {loadRecipeBook} from './recipes.js';
 import {IconStore} from './icons.js';
 import {VehicleWatch, vehicleSummary} from './vehicles.js';
 import {SinkWatch} from './sink.js';
+import {PluginHost, localGet} from './plugins/host.js';
 
 const noop = () => {
 };
@@ -123,6 +124,7 @@ export async function startCore(o = {}) {
     const updater = once || !serve ? null : demo ? (demoUpdate ? new DemoUpdater(o.updates) : null) : new Updater(o.updates, {log: (m) => log(m)});
 
     let server = null;
+    let plugins = null;
     if (serve && !once) {
         // Recipe rates and names from the installed game's docs file, for the pages shown from a save (src/recipes.js).
         const recipes = demo ? null : await loadRecipeBook().catch(() => null);
@@ -202,7 +204,18 @@ export async function startCore(o = {}) {
             });
             worlds.remote = dedicated.worlds;
         }
+        // Plugins (src/plugins/host.js): one process each, only what the user approved. Demo: settings last until the companion stops.
+        plugins = new PluginHost({
+            dir: o.pluginsDir ?? process.env.SATISCOPE_PLUGINS_DIR ?? (USER_DIR ? path.join(USER_DIR, 'plugins') : null),
+            block: o.plugins,
+            curatedFile: demo || !USER_DIR ? null : path.join(USER_DIR, 'plugins-curated.json'),
+            persist: (block) => (demo || !settingsFile ? null : saveSetting(settingsFile, 'plugins', block)),
+            log: (m) => log(m),
+            onChange: (info) => server?.broadcast('plugins', info),
+            readApi: (p) => localGet(port, p),
+        });
         server = new CompanionServer({
+            plugins,
             dedicated,
             board: demo && !demoBoard ? null : new BoardStore({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'boards')}), // --demo: Work stays in the browser, as the other tests expect
             share: {
@@ -250,6 +263,7 @@ export async function startCore(o = {}) {
         await server.worlds.init(); // before anything new is written
         server.worlds.start();
         dedicated.start();
+        await plugins.start().catch((e) => log(`Plugins unavailable (${e.message}); continuing without them.`));
         if (demoMenu) server.setGameRunning(true);
         updater?.start();
         server.startGameWatch();
@@ -350,7 +364,8 @@ export async function startCore(o = {}) {
         const paused = !!session?.IsPaused;
         const health = healthOf(summary, {paused, world});
         server?.setSummary(summary);
-        const raised = alerts.update(summary, {paused});
+        plugins?.tick(summary, {paused});
+        const raised = alerts.update(summary, {paused, extra: plugins?.extraAlerts()});
         for (const a of raised) log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
         server?.addAlerts(raised);
         if (paused) {
@@ -364,7 +379,7 @@ export async function startCore(o = {}) {
         } catch (e) {
             log(`  history: ${e.message}`);
         }
-        const fresh = tips.update(summary);
+        const fresh = tips.update(summary, {extra: plugins?.extraTips()});
         if (printSummary) for (const tip of fresh) log(`  tip: ${tip.text}`);
         server?.updateSnapshot(snap, text, health, extra);
         server?.addTips(fresh);
@@ -375,12 +390,13 @@ export async function startCore(o = {}) {
     poller.start();
 
     return {
-        poller, server, source, alerts, tips, history, backups, finished,
+        poller, server, source, alerts, tips, history, backups, plugins, finished,
         /** Stop polling and backups, close the server and the history file. */
         async stop() {
             poller.stop();
             backups?.stop();
             updater?.stop();
+            await plugins?.stop();
             await server?.close();
             history?.close();
         },

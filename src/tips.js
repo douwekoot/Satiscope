@@ -149,11 +149,12 @@ export class TipEngine {
         this.emitted.clear();
     }
 
-    update(summary) {
+    update(summary, {extra = []} = {}) {
         const t = this.now();
         for (const [k, at] of this.emitted) if (t - at >= this.suppressMs) this.emitted.delete(k);
         const seen = new Set();
-        const fresh = evaluateRules(summary, this.ruleOpts)
+        // `extra`: tips from plugin rules (src/plugins/host.js), deduplicated and ranked with the built-in ones.
+        const fresh = evaluateRules(summary, this.ruleOpts).concat(extra)
             .filter((tip) => !seen.has(tip.text) && seen.add(tip.text))
             .map((tip, i) => ({tip, i, key: this.tipKey(tip)}))
             .filter((x) => !this.emitted.has(x.key))
