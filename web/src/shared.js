@@ -1,7 +1,7 @@
 // Constants that Simple mode and workdata.js share with the Map and Work pages. They live here so that the two pages
 // can load as their own chunks (App.jsx lazy-loads every page except the Dashboard).
 
-export const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'stations', 'nodes', 'areaboxes', 'areas', 'grid', 'players', 'pins', 'drawings'];
+export const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'pipes', 'hypertubes', 'rails', 'trains', 'vehicles', 'stations', 'nodes', 'areaboxes', 'areas', 'grid', 'players', 'pins', 'drawings'];
 
 // "own" is the phase of your tasks that sit in no phase.
 export const PHASE_LABEL = {

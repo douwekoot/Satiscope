@@ -28,6 +28,8 @@ import {spawn} from 'node:child_process';
 import {Updater, DemoUpdater} from './updater.js';
 import {loadRecipeBook} from './recipes.js';
 import {IconStore} from './icons.js';
+import {VehicleWatch, vehicleSummary} from './vehicles.js';
+import {SinkWatch} from './sink.js';
 
 const noop = () => {
 };
@@ -304,6 +306,8 @@ export async function startCore(o = {}) {
         }
     });
 
+    const vehicleWatch = new VehicleWatch();
+    const sinkWatch = new SinkWatch();
     const onSnapshot = (snap, hist) => {
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
         const name = [].concat(snap.data.getSessionInfo ?? [])[0]?.SessionName?.trim() || null;
@@ -311,10 +315,15 @@ export async function startCore(o = {}) {
             hist.splice(0, hist.length - 1);
             tips.reset();
             alerts.reset();
+            vehicleWatch.reset();
+            sinkWatch.reset();
         }
         if (name) playedWorld = name;
         const world = name ?? playedWorld;
         const summary = analyze(hist);
+        const pausedNow = !![].concat(snap.data.getSessionInfo ?? [])[0]?.IsPaused;
+        const extra = {vehicles: vehicleWatch.update(snap.data, snap.time, {paused: pausedNow}), sink: sinkWatch.update(snap.data, snap.time, {paused: pausedNow})};
+        summary.vehicles = vehicleSummary(extra.vehicles);
         const text = formatSummary(summary);
         retries = 0;
         // The full summary at most once a minute: with a poll every few seconds it would fill the log.
@@ -335,7 +344,7 @@ export async function startCore(o = {}) {
         server?.addAlerts(raised);
         if (paused) {
             if (printNow) log('  (game paused: tips on hold)');
-            server?.updateSnapshot(snap, `${text}\n(game paused)`, health);
+            server?.updateSnapshot(snap, `${text}\n(game paused)`, health, extra);
             if (once) finish();
             return;
         }
@@ -346,7 +355,7 @@ export async function startCore(o = {}) {
         }
         const fresh = tips.update(summary);
         if (printSummary) for (const tip of fresh) log(`  tip: ${tip.text}`);
-        server?.updateSnapshot(snap, text, health);
+        server?.updateSnapshot(snap, text, health, extra);
         server?.addTips(fresh);
         if (once) finish();
     };

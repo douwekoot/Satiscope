@@ -87,6 +87,13 @@ export function evaluateRules(summary, opts = {}) {
         tips.push({topic: `storage:full:${name}`, text, severity: 1});
     }
 
+    for (const v of arr(s.vehicles?.noFuel)) {
+        tips.push({topic: `vehicle:nofuel:${v.id}`, text: `${v.name} is out of fuel: load fuel into it or add a supply at its stop.`, severity: 2});
+    }
+    for (const v of arr(s.vehicles?.stuck)) {
+        tips.push({topic: `vehicle:stuck:${v.id}`, text: `${v.name} looks stuck${v.route ? ` on ${v.route}` : ''}: check for a blocked path near its next stop.`, severity: 2});
+    }
+
     for (const t of arr(s.trains?.derailed)) {
         if (!t) continue;
         tips.push({

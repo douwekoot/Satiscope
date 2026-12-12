@@ -132,15 +132,35 @@ export function createDemoFetch({alerts = false, menu = false, stepMs = 20000, n
     const start = now();
     return async (endpoint) => {
         const kind = alerts ? demoAlertAt(now(), start, stepMs) : null;
-        if (!kind) return structuredClone(answers[endpoint] ?? []);
+        if (!kind) return demoMoving(structuredClone(answers[endpoint] ?? []), endpoint, now() - start);
         const a = structuredClone({
             getPower: answers.getPower,
             getTrains: answers.getTrains,
             getStorageInv: answers.getStorageInv
         });
         breakIt(kind, a);
-        return a[endpoint] ?? structuredClone(answers[endpoint] ?? []);
+        return a[endpoint] ?? demoMoving(structuredClone(answers[endpoint] ?? []), endpoint, now() - start);
     };
+}
+
+/** Vehicles change their next stop every 20 s (so round trips show up) and the Sink gains points over time. */
+function demoMoving(data, endpoint, elapsedMs) {
+    const leg = Math.floor(elapsedMs / 20000) % 2;
+    if (endpoint === 'getVehicles') {
+        for (const v of data) {
+            if (v.ForwardSpeed > 0 || v.IsCurrentlyDocking) {
+                v.NextStopIndex = leg;
+                v.NextStop = v.Route?.[leg]?.Name ?? v.NextStop;
+            }
+        }
+    } else if (endpoint === 'getDrone') {
+        for (const d of data) if (d.FlyingSpeed > 0) d.CurrentDestination = leg ? d.HomeStation : d.PairedStation;
+    } else if (endpoint === 'getResourceSink' && data[0]) {
+        const gain = Math.round((elapsedMs / 60000) * 38400);
+        data[0].TotalPoints += gain;
+        data[0].PointsToCoupon = Math.max(0, data[0].PointsToCoupon - gain);
+    }
+    return data;
 }
 
 /**

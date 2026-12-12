@@ -318,7 +318,7 @@ export class CompanionServer {
         this.staticAt = 0;
     }
 
-    updateSnapshot(snapshot, summaryText, health = null) {
+    updateSnapshot(snapshot, summaryText, health = null, extra = {}) {
         const before = this.health?.world;
         if (before && health?.world && before !== health.world) {
             this.worldChanged();
@@ -327,6 +327,8 @@ export class CompanionServer {
         this.summaryText = summaryText;
         this.health = health;
         this.live = liveLayers(snapshot.data);
+        this.live.vehicles = extra.vehicles ?? [];
+        this.live.sink = extra.sink ?? null;
         this.recipes.learn(snapshot.data?.getFactory);
         this.recipes.learnLayers(this.live);
         // Storage use needs history: the watch remembers when each storage last changed (paused time excluded).
