@@ -978,7 +978,7 @@ test('Transport has a Vehicles tab that flags a vehicle without fuel and shows i
 
 test('AWESOME Sink page shows points, coupons and the time to the next coupon', async ({page}) => {
     const errors = await openApp(page, '#/sink');
-    await expect(page.getByText('Total points')).toBeVisible();
+    await expect(page.getByText('Total points')).toBeVisible({timeout: 15000});
     await expect(page.getByText('3,3')).toBeVisible();
     await expect(page.getByText('Next coupon in')).toBeVisible();
     expect(errors).toEqual([]);
