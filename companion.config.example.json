@@ -40,6 +40,13 @@
     "keep": 20,
     "dir": null
   },
+  "share": {
+    "port": 8092,
+    "autoOffHours": 4,
+    "showInventory": false,
+    "expiryDays": 7,
+    "cloudflared": null
+  },
   "server": {
     "host": null,
     "port": 7777,
