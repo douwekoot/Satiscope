@@ -60,6 +60,7 @@ const Power = lazy(() => import('./pages/Power.jsx'));
 const Work = lazy(() => import('./pages/Work.jsx'));
 const Storage = lazy(() => import('./pages/Storage.jsx'));
 const Resources = lazy(() => import('./pages/Resources.jsx'));
+const Sink = lazy(() => import('./pages/Sink.jsx'));
 const Server = lazy(() => import('./pages/Server.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 
@@ -73,6 +74,7 @@ const NAV = [
     {key: 'trains', icon: <NodeIndexOutlined/>, label: 'Transport'}, // trains today; drones and trucks later
     {key: 'storage', icon: <InboxOutlined/>, label: 'Storage'},
     {key: 'resources', icon: <ExperimentOutlined/>, label: 'Resources'},
+    {key: 'sink', icon: <Tabler name="coins" size={14}/>, label: 'AWESOME Sink'},
     {type: 'divider'},
     {key: 'mp', icon: <TeamOutlined/>, label: 'Multiplayer', disabled: true},
     {key: 'server', icon: <CloudServerOutlined/>, label: 'Server', children: SERVER_TABS.map(([k, label]) => ({key: `server/${k}`, label}))},
@@ -88,6 +90,7 @@ const TITLES = {
     power: 'Power',
     storage: 'Storage',
     resources: 'Resources',
+    sink: 'AWESOME Sink',
     server: 'Server',
     settings: 'Settings'
 };
@@ -103,6 +106,7 @@ const PAGES = {
     work: Work,
     storage: Storage,
     resources: Resources,
+    sink: Sink,
     server: Server,
     settings: Settings
 };

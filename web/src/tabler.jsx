@@ -1,6 +1,7 @@
 // Tabler Icons (outline) for new icons; the Ant Design icons already in the app stay. The svg files come from
 // @tabler/icons (a devDependency: the bundle contains them). Canvas code uses the raw path data (tablerPaths),
 // React code the <Tabler> component.
+import coins from '@tabler/icons/outline/coins.svg?raw';
 import notes from '@tabler/icons/outline/notes.svg?raw';
 import gamepad from '@tabler/icons/outline/device-gamepad-2.svg?raw';
 import server from '@tabler/icons/outline/server.svg?raw';
@@ -60,6 +61,7 @@ const RAW = {
     'text-size': textSize,
     'player-play': playerPlay,
     droplet,
+    coins,
     'arrow-bar-down': arrowBarDown,
     'door-exit': doorExit,
     'brand-github': brandGithub,

@@ -22,6 +22,9 @@ export const FAST_ENDPOINTS = [
     'getElevators', // floor stop names and heights: the Work layer names floors after them
     'getSwitches', // power switches: tells the rebuild plan which areas already have switched sections
     'getSessionInfo',
+    'getVehicles', // trucks, tractors, explorers (src/vehicles.js)
+    'getDrone',
+    'getResourceSink', // AWESOME Sink points and coupons (src/sink.js)
 ];
 
 export class Poller extends EventEmitter {

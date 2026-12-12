@@ -134,3 +134,15 @@ test("resources: the game's item table is the world total, so generator burn is 
     assert.equal(row(w.items, 'Crude Oil').netMax, -60);
     assert.equal(row(w.items, 'Water').net, 25.3);
 });
+
+test('whereItem lists containers, makers, users and extractors with ids', async () => {
+    const {whereItem} = await import('../src/resources.js');
+    const w = whereItem(live, areas, 'Iron Plate');
+    assert.equal(w.stock, 1000);
+    assert.deepEqual(w.containers.map((c) => c.id), ['s1', 's2']);
+    assert.equal(w.makers.length, 1);
+    assert.deepEqual(w.makers[0].ids, ['h1']);
+    assert.equal(w.users[0].ids[0], 'h2');
+    assert.equal(whereItem(live, areas, 'Iron Ore').extractors[0].id, 'e1');
+    assert.equal(whereItem(live, areas, 'Nothing').containers.length, 0);
+});

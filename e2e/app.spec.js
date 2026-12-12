@@ -950,3 +950,36 @@ test('Settings has an Overlay section that saves the hotkey area, corner and sha
     expect(o.corner).toBe('tr');
     await page.getByText('Top left', {exact: true}).click();
 });
+
+test('Resources: an item shows where it is held and made, and Show all opens the map on those places', async ({page}) => {
+    const errors = await openApp(page, '#/resources');
+    await page.getByPlaceholder(/find|search/i).first().fill('Iron Plate');
+    await page.getByRole('row').filter({hasText: 'Iron Plate'}).first().click();
+    await expect(page.getByText('Where it is')).toBeVisible();
+    await expect(page.getByRole('row').filter({hasText: /Holds|Makes|Uses/}).first()).toBeVisible();
+    await page.getByRole('button', {name: 'Show all on map'}).click();
+    await expect(page).toHaveURL(/#\/map\?show=ids(:|%3A)/);
+    expect(errors).toEqual([]);
+});
+
+test('Transport has a Vehicles tab that flags a vehicle without fuel and shows it on the map', async ({page}) => {
+    const errors = await openApp(page, '#/trains');
+    await page.evaluate(() => localStorage.removeItem('sc-transport-tab'));
+    await page.reload();
+    await page.locator('.ant-segmented-item', {hasText: 'Vehicles'}).click();
+    await expect(page.getByRole('row').filter({hasText: 'Truck 1'})).toBeVisible();
+    await page.getByRole('row').filter({hasText: 'No fuel'}).click();
+    await expect(page.getByText('Out of fuel. Load fuel into it')).toBeVisible();
+    await page.getByRole('button', {name: 'Show on map'}).click();
+    await expect(page).toHaveURL(/#\/map\?show=vehicle-/);
+    expect(errors).toEqual([]);
+    await page.evaluate(() => localStorage.removeItem('sc-transport-tab'));
+});
+
+test('AWESOME Sink page shows points, coupons and the time to the next coupon', async ({page}) => {
+    const errors = await openApp(page, '#/sink');
+    await expect(page.getByText('Total points')).toBeVisible();
+    await expect(page.getByText('3,3')).toBeVisible();
+    await expect(page.getByText('Next coupon in')).toBeVisible();
+    expect(errors).toEqual([]);
+});

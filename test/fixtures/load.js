@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 const NAMES = [
     'getPower', 'getProdStats', 'getFactory', 'getGenerators',
     'getStorageInv', 'getTrains', 'getTrainStation', 'getPlayer',
+    'getVehicles', 'getDrone', 'getResourceSink',
 ];
 
 export function loadFixtures() {

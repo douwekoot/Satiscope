@@ -140,6 +140,7 @@ export function buildModel(live, status) {
         saved: t.saved, // from a save: speed and docking unknown
         xy: [m(t.x), m(t.y)]
     }));
+    const vehicles = (live?.vehicles || []).map((v) => ({...v, xy: [m(v.x), m(v.y)]}));
     const players = (live?.players || []).map((p) => ({
         name: p.name,
         online: p.online,
@@ -360,6 +361,7 @@ export function buildModel(live, status) {
         storage,
         stations,
         trains,
+        vehicles,
         players,
         power,
         items,
