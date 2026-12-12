@@ -198,6 +198,11 @@ export function liveLayers(d = {}) {
             derailed: !!(t.Derailed || t.PendingDerail),
             docked: !!t.Docking && t.Docking !== 'TDS_None',
         })),
-        players: points(d.getPlayer, (p) => ({online: !!p.Online, hp: num(p.PlayerHP), rot: num(p.location?.rotation)})),
+        players: points(d.getPlayer, (p) => ({
+            online: !!p.Online, hp: num(p.PlayerHP), rot: num(p.location?.rotation),
+            dead: !!p.Dead, speed: Math.round(num(p.Speed)),
+            // Carried items: friends get them only when the host ticks Show inventories (src/share.js drops `inv` otherwise).
+            inv: arr(p.Inventory).filter((i) => i && i.Name && num(i.Amount) > 0).map((i) => ({name: String(i.Name), amount: num(i.Amount)})),
+        })),
     };
 }

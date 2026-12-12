@@ -24,6 +24,7 @@ import {loadLastState, loadWorldState, saveLastState} from './laststate.js';
 import {WorldViews, worldRoutes} from './worldviews.js';
 import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
 import {serverRoutes} from './serverwatch.js';
+import {ShareGate} from './share.js';
 
 const VERSION = (() => {
     try {
@@ -107,6 +108,7 @@ export class CompanionServer {
                     worlds = null, // { store: WorldStore, list(dir), build?(name) } (src/worlds.js); null = no world switching
                     saveDir = null, // the save folder, for listing worlds; loadSave gets { files } for one world
                     dedicated = null, // ServerWatch (src/serverwatch.js): the Server page and /api/server
+                    share = null, // { file, opts, saveOptions, tunnel, board }: sharing with friends (src/share.js); null = not available
                 } = {}) {
         Object.assign(this, {
             source,
@@ -159,6 +161,7 @@ export class CompanionServer {
         this.dedicated = dedicated;
         this.areaCtx = null;
         this.worlds = worlds ? new WorldViews(this, worlds) : null;
+        this.share = share ? new ShareGate({host: this, version: VERSION, ...share}) : null;
     }
 
     // --- state updates from index.js ---
@@ -578,6 +581,7 @@ export class CompanionServer {
             msg ??= `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
             res.write(msg);
         }
+        this.share?.onEvent(event, data); // friends get their own filtered stream
     }
 
     #hostAllowed(req) {
@@ -852,6 +856,9 @@ export class CompanionServer {
         if (this.worlds && p.startsWith('/api/worlds')) {
             return worldRoutes(this.worlds, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
+        if (this.share && (p === '/api/share' || p.startsWith('/api/share/'))) {
+            return this.share.hostRoutes(p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
+        }
         if (this.dedicated && (p === '/api/server' || p.startsWith('/api/server/'))) {
             return serverRoutes(this.dedicated, p, req, res, {url, allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
@@ -913,47 +920,7 @@ export class CompanionServer {
                 return send(res, 404, 'text/plain', 'Not found');
             }
         }
-        // The new app (npm run web:build writes public/app): the page at / and /app, and its hashed bundle files.
-        // The old map stays at /map; / shows it only while the new app is not built.
-        if (p === '/') {
-            try {
-                return send(res, 200, TYPES['.html'], await readAsset('app/index.html'));
-            } catch {
-                return send(res, 200, TYPES['.html'], await readAsset('map.html'));
-            }
-        }
-        if (p === '/app' || p === '/app/' || APP_ASSET.test(p)) {
-            const file = p.startsWith('/app/assets/') ? p.slice(1) : 'app/index.html';
-            try {
-                return send(res, 200, TYPES[path.extname(file)] ?? 'application/octet-stream', await readAsset(file));
-            } catch {
-                return send(res, 404, 'text/plain', p.startsWith('/app/assets/') ? 'Not found' : 'The new app is not built yet: run npm run web:build');
-            }
-        }
-        if (PAGES[p] || ASSET.test(p)) {
-            const file = PAGES[p] || p.slice(1);
-            try {
-                const body = await readAsset(file);
-                if (file.startsWith('assets/')) {
-                    // The world map images are big (HD: 8 MB): the browser keeps them and only asks whether they changed.
-                    const etag = `"${createHash('sha1').update(body).digest('hex').slice(0, 20)}"`;
-                    if (req.headers['if-none-match'] === etag) {
-                        res.writeHead(304, {ETag: etag, 'Cache-Control': 'no-cache'});
-                        return res.end();
-                    }
-                    res.writeHead(200, {
-                        'Content-Type': TYPES[path.extname(file)],
-                        'X-Content-Type-Options': 'nosniff',
-                        ETag: etag,
-                        'Cache-Control': 'no-cache'
-                    });
-                    return res.end(body);
-                }
-                return send(res, 200, TYPES[path.extname(file)], body);
-            } catch {
-                return send(res, 404, 'text/plain', 'Not found');
-            }
-        }
+        if (await this.serveAsset(p, req, res)) return;
         if (p === '/api/status') return json(res, this.status());
         if (p === '/api/tips') {
             const since = Number(url.searchParams.get('since')) || 0;
@@ -1008,6 +975,56 @@ export class CompanionServer {
         send(res, 404, 'text/plain', 'Not found');
     }
 
+    // The app page and its files (also served on the share port). True when a reply was sent.
+    async serveAsset(p, req, res) {
+        await this.#assetInner(p, req, res);
+        return res.headersSent;
+    }
+
+    async #assetInner(p, req, res) {
+        // The new app (npm run web:build writes public/app): the page at / and /app, and its hashed bundle files.
+        // The old map stays at /map; / shows it only while the new app is not built.
+        if (p === '/') {
+            try {
+                return send(res, 200, TYPES['.html'], await readAsset('app/index.html'));
+            } catch {
+                return send(res, 200, TYPES['.html'], await readAsset('map.html'));
+            }
+        }
+        if (p === '/app' || p === '/app/' || APP_ASSET.test(p)) {
+            const file = p.startsWith('/app/assets/') ? p.slice(1) : 'app/index.html';
+            try {
+                return send(res, 200, TYPES[path.extname(file)] ?? 'application/octet-stream', await readAsset(file));
+            } catch {
+                return send(res, 404, 'text/plain', p.startsWith('/app/assets/') ? 'Not found' : 'The new app is not built yet: run npm run web:build');
+            }
+        }
+        if (PAGES[p] || ASSET.test(p)) {
+            const file = PAGES[p] || p.slice(1);
+            try {
+                const body = await readAsset(file);
+                if (file.startsWith('assets/')) {
+                    // The world map images are big (HD: 8 MB): the browser keeps them and only asks whether they changed.
+                    const etag = `"${createHash('sha1').update(body).digest('hex').slice(0, 20)}"`;
+                    if (req.headers['if-none-match'] === etag) {
+                        res.writeHead(304, {ETag: etag, 'Cache-Control': 'no-cache'});
+                        return res.end();
+                    }
+                    res.writeHead(200, {
+                        'Content-Type': TYPES[path.extname(file)],
+                        'X-Content-Type-Options': 'nosniff',
+                        ETag: etag,
+                        'Cache-Control': 'no-cache'
+                    });
+                    return res.end(body);
+                }
+                return send(res, 200, TYPES[path.extname(file)], body);
+            } catch {
+                return send(res, 404, 'text/plain', 'Not found');
+            }
+        }
+    }
+
     listen() {
         this.http = http.createServer((req, res) =>
             this.#handle(req, res).catch((e) => send(res, 500, 'text/plain', String(e?.message ?? e))),
@@ -1022,6 +1039,7 @@ export class CompanionServer {
         clearInterval(this.gameTimer);
         this.worlds?.stop();
         this.dedicated?.stop();
+        this.share?.close();
         for (const res of this.clients.keys()) res.end();
         this.clients.clear();
         return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));

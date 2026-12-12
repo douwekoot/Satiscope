@@ -95,6 +95,7 @@ try {
         forecast: cfg.forecast,
         overlay: cfg.overlay,
         backups: cfg.backups,
+        share: cfg.share,
         updates: cfg.updates,
         settingsFile: settingsFile(cfg),
         demo: opts.demo,
