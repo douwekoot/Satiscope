@@ -123,3 +123,36 @@ export function checkNeeds(book, scope = {}, needs = []) {
         buildFirst: missing.map((x) => x.name),
     };
 }
+
+/**
+ * Where is an item? Containers that hold it, machines that make or use it (grouped by area and recipe) and the
+ * extractors that mine it. Same data as resourcesOf, so it also works from a save and on the demo.
+ * @returns {{name, stock, containers: [{id, area, areaName, amount}], makers: Group[], users: Group[], extractors: [{id, area, areaName, perMin}]}}
+ *   Group: { area, areaName, recipe, building, count, perMin, ids }
+ */
+export function whereItem(live = {}, areas = [], name = '') {
+    const areaOf = new Map();
+    for (const a of arr(areas)) for (const l of arr(a.levels)) for (const id of arr(l.ids)) areaOf.set(id, {id: a.id, name: a.name});
+    const place = (id) => areaOf.get(id) ?? {id: null, name: 'Outside any area'};
+    const containers = arr(live.storage).map((s) => ({s, n: arr(s.stock).find((x) => x[0] === name)?.[1] ?? 0}))
+        .filter((x) => x.n > 0)
+        .map(({s, n}) => ({id: s.id, area: place(s.id).id, areaName: place(s.id).name, amount: Math.round(n)}))
+        .sort((a, b) => b.amount - a.amount);
+    const group = (key) => {
+        const by = new Map();
+        for (const m of arr(live.factories)) {
+            const n = arr(m.rates?.[key]).find((x) => x[0] === name)?.[1];
+            if (!n) continue;
+            const p = place(m.id);
+            const k = `${p.id}|${m.recipe}|${m.kind ?? ''}`;
+            const g = by.get(k) ?? by.set(k, {area: p.id, areaName: p.name, recipe: m.recipe ?? '', building: m.kind ?? '', count: 0, perMin: 0, ids: []}).get(k);
+            g.count += 1;
+            g.perMin = r1(g.perMin + num(n) * (m.state === 'producing' && Number.isFinite(m.productivity) ? m.productivity / 100 : 0));
+            g.ids.push(m.id);
+        }
+        return [...by.values()].sort((a, b) => b.perMin - a.perMin || b.count - a.count);
+    };
+    const extractors = arr(live.extractors).filter((e) => arr(e.outputs)[0] === name)
+        .map((e) => ({id: e.id, area: place(e.id).id, areaName: place(e.id).name, perMin: r1(num(e.rate))}));
+    return {name, stock: containers.reduce((t, c) => t + c.amount, 0), containers, makers: group('out'), users: group('in'), extractors};
+}

@@ -670,6 +670,12 @@ function showTarget(show, M) {
         }
         return null;
     }
+    if (show.startsWith('ids:')) {
+        // Machines, containers and extractors by id (Resources > Where it is).
+        const want = new Set(show.slice(4).split(','));
+        const hit = [...M.machines, ...M.generators, ...M.extractors, ...M.storage].filter((x) => want.has(x.id));
+        return hit.length ? mk(hit.map((x) => x.id), hit.map((x) => x.xy), `Showing ${plural(hit.length, 'place', 'places')}.`) : null;
+    }
     if (show.startsWith('store:')) {
         const st = M.storage.find((x) => x.id === show.slice(6));
         return st ? mk([st.id], [st.xy], `Storage in ${M.areaName(st.area)}: ${st.used} of ${st.slots} slots used.`, {

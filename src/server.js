@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {fetchEndpoint} from './frm.js';
 import {staticLayers, liveLayers} from './geometry.js';
 import {areasOf, stockList, phasesOf, StorageWatch} from './areas.js';
-import {resourcesOf, checkNeeds} from './resources.js';
+import {resourcesOf, checkNeeds, whereItem} from './resources.js';
 import {USER_DIR, saveSetting} from './config.js';
 import {ALERT_DEFAULTS, cleanAlertSettings} from './alerts.js';
 import {HISTORY_DEFAULTS, cleanHistorySettings} from './history.js';
@@ -767,8 +767,9 @@ export class CompanionServer {
     #getResources(url, res) {
         const live = this.shown.live;
         if (!live?.factories) return json(res, {error: 'No live game data'}, 503);
-        const book = resourcesOf(live, live.areas);
         const q = url.searchParams;
+        if (q.get('where')) return json(res, whereItem(live, live.areas, q.get('where')));
+        const book = resourcesOf(live, live.areas);
         const parse = (key, field) => q.getAll(key).map((v) => {
             const i = v.lastIndexOf(':');
             return i > 0 ? {name: v.slice(0, i), [field]: Number(v.slice(i + 1))} : null;
