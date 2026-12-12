@@ -983,3 +983,23 @@ test('AWESOME Sink page shows points, coupons and the time to the next coupon', 
     await expect(page.getByText('Next coupon in')).toBeVisible();
     expect(errors).toEqual([]);
 });
+
+test('Storage finds an item in the containers and in the stock by item', async ({page}) => {
+    const errors = await openApp(page, '#/storage');
+    await expect(page.getByRole('heading', {name: 'Storage'})).toBeVisible();
+    await page.locator('.ant-segmented-item', {hasText: 'By item'}).click();
+    const search = page.getByLabel('Find an item');
+    const rowsBefore = await page.locator('.ant-table-tbody tr').count();
+    expect(rowsBefore).toBeGreaterThan(0);
+    const first = (await page.locator('.ant-table-tbody tr').first().innerText()).split('\n')[0].trim();
+    await search.fill(first.slice(0, 4));
+    await expect(page.locator('.ant-table-tbody tr')).toHaveCount(
+        await page.locator('.ant-table-tbody tr').filter({hasText: first.slice(0, 4)}).count());
+    await search.fill('zzzzqq');
+    await expect(page.getByText('No items match.')).toBeVisible();
+    await search.fill('');
+    await page.locator('.ant-segmented-item', {hasText: 'Containers'}).click();
+    await search.fill('zzzzqq');
+    await expect(page.getByText('No containers match.')).toBeVisible();
+    expect(errors).toEqual([]);
+});
