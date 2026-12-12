@@ -1,0 +1,736 @@
+// Sharing with friends in co-op: a second, read-only listener for a tunnel (see docs/sharing.md).
+//
+// The listener binds 127.0.0.1 only, like every server here. The tunnel program on the host (cloudflared, Tailscale
+// Serve) connects to it, so nothing listens on the network. It is off at every start. It has its own router with a
+// fixed list of GET routes and never falls through to the main server's handler.
+//
+// Rules, don't weaken:
+//  - Friends read the FOLLOWED state (host.live, host.static, ...), never host.shown (the world the host picked).
+//  - Friends never trigger work: replies come from small caches that rebuild at most every few seconds. No FRM
+//    request, no custom SQLite range, nothing that grows with the number of friends.
+//  - Friends have their own event stream. They never join the main server's `clients` map.
+//  - The Host header must be the address the host set (the tunnel's host name). Everything but /join needs the cookie.
+//  - Replies are fixed strings, never an error message from the code.
+import http from 'node:http';
+import zlib from 'node:zlib';
+import {createHash, randomBytes} from 'node:crypto';
+import {readFileSync, writeFileSync, renameSync, mkdirSync} from 'node:fs';
+import path from 'node:path';
+import {resourcesOf, checkNeeds} from './resources.js';
+import {forecastOf} from './forecast.js';
+
+export const SHARE_DEFAULTS = {
+    port: 8092, // the share listener (127.0.0.1)
+    autoOffHours: 4, // sharing turns itself off after this long; 0 = never
+    showInventory: false, // friends see what players carry
+    expiryDays: 7, // default life of an invite
+    cloudflared: null, // path to cloudflared when it is not on the PATH
+};
+
+const SCOPES = ['read', 'board'];
+const COOKIE = '__Host-sc_share';
+const DAY = 86400000;
+const OPEN_BY_MS = DAY; // an invite link must be opened within 24 h of being made (or renewed)
+const MAX_INVITES = 20;
+const MAX_SESSIONS = 3; // per invite; the oldest is dropped
+const MAX_STREAMS = 3; // per session
+const MAX_INFLIGHT = 150; // below a quick tunnel's 200
+const BOARD_MAX = 262144;
+const EVENTS = ['live', 'status', 'static', 'alerts', 'tips', 'board'];
+
+// Every route of the main server (src/server.js #handle) must be decided here. test/share.test.js reads the source
+// and fails when a route is in neither list, so a new GET is never exposed by accident.
+export const ROUTES = {
+    allow: ['/api/status', '/api/live', '/api/static', '/api/doctor', '/api/alerts', '/api/tips', '/api/forecast', '/api/resources',
+        '/api/history', '/api/history/info', '/api/events', '/api/board', '/app/assets'],
+    deny: ['/api/settings', '/api/floors/name', '/api/backups', '/api/backups/now', '/api/backups/restore', '/api/areas/edit',
+        '/api/alerts/test', '/api/game/launch', '/api/game/quit', '/api/stop', '/api/update', '/api/update/check', '/api/update/install', '/api/update/token', '/api/models',
+        '/api/refresh', '/api/worlds', '/api/server', '/api/share', '/map', '/tips', '/model', '/app', '/'],
+};
+
+/** Check and clean the options (POST /api/share/options, config key share). Throws RangeError on a bad value. */
+export function cleanShareSettings(p, base = SHARE_DEFAULTS) {
+    const out = {...base};
+    if (p == null || typeof p !== 'object') throw new RangeError('Expected an object');
+    for (const k of Object.keys(p)) {
+        if (!(k in SHARE_DEFAULTS)) throw new RangeError(`Unknown option: ${k}`);
+        const v = p[k];
+        if (k === 'showInventory') {
+            if (typeof v !== 'boolean') throw new RangeError('showInventory must be true or false');
+        } else if (k === 'cloudflared') {
+            if (v !== null && (typeof v !== 'string' || v.length > 400 || /[\r\n\0]/.test(v))) throw new RangeError('cloudflared must be a path or null');
+        } else if (k === 'port') {
+            if (!Number.isInteger(v) || v < 0 || v > 65535) throw new RangeError('port must be a port number');
+        } else if (k === 'autoOffHours') {
+            if (!Number.isFinite(v) || v < 0 || v > 72) throw new RangeError('autoOffHours must be 0 to 72');
+        } else if (k === 'expiryDays') {
+            if (!Number.isInteger(v) || v < 1 || v > 30) throw new RangeError('expiryDays must be 1 to 30');
+        }
+        out[k] = v;
+    }
+    return out;
+}
+
+const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
+const token = (n = 32) => randomBytes(n).toString('base64url');
+
+function fixed(res, code, text) {
+    res.writeHead(code, {'Content-Type': 'application/json; charset=utf-8'});
+    res.end(JSON.stringify({error: text}));
+}
+
+function jsonReply(res, data, code = 200) {
+    res.writeHead(code, {'Content-Type': 'application/json; charset=utf-8'});
+    res.end(JSON.stringify(data));
+}
+
+const JOIN_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>Satiscope</title></head><body style="margin:0;background:#1a1a1c;color:#d4d4d4;font:14px Roboto,system-ui,sans-serif">'
+    + '<p id="m" style="padding:24px">Opening your link.</p><script src="/share/join.js"></script></body></html>';
+const JOIN_JS = `(function(){var t=new URLSearchParams(location.hash.slice(1)).get('t');history.replaceState(null,'','/join');`
+    + `var m=document.getElementById('m');if(!t){m.textContent='This link is incomplete.';return;}`
+    + `fetch('/share/redeem',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({t:t})})`
+    + `.then(function(r){if(r.ok){location.replace('/');}else{throw 0;}})`
+    + `.catch(function(){m.textContent='This link does not work. Ask the host for a new one.';});})();`;
+
+// What a friend may load from the app's files (the page itself, its bundle, the world map and item icons, the map worker).
+const ASSET = /^\/(?:app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg|gif)|ink\.js|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png)$/;
+
+export class ShareGate {
+    /**
+     * @param host the CompanionServer (its followed state: live, static, alerts, feed, health, online, save, cached,
+     *   history, forecastOpts, summary, serveAsset)
+     * @param file where invites are kept (hashes only); null = memory
+     * @param board optional { read(world), write(world, body, who) -> { status, body } } (src/board.js)
+     * @param saveOptions optional (options) => void, persists the options in the settings file
+     * @param tunnel optional Tunnel (src/tunnel.js)
+     */
+    constructor({host, file = null, opts = {}, version = null, board = null, saveOptions = null, tunnel = null, now = Date.now}) {
+        this.host = host;
+        this.file = file;
+        try {
+            this.opts = cleanShareSettings(opts);
+        } catch {
+            this.opts = {...SHARE_DEFAULTS}; // a bad config value must not stop the companion
+        }
+        this.version = version;
+        this.board = board;
+        this.saveOptions = saveOptions;
+        this.tunnel = tunnel;
+        this.now = now;
+        this.http = null;
+        this.port = null;
+        this.offAt = null;
+        this.address = null; // { url, host, tunnel }
+        this.invites = new Map();
+        this.sessions = new Map(); // sha(session token) -> { inviteId, createdAt, lastSeen }
+        this.streams = new Set();
+        this.buckets = new Map();
+        this.cache = new Map();
+        this.histCache = new Map();
+        this.histBudget = {n: 0, at: 0};
+        this.inflight = 0;
+        this.#load();
+        if (tunnel) {
+            tunnel.on('url', (url) => this.setAddress(url, {tunnel: true}));
+            tunnel.on('stop', () => this.address?.tunnel && (this.address = null));
+        }
+    }
+
+    // --- state on disk (hashes only) ---
+    #load() {
+        if (!this.file) return;
+        try {
+            const raw = JSON.parse(readFileSync(this.file, 'utf8'));
+            for (const i of raw.invites || []) this.invites.set(i.id, i);
+            for (const s of raw.sessions || []) this.sessions.set(s.hash, {inviteId: s.inviteId, createdAt: s.createdAt, lastSeen: 0});
+            if (raw.address?.url) this.address = {...raw.address, tunnel: false};
+        } catch { /* no file yet, or unreadable: start empty */
+        }
+    }
+
+    #save() {
+        if (!this.file) return;
+        try {
+            mkdirSync(path.dirname(this.file), {recursive: true});
+            const tmp = `${this.file}.tmp`;
+            writeFileSync(tmp, JSON.stringify({
+                version: 1,
+                address: this.address && !this.address.tunnel ? {url: this.address.url, host: this.address.host} : null,
+                invites: [...this.invites.values()],
+                sessions: [...this.sessions].map(([hash, s]) => ({hash, inviteId: s.inviteId, createdAt: s.createdAt})),
+            }), {mode: 0o600});
+            renameSync(tmp, this.file);
+        } catch { /* the invites then last until the companion stops */
+        }
+    }
+
+    // --- the host's side (main port, POST routes need the same-origin guard) ---
+    get on() {
+        return !!this.http;
+    }
+
+    info() {
+        const t = this.now();
+        const live = new Set([...this.streams].map((s) => s.inviteId));
+        return {
+            on: this.on,
+            port: this.port,
+            address: this.address?.url ?? null,
+            addressFromTunnel: !!this.address?.tunnel,
+            offAt: this.offAt,
+            options: {...this.opts},
+            tunnel: this.tunnel?.info() ?? null,
+            invites: [...this.invites.values()].map((i) => ({
+                id: i.id, name: i.name, scope: i.scope, createdAt: i.createdAt, expiresAt: i.expiresAt,
+                opened: !!i.openedAt, lastSeen: i.lastSeen, expired: t > i.expiresAt,
+                online: live.has(i.id) || (i.lastSeen && t - i.lastSeen < 60000),
+            })),
+        };
+    }
+
+    /** Set the address friends use (the tunnel's URL). Only https, or http on a loopback name for tests. */
+    setAddress(url, {tunnel = false} = {}) {
+        let u;
+        try {
+            u = new URL(String(url));
+        } catch {
+            throw new RangeError('That is not an address');
+        }
+        const loop = u.hostname === '127.0.0.1' || u.hostname === 'localhost';
+        if (!(u.protocol === 'https:' || (u.protocol === 'http:' && loop))) throw new RangeError('The address must start with https://');
+        if (u.username || u.password) throw new RangeError('The address must not hold a name or password');
+        this.address = {url: u.origin, host: u.host.toLowerCase(), tunnel};
+        this.#save();
+        return this.address.url;
+    }
+
+    clearAddress() {
+        this.address = null;
+        this.#save();
+    }
+
+    #link(tok) {
+        return `${this.address?.url ?? ''}/join#t=${tok}`;
+    }
+
+    createInvite({name, scope = 'read', days} = {}) {
+        const n = typeof name === 'string' ? name.trim() : '';
+        if (!n || n.length > 40 || /[\r\n\0]/.test(n)) throw new RangeError('Give the friend a name of up to 40 characters');
+        if (!SCOPES.includes(scope)) throw new RangeError('Access must be read or board');
+        const d = days === undefined ? this.opts.expiryDays : days;
+        if (!Number.isInteger(d) || d < 1 || d > 30) throw new RangeError('Days must be 1 to 30');
+        if (this.invites.size >= MAX_INVITES) throw new RangeError('Revoke an invite first');
+        const t = this.now();
+        const tok = token();
+        const inv = {
+            id: randomBytes(6).toString('hex'), name: n, scope, tokenHash: sha(tok), createdAt: t, expiresAt: t + d * DAY,
+            openBy: t + OPEN_BY_MS, openedAt: null, lastSeen: null,
+        };
+        this.invites.set(inv.id, inv);
+        this.#save();
+        return {id: inv.id, link: this.#link(tok)};
+    }
+
+    /** A new link for the same friend. The old link stops working; sessions that are already open stay. */
+    rotate(id) {
+        const inv = this.invites.get(id);
+        if (!inv) throw new RangeError('Unknown invite');
+        const tok = token();
+        inv.tokenHash = sha(tok);
+        inv.openBy = this.now() + OPEN_BY_MS;
+        this.#save();
+        return {id, link: this.#link(tok)};
+    }
+
+    revoke(id) {
+        if (!this.invites.delete(id)) throw new RangeError('Unknown invite');
+        for (const [h, s] of this.sessions) if (s.inviteId === id) this.sessions.delete(h);
+        for (const s of [...this.streams]) if (s.inviteId === id) this.#closeStream(s);
+        this.#save();
+    }
+
+    setOptions(patch) {
+        const next = cleanShareSettings(patch, this.opts);
+        this.opts = next;
+        this.cache.clear(); // inventories may now show or hide
+        if (this.on) this.#armAutoOff();
+        this.saveOptions?.({...next});
+        return {...next};
+    }
+
+    async start() {
+        if (this.http) return this.info();
+        const srv = http.createServer({requestTimeout: 15000, headersTimeout: 10000, keepAliveTimeout: 5000, maxHeaderSize: 16384},
+            (req, res) => this.#handle(req, res).catch(() => (res.headersSent ? res.end() : fixed(res, 500, 'Something went wrong'))));
+        srv.maxConnections = 200;
+        await new Promise((resolve, reject) => {
+            srv.once('error', reject);
+            srv.listen(this.opts.port, '127.0.0.1', resolve);
+        });
+        this.http = srv;
+        this.port = srv.address().port;
+        this.#armAutoOff();
+        this.pushTimer = setInterval(() => this.#pushState(), 2000);
+        this.beatTimer = setInterval(() => this.#beat(), 20000);
+        this.sweepTimer = setInterval(() => this.#sweep(), 600000);
+        for (const t of [this.pushTimer, this.beatTimer, this.sweepTimer]) t.unref?.();
+        return this.info();
+    }
+
+    #armAutoOff() {
+        clearTimeout(this.offTimer);
+        this.offAt = null;
+        if (this.opts.autoOffHours > 0) {
+            const ms = this.opts.autoOffHours * 3600000;
+            this.offAt = this.now() + ms;
+            this.offTimer = setTimeout(() => this.stop(), ms);
+            this.offTimer.unref?.();
+        }
+    }
+
+    async stop() {
+        clearTimeout(this.offTimer);
+        clearInterval(this.pushTimer);
+        clearInterval(this.beatTimer);
+        clearInterval(this.sweepTimer);
+        this.offAt = null;
+        for (const s of [...this.streams]) this.#closeStream(s);
+        const srv = this.http;
+        this.http = null;
+        this.port = null;
+        if (this.address?.tunnel) this.address = null;
+        if (srv) await new Promise((resolve) => {
+            srv.close(() => resolve());
+            srv.closeAllConnections?.();
+        });
+        return this.info();
+    }
+
+    async close() {
+        await this.tunnel?.stop();
+        await this.stop();
+    }
+
+    // POST /api/share/{start,stop,address,invite,rotate,revoke,options,tunnel}, GET /api/share
+    async hostRoutes(p, req, res, {allowed, body, json}) {
+        if (req.method === 'GET' && p === '/api/share') return json(res, this.info());
+        if (req.method !== 'POST') return json(res, {error: 'Not found'}, 404);
+        if (!allowed()) return json(res, {error: 'Forbidden'}, 403);
+        const b = await body();
+        if (!b) return;
+        try {
+            switch (p) {
+                case '/api/share/start':
+                    return json(res, await this.start());
+                case '/api/share/stop':
+                    return json(res, await this.stop());
+                case '/api/share/address':
+                    if (b.url == null) this.clearAddress(); else this.setAddress(b.url);
+                    return json(res, this.info());
+                case '/api/share/invite':
+                    return json(res, {...this.createInvite(b), info: this.info()});
+                case '/api/share/rotate':
+                    return json(res, {...this.rotate(b.id), info: this.info()});
+                case '/api/share/revoke':
+                    this.revoke(b.id);
+                    return json(res, this.info());
+                case '/api/share/options':
+                    this.setOptions(b);
+                    return json(res, this.info());
+                case '/api/share/tunnel': {
+                    if (!this.tunnel) return json(res, {error: 'No tunnel program in this companion'}, 409);
+                    if (b.action === 'start') {
+                        if (!this.on) return json(res, {error: 'Turn sharing on first'}, 409);
+                        await this.tunnel.start(this.port);
+                    } else if (b.action === 'stop') await this.tunnel.stop();
+                    else if (b.action === 'check') await this.tunnel.detect();
+                    else return json(res, {error: 'Unknown action'}, 400);
+                    return json(res, this.info());
+                }
+                default:
+                    return json(res, {error: 'Not found'}, 404);
+            }
+        } catch (e) {
+            if (e instanceof RangeError) return json(res, {error: e.message}, 400);
+            if (e?.code === 'EADDRINUSE') return json(res, {error: `Port ${this.opts.port} is in use`}, 409);
+            return json(res, {error: 'Something went wrong'}, 500);
+        }
+    }
+
+    // --- the friends' side ---
+    #take(key, perSec, burst) {
+        const t = this.now();
+        let b = this.buckets.get(key);
+        if (!b) this.buckets.set(key, (b = {n: burst, at: t}));
+        b.n = Math.min(burst, b.n + ((t - b.at) / 1000) * perSec);
+        b.at = t;
+        if (b.n < 1) return false;
+        b.n -= 1;
+        return true;
+    }
+
+    #sweep() {
+        const t = this.now();
+        for (const [k, b] of this.buckets) if (t - b.at > 120000) this.buckets.delete(k);
+        for (const [h, s] of this.sessions) {
+            const i = this.invites.get(s.inviteId);
+            if (!i || t > i.expiresAt) this.sessions.delete(h);
+        }
+    }
+
+    #ip(req) {
+        const h = req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket.remoteAddress || '';
+        return String(h).trim().slice(0, 64); // for rate limits only, never for access
+    }
+
+    #session(req) {
+        const m = /(?:^|;\s*)__Host-sc_share=([\w-]{20,64})/.exec(String(req.headers.cookie || ''));
+        if (!m) return null;
+        const hash = sha(m[1]);
+        const s = this.sessions.get(hash);
+        if (!s) return null;
+        const inv = this.invites.get(s.inviteId);
+        if (!inv || this.now() > inv.expiresAt) {
+            this.sessions.delete(hash);
+            return null;
+        }
+        const t = this.now();
+        s.lastSeen = t;
+        if (!inv.lastSeen || t - inv.lastSeen > 15000) inv.lastSeen = t;
+        return {hash, invite: inv};
+    }
+
+    #sameOrigin(req) {
+        try {
+            return new URL(String(req.headers.origin || '')).host.toLowerCase() === String(req.headers.host || '').toLowerCase();
+        } catch {
+            return false;
+        }
+    }
+
+    async #readBody(req, max) {
+        let n = 0;
+        const chunks = [];
+        for await (const c of req) {
+            n += c.length;
+            if (n > max) return null;
+            chunks.push(c);
+        }
+        try {
+            const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+            return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+        } catch {
+            return null;
+        }
+    }
+
+    async #handle(req, res) {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        res.setHeader('Cache-Control', 'no-store');
+        const hostHdr = String(req.headers.host || '').toLowerCase();
+        if (!this.address || hostHdr !== this.address.host) return fixed(res, 421, 'Not available');
+        if (this.inflight >= MAX_INFLIGHT) return fixed(res, 503, 'Busy');
+        this.inflight++;
+        let counted = true;
+        const release = () => counted && ((counted = false), this.inflight--);
+        res.on('close', release);
+        let url;
+        try {
+            url = new URL(req.url, 'http://x');
+        } catch {
+            return fixed(res, 400, 'Bad request');
+        }
+        const p = url.pathname;
+
+        // Open to anyone with the link: the join page and the redeem call.
+        if (req.method === 'GET' && p === '/join') {
+            res.writeHead(200, {
+                'Content-Type': 'text/html; charset=utf-8',
+                'Content-Security-Policy': "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'",
+            });
+            return res.end(JOIN_HTML);
+        }
+        if (req.method === 'GET' && p === '/share/join.js') {
+            res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8'});
+            return res.end(JOIN_JS);
+        }
+        if (req.method === 'POST' && p === '/share/redeem') return this.#redeem(req, res);
+
+        const s = this.#session(req);
+        if (!s) return fixed(res, 401, 'Open the link the host sent you');
+        if (!this.#take(`s:${s.hash}`, 20, 40)) {
+            res.setHeader('Retry-After', '2');
+            return fixed(res, 429, 'Too many requests');
+        }
+
+        if (req.method === 'POST' && p === '/api/board') return this.#postBoard(req, res, s);
+        if (req.method !== 'GET') return fixed(res, 404, 'Not found');
+
+        const h = this.host;
+        switch (p) {
+            case '/share/me':
+                return jsonReply(res, {name: s.invite.name, scope: s.invite.scope, world: h.health?.world ?? null, shared: true});
+            case '/api/status':
+                return this.#cached(req, res, 'status', 1000, () => this.#statusOf());
+            case '/api/live':
+                return this.#cached(req, res, 'live', 1000, () => this.#liveOf(), h.live);
+            case '/api/doctor':
+                return h.live?.doctor ? this.#cached(req, res, 'doctor', 1000, () => h.live.doctor, h.live?.doctor) : fixed(res, 503, 'No live game data');
+            case '/api/static':
+                if (!h.static) return fixed(res, 503, 'Not ready');
+                return this.#cached(req, res, 'static', 10000, () => h.static, h.static, s.hash);
+            case '/api/alerts':
+                return jsonReply(res, h.alerts);
+            case '/api/tips': {
+                const since = Number(url.searchParams.get('since')) || 0;
+                return jsonReply(res, h.feed.filter((t) => t.id > since));
+            }
+            case '/api/forecast':
+                return this.#forecast(req, res);
+            case '/api/resources':
+                return this.#resources(req, res, url);
+            case '/api/history':
+                return this.#history(res, url);
+            case '/api/history/info':
+                return h.history ? jsonReply(res, h.history.info()) : fixed(res, 503, 'History is not available');
+            case '/api/board':
+                return this.board ? jsonReply(res, this.board.read(this.#world())) : fixed(res, 404, 'Not found');
+            case '/api/events':
+                return this.#events(req, res, url, s, release);
+            default:
+        }
+        if (p === '/' || p === '/app' || p === '/app/' || ASSET.test(p)) {
+            res.removeHeader('Cache-Control');
+            if (await h.serveAsset(p, req, res)) return;
+        }
+        return fixed(res, 404, 'Not found');
+    }
+
+    #world() {
+        return this.host.health?.world || 'default';
+    }
+
+    #redeem(req, res) {
+        return (async () => {
+            const ip = this.#ip(req);
+            if (!this.#take(`r:${ip}`, 10 / 60, 10) || !this.#take('r:all', 120 / 60, 120)) {
+                res.setHeader('Retry-After', '30');
+                return fixed(res, 429, 'Too many tries');
+            }
+            const json = /^application\/json\b/i.test(String(req.headers['content-type'] || ''));
+            if (!json || !this.#sameOrigin(req)) return fixed(res, 403, 'This link does not work');
+            const b = await this.#readBody(req, 512);
+            const t = this.now();
+            const inv = b && typeof b.t === 'string' && b.t.length <= 64 ? [...this.invites.values()].find((i) => i.tokenHash === sha(b.t)) : null;
+            if (!inv || t > inv.expiresAt || t > inv.openBy) return fixed(res, 403, 'This link does not work');
+            const tok = token();
+            const mine = [...this.sessions].filter(([, s]) => s.inviteId === inv.id).sort((a, c) => a[1].createdAt - c[1].createdAt);
+            while (mine.length >= MAX_SESSIONS) {
+                const [h] = mine.shift();
+                this.sessions.delete(h);
+                for (const s of [...this.streams]) if (s.hash === h) this.#closeStream(s);
+            }
+            this.sessions.set(sha(tok), {inviteId: inv.id, createdAt: t, lastSeen: t});
+            inv.openedAt ??= t;
+            inv.lastSeen = t;
+            this.#save();
+            const maxAge = Math.max(60, Math.floor((inv.expiresAt - t) / 1000));
+            res.writeHead(200, {
+                'Content-Type': 'application/json; charset=utf-8',
+                'Set-Cookie': `${COOKIE}=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
+            });
+            res.end(JSON.stringify({ok: true, name: inv.name, scope: inv.scope}));
+        })();
+    }
+
+    async #postBoard(req, res, s) {
+        if (!this.board) return fixed(res, 404, 'Not found');
+        if (s.invite.scope !== 'board') return fixed(res, 403, 'Your link is read-only');
+        if (!/^application\/json\b/i.test(String(req.headers['content-type'] || '')) || !this.#sameOrigin(req)) return fixed(res, 403, 'Not allowed');
+        const b = await this.#readBody(req, BOARD_MAX);
+        if (!b) return fixed(res, 400, 'The board change could not be read');
+        const world = this.#world();
+        const r = this.board.write(world, b, {name: s.invite.name});
+        if (r.status === 200) this.onEvent('board', {world, rev: r.body?.rev ?? null});
+        return jsonReply(res, r.body, r.status);
+    }
+
+    // --- cached replies: built from the followed state, at most once per ttl, whatever the number of friends ---
+    #cached(req, res, key, ttl, build, ref, rateKey = null) {
+        const t = this.now();
+        let c = this.cache.get(key);
+        if (!c || t - c.at > ttl || (ref !== undefined && c.ref !== ref)) {
+            const text = JSON.stringify(build());
+            const etag = `"${sha(text).slice(0, 20)}"`;
+            c = {at: t, ref, text, body: Buffer.from(text), etag, gz: null};
+            this.cache.set(key, c);
+        }
+        if (req.headers['if-none-match'] === c.etag) {
+            res.writeHead(304, {ETag: c.etag});
+            return res.end();
+        }
+        if (rateKey && !this.#take(`${key}:${rateKey}`, 0.1, 3)) {
+            res.setHeader('Retry-After', '10');
+            return fixed(res, 429, 'Too many requests');
+        }
+        const head = {'Content-Type': 'application/json; charset=utf-8', ETag: c.etag, Vary: 'Accept-Encoding'};
+        if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) && c.body.length > 1024) {
+            c.gz ??= zlib.gzipSync(c.body, {level: 4});
+            res.writeHead(200, {...head, 'Content-Encoding': 'gzip'});
+            return res.end(c.gz);
+        }
+        res.writeHead(200, head);
+        return res.end(c.body);
+    }
+
+    #statusOf() {
+        const h = this.host;
+        return {
+            mode: h.mode, version: this.version, feed: h.frmFeed ?? 'poll', online: !!h.online, sources: [], summary: '',
+            health: h.health ?? null,
+            save: h.save ? {time: h.save.time ?? null, world: h.save.world ?? null} : null,
+            last: h.cached ? {time: h.cached.time, world: h.cached.world ?? null} : null,
+            game: null, shared: true,
+        };
+    }
+
+    #liveOf() {
+        const live = this.host.live;
+        if (!live) return {};
+        if (this.opts.showInventory || !Array.isArray(live.players)) return live;
+        return {...live, players: live.players.map(({inv, ...p}) => p)};
+    }
+
+    #forecast(req, res) {
+        const h = this.host;
+        if (!h.history) return fixed(res, 503, 'History is not available');
+        return this.#cached(req, res, 'forecast', 30000, () => {
+            const now = this.now();
+            const data = h.history.query({from: now - h.forecastOpts.windowMin * 60000, to: now, world: h.worlds ? h.health?.world : undefined});
+            return forecastOf({data, summary: h.summary, opts: h.forecastOpts, now});
+        });
+    }
+
+    #resources(req, res, url) {
+        const live = this.host.live;
+        if (!live?.factories) return fixed(res, 503, 'No live game data');
+        const c = this.#bookOf(live);
+        const q = url.searchParams;
+        const parse = (key, field) => q.getAll(key).slice(0, 10).map((v) => {
+            const i = v.lastIndexOf(':');
+            return i > 0 ? {name: v.slice(0, i).slice(0, 80), [field]: Number(v.slice(i + 1))} : null;
+        }).filter(Boolean);
+        const needs = [...parse('need', 'amount'), ...parse('rate', 'perMin')];
+        if (needs.length) return jsonReply(res, checkNeeds(c, {area: q.get('area'), floor: q.get('floor')}, needs));
+        const area = q.get('area');
+        if (!area) return jsonReply(res, c);
+        const a = c.areas.find((x) => x.id === area);
+        return a ? jsonReply(res, a) : fixed(res, 404, 'Unknown area');
+    }
+
+    #bookOf(live) {
+        const t = this.now();
+        const c = this.cache.get('book');
+        if (c && c.ref === live && t - c.at < 5000) return c.book;
+        const book = resourcesOf(live, live.areas);
+        this.cache.set('book', {ref: live, at: t, book});
+        return book;
+    }
+
+    // History for friends: times are rounded to 30 s, the range is at most 31 days, the number of points at most 1000,
+    // and the same query is answered from a cache. At most 4 new queries per 10 s for all friends together.
+    #history(res, url) {
+        const h = this.host;
+        if (!h.history) return fixed(res, 503, 'History is not available');
+        const q = url.searchParams;
+        const t = this.now();
+        const time = (k, d) => {
+            const v = q.get(k);
+            if (v === null || v === '') return d;
+            const n = /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : Date.parse(v);
+            return Number.isFinite(n) ? n : NaN;
+        };
+        const snap = (n) => Math.round(n / 30000) * 30000;
+        let to = time('to', t);
+        let from = time('from', to - 3600000);
+        if (!Number.isFinite(to) || !Number.isFinite(from)) return fixed(res, 400, 'from and to must be times');
+        to = Math.min(snap(to), snap(t));
+        from = Math.max(snap(from), to - 31 * DAY);
+        if (from >= to) return fixed(res, 400, 'from must be before to');
+        const metrics = q.get('metrics') ? q.get('metrics').split(',').map((m) => m.trim()).filter((m) => /^[\w.]{1,40}$/.test(m)).slice(0, 12) : undefined;
+        let step = q.get('step') ? Number(q.get('step')) : undefined;
+        if (step !== undefined && !Number.isFinite(step)) return fixed(res, 400, 'step must be a number');
+        const floor = Math.max(10, Math.ceil((to - from) / 1000 / 1000));
+        step = step === undefined ? undefined : Math.max(step, floor);
+        const key = JSON.stringify([from, to, step, metrics]);
+        const hit = this.histCache.get(key);
+        if (hit && t - hit.at < 30000) return jsonReply(res, hit.data);
+        if (t - this.histBudget.at > 10000) this.histBudget = {n: 0, at: t};
+        if (this.histBudget.n >= 4) {
+            res.setHeader('Retry-After', '10');
+            return fixed(res, 429, 'Too many requests');
+        }
+        this.histBudget.n++;
+        const data = h.history.query({world: h.worlds ? h.health?.world : undefined, from, to, stepSeconds: step, metrics});
+        this.histCache.set(key, {at: t, data});
+        while (this.histCache.size > 32) this.histCache.delete(this.histCache.keys().next().value);
+        return jsonReply(res, data);
+    }
+
+    // --- the friends' event stream (not available through a quick tunnel; the app then polls) ---
+    #events(req, res, url, s, release) {
+        release(); // a stream is not a request in flight
+        const asked = url.searchParams.get('only');
+        const only = new Set((asked ? asked.split(',') : EVENTS).filter((e) => EVENTS.includes(e)));
+        const mine = [...this.streams].filter((x) => x.hash === s.hash);
+        if (mine.length >= MAX_STREAMS) this.#closeStream(mine[0]);
+        if (this.streams.size >= 100) return fixed(res, 503, 'Busy');
+        res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive'});
+        res.write(': connected\n\n');
+        const stream = {res, hash: s.hash, inviteId: s.invite.id, only, sent: {}};
+        this.streams.add(stream);
+        req.on('close', () => this.streams.delete(stream));
+        if (only.has('status')) this.#send(stream, 'status', JSON.stringify(this.#statusOf()), 'status');
+        if (only.has('tips')) this.#send(stream, 'tips', JSON.stringify(this.host.feed));
+    }
+
+    #send(stream, event, text, mark) {
+        if (mark) {
+            const tag = sha(text).slice(0, 16);
+            if (stream.sent[mark] === tag) return;
+            stream.sent[mark] = tag;
+        }
+        stream.res.write(`event: ${event}\ndata: ${text}\n\n`);
+    }
+
+    #closeStream(s) {
+        this.streams.delete(s);
+        s.res.end();
+    }
+
+    #beat() {
+        for (const s of this.streams) s.res.write(': ping\n\n');
+    }
+
+    // Live and status come from the followed state every 2 s, whatever the main server broadcasts.
+    #pushState() {
+        if (!this.streams.size) return;
+        const live = [...this.streams].some((s) => s.only.has('live'));
+        let liveText = null;
+        if (live && this.host.live) liveText = JSON.stringify(this.#liveOf());
+        const status = JSON.stringify(this.#statusOf());
+        for (const s of this.streams) {
+            if (s.only.has('live') && liveText) this.#send(s, 'live', liveText, 'live');
+            if (s.only.has('status')) this.#send(s, 'status', status, 'status');
+        }
+    }
+
+    /** From the main server's broadcast: only events that come from the followed world and hold nothing private. */
+    onEvent(event, data) {
+        if (!this.streams.size || !['alerts', 'tips', 'static', 'board'].includes(event)) return;
+        const text = JSON.stringify(data);
+        for (const s of this.streams) if (s.only.has(event)) this.#send(s, event, text);
+    }
+}

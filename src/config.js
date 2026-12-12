@@ -25,6 +25,7 @@ export const DEFAULTS = {
     forecast: {windowMin: 60, watchMinutes: 240, warnMinutes: 60}, // power outlook thresholds (src/forecast.js)
     server: {}, // dedicated server: host, port, fingerprint, backups, alerts; see src/serverwatch.js SERVER_DEFAULTS
     updates: {}, // update check and install: enabled, auto, repo, checkHours; see src/updater.js UPDATE_DEFAULTS
+    share: {}, // sharing with friends: port, autoOffHours, showInventory, expiryDays, cloudflared; see src/share.js SHARE_DEFAULTS
     backups: {}, // local save backups: enabled, intervalMin, keep, dir; see src/backups.js BACKUP_DEFAULTS
 };
 
@@ -61,6 +62,7 @@ export function loadConfig(explicit) {
         backups: {...DEFAULTS.backups, ...(raw.backups || {})},
         updates: {...DEFAULTS.updates, ...(raw.updates || {})},
         server: {...DEFAULTS.server, ...(raw.server || {})},
+        share: {...DEFAULTS.share, ...(raw.share || {})},
         file
     };
 }
