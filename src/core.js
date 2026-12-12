@@ -8,7 +8,7 @@ import {FAST_ENDPOINTS, Poller} from './poller.js';
 import {FrmSocket} from './frmsocket.js';
 import {FrmGate} from './frmgate.js';
 import {fetchEndpoint} from './frm.js';
-import {FRM_INSTALL_URI, smmInstalled} from './deps.js';
+import {FRM_INSTALL_URI, findGameDirs, smmInstalled} from './deps.js';
 import {FrmSource} from './source.js';
 import {blameEndpoint} from './blame.js';
 import {analyze, formatSummary, healthOf} from './analysis.js';
@@ -27,6 +27,7 @@ import {mkdir} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {Updater, DemoUpdater} from './updater.js';
 import {loadRecipeBook} from './recipes.js';
+import {IconStore} from './icons.js';
 
 const noop = () => {
 };
@@ -218,6 +219,7 @@ export async function startCore(o = {}) {
             fetchFn: source.fetch,
             source,
             recipes,
+            icons: demo || !USER_DIR ? null : new IconStore({cacheDir: path.join(USER_DIR, 'assets', 'icons'), gameDirs: findGameDirs()}),
             cacheFile,
             gameWatch: !demo && !once,
             loadSave: demo ? null : ({files} = {}) => loadSaveLayers({dir: server.saveDir ?? undefined, files}),

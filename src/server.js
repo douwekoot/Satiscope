@@ -19,6 +19,7 @@ import {UPDATE_DEFAULTS, cleanUpdateSettings} from './updater.js';
 import {Doctor} from './doctor.js';
 import {analyze, formatSummary, healthOf} from './analysis.js';
 import {RecipeBook} from './recipes.js';
+import {IconStore} from './icons.js';
 import {frmFromSave} from './savesource.js';
 import {loadLastState, loadWorldState, saveLastState} from './laststate.js';
 import {WorldViews, worldRoutes} from './worldviews.js';
@@ -103,6 +104,7 @@ export class CompanionServer {
                     onStop = null, // POST /api/stop calls it (the desktop app closes a companion of the wrong kind); null = 404
                     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
                     source = null, // FrmSource (src/source.js): per-endpoint health for status.sources
+                    icons = null, // IconStore (src/icons.js); core.js builds the real one
                     recipes = null, // RecipeBook (src/recipes.js): rates for pages shown from a save; learns from live data
                     worlds = null, // { store: WorldStore, list(dir), build?(name) } (src/worlds.js); null = no world switching
                     saveDir = null, // the save folder, for listing worlds; loadSave gets { files } for one world
@@ -155,6 +157,9 @@ export class CompanionServer {
         this.doctorOpts = doctor;
         this.doctor = new Doctor(doctor);
         this.recipes = recipes ?? new RecipeBook();
+        // Game icons from FRM's Icons folder on disk, cached in USER_DIR/assets/icons. None under --demo and in tests.
+        this.icons = icons ?? new IconStore({cacheDir: null});
+        this.icons.recipes = this.recipes;
         this.saveDir = saveDir;
         this.dedicated = dedicated;
         this.areaCtx = null;
@@ -966,6 +971,17 @@ export class CompanionServer {
         if (p === '/api/settings') return json(res, this.settings());
         if (p === '/api/update') return this.updater ? json(res, this.updater.info()) : json(res, {error: 'Updates are not available'}, 503);
         if (p === '/api/history') return this.#getHistory(url, res);
+        if (p.startsWith('/api/icon/')) {
+            let key = '';
+            try {
+                key = decodeURIComponent(p.slice('/api/icon/'.length));
+            } catch { /* bad escape */
+            }
+            const png = key.length < 80 ? await this.icons.get(key) : null;
+            if (!png) return send(res, 404, 'text/plain', 'No icon');
+            res.writeHead(200, {'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'max-age=86400'});
+            return res.end(png);
+        }
         if (p === '/api/forecast') return this.#getForecast(res);
         if (p === '/api/resources') return this.#getResources(url, res);
         if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, {error: 'History is not available'}, 503);

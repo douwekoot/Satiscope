@@ -9,6 +9,7 @@ import {useCompanion} from '../companion.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {needLine, shortLine, taskText} from '../resourcetext.js';
 import {useStore} from '../store.js';
+import {ItemIcon} from '../itemicon.jsx';
 import {C} from '../theme.js';
 
 const POLL_MS = 10000;
@@ -134,7 +135,7 @@ export default function Resources() {
                        },
                    })}
                    columns={[
-                       {title: 'Item', dataIndex: 'name', width: 130, },
+                       {title: 'Item', dataIndex: 'name', width: 130, render: (v) => <><ItemIcon name={v}/>{v}</>},
                        {
                            title: 'Now, per min', align: 'center', children: [
                                {title: 'Made', dataIndex: 'made', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
@@ -152,7 +153,7 @@ export default function Resources() {
 
     const byArea = selected ? book.areas.map((a) => ({a, r: a.items.find((x) => x.name === selected.name)})).filter((x) => x.r) : [];
     const detail = (
-        <Card size="small" title={selected?.name ?? 'Item'}>
+        <Card size="small" title={<><ItemIcon name={selected?.name}/>{selected?.name ?? 'Item'}</>}>
             {selected ? (
                 <Flex vertical gap={16}>
                     <Flex align="center" gap={8} data-testid="res-lead">
