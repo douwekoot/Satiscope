@@ -112,6 +112,10 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 * **Worlds & Backups** — Automatic world following and switching, local save backups with in-app **Restore**, and local history.
 * **Security** — Binds to `127.0.0.1` only, uses read-only FRM endpoints without touching the FRM auth token, and runs Electron in a sandboxed window.
 
+## Sharing with friends
+
+Satiscope can share the world you follow with friends in co-op. Turn it on in Settings, then pick a tunnel. The share port listens on `127.0.0.1:8092` only, and sharing is off at every start. Friends read the followed world and cannot change settings. Invite links are stored as hashes. See [`docs/sharing.md`](docs/sharing.md) for the tunnels and how to add a friend.
+
 <!-- COMMANDS -->
 
 ## Commands

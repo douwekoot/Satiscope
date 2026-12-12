@@ -14,6 +14,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | File                                               | What it holds                                                                                                                                                                                      |
 |----------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `README.md`                                        | User-facing: run flags, autostart, map usage, tips. Keep it in sync with behaviour.                                                                                                                |
+| `docs/sharing.md`                                  | Sharing with friends: tunnels, invites, what friends can see and do. Update with `src/share.js` and `src/tunnel.js`.                                                                                |
 | `docs/design-system.md`                            | **Read before any UI work in `web/`.** The design system rulebook: tokens, component rules, patterns, writing rules, do and don't, checklist. Also available as the `satiscope-design` skill.      |
 | `PRODUCT.md`                                       | Users, purpose, constraints and product principles (Impeccable product context).                                                                                                                   |
 | `docs/versioning.md`                               | Version numbers: SemVer stored form and short display form (`0.1-a2`, `0.1-b1`, `0.1`), when they go up, release tags, dev build tags, the demo fake update.                                       |
@@ -232,6 +233,9 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `/api/static` is stale-while-revalidate (60 s TTL, the map asks every minute): loaded at startup (`warm`), an expired
   copy is served at once while a
   fresh one loads, then SSE `static` tells open maps to refetch. Layers from a save reload as soon as FRM is back.
+- `src/share.js` + `src/tunnel.js`: sharing with friends (`docs/sharing.md`, routes in `docs/client-api.md` Share port). `ShareGate` runs a second listener on `127.0.0.1:8092`, off at every start. Rules, don't weaken: friends read the followed state (`host.live`, `host.static`), never `host.shown`; friends never trigger work (cached replies, no FRM request, no custom history query); friends get their own event stream, never the main `clients` map; the Host header must equal the address the host set, and everything but `/join` needs the `__Host-sc_share` cookie; error replies are fixed strings; `test/share.test.js` reads the source and fails when a route is in neither the allow nor the deny list. `Tunnel` starts an installed cloudflared and stops only its own process.
+- `src/board.js` (`BoardStore`) + `web/src/boardstore.js`: the Work data lives on the host. Five stores (`sc-work-done/extra/projects/user/phases`, `BOARD_KEYS`) are one JSON value per key with a revision, per world, in `USER_DIR/boards/board-<hash of world>.json`; `GET/POST /api/board` (host, same-origin guard) and the same path on the share port (board scope only). `useStore` sends those keys to the board while `/api/board` answers (404 = old localStorage behaviour); a stale write gets 409 with the current values and the page merges (lists by `key`) and retries. The host's local data moves to the board once (copied first to `sc-backup-pre-board:<key>` in localStorage, never deleted). `--demo` has no board unless `--demo-board` (e2e `share.spec.js`, own companion on 8193/8194), so the other browser tests keep Work in the browser.
+- `src/discord.js` (`DiscordHook`): the host's Discord webhook (`POST /api/share/discord`); the address is DPAPI-protected in `USER_DIR/share-discord.dat`, only `discord.com` webhook paths are accepted, no redirects, no mentions, and no reply or log ever holds it. `addAlerts` posts each alert batch to it.
 - `src/core.js`: headless core, `startCore(opts)`: poller, analysis, tips, alerts, history, save backups and the HTTP
   server, no UI and no `process.exit`; options are resolved by the caller and output goes through `log`. Electron,
   browser and phone are thin clients of its HTTP API (`docs/client-api.md`).
@@ -407,7 +411,7 @@ the DOM directly). The Map page's detail card and pin form float over the map, s
 
 ## Rules (don't re-ask, don't break)
 
-- **Security:** every local server binds to `127.0.0.1`, never `0.0.0.0`. FRM listens on all
+- **Security:** every local server binds to `127.0.0.1`, never `0.0.0.0`, including the share listener on 8092, which is reachable only through a tunnel the host starts. FRM listens on all
   interfaces; the README tells users to block its port inbound in Windows Firewall. Keep that advice. Never print or
   copy the FRM token.
 - **Electron renderer stays sandboxed:** `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, no

@@ -7,6 +7,8 @@ import path from 'node:path';
 import {CompanionServer} from '../src/server.js';
 import {ROUTES, SHARE_DEFAULTS, cleanShareSettings} from '../src/share.js';
 import {Tunnel} from '../src/tunnel.js';
+import {BoardStore} from '../src/board.js';
+import {DiscordHook} from '../src/discord.js';
 import {makeSnapshot} from './fixtures/load.js';
 
 const HOST = 'friends.example';
@@ -404,4 +406,54 @@ test('tunnel: the gate takes the tunnel address and drops it when the tunnel sto
     assert.equal(gate.info().addressFromTunnel, true);
     await tun.stop();
     assert.equal(gate.info().address, null);
+});
+
+test('board: the host and a friend with the board scope share one board and see each other', async (t) => {
+    const board = new BoardStore();
+    const clock = {t: Date.now()};
+    const srv = new CompanionServer({port: 0, fetchFn: async () => [], board, share: {opts: {port: 0}, now: () => clock.t}});
+    const addr = await srv.listen();
+    srv.port = addr.port;
+    srv.updateSnapshot(makeSnapshot(), '', {world: 'World A'});
+    await srv.share.start();
+    srv.share.setAddress(ORIGIN);
+    t.after(() => srv.close());
+    const mine = {Origin: `http://127.0.0.1:${srv.port}`, ...J};
+    const hostPost = (b) => rq(srv.port, {method: 'POST', path: '/api/board', host: `127.0.0.1:${srv.port}`, headers: mine, body: b});
+    assert.equal((await rq(srv.port, {method: 'POST', path: '/api/board', host: `127.0.0.1:${srv.port}`, headers: J, body: {set: {}}})).status, 403);
+    const w1 = await hostPost({set: {'sc-work-user': {rev: 0, value: [{key: 'a', text: 'Build smelters'}]}}});
+    assert.equal(w1.status, 200);
+    const inv = srv.share.createInvite({name: 'Kim', scope: 'board'});
+    const tok = inv.link.split('#t=')[1];
+    const red = await rq(srv.share.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN}, body: {t: tok}});
+    const cookie = red.headers['set-cookie'][0].split(';')[0];
+    const seen = JSON.parse((await rq(srv.share.port, {path: '/api/board', headers: {Cookie: cookie}})).body);
+    assert.equal(seen.keys['sc-work-user'].value[0].text, 'Build smelters');
+    const w2 = await rq(srv.share.port, {method: 'POST', path: '/api/board', headers: {...J, Origin: ORIGIN, Cookie: cookie}, body: {set: {'sc-work-user': {rev: 1, value: []}}}});
+    assert.equal(w2.status, 200);
+    const stale = await hostPost({set: {'sc-work-user': {rev: 1, value: [{key: 'b'}]}}});
+    assert.equal(stale.status, 409);
+    assert.equal(JSON.parse(stale.body).keys['sc-work-user'].rev, 2);
+});
+
+test('discord: the host sets a webhook, alerts go to it, and no reply shows the address', async (t) => {
+    const sent = [];
+    const hook = new DiscordHook({fetchFn: async (u, o) => (sent.push([u, JSON.parse(o.body)]), {ok: true, status: 204}), minGapMs: 0});
+    const srv = new CompanionServer({port: 0, fetchFn: async () => [], share: {opts: {port: 0}, discord: hook}});
+    const addr = await srv.listen();
+    srv.port = addr.port;
+    t.after(() => srv.close());
+    const url = 'https://discord.com/api/webhooks/123456789/abcdefghijklmnopqrstuvwxyz0123';
+    const post = (u) => rq(srv.port, {method: 'POST', path: '/api/share/discord', host: `127.0.0.1:${srv.port}`, headers: {Origin: `http://127.0.0.1:${srv.port}`, ...J}, body: {url: u}});
+    assert.equal((await post('https://evil.example/api/webhooks/1/abcdefghijklmnopqrstuvwxyz')).status, 400);
+    const ok = await post(url);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.includes('abcdefghij'), false);
+    assert.equal(JSON.parse(ok.body).discord.set, true);
+    srv.addAlerts([{kind: 'fuse', title: 'Fuse blew', body: 'Circuit 3 lost power'}]);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0][1].embeds[0].title, 'Fuse blew');
+    assert.deepEqual(sent[0][1].allowed_mentions, {parse: []});
+    assert.equal(JSON.parse((await post(null)).body).discord.set, false);
 });

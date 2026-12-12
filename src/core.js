@@ -19,6 +19,8 @@ import {HistoryStore} from './history.js';
 import {SaveBackups, DemoBackups} from './backups.js';
 import {DEFAULTS, USER_DIR, historyFile, saveSetting} from './config.js';
 import {Tunnel} from './tunnel.js';
+import {BoardStore} from './board.js';
+import {DiscordHook} from './discord.js';
 import {AlertEngine, inQuietHours} from './alerts.js';
 import {DedicatedApi, dpapiServerStore, memoryServerStore, probeCertificate} from './dedicated.js';
 import {ServerWatch, factorySummary} from './serverwatch.js';
@@ -50,7 +52,7 @@ const noop = () => {
 export async function startCore(o = {}) {
     const {
         host, intervalS = DEFAULTS.interval, push = false, historySize = 10, port = DEFAULTS.port, serve = true,
-        saveDir, areas = {}, settingsFile = null, demo = false, demoAlerts = false, demoMenu = false, demoUpdate = false, once = false,
+        saveDir, areas = {}, settingsFile = null, demo = false, demoAlerts = false, demoMenu = false, demoUpdate = false, demoBoard = false, once = false,
         log = noop, printSummary = false, onStop = null,
     } = o;
     if (demoMenu && !demo) throw new Error('--demo-menu needs --demo.');
@@ -202,7 +204,9 @@ export async function startCore(o = {}) {
         }
         server = new CompanionServer({
             dedicated,
+            board: demo && !demoBoard ? null : new BoardStore({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'boards')}), // --demo: Work stays in the browser, as the other tests expect
             share: {
+                discord: new DiscordHook({file: demo || !USER_DIR ? null : path.join(USER_DIR, 'share-discord.dat')}),
                 file: demo || !USER_DIR ? null : path.join(USER_DIR, 'share.json'),
                 opts: o.share,
                 saveOptions: demo || !settingsFile ? null : (s) => saveSetting(settingsFile, 'share', s),

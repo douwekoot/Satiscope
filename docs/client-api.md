@@ -11,12 +11,44 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 - Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` get `403` (DNS rebinding guard).
 - Everything is JSON unless noted. `GET` is the only method except these writes: `POST /api/settings`,
   `/api/backups/{now,restore}`, `/api/update/{check,install,token}`, `/api/alerts/test`, `/api/areas/edit`,
-  `/api/floors/name`, `/api/worlds/{view,edit,delete,folder}`, `/api/server/*`, `/api/game/{launch,quit}` and `/api/stop` (when the companion has a stop handler).
+  `/api/floors/name`, `/api/worlds/{view,edit,delete,folder}`, `/api/server/*`, `/api/game/{launch,quit}`, `/api/share/*` and `/api/stop` (when the companion has a stop handler).
 - No authentication: reaching the port means being on this machine. The FRM token is never part of any response.
 - The data is a snapshot of the last poll (default every 30 s). Offline: `status.online` is false and the data
   falls back to the newest save (`status.save`): `live` then holds the save's machines (recipe, clock, productivity
   over the last measured window), storage contents, switches, elevator floors and stations, with areas and floors, and
   `health.items` holds estimated rates; power figures, train speeds, tips, alerts and `live.doctor` stay live-only.
+
+## Share port
+
+Sharing with friends (`docs/sharing.md`) adds a second listener on `127.0.0.1:8092` (config key `share`, option `port`). It is off at every start. Its `Host` header must equal the address the host set. Every route except `/join`, `/share/join.js` and `POST /share/redeem` needs the cookie `__Host-sc_share`, which is `HttpOnly; Secure; SameSite=Strict` and lasts until the link expires.
+
+Routes on the share port:
+
+- Open to anyone with the link: `GET /join` (the redeem page), `GET /share/join.js`, and `POST /share/redeem` (JSON `{t}` from the link's fragment; same origin; sets the cookie).
+- `GET /share/me`: `{name, scope, world, shared}`.
+- Read from the followed world, same paths as the main port: `/api/status`, `/api/live`, `/api/static`, `/api/doctor`, `/api/alerts`, `/api/tips`, `/api/forecast`, `/api/resources`, `/api/history`, `/api/history/info`, `/api/events` (SSE; `only=` takes `live,status,static,alerts,tips,board`; not through a Cloudflare quick tunnel).
+- Board, with board access: `GET /api/board` and `POST /api/board`.
+- App files: `/`, `/app`, `/app/assets/*`, `/ink.js`, `/fonts/*.woff2`, `/assets/*.jpg`, `/assets/res/*.png`.
+
+Anything else is `404`. A wrong `Host` gets `421`, and a missing cookie gets `401`.
+
+Limits: 20 requests per second per session with a burst of 40 (`429`); 150 requests in flight (`503 Busy`); redeem at 10 tries per minute per IP and 120 in all (`429`); 3 devices per link, the oldest is dropped; 3 event streams per session and 100 in all; 20 invites at most; history at 4 new queries per 10 s for all friends, ranges up to 31 days, at most 1000 points; board bodies up to 256 KiB.
+
+Host routes on the main port: `GET /api/share` returns `{on, port, address, addressFromTunnel, offAt, options, tunnel, invites}`. The POST routes take same-Origin JSON only.
+
+- `POST /api/share/start` and `POST /api/share/stop`.
+- `POST /api/share/address`: `{url}` sets the address (https, or http on a loopback name); `{url: null}` clears it.
+- `POST /api/share/invite`: `{name, scope: read|board, days}` returns `{id, link, info}`. The link is shown once.
+- `POST /api/share/rotate`: `{id}` returns a new link; the old one stops working.
+- `POST /api/share/revoke`: `{id}`.
+- `POST /api/share/options`: any of `showInventory`, `autoOffHours` (0 to 72), `expiryDays` (1 to 30), `port`, `cloudflared`.
+- `POST /api/share/tunnel`: `{action: start|stop|check}`. `409` when sharing is off or no tunnel program is set up.
+
+Board (host routes on the main port and friend routes on the share port; the host app shows the same list through `GET/POST /api/board`):
+
+- `GET /api/board` returns `{world, rev, keys: {name: {rev, value}}}`.
+- `POST /api/board` takes `{set: {name: {rev, value}}}`. A stale `rev` gets `409` with the current `keys`.
+- Keys: `sc-work-done`, `sc-work-extra`, `sc-work-projects`, `sc-work-user`, `sc-work-phases`.
 
 ## Endpoints
 

@@ -40,6 +40,8 @@ import {
 import {C, themeConfig} from './theme.js';
 import {ServerHead, TABS as SERVER_TABS, useServerTab} from './server/shared.jsx';
 import {CompanionProvider, useCompanion, useRestartCountdown} from './companion.jsx';
+import ShareBanner from './sharebanner.jsx';
+import GuestBar from './guestbar.jsx';
 import {NoSaves, noWorlds, postWorld, StatusLine, WorldsModal, WorldSwitcher} from './worlds.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import {useDoctorLifecycle} from './doctorstate.jsx';
@@ -320,7 +322,7 @@ export function displayVersion(v) {
    in the installed app, else opens the release page. */
 function RailFoot({page, go, collapsed, onPick}) {
     const {message} = AntApp.useApp();
-    const {update} = useCompanion();
+    const {update, guest} = useCompanion();
     const working = isBusy(update);
     const install = () => {
         if (!update.canInstall) {
@@ -340,7 +342,7 @@ function RailFoot({page, go, collapsed, onPick}) {
                     </Button>
                 </Tooltip>
             ) : null}
-            <Menu mode="inline" selectedKeys={[page]} items={FOOT} onClick={(e) => {
+            <Menu mode="inline" selectedKeys={[page]} items={guest ? [] : FOOT} onClick={(e) => {
                 onPick?.();
                 go(e.key);
             }} style={{borderInlineEnd: 0, background: 'transparent'}}/>
@@ -349,10 +351,13 @@ function RailFoot({page, go, collapsed, onPick}) {
 }
 
 function Shell() {
-    const [page, go] = useHashPage();
+    const [rawPage, go] = useHashPage();
     useDesktopAlerts(go);
     useDoctorLifecycle();
     const c = useCompanion();
+    const guest = !!c.guest; // a friend's link: no Settings, no Server, nothing that changes the host
+    const page = guest && (rawPage === 'settings' || rawPage === 'server') ? 'dashboard' : rawPage;
+    const nav = guest ? NAV.filter((n) => !n.type && n.key !== 'mp' && n.key !== 'server') : NAV;
     const narrow = !Grid.useBreakpoint().md;
     const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
     const setCollapsedStored = (v) => {
@@ -377,7 +382,7 @@ function Shell() {
     const shut = collapsed && !narrow;
     const menu = useMemo(() => (
         <Menu key={shut ? 'shut' : 'open'} mode="inline" selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page]}
-              openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={NAV.map((n) => {
+              openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={nav.map((n) => {
                   if (n.key !== 'server') return n;
                   return {
                       ...n,
@@ -397,7 +402,7 @@ function Shell() {
         }}
               style={{borderInlineEnd: 0, flex: 'none', minWidth: 0, background: 'transparent'}}/>
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    ), [page, serverTab, serverNeeds, serverConfigured, shut]);
+    ), [page, serverTab, serverNeeds, serverConfigured, shut, guest]);
 
     /* Simple mode (Dashboard only, remembered as sc-simple): no rail, just the problems and a few figures for a window
        beside the game. Leaving it, or clicking a problem in it, opens the full app. */
@@ -446,11 +451,12 @@ function Shell() {
                             <Button icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
                         </Tooltip>
                     ) : null}
-                    {page === 'server' ? null : <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}
+                    {page === 'server' || guest ? null : <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}
                                                        aria-label="Refresh">Refresh</Button>}
                 </Flex>
             </Flex>
             <UpdatedNotice/>
+            {guest ? <GuestBar/> : <ShareBanner/>}
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
                     {empty && page !== 'settings' && page !== 'server' ? <NoSaves/>
@@ -494,7 +500,7 @@ function Shell() {
 function RightClickMenu() {
     const [page, go] = useHashPage();
     const c = useCompanion();
-    const pages = useMemo(() => NAV.filter((n) => !n.type && !n.disabled), []);
+    const pages = useMemo(() => NAV.filter((n) => !n.type && !n.disabled && !(c.guest && n.key === 'server')), [c.guest]);
     return <AppContextMenu page={page} pages={pages} go={go} refresh={c.refresh}/>;
 }
 
