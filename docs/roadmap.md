@@ -20,10 +20,10 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 
 ## Open
 
-- Multiplayer gaps: "host stopped sharing" screen (mock-up awaits approval), Sharing card layout bugs (listed on the workboard), real cloudflared tunnel test.
+- Multiplayer gaps: "host stopped sharing" screen (mock-up approved, build next), Sharing card layout bugs (listed on the workboard), real cloudflared tunnel test.
 - Live planner: build one or link to Satisfactory Tools. Needs Douwe's decision.
-- Drones and trucks on Transport: check fields against real data, then finish the page.
-- Session recap, factory timeline, plan versus reality.
+- Drones and trucks on Transport: mock-up approved; data side, check fields against real data, then the page.
+- Session recap (mock-up approved; data side, then the page), factory timeline, plan versus reality.
 - Plugin follow-ups.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
 - Revoke the old API key still in git history (waits for public release).

@@ -17,6 +17,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - The logo is the original roundel, colouring D. No new shapes. (2026-11-30)
 - New pages get a mock-up first. Changes to a ported mock-up are ported too unless Douwe says mock-up only. (2026-12-03)
 - Copy: no taglines, no AI-sounding text, one sentence per string. (2026-12-02)
+- Mock-ups approved for porting: host stopped sharing, drones and trucks on Transport, session recap. (2026-12-13)
 
 ## Multiplayer
 
