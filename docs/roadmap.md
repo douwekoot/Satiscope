@@ -14,12 +14,13 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Resources page, item search, Work needs list, follow player, chart gaps, update restart countdown.
 - Vehicles and sink code (`src/vehicles.js`, `src/sink.js`); field names not yet checked against real FRM data.
 - Multiplayer wave A (`docs/sharing.md`): share port, invite links, Work board on the host, friend view, Discord webhook, Sharing card.
+- View-only friends see no Work edit controls.
 - Plugin system (`docs/plugins.md`).
 - Released: 0.1-a2.
 
 ## Open
 
-- Multiplayer gaps: hide edit buttons for view-only friends, "host stopped sharing" screen, Sharing card check on screen, real cloudflared tunnel test.
+- Multiplayer gaps: "host stopped sharing" screen (mock-up awaits approval), Sharing card layout bugs (listed on the workboard), real cloudflared tunnel test.
 - Live planner: build one or link to Satisfactory Tools. Needs Douwe's decision.
 - Drones and trucks on Transport: check fields against real data, then finish the page.
 - Session recap, factory timeline, plan versus reality.
