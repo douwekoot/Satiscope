@@ -17,6 +17,18 @@ Solo, then Multiplayer, then Server, then public launch. The repo goes public sh
 - Keep tasks small and in one code area. Run `npm test` and `npm run web:build` before reporting done.
 - Update the matching doc in the same change (see CLAUDE.md, Keeping docs current).
 
+## Who does what
+
+Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or model per task; otherwise this split applies.
+
+- AGY on Gemini 4 Neon and Hydrogen: UI, design, mock-ups, UI ports and new-feature design.
+- Claude: core, API, security, Multiplayer, data side, tests and merges. Anything that needs deep knowledge of the codebase and roadmap goes to Claude, since Neon and Hydrogen fell short there.
+- Claude models by task: Sonnet 5.5 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes and repeated packets. Opus 5.5 advises only, with one plan review per task for security, schema and core API changes.
+- Tasks reach AGY through the workboard (`C:\Users\Douwe\Projects\workboard`), tagged by model.
+- Every diagnosis of a bug or crash gets a second agent, ideally another model, that tries to disprove it before anyone fixes it.
+- Agents share the repo folder and stage only their own files. Never revert another agent's edits.
+- This repo's docs are the source of truth. Chat memory is not.
+
 ## The game
 
 - Never close, pause, kill or crash Satisfactory while Douwe is playing.
