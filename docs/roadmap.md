@@ -15,13 +15,14 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Vehicles and sink code (`src/vehicles.js`, `src/sink.js`); field names not yet checked against real FRM data.
 - Multiplayer wave A (`docs/sharing.md`): share port, invite links, Work board on the host, friend view, Discord webhook, Sharing card.
 - View-only friends see no Work edit controls.
+- Sharing card layout fixed at 960 and 1440 px.
 - A friend whose host stopped sharing or rejects the link sees a card instead of a stale page.
 - Plugin system (`docs/plugins.md`).
 - Released: 0.1-a2.
 
 ## Open
 
-- Multiplayer gaps: Sharing card layout bugs (listed on the workboard), real cloudflared tunnel test.
+- Multiplayer gaps: real cloudflared tunnel test.
 - Live planner: build one or link to Satisfactory Tools. Needs Douwe's decision.
 - Drones and trucks on Transport: mock-up approved, data side done (`live.dronePorts`, `live.truckStations`); next the page, and check the fields against real game data.
 - Session recap: mock-up approved, data side done (`GET /api/history/sessions`); next the page.

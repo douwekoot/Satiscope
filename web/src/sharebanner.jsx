@@ -20,7 +20,8 @@ const post = (url, body) => fetch(url, {
 function untilOff(offAt, now) {
     const m = Math.max(0, Math.round((offAt - now) / 6e4));
     const h = Math.floor(m / 60);
-    return h ? `${h} h ${m % 60} min` : `${m} min`;
+    if (!h) return `${m} min`;
+    return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
 }
 
 export default function ShareBanner() {
