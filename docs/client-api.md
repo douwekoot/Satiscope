@@ -27,7 +27,7 @@ Routes on the share port:
 - Open to anyone with the link: `GET /join` (the redeem page), `GET /share/join.js`, and `POST /share/redeem` (JSON `{t}` from the link's fragment; same origin; sets the cookie).
 - `POST /share/redeem` answers `{ok, name, scope}`, or `403` for a link that is unknown, expired or not opened in time.
 - `GET /share/me`: `{name, scope, world, shared}`.
-- Read from the followed world, same paths as the main port: `/api/status`, `/api/live`, `/api/static`, `/api/doctor`, `/api/alerts`, `/api/tips`, `/api/forecast`, `/api/resources`, `/api/history`, `/api/history/info`, `/api/events` (SSE; `only=` takes `live,status,static,alerts,tips,board`; not through a Cloudflare quick tunnel). They differ from the main port in places: `/api/status` adds `shared: true`, has no `world`, empties `sources` and `summary`, sets `game` to null and gives `save` as `{time, world}` only; `/api/resources` has no `where` and takes at most 10 `need` and 10 `rate` with names up to 80 characters; `/api/history` covers the last hour when `from` is left out, needs `from` before `to`, and answers an unknown metric with `500`.
+- Read from the followed world, same paths as the main port: `/api/status`, `/api/live`, `/api/static`, `/api/doctor`, `/api/alerts`, `/api/tips`, `/api/forecast`, `/api/resources`, `/api/history`, `/api/history/info`, `/api/events` (SSE; `only=` takes `live,status,static,alerts,tips,board`; not through a Cloudflare quick tunnel). They differ from the main port in places: `/api/status` adds `shared: true`, has no `world`, empties `sources` and `summary`, sets `game` to null and gives `save` as `{time, world}` only; `/api/resources` has no `where` and takes at most 10 `need` and 10 `rate` with names up to 80 characters; `/api/history` covers the last hour when `from` is left out, needs `from` before `to`, and answers an unknown metric with `400`.
 - Board: `GET /api/board` for every friend; `POST /api/board` with board access only (`403` otherwise).
 - App files: `/`, `/app`, `/app/assets/*`, `/ink.js`, `/fonts/*.woff2`, `/assets/*.jpg`, `/assets/res/*.png`.
 
@@ -98,7 +98,7 @@ A world is a save's session name. `status.world` (absent when the companion runs
   `playing` is the loaded one (null while the game is closed or not known yet), with `source` `live`, `save` or `wait`.
 - `pick` is the world you chose, null while following the game. `away` is true while `shown` differs from `followed`:
   then `status.online` is false, `/api/live`, `/api/static` and `/api/doctor` answer about `shown`, `/api/tips` is empty
-  (the `tips` event on connect still sends the followed world's feed) and `/api/forecast` is `404`.
+  (the `tips` event on connect is an empty list, and no new tips are sent until the followed world is shown again, when the whole feed is sent; friends on the share port keep getting them) and `/api/forecast` is `404`.
 - `from` is `live`, `last` (last live state) or `save`, with `time` (null when live).
 - `list` is `[{ name, label, time, playSeconds, modded, kind, placeholder, hidden }]`. `kind` is `local`, `server` or
   `joined`; the last two only exist as placeholders in the demo.
@@ -137,7 +137,7 @@ Folders in the plugin folder that add alert rules, alert delivery, tip rules or 
 |----------|-----------------------------------------------|----------------------------------------------------|
 | `status` | same as `GET /api/status`                     | status changes, including online or game state, and after each poll |
 | `live`   | same as `GET /api/live`                       | after each poll or when live data is recomputed (large) |
-| `tips`   | array of new tips (the whole feed on connect) | tips raised by a poll                              |
+| `tips`   | array of new tips (the whole feed on connect and after viewing another world; skip ids you have) | tips raised by a poll                              |
 | `alerts` | array of alerts                                | the alert engine raised or reminded an alert, or a test alert was sent |
 | `static` | `{ at }`                                      | new static layers are ready; refetch `/api/static` |
 | `board`  | `{ world, rev }`                              | the Work board was changed                          |

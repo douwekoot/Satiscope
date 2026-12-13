@@ -376,7 +376,9 @@ export class CompanionServer {
         if (!items.length) return;
         this.feed.push(...items);
         this.feed.splice(0, Math.max(0, this.feed.length - this.maxFeed));
-        this.broadcast('tips', items);
+        // Tips are about the followed world: while another one is shown, only friends get them.
+        if (this.worlds?.view) this.share?.onEvent('tips', items);
+        else this.broadcast('tips', items);
     }
 
     // Alerts from AlertEngine: one SSE event per batch, so the app can group a burst into one toast.
@@ -590,14 +592,23 @@ export class CompanionServer {
     }
 
     // --- HTTP ---
+    // Back on the followed world: open pages get the tips they missed. They skip ids they already have.
+    resendTips() {
+        this.#toClients('tips', this.feed);
+    }
+
     broadcast(event, data) {
+        this.#toClients(event, data);
+        this.share?.onEvent(event, data); // friends get their own filtered stream
+    }
+
+    #toClients(event, data) {
         let msg = null; // serialised once, only if a client wants it
         for (const [res, only] of this.clients) {
             if (only && !only.has(event)) continue;
             msg ??= `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
             res.write(msg);
         }
-        this.share?.onEvent(event, data); // friends get their own filtered stream
     }
 
     #hostAllowed(req) {
@@ -1027,7 +1038,7 @@ export class CompanionServer {
             });
             res.write(': connected\n\n'); // a comment line, so the headers go out even when no event is due yet
             if (!only || only.has('status')) res.write(`event: status\ndata: ${JSON.stringify(this.status())}\n\n`);
-            if (!only || only.has('tips')) res.write(`event: tips\ndata: ${JSON.stringify(this.feed)}\n\n`);
+            if (!only || only.has('tips')) res.write(`event: tips\ndata: ${JSON.stringify(this.worlds?.view ? [] : this.feed)}\n\n`);
             if (this.dedicated && (!only || only.has('server'))) res.write(`event: server\ndata: ${JSON.stringify(this.dedicated.info())}\n\n`);
             this.clients.set(res, only);
             req.on('close', () => this.clients.delete(res));

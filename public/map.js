@@ -1306,11 +1306,16 @@ function setStatus(s) {
 }
 
 const tipsEl = $('tips');
+const seenTips = new Set();
 let primed = false;
 
 function addTips(items) {
     // Shortages already stand in the Short supply table; notes keep only what the tables cannot say.
-    for (const t of items) if (!/^item:/.test(t.topic || '')) tipsEl.prepend(noteItem(t, primed));
+    for (const t of items) {
+        if (seenTips.has(t.id)) continue; // the whole feed is sent again after viewing another world
+        seenTips.add(t.id);
+        if (!/^item:/.test(t.topic || '')) tipsEl.prepend(noteItem(t, primed));
+    }
     primed = true;
     while (tipsEl.children.length > 8) tipsEl.lastChild.remove();
     $('tipsEmpty').hidden = tipsEl.children.length > 0;

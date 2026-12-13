@@ -99,8 +99,11 @@
         statusEl.textContent = paused ? 'Paused: tips on hold' : s.online ? `Live · ${s.health?.world || 'factory'}` : 'Game not reachable';
         statusEl.className = s.online && !paused ? 'live' : '';
     });
+    const seen = new Set();
     es.addEventListener('tips', (e) => {
         for (const t of JSON.parse(e.data)) {
+            if (seen.has(t.id)) continue; // the whole feed is sent again after viewing another world
+            seen.add(t.id);
             list.prepend(noteItem(t, primed));
             if (primed && speakBox.checked && 'speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(t.text));
         }

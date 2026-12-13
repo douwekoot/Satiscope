@@ -535,3 +535,38 @@ test('server: POST /api/stop calls onStop only with the same-Origin JSON guard',
     const st = await (await fetch(`${origin}/api/status`)).json();
     assert.equal(st.mode, 'demo');
 });
+
+test('server: tips are kept from pages while another world is viewed, and sent again on return', async (t) => {
+    const srv = new CompanionServer({port: 0});
+    const {port} = await srv.listen();
+    srv.port = port;
+    t.after(() => srv.close());
+    srv.addTips(['before']);
+    srv.worlds = {view: {name: 'Other'}};
+    const frames = await new Promise((resolve, reject) => {
+        const req = http.get({
+            host: '127.0.0.1',
+            port,
+            path: '/api/events?only=tips',
+            headers: {Host: `127.0.0.1:${port}`}
+        }, (res) => {
+            let body = '';
+            res.setEncoding('utf8');
+            res.on('data', (c) => {
+                body += c;
+                const found = [...body.matchAll(/event: tips\ndata: (.*)\n\n/g)].map((m) => JSON.parse(m[1]).map((x) => x.text));
+                if (found.length === 1) {
+                    srv.addTips(['while away']);
+                    srv.worlds = null;
+                    srv.resendTips();
+                }
+                if (found.length >= 2) {
+                    req.destroy();
+                    resolve(found);
+                }
+            });
+        });
+        req.on('error', reject);
+    });
+    assert.deepEqual(frames, [[], ['before', 'while away']]);
+});

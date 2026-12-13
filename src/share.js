@@ -684,7 +684,13 @@ export class ShareGate {
             return fixed(res, 429, 'Too many requests');
         }
         this.histBudget.n++;
-        const data = h.history.query({world: h.worlds ? h.health?.world : undefined, from, to, stepSeconds: step, metrics});
+        let data;
+        try {
+            data = h.history.query({world: h.worlds ? h.health?.world : undefined, from, to, stepSeconds: step, metrics});
+        } catch (err) {
+            if (!(err instanceof RangeError)) throw err;
+            return fixed(res, 400, 'Unknown metric'); // the times and step are checked above
+        }
         this.histCache.set(key, {at: t, data});
         while (this.histCache.size > 32) this.histCache.delete(this.histCache.keys().next().value);
         return jsonReply(res, data);

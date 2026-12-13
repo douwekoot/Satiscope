@@ -9,6 +9,7 @@ import {ROUTES, SHARE_DEFAULTS, cleanShareSettings} from '../src/share.js';
 import {Tunnel} from '../src/tunnel.js';
 import {BoardStore} from '../src/board.js';
 import {DiscordHook} from '../src/discord.js';
+import {HistoryStore} from '../src/history.js';
 import {makeSnapshot} from './fixtures/load.js';
 
 const HOST = 'friends.example';
@@ -469,4 +470,15 @@ test('share: the app files and the calls have separate request limits', async (t
     assert.ok((await burst('/app/assets/none.js', 80)).includes(429));
     assert.ok(!(await burst('/assets/world-map.jpg', 6)).includes(429));
     assert.ok((await burst('/assets/world-map.jpg', 2)).includes(429));
+});
+
+test('share: an unknown history metric is a bad request, not a server error', async (t) => {
+    const {srv, friend} = await make();
+    t.after(() => srv.close());
+    srv.history = new HistoryStore();
+    const f = await friend();
+    const bad = await f.get('/api/history?metrics=bogus');
+    assert.equal(bad.status, 400, bad.body);
+    assert.doesNotMatch(bad.body, /bogus/);
+    assert.equal((await f.get('/api/history?metrics=powerUsedMW')).status, 200);
 });
