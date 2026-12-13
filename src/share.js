@@ -466,7 +466,9 @@ export class ShareGate {
 
         const s = this.#session(req);
         if (!s) return fixed(res, 401, 'Open the link the host sent you');
-        if (!this.#take(`s:${s.hash}`, 20, 40)) {
+        // The app's own files have their own bucket: one full load is over 40 of them and must not use up the calls.
+        const file = req.method === 'GET' && (p === '/' || p === '/app' || p === '/app/' || ASSET.test(p));
+        if (!(file ? this.#take(`f:${s.hash}`, 20, 80) : this.#take(`s:${s.hash}`, 20, 40))) {
             res.setHeader('Retry-After', '2');
             return fixed(res, 429, 'Too many requests');
         }
@@ -507,7 +509,7 @@ export class ShareGate {
                 return this.#events(req, res, url, s, release);
             default:
         }
-        if (p === '/' || p === '/app' || p === '/app/' || ASSET.test(p)) {
+        if (file) {
             res.removeHeader('Cache-Control');
             if (await h.serveAsset(p, req, res)) return;
         }

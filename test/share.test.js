@@ -457,3 +457,14 @@ test('discord: the host sets a webhook, alerts go to it, and no reply shows the 
     assert.deepEqual(sent[0][1].allowed_mentions, {parse: []});
     assert.equal(JSON.parse((await post(null)).body).discord.set, false);
 });
+
+test('share: the app files and the calls have separate request limits', async (t) => {
+    const {srv, friend} = await make();
+    t.after(() => srv.close());
+    const f = await friend();
+    const burst = async (path, n) => (await Promise.all(Array.from({length: n}, () => f.get(path)))).map((r) => r.status);
+    assert.ok(!(await burst('/app/assets/none.js', 70)).includes(429));
+    assert.equal((await f.get('/api/status')).status, 200);
+    assert.ok((await burst('/api/status', 80)).includes(429));
+    assert.ok((await burst('/app/assets/none.js', 80)).includes(429));
+});
