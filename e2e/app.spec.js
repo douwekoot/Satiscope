@@ -970,6 +970,14 @@ test('Transport has a Vehicles tab that flags a vehicle without fuel and shows i
     await expect(page.getByRole('row').filter({hasText: 'Truck 1'})).toBeVisible();
     await page.getByRole('row').filter({hasText: 'No fuel'}).click();
     await expect(page.getByText('Out of fuel. Load fuel into it')).toBeVisible();
+    await expect(page.getByText('Stops and station fuel')).toBeVisible();
+    await page.locator('.ant-segmented-item', {hasText: 'Drones'}).click();
+    await expect(page.getByText('Ports and fuel')).toBeVisible();
+    await page.locator('.ant-segmented-item', {hasText: 'All'}).click();
+    await page.locator('.ant-segmented-item', {hasText: 'Ports & stations'}).click();
+    await expect(page.getByRole('cell', {name: 'Arlanda', exact: true})).toBeVisible();
+    await expect(page.getByRole('cell', {name: 'Iron Mine', exact: true})).toBeVisible();
+    await page.locator('.ant-segmented-item', {hasText: 'Vehicles'}).click();
     await page.getByRole('button', {name: 'Show on map'}).click();
     await expect(page).toHaveURL(/#\/map\?show=vehicle-/);
     expect(errors).toEqual([]);
