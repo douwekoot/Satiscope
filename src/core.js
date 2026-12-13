@@ -19,6 +19,7 @@ import {HistoryStore} from './history.js';
 import {SaveBackups, DemoBackups} from './backups.js';
 import {DEFAULTS, USER_DIR, historyFile, saveSetting} from './config.js';
 import {Tunnel} from './tunnel.js';
+import {CloudflaredInstaller, DemoCloudflared} from './cloudflared.js';
 import {BoardStore} from './board.js';
 import {DiscordHook} from './discord.js';
 import {AlertEngine, inQuietHours} from './alerts.js';
@@ -214,7 +215,10 @@ export async function startCore(o = {}) {
             onChange: (info) => server?.broadcast('plugins', info),
             readApi: (p) => localGet(port, p),
         });
+        // The system plugin for Multiplayer: installs cloudflared on request (src/cloudflared.js).
+        const cloudflared = demo ? new DemoCloudflared() : new CloudflaredInstaller({dir: USER_DIR ? path.join(USER_DIR, 'system', 'cloudflared') : null, log: (m) => log(m)});
         server = new CompanionServer({
+            cloudflared,
             plugins,
             dedicated,
             board: demo && !demoBoard ? null : new BoardStore({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'boards')}), // --demo: Work stays in the browser, as the other tests expect
@@ -223,7 +227,7 @@ export async function startCore(o = {}) {
                 file: demo || !USER_DIR ? null : path.join(USER_DIR, 'share.json'),
                 opts: o.share,
                 saveOptions: demo || !settingsFile ? null : (s) => saveSetting(settingsFile, 'share', s),
-                tunnel: new Tunnel({command: o.share?.cloudflared}),
+                tunnel: new Tunnel({command: o.share?.cloudflared, resolve: () => cloudflared.verifiedPath()}),
             },
             worlds,
             saveDir: saveDir ?? null,

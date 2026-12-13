@@ -24,7 +24,7 @@ export const SHARE_DEFAULTS = {
     autoOffHours: 4, // sharing turns itself off after this long; 0 = never
     showInventory: false, // friends see what players carry
     expiryDays: 7, // default life of an invite
-    cloudflared: null, // path to cloudflared when it is not on the PATH
+    cloudflared: null, // path to cloudflared when it is not on the PATH; settings file only, it names a program to run
 };
 
 const SCOPES = ['read', 'board'];
@@ -45,7 +45,7 @@ export const ROUTES = {
         '/api/history', '/api/history/info', '/api/events', '/api/board', '/app/assets'],
     deny: ['/api/history/sessions', '/api/settings', '/api/floors/name', '/api/backups', '/api/backups/now', '/api/backups/restore', '/api/areas/edit',
         '/api/alerts/test', '/api/game/launch', '/api/game/quit', '/api/stop', '/api/update', '/api/update/check', '/api/update/install', '/api/update/token', '/api/models',
-        '/api/refresh', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/plugins', '/map', '/tips', '/model', '/app', '/'],
+        '/api/refresh', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/plugins', '/api/system/cloudflared', '/map', '/tips', '/model', '/app', '/'],
 };
 
 /** Check and clean the options (POST /api/share/options, config key share). Throws RangeError on a bad value. */
@@ -339,6 +339,7 @@ export class ShareGate {
                     this.revoke(b.id);
                     return json(res, this.info());
                 case '/api/share/options':
+                    if ('cloudflared' in b) throw new RangeError('cloudflared can only be set in the settings file');
                     this.setOptions(b);
                     return json(res, this.info());
                 case '/api/share/discord':

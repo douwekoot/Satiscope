@@ -25,7 +25,14 @@ A tunnel carries friends' requests to the share port on your PC. Use one of thes
 
 ### Cloudflare quick tunnel
 
-Satiscope starts an installed `cloudflared` with one button. Nothing is downloaded.
+Satiscope starts `cloudflared` with one button. If it is not on your PC, Satiscope can install it for you (Windows).
+
+- Check asks GitHub for the newest release and shows its version and size. Nothing is downloaded until you confirm.
+- The program comes from `github.com/cloudflare/cloudflared`. Its size, SHA-256 checksum and Cloudflare's signature are checked before it is kept.
+- It is stored in `%APPDATA%/Satiscope/system/cloudflared/`, and it only runs when you start a tunnel.
+- Remove stops the tunnel and deletes it. A `cloudflared` you installed yourself is never touched.
+
+The program used is, in this order, the `share.cloudflared` path from the settings file, the one Satiscope installed, then `cloudflared` on the PATH.
 
 The address is new every time you start it. There is no live stream, so the app polls every 3 seconds.
 

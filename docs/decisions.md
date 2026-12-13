@@ -47,6 +47,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - All work goes on `a1-test`. No feature branches or worktrees. (2026-12-12)
 - Merges, releases, deletes and new public artifacts need Douwe's typed OK.
 - Alpha 3 is released only once Multiplayer is done. (2026-12-12)
+- cloudflared installs with one click from a built-in system plugin. Without it, the Multiplayer tab says the plugin is not installed and offers the button. (2026-12-13)
 - Signing: make the repo public shortly before the first stable release and use SignPath Foundation. Fallback is Azure Artifact Signing. Alphas stay unsigned on GitHub. (2026-12-12)
 - In-game pins and an own SML mod are parked. (2026-12-10)
 - Faster FRM polling and WebSocket push wait for the upstream crash fix (issue 337). (2026-12-12)

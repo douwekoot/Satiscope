@@ -28,6 +28,7 @@ import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
 import {serverRoutes} from './serverwatch.js';
 import {ShareGate} from './share.js';
 import {pluginRoutes} from './plugins/routes.js';
+import {cloudflaredRoutes} from './cloudflared.js';
 
 const VERSION = (() => {
     try {
@@ -114,9 +115,11 @@ export class CompanionServer {
                     dedicated = null, // ServerWatch (src/serverwatch.js): the Server page and /api/server
                     board = null, // BoardStore (src/board.js): the Work data on the host, GET/POST /api/board
                     share = null, // { file, opts, saveOptions, tunnel, board }: sharing with friends (src/share.js); null = not available
+                    cloudflared = null, // CloudflaredInstaller (src/cloudflared.js): /api/system/cloudflared; null = not available
                     plugins = null, // PluginHost (src/plugins/host.js): /api/plugins, /plugins/..., alert delivery; null = no plugins
                 } = {}) {
         this.plugins = plugins;
+        this.cloudflared = cloudflared;
         Object.assign(this, {
             source,
             mode,
@@ -919,6 +922,9 @@ export class CompanionServer {
         }
         if (this.dedicated && (p === '/api/server' || p.startsWith('/api/server/'))) {
             return serverRoutes(this.dedicated, p, req, res, {url, allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
+        }
+        if (this.cloudflared && (p === '/api/system/cloudflared' || p.startsWith('/api/system/cloudflared/'))) {
+            return cloudflaredRoutes(this.cloudflared, this.share?.tunnel ?? null, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
         if (this.plugins && (p.startsWith('/api/plugins') || p.startsWith('/plugins/'))
             && await pluginRoutes(this.plugins, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json})) return;
