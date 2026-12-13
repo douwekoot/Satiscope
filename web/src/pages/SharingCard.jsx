@@ -5,6 +5,7 @@ import {
     App as AntApp,
     Button,
     Card,
+    Empty,
     Flex,
     Input,
     Modal,
@@ -50,14 +51,14 @@ const left = (t, now) => {
 };
 
 /* One row: label and hint on the left, controls on the right. */
-function Row({label, hint, children}) {
+function Row({label, hint, children, last}) {
     return (
-        <div className="setrow">
-            <div style={{flex: 1, minWidth: 0}}>
-                <span>{label}</span>
-                {hint ? <Typography.Text type="secondary" block>{hint}</Typography.Text> : null}
+        <div className="setrow" style={{flexWrap: 'wrap', ...(last ? {borderBottom: 0} : null)}}>
+            <div style={{flex: '1 1 260px', minWidth: 0}}>
+                <div>{label}</div>
+                {hint ? <div><Typography.Text type="secondary">{hint}</Typography.Text></div> : null}
             </div>
-            <Flex align="center" gap={8} wrap justify="flex-end">{children}</Flex>
+            <Flex align="center" gap={8} wrap justify="flex-end" style={{flex: '0 1 auto', maxWidth: '100%'}}>{children}</Flex>
         </div>
     );
 }
@@ -67,7 +68,7 @@ function AddressRow({address, save}) {
     useEffect(() => setV(address || ''), [address]);
     return (
         <Row label="Use another address" hint="For Tailscale Funnel or a tunnel you started yourself.">
-            <Input value={v} placeholder="https://" aria-label="Use another address" style={{width: 280}}
+            <Input value={v} placeholder="https://" aria-label="Use another address" style={{width: 280, maxWidth: '100%'}}
                    onChange={(e) => setV(e.target.value)} onPressEnter={() => save(v)}/>
             <Button onClick={() => save(v)}>Save</Button>
         </Row>
@@ -83,10 +84,10 @@ function DiscordRow({discord, save}) {
         <Row label="Discord alerts" hint={(
             <span>
                 Alerts also post to this channel. The address is stored encrypted and never shown again.
-                {discord?.lastError ? <><br/><Typography.Text type="danger" role="alert">{discord.lastError}</Typography.Text></> : null}
+                {discord?.lastError ? <><br/><span role="alert">{discord.lastError}</span></> : null}
             </span>
         )}>
-            <Input value={v} placeholder="Webhook address" aria-label="Webhook address" style={{width: 240}}
+            <Input value={v} placeholder="Webhook address" aria-label="Webhook address" style={{width: 240, maxWidth: '100%'}}
                    onChange={(e) => setV(e.target.value)} onPressEnter={() => v.trim() && send(v.trim())}/>
             <Button disabled={!v.trim()} onClick={() => send(v.trim())}>Save</Button>
             {discord?.set ? <Button onClick={() => send(null)}>Remove</Button> : null}
@@ -137,7 +138,7 @@ function AddFriend({expiryDays, onClose, onMade, copy}) {
                     </Flex>
                     <Flex vertical gap={4} style={{marginBottom: 16}}>
                         <Typography.Text type="secondary">Access</Typography.Text>
-                        <Segmented value={scope} onChange={setScope} options={[
+                        <Segmented size="small" value={scope} onChange={setScope} options={[
                             {label: 'View', value: 'read'},
                             {label: 'View and edit Work', value: 'board'},
                         ]}/>
@@ -212,7 +213,7 @@ export default function SharingCard() {
     if (!info) {
         return (
             <Card title="Sharing">
-                {err ? <Typography.Text type="danger" role="alert">{err}</Typography.Text> : <Skeleton active/>}
+                {err ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span role="alert">{err}</span>}><Button size="small" onClick={load}>Try again</Button></Empty> : <Skeleton active/>}
             </Card>
         );
     }
@@ -233,8 +234,8 @@ export default function SharingCard() {
             return (
                 <Row label="Tunnel">
                     <Tag icon={<CheckCircleFilled/>}>Running</Tag>
-                    <Input readOnly value={t.url} aria-label="Tunnel address" style={{width: 330}}/>
-                    <Button size="small" icon={<CopyOutlined/>} aria-label="Copy the tunnel address"
+                    <Input readOnly value={t.url} aria-label="Tunnel address" style={{width: 400, maxWidth: '100%'}}/>
+                    <Button icon={<CopyOutlined/>} aria-label="Copy the tunnel address"
                             onClick={() => copy(t.url, 'Address copied')}>Copy</Button>
                     <Button onClick={() => act('/api/share/tunnel', {action: 'stop'}, 'Tunnel stopped')}>Stop tunnel</Button>
                 </Row>
@@ -261,7 +262,7 @@ export default function SharingCard() {
 
     return (
         <Card title="Sharing">
-            <Row label="Share with friends"
+            <Row label="Share with friends" last={!on}
                  hint={on ? null : 'Friends see your live factory in a browser. Sharing stops when you turn it off or close Satiscope.'}>
                 <Switch aria-label="Share with friends" checked={on}
                         onChange={(v) => act(v ? '/api/share/start' : '/api/share/stop', {})}/>
@@ -270,14 +271,14 @@ export default function SharingCard() {
             {on && !running ? <AddressRow address={info.address} save={(url) => act('/api/share/address', {url: url?.trim() || null}, 'Address saved')}/> : null}
             {on ? (
                 <>
-                    <Flex justify="space-between" align="center" style={{marginTop: 16}}>
+                    <Flex justify="space-between" align="center" style={{marginTop: 16, marginBottom: 8}}>
                         <Typography.Text strong>Friends</Typography.Text>
                         <Button type="primary" onClick={() => setAddOpen(true)}>Add friend</Button>
                     </Flex>
-                    <Table size="small" rowKey="id" pagination={false} dataSource={info.invites || []}
+                    <Table size="small" rowKey="id" pagination={false} scroll={{x: 'max-content'}} dataSource={info.invites || []}
                            locale={{emptyText: 'No friends yet.'}}
                            columns={[
-                               {title: 'Name', dataIndex: 'name'},
+                               {title: 'Name', dataIndex: 'name', render: (n) => <span title={n} style={{display: 'inline-block', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom'}}>{n}</span>},
                                {title: 'Access', render: (_, i) => (i.scope === 'board' ? 'View and edit Work' : 'View')},
                                {
                                    title: 'Last seen',
