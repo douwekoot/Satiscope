@@ -47,6 +47,7 @@ import {
 } from '@ant-design/icons';
 import {C} from '../theme.js';
 import {useCompanion} from '../companion.jsx';
+import {canWriteBoard} from '../boardstore.js';
 import {usePins} from '../map/pins.jsx';
 import {pinsOf} from '../links.js';
 import {areaKey, useCategories} from '../map/cats.jsx';
@@ -93,7 +94,8 @@ function TaskDrawer({
                         toggle,
                         go,
                         pin,
-                        back
+                        back,
+                        canEdit
                     }) {
     const [draft, setDraft] = useState('');
     const x = extra[t.key] || {};
@@ -105,24 +107,28 @@ function TaskDrawer({
             setDraft('');
         }
     };
+    const projectLabel = projectId === 'rules' ? 'Suggested' : projectId === 'none' ? 'Uncategorised' : projects.find((p) => p.id === projectId)?.name || projectId;
+    const phaseLabel = phaseChoices.find((o) => o.value === phaseId)?.label || phaseId;
     return (
         <Modal open onCancel={onClose} footer={null} centered width={560} title={t.area ? t.area.name : 'Task'}>
             <Flex vertical gap={20}>
-                {back || t.area || pin.length || !t.rule ? <Flex gap={8} wrap>
+                {back || t.area || pin.length || (canEdit && !t.rule) ? <Flex gap={8} wrap>
                     {back ? <Button size="small" icon={<ArrowLeftOutlined/>} onClick={back}>Back</Button> : null}
                     {t.area ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `area:${t.area.id}`)}>View
                         on map</Button> : null}
                     {pin.length ? <Button size="small" icon={<AimOutlined/>}
                                           onClick={() => go('map', `taskpins:${t.key}`)}>{pin.length === 1 ? 'View pin on map' : `View ${pin.length} pins on map`}</Button> : null}
-                    {!t.rule ? <Button size="small" icon={<Tabler name="map-pin"/>} onClick={() => {
+                    {canEdit && !t.rule ? <Button size="small" icon={<Tabler name="map-pin"/>} onClick={() => {
                         window.location.hash = `/map?show=${encodeURIComponent(`newpin:${t.key}`)}&title=${encodeURIComponent(t.text)}`;
                     }}>{pin.length ? 'Add another pin' : 'Add pin on map'}</Button> : null}
                 </Flex> : null}
                 <Flex gap={12} align="flex-start">
-                    <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label="Task done"
-                              style={{marginTop: 3}}/>
+                    {canEdit ? <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label="Task done"
+                                         style={{marginTop: 3}}/> : null}
                     <Flex vertical gap={6}>
                         <span style={{fontSize: 15}}>{t.text}</span>
+                        {!canEdit && done[t.key] ? <Tag style={{margin: 0, alignSelf: 'flex-start'}}
+                                                        icon={<CheckOutlined/>}>Done</Tag> : null}
                         {t.rule ? <Tag className="ruletag" style={{margin: 0, alignSelf: 'flex-start'}}
                                        icon={<ControlOutlined/>}>Suggested</Tag> : null}
                         {t.doctor ? <Tag className="ruletag" style={{margin: 0, alignSelf: 'flex-start'}}
@@ -130,8 +136,8 @@ function TaskDrawer({
                     </Flex>
                 </Flex>
                 <Descriptions size="small" column={1} items={[
-                    ...(t.rule && phaseChoices.length < 2 ? [{
-                        key: 'p', label: 'Phase', children: phaseChoices[0]?.label || phaseId
+                    ...(!canEdit || (t.rule && phaseChoices.length < 2) ? [{
+                        key: 'p', label: 'Phase', children: phaseLabel
                     }] : [{
                         key: 'p', label: 'Phase', children: (
                             <Select size="small" style={{width: 220}} value={phaseId} onChange={onPhase}
@@ -167,7 +173,7 @@ function TaskDrawer({
                                     the Doctor</Flex> : 'Added by you'
                     },
                     {
-                        key: 'j', label: 'Project', children: (
+                        key: 'j', label: 'Project', children: canEdit ? (
                             <Select size="small" style={{width: 220}} value={projectId} onChange={onProject}
                                     aria-label="Project"
                                     options={[...(t.rule ? [{
@@ -177,7 +183,7 @@ function TaskDrawer({
                                         value: 'none',
                                         label: 'Uncategorised'
                                     }]}/>
-                        )
+                        ) : projectLabel
                     },
                 ]}/>
                 {t.rule ? null : <div>
@@ -186,22 +192,31 @@ function TaskDrawer({
                         style={{fontSize: 12}}>{subs.filter((s) => s.done).length} of {subs.length} done</Typography.Text></Flex>
                     <List size="small" dataSource={subs} locale={{emptyText: 'No subtasks yet.'}} renderItem={(st) => (
                         <List.Item className={st.done ? 'taskdone' : ''}
-                                   actions={[<Button key="d" size="small" type="text" icon={<DeleteOutlined/>}
+                                   actions={canEdit ? [<Button key="d" size="small" type="text" icon={<DeleteOutlined/>}
                                                      aria-label={`Remove ${st.text}`}
-                                                     onClick={() => put({subs: subs.filter((y) => y.id !== st.id)})}/>]}>
-                            <Checkbox checked={st.done} onChange={() => put({
-                                subs: subs.map((y) => (y.id === st.id ? {
-                                    ...y,
-                                    done: !y.done
-                                } : y))
-                            })}><span className="tasktext">{st.text}</span></Checkbox>
+                                                     onClick={() => put({subs: subs.filter((y) => y.id !== st.id)})}/>] : undefined}>
+                            {canEdit ? (
+                                <Checkbox checked={st.done} onChange={() => put({
+                                    subs: subs.map((y) => (y.id === st.id ? {
+                                        ...y,
+                                        done: !y.done
+                                    } : y))
+                                })}><span className="tasktext">{st.text}</span></Checkbox>
+                            ) : (
+                                <Flex align="center" gap={8}>
+                                    {st.done ? <CheckOutlined style={{color: C.text3, fontSize: 12}} aria-hidden="true"/> : null}
+                                    <span className="tasktext">{st.text}</span>
+                                </Flex>
+                            )}
                         </List.Item>
                     )}/>
-                    <Space.Compact block style={{marginTop: 8}}>
-                        <Input placeholder="Add a subtask" value={draft} onChange={(e) => setDraft(e.target.value)}
-                               onPressEnter={addSub}/>
-                        <Button disabled={!draft.trim()} onClick={addSub}>Add</Button>
-                    </Space.Compact>
+                    {canEdit ? (
+                        <Space.Compact block style={{marginTop: 8}}>
+                            <Input placeholder="Add a subtask" value={draft} onChange={(e) => setDraft(e.target.value)}
+                                   onPressEnter={addSub}/>
+                            <Button disabled={!draft.trim()} onClick={addSub}>Add</Button>
+                        </Space.Compact>
+                    ) : null}
                 </div>}
             </Flex>
         </Modal>
@@ -218,10 +233,10 @@ function TaskList({tasks, done}) {
     );
 }
 
-function ProjectDetails({p, tasks, done, phases, areaName, onClose, onRename, onDelete}) {
+function ProjectDetails({p, tasks, done, phases, areaName, onClose, onRename, onDelete, canEdit}) {
     return (
         <Modal open onCancel={onClose} centered width={520} title={p.name}
-               footer={p.system ? null : [
+               footer={p.system || !canEdit ? null : [
                    <Button key="r" icon={<EditOutlined/>} onClick={onRename}>Rename</Button>,
                    <Button key="d" danger icon={<DeleteOutlined/>} onClick={onDelete}>Delete project</Button>,
                ]}>
@@ -256,10 +271,10 @@ function ProjectDetails({p, tasks, done, phases, areaName, onClose, onRename, on
     );
 }
 
-function PhaseDetails({title, custom, project, tasks, done, onClose, onRename, onDelete}) {
+function PhaseDetails({title, custom, project, tasks, done, onClose, onRename, onDelete, canEdit}) {
     return (
         <Modal open onCancel={onClose} centered width={520} title={title}
-               footer={custom ? [
+               footer={custom && canEdit ? [
                    <Button key="r" icon={<EditOutlined/>} onClick={onRename}>Rename</Button>,
                    <Button key="d" danger icon={<DeleteOutlined/>} onClick={onDelete}>Delete phase</Button>,
                ] : null}>
@@ -343,6 +358,7 @@ export default function Work({go}) {
     const narrow = !Grid.useBreakpoint().md;
     const {modal, message} = AntApp.useApp();
     const {live, status} = useCompanion();
+    const canEdit = canWriteBoard();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const [done, setDone] = useStore('sc-work-done', {});
     const [extra, setExtra] = useStore('sc-work-extra', {});
@@ -585,9 +601,11 @@ export default function Work({go}) {
     /* Right-click on a project in the list on the left. */
     const projectCtx = (p) => [[
         {key: 'details', icon: <EyeOutlined/>, label: 'Open details'},
-        {key: 'rename', icon: <EditOutlined/>, label: 'Rename'},
-        {type: 'divider'},
-        {key: 'delete', icon: <DeleteOutlined/>, label: 'Delete project'},
+        ...(canEdit ? [
+            {key: 'rename', icon: <EditOutlined/>, label: 'Rename'},
+            {type: 'divider'},
+            {key: 'delete', icon: <DeleteOutlined/>, label: 'Delete project'},
+        ] : []),
     ], (key) => {
         if (key === 'details') setProjectOpen(p.id); else if (key === 'rename') askRename('project', p.id, p.name); else deleteProject(p);
     }];
@@ -658,7 +676,7 @@ export default function Work({go}) {
         });
     };
     const fileCtx = [[
-        {key: 'import', icon: <UploadOutlined/>, label: 'Import work list'},
+        ...(canEdit ? [{key: 'import', icon: <UploadOutlined/>, label: 'Import work list'}] : []),
         {key: 'export', icon: <DownloadOutlined/>, label: 'Export work list'},
     ], (key) => (key === 'import' ? fileInput.current?.click() : exportList())];
 
@@ -700,14 +718,18 @@ export default function Work({go}) {
             <List.Item key={t.key}
                        tabIndex={0}
                        className={`taskrow${done[t.key] ? ' taskdone' : ''}${drag === t.key ? ' dragging' : ''}`}
-                       draggable onDragStart={(e) => {
-                e.dataTransfer.setData('text/plain', t.key);
-                e.dataTransfer.effectAllowed = 'move';
-                setDrag(t.key);
-            }} onDragEnd={() => {
-                setDrag(null);
-                setOver(null);
-            }}
+                       {...(canEdit ? {
+                           draggable: true,
+                           onDragStart: (e) => {
+                               e.dataTransfer.setData('text/plain', t.key);
+                               e.dataTransfer.effectAllowed = 'move';
+                               setDrag(t.key);
+                           },
+                           onDragEnd: () => {
+                               setDrag(null);
+                               setOver(null);
+                           },
+                       } : {})}
                        onClick={(e) => {
                            if (!e.target.closest('.ant-checkbox-wrapper, .taskmenu, .ant-dropdown')) setOpenKey(t.key);
                        }}
@@ -735,8 +757,9 @@ export default function Work({go}) {
                        ]}>
                 <div className="taskrow-main">
                     <div className="taskrow-head">
-                        <span className="taskgrip" aria-hidden="true"><HolderOutlined/></span>
-                        <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label={`Done: ${t.text}`}/>
+                        {canEdit ? <span className="taskgrip" aria-hidden="true"><HolderOutlined/></span> : null}
+                        {canEdit ? <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)} aria-label={`Done: ${t.text}`}/>
+                            : done[t.key] ? <CheckOutlined style={{color: C.text3, fontSize: 12}} aria-hidden="true"/> : null}
                         <span className="tasktext" title={t.text}
                               style={{
                                   flex: 1,
@@ -770,25 +793,27 @@ export default function Work({go}) {
     };
     /* Right-click menus (src/contextmenu.jsx): the same actions as the row's and the phase's "…" menus, plus done and details. */
     const taskCtx = (t) => [
-        {key: 'done', icon: <CheckOutlined/>, label: done[t.key] ? 'Mark not done' : 'Mark done'},
+        ...(canEdit ? [{key: 'done', icon: <CheckOutlined/>, label: done[t.key] ? 'Mark not done' : 'Mark done'}] : []),
         {key: 'open', icon: <EyeOutlined/>, label: 'Open details'},
         ...(t.area ? [{key: 'map', icon: <AimOutlined/>, label: 'Show on map'}] : []),
-        {type: 'divider'},
-        {key: 'phase', label: 'Move to phase', children: phaseMenu(t)},
-        {
-            key: 'project',
-            label: 'Move to project',
-            children: projectChoices(t).map((o) => ({
-                key: `pr:${o.value}`,
-                label: o.label,
-                disabled: o.value === projectOf(t)
-            }))
-        },
-        ...(t.rule ? [] : [{type: 'divider'}, {key: 'rename', icon: <EditOutlined/>, label: 'Rename'}, {
-            key: 'delete',
-            icon: <DeleteOutlined/>,
-            label: 'Delete task'
-        }]),
+        ...(canEdit ? [
+            {type: 'divider'},
+            {key: 'phase', label: 'Move to phase', children: phaseMenu(t)},
+            {
+                key: 'project',
+                label: 'Move to project',
+                children: projectChoices(t).map((o) => ({
+                    key: `pr:${o.value}`,
+                    label: o.label,
+                    disabled: o.value === projectOf(t)
+                }))
+            },
+            ...(t.rule ? [] : [{type: 'divider'}, {key: 'rename', icon: <EditOutlined/>, label: 'Rename'}, {
+                key: 'delete',
+                icon: <DeleteOutlined/>,
+                label: 'Delete task'
+            }]),
+        ] : []),
     ];
     const taskPick = (t, key) => {
         if (key === 'done') toggle(t.key); else if (key === 'open') setOpenKey(t.key); else if (key === 'map') go('map', `area:${t.area.id}`);
@@ -797,7 +822,7 @@ export default function Work({go}) {
     };
     const phaseCtx = (ci, pid, title) => [[
         {key: 'details', icon: <EyeOutlined/>, label: 'Open phase details'},
-        ...(ci < 0 ? [] : [
+        ...(ci < 0 || !canEdit ? [] : [
             {type: 'divider'},
             {key: 'rename', icon: <EditOutlined/>, label: 'Rename phase'},
             {key: 'up', icon: <ArrowUpOutlined/>, label: 'Move phase up', disabled: ci === 0},
@@ -840,8 +865,8 @@ export default function Work({go}) {
                   options={scopeItems.map((s) => ({value: s.key, label: `${s.label} (${s.n})`}))}/>
         : (
             <Card size="small" title="Projects" className="projnav"
-                  extra={<Button size="small" type="text" icon={<PlusOutlined/>}
-                                 onClick={() => setAdding(true)}>New</Button>}>
+                  extra={canEdit ? <Button size="small" type="text" icon={<PlusOutlined/>}
+                                           onClick={() => setAdding(true)}>New</Button> : null}>
                 <Menu mode="inline" selectedKeys={[scope]} onClick={(e) => setScope(e.key)}
                       style={{borderInlineEnd: 0, background: 'transparent'}}
                       items={scopeItems.flatMap((s) => [...(s.system ? [{type: 'divider'}] : []), {
@@ -849,7 +874,7 @@ export default function Work({go}) {
                           className: `${s.system ? 'sysitem' : ''}${over === `pr:${s.key}` ? ' dropon' : ''}`,
                           icon: s.icon,
                           label: <Flex justify="space-between"
-                                       align="center" {...dropOn(`pr:${s.key}`, dragT && canProject(dragT, s.key), () => setProject(dragT, s.key))}
+                                       align="center" {...dropOn(`pr:${s.key}`, canEdit && dragT && canProject(dragT, s.key), () => setProject(dragT, s.key))}
                                        onContextMenu={projects.some((p) => p.id === s.key) ? withContext(...projectCtx(projects.find((p) => p.id === s.key)))
                                            : s.key === 'all' || s.key === 'none' || s.key === 'rules' ? withContext([{
                                                key: 'details',
@@ -899,7 +924,7 @@ export default function Work({go}) {
                           </Flex>
                       ) : null}>
                     <Flex align="center" wrap gap={8} style={{marginBottom: 8}} onContextMenu={withContext(...fileCtx)}>
-                        {cur.rules ? null : (
+                        {!canEdit || cur.rules ? null : (
                             <Space.Compact size="small" block style={{flex: '1 1 240px', maxWidth: 420}}>
                                 <Input size="small"
                                        aria-label="Add a task"
@@ -920,23 +945,30 @@ export default function Work({go}) {
                             <span>Show suggested <span className="num" style={{color: C.text3}}>{sugN}</span></span>
                         </Flex> : null}
 
-                        {isProject && group === 'phase' ? <Button size="small" icon={<PlusOutlined/>} onClick={() => {
+                        {canEdit && isProject && group === 'phase' ? <Button size="small" icon={<PlusOutlined/>} onClick={() => {
                             phaseForm.resetFields();
                             setPhaseModal({});
                         }}>Add phase</Button> : null}
-                        {narrow ? <Button size="small" icon={<PlusOutlined/>} onClick={() => setAdding(true)}>New
+                        {canEdit && narrow ? <Button size="small" icon={<PlusOutlined/>} onClick={() => setAdding(true)}>New
                             project</Button> : null}
-                        <Space.Compact size="small" style={{marginLeft: 'auto'}}>
-                            <Button size="small" icon={<UploadOutlined/>}
-                                    onClick={() => fileInput.current?.click()}>Import</Button>
-                            <Button size="small" icon={<DownloadOutlined/>} onClick={exportList}>Export</Button>
-                        </Space.Compact>
-                        <input ref={fileInput} type="file" accept={`${EXTENSION},.json,application/json`} hidden
-                               aria-label="Import a work list file"
-                               onChange={(e) => {
-                                   importList(e.target.files?.[0]);
-                                   e.target.value = '';
-                               }}/>
+                        {canEdit ? (
+                            <Space.Compact size="small" style={{marginLeft: 'auto'}}>
+                                <Button size="small" icon={<UploadOutlined/>}
+                                        onClick={() => fileInput.current?.click()}>Import</Button>
+                                <Button size="small" icon={<DownloadOutlined/>} onClick={exportList}>Export</Button>
+                            </Space.Compact>
+                        ) : (
+                            <Button size="small" icon={<DownloadOutlined/>} onClick={exportList}
+                                    style={{marginLeft: 'auto'}}>Export</Button>
+                        )}
+                        {canEdit ? (
+                            <input ref={fileInput} type="file" accept={`${EXTENSION},.json,application/json`} hidden
+                                   aria-label="Import a work list file"
+                                   onChange={(e) => {
+                                       importList(e.target.files?.[0]);
+                                       e.target.value = '';
+                                   }}/>
+                        ) : null}
                     </Flex>
                     {startTasks.length ? <Card size="small" title="Start here"
                                                extra={<Flex align="center" gap={8}><span className="sub">Top 3 suggested</span>
@@ -948,7 +980,7 @@ export default function Work({go}) {
                     {groups.length ? groups.map(([title, r, pid]) => {
                         const ci = myPhases.findIndex((x) => x.id === pid);
                         const target = `ph:${pid}`;
-                        const canDrop = group === 'phase' && pid && dragT && canPhase(dragT, pid) && phaseOf(dragT) !== pid;
+                        const canDrop = canEdit && group === 'phase' && pid && dragT && canPhase(dragT, pid) && phaseOf(dragT) !== pid;
                         return (
                             <div key={pid || title}
                                  className={`phasegroup${over === target ? ' dropon' : ''}${canDrop ? ' dropok' : ''}`} {...dropOn(target, canDrop, () => setPhase(dragT, pid))}
@@ -957,7 +989,7 @@ export default function Work({go}) {
                                     <Flex align="center" gap={8}>
                                         <Typography.Text type="secondary" className="num"
                                                          style={{fontSize: 12}}>{r.filter((t) => !done[t.key]).length} open</Typography.Text>
-                                        {ci >= 0 ? (
+                                        {ci >= 0 && canEdit ? (
                                             <Dropdown trigger={['click']} menu={{
                                                 items: phaseCtx(ci, pid, title)[0],
                                                 onClick: ({key}) => phaseCtx(ci, pid, title)[1](key),
@@ -970,7 +1002,7 @@ export default function Work({go}) {
                                 </Flex>
                                 <List size="small" dataSource={r} renderItem={row}
                                       locale={{emptyText: pid === 'own' ? 'Drop a task here to remove its phase' : 'No tasks in this phase'}}/>
-                                {group === 'phase' && pid && !cur.rules ?
+                                {canEdit && group === 'phase' && pid && !cur.rules ?
                                     <PhaseAdd label={title} onAdd={(text) => addTask(text, pid)}/> : null}
                             </div>
                         );
@@ -983,7 +1015,7 @@ export default function Work({go}) {
                                      projectId={projectOf(openT)} onProject={(p) => setProject(openT, p)}
                                      onClose={() => setOpenKey(null)} done={done} toggle={toggle} go={go}
                                      pin={pinsOf(openT).map((id) => pins.find((p) => p.id === id)).filter(Boolean)}
-                                     back={backToMap}/> : null}
+                                     back={backToMap} canEdit={canEdit}/> : null}
                 {projectOpen && (projects.some((p) => p.id === projectOpen) || ['all', 'none', 'rules'].includes(projectOpen)) ? (() => {
                     const p = projects.find((x) => x.id === projectOpen) || {
                         id: projectOpen,
@@ -998,7 +1030,7 @@ export default function Work({go}) {
                                                setProjectOpen(null);
                                                askRename('project', p.id, p.name);
                                            }}
-                                           onDelete={() => deleteProject(p)}/>;
+                                           onDelete={() => deleteProject(p)} canEdit={canEdit}/>;
                 })() : null}
                 {phaseOpen ? (() => {
                     const custom = Object.values(phaseMap).flat().some((x) => x.id === phaseOpen.id);
@@ -1016,7 +1048,7 @@ export default function Work({go}) {
                                          onDelete={() => {
                                              setPhaseOpen(null);
                                              deletePhase(phaseOpen.id, phaseOpen.title);
-                                         }}/>;
+                                         }} canEdit={canEdit}/>;
                 })() : null}
                 <Modal open={!!renameFor} title={renameFor?.kind === 'task' ? 'Rename task' : 'Rename project'}
                        okText="Save" centered

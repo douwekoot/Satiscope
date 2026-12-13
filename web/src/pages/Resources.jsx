@@ -9,6 +9,7 @@ import {useCompanion} from '../companion.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {needLine, shortLine, taskText} from '../resourcetext.js';
 import {useStore} from '../store.js';
+import {canWriteBoard} from '../boardstore.js';
 import {ItemIcon} from '../itemicon.jsx';
 import {C} from '../theme.js';
 
@@ -115,6 +116,7 @@ function StateCell({r}) {
 
 export default function Resources({go}) {
     const narrow = !Grid.useBreakpoint().lg;
+    const canEdit = canWriteBoard();
     const book = useBook();
     const [scope, setScope] = useStore('sc-res-area', undefined);
     const [filter, setFilter] = useStore('sc-res-filter', 'all');
@@ -257,7 +259,7 @@ export default function Resources({go}) {
                         ) : null}
                         <Flex gap={8}>
                             <Button icon={<PlusOutlined/>} onClick={() => setNeeds([...needs, {name: selected.name, kind: 'amount', value: 100}])}>Add item</Button>
-                            <Button type="primary" disabled={!shortNeeds.length || allAdded} onClick={addToWork}>{allAdded ? 'Added to Work' : 'Add to Work'}</Button>
+                            {canEdit ? <Button type="primary" disabled={!shortNeeds.length || allAdded} onClick={addToWork}>{allAdded ? 'Added to Work' : 'Add to Work'}</Button> : null}
                         </Flex>
                     </Flex>
                 </Flex>

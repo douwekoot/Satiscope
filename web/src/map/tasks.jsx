@@ -3,9 +3,11 @@
 // page's own tasks (localStorage `sc-work-user`): a pin task carries `pin`, an area task carries `area`.
 import {useState} from 'react';
 import {Button, Checkbox, Flex, Input, List, Space} from 'antd';
-import {ArrowRightOutlined, CloseOutlined} from '@ant-design/icons';
+import {ArrowRightOutlined, CheckOutlined, CloseOutlined} from '@ant-design/icons';
 import {Tabler} from '../tabler.jsx';
 import {pinsOf} from '../links.js';
+import {canWriteBoard} from '../boardstore.js';
+import {C} from '../theme.js';
 
 /** { [pinId]: open task count } for the pin badge. */
 export const pinTaskCounts = (userTasks, done) => {
@@ -18,6 +20,7 @@ export const pinTaskCounts = (userTasks, done) => {
 export const workLink = (taskKey, from) => `#/work?show=${encodeURIComponent(`task:${taskKey}`)}${from ? `&from=${encodeURIComponent(from)}` : ''}`;
 
 export function TaskBlock({tasks, done, toggle, from, onCreate}) {
+    const canEdit = canWriteBoard();
     const [adding, setAdding] = useState(false);
     const [text, setText] = useState('');
     const save = () => {
@@ -34,8 +37,9 @@ export function TaskBlock({tasks, done, toggle, from, onCreate}) {
                 <List size="small" dataSource={tasks} renderItem={(t) => (
                     <List.Item key={t.key} className={`mrow${done[t.key] ? ' taskdone' : ''}`}>
                         <Flex align="center" gap={8} style={{width: '100%', minWidth: 0}}>
-                            <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)}
-                                      aria-label={`Done: ${t.text}`}/>
+                            {canEdit ? <Checkbox checked={!!done[t.key]} onChange={() => toggle(t.key)}
+                                                 aria-label={`Done: ${t.text}`}/>
+                                : done[t.key] ? <CheckOutlined style={{color: C.text3, fontSize: 12}} aria-hidden="true"/> : null}
                             <span style={{flex: 1, minWidth: 0, overflowWrap: 'anywhere'}}>{t.text}</span>
                             <Button size="small" type="link" onClick={() => {
                                 window.location.hash = workLink(t.key, from).slice(1);
@@ -44,7 +48,7 @@ export function TaskBlock({tasks, done, toggle, from, onCreate}) {
                     </List.Item>
                 )}/>
             ) : <div className="sub" style={{marginLeft: 0}}>No tasks linked yet.</div>}
-            {adding ? (
+            {!canEdit ? null : adding ? (
                 <Space.Compact block style={{marginTop: 8}} onKeyDown={(e) => {
                     if (e.key === 'Escape') {
                         e.stopPropagation();

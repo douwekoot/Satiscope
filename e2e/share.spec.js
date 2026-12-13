@@ -85,6 +85,81 @@ test('revoking ends a friend at once', async ({browser}) => {
     await ctx.close();
 });
 
+test('a view-only friend sees Work without edit controls; a board friend keeps them', async ({browser}) => {
+    const task = {key: 'e2e-ro', text: 'Check iron line', phase: 'own', project: 'none', area: null};
+    const before = await (await api.get('/api/board')).json();
+    const rev = before.keys?.['sc-work-user']?.rev ?? 0;
+    expect((await host('/api/board', {set: {'sc-work-user': {rev, value: [task]}}})).ok()).toBeTruthy();
+
+    // View-only friend: no edit controls on Work, Simple mode Work, Doctor, or Resources
+    const roCtx = await browser.newContext();
+    const ro = await roCtx.newPage();
+    await ro.goto(await invite('Viewer', 'read'));
+    await expect(ro.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
+
+    await ro.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Work'}).click();
+    await expect(ro.getByRole('heading', {name: 'Work', exact: true, level: 1})).toBeVisible();
+    await expect(ro.getByText('Check iron line')).toBeVisible();
+    await expect(ro.getByLabel('Add a task')).toHaveCount(0);
+    await expect(ro.getByRole('button', {name: /New/})).toHaveCount(0);
+    await expect(ro.getByRole('button', {name: 'Import'})).toHaveCount(0);
+    await expect(ro.getByRole('button', {name: 'Export'})).toBeVisible();
+    await expect(ro.getByRole('button', {name: 'Add task'})).toHaveCount(0);
+    await expect(ro.getByLabel('Done: Check iron line')).toHaveCount(0);
+
+    // Row "…" menu has Open details only (no Mark done, Move, Rename, Delete)
+    await ro.getByLabel('Actions for Check iron line').click();
+    await expect(ro.getByRole('menuitem', {name: 'Open details'})).toBeVisible();
+    for (const label of ['Mark done', 'Move to phase', 'Move to project', 'Rename', 'Delete task']) {
+        await expect(ro.getByRole('menuitem', {name: label})).toHaveCount(0);
+    }
+    await ro.getByRole('menuitem', {name: 'Open details'}).click();
+    const dlg = ro.getByRole('dialog');
+    await expect(dlg).toBeVisible();
+    await expect(dlg.getByLabel('Task done')).toHaveCount(0);
+    await expect(dlg.getByPlaceholder('Add a subtask')).toHaveCount(0);
+    await expect(dlg.getByRole('button', {name: /Add pin on map/i})).toHaveCount(0);
+    await ro.keyboard.press('Escape');
+
+    // Doctor: no Add to Work button or fix checkboxes
+    await ro.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Doctor'}).click();
+    await expect(ro.getByRole('heading', {name: 'Doctor', exact: true, level: 1})).toBeVisible();
+    await expect(ro.getByRole('button', {name: 'Add to Work'})).toHaveCount(0);
+    await expect(ro.locator('.dfix .ant-checkbox-input')).toHaveCount(0);
+
+    // Resources: no Add to Work button
+    await ro.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Resources'}).click();
+    await expect(ro.getByRole('heading', {name: 'Resources', exact: true, level: 1})).toBeVisible();
+    await expect(ro.getByRole('button', {name: 'Add to Work'})).toHaveCount(0);
+
+    // Simple mode Work: no checkbox on task rows
+    await ro.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Dashboard'}).click();
+    await expect(ro.getByRole('heading', {name: 'Dashboard', exact: true, level: 1})).toBeVisible();
+    await ro.getByRole('button', {name: 'Simple'}).click();
+    const sw = ro.getByRole('complementary', {name: 'Work list'});
+    await expect(sw).toBeVisible();
+    await expect(sw.getByText('Check iron line')).toBeVisible();
+    await expect(sw.locator('.ant-checkbox-input')).toHaveCount(0);
+    await roCtx.close();
+
+    // View and edit Work friend: keeps edit controls on Work
+    const rwCtx = await browser.newContext();
+    const rw = await rwCtx.newPage();
+    await rw.goto(await invite('Editor', 'board'));
+    await expect(rw.getByText(/edit Work/)).toBeVisible({timeout: 15000});
+    await rw.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Work'}).click();
+    await expect(rw.getByRole('heading', {name: 'Work', exact: true, level: 1})).toBeVisible();
+    await expect(rw.getByLabel('Add a task')).toBeVisible();
+    await expect(rw.getByRole('button', {name: /New/})).toBeVisible();
+    await expect(rw.getByRole('button', {name: 'Import'})).toBeVisible();
+    await expect(rw.getByLabel('Done: Check iron line')).toBeVisible();
+    await rwCtx.close();
+
+    // Clean up board
+    const after = await (await api.get('/api/board')).json();
+    await host('/api/board', {set: {'sc-work-user': {rev: after.keys?.['sc-work-user']?.rev ?? 0, value: []}}});
+});
+
 test('the host sees the Sharing card with the friends', async ({page}) => {
     await page.goto('/#/settings');
     await page.getByText('Sharing', {exact: true}).first().click();

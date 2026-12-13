@@ -87,6 +87,7 @@ import {CategoryPick, ManageCategories, NO_CAT, areaKey, useCategories} from '..
 import {DRAW_COLORS, DrawForm, SHAPE_NAMES} from '../map/draw.jsx';
 import {hasPin, pinsOf} from '../links.js';
 import {TaskBlock, pinTaskCounts} from '../map/tasks.jsx';
+import {canWriteBoard} from '../boardstore.js';
 import {FloorsPanel} from '../map/floors.jsx';
 import {
     PIN_KINDS,
@@ -1184,7 +1185,7 @@ export default function MapPage({go}) {
     const pinShown = useRef(false);
     useEffect(() => {
         if (pinShown.current || !initialShow) return;
-        if (initialShow.startsWith('newpin:')) {
+        if (canWriteBoard() && initialShow.startsWith('newpin:')) {
             pinShown.current = true;
             setLinkTask(initialShow.slice(7));
             setLinkTitle(decodeURIComponent(new URLSearchParams(window.location.hash.split('?')[1] || '').get('title') || ''));

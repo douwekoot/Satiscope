@@ -6,7 +6,9 @@ import {AimOutlined, CheckOutlined, CloseOutlined, EyeOutlined, FilterOutlined} 
 import {withContext} from '../contextmenu.jsx';
 import {useStore} from '../store.js';
 import {useWorkList, workGroups} from '../workdata.js';
+import {canWriteBoard} from '../boardstore.js';
 import {headOf} from '../shared.js';
+import {C} from '../theme.js';
 
 export const WORK0 = {open: null, scope: 'all', group: 'phase'};
 
@@ -15,6 +17,7 @@ export default function SimpleWork({M, open, onClose}) {
     const [showDone, setShowDone] = useStore('sc-work-show-done', false);
     const [showSug, setShowSug] = useStore('sc-work-show-suggested', false);
     const W = useWorkList(M);
+    const canEdit = canWriteBoard();
     // A remembered project that was deleted since falls back to All tasks.
     const scope = ['all', 'none', 'rules'].includes(opt.scope) || W.projects.some((p) => p.id === opt.scope) ? opt.scope : 'all';
     const group = scope !== 'all' && opt.group === 'project' ? 'phase' : opt.group;
@@ -49,7 +52,7 @@ export default function SimpleWork({M, open, onClose}) {
     );
 
     const ctx = (t) => [[
-        {key: 'done', icon: <CheckOutlined/>, label: W.done[t.key] ? 'Mark not done' : 'Mark done'},
+        ...(canEdit ? [{key: 'done', icon: <CheckOutlined/>, label: W.done[t.key] ? 'Mark not done' : 'Mark done'}] : []),
         {key: 'work', icon: <EyeOutlined/>, label: 'Open in Work'},
         ...(t.area ? [{key: 'map', icon: <AimOutlined/>, label: 'Show on map'}] : []),
     ], (k) => (k === 'done' ? W.toggle(t.key) : k === 'map' ? open('map', `area:${t.area.id}`) : open('work', `task:${t.key}`))];
@@ -74,8 +77,9 @@ export default function SimpleWork({M, open, onClose}) {
                         {rows.map((t) => (
                             <div key={t.key} className={`simplework-row${W.done[t.key] ? ' taskdone' : ''}`}
                                  onContextMenu={withContext(...ctx(t))}>
-                                <Checkbox checked={!!W.done[t.key]} onChange={() => W.toggle(t.key)}
-                                          aria-label={`Done: ${t.text}`}/>
+                                {canEdit ? <Checkbox checked={!!W.done[t.key]} onChange={() => W.toggle(t.key)}
+                                                     aria-label={`Done: ${t.text}`}/>
+                                    : W.done[t.key] ? <CheckOutlined style={{color: C.text3, fontSize: 12}} aria-hidden="true"/> : null}
                                 <button type="button" className="simplework-text" title={t.text}
                                         onClick={() => open('work', `task:${t.key}`)}>
                                     <span className="tasktext">{t.rule ? headOf(t.text) : t.text}</span>

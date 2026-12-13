@@ -17,6 +17,7 @@ import {
 import {C} from './theme.js';
 import {Mark, RefMark, cropBox, fmt, isRed} from './common.jsx';
 import {useStore} from './store.js';
+import {canWriteBoard} from './boardstore.js';
 import {useCompanion, useStaticLayers} from './companion.jsx';
 import {buildModel} from './model.jsx';
 import MiniMap from './map/MiniMap.jsx';
@@ -109,6 +110,7 @@ function Coverage({d}) {
 /* Each fix: its check-off, what to do and what it gives, the value now and after, and Add to Work. */
 function Fixes({d}) {
     const [done, setDone] = useStore('sc-work-done', {});
+    const canEdit = canWriteBoard();
     const tick = (i) => {
         const k = fixKey(d.key, i);
         const n = {...done};
@@ -150,7 +152,8 @@ function Fixes({d}) {
                         key: 'f',
                         render: (_, r) => (
                             <Flex gap={10} align="flex-start">
-                                <Checkbox checked={r.done} onChange={() => tick(r.i)} aria-label={`Done: ${r.what}`}/>
+                                {canEdit ? <Checkbox checked={r.done} onChange={() => tick(r.i)} aria-label={`Done: ${r.what}`}/>
+                                    : r.done ? <CheckOutlined style={{color: C.text3, fontSize: 12, marginTop: 4}} aria-hidden="true"/> : null}
                                 <div style={{minWidth: 0}}>
                                     <div className="tasktext" style={{color: r.done ? C.text3 : C.text}}>
                                         {r.what}
@@ -162,13 +165,13 @@ function Fixes({d}) {
                     },
                     {title: 'Now', key: 'n', align: 'right', width: 88, render: (_, r) => val(r.now)},
                     {title: 'Target', key: 't', align: 'right', width: 92, render: (_, r) => val(r.target)},
-                    {
+                    ...(canEdit ? [{
                         title: <span className="vh">Work</span>,
                         key: 'w',
                         align: 'right',
                         width: 168,
                         render: (_, r) => <WorkToggle d={d} i={r.i} what={r.what}/>,
-                    },
+                    }] : []),
                 ]}
             />
         </div>
