@@ -17,7 +17,7 @@ const prepOnce = (st) => {
 };
 
 /* box = [x, y, w, h] in metres; focus = machines and trains = trains to ring; picked = the selected machine. */
-export default function MiniMap({M, focus = [], trains = [], box, picked, label, hiLines}) {
+export default function MiniMap({M, focus = [], trains = [], box, picked, label, hiLines, extraLayers = []}) {
     const canvas = useRef(null);
     const wrap = useRef(null);
     const st = useStaticLayers();
@@ -25,7 +25,7 @@ export default function MiniMap({M, focus = [], trains = [], box, picked, label,
     const [layers] = useStore('sc-map-layers', LAYERS0);
     const [mode] = useStore('sc-map-bg', 'dark');
     const bg = useWorldBg(mode);
-    const L = useMemo(() => new Set(layers.filter((l) => l !== 'grid' && l !== 'areas' && l !== 'areaboxes' && l !== 'drawings' && l !== 'pins' && l !== 'players')), [layers]);
+    const L = useMemo(() => new Set([...layers.filter((l) => l !== 'grid' && l !== 'areas' && l !== 'areaboxes' && l !== 'drawings' && l !== 'pins' && l !== 'players'), ...extraLayers]), [layers, extraLayers.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
     const problemIds = useMemo(() => problemIdsOf(M), [M]);
     const ringIds = useMemo(() => new Set([...focus.map((x) => x.id), ...trains.map((x) => x.id)]), [focus, trains]);
     const props = {

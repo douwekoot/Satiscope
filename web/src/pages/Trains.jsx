@@ -20,18 +20,29 @@ const TSTATE = {
 const ORDER = ['derailed', 'stopped', 'docked', 'moving'];
 
 const Vehicles = lazy(() => import('./Vehicles.jsx'));
+const PortsAndStations = lazy(() => import('./Vehicles.jsx').then((m) => ({default: m.PortsAndStations})));
 
-/* Transport: Trains and Vehicles (drones, trucks, tractors) as tabs; the tab is remembered. */
+/* Transport: Trains, Vehicles (drones, trucks, tractors) and Ports & stations as tabs; the tab is remembered. */
 export default function Transport({go}) {
     const {live} = useCompanion();
     const [tab, setTab] = useStore('sc-transport-tab', 'trains');
     const nV = (live?.vehicles || []).length;
     const attn = (live?.vehicles || []).filter((v) => v.state === 'stuck' || v.state === 'nofuel').length;
+    const ports = live?.dronePorts || [];
+    const nS = ports.length + (live?.truckStations || []).length;
+    const lowFuel = ports.filter((p) => p.fuelAmount === 0 || p.status === 'Not Enough Fuel').length;
     return (
         <div className="stack">
-            <Segmented value={tab} onChange={setTab} options={[{value: 'trains', label: 'Trains'},
-                {value: 'vehicles', label: `Vehicles${nV ? ` ${nV}` : ''}${attn ? ` · ${attn} need attention` : ''}`}]}/>
-            {tab === 'vehicles' ? <Suspense fallback={<Card size="small" loading/>}><Vehicles go={go}/></Suspense> : <Trains go={go}/>}
+            <Segmented value={tab} onChange={setTab} options={[
+                {value: 'trains', label: 'Trains'},
+                {value: 'vehicles', label: `Vehicles${nV ? ` ${nV}` : ''}${attn ? ` · ${attn} need attention` : ''}`},
+                {value: 'stations', label: `Ports & stations${nS ? ` ${nS}` : ''}${lowFuel ? ` · ${lowFuel} low fuel` : ''}`},
+            ]}/>
+            {tab === 'vehicles'
+                ? <Suspense fallback={<Card size="small" loading/>}><Vehicles go={go}/></Suspense>
+                : tab === 'stations'
+                    ? <Suspense fallback={<Card size="small" loading/>}><PortsAndStations/></Suspense>
+                    : <Trains go={go}/>}
         </div>
     );
 }

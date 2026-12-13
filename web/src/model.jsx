@@ -141,6 +141,8 @@ export function buildModel(live, status) {
         xy: [m(t.x), m(t.y)]
     }));
     const vehicles = (live?.vehicles || []).map((v) => ({...v, xy: [m(v.x), m(v.y)]}));
+    const dronePorts = (live?.dronePorts || []).map((p) => ({...p, xy: [m(p.x), m(p.y)]}));
+    const truckStations = (live?.truckStations || []).map((p) => ({...p, xy: [m(p.x), m(p.y)]}));
     const players = (live?.players || []).map((p) => ({
         name: p.name,
         online: p.online,
@@ -362,6 +364,8 @@ export function buildModel(live, status) {
         stations,
         trains,
         vehicles,
+        dronePorts,
+        truckStations,
         players,
         power,
         items,
