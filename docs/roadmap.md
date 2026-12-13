@@ -7,13 +7,14 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 ## Done
 
 - Step 0: branch cleanup, CI on pull requests, no AI tip pass, demo mode, browser tests.
-- New app (React, Ant Design): Dashboard, Overview, Doctor, Map, Work, Power, Transport, Storage, Settings, Server, Resources.
+- New app (React, Ant Design): Dashboard, Overview, Doctor, Map, Work, Power, Transport, Storage, Settings, Multiplayer, Server, Resources.
 - Headless core, saved history and charts, power forecast, Windows alerts, save backups and in-app restore.
 - Save fallback (map without the game), world switching, minimap overlay, Server tab (tried on a real server).
 - Map pins, drawings, area categories, network colours and editing, power network filter, area preview box.
 - Resources page, item search, Work needs list, follow player, chart gaps, update restart countdown.
 - Vehicles and sink code (`src/vehicles.js`, `src/sink.js`); field names not yet checked against real FRM data.
 - Multiplayer wave A (`docs/sharing.md`): share port, invite links, Work board on the host, friend view, Discord webhook, Sharing card.
+- Multiplayer tab with one-click Cloudflare Tunnel plugin install and remove (also in Settings > Sharing).
 - View-only friends see no Work edit controls.
 - Sharing card layout fixed at 960 and 1440 px.
 - A friend whose host stopped sharing or rejects the link sees a card instead of a stale page.
