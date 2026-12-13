@@ -32,7 +32,7 @@ Routes on the share port:
 
 Anything else is `404`. A wrong `Host` gets `421`, and a missing cookie gets `401`.
 
-Limits: 20 requests per second per session with a burst of 40 (`429`); 150 requests in flight (`503 Busy`); redeem at 10 tries per minute per IP and 120 in all (`429`); 3 devices per link, the oldest is dropped; 3 event streams per session and 100 in all; 20 invites at most; history at 4 new queries per 10 s for all friends, ranges up to 31 days, at most 1000 points; board bodies up to 256 KiB.
+Limits: 20 requests per second per session with a burst of 40 (`429`), and separately for the app's files (page, scripts, fonts, images) 20 per second with a burst of 80; 150 requests in flight (`503 Busy`); redeem at 10 tries per minute per IP and 120 in all (`429`); 3 devices per link, the oldest is dropped; 3 event streams per session and 100 in all; 20 invites at most; history at 4 new queries per 10 s for all friends, ranges up to 31 days, at most 1000 points; board bodies up to 256 KiB.
 
 Host routes on the main port: `GET /api/share` returns `{on, port, address, addressFromTunnel, offAt, options, tunnel, invites}`. The POST routes take same-Origin JSON only.
 
