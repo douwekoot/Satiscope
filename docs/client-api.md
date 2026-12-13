@@ -11,7 +11,7 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 - Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` get `403` (DNS rebinding guard).
 - Everything is JSON unless noted. Some refusals are plain text: the `Host` check, a `405` for another method, and the `403` of settings, backups, board and update. `GET` is the only method except these writes: `POST /api/settings`,
   `/api/backups/{now,restore}`, `/api/update/{check,install,token}`, `/api/alerts/test`, `/api/areas/edit`,
-  `/api/floors/name`, `/api/board`, `/api/plugins`, `/api/plugins/<id>[/restart]`, `/api/worlds/{view,edit,delete,folder}`, `/api/server/*`, `/api/game/{launch,quit}`, `/api/share/*` and `/api/stop` (when the companion has a stop handler).
+  `/api/floors/name`, `/api/board`, `/api/plugins`, `/api/plugins/<id>[/restart]`, `/api/worlds/{view,edit,delete,folder}`, `/api/server/*`, `/api/game/{launch,quit}`, `/api/share/*`, `/api/system/cloudflared/*` and `/api/stop` (when the companion has a stop handler).
 - No authentication: reaching the port means being on this machine. The FRM token is never part of any response.
 - The data is a snapshot of the last poll (default every 30 s). Offline: `status.online` is false and the data
   falls back to the newest save (`status.save`): `live` then holds the save's machines (recipe, clock, productivity
@@ -42,9 +42,16 @@ Host routes on the main port: `GET /api/share` returns `{on, port, address, addr
 - `POST /api/share/invite`: `{name, scope: read|board, days}` returns `{id, link, info}`. The link is shown once.
 - `POST /api/share/rotate`: `{id}` returns a new link; the old one stops working.
 - `POST /api/share/revoke`: `{id}`.
-- `POST /api/share/options`: any of `showInventory`, `autoOffHours` (0 to 72), `expiryDays` (1 to 30), `port`, `cloudflared`.
+- `POST /api/share/options`: any of `showInventory`, `autoOffHours` (0 to 72), `expiryDays` (1 to 30), `port`. `cloudflared` names a program to run, so it is set in the settings file only and `400` here.
 - `POST /api/share/discord`: `{url}` sets the Discord webhook, `{url: null}` removes it. `409` without Discord support, `400` for a bad address.
-- `POST /api/share/tunnel`: `{action: start|stop|check}`. `409` when sharing is off or no tunnel program is set up.
+- `POST /api/share/tunnel`: `{action: start|stop|check}`. `409` when sharing is off or no tunnel program is set up. `tunnel` in `GET /api/share` is `{state: stopped|starting|running|notfound|error, found, url, message}`.
+
+The system plugin that installs cloudflared (host only, the POST routes take same-Origin JSON):
+
+- `GET /api/system/cloudflared` returns `{id, name, description, supported, installed: {version, size}|null, latest: {version, size}|null, busy: checking|downloading|removing|null, progress: 0..1|null, error, source}`. Poll it about once a second while `busy` is set.
+- `POST /api/system/cloudflared/check` `{}` asks GitHub for the newest release and fills `latest`. A failure is in `error`.
+- `POST /api/system/cloudflared/install` `{version}` downloads the version `check` returned, after the user confirmed it. It answers at once; `409` for another version or while busy. When `installed` is set, send `{action: check}` to `/api/share/tunnel`.
+- `POST /api/system/cloudflared/remove` `{}` stops the tunnel and deletes the installed program.
 
 Board (host routes on the main port and friend routes on the share port; the host app shows the same list through `GET/POST /api/board`):
 

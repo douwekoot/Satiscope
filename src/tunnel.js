@@ -1,18 +1,32 @@
 // Starts an installed cloudflared as a quick tunnel to the share listener and reads the address it prints.
-// Nothing is downloaded. Satiscope stops only the process it started (on Stop, and when the companion closes).
+// Nothing is downloaded here (src/cloudflared.js installs it when the user asks). Satiscope stops only the process it started (on Stop, and when the companion closes).
 import {spawn} from 'node:child_process';
 import {EventEmitter} from 'node:events';
+import {existsSync} from 'node:fs';
+import path from 'node:path';
 
 const URL_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
 
+/** cloudflared on the PATH as a full path. Windows would otherwise look in the current folder first. */
+export function findOnPath(env = process.env, platform = process.platform) {
+    const name = platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
+    for (const dir of String(env.PATH ?? env.Path ?? '').split(path.delimiter)) {
+        if (dir && path.isAbsolute(dir) && existsSync(path.join(dir, name))) return path.join(dir, name);
+    }
+    return null;
+}
+
 export class Tunnel extends EventEmitter {
     /**
-     * @param command program to run (default cloudflared, found on the PATH)
+     * @param command program to run; wins over resolve
+     * @param resolve async () => path of the program Satiscope installed, or null for cloudflared on the PATH
      * @param args (port) => argument list; the default is a quick tunnel to the share port
      */
-    constructor({command = null, args = null, waitMs = 30000} = {}) {
+    constructor({command = null, resolve = null, args = null, waitMs = 30000} = {}) {
         super();
-        this.command = command || 'cloudflared';
+        this.command = command;
+        this.resolve = resolve;
+        this.starting = false;
         this.args = args ?? ((port) => ['tunnel', '--url', `http://127.0.0.1:${port}`, '--no-autoupdate']);
         this.waitMs = waitMs;
         this.child = null;
@@ -27,8 +41,29 @@ export class Tunnel extends EventEmitter {
         return {state: this.state, found: this.found, url: this.url, message: this.message};
     }
 
+    async #program() {
+        const program = this.command || await this.resolve?.() || findOnPath();
+        if (!program) throw Object.assign(new Error('cloudflared was not found'), {code: 'ENOENT'});
+        return program;
+    }
+
     /** Is the program installed? Runs `<program> --version`, no shell. */
-    detect() {
+    async detect() {
+        let program;
+        try {
+            program = await this.#program();
+        } catch (e) {
+            this.found = false;
+            if (!this.child) {
+                this.state = e.code === 'ENOENT' ? 'notfound' : 'error';
+                this.message = e.code === 'ENOENT' ? null : e.message;
+            }
+            return false;
+        }
+        if (this.state === 'error' && !this.child) {
+            this.state = 'stopped';
+            this.message = null;
+        }
         return new Promise((resolve) => {
             let done = false;
             const end = (ok) => {
@@ -40,7 +75,7 @@ export class Tunnel extends EventEmitter {
                 resolve(ok);
             };
             try {
-                const c = spawn(this.command, ['--version'], {stdio: 'ignore', windowsHide: true});
+                const c = spawn(program, ['--version'], {stdio: 'ignore', windowsHide: true});
                 c.once('error', () => end(false));
                 c.once('exit', (code) => end(code === 0));
                 setTimeout(() => {
@@ -54,14 +89,30 @@ export class Tunnel extends EventEmitter {
     }
 
     async start(port) {
-        if (this.child) return this.info();
+        if (this.child || this.starting) return this.info();
         this.stopping = false;
         this.url = null;
         this.message = null;
         this.state = 'starting';
+        this.starting = true;
+        let program;
+        try {
+            program = await this.#program();
+        } catch (e) {
+            this.found = false;
+            this.state = e.code === 'ENOENT' ? 'notfound' : 'error';
+            this.message = e.code === 'ENOENT' ? null : e.message;
+            return this.info();
+        } finally {
+            this.starting = false;
+        }
+        if (this.stopping) {
+            this.state = 'stopped';
+            return this.info();
+        }
         let child;
         try {
-            child = spawn(this.command, this.args(port), {stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
+            child = spawn(program, this.args(port), {stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
         } catch {
             this.state = 'notfound';
             this.found = false;
@@ -114,8 +165,8 @@ export class Tunnel extends EventEmitter {
     }
 
     stop() {
-        if (!this.child) return Promise.resolve(this.info());
         this.stopping = true;
+        if (!this.child) return Promise.resolve(this.info());
         const c = this.child;
         return new Promise((resolve) => {
             c.once('exit', () => resolve(this.info()));
