@@ -117,6 +117,7 @@ export class WorldViews {
                 if (this.view) {
                     this.view = null;
                     this.#announce();
+                    this.server.resendTips();
                 }
                 return;
             }
