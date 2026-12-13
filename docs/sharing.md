@@ -19,13 +19,13 @@ Friends open Satiscope in a browser and see the world you follow while you play.
 
 ## Turning it on
 
-Turn sharing on in Settings. Sharing is off at every start, so turn it on again after a restart.
+Turn sharing on from the Multiplayer tab or Settings > Sharing. Sharing is off at every start, so turn it on again after a restart.
 
 A tunnel carries friends' requests to the share port on your PC. Use one of these, in this order.
 
 ### Cloudflare quick tunnel
 
-Satiscope starts `cloudflared` with one button. If it is not on your PC, Satiscope can install it for you (Windows).
+Satiscope starts `cloudflared` with one button. If it is not on your PC, install it from the Multiplayer tab or the Settings > Sharing tunnel row (Windows).
 
 - Check asks GitHub for the newest release and shows its version and size. Nothing is downloaded until you confirm.
 - The program comes from `github.com/cloudflare/cloudflared`. Its size, SHA-256 checksum and Cloudflare's signature are checked before it is kept.

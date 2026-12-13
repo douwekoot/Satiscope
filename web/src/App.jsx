@@ -64,6 +64,7 @@ const Work = lazy(() => import('./pages/Work.jsx'));
 const Storage = lazy(() => import('./pages/Storage.jsx'));
 const Resources = lazy(() => import('./pages/Resources.jsx'));
 const Sink = lazy(() => import('./pages/Sink.jsx'));
+const Multiplayer = lazy(() => import('./pages/Multiplayer.jsx'));
 const Server = lazy(() => import('./pages/Server.jsx'));
 const SessionRecap = lazy(() => import('./recap.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
@@ -81,7 +82,7 @@ const NAV = [
     {key: 'resources', icon: <ExperimentOutlined/>, label: 'Resources'},
     {key: 'sink', icon: <Tabler name="coins" size={14}/>, label: 'AWESOME Sink'},
     {type: 'divider'},
-    {key: 'mp', icon: <TeamOutlined/>, label: 'Multiplayer', disabled: true},
+    {key: 'mp', icon: <TeamOutlined/>, label: 'Multiplayer'},
     {key: 'server', icon: <CloudServerOutlined/>, label: 'Server', children: SERVER_TABS.map(([k, label]) => ({key: `server/${k}`, label}))},
 ];
 const FOOT = [{key: 'settings', icon: <SettingOutlined/>, label: 'Settings'}];
@@ -96,6 +97,7 @@ const TITLES = {
     storage: 'Storage',
     resources: 'Resources',
     sink: 'AWESOME Sink',
+    mp: 'Multiplayer',
     server: 'Server',
     plugin: 'Plugin', // a plugin's own page: #/plugin?show=<id>, titled with the plugin's page title
     settings: 'Settings'
@@ -113,6 +115,7 @@ const PAGES = {
     storage: Storage,
     resources: Resources,
     sink: Sink,
+    mp: Multiplayer,
     server: Server,
     plugin: PluginPage,
     settings: Settings
@@ -361,7 +364,7 @@ function Shell() {
     useDoctorLifecycle();
     const c = useCompanion();
     const guest = !!c.guest; // a friend's link: no Settings, no Server, nothing that changes the host
-    const page = guest && (rawPage === 'settings' || rawPage === 'server' || rawPage === 'plugin') ? 'dashboard' : rawPage;
+    const page = guest && (rawPage === 'settings' || rawPage === 'server' || rawPage === 'plugin' || rawPage === 'mp') ? 'dashboard' : rawPage;
     const nav = guest ? NAV.filter((n) => !n.type && n.key !== 'mp' && n.key !== 'server') : NAV;
     const narrow = !Grid.useBreakpoint().md;
     const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
@@ -477,7 +480,7 @@ function Shell() {
             {guest ? <GuestBar/> : <ShareBanner/>}
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
-                    {empty && page !== 'settings' && page !== 'server' ? <NoSaves/>
+                    {empty && page !== 'settings' && page !== 'server' && page !== 'mp' ? <NoSaves/>
                         : Page ? <Page key={page === 'server' ? 'server' : `${shownWorld}${window.location.hash}`} go={go}/> : <Placeholder page={page}/>}
                 </Suspense>
             </ErrorBoundary>
@@ -519,7 +522,7 @@ function Shell() {
 function RightClickMenu() {
     const [page, go] = useHashPage();
     const c = useCompanion();
-    const pages = useMemo(() => NAV.filter((n) => !n.type && !n.disabled && !(c.guest && n.key === 'server')), [c.guest]);
+    const pages = useMemo(() => NAV.filter((n) => !n.type && !n.disabled && !(c.guest && (n.key === 'server' || n.key === 'mp'))), [c.guest]);
     return <AppContextMenu page={page} pages={pages} go={go} refresh={c.refresh}/>;
 }
 
