@@ -94,6 +94,7 @@ const JOIN_JS = `(function(){var t=new URLSearchParams(location.hash.slice(1)).g
     + `.catch(function(){m.textContent='This link does not work. Ask the host for a new one.';});})();`;
 
 // What a friend may load from the app's files (the page itself, its bundle, the world map and item icons, the map worker).
+const MAP_IMAGE = /^\/assets\/[\w-]+\.jpg$/;
 const ASSET = /^\/(?:app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg|gif)|ink\.js|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png)$/;
 
 export class ShareGate {
@@ -466,9 +467,11 @@ export class ShareGate {
 
         const s = this.#session(req);
         if (!s) return fixed(res, 401, 'Open the link the host sent you');
-        // The app's own files have their own bucket: one full load is over 40 of them and must not use up the calls.
+        // Files have their own buckets: a full load is over 40 of them and must not use up the calls. The world map images
+        // are megabytes each, so they get far fewer.
         const file = req.method === 'GET' && (p === '/' || p === '/app' || p === '/app/' || ASSET.test(p));
-        if (!(file ? this.#take(`f:${s.hash}`, 20, 80) : this.#take(`s:${s.hash}`, 20, 40))) {
+        const [bucket, perSec, burst] = !file ? ['s', 20, 40] : MAP_IMAGE.test(p) ? ['m', 0.2, 6] : ['f', 10, 80];
+        if (!this.#take(`${bucket}:${s.hash}`, perSec, burst)) {
             res.setHeader('Retry-After', '2');
             return fixed(res, 429, 'Too many requests');
         }

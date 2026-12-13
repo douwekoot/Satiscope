@@ -30,6 +30,8 @@ test('a friend opens the link and sees the app without Settings or Server', asyn
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    const refused = [];
+    page.on('response', (r) => r.status() === 429 && refused.push(new URL(r.url()).pathname));
     await page.goto(link);
     await expect(page.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
     await expect(page.getByText('Live', {exact: true})).toBeVisible();
@@ -37,10 +39,12 @@ test('a friend opens the link and sees the app without Settings or Server', asyn
     await expect(page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Work'})).toBeVisible();
     await page.goto(`${SHARE}/#/settings`);
     await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
-    for (const name of ['Overview', 'Map', 'Power']) {
+    for (const name of ['Overview', 'Map', 'Power', 'Transport', 'Storage', 'Resources']) {
         await page.locator('.ant-layout-sider .ant-menu-item', {hasText: name}).click();
         await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
     }
+    await page.waitForLoadState('networkidle', {timeout: 3000}).catch(() => {});
+    expect(refused).toEqual([]);
     // the host-only calls are not there
     for (const p of ['/api/settings', '/api/refresh', '/api/backups']) expect(await code(page, p)).toBe(404);
     expect(errors).toEqual([]);
