@@ -10,6 +10,7 @@ Solo, then Multiplayer, then Server, then public launch. The repo goes public sh
 
 - All work goes on the `a1-test` branch. No feature branches or worktrees. In a cloud session that cannot push there, push the `claude/` branch the environment requires and say which commit needs merging.
 - Every commit message names the model that did the work, for example `Co-Authored-By: Gemini <model name>`.
+- Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity continues on a Claude model (Sonnet 5.5 unless the task needs more). Paid overages stay off.
 - Merges, releases, deletes and new public artifacts need Douwe's typed OK.
 - Co-develop. When a choice is unsure, ask Douwe instead of guessing.
 - New pages and sections get a mock-up first. Once a mock-up is approved and ported, later mock-up changes are ported too.
