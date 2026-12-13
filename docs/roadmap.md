@@ -18,6 +18,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Sharing card layout fixed at 960 and 1440 px.
 - A friend whose host stopped sharing or rejects the link sees a card instead of a stale page.
 - Share port rate limit fixed: the app's own files no longer count against the call limit.
+- Drones and trucks on Transport: page ported (340dbdd, by Antigravity).
 - Plugin system (`docs/plugins.md`).
 - Agent docs: `docs/agent-context.md` (who does what for Antigravity and Claude), `docs/decisions.md`.
 - Released: 0.1-a2.
@@ -26,7 +27,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 
 - Multiplayer gaps: real cloudflared tunnel test.
 - Live planner: build one or link to Satisfactory Tools. Needs Douwe's decision.
-- Drones and trucks on Transport (Antigravity is building the page): mock-up approved, data side done (6f3e827) (`live.dronePorts`, `live.truckStations`); next the page, and check the fields against real game data.
+- Drones and trucks: check the fields against real game data.
 - Session recap (Antigravity is building the page): mock-up approved, data side done (`GET /api/history/sessions`); next the page.
 - Factory timeline, plan versus reality.
 - Fix `docs/client-api.md`: Antigravity's audit found about 25 differences from the code (for example `POST /api/share/discord` is missing). Claude checks the list, then fixes the doc.
@@ -39,7 +40,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 
 1. Close the Multiplayer gaps.
 2. Decide the live planner.
-3. Drones, trucks, recap.
+3. Session recap page, then check drones and trucks against real data.
 4. Server division: remote admin, players, mods, uptime alerts.
 5. Public launch: make the repo public, signing, release pipeline, README screenshot, website.
 
