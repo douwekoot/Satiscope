@@ -17,15 +17,17 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - View-only friends see no Work edit controls.
 - Sharing card layout fixed at 960 and 1440 px.
 - A friend whose host stopped sharing or rejects the link sees a card instead of a stale page.
+- Share port rate limit fixed: the app's own files no longer count against the call limit.
 - Plugin system (`docs/plugins.md`).
+- Agent docs: `docs/agent-context.md` (who does what for Antigravity and Claude), `docs/decisions.md`.
 - Released: 0.1-a2.
 
 ## Open
 
 - Multiplayer gaps: real cloudflared tunnel test.
 - Live planner: build one or link to Satisfactory Tools. Needs Douwe's decision.
-- Drones and trucks on Transport: mock-up approved, data side done (`live.dronePorts`, `live.truckStations`); next the page, and check the fields against real game data.
-- Session recap: mock-up approved, data side done (`GET /api/history/sessions`); next the page.
+- Drones and trucks on Transport (Antigravity is building the page): mock-up approved, data side done (6f3e827) (`live.dronePorts`, `live.truckStations`); next the page, and check the fields against real game data.
+- Session recap (Antigravity is building the page): mock-up approved, data side done (`GET /api/history/sessions`); next the page.
 - Factory timeline, plan versus reality.
 - Plugin follow-ups.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
@@ -41,4 +43,9 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 
 ## Parked
 
-See `docs/agent-context.md`.
+- Alpha 3: released only once Multiplayer is done.
+- In-game pins.
+- Faster polling, push and a live minimap: blocked on FRM issue 337.
+- Website: until public launch.
+
+More in `docs/agent-context.md`.
