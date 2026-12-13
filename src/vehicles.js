@@ -1,5 +1,5 @@
 // Drones, trucks, tractors and other vehicles: FRM getVehicles and getDrone turned into one list for the Transport page
-// and the map, plus what only time shows (round-trip time, stuck). Pure and read-only; nothing here asks FRM for anything.
+// and the map, the drone ports and truck stations (getDroneStation, getTruckStation), plus what only time shows (round-trip time, stuck). Pure and read-only; nothing here asks FRM for anything.
 // Field names follow FRM's docs (getVehicles, getDrone); check them against real data before tuning the rules.
 
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -11,6 +11,48 @@ export const VEHICLE_DEFAULTS = {stuckSec: 150, speedEps: 1, tripsKept: 3};
 const TYPE = [[/Tractor/i, 'Tractor'], [/Truck/i, 'Truck'], [/Explorer/i, 'Explorer'], [/Cart|Golf/i, 'Factory Cart'], [/Drone/i, 'Drone']];
 const typeOf = (e) => TYPE.find(([re]) => re.test(`${e.ClassName ?? ''} ${e.Name ?? ''}`))?.[1] ?? String(e.Name ?? 'Vehicle');
 const stack = (i) => ({name: i.Name, amount: num(i.Amount), max: num(i.MaxAmount)});
+
+const named = (s) => (typeof s === 'string' && s && s !== 'None' ? s : '');
+const stacks = (list) => arr(list).map(stack).filter((i) => i.name && i.amount > 0);
+const rate = (v) => Math.round(num(v) * 10) / 10;
+const place = (e) => ({id: e.ID, name: String(e.Name ?? ''), x: r(e.location.x), y: r(e.location.y)});
+const places = (list) => arr(list).filter((e) => e && typeof e === 'object' && e.ID && e.location);
+// The fuel slot: items over every stack, and how full it is against the item's stack size.
+const fuelOf = (inventory, name) => {
+    const list = stacks(inventory);
+    const amount = list.reduce((a, i) => a + i.amount, 0);
+    const max = list[0]?.max ?? 0;
+    return {fuelName: named(name) || list[0]?.name || null, fuelAmount: amount, fuelPct: max ? Math.min(100, Math.round((100 * amount) / max)) : amount ? null : 0};
+};
+const seconds = (hms) => {
+    const t = String(hms ?? '').split(':').map(Number);
+    return t.length === 3 && t.every(Number.isFinite) ? t[0] * 3600 + t[1] * 60 + t[2] : 0;
+};
+
+/**
+ * Drone ports and truck stations. Rates are per minute as FRM reports them. A truck station's `mode` is null while FRM
+ * only says Idle or Transferring (its LoadMode does not carry the direction in the current mod).
+ */
+export function stationsOf(data = {}) {
+    const dronePorts = places(data.getDroneStation).map((e) => ({
+        ...place(e), paired: named(e.PairedStation), status: named(e.DroneStatus),
+        ...fuelOf(e.FuelInventory, e.ActiveFuel?.FuelName),
+        fuelPerMin: rate(e.ActiveFuel?.EstimatedFuelCostRate),
+        inPerMin: rate(e.AvgIncRate), outPerMin: rate(e.AvgOutRate),
+        roundTripSec: seconds(e.AvgRndTrip) || null,
+        input: stacks(e.InputInventory), output: stacks(e.OutputInventory),
+    }));
+    const truckStations = places(data.getTruckStation).map((e) => ({
+        ...place(e),
+        mode: e.LoadMode === 'Loading' ? 'load' : e.LoadMode === 'Unloading' ? 'unload' : null,
+        transferring: e.LoadMode === 'Transferring' || num(e.TransferRate) > 0,
+        status: named(e.StationStatus),
+        transferRate: rate(e.TransferRate), maxTransferRate: rate(e.MaxTransferRate), fuelRate: rate(e.FuelRate),
+        ...fuelOf(e.FuelInventory),
+        cargo: stacks(e.Inventory),
+    }));
+    return {dronePorts, truckStations};
+}
 
 /** The raw FRM answers as one list of vehicles (no time-based state yet). */
 export function vehiclesOf(data = {}) {
@@ -27,22 +69,29 @@ export function vehiclesOf(data = {}) {
             hasFuel: e.HasFuel !== false,
             fuelPct: fuel.length && fuel[0].max ? Math.round((100 * fuel[0].amount) / fuel[0].max) : null,
             fuelName: fuel[0]?.name ?? null,
-            cargo: arr(e.Inventory).map(stack).filter((i) => i.name && i.amount > 0),
+            autopilotStatus: named(e.AutoPilotStatus), driver: named(e.Driver), airborne: !!e.Airborne,
+            fuelUse: num(e.FuelConsumption),
+            cargo: stacks(e.Inventory),
         });
     }
+    // A drone burns the fuel in its home port, matched by the port's name.
+    const ports = new Map(stationsOf(data).dronePorts.map((p) => [p.name, p]));
     for (const e of arr(data.getDrone)) {
         if (!e || typeof e !== 'object' || !e.location || !e.ID) continue;
         const home = e.HomeStation && e.HomeStation !== 'None' ? e.HomeStation : '';
         const paired = e.HasPairedStation && e.PairedStation !== 'None' ? e.PairedStation : '';
         const dest = e.CurrentDestination && e.CurrentDestination !== 'No Destination' ? e.CurrentDestination : '';
+        const port = ports.get(home);
+        const flying = /^(flying|travelling)$/i.test(e.CurrentFlyingMode ?? '');
         out.push({
             id: e.ID, type: 'Drone', x: r(e.location.x), y: r(e.location.y),
             route: home && paired ? `${home} → ${paired}` : home,
             stops: [home, paired].filter(Boolean), next: dest && dest === paired ? 1 : dest ? 0 : -1, nextName: dest,
             speed: Math.round(Math.abs(num(e.FlyingSpeed))), docking: false, auto: !!paired,
-            hasFuel: true, fuelPct: null, fuelName: null, home,
-            flying: /^(flying|travelling)$/i.test(e.CurrentFlyingMode ?? ''),
-            cargo: arr(e.Inventory).map(stack).filter((i) => i.name && i.amount > 0),
+            hasFuel: !port || flying || (port.status !== 'Not Enough Fuel' && port.fuelAmount > 0),
+            fuelPct: port?.fuelPct ?? null, fuelName: port?.fuelName ?? null, home, portId: port?.id ?? null,
+            mode: named(e.CurrentFlyingMode), flying,
+            cargo: stacks(e.Inventory),
         });
     }
     // "Truck 1", "Truck 2": numbered by id within a type, so a name stays while the fleet does not change.

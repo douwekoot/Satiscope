@@ -1,0 +1,69 @@
+[
+  {
+    "ID": "Build_DroneStation_C_1",
+    "Name": "Arlanda",
+    "ClassName": "Build_DroneStation_C",
+    "location": {
+      "x": 70000,
+      "y": 204000,
+      "z": 3000,
+      "rotation": 90
+    },
+    "InputInventory": [],
+    "OutputInventory": [
+      {
+        "Name": "Iron Plate",
+        "ClassName": "Desc_IronPlate_C",
+        "Amount": 400,
+        "MaxAmount": 200
+      }
+    ],
+    "FuelInventory": [
+      {
+        "Name": "Packaged Fuel",
+        "ClassName": "Desc_Fuel_C",
+        "Amount": 88,
+        "MaxAmount": 100
+      }
+    ],
+    "PairedStation": "Kiruna",
+    "DroneStatus": "En Route",
+    "AvgIncRate": 0,
+    "AvgOutRate": 93.75,
+    "AvgRndTrip": "00:02:08",
+    "ActiveFuel": {
+      "FuelName": "Packaged Fuel",
+      "EstimatedFuelCostRate": 6.5
+    }
+  },
+  {
+    "ID": "Build_DroneStation_C_2",
+    "Name": "Kiruna",
+    "ClassName": "Build_DroneStation_C",
+    "location": {
+      "x": 110000,
+      "y": 222000,
+      "z": 3000,
+      "rotation": 90
+    },
+    "InputInventory": [],
+    "OutputInventory": [],
+    "FuelInventory": [
+      {
+        "Name": "Packaged Fuel",
+        "ClassName": "Desc_Fuel_C",
+        "Amount": 41,
+        "MaxAmount": 100
+      }
+    ],
+    "PairedStation": "Arlanda",
+    "DroneStatus": "Docked",
+    "AvgIncRate": 93.75,
+    "AvgOutRate": 0,
+    "AvgRndTrip": "00:02:08",
+    "ActiveFuel": {
+      "FuelName": "Packaged Fuel",
+      "EstimatedFuelCostRate": 6.5
+    }
+  }
+]

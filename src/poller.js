@@ -24,6 +24,8 @@ export const FAST_ENDPOINTS = [
     'getSessionInfo',
     'getVehicles', // trucks, tractors, explorers (src/vehicles.js)
     'getDrone',
+    'getDroneStation', // drone port fuel and rates, truck station fuel (src/vehicles.js)
+    'getTruckStation',
     'getResourceSink', // AWESOME Sink points and coupons (src/sink.js)
 ];
 
