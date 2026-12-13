@@ -65,6 +65,7 @@ const Storage = lazy(() => import('./pages/Storage.jsx'));
 const Resources = lazy(() => import('./pages/Resources.jsx'));
 const Sink = lazy(() => import('./pages/Sink.jsx'));
 const Server = lazy(() => import('./pages/Server.jsx'));
+const SessionRecap = lazy(() => import('./recap.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const PluginPage = lazy(() => import('./pages/PluginPage.jsx'));
 
@@ -375,6 +376,7 @@ function Shell() {
 
     const [navOpen, setNavOpen] = useState(false);
     const [worlds, setWorlds] = useState(false);
+    const [recap, setRecap] = useState(false);
     const openWorlds = () => setWorlds(true);
     const shownWorld = c.status?.world?.shown ?? ''; // pages start over when another world comes on screen
     const empty = noWorlds(c.status);
@@ -464,6 +466,9 @@ function Shell() {
                             <Button icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
                         </Tooltip>
                     ) : null}
+                    {page === 'overview' && !guest && !empty ? (
+                        <Button onClick={() => setRecap(true)}>Session recap</Button>
+                    ) : null}
                     {page === 'server' || guest ? null : <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}
                                                        aria-label="Refresh">Refresh</Button>}
                 </Flex>
@@ -477,6 +482,7 @@ function Shell() {
                 </Suspense>
             </ErrorBoundary>
             <WorldsModal open={worlds} onClose={() => setWorlds(false)}/>
+            {recap ? <Suspense fallback={null}><SessionRecap open={recap} onClose={() => setRecap(false)}/></Suspense> : null}
         </Layout.Content>
     );
 

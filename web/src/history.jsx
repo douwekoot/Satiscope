@@ -21,7 +21,7 @@ const METRICS = ['powerUsedMW', 'powerMaxMW', 'powerCapacityMW', 'batteryPct', '
     'machinesIdle', 'machinesUnpowered', 'storageFull', 'topItem', 'topItemNetPerMin'];
 const POLL_MS = 30000;
 
-const getHistory = async (from, to, step, metrics) => {
+export const getHistory = async (from, to, step, metrics) => {
     const x = await fetch(`/api/history?from=${from}&to=${to}&step=${step}&metrics=${metrics.join(',')}`);
     if (x.status === 400 && metrics.some((m) => NEWER.includes(m))) return getHistory(from, to, step, metrics.filter((m) => !NEWER.includes(m)));
     return {status: x.status, body: x.ok ? await x.json() : null};

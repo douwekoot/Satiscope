@@ -1011,3 +1011,18 @@ test('Storage finds an item in the containers and in the stock by item', async (
     await expect(page.getByText('No containers match.')).toBeVisible();
     expect(errors).toEqual([]);
 });
+
+test('Overview opens Session recap with figures and power chart from history', async ({page}) => {
+    const errors = await openApp(page, '#/overview');
+    await expect(page.getByRole('heading', {name: 'Overview'})).toBeVisible();
+    await page.getByRole('button', {name: 'Session recap'}).click();
+    const modal = page.locator('.ant-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByText('Active play')).toBeVisible();
+    await expect(modal.getByText('What changed')).toBeVisible();
+    await expect(modal.getByText('Power over the session')).toBeVisible();
+    await expect(modal.getByText('Session figures')).toBeVisible();
+    await modal.getByRole('button', {name: 'Close', exact: true}).last().click();
+    await expect(modal).toBeHidden();
+    expect(errors).toEqual([]);
+});
