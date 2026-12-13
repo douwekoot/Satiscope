@@ -4,6 +4,7 @@ import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useS
 
 import {setWorldScope, storeKey} from './worldscope.js';
 import {configureBoard, loadBoard, noteBoard} from './boardstore.js';
+import GuestEnded from './guestended.jsx';
 
 const Ctx = createContext(null);
 export const useCompanion = () => useContext(Ctx);
@@ -25,6 +26,9 @@ export function useRestartCountdown(update) {
     return restarting ? left ?? 2 : null;
 }
 
+// Asks the host's share whether it still answers: null = yes, 'rejected' = a 401 (link revoked, expired or replaced), 'stopped' = no answer.
+const probeShare = () => fetch('/api/status', {cache: 'no-store'}).then((r) => (r.status === 401 ? 'rejected' : r.ok ? null : 'stopped')).catch(() => 'stopped');
+
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${url}: ${r.status}`))));
 
 export function CompanionProvider({children}) {
@@ -38,6 +42,8 @@ export function CompanionProvider({children}) {
     const [refreshing, setRefreshing] = useState(false);
     const [update, setUpdate] = useState(null); // /api/update: { current, available, latest, error, busy, tokenSet, canInstall }; null when not offered
     const [unreachable, setUnreachable] = useState(false);
+    const [ended, setEnded] = useState(null); // a friend's link whose host stopped answering: 'stopped' | 'rejected'
+    const [retrying, setRetrying] = useState(false);
     const [server, setServer] = useState(null); // the dedicated server (/api/server); null when the companion has none
     const [me, setMe] = useState(undefined); // a friend's link: { name, scope, world }; null on the host's own page; undefined until known
     const [boardReady, setBoardReady] = useState(false); // the Work board has been asked for (or there is none)
@@ -81,10 +87,15 @@ export function CompanionProvider({children}) {
         let heard = false;
         // A tunnel without a live stream accepts the request and never sends: after 10 s of silence the app asks instead.
         const quiet = setTimeout(() => !heard && meP.current.then((d) => d && !closed && setPolling(true)), 10000);
-        es.onopen = () => setConnected(true);
+        es.onopen = () => {
+            setConnected(true);
+            setEnded(null);
+        };
+        const lost = () => meP.current.then((d) => d && probeShare().then((k) => k && !closed && setEnded(k)));
         es.onerror = () => {
             setConnected(false); // EventSource reconnects by itself
             setUnreachable(true);
+            lost();
         };
         const on = (name, fn) => es.addEventListener(name, (e) => {
             heard = true;
@@ -147,7 +158,10 @@ export function CompanionProvider({children}) {
                     boardTok.current = storeKey('sc-work-done');
                     loadBoard(boardTok.current, storeKey).finally(() => setBoardReady(true));
                 }
-            }).catch(() => setUnreachable(true));
+            }).catch(() => {
+                setUnreachable(true);
+                meP.current.then((d) => d && probeShare().then((k) => k && setEnded(k)));
+            });
             getJson('/api/live').then((d) => {
                 if (d && Object.keys(d).length) {
                     setLive(d);
@@ -166,6 +180,11 @@ export function CompanionProvider({children}) {
         const id = setInterval(tick, 3000);
         return () => clearInterval(id);
     }, [polling]);
+
+    const retry = useCallback(() => {
+        setRetrying(true);
+        probeShare().then((k) => (k ? setEnded(k) : window.location.reload())).finally(() => setRetrying(false));
+    }, []);
 
     const refresh = useCallback(async () => {
         setRefreshing(true);
@@ -194,7 +213,7 @@ export function CompanionProvider({children}) {
         [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server, me, polling, plugins],
     );
     // Nothing renders before the first status: until it names the world, a page could write into the wrong one's stores.
-    return <Ctx.Provider value={value}>{(status || unreachable) && me !== undefined && (boardReady || unreachable) ? children : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;
+    return <Ctx.Provider value={value}>{(status || unreachable) && me !== undefined && (boardReady || unreachable) ? (ended ? <GuestEnded kind={ended} world={status?.health?.world} updatedAt={updatedAt} onRetry={retry} retrying={retrying}/> : children) : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;
 }
 
 // The static layers (belts, rails, power lines, about 1 MB): loaded on first use and again when the companion reloads them.

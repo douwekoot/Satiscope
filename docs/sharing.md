@@ -64,6 +64,15 @@ Revoke removes the friend's link and ends their open sessions.
 
 A link can open on 3 devices. A fourth device replaces the oldest one.
 
+## What a friend sees when it ends
+
+The friend's page is replaced by a card. The page cannot tell why the host went away, so the text covers every cause.
+
+- No answer (sharing off, auto-off, Satiscope closed or the connection dropped): "Sharing stopped", with the world and the time of the last update, and Try again.
+- The host rejects the link (revoked, expired, or replaced by a fourth device): "This link no longer works", without Try again, since the same link fails again.
+
+Your own page does not change.
+
 ## Auto-off
 
 Sharing turns itself off after 4 hours by default. Set the hours to 0 to keep it on.

@@ -85,6 +85,19 @@ test('revoking ends a friend at once', async ({browser}) => {
     await ctx.close();
 });
 
+test('a friend whose link was revoked sees This link no longer works, without Try again', async ({browser}) => {
+    const created = await (await host('/api/share/invite', {name: 'Revoked', scope: 'read', days: 1})).json();
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.goto(created.link);
+    await expect(page.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
+    expect((await host('/api/share/revoke', {id: created.id})).ok()).toBeTruthy();
+    await expect(page.getByRole('heading', {name: 'This link no longer works', level: 1})).toBeVisible({timeout: 15000});
+    await expect(page.getByText('Ask the host for a new link.')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Try again'})).toHaveCount(0);
+    await ctx.close();
+});
+
 test('a view-only friend sees Work without edit controls; a board friend keeps them', async ({browser}) => {
     const task = {key: 'e2e-ro', text: 'Check iron line', phase: 'own', project: 'none', area: null};
     const before = await (await api.get('/api/board')).json();
@@ -164,4 +177,19 @@ test('the host sees the Sharing card with the friends', async ({page}) => {
     await page.goto('/#/settings');
     await page.getByText('Sharing', {exact: true}).first().click();
     await expect(page.getByText('Share with friends')).toBeVisible();
+});
+
+// Last: it turns sharing off, so no test after it can use the share port.
+test('a friend sees Sharing stopped with Try again when the host turns sharing off', async ({browser}) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.goto(await invite('Stopped', 'read'));
+    await expect(page.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
+    expect((await host('/api/share/stop', {})).ok()).toBeTruthy();
+    await expect(page.getByRole('heading', {name: 'Sharing stopped', level: 1})).toBeVisible({timeout: 15000});
+    await expect(page.getByText('World', {exact: true})).toBeVisible();
+    await expect(page.getByText('Last updated')).toBeVisible();
+    await page.getByRole('button', {name: 'Try again'}).click();
+    await expect(page.getByRole('heading', {name: 'Sharing stopped', level: 1})).toBeVisible();
+    await ctx.close();
 });
