@@ -10,6 +10,7 @@ import {useEffect} from 'react';
 import {App as AntApp, Button} from 'antd';
 import dayjs from 'dayjs';
 import {useStore} from './store.js';
+import {canWriteBoard} from './boardstore.js';
 import {useCompanion} from './companion.jsx';
 
 export const SNOOZE_OPTIONS = [[15, '15 minutes'], [60, '1 hour'], [240, '4 hours'], [1440, '1 day']];
@@ -118,7 +119,7 @@ export function useDoctorLifecycle() {
                 delete nh[k];
             }
         }
-        if (doneChanged) setDone(nd);
+        if (doneChanged && canWriteBoard()) setDone(nd);
         if (hidChanged) setHid(nh);
         if (autoChanged) setAuto(na);
         resolved.forEach((d) => {
