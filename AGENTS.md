@@ -15,3 +15,11 @@ Before changing anything, read the root [`CLAUDE.md`](CLAUDE.md) and follow its 
 - Run the most relevant existing tests, builds, or checks for the changes. Prefer focused validation; use broader checks when needed to establish confidence.
 - Summarize what changed and which checks ran, including any failures or checks that could not be run.
 - Do not commit changes unless explicitly asked.
+
+## Project docs
+
+- Project rules (copy, design, game safety, parked items): [`docs/agent-context.md`](docs/agent-context.md).
+- What is done, open and next: [`docs/roadmap.md`](docs/roadmap.md).
+- Settled decisions: [`docs/decisions.md`](docs/decisions.md). Don't re-ask them.
+- Update the roadmap and decisions in the same change that finishes or settles something.
+- Every commit message names the model that did the work.
