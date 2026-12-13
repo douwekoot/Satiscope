@@ -29,6 +29,8 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Drones and trucks on Transport (Antigravity is building the page): mock-up approved, data side done (6f3e827) (`live.dronePorts`, `live.truckStations`); next the page, and check the fields against real game data.
 - Session recap (Antigravity is building the page): mock-up approved, data side done (`GET /api/history/sessions`); next the page.
 - Factory timeline, plan versus reality.
+- Fix `docs/client-api.md`: Antigravity's audit found about 25 differences from the code (for example `POST /api/share/discord` is missing). Claude checks the list, then fixes the doc.
+- Second-model review of the share port rate limit fix (15b42d2) is still pending.
 - Plugin follow-ups.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
 - Revoke the old API key still in git history (waits for public release).
