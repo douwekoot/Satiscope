@@ -292,3 +292,23 @@ test('core: headless run with history in memory records samples and serves the A
     assert.ok(info.samples > 4000);
     assert.ok(lines.every((l) => !/poll \d+ ms/.test(l)), 'no per-poll summary without printSummary');
 });
+
+test('history: sessions split at gaps, with per-metric figures and incident stretches', () => {
+    const s = new HistoryStore({now: () => T0 + 200 * MIN});
+    for (let i = 0; i < 5; i++) s.insertRow(T0 + i * MIN, {powerUsedMW: 100 + i, fuseTripped: i === 1 || i === 2 ? 1 : 0, topItem: 'Screw', topItemNetPerMin: -i});
+    for (let i = 0; i < 3; i++) s.insertRow(T0 + (60 + i) * MIN, {powerUsedMW: 200, trainsStuck: 2});
+    const {sessions} = s.sessions();
+    assert.equal(sessions.length, 2);
+    assert.equal(sessions[0].startT, T0 + 60 * MIN); // newest first
+    assert.equal(sessions[1].sampleCount, 5);
+    assert.equal(sessions[1].activeMs, 5 * MIN);
+    assert.deepEqual(sessions[1].metrics.powerUsedMW, {start: 100, end: 104, min: 100, max: 104, avg: 102});
+    assert.equal(sessions[1].metrics.trainsStuck, null);
+    assert.deepEqual(sessions[1].topItem, {name: 'Screw', netPerMin: -4});
+    assert.deepEqual(sessions[1].events, [{kind: 'fuseTripped', from: T0 + MIN, to: T0 + 2 * MIN, max: 1}]);
+    assert.deepEqual(sessions[0].events, [{kind: 'trainsStuck', from: T0 + 60 * MIN, to: T0 + 62 * MIN, max: 2}]);
+    assert.equal(sessions[0].ongoing, false);
+    assert.equal(s.sessions({limit: 1}).sessions.length, 1);
+    assert.throws(() => s.sessions({limit: 0}), RangeError);
+    s.close();
+});

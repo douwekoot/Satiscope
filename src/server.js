@@ -12,6 +12,7 @@ import {resourcesOf, checkNeeds, whereItem} from './resources.js';
 import {USER_DIR, saveSetting} from './config.js';
 import {ALERT_DEFAULTS, cleanAlertSettings} from './alerts.js';
 import {HISTORY_DEFAULTS, cleanHistorySettings} from './history.js';
+import {stationsOf} from './vehicles.js';
 import {OVERLAY_DEFAULTS, cleanOverlaySettings} from './overlay.js';
 import {FORECAST_DEFAULTS, cleanForecastSettings, forecastOf} from './forecast.js';
 import {BACKUP_DEFAULTS, cleanBackupSettings} from './backups.js';
@@ -336,6 +337,7 @@ export class CompanionServer {
         this.health = health;
         this.live = liveLayers(snapshot.data);
         this.live.vehicles = extra.vehicles ?? [];
+        Object.assign(this.live, stationsOf(snapshot.data));
         this.live.sink = extra.sink ?? null;
         this.recipes.learn(snapshot.data?.getFactory);
         this.recipes.learnLayers(this.live);
@@ -774,6 +776,22 @@ export class CompanionServer {
         }
     }
 
+    // GET /api/history/sessions?limit&gap: play sessions of the shown world, newest first (history.js sessions()).
+    #getSessions(url, res) {
+        if (!this.history) return json(res, {error: 'History is not available'}, 503);
+        const q = url.searchParams;
+        try {
+            return json(res, this.history.sessions({
+                world: this.worlds ? this.shown.health?.world : undefined,
+                limit: q.get('limit') || undefined,
+                gapSeconds: q.get('gap') || undefined,
+            }));
+        } catch (e) {
+            if (e instanceof RangeError) return json(res, {error: e.message}, 400);
+            throw e;
+        }
+    }
+
     // GET /api/forecast: rule-based power and battery outlook from the last windowMin of history plus the live Summary.
     // GET /api/resources: flows and stock per item for the world, each area and floor. With `need=Name:amount` and/or
     // `rate=Name:perMin` (repeatable) and optional `area`, `floor`: the shortfall check (src/resources.js).
@@ -964,6 +982,7 @@ export class CompanionServer {
         if (p === '/api/settings') return json(res, this.settings());
         if (p === '/api/update') return this.updater ? json(res, this.updater.info()) : json(res, {error: 'Updates are not available'}, 503);
         if (p === '/api/history') return this.#getHistory(url, res);
+        if (p === '/api/history/sessions') return this.#getSessions(url, res);
         if (p.startsWith('/api/icon/')) {
             let key = '';
             try {

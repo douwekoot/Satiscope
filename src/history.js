@@ -22,7 +22,9 @@ export const METRICS = {
     machinesIdle: 'avg',
     machinesUnpowered: 'avg',
     storageFull: 'avg',
+    storageTotal: 'avg',
     trainsMoving: 'avg',
+    trainsTotal: 'avg',
     trainsDerailed: 'max',
     trainsStuck: 'max',
     topItem: 'top', // item with the largest net rate (either sign) in the bucket
@@ -30,6 +32,8 @@ export const METRICS = {
 };
 const COLUMNS = Object.keys(METRICS);
 const MAX_POINTS = 2000;
+const EVENTS = ['fuseTripped', 'trainsDerailed', 'trainsStuck']; // counters whose times a session lists
+const SESSION_GAP = 600; // seconds without a sample that end a play session (paused and offline time is not recorded)
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -75,12 +79,50 @@ export function metricsOf(summary) {
         machinesIdle: m ? m.idle.length : null,
         machinesUnpowered: m ? m.unpowered.length : null,
         storageFull: summary?.storage ? summary.storage.full.length : null,
+        storageTotal: summary?.storage ? num(summary.storage.total) : null,
         trainsMoving: t ? num(t.moving) : null,
+        trainsTotal: t ? num(t.total) : null,
         trainsDerailed: t ? t.derailed.length : null,
         trainsStuck: t ? t.stuck.length : null,
         topItem: top ? String(top.name ?? top.className ?? '') : null,
         topItemNetPerMin: top ? r2(top.netPerMin) : null,
     };
+}
+
+// One play session's rows as the sessions() entry.
+function summarise(run, sample, gap, now) {
+    const startT = run[0].t;
+    const endT = run.at(-1).t;
+    let activeMs = sample;
+    for (let i = 1; i < run.length; i++) activeMs += Math.min(run[i].t - run[i - 1].t, sample * 1.5);
+    const metrics = {};
+    for (const [name, kind] of Object.entries(METRICS)) {
+        if (kind === 'top') continue;
+        const vals = run.map((row) => row[name]).filter((v) => v !== null);
+        metrics[name] = vals.length ? {
+            start: vals[0], end: vals.at(-1), min: Math.min(...vals), max: Math.max(...vals),
+            avg: r2(vals.reduce((a, b) => a + b, 0) / vals.length),
+        } : null;
+    }
+    let top = null;
+    for (const row of run) {
+        if (row.topItemNetPerMin !== null && (!top || Math.abs(row.topItemNetPerMin) > Math.abs(top.netPerMin))) top = {name: row.topItem, netPerMin: row.topItemNetPerMin};
+    }
+    const events = [];
+    for (const kind of EVENTS) {
+        let open = null;
+        for (const row of run) {
+            if (!(row[kind] > 0)) {
+                open = null;
+                continue;
+            }
+            if (!open) events.push(open = {kind, from: row.t, to: row.t, max: row[kind]});
+            open.to = row.t;
+            open.max = Math.max(open.max, row[kind]);
+        }
+    }
+    events.sort((a, b) => a.from - b.from);
+    return {id: startT, startT, endT, activeMs: Math.round(activeMs), sampleCount: run.length, ongoing: now - endT <= gap, metrics, topItem: top, events};
 }
 
 export class HistoryStore {
@@ -263,6 +305,30 @@ export class HistoryStore {
             }
         }
         return {from, to, stepSeconds: step, t, series};
+    }
+
+    /**
+     * Play sessions, newest first: runs of samples with no gap longer than `gapSeconds` (at least 2.5 sample intervals).
+     * Each has start/end/min/max/avg per numeric metric, the largest net item rate, and the stretches in which a fuse
+     * was tripped or a train derailed or stuck. `activeMs` counts sampled time only. Throws RangeError on bad input.
+     */
+    sessions({world, limit = 10, gapSeconds = SESSION_GAP, now = this.now()} = {}) {
+        limit = Number(limit);
+        gapSeconds = Number(gapSeconds);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('limit must be 1 to 100');
+        if (!Number.isFinite(gapSeconds) || gapSeconds < 60) throw new RangeError('gap must be at least 60 seconds');
+        const sample = this.opts.sampleSeconds * 1000;
+        const gap = Math.max(gapSeconds * 1000, sample * 2.5);
+        const [sql, values] = this.#where(world);
+        const rows = this.db.prepare(`SELECT * FROM samples WHERE 1${sql} ORDER BY t`).all(...values);
+        const runs = [];
+        for (const row of rows) {
+            const run = runs.at(-1);
+            if (run && row.t - run.at(-1).t <= gap) run.push(row);
+            else runs.push([row]);
+        }
+        const sessions = runs.slice(-limit).reverse().map((run) => summarise(run, sample, gap, now));
+        return {gapSeconds: gap / 1000, sessions};
     }
 
     close() {
