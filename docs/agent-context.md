@@ -24,6 +24,8 @@ Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or mo
 - AGY on Gemini 4 Neon and Hydrogen: UI, design, mock-ups, UI ports and new-feature design.
 - Claude: core, API, security, Multiplayer, data side, tests and merges. Anything that needs deep knowledge of the codebase and roadmap goes to Claude, since Neon and Hydrogen fell short there.
 - Claude models by task: Sonnet 5.5 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes and repeated packets. Opus 5.5 advises only, with one plan review per task for security, schema and core API changes.
+- Review: Sonnet reviews AGY's changes to core code (`src/`, `electron/`, `scripts/`, `build/`, tests, API and security). Douwe checks AGY's UI diffs himself.
+- Tests: AGY runs `npm test` and `npm run web:build` (and `npm run test:e2e` for browser changes) after its changes and says in its report that they passed. Claude does the same for its own changes.
 - Tasks reach AGY through the workboard (`C:\Users\Douwe\Projects\workboard`), tagged by model.
 - Every diagnosis of a bug or crash gets a second agent, ideally another model, that tries to disprove it before anyone fixes it.
 - Agents share the repo folder and stage only their own files. Never revert another agent's edits.
