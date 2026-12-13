@@ -467,4 +467,6 @@ test('share: the app files and the calls have separate request limits', async (t
     assert.equal((await f.get('/api/status')).status, 200);
     assert.ok((await burst('/api/status', 80)).includes(429));
     assert.ok((await burst('/app/assets/none.js', 80)).includes(429));
+    assert.ok(!(await burst('/assets/world-map.jpg', 6)).includes(429));
+    assert.ok((await burst('/assets/world-map.jpg', 2)).includes(429));
 });
