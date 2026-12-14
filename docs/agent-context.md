@@ -11,6 +11,9 @@ Solo, then Multiplayer, then Server, then public launch. The repo goes public sh
 - All work goes on the `a1-test` branch. No feature branches or worktrees. In a cloud session that cannot push there, push the `claude/` branch the environment requires and say which commit needs merging.
 - Every commit message names the model that did the work, for example `Co-Authored-By: Gemini <model name>`.
 - Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity continues on a Claude model (Sonnet 5.5 unless the task needs more). Paid overages stay off.
+- Commit and push to `a1-test` once `npm test` and `npm run web:build` pass. `.claude/settings.json` allows `git push origin a1-test` and denies force pushes and pushes to other branches. Auto mode can still ask for Douwe's OK on a push, because its own classifier is separate from these rules. When it asks, Douwe approves once on the card in that thread. Cloud sessions that cannot push to `a1-test` push a `claude/` branch instead.
+- Bugs found while playing or testing go in `docs/bugs.md`.
+- The weekly untested-features routine is in `docs/test-slot.md`. No new feature thread starts until the last list is ticked.
 - Merges, releases, deletes and new public artifacts need Douwe's typed OK.
 - Co-develop. When a choice is unsure, ask Douwe instead of guessing.
 - New pages and sections get a mock-up first. Once a mock-up is approved and ported, later mock-up changes are ported too.
