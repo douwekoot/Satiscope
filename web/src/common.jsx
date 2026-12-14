@@ -70,7 +70,6 @@ export function DetailLead({s}) {
         <div className="dlead">
             {s.where ? <div className="dwhere">{s.where}</div> : null}
             {s.rule ? <div className="dact" style={{borderLeftColor: col}}>
-                <div className="ktitle">What to do</div>
                 <div className="dacttext">{s.rule}</div>
             </div> : null}
             {s.items?.length ? <div className="facts">{s.items.map((it) => <div key={it.key} className="fact">

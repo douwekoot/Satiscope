@@ -3,7 +3,7 @@
 // page's own tasks (localStorage `sc-work-user`): a pin task carries `pin`, an area task carries `area`.
 import {useState} from 'react';
 import {Button, Checkbox, Flex, Input, List, Space} from 'antd';
-import {ArrowRightOutlined, CheckOutlined, CloseOutlined} from '@ant-design/icons';
+import {CheckOutlined, CloseOutlined} from '@ant-design/icons';
 import {Tabler} from '../tabler.jsx';
 import {pinsOf} from '../links.js';
 import {canWriteBoard} from '../boardstore.js';
@@ -43,7 +43,7 @@ export function TaskBlock({tasks, done, toggle, from, onCreate}) {
                             <span style={{flex: 1, minWidth: 0, overflowWrap: 'anywhere'}}>{t.text}</span>
                             <Button size="small" type="link" onClick={() => {
                                 window.location.hash = workLink(t.key, from).slice(1);
-                            }}>Work <ArrowRightOutlined/></Button>
+                            }}>Work</Button>
                         </Flex>
                     </List.Item>
                 )}/>

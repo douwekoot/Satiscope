@@ -6,7 +6,6 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {App as AntApp, Button, Empty, Flex, Skeleton, Space, Tooltip, Typography} from 'antd';
 import {
     AimOutlined,
-    ArrowRightOutlined,
     CheckCircleFilled,
     CheckOutlined,
     ExpandOutlined,
@@ -240,7 +239,7 @@ export default function Simple({open}) {
                             {more > 0 ? (
                                 <Button type="link" size="small" className="simplemore"
                                         onClick={() => open('dashboard', list[1 + next.length]?.key)}>
-                                    {more} more in the Dashboard <ArrowRightOutlined/>
+                                    {more} more in the Dashboard
                                 </Button>
                             ) : null}
                         </section>

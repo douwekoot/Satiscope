@@ -130,7 +130,7 @@ export function FloorsPanel({areas, ids, setIds, onError}) {
             </div>
         );
     }
-    if (!open) return <button type="button" className="floorstab" onClick={() => setOpen(true)}>Floors · {count} ›</button>;
+    if (!open) return <button type="button" className="floorstab" onClick={() => setOpen(true)}>Floors {count}</button>;
     return (
         <aside className="floorspanel" aria-label="Floors">
             <Flex justify="flex-end" className="fphead">

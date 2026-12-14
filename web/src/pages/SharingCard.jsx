@@ -5,6 +5,7 @@ import {
     App as AntApp,
     Button,
     Card,
+    Dropdown,
     Empty,
     Flex,
     Input,
@@ -17,7 +18,7 @@ import {
     Tag,
     Typography
 } from 'antd';
-import {BorderOutlined, CheckCircleFilled, CopyOutlined} from '@ant-design/icons';
+import {BorderOutlined, CheckCircleFilled, CopyOutlined, EllipsisOutlined} from '@ant-design/icons';
 import {
     CloudflaredConfirmModal,
     CloudflaredInstallButton,
@@ -74,7 +75,7 @@ function AddressRow({address, save}) {
     const [v, setV] = useState(address || '');
     useEffect(() => setV(address || ''), [address]);
     return (
-        <Row label="Use another address" hint="For Tailscale Funnel or a tunnel you started yourself.">
+        <Row label="Use another address" hint="Tailscale Funnel or your own tunnel.">
             <Input value={v} placeholder="https://" aria-label="Use another address" style={{width: 280, maxWidth: '100%'}}
                    onChange={(e) => setV(e.target.value)} onPressEnter={() => save(v)}/>
             <Button onClick={() => save(v)}>Save</Button>
@@ -90,7 +91,7 @@ function DiscordRow({discord, save}) {
     return (
         <Row label="Discord alerts" hint={(
             <span>
-                Alerts also post to this channel. The address is stored encrypted and never shown again.
+                Alerts also post to this channel.
                 {discord?.lastError ? <><br/><span role="alert">{discord.lastError}</span></> : null}
             </span>
         )}>
@@ -312,18 +313,22 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
                     {cf?.error ? <><br/><Typography.Text type="danger" role="alert">{cf.error}</Typography.Text></> : null}
                 </>
             )}>
-                <Tag icon={<BorderOutlined/>}>Not running</Tag>
                 <CloudflaredInstallButton cf={cf}/>
                 <Button href={GUIDE} target="_blank" rel="noopener noreferrer">Open setup guide</Button>
             </Row>
         );
     };
 
+    const activeFriends = (info.invites || []).filter((i) => !i.expired && i.opened);
+    const friendCount = activeFriends.length;
+    const onlineCount = activeFriends.filter((i) => i.online).length;
+    const onHint = friendCount ? `${friendCount} ${friendCount === 1 ? 'friend' : 'friends'}, ${onlineCount} online` : null;
+
     return (
         <>
             <Card title="Sharing">
                 <Row label="Share with friends" last={!on}
-                     hint={on ? null : 'Friends see your live factory in a browser. Sharing stops when you turn it off or close Satiscope.'}>
+                     hint={on ? onHint : 'Friends see your live factory in a browser. Sharing stops when you turn it off or close Satiscope.'}>
                     <Switch aria-label="Share with friends" checked={on}
                             onChange={(v) => act(v ? '/api/share/start' : '/api/share/stop', {})}/>
                 </Row>
@@ -354,12 +359,20 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
                                        title: '',
                                        key: 'actions',
                                        align: 'right',
+                                       width: 44,
                                        render: (_, i) => (
-                                           <Flex gap={4} justify="flex-end">
-                                               <Button type="text" size="small" onClick={() => newLink(i)}>Copy new link</Button>
-                                               <Button type="text" size="small"
-                                                       onClick={() => act('/api/share/revoke', {id: i.id}, `${i.name} revoked`)}>Revoke</Button>
-                                           </Flex>
+                                           <Dropdown trigger={['click']} placement="bottomRight" menu={{
+                                               items: [
+                                                   {key: 'copy', label: 'Copy new link'},
+                                                   {key: 'revoke', label: 'Revoke', danger: true},
+                                               ],
+                                               onClick: ({key}) => {
+                                                   if (key === 'copy') newLink(i);
+                                                   else act('/api/share/revoke', {id: i.id}, `${i.name} revoked`);
+                                               },
+                                           }}>
+                                               <Button type="text" size="small" icon={<EllipsisOutlined/>} aria-label={`Actions for ${i.name}`}/>
+                                           </Dropdown>
                                        ),
                                    },
                                ]}/>

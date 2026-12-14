@@ -22,7 +22,6 @@ import {Tag,
 } from 'antd';
 import {
     AimOutlined,
-    ArrowRightOutlined,
     CheckCircleFilled,
     CheckOutlined,
     CheckSquareOutlined,
@@ -40,8 +39,8 @@ import dayjs from 'dayjs';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {gameState, useCompanion} from '../companion.jsx';
-import {buildModel, doctorKeyFor, keyOf, selection, stateLabel} from '../model.jsx';
-import {DetailLead, Mark, RefMark, Split, cropBox, fmt, seenAt} from '../common.jsx';
+import {buildModel, doctorKeyFor, keyOf, selection} from '../model.jsx';
+import {DetailLead, Mark, RefMark, Split, cropBox, fmt, isRed, seenAt} from '../common.jsx';
 import {famOfIssue, foldRows} from '../problemfold.js';
 import MapCrop from '../map/MiniMap.jsx';
 import {useStore} from '../store.js';
@@ -126,12 +125,7 @@ function TopBar({M, sel, onSel}) {
                                suffix={`/ ${M.generators.length}`}/>,
         areas: <Statistic styles={FAV_STAT} title="Areas with problems" value={probAreas}
                           suffix={`/ ${M.areas.length}`}/>,
-        players: <Statistic styles={FAV_STAT} title={<span>Players online <ArrowRightOutlined aria-label="opens the map"
-                                                                                              style={{
-                                                                                                  fontSize: 10,
-                                                                                                  marginLeft: 2
-                                                                                              }}/></span>}
-                            value={online} suffix={`/ ${M.players.length}`}/>,
+        players: <Statistic styles={FAV_STAT} title="Players online" value={online} suffix={`/ ${M.players.length}`}/>,
     };
     const target = {
         power: trip ? trip.key : 'power',
@@ -334,16 +328,17 @@ function ProblemList({list, curKey, onPick, onAct}) {
                                   onClick={() => setSelecting(true)}>Select</Button>}
                 </Flex>
             ) : null}
-            {GROUPS.map(([g, sev]) => {
+            {GROUPS.map(([g]) => {
                 const all = list.filter((i) => i.group === g);
                 const grows = shown(g);
                 if (!all.length) return null;
                 const gkeys = grows.filter((r) => !r.fold).map((r) => r.key);
+                const gColor = all.some((i) => isRed(i.sev)) ? C.red : C.orange;
                 return (
                     <div key={g}>
                         <Flex align="center" gap={6} style={{padding: '8px 0 4px'}}>
-                            <Mark sev={sev} size={10}/><Text type="secondary"
-                                                             style={{fontSize: 12}}>{GROUP_LABEL[g] || g} <span
+                            <span className="gdot" style={{background: gColor}} aria-hidden="true"/><Text type="secondary"
+                                                                         style={{fontSize: 12}}>{GROUP_LABEL[g] || g} <span
                             className="num">{all.length}</span></Text>
                         </Flex>
                         <Table size="small" pagination={false} rowKey="key" dataSource={grows} showHeader={false}
@@ -388,9 +383,8 @@ function ProblemList({list, curKey, onPick, onAct}) {
                                                        toggle(r.fam);
                                                    }}>
                                                {r.isOpen ? 'Show fewer' : `${r.n} more ${r.n === 1 ? r.label.replace(/^items /, 'item ').replace(/s$/, '') : r.label}`}</Button>
-                                       ) : <Flex align="center" gap={6} style={{minWidth: 0}}><Mark
-                                           sev={r.sev} size={10}/><span className="clamp2" title={t}
-                                                                        style={{fontWeight: r.key === curKey ? 600 : 400}}>{t}</span></Flex>)
+                                       ) : <span className="clamp2" title={t}
+                                                 style={{fontWeight: r.key === curKey ? 600 : 400}}>{t}</span>)
                                    },
                                    {
                                        title: 'Where',
@@ -453,7 +447,6 @@ function DetailPanel({M, s, go, curKey, onAct, narrow}) {
                        }
                    }}>
             <Flex align="center" gap={12} style={{width: '100%', minWidth: 0}}>
-                <Mark sev={m.state === 'unpowered' ? 'red' : m.state} size={10}/>
                 <b>{m.name}</b>
                 <span className="sub" style={{
                     flex: 1,
@@ -461,8 +454,8 @@ function DetailPanel({M, s, go, curKey, onAct, narrow}) {
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap'
-                }}>{m.recipe}{narrow || !m.area ? '' : ` · ${M.areaName(m.area)}`}</span>
-                <span>{stateLabel(m.state)}</span><Tooltip title="The machine's overclock setting. 100% is the normal rate."><span className="num sub" tabIndex={0}>Clock {m.speed}%</span></Tooltip>
+                }}>{m.recipe}{narrow || !m.area ? '' : `, ${M.areaName(m.area)}`}</span>
+                <Tooltip title="The machine's overclock setting. 100% is the normal rate."><span className="num sub" tabIndex={0}>Clock {m.speed}%</span></Tooltip>
             </Flex>
         </List.Item>
     );
@@ -481,7 +474,7 @@ function DetailPanel({M, s, go, curKey, onAct, narrow}) {
             {/* On a phone the actions go under the title, so the title keeps its room. */}
             {narrow ? <div style={{marginBottom: 12}}>{actions}</div> : null}
             <div className="dbody">
-                <DetailLead s={s}/>
+                <DetailLead s={isIssue ? {...s, items: null} : s}/>
                 {box ? <div className="crop dcrop"><MapCrop M={M} focus={s.machines || []}
                                                             trains={s.train ? [s.train] : []} box={box} picked={mPick}/>
                 </div> : null}

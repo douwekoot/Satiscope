@@ -2,11 +2,12 @@
 // stuck or out-of-fuel warnings. Data: live.vehicles (src/vehicles.js), worked out by the companion; the ports and
 // stations a vehicle stops at come from live.dronePorts and live.truckStations.
 import {useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Segmented, Statistic, Table, Tag} from 'antd';
+import {Button, Card, Empty, Flex, Segmented, Table, Tag} from 'antd';
 import {AimOutlined, EyeOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {useCompanion} from '../companion.jsx';
 import {DetailLead, Mark, Split} from '../common.jsx';
+import {C} from '../theme.js';
 import {ItemIcon} from '../itemicon.jsx';
 import {buildModel} from '../model.jsx';
 import MapCrop from '../map/MiniMap.jsx';
@@ -115,7 +116,6 @@ export default function Vehicles({go}) {
     const v = rows.find((x) => x.id === sel) ?? rows[0] ?? all[0];
     const [mk, label] = VSTATE[v.state];
     const port = isDrone(v) ? M.dronePorts.find((p) => p.name === v.home) : null;
-    const n = (k) => all.filter((x) => x.state === k).length;
     const detail = {
         sev: mk, where: v.route || v.type, rule: whatToDo(v, port),
         items: [
@@ -128,62 +128,50 @@ export default function Vehicles({go}) {
             {key: 'c', label: 'Cargo', children: v.cargo.length ? v.cargo.map((c) => <div key={c.name}><ItemIcon name={c.name}/>{c.name} {c.amount.toLocaleString('en-US')}{c.max ? ` of ${c.max.toLocaleString('en-US')}` : ''}</div>) : 'Empty'},
         ],
     };
+    const stateColor = (st) => (st === 'stuck' || st === 'nofuel' ? C.orange : C.text3);
     return (
-        <div className="stack">
-            <Card size="small" className="topgrid" styles={{body: {padding: 0, display: 'flex', flexWrap: 'wrap'}}}>
-                {ORDER.map((k) => {
-                    const cnt = n(k);
-                    const sev = cnt === 0 && (k === 'stuck' || k === 'nofuel') ? 'grey' : VSTATE[k][0];
-                    return (
-                        <Card.Grid key={k} hoverable={false} style={{flex: '1 1 150px', width: 'auto', padding: '12px 16px'}}>
-                            <Statistic title={<Flex align="center" gap={6}><Mark sev={sev} size={10}/>{VSTATE[k][1]}</Flex>} value={cnt} suffix={`/ ${all.length}`}/>
-                        </Card.Grid>
-                    );
-                })}
+        <Split id="vehicles" cls="split" bp={1100} init={60} min={30}>
+            <Card size="small" title="Vehicles" extra={<Segmented size="small" value={only} onChange={setOnly}
+                                                                  options={[{value: 'all', label: `All ${all.length}`},
+                                                                      {value: 'drone', label: `Drones ${nDrones}`},
+                                                                      {value: 'truck', label: `Trucks ${all.length - nDrones}`},
+                                                                      {value: 'attn', label: `Needs attention ${attn}`}]}/>}>
+                <Table size="small" pagination={false} rowKey="id" dataSource={rows} locale={{emptyText: only === 'attn' ? 'Nothing needs attention' : 'No vehicles of this kind'}}
+                       onRow={(r) => ({
+                           tabIndex: 0, onClick: () => setSel(r.id),
+                           onKeyDown: (e) => {
+                               if (e.key === 'Enter' || e.key === ' ') {
+                                   e.preventDefault();
+                                   setSel(r.id);
+                               }
+                           },
+                           onContextMenu: withContext([
+                               {key: 'open', icon: <EyeOutlined/>, label: 'Open details'},
+                               {key: 'map', icon: <AimOutlined/>, label: 'Show on map'},
+                           ], (key) => {
+                               if (key === 'open') setSel(r.id); else go('map', `vehicle-${r.id}`);
+                           }),
+                           className: r.id === v.id ? 'picked' : '', style: {cursor: 'pointer'},
+                       })}
+                       columns={[
+                           {title: 'Name', dataIndex: 'name', render: (nm, r) => <span style={{fontWeight: r.id === v.id ? 600 : 400}}>{nm}</span>},
+                           {title: 'Route', dataIndex: 'route', render: (r) => r || '—'},
+                           {title: 'State', dataIndex: 'state', render: (st) => <span style={{color: stateColor(st)}}>{VSTATE[st][1]}</span>},
+                           {title: 'Round trip', dataIndex: 'roundTripMs', align: 'right', render: (ms) => <span className="num">{duration(ms)}</span>},
+                           {title: 'Fuel', key: 'fuel', align: 'right', render: (_, r) => <span style={{color: r.state === 'nofuel' ? 'var(--orange)' : undefined}}>{fuelText(r)}</span>},
+                       ]}/>
             </Card>
-            <Split id="vehicles" cls="split" bp={1100} init={60} min={30}>
-                <Card size="small" title="Vehicles" extra={<Segmented size="small" value={only} onChange={setOnly}
-                                                                      options={[{value: 'all', label: `All ${all.length}`},
-                                                                          {value: 'drone', label: `Drones ${nDrones}`},
-                                                                          {value: 'truck', label: `Trucks ${all.length - nDrones}`},
-                                                                          {value: 'attn', label: `Needs attention ${attn}`}]}/>}>
-                    <Table size="small" pagination={false} rowKey="id" dataSource={rows} locale={{emptyText: only === 'attn' ? 'Nothing needs attention' : 'No vehicles of this kind'}}
-                           onRow={(r) => ({
-                               tabIndex: 0, onClick: () => setSel(r.id),
-                               onKeyDown: (e) => {
-                                   if (e.key === 'Enter' || e.key === ' ') {
-                                       e.preventDefault();
-                                       setSel(r.id);
-                                   }
-                               },
-                               onContextMenu: withContext([
-                                   {key: 'open', icon: <EyeOutlined/>, label: 'Open details'},
-                                   {key: 'map', icon: <AimOutlined/>, label: 'Show on map'},
-                               ], (key) => {
-                                   if (key === 'open') setSel(r.id); else go('map', `vehicle-${r.id}`);
-                               }),
-                               className: r.id === v.id ? 'picked' : '', style: {cursor: 'pointer'},
-                           })}
-                           columns={[
-                               {title: 'Name', dataIndex: 'name', render: (nm, r) => <span style={{fontWeight: r.id === v.id ? 600 : 400}}>{nm}</span>},
-                               {title: 'Route', dataIndex: 'route', render: (r) => r || '—'},
-                               {title: 'State', dataIndex: 'state', render: (st) => <Flex align="center" gap={6}><Mark sev={VSTATE[st][0]} size={10}/>{VSTATE[st][1]}</Flex>},
-                               {title: 'Round trip', dataIndex: 'roundTripMs', align: 'right', render: (ms) => <span className="num">{duration(ms)}</span>},
-                               {title: 'Fuel', key: 'fuel', align: 'right', render: (_, r) => <span style={{color: r.state === 'nofuel' ? 'var(--orange)' : undefined}}>{fuelText(r)}</span>},
-                           ]}/>
-                </Card>
-                <Card size="small" className="detail" title={<Flex align="center" gap={8}><Mark sev={mk}/>{v.name}<span className="sub">{v.type}</span></Flex>}
-                      extra={<Button size="small" type="primary" icon={<AimOutlined/>} onClick={() => go('map', `vehicle-${v.id}`)}>Show on map</Button>}>
-                    <div className="dbody">
-                        <div style={{flex: '1 1 260px', minWidth: 0}}>
-                            <DetailLead s={detail}/>
-                            <StopList v={v} M={M}/>
-                        </div>
-                        <RouteCrop v={v} M={M}/>
+            <Card size="small" className="detail" title={<Flex align="center" gap={8}>{v.name}<span className="sub">{v.type}</span></Flex>}
+                  extra={<Button size="small" type="primary" onClick={() => go('map', `vehicle-${v.id}`)}>Show on map</Button>}>
+                <div className="dbody">
+                    <div style={{flex: '1 1 260px', minWidth: 0}}>
+                        <DetailLead s={detail}/>
+                        <StopList v={v} M={M}/>
                     </div>
-                </Card>
-            </Split>
-        </div>
+                    <RouteCrop v={v} M={M}/>
+                </div>
+            </Card>
+        </Split>
     );
 }
 
