@@ -10,6 +10,9 @@ Before changing anything, read the root [`CLAUDE.md`](CLAUDE.md) and follow its 
 - Use the repository's configured tooling when available. Check project scripts and configuration first; do not introduce or install a formatter or other tool casually.
 - Treat generated outputs, test fixtures, and lockfiles as protected. Do not regenerate, hand-edit, or update them unless the task requires it or explicitly requests it.
 
+- Library APIs: before code that depends on the exact API of Electron, Ant Design, React, Vite or another npm package in `package.json`, check Context7 (`resolve-library-id`, then `query-docs`) for the pinned version. One concept at a time, at most 3 calls per question. If Context7 lacks it, say so and use web search. Skip it for Satiscope's own code and for FRM and Satisfactory data.
+- Antigravity quota: when a Gemini limit is hit, switch to a Claude model (separate quota) instead of waiting. Paid overages stay off unless Douwe says so.
+
 ## Validate and report
 
 - Run the most relevant existing tests, builds, or checks for the changes. Prefer focused validation; use broader checks when needed to establish confidence.
