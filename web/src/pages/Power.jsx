@@ -2,12 +2,12 @@
 // power-over-time graph with battery gauge, generator & area consumption breakdown, and power switches.
 import {useMemo, useState} from 'react';
 import {Button, Card, Empty, Flex, Grid, Modal, Progress, Select, Space, Statistic, Table, Tag, Tooltip} from 'antd';
-import {AimOutlined, BuildOutlined, EnvironmentOutlined, EyeOutlined, ProfileOutlined} from '@ant-design/icons';
+import {BuildOutlined, EnvironmentOutlined, EyeOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {fromSave, useCompanion} from '../companion.jsx';
 import {RULES, buildModel, plural} from '../model.jsx';
-import {DetailLead, Mark, PowerMeter, RefMark, Split, cropBox, fmt, isRed} from '../common.jsx';
+import {DetailLead, Mark, PowerMeter, RefMark, Split, cropBox, fmt} from '../common.jsx';
 import {TimeChart} from '../chart.jsx';
 import ForecastCard from '../forecast.jsx';
 import {liveEnd} from '../chartgaps.js';
@@ -72,22 +72,17 @@ function PowerGraph({data, info, hover, setHover, now}) {
                     />
                 </div>
                 <div className="plegend">
-                    {series.map((s) => {
-                        const i = lastOf(s.values);
-                        const val = live && live[s.key] != null ? live[s.key] : i >= 0 ? s.values[i] : null;
-                        return (
-                            <span key={s.key}>
-                                <i style={{background: s.color}}/>
-                                {s.label}{' '}
-                                <b className="num" style={{color: s.color}}>
-                                    {val != null ? fmt(val) : '–'} MW
-                                </b>
-                            </span>
-                        );
-                    })}
-                    {since ? <span className="sub">History since {since}</span> : null}
-                    {sampleAt ? <span className="sub">{live ? 'Chart until' : 'Last sample'} {sampleAt}</span> : null}
-                    {fuse.length ? <span className="sub" style={{color: C.red}}>▲ fuse tripped †</span> : null}
+                    {series.map((s) => (
+                        <span key={s.key}>
+                            <i style={{background: s.color}}/>
+                            {s.label}
+                        </span>
+                    ))}
+                    <span className="sub" style={{marginLeft: 'auto', gap: 16}}>
+                        {since ? <span>History since {since}</span> : null}
+                        {sampleAt ? <span>{live ? 'Chart until' : 'Last sample'} {sampleAt}</span> : null}
+                        {fuse.length ? <span style={{color: C.red}}>▲ fuse tripped †</span> : null}
+                    </span>
                 </div>
             </div>
             {pct != null ? (
@@ -402,18 +397,6 @@ export default function Power({go}) {
     });
     const circuitText = (c) => (c == null ? 'unknown' : `Circuit ${c}`);
 
-    const problems = [
-        ...M.issues.filter((i) => /^(fuse|battery)-/.test(i.key)),
-        ...(unpowered.length ? [{
-            key: M.issues.find((i) => i.key.startsWith('np-'))?.key,
-            sev: 'red',
-            mark: '†',
-            title: 'No power',
-            where: plural(new Set(unpowered.map((x) => x.area).filter(Boolean)).size || 1, 'area', 'areas'),
-            rule: RULES.noPower(unpowered.length),
-        }] : []),
-    ];
-    const worst = problems.find((i) => isRed(i.sev)) || problems[0] || null;
     const usePct = p.cap > 0 ? Math.round((p.used / p.cap) * 100) : 0;
     const freeMW = Math.max(0, p.cap - p.used);
     const switchesOn = M.switches.filter((s) => s.on).length;
@@ -422,37 +405,6 @@ export default function Power({go}) {
 
     return (
         <div className="stack">
-            {worst ? (
-                <Card
-                    size="small"
-                    className="pwprob"
-                    onContextMenu={withContext([
-                        {key: 'open', icon: <ProfileOutlined/>, label: 'Open in problems'},
-                        ...(worst.key ? [{key: 'map', icon: <AimOutlined/>, label: 'Show on map'}] : []),
-                    ], (k) => (k === 'map' ? go('map', worst.key) : go('dashboard', worst.key)))}
-                >
-                    <Flex align="center" justify="space-between" wrap gap={12}>
-                        <div className="dact" style={{borderLeftColor: isRed(worst.sev) ? C.red : C.orange, flex: '1 1 320px'}}>
-                            <Flex align="center" gap={6}>
-                                <Mark sev={worst.sev} size={10}/>
-                                <span className="ktitle" style={{color: C.text2}}>
-                                    {problems.map((i) => `${i.title}${i.mark ? ` ${i.mark}` : ''} · ${i.where}`).join('  |  ')}
-                                </span>
-                            </Flex>
-                            <div className="dacttext">{worst.rule}</div>
-                        </div>
-                        <Space size={8} wrap>
-                            <Button size="small" onClick={() => go('dashboard', worst.key)}>Open in problems</Button>
-                            {worst.key ? (
-                                <Button size="small" type="primary" icon={<AimOutlined/>} onClick={() => go('map', worst.key)}>
-                                    Show on map
-                                </Button>
-                            ) : null}
-                        </Space>
-                    </Flex>
-                </Card>
-            ) : null}
-
             <ForecastCard/>
 
             <Card
@@ -481,9 +433,7 @@ export default function Power({go}) {
                             <span className="sub num" style={{color: C.orange}}>
                                 {fmt(p.peak - p.cap)} MW above capacity
                             </span>
-                        ) : (
-                            <span className="sub num">Within capacity</span>
-                        )}
+                        ) : null}
                     </div>
                     <div className="pwstat">
                         <Statistic title="Production" value={Math.round(totalProdMW)} suffix="MW"/>
@@ -494,18 +444,15 @@ export default function Power({go}) {
                         <span className="sub num">{fmt(freeMW)} MW free</span>
                     </div>
                 </div>
-                <PowerMeter power={p}/>
-                <div style={{marginTop: 16, paddingTop: 16, borderTop: `1px solid ${C.border}`}}>
-                    <HistoryGate res={res} range={range} go={go}>
-                        <PowerGraph
-                            data={res.data}
-                            info={res.info}
-                            hover={hover}
-                            setHover={setHover}
-                            now={{used: p.used, max: p.peak, cap: p.cap}}
-                        />
-                    </HistoryGate>
-                </div>
+                <HistoryGate res={res} range={range} go={go}>
+                    <PowerGraph
+                        data={res.data}
+                        info={res.info}
+                        hover={hover}
+                        setHover={setHover}
+                        now={{used: p.used, max: p.peak, cap: p.cap}}
+                    />
+                </HistoryGate>
             </Card>
 
             {nets.length > 1 ? (

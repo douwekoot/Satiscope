@@ -186,8 +186,8 @@ export default function SessionRecap({open, onClose}) {
     const opts = useMemo(() => {
         let sawLast = false;
         return sessions.map((x) => {
-            if (x.ongoing) return {value: x.id, label: 'Current · Live'};
-            const label = !sawLast ? `Last session · ${dayShort(x.startT)}` : dayShort(x.startT);
+            if (x.ongoing) return {value: x.id, label: 'Current, live'};
+            const label = !sawLast ? `Last session, ${dayShort(x.startT)}` : dayShort(x.startT);
             sawLast = true;
             return {value: x.id, label};
         });

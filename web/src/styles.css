@@ -288,6 +288,14 @@ html.electron #root {
     color: var(--text3);
 }
 
+.gdot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    flex: none;
+}
+
 .pager {
     padding: 8px 12px;
     background: var(--raised);
@@ -2690,6 +2698,11 @@ button.sw:hover {
 }
 .restable th {
     white-space: nowrap;
+}
+
+.tipcol {
+    border-bottom: 1px dotted var(--line);
+    cursor: help;
 }
 
 /* Minimap overlay window (#/overlay, web/src/pages/Overlay.jsx): the window is transparent, the round or square frame is CSS. */

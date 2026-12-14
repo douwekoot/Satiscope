@@ -25,16 +25,9 @@ import {
 import {Tabler} from '../tabler.jsx';
 import {C} from '../theme.js';
 import {
-    BellOutlined,
-    BlockOutlined,
-    CloudDownloadOutlined,
-    FieldTimeOutlined,
     BorderOutlined,
-    MedicineBoxOutlined,
     SaveOutlined,
     SyncOutlined,
-    ShareAltOutlined,
-    ThunderboltOutlined
 } from '@ant-design/icons';
 import {useCompanion, useRestartCountdown} from '../companion.jsx';
 import {useStore} from '../store.js';
@@ -769,16 +762,16 @@ function PluginsSection() {
 }
 
 const SECTIONS = [
-    {key: 'alerts', label: 'Alerts', icon: <BellOutlined/>, View: AlertsSection},
-    {key: 'map', label: 'Map', icon: <BlockOutlined/>, View: MapSection},
-    {key: 'overlay', label: 'Overlay', icon: <BorderOutlined/>, View: OverlaySection},
-    {key: 'doctor', label: 'Doctor', icon: <MedicineBoxOutlined/>, View: DoctorSection},
-    {key: 'updates', label: 'Updates', icon: <CloudDownloadOutlined/>, View: UpdatesSection},
-    {key: 'backups', label: 'Backups', icon: <SaveOutlined/>, View: BackupsSection},
-    {key: 'sharing', label: 'Sharing', icon: <ShareAltOutlined/>, View: SharingCard},
-    {key: 'history', label: 'History', icon: <FieldTimeOutlined/>, View: HistorySection},
-    {key: 'forecast', label: 'Power forecast', icon: <ThunderboltOutlined/>, View: ForecastSection},
-    {key: 'plugins', label: 'Plugins', icon: <Tabler name="puzzle" size={14}/>, View: PluginsSection},
+    {key: 'alerts', label: 'Alerts', View: AlertsSection},
+    {key: 'map', label: 'Map', View: MapSection},
+    {key: 'overlay', label: 'Overlay', View: OverlaySection},
+    {key: 'doctor', label: 'Doctor', View: DoctorSection},
+    {key: 'updates', label: 'Updates', View: UpdatesSection},
+    {key: 'backups', label: 'Backups', View: BackupsSection},
+    {key: 'sharing', label: 'Sharing', View: SharingCard},
+    {key: 'history', label: 'History', View: HistorySection},
+    {key: 'forecast', label: 'Power forecast', View: ForecastSection},
+    {key: 'plugins', label: 'Plugins', View: PluginsSection},
 ];
 
 const KEY = 'sc-settings-section';
@@ -840,7 +833,7 @@ export default function Settings() {
             <div className="setlay">
                 <Menu className="setnav" mode={wide ? 'inline' : 'horizontal'} selectedKeys={[current.key]}
                       aria-label="Settings sections"
-                      items={sections.map(({key: k, label, icon}) => ({key: k, label, icon}))}
+                      items={sections.map(({key: k, label}) => ({key: k, label}))}
                       onClick={(e) => pick(e.key)}/>
                 <div className="setbody"><View/></div>
             </div>

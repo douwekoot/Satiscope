@@ -34,7 +34,7 @@ test('a friend opens the link and sees the app without Settings or Server', asyn
     page.on('response', (r) => r.status() === 429 && refused.push(new URL(r.url()).pathname));
     await page.goto(link);
     await expect(page.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
-    await expect(page.getByText('Live', {exact: true})).toBeVisible();
+    await expect(page.getByText('Live', {exact: true})).toHaveCount(0);
     await expect(page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Settings'})).toHaveCount(0);
     await expect(page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Multiplayer'})).toHaveCount(0);
     await expect(page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Work'})).toBeVisible();

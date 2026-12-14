@@ -52,7 +52,6 @@ import {usePins} from '../map/pins.jsx';
 import {pinsOf} from '../links.js';
 import {areaKey, useCategories} from '../map/cats.jsx';
 import {Tabler} from '../tabler.jsx';
-import {ArrowLeftOutlined} from '@ant-design/icons';
 import {buildModel} from '../model.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
@@ -113,7 +112,7 @@ function TaskDrawer({
         <Modal open onCancel={onClose} footer={null} centered width={560} title={t.area ? t.area.name : 'Task'}>
             <Flex vertical gap={20}>
                 {back || t.area || pin.length || (canEdit && !t.rule) ? <Flex gap={8} wrap>
-                    {back ? <Button size="small" icon={<ArrowLeftOutlined/>} onClick={back}>Back</Button> : null}
+                    {back ? <Button size="small" onClick={back}>Back</Button> : null}
                     {t.area ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', `area:${t.area.id}`)}>View
                         on map</Button> : null}
                     {pin.length ? <Button size="small" icon={<AimOutlined/>}
@@ -888,7 +887,7 @@ export default function Work({go}) {
 
     return (
         <>
-            {backToMap ? <Button type="text" icon={<ArrowLeftOutlined/>} onClick={backToMap}
+            {backToMap ? <Button type="text" onClick={backToMap}
                                  style={{alignSelf: 'flex-start', marginBottom: 8}}>Back to map</Button> : null}
             <div className="workgrid">
                 {nav}

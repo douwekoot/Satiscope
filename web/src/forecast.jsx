@@ -132,33 +132,32 @@ export default function ForecastCard({lead}) {
             </Card>
         );
     }
-    const notes = f.notes || [];
-    const fact = (label, value, small) => (
+    const fact = (label, value) => (
         <div className="fact">
             <div className="ktitle">{label}</div>
-            <div className="fval num">{value}{small ? <Tooltip title="Megawatts per hour: how fast the value rises or falls."><small tabIndex={0}>{small}</small></Tooltip> : null}</div>
+            <div className="fval num">{value}</div>
         </div>
     );
+    const action = p.level === 'warn' ? 'Add power or cut load now.' : 'Plan more power soon.';
+    const headline = p.trendMWPerHour > 0
+        ? `Consumption is rising ${fmt(Math.round(p.trendMWPerHour))} MW/h. ${action}`
+        : action;
+    const b = f.battery;
+    const batFact = b?.state === 'draining' && duration(b.minutesLeft)
+        ? fact('Batteries empty in', duration(b.minutesLeft))
+        : b?.state === 'charging' && duration(b.minutesToFull)
+            ? fact('Batteries full in', duration(b.minutesToFull))
+            : null;
     return (
-        <Card size="small" className="forecast" aria-label="Power forecast"
-              title={<Flex align="center" gap={8}>
-                  <lv.Icon style={{color: lv.color}} aria-hidden="true"/>
-                  Power forecast<span className="sub">{lv.label}</span></Flex>}>
+        <Card size="small" className="forecast" aria-label="Power forecast" title="Power forecast">
             <Flex vertical gap={12}>
                 <div className="dact" style={{borderLeftColor: p.level === 'warn' ? C.orange : C.line}}>
-                    <div className="ktitle">What to do</div>
-                    <div
-                        className="dacttext">{p.level === 'warn' ? 'Add power or cut load now.' : 'Plan more power soon.'}</div>
+                    <div className="dacttext">{headline}</div>
                 </div>
-                {notes.length ? <div className="dacttext"
-                                     style={{fontSize: 14, lineHeight: '22px', color: C.text2}}>{notes[0]}</div> : null}
                 <div className="facts">
-                    {fact('Consumption trend', signed(p.trendMWPerHour), 'MW/h')}
-                    {p.capacityTrendMWPerHour ? fact('Capacity trend', signed(p.capacityTrendMWPerHour), 'MW/h') : null}
                     {fact('Capacity reached in', limitText(p))}
-                    {fact('Batteries', batteryText(f.battery))}
+                    {batFact}
                 </div>
-                {notes.slice(1).map((n) => <Typography.Text key={n} type="secondary">{n}</Typography.Text>)}
             </Flex>
         </Card>
     );

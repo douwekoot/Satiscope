@@ -3,8 +3,8 @@
 // line still counts as a need. Shortfalls are one terse line (resourcetext.js), not sentences. Short is orange as the
 // attention colour; spare is grey.
 import {useEffect, useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Grid, Input, InputNumber, Segmented, Select, Statistic, Table, Typography} from 'antd';
-import {EnvironmentOutlined, PlusOutlined, SearchOutlined} from '@ant-design/icons';
+import {Button, Card, Empty, Flex, Grid, Input, InputNumber, Segmented, Select, Statistic, Table, Tooltip, Typography} from 'antd';
+import {EnvironmentOutlined, SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {needLine, shortLine, taskText} from '../resourcetext.js';
@@ -78,25 +78,30 @@ function useWhere(name, tick) {
     return w?.name === name ? w : null;
 }
 
-function WhereBlock({w, go}) {
-    const show = (ids) => go('map', `ids:${ids.join(',')}`);
-    const num = (v) => <span className="num">{v}</span>;
+function whereRowsOf(w) {
+    if (!w) return [];
     const count = (n) => String(Math.round(n * 10) / 10).replace(/\.0$/, '');
-    const rows = [
+    return [
         ...w.containers.map((c) => ({key: `c${c.id}`, kind: 'Holds', area: c.areaName, what: 'Container', amount: `${c.amount.toLocaleString('en-US')}`, ids: [c.id]})),
         ...w.makers.map((g, i) => ({key: `m${i}`, kind: 'Makes', area: g.areaName, what: `${g.count} × ${g.building}${g.recipe ? `, ${g.recipe}` : ''}`, amount: `${count(g.perMin)}/min`, ids: g.ids})),
         ...w.users.map((g, i) => ({key: `u${i}`, kind: 'Uses', area: g.areaName, what: `${g.count} × ${g.building}${g.recipe ? `, ${g.recipe}` : ''}`, amount: `${count(g.perMin)}/min`, ids: g.ids})),
         ...w.extractors.map((x) => ({key: `e${x.id}`, kind: 'Mines', area: x.areaName, what: 'Extractor', amount: `${count(x.perMin)}/min`, ids: [x.id]})),
     ];
+}
+
+function WhereBlock({rows, go}) {
+    const show = (ids) => go('map', `ids:${ids.join(',')}`);
+    const num = (v) => <span className="num">{v}</span>;
+    if (!rows.length) return null;
     return (
         <Flex vertical gap={8} style={{borderTop: '1px solid var(--border)', paddingTop: 12}}>
             <Flex align="center" justify="space-between" gap={8}>
                 <Typography.Text strong>Where it is</Typography.Text>
-                {rows.length ? <Button size="small" icon={<EnvironmentOutlined/>}
-                                       onClick={() => show(rows.flatMap((r) => r.ids))}>Show all on map</Button> : null}
+                <Button size="small" icon={<EnvironmentOutlined/>}
+                        onClick={() => show(rows.flatMap((r) => r.ids))}>Show all on map</Button>
             </Flex>
             <Table size="small" pagination={rows.length > 8 ? {pageSize: 8, size: 'small', showSizeChanger: false} : false}
-                   rowKey="key" dataSource={rows} scroll={{x: 420}} locale={{emptyText: `No ${w.name} anywhere.`}}
+                   rowKey="key" dataSource={rows} scroll={{x: 420}}
                    columns={[
                        {title: '', dataIndex: 'kind', width: 64},
                        {title: 'Area', dataIndex: 'area'},
@@ -110,8 +115,7 @@ function WhereBlock({w, go}) {
 }
 
 function StateCell({r}) {
-    const [sev, label] = STATE[stateOf(r)];
-    return <Flex align="center" gap={6} style={{whiteSpace: 'nowrap'}}><Mark sev={sev} size={10}/>{label}</Flex>;
+    return r.netMax < 0 ? <span style={{color: C.orange, whiteSpace: 'nowrap'}}>Short</span> : null;
 }
 
 export default function Resources({go}) {
@@ -159,8 +163,13 @@ export default function Resources({go}) {
     }))]);
 
     const num = (v) => <span className="num">{v}</span>;
+    const tipCol = (label, tip) => (
+        <Tooltip title={tip}>
+            <span className="tipcol" tabIndex={0} style={{whiteSpace: 'nowrap'}}>{label}</span>
+        </Tooltip>
+    );
     const list = (
-        <Card size="small" title="Items" extra={<span className="sub">{rows.length} of {items.length}</span>}>
+        <Card size="small" title="Items" extra={<span className="sub num">{rows.length === items.length ? items.length : `${rows.length} of ${items.length}`}</span>}>
             <Flex gap={8} wrap style={{marginBottom: 12}}>
                 <Select aria-label="Scope" value={scope ?? ''} onChange={(v) => setScope(v || undefined)}
                         style={{width: narrow ? '100%' : 180}}
@@ -185,45 +194,46 @@ export default function Resources({go}) {
                    })}
                    columns={[
                        {title: 'Item', dataIndex: 'name', width: 130, render: (v) => <><ItemIcon name={v}/>{v}</>},
-                       {
-                           title: 'Now, per min', align: 'center', children: [
-                               {title: 'Made', dataIndex: 'made', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
-                               {title: 'Used', dataIndex: 'used', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
-                               {title: 'Net', dataIndex: 'net', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.net - b.net},
-                           ],
-                       },
-                       {title: <span style={{whiteSpace: 'nowrap'}}>Full speed</span>, dataIndex: 'netMax', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.netMax - b.netMax},
-                       {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, dataIndex: 'stock', align: 'right', width: 130, render: (v) => num(fmt(v))},
-                       {title: 'State', key: 's', render: (_, r) => <StateCell r={r}/>},
+                       {title: tipCol('Made', 'Made per minute right now.'), dataIndex: 'made', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
+                       {title: tipCol('Used', 'Used per minute right now.'), dataIndex: 'used', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
+                       {title: tipCol('Net', 'Made minus used per minute right now.'), dataIndex: 'net', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.net - b.net},
+                       {title: tipCol('Full speed', 'Net per minute if every machine and extractor ran flat out.'), dataIndex: 'netMax', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.netMax - b.netMax},
+                       {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, dataIndex: 'stock', align: 'right', width: 120, render: (v) => num(fmt(v))},
+                       {title: 'State', key: 's', width: 64, render: (_, r) => <StateCell r={r}/>},
                    ]}/>
-            <div className="sub" style={{marginTop: 8}}>Now: what the factory does at this moment, Net = Made − Used. Full speed: Net if every machine and extractor ran flat out; State uses it.</div>
         </Card>
     );
 
     const byArea = selected ? book.areas.map((a) => ({a, r: a.items.find((x) => x.name === selected.name)})).filter((x) => x.r) : [];
+    const whereRows = whereRowsOf(where_);
     const detail = (
         <Card size="small" title={<><ItemIcon name={selected?.name}/>{selected?.name ?? 'Item'}</>}>
             {selected ? (
                 <Flex vertical gap={16}>
-                    <Flex align="center" gap={8} data-testid="res-lead">
-                        <Mark sev={STATE[stateOf(selected)][0]} size={10}/>
-                        <span>{selected.netMax < 0
+                    <div className="dact" data-testid="res-lead" style={{borderLeftColor: selected.netMax < 0 ? C.orange : C.line}}>
+                        <div className="dacttext">{selected.netMax < 0
                             ? shortLine(selected, [...book.areas].map((a) => ({name: a.name, perMin: a.items.find((x) => x.name === selected.name)?.netMax ?? 0}))
                                 .filter((x) => x.perMin > 0).sort((a, b) => b.perMin - a.perMin)[0] ?? null)
-                            : `${signed(selected.netMax)}/min ${selected.name}`}</span>
-                    </Flex>
-                    <Table size="small" pagination={false} rowKey={(x) => x.a.id} scroll={{x: 420}} dataSource={byArea}
-                           locale={{emptyText: 'Not in any area'}}
-                           columns={[
-                               {title: 'Area', key: 'n', render: (_, x) => x.a.name},
-                               {title: 'Made', key: 'm', align: 'right', render: (_, x) => num(fmt(x.r.made, 1).replace(/\.0$/, ''))},
-                               {title: 'Used', key: 'u', align: 'right', render: (_, x) => num(fmt(x.r.used, 1).replace(/\.0$/, ''))},
-                               {title: 'Net', key: 'x', align: 'right', render: (_, x) => num(signed(x.r.net))},
-                               {title: 'Full speed', key: 'f', align: 'right', render: (_, x) => num(signed(x.r.netMax))},
-                               {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, key: 's', align: 'right', width: 130, render: (_, x) => num(fmt(x.r.stock))},
-                           ]}/>
-                    <div className="sub" style={{marginTop: -8}}>Areas count machines and extractors, not generators.</div>
-                    {where_ ? <WhereBlock w={where_} go={go}/> : null}
+                            : `${signed(selected.netMax)}/min ${selected.name}`}</div>
+                    </div>
+                    {!byArea.length && where_ && !whereRows.length ? (
+                        <div className="sub">Not in any area and in no container.</div>
+                    ) : (
+                        <>
+                            {byArea.length ? (
+                                <Table size="small" pagination={false} rowKey={(x) => x.a.id} scroll={{x: 420}} dataSource={byArea}
+                                       columns={[
+                                           {title: 'Area', key: 'n', render: (_, x) => x.a.name},
+                                           {title: 'Made', key: 'm', align: 'right', render: (_, x) => num(fmt(x.r.made, 1).replace(/\.0$/, ''))},
+                                           {title: 'Used', key: 'u', align: 'right', render: (_, x) => num(fmt(x.r.used, 1).replace(/\.0$/, ''))},
+                                           {title: 'Net', key: 'x', align: 'right', render: (_, x) => num(signed(x.r.net))},
+                                           {title: 'Full speed', key: 'f', align: 'right', render: (_, x) => num(signed(x.r.netMax))},
+                                           {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, key: 's', align: 'right', width: 120, render: (_, x) => num(fmt(x.r.stock))},
+                                       ]}/>
+                            ) : <div className="sub">Not in any area.</div>}
+                            {where_ ? <WhereBlock rows={whereRows} go={go}/> : null}
+                        </>
+                    )}
                     <Flex vertical gap={8} style={{borderTop: '1px solid var(--border)', paddingTop: 12}}>
                         <Typography.Text strong>Check a build</Typography.Text>
                         <Flex gap={8} wrap align="center">
@@ -258,7 +268,7 @@ export default function Resources({go}) {
                             </Flex>
                         ) : null}
                         <Flex gap={8}>
-                            <Button icon={<PlusOutlined/>} onClick={() => setNeeds([...needs, {name: selected.name, kind: 'amount', value: 100}])}>Add item</Button>
+                            <Button onClick={() => setNeeds([...needs, {name: selected.name, kind: 'amount', value: 100}])}>Add item</Button>
                             {canEdit ? <Button type="primary" disabled={!shortNeeds.length || allAdded} onClick={addToWork}>{allAdded ? 'Added to Work' : 'Add to Work'}</Button> : null}
                         </Flex>
                     </Flex>
@@ -275,7 +285,6 @@ export default function Resources({go}) {
     return (
         <div className="stack">
             <Card size="small" className="topgrid" styles={{body: {padding: 0, display: 'flex', flexWrap: 'wrap'}}}>
-                {stat('Items tracked', world.length)}
                 {stat('Short at full speed', nShort)}
                 {stat('Raw mined', Math.round(mined), '/min')}
                 {stat('In containers', stock)}

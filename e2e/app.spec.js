@@ -542,9 +542,9 @@ test('the power forecast shows on Power and as a Dashboard favourite', async ({p
     await routeForecast(page, FORECAST);
     const errors = await openApp(page, '#/power');
     const card = page.locator('.forecast');
-    await expect(card).toContainText('Needs attention');
+    await expect(card).toContainText('Add power or cut load now.');
     await expect(card).toContainText('14 h 40 min');
-    await expect(card).toContainText('Draining, 62%, 2 h 10 min left');
+    await expect(card).toContainText('2 h 10 min');
     await page.evaluate(() => localStorage.setItem('sc-favs', JSON.stringify(['power', 'forecast'])));
     await page.goto('/#/dashboard');
     const tile = page.locator('.topgrid').getByRole('button', {name: /Power forecast/});
@@ -872,7 +872,7 @@ test('Resources lists items, shows a short item in one terse line, and the build
     await page.evaluate(() => ['sc-work-user', 'sc-res-check', 'sc-res-where'].forEach((k) => localStorage.removeItem(k)));
     await page.reload();
     await expect(page.getByRole('heading', {name: 'Resources'})).toBeVisible();
-    await expect(page.getByText('Items tracked')).toBeVisible();
+    await expect(page.getByText('Short at full speed')).toBeVisible();
     await page.locator('.ant-segmented-item', {hasText: 'Short'}).click();
     await expect(page.getByRole('row').filter({hasText: 'Short'}).first()).toBeVisible();
     // The lead is a size and an action, not a sentence.
@@ -893,7 +893,7 @@ test('Resources lists items, shows a short item in one terse line, and the build
 
 test('Resources: Net is Made minus Used on every row, and full speed is its own column', async ({page}) => {
     await openApp(page, '#/resources');
-    await expect(page.getByText('Now, per min')).toBeVisible();
+    await expect(page.getByRole('columnheader', {name: 'Made'}).first()).toBeVisible();
     await expect(page.getByRole('columnheader', {name: 'Full speed'}).first()).toBeVisible();
     const rows = await page.locator('.restable tbody tr.ant-table-row').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.innerText.replace(/,/g, '').replace('−', '-'))));
     expect(rows.length).toBeGreaterThan(3);
@@ -966,7 +966,7 @@ test('Transport has a Vehicles tab that flags a vehicle without fuel and shows i
     const errors = await openApp(page, '#/trains');
     await page.evaluate(() => localStorage.removeItem('sc-transport-tab'));
     await page.reload();
-    await page.locator('.ant-segmented-item', {hasText: 'Vehicles'}).click();
+    await page.getByRole('tab', {name: /Vehicles/}).click();
     await expect(page.getByRole('row').filter({hasText: 'Truck 1'})).toBeVisible();
     await page.getByRole('row').filter({hasText: 'No fuel'}).click();
     await expect(page.getByText('Out of fuel. Load fuel into it')).toBeVisible();
@@ -974,10 +974,10 @@ test('Transport has a Vehicles tab that flags a vehicle without fuel and shows i
     await page.locator('.ant-segmented-item', {hasText: 'Drones'}).click();
     await expect(page.getByText('Ports and fuel')).toBeVisible();
     await page.locator('.ant-segmented-item', {hasText: 'All'}).click();
-    await page.locator('.ant-segmented-item', {hasText: 'Ports & stations'}).click();
+    await page.getByRole('tab', {name: /Ports & stations/}).click();
     await expect(page.getByRole('cell', {name: 'Arlanda', exact: true})).toBeVisible();
     await expect(page.getByRole('cell', {name: 'Iron Mine', exact: true})).toBeVisible();
-    await page.locator('.ant-segmented-item', {hasText: 'Vehicles'}).click();
+    await page.getByRole('tab', {name: /Vehicles/}).click();
     await page.getByRole('button', {name: 'Show on map'}).click();
     await expect(page).toHaveURL(/#\/map\?show=vehicle-/);
     expect(errors).toEqual([]);
