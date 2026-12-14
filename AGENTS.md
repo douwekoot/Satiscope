@@ -17,6 +17,7 @@ Before changing anything, read the root [`CLAUDE.md`](CLAUDE.md) and follow its 
 
 - Run the most relevant existing tests, builds, or checks for the changes. Prefer focused validation; use broader checks when needed to establish confidence.
 - Summarize what changed and which checks ran, including any failures or checks that could not be run.
+- Reply style (Antigravity): end every finished task with 2 to 4 plain lines. Lead with what changed for the user. Then say whether `npm test` and the web build passed, plus e2e for browser changes. Then name anything Douwe must decide or check. No file-by-file lists unless asked. One clause per sentence, plain words, no process narration, no taglines. Always state failures, skipped steps and assumptions.
 - Do not commit changes unless explicitly asked.
 
 ## Project docs
