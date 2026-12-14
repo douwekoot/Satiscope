@@ -12,6 +12,7 @@ Solo, then Multiplayer, then Server, then public launch. The repo goes public sh
 - Every commit message names the model that did the work, for example `Co-Authored-By: Gemini <model name>`.
 - Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity continues on a Claude model (Sonnet 5.5 unless the task needs more). Paid overages stay off.
 - Commit and push to `a1-test` once `npm test` and `npm run web:build` pass. `.claude/settings.json` allows `git push origin a1-test` and denies force pushes and pushes to other branches. Auto mode can still ask for Douwe's OK on a push, because its own classifier is separate from these rules. When it asks, Douwe approves once on the card in that thread. Cloud sessions that cannot push to `a1-test` push a `claude/` branch instead.
+- Library APIs: before code that depends on the exact API of Electron, Ant Design, React, Vite or another npm package in `package.json`, check Context7 (`resolve-library-id`, then `query-docs`) for the pinned version. Ask one concept at a time, at most 3 calls per question. If Context7 lacks the library or version, say so and use web search. Skip it for Satiscope's own code and for FRM and Satisfactory data.
 - Bugs found while playing or testing go in `docs/bugs.md`.
 - The weekly untested-features routine is in `docs/test-slot.md`. No new feature thread starts until the last list is ticked.
 - Merges, releases, deletes and new public artifacts need Douwe's typed OK.
