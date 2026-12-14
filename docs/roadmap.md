@@ -20,6 +20,9 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - A friend whose host stopped sharing or rejects the link sees a card instead of a stale page.
 - Share port rate limit fixed: the app's own files no longer count against the call limit.
 - Drones and trucks on Transport: page ported (340dbdd, by Antigravity).
+- Session recap: window on Overview ported (ce4b355, by Antigravity).
+- `docs/client-api.md` corrected against the routes (b0900d8).
+- Share port: friends send no icon requests and fewer world map requests; history 500 on an unknown metric fixed (24712ac, a917b1c).
 - Plugin system (`docs/plugins.md`).
 - Agent docs: `docs/agent-context.md` (who does what for Antigravity and Claude), `docs/decisions.md`.
 - Released: 0.1-a2.
@@ -29,9 +32,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Multiplayer gaps: real cloudflared tunnel test.
 - Live planner: build one or link to Satisfactory Tools. Needs Douwe's decision.
 - Drones and trucks: check the fields against real game data.
-- Session recap (Antigravity is building the page): mock-up approved, data side done (`GET /api/history/sessions`); next the page.
 - Factory timeline, plan versus reality.
-- Fix `docs/client-api.md`: Antigravity's audit found about 25 differences from the code (for example `POST /api/share/discord` is missing). Claude checks the list, then fixes the doc.
 - Second-model review of the share port rate limit fix (15b42d2) is still pending.
 - Plugin follow-ups.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
@@ -41,7 +42,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 
 1. Close the Multiplayer gaps.
 2. Decide the live planner.
-3. Session recap page, then check drones and trucks against real data.
+3. Check drones and trucks against real game data.
 4. Server division: remote admin, players, mods, uptime alerts.
 5. Public launch: make the repo public, signing, release pipeline, README screenshot, website.
 
