@@ -1,6 +1,6 @@
 # Roadmap
 
-Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-13 against a1-test.
+Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-20 against a1-test.
 
 Order: Step 0, Solo, Multiplayer, Server, public launch.
 
@@ -25,12 +25,13 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Share port: friends send no icon requests and fewer world map requests; history 500 on an unknown metric fixed (24712ac, a917b1c).
 - Plugin system (`docs/plugins.md`).
 - Agent docs: `docs/agent-context.md` (who does what for Antigravity and Claude), `docs/decisions.md`.
+- v3 UI clean-up on Dashboard, Power, Transport, Resources and Settings (69a89cd, by Antigravity).
 - Released: 0.1-a2.
 
 ## Open
 
 - Multiplayer gaps: real cloudflared tunnel test.
-- Live planner: build one or link to Satisfactory Tools. Needs Douwe's decision.
+- Live planner: link to Satisfactory Tools (decided 2026-12-14). Add the link in the app.
 - Drones and trucks: check the fields against real game data.
 - Factory timeline, plan versus reality.
 - Second-model review of the share port rate limit fix (15b42d2) is still pending.
@@ -41,7 +42,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 ## Next
 
 1. Close the Multiplayer gaps.
-2. Decide the live planner.
+2. Add the Satisfactory Tools link for the planner.
 3. Check drones and trucks against real game data.
 4. Server division: remote admin, players, mods, uptime alerts.
 5. Public launch: make the repo public, signing, release pipeline, README screenshot, website.
