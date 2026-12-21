@@ -88,6 +88,7 @@ export function checkFlow(objects, book, {world = null, saved = null, state = nu
         [r.pipesWithoutFluid, `${n(r.pipesWithoutFluid)} pipe networks without a known fluid`],
         [r.looseConnections, `${n(r.looseConnections)} connections to something the save does not hold`],
         [r.stationsPooled, `${n(r.stationsPooled)} vehicle and train stations taken as one shared pool per kind`],
+        [r.stationsIdle, `${n(r.stationsIdle)} train platforms no train has used for an hour, taken as out of use`],
         [Object.keys(score.skipped).length, `machines left out: ${Object.entries(score.skipped).map(([k, v]) => `${n(v)} ${k}`).join(', ')}`],
         [score.offButRan, `${n(score.offButRan)} of those were measured running, so the simulator may read them wrong`],
     ].filter(([on]) => on);

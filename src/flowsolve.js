@@ -18,6 +18,8 @@
 // A mixed belt whose items arrive in another ratio than the recipe uses fills up with the surplus item and stays
 // stuck, even if the mergers before it would share equally once it is backed up. Seen this often, it counts as stuck.
 const JAM = 20;
+const CHECK = 20; // sweeps between two looks at what still moves
+const CALM = 4; // looks in a row without a machine changing speed, after which the rest doesn't matter
 const EPS = 1e-9;
 const BIG = 1e9;
 const sumOf = (m) => {
@@ -38,6 +40,21 @@ export function fairShare(total, limits) {
         left -= out[k];
     }
     return out;
+}
+
+/** What side k gets of `total` when it takes all it can get and the others take at most limits[j] (no lists made). */
+function shareOf(total, limits, k) {
+    let each = total / limits.length;
+    for (; ;) {
+        let left = total;
+        let open = limits.length;
+        for (let j = 0; j < limits.length; j++) if (j !== k && limits[j] < each) {
+            left -= limits[j];
+            open--;
+        }
+        if (!(left / open > each)) return Math.max(0, each);
+        each = left / open;
+    }
 }
 
 /** The same with priorities: a higher number is served first, equal numbers share. */
@@ -127,7 +144,7 @@ function junction(n) {
     const mixed = sumOf(now.mix);
     const offers = outs.map((o, k) => {
         if (!(mixed > 0)) return new Map();
-        const share = Math.min(o.cap, fairShare(total, now.takes.map((v, j) => (j === k ? Infinity : v)))[k]);
+        const share = Math.min(o.cap, shareOf(total, now.takes, k));
         return new Map([...now.mix].map(([i, v]) => [i, (v / mixed) * share]));
     });
     const accepts = ins.map((e, k) => {
@@ -150,49 +167,62 @@ function smart(n) {
     const items = [...got].filter(([, v]) => v > EPS).map(([i]) => i);
     if (!items.length) return {offers: outs.map(() => new Map()), accepts: n.ins.map(() => ANY)};
     const named = new Set(rules.map((r) => r.item));
-    const first = new Map(); // item -> outputs with a rule for it
     const spill = outs.map((o) => rules.some((r) => r.out === o.fromPort && r.item === 'overflow'));
-    for (const i of items) first.set(i, outs.map((o) => rules.some((r) => r.out === o.fromPort && (r.item === i || r.item === 'any' || (r.item === 'undefined' && !named.has(i))))));
+    // Per item: how much arrives, which outputs have a rule for it, and the most each output takes of it.
+    const list = items.map((i) => ({
+        i, q: got.get(i), max: outs.map((o) => acceptOf(o, i)),
+        yes: outs.map((o) => rules.some((r) => r.out === o.fromPort && (r.item === i || r.item === 'any' || (r.item === 'undefined' && !named.has(i))))),
+    }));
     // Flows for the input at `scale`; output number `free` counts as never backed up.
+    const lim = outs.map(() => 0);
     const route = (scale, free = -1) => {
         const open = outs.map(() => 1);
-        const flow = outs.map(() => new Map());
-        const offer = outs.map(() => new Map());
+        const flow = list.map(() => outs.map(() => 0));
+        const offer = list.map(() => outs.map(() => 0));
         for (let round = 0; round < 60; round++) {
             let moved = 0;
-            outs.forEach((o, k) => {
-                const want = new Map();
-                for (const i of items) {
-                    const q = got.get(i) * scale;
-                    const yes = first.get(i);
+            for (let k = 0; k < outs.length; k++) {
+                let t = 0;
+                list.forEach(({q, yes}, n) => {
+                    const mine = flow[n];
+                    let v = 0;
                     if (yes[k]) {
-                        const lim = outs.map((_, j) => (!yes[j] ? 0 : j === k ? Infinity : open[j] < 1 ? flow[j].get(i) ?? 0 : Infinity));
-                        want.set(i, fairShare(q, lim)[k]);
+                        for (let j = 0; j < outs.length; j++) lim[j] = !yes[j] ? 0 : open[j] < 1 ? mine[j] : Infinity;
+                        v = shareOf(q * scale, lim, k);
                     } else if (spill[k]) {
-                        const rest = q - outs.reduce((a, _, j) => a + (yes[j] ? flow[j].get(i) ?? 0 : 0), 0);
-                        const lim = outs.map((_, j) => (yes[j] || !spill[j] ? 0 : j === k ? Infinity : open[j] < 1 ? flow[j].get(i) ?? 0 : Infinity));
-                        want.set(i, rest > EPS * 100 && outs.every((_, j) => !yes[j] || open[j] < 1) ? fairShare(rest, lim)[k] : 0);
+                        let rest = q * scale;
+                        let backed = true;
+                        for (let j = 0; j < outs.length; j++) {
+                            if (yes[j]) {
+                                rest -= mine[j];
+                                backed &&= open[j] < 1;
+                            }
+                            lim[j] = yes[j] || !spill[j] ? 0 : open[j] < 1 ? mine[j] : Infinity;
+                        }
+                        if (backed && rest > EPS * 100) v = shareOf(rest, lim, k);
                     }
-                }
-                const t = sumOf(want);
+                    offer[n][k] = v;
+                    t += v;
+                });
                 let f = 1;
-                if (k !== free) {
-                    if (t > EPS) f = Math.min(1, o.cap / t);
-                    for (const [i, v] of want) if (v > EPS) f = Math.min(f, acceptOf(o, i) / v);
+                if (k !== free && t > EPS) {
+                    f = Math.min(1, outs[k].cap / t);
+                    list.forEach(({max}, n) => {
+                        if (offer[n][k] > EPS) f = Math.min(f, max[k] / offer[n][k]);
+                    });
                 }
-                offer[k] = want;
-                for (const i of items) {
-                    const v = (want.get(i) ?? 0) * f;
-                    moved = Math.max(moved, Math.abs(v - (flow[k].get(i) ?? 0)));
-                    flow[k].set(i, v);
+                for (let n = 0; n < list.length; n++) {
+                    const v = offer[n][k] * f;
+                    moved = Math.max(moved, Math.abs(v - flow[n][k]));
+                    flow[n][k] = v;
                 }
                 moved = Math.max(moved, Math.abs(f - open[k]));
                 open[k] = f;
-            });
+            }
             if (moved < 1e-7) break;
         }
-        const placed = items.every((i) => flow.reduce((a, f) => a + (f.get(i) ?? 0), 0) >= got.get(i) * scale * (1 - 1e-6) - 1e-6);
-        return {flow, offer, placed};
+        const placed = list.every(({q}, n) => flow[n].reduce((a, v) => a + v, 0) >= q * scale * (1 - 1e-6) - 1e-6);
+        return {offer: (k) => new Map(list.flatMap(({i}, n) => (offer[n][k] > EPS ? [[i, offer[n][k]]] : []))), placed};
     };
     const most = (hi, free = -1) => {
         if (route(hi, free).placed) return hi;
@@ -209,35 +239,40 @@ function smart(n) {
     const up = most(Math.max(1, (Math.min(outCap, BIG) / total) * 1.01));
     // An item that is stuck at the input also holds back what the other outputs could get.
     const base = route(1);
-    const offers = (base.placed ? base.offer : outs.map((_, k) => route(most(1, k), k).offer[k]))
-        .map((m) => new Map([...m].filter(([, v]) => v > EPS)));
+    const offers = outs.map((_, k) => (base.placed ? base : route(most(1, k), k)).offer(k));
     return {offers, accepts: n.ins.map(() => ({all: Infinity, of: new Map(items.map((i) => [i, got.get(i) * up]))}))};
 }
 
 // ---- storage and stations: every item on its own, no queue ----
+const none = () => 0;
+
 function pool(n, minutes) {
     const {ins, outs} = n;
-    const got = ins.map(arriving);
-    const items = new Set([...got.flatMap((g) => [...g.keys()]), ...n.stock.keys()]);
+    const got = ins.map((e) => (e.idle ? new Map() : arriving(e)));
+    const items = new Set([...ins.flatMap((e) => [...e.offer.keys()]), ...got.flatMap((g) => [...g.keys()]), ...n.stock.keys()]);
     const offers = outs.map(() => new Map());
     const accepts = ins.map(() => ({all: Infinity, of: new Map()}));
-    const room = n.room / minutes;
     for (const i of items) {
         const t = got.map((g) => g.get(i) ?? 0);
         const has = t.reduce((a, b) => a + b, 0) + (n.stock.get(i) ?? 0) / minutes;
         const takes = outs.map((o) => {
             if (o.only && !o.only.has(i)) return 0;
             const all = sumOf(o.offer);
-            const part = all > EPS && o.offer.size > 1 ? (o.offer.get(i) ?? 0) / all : 1; // its place on a mixed belt
-            return Math.min(acceptOf(o, i), o.cap * part);
+            const mine = o.offer.get(i) ?? 0;
+            if (!(all > EPS) || o.offer.size < 2) return Math.min(acceptOf(o, i), o.cap);
+            // Its place on a mixed belt, which moves at the pace of the item that is taken slowest.
+            let v = Math.min(acceptOf(o, i), (o.cap * mine) / all);
+            for (const [j, w] of o.offer) if (j !== i && w > EPS) v = Math.min(v, (acceptOf(o, j) / w) * mine);
+            return v;
         });
         outs.forEach((o, k) => {
             if (o.only && !o.only.has(i)) return;
-            const v = fairShare(has, takes.map((x, j) => (j === k ? Infinity : x)))[k];
+            const v = shareOf(has, takes, k);
             if (v > EPS) offers[k].set(i, v);
         });
-        const sum = takes.reduce((a, b) => a + b, 0) + room;
-        ins.forEach((e, k) => accepts[k].of.set(i, fairShare(sum, t.map((v, j) => (j === k ? Infinity : v)))[k]));
+        const sum = takes.reduce((a, b) => a + b, 0) + n.room(i) / minutes;
+        // No train comes for what an idle station loads, so it only fills up.
+        ins.forEach((e, k) => accepts[k].of.set(i, (e.idle ? 0 : shareOf(sum, t, k)) + (e.room?.(i) ?? 0) / minutes));
     }
     return {offers, accepts};
 }
@@ -286,7 +321,7 @@ function maker(n) {
         if (flow[k] !== got[k]) for (const [i, v] of flow[k]) of.set(i, v);
         else for (const [i, v] of n.needs) {
             const t = got.map((g) => g.get(i) ?? 0);
-            of.set(i, fairShare(v * without(i, null), t.map((x, j) => (j === k ? Infinity : x)))[k]);
+            of.set(i, shareOf(v * without(i, null), t, k));
         }
         return {all: 0, of};
     });
@@ -360,23 +395,32 @@ function pipeSolver(n) {
         return to.length - 2;
     };
     for (const l of n.links) link(at(l.a), at(l.b), Math.min(l.cap, BIG), Math.min(l.cap, BIG));
-    const giveAt = n.ins.map((e) => link(0, at(e.joint), 0, 0));
-    const takeAt = n.outs.map((e) => link(at(e.joint), 1, 0, 0));
+    const giveAt = [...n.ins, ...n.tanks].map((e) => link(0, at(e.joint), 0, 0));
+    const takeAt = [...n.outs, ...n.tanks].map((e) => link(at(e.joint), 1, 0, 0));
     return {n: adj.length, to, adj, base: Float64Array.from(base), cap: new Float64Array(base.length), giveAt, takeAt};
 }
 
-function pipe(n) {
+function pipe(n, minutes) {
     const f = n.fluid;
     const give = n.ins.map((e) => arriving(e).get(f) ?? 0);
     const take = n.outs.map((o) => acceptOf(o, f));
+    // Tanks fill what is short and take what is left over, as far as their level allows for the time asked about.
+    if (n.tanks.length && Number.isFinite(minutes)) {
+        const over = give.reduce((a, b) => a + b, 0) - take.reduce((a, b) => a + b, 0);
+        give.push(...fairShare(Math.max(0, -over), n.tanks.map((t) => t.level / minutes)));
+        take.push(...fairShare(Math.max(0, over), n.tanks.map((t) => t.room / minutes)));
+    } else for (const _ of n.tanks) {
+        give.push(0);
+        take.push(0);
+    }
     const has = give.reduce((a, b) => a + b, 0);
     const wants = take.reduce((a, b) => a + b, 0);
     let offer;
     let accept;
     const tight = Math.min(...n.links.map((l) => l.cap));
     if (Math.min(has, wants) <= tight + EPS) {
-        offer = take.map((_, k) => fairShare(has, take.map((v, j) => (j === k ? Infinity : v)))[k]);
-        accept = give.map((_, k) => fairShare(wants, give.map((v, j) => (j === k ? Infinity : v)))[k]);
+        offer = take.map((_, k) => shareOf(has, take, k));
+        accept = give.map((_, k) => shareOf(wants, give, k));
     } else {
         // A pipe may be too narrow: raise all takers together, and hold each one where the pipes stop it.
         n.solver ??= pipeSolver(n);
@@ -415,8 +459,8 @@ function pipe(n) {
         if (pipeFlow(n, even.map((v) => v + 1e-3), got).total >= got.reduce((a, b) => a + b, 0) - 0.01) accept = even.map((v, k) => (v >= give[k] - 0.01 ? BIG : v));
     }
     return {
-        offers: offer.map((v) => new Map(v > EPS ? [[f, v]] : [])),
-        accepts: accept.map((v) => ({all: 0, of: new Map([[f, v]])})),
+        offers: n.outs.map((_, k) => new Map(offer[k] > EPS ? [[f, offer[k]]] : [])),
+        accepts: n.ins.map((_, k) => accept[k]).map((v) => ({all: 0, of: new Map([[f, v]])})),
     };
 }
 
@@ -454,14 +498,17 @@ function prepare(model) {
         return n;
     };
     const stations = new Map();
+    const gives = new Set([...model.edges.map((e) => e.from), ...model.pipes.flatMap((p) => p.ports.filter((t) => t.dir === 'out').map((t) => t.node))]);
     const fluids = new Set(model.fluids ?? []);
     for (const m of model.nodes) {
         if (m.kind === 'machine' || m.kind === 'extractor' || m.kind === 'generator') {
             make(m.id, 'maker', {off: m.off, needs: m.in.filter(([, v]) => v > 0), makes: m.out.filter(([, v]) => v > 0), fluids});
-        } else if (m.kind === 'storage') make(m.id, 'pool', {stock: new Map(m.stock), room: m.room});
+        } else if (m.kind === 'storage') make(m.id, 'pool', {stock: new Map(m.stock), room: m.room ?? none});
         else if (m.kind === 'station') {
-            const p = stations.get(m.pool) ?? stations.set(m.pool, make(`${m.pool} stations`, 'pool', {stock: new Map(), room: 0})).get(m.pool);
+            const p = stations.get(m.pool) ?? stations.set(m.pool, make(`${m.pool} stations`, 'pool', {stock: new Map(), room: none})).get(m.pool);
             nodes.set(m.id, p);
+            // What waits at an unloading station counts like a container's stock; free space only for the station itself.
+            if (gives.has(m.id)) for (const [i, v] of m.stock) p.stock.set(i, (p.stock.get(i) ?? 0) + v);
         } else if (m.kind !== 'sink') make(m.id, m.kind, {rules: m.rules, priorities: m.priorities});
     }
     const byId = new Map(model.nodes.map((m) => [m.id, m]));
@@ -481,18 +528,30 @@ function prepare(model) {
             id: e.id, cap: e.cap, fromPort: e.fromPort, toPort: e.toPort, from: e.from, to: e.to, sink: byId.get(e.to)?.kind === 'sink',
         }, from, nodes.get(e.to) ?? null);
         const src = byId.get(e.from);
+        const dst = byId.get(e.to);
+        if (dst?.kind === 'station' && dst.room) {
+            x.idle = dst.idle;
+            const belts = model.edges.filter((o) => o.to === e.to).length;
+            x.room = (i) => dst.room(i) / belts;
+        }
         // A station gives out the items it holds (or had on its belt), not everything its kind carries.
-        if (src?.kind === 'station') x.only = new Set([...src.stock.map(([i]) => i), ...Object.keys(e.seen?.items ?? {})]);
+        if (src?.kind === 'station') x.only = src.idle ? new Set() : new Set([...src.stock.map(([i]) => i), ...Object.keys(e.seen?.items ?? {})]);
     }
     for (const p of model.pipes) {
         if (!p.fluid) continue;
-        const n = make(p.id, 'pipe', {fluid: p.fluid, links: p.links});
+        const n = make(p.id, 'pipe', {fluid: p.fluid, links: p.links, tanks: []});
         for (const t of p.ports) {
             const m = nodes.get(t.node);
-            if (t.dir === 'store' || !m) continue;
+            if (!m) continue;
+            if (t.dir === 'store') {
+                const {level = 0, size = 0} = byId.get(t.node);
+                n.tanks.push({joint: t.joint, level, room: Math.max(0, size - level)});
+                continue;
+            }
             const e = {id: `${t.node}.${t.port}`, joint: t.joint, fluid: p.fluid, from: t.dir === 'out' ? t.node : p.id, to: t.dir === 'out' ? p.id : t.node};
-            if (t.dir === 'out') connect(e, m, n);
-            else connect(e, n, m);
+            const {kind, idle, room} = byId.get(t.node);
+            if (t.dir === 'out') connect(e, m, n).only = kind === 'station' ? new Set(idle ? [] : [p.fluid]) : undefined;
+            else Object.assign(connect(e, n, m), kind === 'station' ? {idle, room} : {});
         }
     }
     for (const n of nodes.values()) if (n.type === 'priority') n.ranks = n.ins.map((e) => n.priorities[e.toPort] ?? 1);
@@ -507,7 +566,7 @@ function prepare(model) {
  *   makers: Map id -> { rate, limit },   // rate 0..1 of full speed; limit null | { side: 'in' | 'out' | 'off', item, reason }
  *   flows: Map edge id -> { items: { item: perMin }, total, cap, offered, offer: { item: perMin }, full, backedUp, from, to } }
  */
-export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolerance = 1e-3} = {}) {
+export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolerance = 0.01} = {}) {
     const {nodes, edges} = prepare(model);
     const order = flowOrder([...new Set(nodes.values())]);
     const flowNow = () => edges.map((e) => {
@@ -539,10 +598,13 @@ export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolera
         if (n.type === 'pool') n.due ||= n.outs.some((o) => o.offer.size > 1) && n.rounds !== (n.rounds = sumOf(n.outs[0]?.offer ?? new Map()));
     };
     let last = null;
+    let speeds = [];
+    let calm = 0;
     let sweeps = 0;
     let moving = [];
     const marks = [];
-    while (sweeps < maxSweeps && order.some((n) => n.due)) {
+    let still = false; // no belt has moved by more than `tolerance` in the last CHECK sweeps
+    while (!still && sweeps < maxSweeps && order.some((n) => n.due)) {
         for (const n of order) visit(n);
         for (let k = order.length - 1; k >= 0; k--) visit(order[k]);
         sweeps++;
@@ -553,13 +615,20 @@ export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolera
                 marks.length = 0;
             }
         }
-        if (sweeps >= maxSweeps - 1) {
+        if (sweeps % CHECK === 0) {
             const now = flowNow().map(totalOf);
             if (last) moving = edges.filter((_, k) => Math.abs(now[k] - last[k]) > tolerance).map((e) => e.id);
+            still = Boolean(last) && !moving.length;
             last = now;
+            // A few belts may keep swinging without any machine noticing. That is `settled: false`, but no reason to go on.
+            const rates = [...nodes.values()].filter((n) => n.type === 'maker' && !n.off).map((n) => rateOf(n).rate);
+            calm = rates.every((v, k) => Math.abs(v - speeds[k]) < 1e-4) ? calm + 1 : 0;
+            speeds = rates;
+            if (calm >= CALM) break;
         }
     }
-    const settled = !order.some((n) => n.due) || !moving.length;
+    const settled = still || !order.some((n) => n.due);
+    if (settled) moving = [];
     const flow = flowNow();
     const flows = new Map(edges.map((e, k) => {
         const total = totalOf(flow[k]);
