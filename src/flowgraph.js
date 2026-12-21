@@ -25,8 +25,8 @@ const list = (o, k) => {
     return Array.isArray(v) ? v : [];
 };
 
-const BELT = /^Build_Conveyor(?:Belt|Lift)Mk(\d)/i;
-const PIPE = /^Build_Pipeline(MK2)?(_NoIndicator)?_C$/i;
+// Belts, lifts and pipes are known by their ports, so those of mods count too; the tier is read from the class name.
+const BELT = /^Build_(?:Conveyor(?:Belt|Lift)Mk|Belt)(\d)/i;
 const MACHINE = /^Build_(Smelter|Foundry|Constructor|Assembler|Manufacturer|OilRefinery|Packager|Blender|HadronCollider|QuantumEncoder|Converter)/i;
 const EXTRACTOR = /^Build_(Miner|OilPump|WaterPump|FrackingExtractor)/i;
 const GENERATOR = /^Build_Generator(?!GeoThermal)/i;
@@ -113,12 +113,42 @@ class Union {
 }
 
 /**
+ * Buildings on a circuit that something feeds, as a test on the building id. Closed power switches join circuits.
+ * Null when the save lists no circuits. Overloaded circuits (fuse) are not worked out.
+ */
+function poweredBy(objects) {
+    const circuitOf = new Map(); // building -> [circuit]
+    const joined = new Union();
+    const feeds = [];
+    const switches = [];
+    for (const o of objects) {
+        const cls = clsOf(o.typePath) ?? '';
+        const id = short(o.instanceName);
+        if (cls === 'FGPowerCircuit') for (const c of list(o, 'mComponents')) {
+            const b = short(c?.pathName);
+            const at = b.slice(0, b.lastIndexOf('.'));
+            (circuitOf.get(at) ?? circuitOf.set(at, []).get(at)).push(id);
+        }
+        else if (cls === 'FGPowerInfoComponent' && (num(val(o, 'mBaseProduction')) > 0 || num(val(o, 'mDynamicProductionCapacity')) > 0)) feeds.push(id.slice(0, id.lastIndexOf('.')));
+        else if (/^Build_PowerStorage/i.test(cls)) feeds.push(id);
+        else if (/^Build_(Priority)?PowerSwitch/i.test(cls) && val(o, 'mIsSwitchOn') === true) switches.push(id);
+    }
+    if (!circuitOf.size) return null;
+    for (const id of switches) {
+        const [a, b] = circuitOf.get(id) ?? [];
+        if (a && b) joined.join(a, b);
+    }
+    const fed = new Set(feeds.flatMap((id) => circuitOf.get(id) ?? []).map((c) => joined.find(c)));
+    return (id) => (circuitOf.get(id) ?? []).some((c) => fed.has(joined.find(c)));
+}
+
+/**
  * @param objects parsed save objects (every level, see saveObjects in src/model.js)
  * @param book RecipeBook (src/recipes.js); its learned extractor rates give the node purity a save does not hold
  * @returns {
  *   nodes: [{ id, cls, kind, x, y, z, measured,           // measured: share of time producing in the save, or null
  *             in: [[item, perMin]], out: [[item, perMin]], off,   // machines, extractors, generators
- *             rules, priorities, stock: [[item, n]], room: Map, pool }],
+ *             rules, priorities, stock: [[item, n]], room: (item) => n, pool, idle, level, size }],  // level and size: tanks, m³
  *   edges: [{ id, from, to, fromPort, toPort, cap, belts, slowest, seen }],   // from or to is null on an open end
  *   pipes: [{ id, fluid, links: [{ a, b, cap, id }], ports: [{ node, joint, dir }] }],
  *   fluids: [item],                                       // every item that travels by pipe
@@ -127,6 +157,7 @@ class Union {
 export function flowGraph(objects, book) {
     const byName = new Map();
     const comps = new Map(); // short name -> { building, port, to, dir, index, type }
+    const others = [];
     const buildings = new Map(); // id -> object
     const portsOf = new Map(); // building id -> [component]
     const wired = new Map(); // building id -> has a power line on any of its power connections
@@ -134,7 +165,7 @@ export function flowGraph(objects, book) {
     const chains = [];
     const report = {
         unknownBuildings: {}, unknownBelts: {}, unknownRecipes: {}, assumedPurity: [], looseConnections: 0,
-        prioritiesNotRead: 0, stationsPooled: 0, itemsUnknown: [], pipesWithoutFluid: 0,
+        prioritiesNotRead: 0, stationsPooled: 0, stationsIdle: 0, itemsUnknown: [], pipesWithoutFluid: 0,
     };
     const count = (into, k) => {
         into[k] = (into[k] ?? 0) + 1;
@@ -165,7 +196,9 @@ export function flowGraph(objects, book) {
         } else if (cls.startsWith('FGInventoryComponent')) byName.set(o.instanceName, o);
         else if (cls.startsWith('FGConveyorChainActor')) chains.push(o);
         else if (cls.startsWith('Build_')) buildings.set(id, o);
+        else others.push([id, o]);
     }
+    for (const [id, o] of others) if (portsOf.has(id)) buildings.set(id, o); // parts of mods with names of their own
     // A link is written on both ends; read it from either.
     for (const c of comps.values()) {
         const d = c.to && comps.get(c.to);
@@ -174,6 +207,8 @@ export function flowGraph(objects, book) {
             c.to = null;
         } else if (d && !d.to) d.to = c.name;
     }
+    const isBelt = (id) => comps.has(`${id}.ConveyorAny0`) && comps.has(`${id}.ConveyorAny1`);
+    const isPipe = (id) => comps.has(`${id}.PipelineConnection0`) && comps.has(`${id}.PipelineConnection1`);
     const inv = (o, ...keys) => {
         for (const k of keys) {
             const i = byName.get(ref(o, k));
@@ -199,6 +234,7 @@ export function flowGraph(objects, book) {
 
     // ---- nodes ----
     const nodes = new Map();
+    const powered = poweredBy(objects);
     const amount = (cls, n) => book.amount(cls, n);
     const nameToCls = new Map([...book.items].map(([cls, i]) => [i.name, cls]));
     const add = (o, id, cls, kind, more) => {
@@ -211,10 +247,10 @@ export function flowGraph(objects, book) {
         const cls = clsOf(o.typePath);
         const kind = kindOf(cls);
         const ports = portsOf.get(id) ?? [];
-        if (BELT.test(cls) || PIPE.test(cls)) continue;
+        if (isBelt(id) || isPipe(id)) continue;
         if (!kind) {
-            // A building with solid ports the model does not know (mods, new parts): passed through, and reported.
-            if (ports.some((c) => !c.pipe) && !/Conveyor(Belt|Lift)/i.test(cls)) {
+            // A building with belts the model does not know (mods, new parts): passed through, and reported.
+            if (ports.some((c) => !c.pipe && c.to)) {
                 count(report.unknownBuildings, cls);
                 add(o, id, cls, 'merger', {unknown: true});
             }
@@ -229,13 +265,16 @@ export function flowGraph(objects, book) {
         } else if (kind === 'storage') add(o, id, cls, kind, storeOf(o, cls, inv(o, 'mStorageInventory'), book));
         else if (kind === 'station') {
             const pool = STATIONS.find(([re]) => re.test(cls))[1];
-            add(o, id, cls, kind, {pool, ...storeOf(o, cls, inv(o, 'mInventory', 'mCargoInventory', 'mOutputInventory', 'mInputInventory', 'mStorageInventory'), book)});
+            const stacks = inv(o, 'mInventory', 'mCargoInventory', 'mOutputInventory', 'mInputInventory', 'mStorageInventory');
+            const idle = unserved(o, stacks);
+            if (idle) report.stationsIdle++;
+            add(o, id, cls, kind, {pool, idle, ...storeOf(o, cls, stacks, book)});
             report.stationsPooled++;
         } else {
             const clock = num(val(o, 'mCurrentPotential'), 1);
             const boost = num(val(o, 'mCurrentProductionBoost'), 1);
             let off = val(o, 'mIsProductionPaused') === true ? 'paused' : null;
-            if (!off && wired.get(id) === false && kind !== 'generator') off = 'unpowered';
+            if (!off && kind !== 'generator' && (powered ? !powered(id) : wired.get(id) === false)) off = 'unpowered';
             const node = add(o, id, cls, kind, {in: [], out: [], off, clock, boost, measured: productivityOf(o)});
             if (kind === 'machine') {
                 const recipe = clsOf(ref(o, 'mCurrentRecipe'));
@@ -280,7 +319,6 @@ export function flowGraph(objects, book) {
 
     // ---- belt runs: belts and lifts joined end to end, from one building's port to the next ----
     const edges = [];
-    const isBelt = (id) => BELT.test(id) || /^Build_Conveyor(Belt|Lift)/i.test(id);
     const capOf = (id) => {
         const tier = BELT.exec(id)?.[1];
         const hit = tier && BELTS[Number(tier) - 1];
@@ -348,9 +386,10 @@ export function flowGraph(objects, book) {
         const pc = list2.filter((c) => c.pipe);
         if (!pc.length) continue;
         const cls = clsOf(buildings.get(id)?.typePath) ?? id;
-        const pipe = PIPE.exec(cls);
-        if (pipe && pc.length === 2) links.push({a: pc[0].name, b: pc[1].name, cap: PIPES[pipe[1] ? 1 : 0][0], id});
-        else if (nodes.has(id) && nodes.get(id).kind !== 'storage') for (const c of pc) ports.push({node: id, joint: c.name, port: c.port});
+        if (isPipe(id)) links.push({a: `${id}.PipelineConnection0`, b: `${id}.PipelineConnection1`, cap: PIPES[/Mk2/i.test(cls) ? 1 : 0][0], id});
+        else if (nodes.has(id) && nodes.get(id).kind !== 'storage') {
+            for (const c of pc) if (c.to) ports.push({node: id, joint: c.name, port: c.port});
+        }
         else {
             const limit = num(val(buildings.get(id), 'mUserFlowLimit'), -1); // m³ per second on a valve, -1 for none
             const cap = /Valve/i.test(cls) && limit >= 0 ? (limit > 20 ? limit : limit * 60) : Infinity;
@@ -378,9 +417,10 @@ export function flowGraph(objects, book) {
         }
         if (!net.fluid && net.ports.length) report.pipesWithoutFluid++;
         for (const p of net.ports) {
-            const gives = has('out', net.fluid)(p);
-            const takes = has('in', net.fluid)(p);
-            p.dir = nodes.get(p.node).kind === 'storage' ? 'store' : gives && takes ? (/out/i.test(p.port) ? 'out' : 'in') : gives ? 'out' : takes ? 'in' : null;
+            const {kind} = nodes.get(p.node);
+            const named = /out/i.test(p.port) ? 'out' : /in(put)?\d*(factory)?$/i.test(p.port) ? 'in' : null;
+            p.dir = kind === 'storage' ? 'store' : kind === 'station' ? (net.fluid ? named : null)
+                : ['out', 'in'].find((d) => (named ?? d) === d && has(d, net.fluid)(p)) ?? null;
         }
         net.ports = net.ports.filter((p) => p.dir);
     }
@@ -394,27 +434,45 @@ export function flowGraph(objects, book) {
     return {nodes: [...nodes.values()], edges, pipes: [...pipes.values()].filter((p) => p.ports.length), fluids, report};
 }
 
+const SERVED_S = 3600;
+const LIQUID_PLATFORM = 3200; // m3 in a platform for liquids
+
+/**
+ * A train platform no train has used for an hour although it could: an empty one that unloads, or one that loads and
+ * holds cargo. Without the game's transfer times (other vehicles) it counts as served.
+ */
+function unserved(o, stacks) {
+    const loads = val(o, 'mIsInLoadMode') !== false;
+    const since = val(o, loads ? 'mTimeSinceLastLoadTransferUpdate' : 'mTimeSinceLastUnloadTransferUpdate');
+    if (since === undefined || num(since) < SERVED_S) return false;
+    return stacks.some((s) => s.item) === loads;
+}
+
 /** Belt length one item takes up when the belt is backed up (cm). */
 export const ITEM_CM = 120;
 
-// What a container or station holds: `stock` per item and `room` per item (a free slot takes a full stack).
+// What a container or station holds: `stock` per item, and `room(item)`, how many more fit (a free slot takes a full stack).
 function storeOf(o, cls, stacks, book) {
     const stock = new Map();
     const tank = /Tank/i.test(cls);
     if (tank) {
-        const n = num(val(o, 'mFluidBox')?.value ?? val(o, 'mFluidBox')?.properties?.Value?.value ?? val(o, 'mFluidBox'));
-        return {stock: [], room: 0, fluid: true, level: n};
+        const level = num(val(o, 'mFluidBox')?.value ?? val(o, 'mFluidBox'));
+        return {stock: [], room: () => 0, fluid: true, level, size: /Industrial/i.test(cls) ? 2400 : 400}; // m³
+    }
+    // A platform for liquids holds one stack, which the save counts in litres.
+    if (/^Build_\w*StationLiquid/i.test(cls)) {
+        const held = stacks.filter((s) => s.item).map((s) => [s.item, s.n / 1000]);
+        return {stock: held, room: (item) => (held.length && held[0][0] !== item ? 0 : Math.max(0, LIQUID_PLATFORM - (held[0]?.[1] ?? 0)))};
     }
     let free = 0;
-    let partly = 0;
+    const partly = new Map(); // space left in the slots an item already has
     for (const s of stacks) {
         if (!s.item) {
             free++;
             continue;
         }
         stock.set(s.item, (stock.get(s.item) ?? 0) + s.n);
-        partly += Math.max(0, (book.stackSize(s.item) ?? s.n) - s.n);
+        partly.set(s.item, (partly.get(s.item) ?? 0) + Math.max(0, (book.stackSize(s.item) ?? s.n) - s.n));
     }
-    const size = stock.size ? Math.max(...[...stock.keys()].map((i) => book.stackSize(i) ?? 100)) : 100;
-    return {stock: [...stock], room: free * size + partly};
+    return {stock: [...stock], room: (item) => free * (book.stackSize(item) ?? 100) + (partly.get(item) ?? 0)};
 }

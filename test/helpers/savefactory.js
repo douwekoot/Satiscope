@@ -45,6 +45,14 @@ export class SaveWriter {
         if (both) this.ports.get(b).properties.mConnectedComponent = ref(a);
     }
 
+    part(name, type, properties) {
+        this.objects.push({typePath: `/Script/FactoryGame.${type}`, instanceName: P + name, properties});
+    }
+
+    circuit(n, parts) {
+        this.part(`Circuit_${n}`, 'FGPowerCircuit', {mCircuitID: {value: n}, mComponents: {values: parts.map((x) => ref(x).value)}});
+    }
+
     /** One belt or lift; returns its id. */
     belt(tier, {lift = false, reversed = false} = {}) {
         const c = lift ? `Build_ConveyorLiftMk${tier}_C` : `Build_ConveyorBeltMk${tier}_C`;
