@@ -48,6 +48,7 @@ npm run testing            # dev:demo plus --demo-update (a made-up newer releas
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
+npm run flow:check         # factory simulator against the newest save: predicted machine speeds next to the ones the save measured (reads files only; --save, --state, --docs, --why <id>, --json)
 npm run watch              # autostart watcher (src/autostart.js)
 npm run app                # desktop app: Electron window on the map, starts or reuses the companion; from source it
                            # rebuilds web/ on change (scripts/dev-app.js), reloads the window and restarts its own companion on src/ changes
@@ -163,6 +164,26 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   game's `CommunityResources/Docs/en-US.json` (UTF-16, found via `deps.js` `findGameDirs`; nothing committed), plus
   rates learned from live FRM data (`learn`, `learnLayers`: modded recipes, and each extractor's 100% rate by id, since
   a save has no node purity). `save.js` `readNewestSave` parses once per file and mtime for layers, wires and facts.
+- Factory simulator (core only, no UI; tried on one real save so far, see below): predicts belt and machine speeds from a
+  save alone. `src/flowgraph.js` `flowGraph(objects, book)` builds the connected model from the game's own connection
+  records (`mConnectedComponent` on `FGFactoryConnectionComponent` / `FGPipeConnection*`), never from distances: nodes, belt
+  runs (belts and lifts joined end to end, cap of the slowest), pipe networks, and `report` with everything assumed or not
+  read. `src/flowsolve.js` `solveFlow(model, {horizonMin})` gives each belt's flow per item and each machine's rate with what
+  limits it (full belts back up, splitters and mergers share evenly, a machine runs at its scarcest input or fullest output;
+  `horizonMin` lets container stock count for that long, default is the settled state); `whatIf` returns a changed copy.
+  `src/flowcause.js` `causeOf` follows a slow machine along the belts to the first cause. The Doctor works from live rates
+  per area and stays the source of advice; the simulator complements it. `src/flowscore.js` and `src/flowreport.js` compare a
+  prediction with the productivity and belt items the same save holds (never fed to the solver) and with two simple guesses;
+  `npm run flow:check` prints it. First real save (modded, 351 machines, 2026-12-21): machine speeds 9.0 points off on
+  average on the first run, against 36.3 for the best simple guess; 4.5 after reading errors found on that same save were
+  fixed, so that second number is not independent. Checked there: smart splitter rules, valves, tanks, liquid platforms,
+  train platforms (one that no train used for an hour is `idle`: it gives nothing and only fills up), power circuits (a
+  circuit without a generator, across closed switches, is `unpowered`), and mod belts and pipes, which are known by their
+  ports, not their names. Not seen yet: priority mergers. Limits: belts with mixed items through plain splitters are an
+  average; vehicles are assumed to keep up (stations are one pool per kind); liquid is shared evenly within a network (no
+  head lift, no pressure), while the game favours some machines; a line that ran dry just before the save still measures its
+  old speed; fuses are not worked out; node purity comes from the last known state, else normal. Tests: `test/flow.test.js`
+  compares random factories with an item-by-item simulation (`test/helpers/beltsim.js`).
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`
   (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).
