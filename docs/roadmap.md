@@ -46,6 +46,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 3. Check drones and trucks against real game data.
 4. Server division: remote admin, players, mods, uptime alerts.
 5. Public launch: make the repo public, signing, release pipeline, README screenshot, website.
+6. Custom installer after public launch: setup-card design from Manual (step cards, not started). Today's installer stays Inno Setup.
 
 ## Parked
 
