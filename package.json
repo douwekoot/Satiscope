@@ -32,7 +32,8 @@
     "web:watch": "vite build --watch --config web/vite.config.js",
     "map:fetch": "node scripts/fetch-map.js",
     "map:extract": "node scripts/extract-map.js",
-    "model:extract": "node scripts/model-extract.js"
+    "model:extract": "node scripts/model-extract.js",
+    "flow:check": "node scripts/flow-check.js"
   },
   "engines": {
     "node": ">=22.13"

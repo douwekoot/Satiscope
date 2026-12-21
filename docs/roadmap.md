@@ -33,6 +33,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Multiplayer gaps: real cloudflared tunnel test.
 - Live planner: link to Satisfactory Tools (decided 2026-12-14). Add the link in the app.
 - Drones and trucks: check the fields against real game data.
+- Factory simulator: the core is built (`src/flow*.js`, no UI) and tested on made-up factories only. Next: run `npm run flow:check` on a real save. Rebuild suggestions follow only if the predictions match.
 - Factory timeline, plan versus reality.
 - Second-model review of the share port rate limit fix (15b42d2) is still pending.
 - Plugin follow-ups.
