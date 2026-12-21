@@ -151,18 +151,20 @@ export function recipeName(cls) {
     return cls ? String(cls).replace(/^Recipe_(Alternate_)?/, (_, alt) => (alt ? 'Alternate: ' : '')).replace(/_C$/, '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2') : null;
 }
 
-/** The installed game's docs file, or null. Looks in every Steam and Epic install src/deps.js finds. */
+/** Recipe book from one docs file. UTF-16 LE with a byte order mark in current builds; older builds wrote UTF-8. */
+export async function readRecipeBook(file) {
+    const buf = await readFile(file);
+    const text = buf[0] === 0xff && buf[1] === 0xfe ? buf.toString('utf16le').slice(1) : buf.toString('utf8').replace(/^\uFEFF/, '');
+    return new RecipeBook().loadDocs(JSON.parse(text), file);
+}
+
+/** The installed game's docs file, or an empty book. Looks in every Steam and Epic install src/deps.js finds. */
 export async function loadRecipeBook({gameDirs = findGameDirs(), lang = 'en-US'} = {}) {
-    const book = new RecipeBook();
     for (const dir of gameDirs) {
-        const file = path.join(dir, 'CommunityResources', 'Docs', `${lang}.json`);
         try {
-            const buf = await readFile(file);
-            // UTF-16 LE with a byte order mark in current builds; older builds wrote UTF-8.
-            const text = buf[0] === 0xff && buf[1] === 0xfe ? buf.toString('utf16le').slice(1) : buf.toString('utf8').replace(/^﻿/, '');
-            return book.loadDocs(JSON.parse(text), file);
+            return await readRecipeBook(path.join(dir, 'CommunityResources', 'Docs', `${lang}.json`));
         } catch { /* next install */
         }
     }
-    return book;
+    return new RecipeBook();
 }
