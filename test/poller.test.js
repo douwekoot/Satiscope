@@ -1,3 +1,4 @@
+import {EventEmitter} from 'node:events';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Poller} from '../src/poller.js';
@@ -82,4 +83,29 @@ test('start() with slow fetchFn never overlaps cycles; stop() halts', async () =
     const after = calls;
     await sleep(60);
     assert.equal(calls, after, 'no cycles after stop');
+});
+
+test('push: after a lost connection no snapshot carries the previous world', async () => {
+    const socket = Object.assign(new EventEmitter(), {available: true, connected: true, lastCycle: 0, start() {}, stop() {}});
+    let world = 'One';
+    const p = mk(async (e) => (e === 'c' ? {world} : {}), {socket, intervalMs: 1000, staleMs: 15000});
+    const push = () => {
+        socket.lastCycle = Date.now();
+        socket.emit('cycle', {time: Date.now(), data: {a: 1, b: 1}, errors: {}});
+    };
+    const seen = [];
+    p.on('snapshot', (s) => s.via === 'push' && seen.push(s.data.c?.world));
+    p.start();
+    await sleep(20);
+    push();
+    socket.connected = false;
+    socket.emit('close');
+    world = 'Two';
+    socket.connected = true;
+    push();
+    push();
+    await sleep(20);
+    push();
+    p.stop();
+    assert.deepEqual(seen, ['One', 'Two']);
 });
