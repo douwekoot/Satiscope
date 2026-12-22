@@ -268,8 +268,10 @@ export function useStaticLayers() {
             setLayers(staticCache.layers);
             return undefined;
         }
-        getJson('/api/static').then((d) => {
-            staticCache = {at: staticAt, layers: d};
+        fetch('/api/static').then((r) => (r.ok ? r.text() : Promise.reject(new Error(`/api/static: ${r.status}`)))).then((text) => {
+            // They are asked for every minute and rarely differ: the same answer keeps the same objects, so nothing is worked out or drawn again.
+            const d = staticCache?.text === text ? staticCache.layers : JSON.parse(text);
+            staticCache = {at: staticAt, text, layers: d};
             if (live) setLayers(d);
         }).catch(() => {
         });
