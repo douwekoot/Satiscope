@@ -42,7 +42,7 @@ test('a friend opens the link and sees the app without Settings or Server', asyn
     await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
     await page.goto(`${SHARE}/#/mp`);
     await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
-    for (const name of ['Overview', 'Map', 'Power', 'Transport', 'Storage', 'Resources']) {
+    for (const name of ['Overview', 'Map', 'Power', 'Transport', 'Resources']) {
         await page.locator('.ant-layout-sider .ant-menu-item', {hasText: name}).click();
         await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
     }

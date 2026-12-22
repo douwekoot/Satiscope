@@ -377,7 +377,7 @@ export default function Work({go}) {
         if (!['all', 'none', 'rules'].includes(scope) && !projects.some((p) => p.id === scope)) setScope('all');
     }, [scope, projects]);
     const [showDone, setShowDone] = useStore('sc-work-show-done', false);
-    const [showSug, setShowSug] = useStore('sc-work-show-suggested', false); // All tasks hides the rule-based suggestions until switched on
+    const [showSug, setShowSug] = useStore('sc-work-show-suggested', true); // the rule-based suggestions, until switched off
     // Opened from the Map ("Work →" under a pin or area): #/work?show=task:<key>&from=<map target>. Back returns there.
     const hashQ = useMemo(() => new URLSearchParams(window.location.hash.split('?')[1] || ''), []);
     const from = hashQ.get('from');

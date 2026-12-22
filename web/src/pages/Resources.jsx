@@ -3,20 +3,22 @@
 // line still counts as a need. Shortfalls are one terse line (resourcetext.js), not sentences. Short is orange as the
 // attention colour; spare is grey.
 import {useEffect, useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Grid, Input, InputNumber, Segmented, Select, Statistic, Table, Tooltip, Typography} from 'antd';
+import {Button, Card, Empty, Flex, Grid, Input, InputNumber, Segmented, Select, Table, Tooltip, Typography} from 'antd';
 import {EnvironmentOutlined, SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
-import {Mark, fmt} from '../common.jsx';
+import {Mark, Split, fmt} from '../common.jsx';
 import {needLine, shortLine, taskText} from '../resourcetext.js';
 import {useStore} from '../store.js';
 import {canWriteBoard} from '../boardstore.js';
 import {ItemIcon} from '../itemicon.jsx';
 import {C} from '../theme.js';
+import {Figs} from '../parts.jsx';
+import Containers from './Containers.jsx';
 
 const POLL_MS = 10000;
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), 1).replace(/\.0$/, '');
 const stateOf = (r) => (r.netMax < 0 ? 'short' : r.netMax === 0 ? 'balanced' : 'spare');
-const STATE = {short: ['orange', 'Short'], balanced: ['idle', 'Balanced'], spare: ['grey', 'Spare']};
+const STATE = {short: ['orange', 'Short'], balanced: ['idle', 'Balanced'], spare: ['producing', 'Spare']};
 
 /* The book (null while loading, false without live data); reloads every 10 s and when the shown world changes. */
 function useBook() {
@@ -114,18 +116,27 @@ function WhereBlock({rows, go}) {
     );
 }
 
+/* How long a stock lasts at the rate it runs out. */
+const lasts = (min) => (min < 60 ? `${Math.round(min)} min` : min < 2880 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`);
+
+
 function StateCell({r}) {
-    return r.netMax < 0 ? <span style={{color: C.orange, whiteSpace: 'nowrap'}}>Short</span> : null;
+    const st = stateOf(r);
+    return <Flex gap={6} align="center" className={st === 'short' ? '' : 'sub'}><Mark sev={STATE[st][0]} size={10}/>{STATE[st][1]}</Flex>;
 }
 
 export default function Resources({go}) {
     const narrow = !Grid.useBreakpoint().lg;
     const canEdit = canWriteBoard();
+    const {live, status} = useCompanion();
+    const fullIds = new Set(status?.health?.storageFullIds || []);
     const book = useBook();
     const [scope, setScope] = useStore('sc-res-area', undefined);
     const [filter, setFilter] = useStore('sc-res-filter', 'all');
     const [q, setQ] = useState('');
     const [pick, setPick] = useState(null);
+    // #/storage (the former Storage page) opens the containers; #/resources the items.
+    const view = /^#\/storage/.test(window.location.hash) ? 'containers' : 'items';
     const [needs, setNeeds] = useStore('sc-res-check', []);
     const [where, setWhere] = useStore('sc-res-where', {area: undefined, floor: undefined});
     const [tasks, setTasks] = useStore('sc-work-user', []);
@@ -135,10 +146,10 @@ export default function Resources({go}) {
     const rows = useMemo(() => {
         const ql = q.trim().toLowerCase();
         return items.filter((r) => (filter === 'all' || (filter === 'short' ? r.netMax < 0 : r.raw))
-            && (!ql || r.name.toLowerCase().includes(ql)));
+            && (!ql || r.name.toLowerCase().includes(ql))).sort((a, b) => Math.min(0, a.netMax) - Math.min(0, b.netMax)); // short items first, worst at the top
     }, [items, filter, q]);
     const world = book?.items ?? [];
-    const selected = items.find((r) => r.name === pick) ?? items.find((r) => r.netMax < 0) ?? items[0];
+    const selected = items.find((r) => r.name === pick) ?? rows.find((r) => r.netMax < 0 && book?.areas.some((a) => a.items.some((x) => x.name === r.name))) ?? rows[0] ?? items[0];
     const where_ = useWhere(selected?.name, book);
 
     const checkArea = book?.areas.find((a) => a.id === where.area);
@@ -180,7 +191,7 @@ export default function Resources({go}) {
                 <Segmented aria-label="Show" value={filter} onChange={setFilter}
                            options={[{value: 'all', label: 'All'}, {value: 'short', label: 'Short'}, {value: 'raw', label: 'Raw'}]}/>
             </Flex>
-            <Table size="small" className="restable" pagination={false} scroll={{x: 680, y: 520}} rowKey="name" dataSource={rows}
+            <Table size="small" className="restable" pagination={false} scroll={narrow ? {x: 680} : undefined} rowKey="name" dataSource={rows}
                    locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No items match."/>}}
                    rowClassName={(r) => (r.name === selected?.name ? 'picked' : '')}
                    onRow={(r) => ({
@@ -193,13 +204,14 @@ export default function Resources({go}) {
                        },
                    })}
                    columns={[
-                       {title: 'Item', dataIndex: 'name', width: 130, render: (v) => <><ItemIcon name={v}/>{v}</>},
+                       {title: 'Item', dataIndex: 'name', width: 180, render: (v) => <><ItemIcon name={v}/>{v}</>},
                        {title: tipCol('Made', 'Made per minute right now.'), dataIndex: 'made', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
                        {title: tipCol('Used', 'Used per minute right now.'), dataIndex: 'used', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
                        {title: tipCol('Net', 'Made minus used per minute right now.'), dataIndex: 'net', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.net - b.net},
                        {title: tipCol('Full speed', 'Net per minute if every machine and extractor ran flat out.'), dataIndex: 'netMax', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.netMax - b.netMax},
                        {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, dataIndex: 'stock', align: 'right', width: 120, render: (v) => num(fmt(v))},
-                       {title: 'State', key: 's', width: 64, render: (_, r) => <StateCell r={r}/>},
+                       {title: tipCol('Lasts', 'How long the containers last at the rate it runs out now.'), key: 'l', width: 80, align: 'right', render: (_, r) => (r.net < -0.05 && r.stock ? num(lasts(r.stock / -r.net)) : <span className="sub">–</span>)},
+                       {title: 'State', key: 's', width: 96, render: (_, r) => <StateCell r={r}/>},
                    ]}/>
         </Card>
     );
@@ -263,7 +275,7 @@ export default function Resources({go}) {
                             );
                         }) : <span className="sub">No items yet.</span>}
                         {shortNeeds.length ? (
-                            <Flex vertical gap={4} data-testid="res-short" style={{border: '1px solid var(--border)', borderRadius: 6, padding: '8px 12px'}}>
+                            <Flex vertical gap={4} data-testid="res-short" style={{border: '1px solid var(--border)', padding: '8px 12px'}}>
                                 {shortNeeds.map((n) => <span key={n.name + n.kind}>{needLine(n)}</span>)}
                             </Flex>
                         ) : null}
@@ -277,22 +289,23 @@ export default function Resources({go}) {
         </Card>
     );
 
-    const stat = (title, value, suffix) => (
-        <Card.Grid hoverable={false} style={{flex: '1 1 150px', width: 'auto', padding: '10px 16px'}}>
-            <Statistic title={title} value={value} suffix={suffix}/>
-        </Card.Grid>
-    );
     return (
         <div className="stack">
-            <Card size="small" className="topgrid" styles={{body: {padding: 0, display: 'flex', flexWrap: 'wrap'}}}>
-                {stat('Short at full speed', nShort)}
-                {stat('Raw mined', Math.round(mined), '/min')}
-                {stat('In containers', stock)}
-            </Card>
-            <Flex gap={16} vertical={narrow} align="flex-start">
-                <div style={{flex: '1.5 1 0', minWidth: 0, width: narrow ? '100%' : undefined}}>{list}</div>
-                <div style={{flex: '1 1 0', minWidth: 0, width: narrow ? '100%' : undefined}}>{detail}</div>
-            </Flex>
+            <Figs items={[
+                {k: 's', label: 'Short at full speed', value: nShort},
+                {k: 'm', label: 'Raw mined', value: `${fmt(Math.round(mined))} /min`},
+                {k: 'i', label: 'In containers', value: fmt(stock)},
+                {k: 'c', label: 'Containers full', value: (live?.storage || []).filter((x) => fullIds.has(x.id)).length, of: ` / ${(live?.storage || []).length}`},
+            ]} extra={<Segmented aria-label="View" value={view} onChange={(v) => go(v === 'containers' ? 'storage' : 'resources')}
+                                 options={[{value: 'items', label: 'Items'}, {value: 'containers', label: 'Containers'}]}/>}/>
+            {view === 'containers' ? <Containers go={go}/> : (
+                <div className="pgsplit">
+                    <Split id="resources" cls="pgtwo" bp={1100} init={58} min={30}>
+                        {list}
+                        {detail}
+                    </Split>
+                </div>
+            )}
         </div>
     );
 }

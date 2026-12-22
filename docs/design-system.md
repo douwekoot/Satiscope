@@ -18,7 +18,7 @@ in the same change.
 
 1. Glanceable on a second monitor: the top of the screen answers "is anything wrong?".
 2. Problems first, then figures. Every figure leads to its problem, every problem to the map.
-3. One attention colour. Red only for no power and derailed.
+3. Orange for attention, teal for selection and running. Red only for no power and derailed.
 4. State is never colour alone: own icon shape plus a text label.
 5. Rule-based advice only, no AI.
 6. Real Ant Design components. Map and charts are the only custom surfaces.
@@ -26,31 +26,33 @@ in the same change.
 
 ## 2. Tokens
 
-Dark only. Roboto only. Values live in `theme.js`.
+Dark only. Roboto for text, Roboto Flex for titles. Values live in `theme.js`.
 
 | Token                        | Value                                         | Use                                               |
 |------------------------------|-----------------------------------------------|---------------------------------------------------|
 | ground                       | `#1a1a1c`                                     | page and map background                           |
 | surface                      | `#202023`                                     | cards, rail, header                               |
-| raised                       | `#28282c`                                     | hover, selected row, table header, tooltips       |
+| raised                       | `#28282c`                                     | hover, open page in a side menu, tooltips         |
 | border                       | `#303034`                                     | dividers, card borders                            |
 | line                         | `#6b6b70`                                     | control borders, belts, idle marks                |
 | text / text2 / text3 / text4 | `#f5f5f5` / `#d4d4d4` / `#a3a3a3` / `#8f8f94` | primary, secondary, labels and captions, disabled |
-| orange                       | `#ff6f00`                                     | attention and selection only                      |
+| orange                       | `#ff6f00`                                     | attention; the open page in a side menu           |
 | red                          | `#ff4d4f`                                     | no power, derailed                                |
 | ink                          | `#1d1d1d`                                     | text on a light or orange fill                    |
+| teal / tealLit               | `#1f5b69` / `#3a8ea3`                         | selected Segmented and calm band / focus, tabs, picked edge, running tiles |
+| picked (`--picked`)          | `#1b3a42`                                     | the picked row                                    |
 
-Type: 14 px body, 12 px captions and labels, 20 px page title (600), 24 px figures, 16 px brand. Every figure uses
+Type: 14 px body, 12 px captions and labels, 20 px page title and 14 px card titles in Roboto Flex (wide: `font-stretch` 125% and 112%), 18 px figures, 16 px brand (Roboto). Every figure uses
 `font-variant-numeric: tabular-nums` (`.num`), right-aligned in tables.
-Shape: radius 2 / 4 / 6 (small / default / cards and frames). Controls 32 px high.
-Spacing: 4, 8, 12, 16, 24 only. Page gap 16, page padding 16 24 24.
+Shape: square corners everywhere. Only the side menus and the title bar buttons keep a radius (6), and round dots stay round. Controls 32 px high.
+Spacing: 4, 8, 12, 16, 24 only. Pages run edge to edge: cards share their borders with no gap, content starts 24 px from the edge.
 Motion: off (`motion: false`). Only exception: the 150 ms check pop on Mark fixed. Respect `prefers-reduced-motion`.
 Colours of the in-game power graph (Consumption orange, Max consumption cyan, Capacity light grey) are the one sanctioned exception to the
 colour rules, inside that chart only.
 
 ## 3. Component rules
 
-Use the Ant component, then set the token in `theme.js`, then (last) a small CSS class in `styles.css`. A custom control
+Use the Ant component, then set the token in `theme.js`, then (last) a small CSS class in `styles.css` (shell and older parts) or `pages.css` (page layouts and `parts.jsx`). A custom control
 is a last resort and needs a reason in a comment.
 
 | Need                                     | Use                                               | Rule                                                                                                                                                  |
@@ -62,10 +64,10 @@ is a last resort and needs a reason in a comment.
 | Link-like action                         | `Button type="link"` or `type="text"`             | Colour text, not orange.                                                                                                                              |
 | View switch, filter, range               | `Segmented size="small"`                          | Counts inside the label.                                                                                                                              |
 | On/off setting                           | `Switch`                                          | Light grey, never orange.                                                                                                                             |
-| Tables                                   | `Table size="small"`, no pagination               | Header on raised, text3 labels, right-aligned tabular numbers, clickable rows with pointer cursor, picked row = raised fill + 2 px orange left edge.  |
-| Figures                                  | `Card` + `Statistic`                              | Selected cell: raised fill + 2 px orange underline.                                                                                                   |
+| Tables                                   | `Table size="small"`, no pagination               | Header on surface, text3 labels, right-aligned tabular numbers, clickable rows with pointer cursor, one line per row, picked row = `--picked` fill + 3 px teal left edge.  |
+| Figures                                  | `Figs` in `parts.jsx`, one strip under the head    | At most one short note per figure. Selected cell: 3 px teal underline.                                                                                                   |
 | Coverage, meters                         | `Progress size="small"`                           | Grey while covered, orange below 100%. `role="meter"` with value text.                                                                                |
-| Two sections side by side                | `Splitter` via `Split` in `common.jsx`            | Side by side from 1600 px (Trains 1100), stacked below.                                                                                               |
+| Two sections side by side                | `Splitter` via `Split` in `common.jsx`            | `cls="pgtwo"` inside `.pgsplit`: side by side from 1100 px, filling the window, stacked below.                                                                                               |
 | Details of a task, phase, project, alert | `Modal`, centred                                  | Never a side `Drawer`. A map object's details are the exception: a small card floating top left over the map (`.mapfloat`), never a blocking window.  |
 | Banners (paused, closed, map info)       | `Alert`, `showIcon={false}` for game states       | Dismissible only when it explains a map filter.                                                                                                       |
 | Search                                   | `AutoComplete` grouped                            | Select flies to the result.                                                                                                                           |
@@ -74,8 +76,9 @@ is a last resort and needs a reason in a comment.
 | Menus on elements                        | `Dropdown` via `withContext` in `contextmenu.jsx` | See 4.4.                                                                                                                                              |
 | Icons                                    | `@ant-design/icons` (existing) + `Tabler` (new)   | Keep existing Ant icons (never swap one); new icons use Tabler Icons (`tabler.jsx`). Status icons come from `Mark` in `common.jsx`.                   |
 
-Orange is allowed on: the selection underline or edge, map rings, "What to do" rule (non-power problems), Needs
-attention and Train stopped marks, coverage below 100%, the Menu selected item. Nowhere else.
+Orange is allowed on: map rings, the Dashboard band when something has stopped, "What to do" rule (non-power problems), Needs
+attention and Train stopped marks, coverage below 100%, the selected item of a side menu. Nowhere else.
+Teal is allowed on: picked rows, `Segmented`, `Tabs`, focus, progress towards a goal, running tiles, the calm band. Never in a side menu, the brand or the title bar.
 
 ## 4. Patterns
 
@@ -103,6 +106,10 @@ attention and Train stopped marks, coverage below 100%, the Menu selected item. 
 | Docked                 | grey square               | text3  |
 | Unchanged              | outlined clock            | text3  |
 | Needs attention        | filled exclamation circle | orange |
+
+Where a place has many machines, `Tiles` draws one square per machine, train or container (at most 20, keeping the
+proportions), with `TileKey` as its key: running solid teal, backed up half filled grey, idle or docked outlined, needs
+attention or stopped orange with a dark centre, no power or derailed red with a slash, containers filled as far as they are full.
 
 ### 4.2 Feedback and alerts
 
@@ -166,33 +173,35 @@ item; large text boxes stay. Dense overview area icons (and co-located badges) n
 
 ### 4.6a Factory doctor
 
-Doctor page (`pages/Doctor.jsx`, parts in `doctor.jsx`): one toolbar row (Diagnoses / By factory, type Segmented with
-counts, a **Show** Dropdown with Root causes only, Backed up lines, Filling up and Hidden with their counts, and an "n
-extra on" `Tag`). Below it the list beside the picked one's detail (Split from 1100 px, filling the window, each
-scrolling inside its card). List columns: Problem (mark, title, "type · area · line") and Loss, with a tooltip. Detail
-order: place, What to do, a meter named after the item with a label at each end (Arrives now, Needed for full output;
-orange below 100%, grey for backed up), facts, Fixes (`Table`: tick (the Work check-off), fix and effect, Now, Target,
-Add to Work as a toggle: Task added, then grey, hover shows Remove from tasks), a `Collapse` with Cause chain (`Timeline`,
-Root cause `Tag`), Machines (`Table`) and Map preview, all closed at first and remembered, then Resolve, Snooze (time set
-in Settings, default 1 hour) and Dismiss with Show on map; hidden diagnoses are listed under Hidden with Restore. Ticking
-every fix resolves it. Guesses carry a grey "Likely" `Tag` with a tooltip. Backed up is grey (`blocked` mark) and stays
-off the Dashboard. Factory windows list their diagnoses with Open in Doctor.
+Doctor page (`pages/Doctor.jsx`, parts in `doctor.jsx`): one toolbar row (Problems / By factory, type Segmented with
+counts, search, and a **Show** Dropdown with Root causes only, Backed up lines, Filling up and Hidden with their counts,
+and an "n extra on" `Tag`). Below it the list beside the picked one's detail; both views keep the same split. Problems
+has one line per row: mark and title, Factory (wide windows), Loss, Arrives. By factory lists Machines, Productivity and
+Problems per factory, no power first; picking one shows its problems, with a Select when it has several. Detail order:
+title with Resolve, Snooze (time set in Settings, default 1 hour), Dismiss, Open factory, Open in window and Show on map;
+place; What to do; facts on one line; a meter named after the item with a label at each end (orange below 100%, grey for
+backed up); Fixes (`Table`: tick (the Work check-off), fix and effect, Now, Target, Add to Work as a toggle); then Cause
+and Machines as `Tabs` beside the map. Hidden diagnoses are listed under Hidden with Restore. Ticking every fix resolves
+it. Guesses carry a grey "Likely" `Tag` with a tooltip. Backed up is grey (`blocked` mark) and stays off the Dashboard.
+Factory windows list their diagnoses with Open in Doctor; one without power says so there too.
 
 ### 4.6b Overview
 
-A strip with power (one bar: consumption fill, max consumption tick, capacity end), trains (pills: moving filled, parked
-hollow, stopped orange square, derailed red square) and storage (one square per container, full ones light), each
-opening its page. Then Factories: one key row, then one row per factory sorted by state (no power, needs attention,
-backed up, idle, producing): state `Mark`, name and what it makes, the What to do sentence ("Nothing to do." when there
-is none), a box per machine type with its count and how many are not simply producing (border orange for needs
-attention, red for no power, grey otherwise, always with a mark and words), types with a problem first, worst first; then Open details (text `Button` with an eye icon, text3). No in/out lines or explainer text.
-Problems only (`Switch`) keeps no power, needs attention and backed up. A row opens the centred factory window.
+Six cards, two per row, filling the window (`pages/OverviewCards.jsx`): Factories (state mark, name, `Tiles`, producing
+of total), Problems, Power (last 30 minutes in the game's colours), Transport, Resources (made of used per short item)
+and Work. A card shows as many rows as fit and its button opens the page. A factory opens the centred factory window.
+All n opens the factory list: one key row, then one row per factory sorted by state (no power, needs attention, backed
+up, idle, producing): state `Mark`, name and what it makes, the What to do sentence, a box per machine type with its
+count and how many are not simply producing (border orange for needs attention, red for no power, grey otherwise, always
+with a mark and words), then Open details. It has search, Problems only and New factory.
 
 ### 4.7 Pages
 
-Full width, no maximum, 16 px gaps. Page head: title left, status line and Refresh right. Dashboard order: figure bar,
-problem pager and detail, Items table. Simple mode is one window high with no scroll. Tables and lists scroll inside
-their card, problems never do.
+Full width, no maximum. Page head: title left, status line and buttons right, the buttons as full-height blocks. From
+1100 px a page is one window high: its columns fill the window and scroll inside their card; narrower it stacks and the
+page scrolls. Dashboard order: status band, figure strip, problem list beside its detail. Transport is one list of
+trains, vehicles, ports and stations. Resources has two views, Items and Containers (`#/storage`); there is no Storage
+page. Simple mode is one window high with no scroll.
 
 ## 5. Writing rules
 
@@ -229,19 +238,19 @@ their card, problems never do.
 | dash and marker per chart series     | colour-only series                                               |
 | `aria-label` on icon buttons         | an icon button with no name                                      |
 
-Never: gradients, glows, box shadows, a light theme, a second typeface, a hero banner with three cards and a footer,
+Never: gradients, glows, box shadows, a light theme, a third typeface, a hero banner with three cards and a footer,
 emoji as icons, orange button fills (the rail's Play Satisfactory button and the Server alert's Install FRM button are the deliberate exceptions).
 
 ## 7. Checklist before you finish UI work
 
 1. Only Ant components, `@ant-design/icons` (kept where already used) and Tabler Icons via `tabler.jsx` (for new icons); colours via `C` or tokens.
-2. Orange used only where section 3 allows; red only for no power, derailed, and the sanctioned `danger` confirmations in section 3.
+2. Orange and teal used only where section 3 allows, no teal in the side menus; red only for no power, derailed, and the sanctioned `danger` confirmations in section 3.
 3. Every state has a shape and a label.
 4. Every interactive element works by keyboard, icon-only buttons have `aria-label`, text contrast at least 4.5:1, focus
    visible.
 5. Loading, empty, error and game-closed or paused states exist.
 6. No taglines or over-explaining text; game terms used.
-7. Rendered and checked in `npm run demo` or `npm run dev:demo` (screenshot, narrow and wide).
+7. Rendered and checked in `npm run demo` or `npm run dev:demo` (screenshot at 1920, 1366 and 390 px wide).
 8. `npm run test:e2e` passes; update `e2e/app.spec.js` if you changed a flow.
 9. Docs updated in the same change: this file if a rule changed, `docs/design-language.md` if a pattern changed,
    `docs/client-api.md` if an endpoint changed, `README.md` if user-facing.

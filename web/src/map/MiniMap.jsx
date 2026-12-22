@@ -17,7 +17,7 @@ const prepOnce = (st) => {
 };
 
 /* box = [x, y, w, h] in metres; focus = machines and trains = trains to ring; picked = the selected machine. */
-export default function MiniMap({M, focus = [], trains = [], box, picked, label, hiLines, extraLayers = []}) {
+export default function MiniMap({M, focus = [], trains = [], box, picked, label, hiLines, extraLayers = [], labels}) {
     const canvas = useRef(null);
     const wrap = useRef(null);
     const st = useStaticLayers();
@@ -89,6 +89,23 @@ export default function MiniMap({M, focus = [], trains = [], box, picked, label,
             cy: box[1] + box[3] / 2 + view.current.dy,
             scale
         }, w, h, props);
+        if (labels) {
+            const taken = [];
+            const X = (x) => (x - (box[0] + box[2] / 2 + view.current.dx)) * scale + w / 2;
+            const Y = (y) => (y - (box[1] + box[3] / 2 + view.current.dy)) * scale + h / 2;
+            ctx.font = '12px Roboto, sans-serif';
+            ctx.textBaseline = 'middle';
+            for (const l of [...labels].sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0))) {
+                const x = X(l.xy[0]) + 10, y = Y(l.xy[1]), tw = ctx.measureText(l.name).width;
+                const r = [x - 3, y - 9, tw + 6, 18];
+                if (x < 0 || y < 9 || x + tw > w - 40 || y > h - 9 || taken.some((q) => r[0] < q[0] + q[2] && q[0] < r[0] + r[2] && r[1] < q[1] + q[3] && q[1] < r[1] + r[3])) continue;
+                taken.push(r);
+                ctx.fillStyle = 'rgba(26,26,28,.85)';
+                ctx.fillRect(...r);
+                ctx.fillStyle = l.main ? '#f5f5f5' : '#a3a3a3';
+                ctx.fillText(l.name, x, y);
+            }
+        }
     };
     const drawRef = useRef(draw);
     drawRef.current = draw;

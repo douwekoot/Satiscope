@@ -1,6 +1,6 @@
-// Overview: the whole save at a glance. A unified world strip (machines, power, transport, storage) sits above the
-// factory list (production areas, power plants, mining outposts, and user groups in localStorage sc-factories),
-// sorted by state so attention factories sit first while healthy rows stay quiet. Clicking a row opens its window.
+// Overview: the whole save at a glance. It opens on six cards (OverviewCards.jsx); All factories lists every factory
+// (production areas, power plants, mining outposts and your own groups in localStorage sc-factories), sorted by state so
+// the ones that need attention come first. A factory opens its window from either view.
 import {useMemo, useState} from 'react';
 import {
     App as AntApp,
@@ -19,12 +19,12 @@ import {
     Switch,
     Table,
     Tag,
-    Tooltip,
 } from 'antd';
 import {
     DeleteOutlined,
     EnvironmentOutlined,
     EyeOutlined,
+    LeftOutlined,
     MedicineBoxOutlined,
     PlusOutlined,
     SearchOutlined,
@@ -38,6 +38,7 @@ import {withContext} from '../contextmenu.jsx';
 import {DiagnosisList} from '../doctor.jsx';
 import {FloorsPanel} from '../map/floors.jsx';
 import MiniMap from '../map/MiniMap.jsx';
+import OverviewCards from './OverviewCards.jsx';
 import {areaKey, useCategories} from '../map/cats.jsx';
 
 const ST_TEXT = {red: 'No power', orange: 'Needs attention', blocked: 'Backed up', idle: 'Idle', producing: 'Producing'};
@@ -45,7 +46,6 @@ const ST_RANK = {red: 0, orange: 1, blocked: 2, idle: 3, producing: 4};
 const PROBLEM_STATES = ['red', 'orange', 'blocked'];
 const ROLE_LABEL = {production: 'Factories', power: 'Power plants', extraction: 'Outposts', custom: 'Groups'};
 const MAX_BOXES = 6;
-const STORE_SQUARES_MAX = 96;
 
 /* Per minute, summed over a factory's areas (area.flows from src/areas.js): net outputs, net inputs, and the raw part of the inputs. */
 function flowSums(as, key, onlyRaw) {
@@ -273,7 +273,7 @@ function FactoryModal({f, M, onClose, onDelete, go, saved = false}) {
                 </div>
                 <div>
                     <div className="ktitle" style={{marginBottom: 6}}>Diagnosis</div>
-                    <DiagnosisList list={s.diags} onOpen={(key) => {
+                    <DiagnosisList list={s.diags} unpowered={s.unpowered} onOpen={(key) => {
                         onClose();
                         go('doctor', key);
                     }}/>
@@ -383,9 +383,9 @@ function unitsByArea(M, genAreaOf) {
     const put = (id, u) => {
         if (id) (by[id] || (by[id] = [])).push(u);
     };
-    for (const x of M.machines) put(x.area, {k: 'm', type: x.name, makes: null, s: x.state, a: attn.has(x.id)});
-    for (const g of M.generators) put(genAreaOf(g.xy), {k: 'g', type: g.name, makes: null, s: g.state, a: false});
-    for (const x of M.extractors) put(x.area, {k: 'e', type: x.name, makes: x.recipe, s: x.state, a: attn.has(x.id)});
+    for (const x of M.machines) put(x.area, {id: x.id, k: 'm', name: x.name, type: x.name, makes: null, s: x.state, a: attn.has(x.id)});
+    for (const g of M.generators) put(genAreaOf(g.xy), {id: g.id, k: 'g', name: g.name, type: g.name, makes: null, s: g.state, a: false});
+    for (const x of M.extractors) put(x.area, {id: x.id, k: 'e', name: x.name, type: x.name, makes: x.recipe, s: x.state, a: attn.has(x.id)});
     return by;
 }
 
@@ -455,6 +455,7 @@ function rowsOf(M, custom) {
         return {
             f,
             role,
+            units: us,
             st,
             makes,
             outNames,
@@ -560,182 +561,6 @@ const Legend = () => (
     </div>
 );
 
-/* Unified world strip: machines, power, transport and storage in one flat, equal-height instrument bar. */
-function WorldStrip({M, rows, onlyProblems, setOnlyProblems, saved, go}) {
-    const p = M.power;
-    const s = M.summary;
-    const open = (fn) => ({
-        role: 'button',
-        tabIndex: 0,
-        onClick: fn,
-        onKeyDown: (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                fn();
-            }
-        },
-    });
-    const pct = (v) => `${Math.min(100, (v / (p?.cap || 1)) * 100)}%`;
-    const trainState = (t) => (t.derailed ? 'dr' : t.saved ? 'pk' : t.speed > 0 ? 'mv' : t.docked ? 'pk' : 'st');
-    const TR_TEXT = {mv: 'moving', pk: 'docked', st: 'stopped §', dr: 'derailed ‡'};
-    const full = M.storage.filter((x) => x.full).length;
-    const attnRows = rows.filter((r) => r.st === 'red' || r.st === 'orange');
-    const hasRed = attnRows.some((r) => r.st === 'red');
-    const derailedN = M.trains.filter((t) => t.derailed).length;
-    const stoppedN = M.trains.filter((t) => !t.derailed && !t.saved && !t.speed && !t.docked).length;
-    const shownStores = M.storage.slice(0, STORE_SQUARES_MAX);
-
-    return (
-        <Card size="small" className="ovstrip" styles={{body: {padding: 0}}}>
-            <div className="ovstrip-grid">
-                <div
-                    className={`ovcell${onlyProblems ? ' ovcell-on' : ''}`}
-                    {...open(() => setOnlyProblems(!onlyProblems))}
-                    aria-label="Machines, filter factories to problems"
-                    aria-pressed={onlyProblems}
-                >
-                    <Flex justify="space-between" align="center" gap={8} className="ktitle">
-                        <span>Machines</span>
-                        {attnRows.length ? (
-                            <Flex align="center" gap={4} style={{color: hasRed ? C.red : C.orange}}>
-                                <Mark sev={hasRed ? 'red' : 'orange'} size={10}/>
-                                <span className="num">{attnRows.length} need attention</span>
-                            </Flex>
-                        ) : <span className="num">{rows.length} factories</span>}
-                    </Flex>
-                    <div className="ovfig num">
-                        <b>{fmt(s.producing)}</b> <span className="sub">/ {fmt(s.machines)} producing</span>
-                    </div>
-                    <StateBar
-                        producing={s.producing}
-                        blocked={s.backed}
-                        idle={s.idle}
-                        unpowered={s.unpowered}
-                        total={s.machines}
-                        height={8}
-                        label={`${s.producing} producing, ${s.backed} backed up, ${s.idle} idle, ${s.unpowered} without power`}
-                    />
-                    <Flex gap={10} wrap className="sub num">
-                        {s.unpowered ? <span style={{color: C.red}}>{s.unpowered} no power †</span> : null}
-                        {s.backed ? <span>{s.backed} backed up</span> : null}
-                        {s.idle ? <span>{s.idle} idle</span> : null}
-                        {!s.unpowered && !s.backed && !s.idle ? <span>All running</span> : null}
-                    </Flex>
-                </div>
-
-                <div className="ovcell ovcell-power">
-                    {saved && !p ? (
-                        <>
-                            <div className="ktitle">Power</div>
-                            <Tooltip title="Needs the Ficsit Remote Monitoring mod">
-                                <span className="sub" tabIndex={0}>— Live data only</span>
-                            </Tooltip>
-                        </>
-                    ) : p ? (
-                        <div className="ovhit" {...open(() => go('power'))} aria-label="Power, open the Power page">
-                            <Flex justify="space-between" align="center" gap={8} className="ktitle">
-                                <span>Power</span>
-                                {p.fuse ? (
-                                    <Flex align="center" gap={4} style={{color: C.red}}>
-                                        <Mark sev="red" size={10}/>Fuse tripped †
-                                    </Flex>
-                                ) : (
-                                    <span className="num">{fmt(Math.max(0, p.cap - p.used))} MW free</span>
-                                )}
-                            </Flex>
-                            <div className="ovfig num">
-                                <b>{fmt(p.used)}</b> <span className="sub">/ {fmt(p.cap)} MW</span>
-                            </div>
-                            <div
-                                className="ovpw"
-                                role="meter"
-                                aria-label="Consumption"
-                                aria-valuemin={0}
-                                aria-valuemax={p.cap}
-                                aria-valuenow={p.used}
-                                aria-valuetext={`${fmt(p.used)} of ${fmt(p.cap)} MW`}
-                            >
-                                <i className="ovpw-use" style={{width: pct(p.used)}}/>
-                                {p.peak ? <i className="ovpw-peak" style={{left: pct(p.peak)}}/> : null}
-                            </div>
-                            <Flex justify="space-between" gap={8} className="sub num">
-                                <span>{p.cap > 0 ? `${Math.round((p.used / p.cap) * 100)}% used` : '0%'}</span>
-                                {p.peak ? (
-                                    <span style={{color: p.peak > p.cap ? C.orange : undefined}}>
-                                        Max consumption {fmt(p.peak)} MW
-                                    </span>
-                                ) : null}
-                            </Flex>
-                        </div>
-                    ) : (
-                        <>
-                            <div className="ktitle">Power</div>
-                            <span className="sub">No power data yet.</span>
-                        </>
-                    )}
-                </div>
-
-                <div className="ovcell">
-                    <div className="ovhit" {...open(() => go('trains'))} aria-label="Trains, open the Transport page">
-                        <Flex justify="space-between" align="center" gap={8} className="ktitle">
-                            <span>Transport</span>
-                            {derailedN ? (
-                                <span className="num" style={{color: C.red}}>{derailedN} derailed ‡</span>
-                            ) : stoppedN ? (
-                                <span className="num" style={{color: C.orange}}>{stoppedN} stopped §</span>
-                            ) : (
-                                <span className="num">{saved ? `${M.trains.length} trains` : 'On schedule'}</span>
-                            )}
-                        </Flex>
-                        <div className="ovfig num">
-                            <b>{saved ? M.trains.length : s.moving}</b>{' '}
-                            <span className="sub">{saved ? 'saved trains' : `/ ${M.trains.length} moving`}</span>
-                        </div>
-                        {M.trains.length ? (
-                            <div className="ovtrains">
-                                {M.trains.map((t) => {
-                                    const st = trainState(t);
-                                    return (
-                                        <Tooltip key={t.id} title={`${t.name}, ${TR_TEXT[st]}${t.to ? ` · ${t.to}` : ''}`}>
-                                            <i className={`ovtr ovtr-${st}`}/>
-                                        </Tooltip>
-                                    );
-                                })}
-                            </div>
-                        ) : <span className="sub">No trains yet.</span>}
-                    </div>
-                </div>
-
-                <div className="ovcell">
-                    <div className="ovhit" {...open(() => go('storage'))} aria-label="Storage, open the Storage page">
-                        <Flex justify="space-between" align="center" gap={8} className="ktitle">
-                            <span>Storage</span>
-                            <span className="num">{M.storage.length} containers</span>
-                        </Flex>
-                        <div className="ovfig num">
-                            <b>{full}</b> <span className="sub">/ {M.storage.length} full</span>
-                        </div>
-                        {M.storage.length ? (
-                            <div className="ovstore">
-                                {shownStores.map((st) => (
-                                    <Tooltip key={st.id} title={`${st.contents?.[0] || 'Empty'} (${st.used}/${st.slots} slots)`}>
-                                        <i className={st.full ? 'full' : st.used === 0 ? 'empty' : ''}/>
-                                    </Tooltip>
-                                ))}
-                                {M.storage.length > STORE_SQUARES_MAX ? (
-                                    <span className="sub num" style={{gridColumn: '1 / -1'}}>
-                                        +{M.storage.length - STORE_SQUARES_MAX} more
-                                    </span>
-                                ) : null}
-                            </div>
-                        ) : <span className="sub">No storage yet.</span>}
-                    </div>
-                </div>
-            </div>
-        </Card>
-    );
-}
-
 export default function Overview({go}) {
     const {live, status} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
@@ -748,20 +573,13 @@ export default function Overview({go}) {
         const v = new URLSearchParams(window.location.hash.split('?')[1] || '').get('show');
         return v?.startsWith('area:') ? v.slice(5) : null;
     });
+    const [all, setAll] = useState(false); // the factory list instead of the cards
     const [adding, setAdding] = useState(false);
     const [onlyProblems, setOnlyProblems] = useStore('sc-ov-problems', false);
     const [role, setRole] = useStore('sc-ov-role', 'all');
     const [q, setQ] = useState('');
     const saved = !!status?.save && !status.online; // shown from a save: no power figures
     const rows = useMemo(() => rowsOf(M, custom), [M, custom]);
-
-    if (!live || !live.factories) {
-        return (
-            <Card size="small">
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No world loaded."/>
-            </Card>
-        );
-    }
 
     const shown = open || (pending ? rows.find((r) => r.f.auto && r.f.areas.includes(pending))?.f || null : null);
     const removeFactory = (f) => {
@@ -793,6 +611,14 @@ export default function Overview({go}) {
     const activeRoles = Object.entries(ROLE_LABEL).filter(([k]) => roleCounts[k] > 0);
     const effRole = role === 'all' || roleCounts[role] > 0 ? role : 'all';
 
+    if (!live?.factories) {
+        return (
+            <Card size="small">
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No world loaded."/>
+            </Card>
+        );
+    }
+
     const ql = q.trim().toLowerCase();
     const list = rows.filter((r) => {
         if (onlyProblems && !PROBLEM_STATES.includes(r.st)) return false;
@@ -808,22 +634,15 @@ export default function Overview({go}) {
         return true;
     });
 
-    return (
-        <div className="stack">
-            <WorldStrip
-                M={M}
-                rows={rows}
-                onlyProblems={onlyProblems}
-                setOnlyProblems={setOnlyProblems}
-                saved={saved}
-                go={go}
-            />
+    const menuOf = (f) => withContext(ctxItems(f), (key) => ctxPick(f, key));
+    const listCard = (
             <Card
                 size="small"
                 className="ovfactories"
                 styles={{body: {padding: 0}}}
                 title={(
                     <Flex align="center" gap={8}>
+                        <Button type="text" size="small" icon={<LeftOutlined/>} onClick={() => setAll(false)}>Overview</Button>
                         <span>Factories</span>
                         <span className="sub num">{list.length}{list.length !== rows.length ? ` of ${rows.length}` : ''}</span>
                     </Flex>
@@ -870,7 +689,7 @@ export default function Overview({go}) {
                                 catName={r.f.auto ? cats.catOf(areaKey(r.f.areas[0]))?.name : null}
                                 saved={saved}
                                 onOpen={() => setOpen(r.f)}
-                                ctx={withContext(ctxItems(r.f), (key) => ctxPick(r.f, key))}
+                                ctx={menuOf(r.f)}
                             />
                         ))}
                     </ul>
@@ -881,6 +700,10 @@ export default function Overview({go}) {
                     />
                 )}
             </Card>
+    );
+    return (
+        <div className={all ? 'stack' : 'pgfill'}>
+            {all ? listCard : <OverviewCards M={M} rows={rows} saved={saved} go={go} onAll={() => setAll(true)} onOpen={setOpen} menuOf={menuOf}/>}
             {shown ? (
                 <FactoryModal
                     f={shown}

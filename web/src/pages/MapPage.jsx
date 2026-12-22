@@ -1669,7 +1669,7 @@ export default function MapPage({go}) {
                 <Alert type="info" showIcon={false} title={target.text} closable={{'aria-label': 'Stop highlighting'}}
                        onClose={() => setTarget(null)}/> : null}
             {bg.state === 'missing' ? <Alert type="warning" showIcon={false} title="World map missing"
-                                             description={<span>Run <code>npm run map:fetch</code> to download it.</span>}/> : null}
+                                             description="Run the Satiscope installer again with the world map ticked."/> : null}
             {/* The detail card and the pin form float over the map, so the canvas keeps its size when they open. */}
             <div className="mapstage">
                 <div className={`mapview${info ? ' withinfo' : ''}`}>

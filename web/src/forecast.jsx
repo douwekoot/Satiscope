@@ -3,7 +3,7 @@
 // level: 'ok'|'watch'|'warn', windowMin, samples }, battery: { state: 'none'|'charging'|'draining'|'idle', pct, netMW,
 // minutesLeft|null, minutesToFull|null }, notes: string[] }. A 404 or 503 (no endpoint, no history) hides the card.
 import {useEffect, useState} from 'react';
-import {Card, Flex, Statistic, Tooltip, Typography} from 'antd';
+import {Card, Flex} from 'antd';
 import {CheckCircleFilled, ClockCircleOutlined, ExclamationCircleFilled} from '@ant-design/icons';
 import {C} from './theme.js';
 import {fmt} from './common.jsx';
@@ -61,8 +61,6 @@ export function duration(min) {
     }
     return `${Math.round(m / 1440)} days`;
 }
-
-const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v || 0))}`;
 
 /* State never by colour alone: each level has its own icon and word. Orange only when the limit is near. */
 export const LEVEL = {
@@ -163,27 +161,12 @@ export default function ForecastCard({lead}) {
     );
 }
 
-/* The Dashboard favourite: time to the limit, then the trend and the batteries on one line. */
-export function ForecastFigure() {
-    const f = useForecast();
-    if (!f) return <Statistic title="Power forecast" value="–"
-                              suffix={<span className="sub">{f === false ? 'not available' : ''}</span>}/>;
-    const p = f.power;
-    const lv = LEVEL[p.level] || LEVEL.ok;
-    // Short form for the tile so it fits on one line: "14 h", "3 h 20", "45 min".
-    const m = p.minutesToLimit;
-    const timed = m != null && p.headroomMW > 0;
-    const lim = p.headroomMW <= 0 ? 'At limit' : !timed ? 'No limit' : m < 60 ? `${Math.round(m)} min`
+/* The Dashboard's forecast figure: the time to the limit in a short form ("14 h", "3 h 20", "45 min") and the batteries. */
+export function forecastFig(f) {
+    if (!f?.power) return {value: '–', sub: f === false ? 'not available' : null};
+    const m = f.power.minutesToLimit;
+    if (f.power.headroomMW <= 0) return {value: 'At limit'};
+    const lim = m == null ? 'No limit' : m < 60 ? `${Math.round(m)} min`
         : m < 600 ? `${Math.floor(m / 60)} h${Math.round(m % 60) ? ` ${Math.round(m % 60)}` : ''}` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
-    const bat = batteryText(f.battery, true);
-    return (
-        <>
-            <Statistic title={<Flex align="center" gap={6}>
-                <lv.Icon style={{color: lv.color, fontSize: 12}} aria-label={lv.label}/>
-                Power forecast</Flex>}
-                       value={lim} className="nowrap"/>
-            <Typography.Text type="secondary"
-                             style={{fontSize: 12}}>{timed ? 'to limit · ' : p.headroomMW > 0 ? 'on this trend · ' : ''}{signed(p.trendMWPerHour)} <Tooltip title="Megawatts per hour: how fast the value rises or falls."><span tabIndex={0}>MW/h</span></Tooltip>{bat ? ` · ${bat}` : ''}</Typography.Text>
-        </>
-    );
+    return {value: lim, sub: [m != null ? 'to limit' : null, batteryText(f.battery, true)].filter(Boolean).join(', ') || null};
 }

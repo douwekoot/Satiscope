@@ -2,6 +2,7 @@
 @import '@fontsource/roboto/latin-400.css';
 @import '@fontsource/roboto/latin-500.css';
 @import '@fontsource/roboto/latin-700.css';
+@import '@fontsource-variable/roboto-flex/wdth.css';
 
 :root {
     --ground: #1a1a1c;
@@ -14,6 +15,9 @@
     --text3: #a3a3a3;
     --orange: #ff6f00;
     --orange-hover: #ff8326;
+    --teal: #3a8ea3;      /* selection and running (theme.js C.tealLit); side menus stay grey with orange */
+    --teal-deep: #1f5b69; /* C.teal */
+    --picked: #1b3a42;    /* a picked row */
     --red: #ff4d4f;
     --ink: #1d1d1d;
     --vh: 100vh;
@@ -296,30 +300,6 @@ html.electron #root {
     flex: none;
 }
 
-.pager {
-    padding: 8px 12px;
-    background: var(--raised);
-    border: 1px solid var(--border);
-    border-bottom: 0;
-    border-radius: 6px 6px 0 0;
-    flex-wrap: wrap;
-}
-
-.attached > .ant-card {
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-}
-
-.topgrid .ant-card-grid.gridon {
-    background: var(--raised);
-    box-shadow: inset 0 -2px 0 var(--orange), 1px 0 0 0 var(--border), 0 1px 0 0 var(--border) !important;
-}
-
-.topgrid .ant-statistic-content-suffix {
-    font-size: 14px;
-    color: var(--text3);
-}
-
 @keyframes checkpop {
     0% {
         transform: scale(.4);
@@ -341,25 +321,11 @@ html.electron #root {
 }
 
 .ant-table-row.picked > td {
-    background: var(--raised) !important;
+    background: var(--picked) !important;
 }
 
 .ant-table-row.picked > td:first-child {
-    box-shadow: inset 2px 0 0 var(--orange);
-}
-
-.probsplit {
-    display: block;
-}
-
-#detail-d .probsplit-sp .ant-card {
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-}
-
-#detail-d .probsplit-sp .plist {
-    border-bottom: 1px solid var(--border);
-    border-radius: 0 0 0 6px;
+    box-shadow: inset 3px 0 0 var(--teal);
 }
 
 #detail-d .plist {
@@ -375,17 +341,12 @@ html.electron #root {
     outline-offset: -2px;
 }
 
-#detail-d .plisthead {
-    min-height: 36px;
-}
-
 .detail .sub {
     margin-left: 4px;
 }
 
 .crop {
     border: 1px solid var(--border);
-    border-radius: 4px;
     overflow: hidden;
     background: var(--ground);
 }
@@ -424,19 +385,6 @@ html.electron #root {
     margin-top: 8px;
 }
 
-/* The list keeps a steady height only beside the detail; stacked above it, it is as tall as its rows. */
-#detail-d .probsplit-sp .plist {
-    min-height: 232px;
-}
-
-#detail-d .detail {
-    min-height: 360px;
-}
-
-.probsplit-sp .ant-splitter-panel {
-    overflow: visible !important;
-}
-
 .dbody {
     display: flex;
     flex-wrap: wrap;
@@ -453,11 +401,6 @@ html.electron #root {
     display: flex;
     flex-direction: column;
     gap: 16px;
-}
-
-.dcrop {
-    flex: 1 1 420px;
-    max-width: 560px;
 }
 
 .dwhere {
@@ -512,20 +455,8 @@ html.electron #root {
     min-height: 40px;
 }
 
-.attached .ant-card {
-    margin-top: 0;
-}
-
-.stack .pager {
-    margin-bottom: 0;
-}
-
 .map {
     display: block;
-}
-
-.probsplit-sp .ant-splitter-bar {
-    cursor: col-resize;
 }
 
 .ant-splitter-bar {
@@ -539,14 +470,12 @@ html.electron #root {
     position: relative;
     height: 8px;
     background: var(--raised);
-    border-radius: 2px;
 }
 
 .meter .fill {
     position: absolute;
     inset: 0 auto 0 0;
     background: var(--text2);
-    border-radius: 2px;
 }
 
 .meter .peak {
@@ -572,13 +501,6 @@ html.electron #root {
     position: absolute;
     color: var(--text2);
     white-space: nowrap;
-}
-
-.split, .wide2 {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    min-width: 0;
 }
 
 /* Work page */
@@ -701,10 +623,6 @@ html.electron #root {
     opacity: .45;
 }
 
-.phasegroup {
-    border-radius: 4px;
-}
-
 .phasegroup.dropok {
     outline: 1px dashed var(--line);
     outline-offset: 2px;
@@ -787,7 +705,6 @@ html.electron #root {
     min-width: 0;
     position: relative;
     border: 1px solid var(--border);
-    border-radius: 6px;
     overflow: hidden;
     background: var(--ground);
     min-height: 0;
@@ -815,7 +732,6 @@ html.electron #root {
     min-height: 0;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 6px;
 }
 
 .mapside-tabs {
@@ -977,7 +893,6 @@ html.electron #root {
     color: var(--text2);
     background: rgba(26, 26, 28, .8);
     padding: 4px 8px;
-    border-radius: 4px;
 }
 
 .mapscale .bar {
@@ -1004,7 +919,6 @@ html.electron #root {
     display: inline-block;
     width: 14px;
     height: 3px;
-    border-radius: 2px;
     flex: none;
     margin-right: 2px;
 }
@@ -1087,7 +1001,6 @@ html.electron #root {
     z-index: 2;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 6px;
     padding: 2px;
 }
 
@@ -1158,7 +1071,6 @@ html.electron #root {
     pointer-events: none;
     background: var(--raised);
     border: 1px solid var(--line);
-    border-radius: 4px;
     padding: 6px 8px;
     font-size: 12px;
     z-index: 2;
@@ -1224,7 +1136,6 @@ html.electron #root {
 .graphpanel {
     background: var(--ground);
     border: 1px solid var(--border);
-    border-radius: 4px;
     padding: 8px 8px 0;
 }
 
@@ -1262,7 +1173,6 @@ html.electron #root {
     width: 64px;
     padding: 4px;
     border: 1px solid var(--line);
-    border-radius: 4px;
     background: var(--ground);
 }
 
@@ -1291,10 +1201,6 @@ html.electron #root {
     font-size: 12px;
     color: var(--text3);
     margin-left: 4px;
-}
-
-.topgrid .ant-statistic-content-value {
-    font-variant-numeric: tabular-nums;
 }
 
 .ant-statistic.nowrap .ant-statistic-content {
@@ -1412,7 +1318,6 @@ html.electron #root {
     flex: 1;
     min-height: 160px;
     border: 1px solid var(--border);
-    border-radius: 6px;
     overflow: hidden;
     background: var(--ground);
 }
@@ -1428,7 +1333,6 @@ html.electron #root {
 .simplecell {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 6px;
     padding: 12px 16px;
     min-width: 0;
     min-height: 0;
@@ -1489,7 +1393,6 @@ html.electron #root {
     gap: 10px;
     padding: 0 8px;
     margin: 0 -8px;
-    border-radius: 4px;
     cursor: pointer;
 }
 
@@ -1539,7 +1442,6 @@ html.electron #root {
 
 .simplefig-btn {
     cursor: pointer;
-    border-radius: 4px;
     padding: 4px 6px;
     margin: 0 -6px;
 }
@@ -1627,87 +1529,12 @@ html.electron #root {
     margin-bottom: 12px;
 }
 
-/* The problem list and its detail are the same height; if either is taller, both grow. */
-.probsplit-sp .ant-splitter {
-    height: auto;
-    align-items: stretch;
-}
-
-.probsplit-sp .ant-splitter-panel {
-    height: auto;
-    align-self: stretch;
-}
-
-.probsplit-sp .ant-splitter-panel > div {
-    height: 100%;
-}
-
-.probsplit-sp .ant-splitter-panel > div > .ant-card, .probsplit-sp .ant-splitter-panel > div > .plist {
-    height: 100%;
-}
-
-/* Overview: unified world strip (machines, power, transport, storage) and factory rows */
-.ovstrip-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr);
-}
-
-.ovcell {
-    padding: 12px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
-    border-right: 1px solid var(--border);
-}
-
-.ovcell:last-child {
-    border-right: 0;
-}
-
-.ovcell[role="button"], .ovhit[role="button"] {
-    cursor: pointer;
-}
-
-.ovhit {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    height: 100%;
-    border-radius: 2px;
-}
-
-.ovcell[role="button"]:hover, .ovcell:has(.ovhit:hover) {
-    background: var(--raised);
-}
-
-.ovcell-on {
-    background: var(--raised);
-    box-shadow: inset 0 -2px 0 var(--orange);
-}
-
-.ovcell[role="button"]:focus-visible, .ovhit[role="button"]:focus-visible {
-    outline: 2px solid var(--text);
-    outline-offset: 2px;
-}
-
-.ovfig {
-    font-size: 14px;
-    line-height: 24px;
-    color: var(--text2);
-}
-
-.ovfig b {
-    font-size: 22px;
-    font-weight: 500;
-    color: var(--text);
-}
+/* Overview: one bar of machine states */
 
 .ovmbar {
     display: flex;
     width: 100%;
     overflow: hidden;
-    border-radius: 2px;
     background: var(--ground);
     border: 1px solid var(--border);
 }
@@ -1715,121 +1542,6 @@ html.electron #root {
 .ovmbar > i {
     display: block;
     height: 100%;
-}
-
-@media (max-width: 1240px) {
-    .ovstrip-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .ovcell:nth-child(2) {
-        border-right: 0;
-    }
-
-    .ovcell:nth-child(1), .ovcell:nth-child(2) {
-        border-bottom: 1px solid var(--border);
-    }
-}
-
-@media (max-width: 640px) {
-    .ovstrip-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .ovcell {
-        border-right: 0;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .ovcell:last-child {
-        border-bottom: 0;
-    }
-}
-
-.ovpw {
-    position: relative;
-    height: 8px;
-    background: var(--ground);
-    border: 1px solid var(--border);
-    border-radius: 2px;
-}
-
-.ovpw-use {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    background: var(--text2);
-}
-
-.ovpw-peak {
-    position: absolute;
-    top: -4px;
-    bottom: -4px;
-    width: 2px;
-    margin-left: -1px;
-    background: var(--text);
-}
-
-.ovtrains {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding-top: 2px;
-}
-
-/* Train states by shape: moving a filled pill, parked a hollow pill, stopped an orange square, derailed a red square. */
-.ovtr {
-    width: 22px;
-    height: 12px;
-    border-radius: 6px;
-    border: 1.5px solid var(--text2);
-}
-
-.ovtr-mv {
-    background: var(--text2);
-}
-
-.ovtr-pk {
-    border-color: var(--line);
-}
-
-.ovtr-st {
-    background: var(--orange);
-    border-color: var(--orange);
-    border-radius: 2px;
-    width: 12px;
-}
-
-.ovtr-dr {
-    background: var(--red);
-    border-color: var(--red);
-    border-radius: 2px;
-    width: 12px;
-}
-
-.ovstore {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, 8px);
-    gap: 3px;
-    padding-top: 2px;
-}
-
-.ovstore i {
-    width: 8px;
-    height: 8px;
-    border-radius: 1px;
-    background: var(--border);
-}
-
-.ovstore i.empty {
-    background: var(--ground);
-    border: 1px solid var(--border);
-    box-sizing: border-box;
-}
-
-.ovstore i.full {
-    background: var(--text2);
 }
 
 .ovflows {
@@ -1841,58 +1553,6 @@ html.electron #root {
 
 .ovflows .ktitle {
     min-width: 56px;
-}
-
-/* Power page KPI strip */
-.pwstats {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: var(--ground);
-    margin-bottom: 16px;
-}
-
-.pwstat {
-    padding: 12px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    border-right: 1px solid var(--border);
-    min-width: 0;
-}
-
-.pwstat:last-child {
-    border-right: 0;
-}
-
-@media (max-width: 960px) {
-    .pwstats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .pwstat:nth-child(2) {
-        border-right: 0;
-    }
-
-    .pwstat:nth-child(1), .pwstat:nth-child(2) {
-        border-bottom: 1px solid var(--border);
-    }
-}
-
-@media (max-width: 520px) {
-    .pwstats {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .pwstat {
-        border-right: 0;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .pwstat:last-child {
-        border-bottom: 0;
-    }
 }
 
 /* Factory doctor (doctor.jsx, pages/Doctor.jsx) */
@@ -1921,7 +1581,6 @@ html.electron #root {
     gap: 8px;
     padding: 12px;
     border: 1px solid var(--border);
-    border-radius: 4px;
     background: var(--ground);
 }
 
@@ -1944,7 +1603,6 @@ html.electron #root {
 .docfact {
     padding: 8px 12px;
     border: 1px solid var(--border);
-    border-radius: 4px;
     background: var(--ground);
     display: flex;
     flex-direction: column;
@@ -2213,7 +1871,6 @@ html.electron #root {
     text-overflow: ellipsis;
     background: var(--raised);
     border: 1px solid var(--line);
-    border-radius: 4px;
     padding: 2px 8px;
     font-size: 12px;
 }
@@ -2225,7 +1882,7 @@ html.electron #root {
 }
 
 .iconpick.ant-btn[aria-pressed="true"] {
-    border-color: var(--orange);
+    border-color: var(--teal);
     box-shadow: none;
     outline: 1px solid var(--orange);
 }
@@ -2270,11 +1927,6 @@ html.electron #root {
     white-space: nowrap;
 }
 
-.oneline .ant-table-cell {
-    overflow: hidden;
-    white-space: nowrap;
-}
-
 /* Floors block on the map's area card: the shown floors carry the selection mark (orange bar, like other selections). */
 .dlist .floor-on > td { background: var(--raised) !important; }
 .dlist .floor-on > td:first-child { box-shadow: inset 2px 0 0 var(--orange); }
@@ -2303,7 +1955,6 @@ html.electron #root {
     background: var(--surface);
     border: 1px solid var(--border);
     border-left: 0;
-    border-radius: 0 8px 8px 0;
 }
 
 .floorspanel {
@@ -2356,19 +2007,6 @@ html.electron #root {
 }
 
 /* Problem lists: names wrap to two lines instead of being cut, and a folded run of repeats is one quiet link row. */
-.clamp2 {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    min-width: 0;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-}
-
-.wrap2 .ant-table-cell {
-    white-space: normal;
-}
 
 .foldrow > td {
     background: transparent !important;
@@ -2467,59 +2105,13 @@ button.sw:hover {
     container-type: inline-size;
 }
 
-.val2 {
-    display: block;
-    white-space: normal;
-}
-
 @container (max-width: 520px) {
-    .plist .clamp2 {
-        -webkit-line-clamp: 3;
-        line-clamp: 3;
-        overflow-wrap: break-word;
-    }
 }
 
-/* Doctor: on a wide window the list and the detail fill the window and each scrolls inside its card. */
 @media (min-width: 1100px) {
     .content.fitpage {
         height: var(--vh);
         box-sizing: border-box;
-    }
-
-    .content.fitpage > .docfit {
-        flex: 1;
-        min-height: 0;
-    }
-
-    .docfit .wide2-sp {
-        flex: 1;
-        min-height: 320px;
-    }
-
-    .docfit .wide2-sp .ant-splitter,
-    .docfit .wide2-sp .ant-splitter-panel > div,
-    .docfit .wide2-sp .ant-card {
-        height: 100%;
-    }
-
-    .docfit .wide2-sp .ant-splitter-panel {
-        overflow: hidden !important;
-    }
-
-    .docfit .wide2-sp .ant-card {
-        display: flex;
-        flex-direction: column;
-    }
-
-    .docfit .wide2-sp .ant-card-head {
-        flex: none;
-    }
-
-    .docfit .wide2-sp .ant-card-body {
-        flex: 1;
-        min-height: 0;
-        overflow-y: auto;
     }
 }
 
@@ -2655,7 +2247,6 @@ button.sw:hover {
     padding: 0 8px;
     border: 1px solid var(--border);
     background: var(--ground);
-    border-radius: 2px;
     font-size: 12px;
     color: var(--text2);
 }

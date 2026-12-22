@@ -65,7 +65,7 @@ export default function Simple({open}) {
     const bg = useWorldBg(mode);
     const [wopt, setWopt] = useStore('sc-simple-work', WORK0);
     const [showDone] = useStore('sc-work-show-done', false);
-    const [showSug] = useStore('sc-work-show-suggested', false);
+    const [showSug] = useStore('sc-work-show-suggested', true);
     const W = useWorkList(M);
     const workOpenN = useMemo(() => {
         const scope = ['all', 'none', 'rules'].includes(wopt.scope) || W.projects.some((p) => p.id === wopt.scope) ? wopt.scope : 'all';

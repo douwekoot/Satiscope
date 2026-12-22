@@ -1,15 +1,16 @@
 // Power: live power grid figures (Consumption, Max consumption, Production, Capacity), forecast, in-game style
 // power-over-time graph with battery gauge, generator & area consumption breakdown, and power switches.
 import {useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Grid, Modal, Progress, Select, Space, Statistic, Table, Tag, Tooltip} from 'antd';
+import {Button, Card, Empty, Flex, Modal, Space, Table, Tag, Tooltip} from 'antd';
 import {BuildOutlined, EnvironmentOutlined, EyeOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {fromSave, useCompanion} from '../companion.jsx';
-import {RULES, buildModel, plural} from '../model.jsx';
-import {DetailLead, Mark, PowerMeter, RefMark, Split, cropBox, fmt} from '../common.jsx';
+import {RULES, buildModel} from '../model.jsx';
+import {DetailLead, Mark, PowerMeter, RefMark, cropBox, fmt} from '../common.jsx';
 import {TimeChart} from '../chart.jsx';
-import ForecastCard from '../forecast.jsx';
+import ForecastCard, {limitText, useForecast} from '../forecast.jsx';
+import {Figs, useFill, useWide} from '../parts.jsx';
 import {liveEnd} from '../chartgaps.js';
 import {HistoryGate, RangePick, S, gapOf, lastOf, useHistory, useRange} from '../history.jsx';
 import MiniMap from '../map/MiniMap.jsx';
@@ -24,6 +25,7 @@ const GAME = {used: '#e8923a', max: '#5bb5c8', cap: '#c8c8c8'};
    present, so the legend and the figures above it always agree. A window in the past shows its last sample instead. */
 function PowerGraph({data, info, hover, setHover, now}) {
     const {t} = data;
+    const [box, room] = useFill(); // the chart takes the height the page has left
     const v = data.series;
     const gapMs = gapOf(data, info);
     const fuse = useMemo(
@@ -53,7 +55,7 @@ function PowerGraph({data, info, hover, setHover, now}) {
     return (
         <div className="pgraph">
             <div className="pmain">
-                <div className="graphpanel">
+                <div className="graphpanel" ref={box}>
                     <TimeChart
                         id="power"
                         label="Power consumption and capacity in MW over time"
@@ -64,7 +66,7 @@ function PowerGraph({data, info, hover, setHover, now}) {
                         gapMs={gapMs}
                         unit=" MW"
                         digits={0}
-                        height={240}
+                        height={Math.max(160, room - 8)}
                         events={fuse}
                         labels={false}
                         hover={hover}
@@ -307,7 +309,8 @@ export default function Power({go}) {
     const [genPick, setGenPick] = useState(null);
     const [areaPick, setAreaPick] = useState(null);
     const [netPick, setNetPick] = useState([]);
-    const narrow = !Grid.useBreakpoint().md;
+    const wide = useWide();
+    const fc = useForecast();
     const {live, status} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const p = M.power;
@@ -330,6 +333,7 @@ export default function Power({go}) {
     const nets = networksOf(M);
     const netIds = new Set(netPick.filter((id) => nets.some((n) => n.id === id)));
     const filtered = netIds.size > 0;
+    const toggleNet = (id) => setNetPick(netIds.has(id) ? netPick.filter((x) => x !== id) : [...netPick, id]);
     const onNet = (x) => !filtered || netIds.has(x.circuit);
     const genList = M.generators.filter(onNet);
     const gens = Object.values(genList.reduce((acc, g, idx) => {
@@ -386,7 +390,6 @@ export default function Power({go}) {
         }))
         .filter((a) => a.mw || a.peak || a.unpowered)
         .sort((a, b) => b.unpowered - a.unpowered || b.peak - a.peak);
-    const maxPeak = Math.max(1, ...areas.map((a) => a.peak));
 
     const mwCol = (title, key) => ({
         title,
@@ -405,14 +408,22 @@ export default function Power({go}) {
 
     return (
         <div className="stack">
-            <ForecastCard/>
+            <Figs items={[
+                {k: 'u', label: 'Consumption', value: `${fmt(p.used)} MW`, sub: `${usePct}% of capacity`},
+                {k: 'm', label: 'Max consumption', value: `${fmt(p.peak)} MW`, sub: p.peak > p.cap ? <span style={{color: C.orange}}>{fmt(p.peak - p.cap)} MW above capacity</span> : null},
+                {k: 'p', label: 'Production', value: `${fmt(Math.round(totalProdMW))} MW`, sub: `${gensOn} of ${genList.length} generators`},
+                {k: 'c', label: 'Capacity', value: `${fmt(p.cap)} MW`, sub: `${fmt(freeMW)} MW free`},
+                ...(fc?.power ? [{k: 'f', label: 'Limit in', value: limitText(fc.power)}] : []),
+                ...(fc?.battery && fc.battery.state !== 'none' ? [{k: 'b', label: 'Batteries', value: `${fmt(fc.battery.pct)}%`}] : []),
+            ]}/>
+            {fc?.power && fc.power.level !== 'ok' ? <ForecastCard/> : null}
 
             <Card
                 size="small"
                 className="pwgridcard"
                 title={(
                     <Flex align="center" gap={8}>
-                        <span>Power grid</span>
+                        <span>Power over time</span>
                         {p.fuse ? (
                             <Flex align="center" gap={4} style={{color: C.red, fontWeight: 400}}>
                                 <Mark sev="red" size={10}/>Fuse tripped †
@@ -422,28 +433,6 @@ export default function Power({go}) {
                 )}
                 extra={<RangePick range={range} setRange={setRange}/>}
             >
-                <div className="pwstats">
-                    <div className="pwstat">
-                        <Statistic title="Consumption" value={p.used} suffix="MW"/>
-                        <span className="sub num">{usePct}% of capacity</span>
-                    </div>
-                    <div className="pwstat">
-                        <Statistic title="Max consumption" value={p.peak} suffix="MW"/>
-                        {p.peak > p.cap ? (
-                            <span className="sub num" style={{color: C.orange}}>
-                                {fmt(p.peak - p.cap)} MW above capacity
-                            </span>
-                        ) : null}
-                    </div>
-                    <div className="pwstat">
-                        <Statistic title="Production" value={Math.round(totalProdMW)} suffix="MW"/>
-                        <span className="sub num">{gensOn} of {M.generators.length} generators running</span>
-                    </div>
-                    <div className="pwstat">
-                        <Statistic title="Capacity" value={p.cap} suffix="MW"/>
-                        <span className="sub num">{fmt(freeMW)} MW free</span>
-                    </div>
-                </div>
                 <HistoryGate res={res} range={range} go={go}>
                     <PowerGraph
                         data={res.data}
@@ -455,34 +444,7 @@ export default function Power({go}) {
                 </HistoryGate>
             </Card>
 
-            {nets.length > 1 ? (
-                <Card size="small" title="Networks" extra={filtered ? <Button size="small" onClick={() => setNetPick([])}>Show all</Button> : null}>
-                    <Select
-                        mode="multiple"
-                        allowClear
-                        style={{width: '100%'}}
-                        placeholder={`All ${nets.length} networks`}
-                        value={[...netIds]}
-                        onChange={setNetPick}
-                        maxTagCount="responsive"
-                        optionFilterProp="search"
-                        options={nets.map((n) => ({
-                            value: n.id,
-                            search: `Circuit ${n.id}`,
-                            label: (
-                                <Flex align="center" justify="space-between" gap={12}>
-                                    <span>Circuit {n.id}</span>
-                                    <span className="sub num">
-                                        {plural(n.machines, 'machine', 'machines')} · {plural(n.gens, 'generator', 'generators')} · {fmt(n.mw)} MW
-                                    </span>
-                                </Flex>
-                            ),
-                        }))}
-                    />
-                </Card>
-            ) : null}
-
-            <Split id="power" cls="wide2" bp={1100} init={46} min={28}>
+            <div className="pgthree">
                 <Card
                     size="small"
                     title="Generators"
@@ -534,10 +496,34 @@ export default function Power({go}) {
                                 render: (v) => <span className="num">{v}%</span>,
                             },
                             mwCol('Production', 'mw'),
-                            {...mwCol('Capacity', 'cap'), responsive: ['md']},
+                            ...(wide ? [mwCol('Capacity', 'cap')] : []),
                         ]}
                     />
                 </Card>
+
+                {nets.length > 1 ? (
+                    <Card size="small" title="Networks" styles={{body: {padding: 0}}}
+                          extra={filtered ? <Button size="small" type="text" onClick={() => setNetPick([])}>Show all</Button>
+                              : <span className="sub num">{nets.length}</span>}>
+                        <Table size="small" pagination={false} rowKey="id" dataSource={nets}
+                               rowClassName={(n) => (netIds.has(n.id) ? 'picked' : '')}
+                               onRow={(n) => ({
+                                   tabIndex: 0, style: {cursor: 'pointer'}, 'aria-selected': netIds.has(n.id), onClick: () => toggleNet(n.id),
+                                   onKeyDown: (e) => {
+                                       if (e.key === 'Enter' || e.key === ' ') {
+                                           e.preventDefault();
+                                           toggleNet(n.id);
+                                       }
+                                   },
+                               })}
+                               columns={[
+                                   {title: 'Network', key: 'n', render: (_, n) => `Circuit ${n.id}`},
+                                   {title: 'Machines', dataIndex: 'machines', align: 'right', render: (v) => <span className="num">{v}</span>},
+                                   {title: 'Generators', dataIndex: 'gens', align: 'right', render: (v) => <span className="num">{v}</span>},
+                                   mwCol('Consumption', 'mw'),
+                               ]}/>
+                    </Card>
+                ) : null}
 
                 <Card
                     size="small"
@@ -550,7 +536,6 @@ export default function Power({go}) {
                         pagination={false}
                         rowKey="key"
                         dataSource={areas}
-                        scroll={{y: 420}}
                         locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No area consumption yet."/>}}
                         onRow={(a) => ({
                             tabIndex: 0,
@@ -589,35 +574,11 @@ export default function Power({go}) {
                                 ),
                             },
                             mwCol('Consumption', 'mw'),
-                            {
-                                title: 'Max consumption',
-                                key: 'peak',
-                                align: 'right',
-                                sorter: (a, b) => a.peak - b.peak,
-                                render: (_, a) => (
-                                    <Flex align="center" gap={8} justify="flex-end">
-                                        {narrow ? null : (
-                                            <Progress
-                                                percent={(a.peak / maxPeak) * 100}
-                                                showInfo={false}
-                                                size="small"
-                                                role="meter"
-                                                aria-valuetext={`${fmt(a.peak)} MW`}
-                                                strokeColor={C.text3}
-                                                railColor={C.border}
-                                                style={{width: 112, margin: 0}}
-                                            />
-                                        )}
-                                        <span className="num" style={{whiteSpace: 'nowrap', minWidth: 68, textAlign: 'right'}}>
-                                            {fmt(a.peak)} MW
-                                        </span>
-                                    </Flex>
-                                ),
-                            },
+                            mwCol(wide ? 'Max consumption' : 'Max', 'peak'),
                         ]}
                     />
                 </Card>
-            </Split>
+            </div>
 
             {M.switches.length ? (
                 <Card

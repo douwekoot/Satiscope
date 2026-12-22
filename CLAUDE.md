@@ -25,7 +25,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `docs/plugins.md` | The plugin system: manifest, permissions, safety, API, pages, curated list. Update with `src/plugins/`. |
 | `docs/client-api.md`                               | The client API: every `/api/*` endpoint, SSE events, settings, history. Update with `src/server.js`.                                                                                               |
 | `docs/design-language.md`                          | The redesign direction (mock-up D): tokens, layout, components, notification and Work rules. The new app in `web/` follows it.                                                                     |
-| `DESIGN.md`                                        | Design system map: tokens, named rules, do's and don'ts (compact; read first). Target design: dark, Ant Design, Roboto, one orange attention colour.                                               |
+| `DESIGN.md`                                        | Design system map: tokens, named rules, do's and don'ts (compact; read first). Dark, Ant Design, Roboto with Roboto Flex titles, orange for attention, teal for selection.                                               |
 | `docs/design-language.md`                          | Full design language: tokens, status icons, layout, component patterns, open points.                                                                                                               |
 | `.impeccable/design-full.md`                       | Old (amber, Archivo) design detail, stale until regenerated. Full design system: every section and component in detail (section view, work areas, 3D page). Edit component and layout detail here. |
 | `.impeccable/design.json`, `.impeccable/surfaces/` | Machine-readable design tokens and the map surface's direction contract.                                                                                                                           |
@@ -291,7 +291,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   against stock in the scope, rates against the world's full-speed surplus; `buildFirst` puts raw items first). Served
   at `GET /api/resources`; pure, so the planner and Work list call it directly. UI: `web/src/pages/Resources.jsx` (rail item Resources: items table with Made/Used/Net/In containers/State, one item's by-area split, Check a build through the same endpoint; Add to Work makes `res:` tasks in phase Fix). Shortfall wording is terse and lives in `web/src/resourcetext.js` (`−42/min Iron Plate, build more lines`; no sentences, `test/resourcetext.test.js`). Stores `sc-res-area/check/where` are per world.
 - `src/icons.js` `IconStore`: item icons from FRM's own `Icons` folder in the game install (disk read, never an FRM request), copied to `USER_DIR/assets/icons`, served at `/api/icon/<name|class>`; web `itemicon.jsx` `ItemIcon` shows one before an item name and nothing when there is none. Item search: Resources page, `whereItem` in `src/resources.js` (`/api/resources?where=`), Show on map through `#/map?show=ids:<id,...>`.
-- `src/vehicles.js` and `src/sink.js`: FRM `getVehicles`, `getDrone`, `getDroneStation`, `getTruckStation` and `getResourceSink` (in `FAST_ENDPOINTS`); `stationsOf` makes `live.dronePorts` and `live.truckStations`, and a drone's fuel comes from its home port. `VehicleWatch` (made in core.js) numbers vehicles per type, works out state (stuck after 150 s still on Autopilot, no fuel from `HasFuel`) and round trip (time between a vehicle's next stop returning to the first); `SinkWatch` gives points per minute and time to the next coupon from the points between polls. Both ride into the server as `live.vehicles` / `live.sink` through `updateSnapshot`'s `extra`; the summary's `vehicles` feeds two tip rules. Field names are from FRM's docs, not yet checked against real data. Web: Transport page has Trains and Vehicles tabs (`pages/Vehicles.jsx`), map layer `vehicles` (`#/map?show=vehicle-<id>`), page `pages/Sink.jsx`.
+- `src/vehicles.js` and `src/sink.js`: FRM `getVehicles`, `getDrone`, `getDroneStation`, `getTruckStation` and `getResourceSink` (in `FAST_ENDPOINTS`); `stationsOf` makes `live.dronePorts` and `live.truckStations`, and a drone's fuel comes from its home port. `VehicleWatch` (made in core.js) numbers vehicles per type, works out state (stuck after 150 s still on Autopilot, no fuel from `HasFuel`) and round trip (time between a vehicle's next stop returning to the first); `SinkWatch` gives points per minute and time to the next coupon from the points between polls. Both ride into the server as `live.vehicles` / `live.sink` through `updateSnapshot`'s `extra`; the summary's `vehicles` feeds two tip rules. Field names are from FRM's docs, not yet checked against real data. Web: `pages/Transport.jsx` lists trains, vehicles, ports and stations in one table (All / Trains / Vehicles / Ports and stations; words and stop list in `web/src/vehicles.jsx`; `#/trains?show=train-<id>` or `vehicle-<id>` picks a row), map layer `vehicles` (`#/map?show=vehicle-<id>`), page `pages/Sink.jsx`.
 - `src/doctor.js`: factory doctor, rule-based. `diagnose(data, areas)` groups `getFactory` machines into lines (area +
   building + recipe) and finds starved lines (`limit`: input at a belt/pipe tier rate, flagged `likely`; `supply`: world
   makes too little; `delivery`: enough made, too little arrives), backed-up lines (`blocked`) and generators (`fuel`,
@@ -362,8 +362,8 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `storage[].full` from `health.storageFullIds`); fuse and battery problems come from `health.power.circuits`
   (`src/analysis.js` `healthOf`); `common.jsx` `DetailLead` is the one detail lead (place, What to do, facts) for
   Dashboard, Trains and Map, `Mark` the state icons (each state its own shape: derailed ✕, docked square, unchanged
-  clock); `pages/` holds Doctor (`pages/Doctor.jsx` + `doctor.jsx`: diagnoses list with type filter and a Show menu (Root
-  causes only, Backed up, Filling up, Hidden), By factory, fixes as a table with Now and Target (`fixes[2..3]`); detail with What to do, needed vs arrives meter, fixes with Add to Work (own task in phase
+  clock); `pages/` holds Doctor (`pages/Doctor.jsx` + `doctor.jsx`: Problems list with type filter and a Show menu (Root
+  causes only, Backed up, Filling up, Hidden), By factory in the same split, fixes as a table with Now and Target (`fixes[2..3]`); detail with What to do, needed vs arrives meter, fixes with Add to Work (own task in phase
   Fix, `sc-work-user`), chain as a Timeline, machines; a map preview with the diagnosis' belts and pipes highlighted
   (`DiagMap`); Resolve/Snooze/Dismiss and the fix ticks live in `doctorstate.jsx` (shared `sc-hidden` as the
   Dashboard's, `sc-work-done` for fixes as `fix:<diagnosis>:<n>`, `sc-doc-snooze` set on Settings; `useDoctorLifecycle`
@@ -375,19 +375,17 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   strip under it holds the top problem, the Next rows that fit and the figures; a Work column beside it
   (`pages/SimpleWork.jsx`, data from `workdata.js`, which repeats the Work page's project/phase rules read-only; choices
   in `sc-simple-work`, done and suggested shared with Work) lists open tasks; any click leaves it and opens
-  `#/dashboard?show=<key>`, which the Dashboard reads as its first selection), Overview (Mosaic layout, the whole save at a glance: a
-  strip with power as one bar (consumption, max consumption tick, capacity), trains as pills (moving filled, parked
-  hollow, stopped orange square, derailed red square) and storage as one square per container, each opening its page;
-  then Factories: one row per factory (`rowsOf`; areas with machines, extractors or generators, plus your own groups in
+  `#/dashboard?show=<key>`, which the Dashboard reads as its first selection), Overview (six cards in `pages/OverviewCards.jsx`: Factories with one tile per machine,
+  Problems, Power, Transport, Resources, Work, each opening its page; All n opens the factory list: one row per factory
+  (`rowsOf`; areas with machines, extractors or generators, plus your own groups in
   `sc-factories`), sorted by state, with what it makes, its What to do sentence (`RULES`), a box per machine type with
   counts (problem types first) and Open details, and a Problems only switch (`sc-ov-problems`); generators take the smallest area box that holds
-  them. A row or the right-click menu opens the centred factory window, which lists its doctor
-  diagnoses and opens from `#/overview?show=area:<id>`. Power switches are a table on Power), Trains, Power, Work, Storage (containers with
-  full/stale/empty from `StorageWatch`, stock per item; Show on map sends `store:<id>`), Settings (`pages/Settings.jsx`:
+  them. A card tile, a row or the right-click menu opens the centred factory window, which lists its doctor
+  diagnoses and opens from `#/overview?show=area:<id>`. Power switches are a table on Power), Transport, Power, Work, Resources (Items, and Containers at `#/storage`, `pages/Containers.jsx`: one tile per container with
+  full/stale/empty from `StorageWatch`; Show on map sends `store:<id>`), Settings (`pages/Settings.jsx`:
   History retention and Backups; alert options are still in the old map) and the Map tab. The rail order is Dashboard,
-  Overview, Doctor, Map, Work, Power, Transport (the `trains` route, page title Transport so drones and trucks can
-  join), Storage. Power uses the game's words (Consumption, Max consumption, Capacity, Production), not
-  Used/Peak/Headroom. Its Networks card (`networksOf` in `Power.jsx`, one per circuit with machine, generator and MW counts) is a multi-select that narrows Generators and Consumption by area; the grid figures and chart stay world-wide. There is no History page: the saved-history charts live on Power (`ForecastCard`, then "Power over
+  Overview, Doctor, Map, Work, Power, Transport (the `trains` route), Resources, AWESOME Sink. `parts.jsx` holds the figure strip (`Figs`), the tiles (`Tiles`, `TileKey`) and the Dashboard's `StatusBand`; page layouts are in `pages.css` (one window high from 1100 px, `.pgfill`, `.pgsplit` with `Split cls="pgtwo"`). Power uses the game's words (Consumption, Max consumption, Capacity, Production), not
+  Used/Peak/Headroom. Its Networks table (`networksOf` in `Power.jsx`, one per circuit with machine, generator and MW counts) is a multi-select that narrows Generators and Consumption by area; the grid figures and chart stay world-wide. There is no History page: the saved-history charts live on Power (`Figs`, `ForecastCard` only when it warns, then "Power over
   time" in the in-game power graph look: `PowerGraph`, plain game-coloured lines, live-value legend, battery gauge) . Data comes from `/api/history` (5 / 10 / 30 min, or Custom: a from-to RangePicker with Last 1 h / 24 h / 7 d kept in `sc-history-custom`,
   polled every 30 s); charts are `chart.jsx` `TimeChart` (hand-drawn SVG, shared crosshair, lines broken at nulls and
   time gaps); `forecast.jsx` `ForecastCard` reads `/api/forecast` and hides on 404/503, `ForecastFigure` is the
@@ -420,8 +418,8 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   is retired. Tokens in `theme.js` follow `docs/design-language.md`. The logo (`Logo` in `App.jsx`, favicon
   `web/logo.svg`) is the app icon's roundel from `scripts/app-icon.js`; keep them in step. react, antd, icons and the
   font are devDependencies because the bundle contains them. Alerts while the window is not focused are Ant
-  notifications (`App.jsx`); in-app feedback is an Ant message, max 3. On All tasks the rule-based suggestions are
-  hidden until "Show suggested" is ticked (`sc-work-show-suggested`, off by default; the Suggested and project views
+  notifications (`App.jsx`); in-app feedback is an Ant message, max 3. On All tasks the rule-based suggestions show
+  until "Show suggested" is switched off (`sc-work-show-suggested`, on by default; the Suggested and project views
   always show them). `contextmenu.jsx` is the app-wide right-click menu (Ant Dropdown at the pointer; Refresh data, Copy
   link, Go to, only on plain background; elements add groups, which replace them, with `withContext(items, onSelect)`,
   used by Work tasks, phases and projects (details of a task, phase or project are centred Modals, not drawers; only
@@ -463,8 +461,8 @@ the DOM directly). The Map page's detail card and pin form float over the map, s
 - Trust live FRM responses over FRM docs; inspect real values before setting thresholds.
 - Paused game: keep the summary, hold tips (data is frozen).
 - UI work: load the `satiscope-design` skill (or read `docs/design-system.md`) first and run its checklist at the end.
-- UI design follows `DESIGN.md` and `docs/design-language.md`: Ant Design components only, dark only, Roboto, one
-  attention colour (orange, selection and attention only, never button fills), red only for no power / derailed,
+- UI design follows `DESIGN.md` and `docs/design-language.md`: Ant Design components only, dark only, Roboto with
+  Roboto Flex titles, square corners, orange for attention (never button fills), teal for selection and running except in side menus, brand and title bar (grey and orange), red only for no power / derailed,
   states differ by shape too, exceptions carry reference marks († §) on sheet and map. No gradients, glows or
   hero-plus-cards layouts. The shipped `public/` map still uses the older amber look until it is migrated.
 - Icons: Ant Design Icons stay for every icon already in use; new icons come from Tabler Icons (`@tabler/icons-react`, a

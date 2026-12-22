@@ -102,11 +102,11 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 ## Features
 
 * **Dashboard & Simple mode** — Pinned favourites, active problems with *Mark fixed* and *Snooze*, and a stripped **Simple** view sized for a second monitor.
-* **Overview** — Factory-by-factory health at a glance: power, trains, storage, and machine states grouped by area.
+* **Overview** — Factories, problems, power, transport, resources and work on one screen, with every factory one click away.
 * **Doctor** — Rule-based root-cause diagnosis for stalled or slow lines, with exact clock and rate fixes and *Add to Work*.
 * **Map** — Interactive world map with zoom-based detail, search, layers, filters, collectibles (slugs, spheres, sloops, drop pods), custom pins, coloured networks, floor views, and a **Predicted speed** layer that simulates your newest save and shows what holds each machine back.
 * **Work & Section** — Area-based factory tasks, elevator floor stacks, side-view **Section**, and optional local 3D models (`npm run model:extract`).
-* **Power, Resources, Trains & Storage** — Live history charts, power forecast, resource usage, train status, and container inventory.
+* **Power, Transport & Resources** — Live history charts, power forecast, trains, trucks and drones, resource usage, and container inventory.
 * **Server** — Monitor and control a Satisfactory dedicated server (status, performance, saves, and factory overview).
 * **Overlay & Alerts** — Always-on-top minimap overlay (`Ctrl+Alt+M`) and Windows notifications for tripped fuses, low batteries, derailed trains, or full storage.
 * **Worlds & Backups** — Automatic world following and switching, local save backups with in-app **Restore**, and local history.
@@ -140,7 +140,7 @@ Common CLI flags: `--port <n>`, `--host <url>`, `--interval <s>`, `--no-push`, `
 
 - [x] Live terminal summary, tips, and Windows alerts
 - [x] Interactive factory map with save-file fallback
-- [x] Dashboard, Overview, Doctor, Power, Resources, Trains, and Storage
+- [x] Dashboard, Overview, Doctor, Power, Transport, and Resources
 - [x] Work areas, Floor stack, Section view, and local 3D models
 - [x] Dedicated server monitoring and controls
 - [x] Desktop app, autostart, and minimap overlay

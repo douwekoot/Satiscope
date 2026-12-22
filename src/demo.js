@@ -107,7 +107,10 @@ function breakIt(kind, a) {
     if (kind === 'storageFull') {
         // A box that is not full in the recording, so it counts as "just filled up".
         const box = a.getStorageInv.find((st) => st.SlotsUsed < st.Slots && st.Inventory?.every((i) => i.Amount < i.MaxAmount));
-        if (box) box.Inventory = box.Inventory.map((i) => ({...i, Amount: i.MaxAmount}));
+        if (box) {
+            box.Inventory = box.Inventory.map((i) => ({...i, Amount: (i.MaxAmount * box.Slots) / box.Inventory.length})); // MaxAmount is one slot
+            box.SlotsUsed = box.Slots;
+        }
     }
 }
 

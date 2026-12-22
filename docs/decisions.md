@@ -24,7 +24,9 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 
 ## Design
 
-- Dark only, Ant Design, Roboto, one orange attention colour, Tabler icons for new icons. (2026-12-03)
+- Dark only, Ant Design, Tabler icons for new icons. (2026-12-03)
+- The app follows the website: square corners, wide Roboto Flex titles, teal for selection and running, an orange band on the Dashboard when something has stopped. Sidebars and nav bars keep their grey and orange selection. (2026-12-22)
+- Storage is a view inside Resources, Transport is one list, Overview opens on six cards with the factory list behind All. (2026-12-22)
 - The logo is the original roundel, colouring D. No new shapes. (2026-11-30)
 - New pages get a mock-up first. Changes to a ported mock-up are ported too unless Douwe says mock-up only. (2026-12-03)
 - Copy: no taglines, no AI-sounding text, one sentence per string. (2026-12-02)

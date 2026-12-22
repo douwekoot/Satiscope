@@ -8,7 +8,8 @@ shipped map still uses the older look.
 1. Glanceable on a second monitor. The top of the screen answers "is anything wrong?" in one look.
 2. Problems first, then figures. Every figure leads to the problem behind it, and every problem leads to the place on
    the map.
-3. One attention colour. Orange means "look here" or "this is selected". Red means no power or derailed, nothing else.
+3. Orange means "look here". Teal means "selected" or "running". Side menus, the brand and the title bar keep grey with
+   orange text for the open page. Red means no power or derailed, nothing else.
 4. State is never colour alone. Every state has its own icon shape and a text label.
 5. Rule-based advice only. Each problem carries one plain "What to do" sentence. No AI.
 6. Ant Design components only. The map drawing and the History charts are the only custom surfaces.
@@ -22,24 +23,26 @@ Colour (dark only for now)
 |---------|--------------------------------|------------------------------------------------------------------------------------------------------------------------------|
 | ground  | `#1a1a1c`                      | page background, map background                                                                                              |
 | surface | `#202023`                      | cards, rail, header                                                                                                          |
-| raised  | `#28282c`                      | hover, selected row, table header, pager bar                                                                                 |
+| raised  | `#28282c`                      | hover, open page in a side menu                                                                                 |
 | border  | `#303034`                      | dividers, card borders                                                                                                       |
 | line    | `#6b6b70`                      | control borders, belts, idle marks                                                                                           |
 | text    | `#f5f5f5`                      | primary text                                                                                                                 |
 | text2   | `#d4d4d4`                      | secondary text, producing marks                                                                                              |
 | text3   | `#a3a3a3`                      | labels, captions                                                                                                             |
 | text4   | `#8f8f94`                      | tertiary, disabled                                                                                                           |
-| orange  | `#ff6f00`                      | attention and selection only: selection underline, selected row edge, rings on the map, problem alerts. Never a button fill, with one deliberate exception: the rail's Play Satisfactory button (like the launcher's Play). |
+| orange  | `#ff6f00`                      | attention: problem marks, rings on the map, the Dashboard band when something has stopped, and the open page in a side menu. Never a button fill, with one deliberate exception: the rail's Play Satisfactory button (like the launcher's Play). |
 | primary | `#f5f5f5` fill, `#1d1d1d` text | primary button (as in D v22)                                                                                                 |
+| teal    | `#1f5b69`, `#3a8ea3`, row `#1b3a42` | selection outside the side menus, and running |
 | red     | `#ff4d4f`                      | no power, derailed                                                                                                           |
 | ink     | `#1d1d1d`                      | text on orange fills                                                                                                         |
 
-Type: Roboto. 14 px body, 12 px labels and captions, 20 px page title (600), 24 px figures. Tabular numbers for every
+Type: Roboto; Roboto Flex, wide, for the page title, the status band and card titles, as on the website. 14 px body,
+12 px labels and captions, 20 px page title, 18 px figures. Tabular numbers for every
 figure.
-Shape: radius 4 px (2 px small, 6 px for cards and frames). Control height 32 px. Spacing steps 4, 8, 12, 16, 24.
+Shape: square corners; the side menus and the title bar buttons keep 6 px. Control height 32 px. Spacing steps 4, 8, 12, 16, 24.
 Motion: off by default. One exception: the 150 ms check pop on Resolve. Respect reduced motion.
 Density: Comfortable or Compact, a setting (Ant compact algorithm).
-Antd theme: colorPrimary orange for focus and selection tokens, but Button overrides primary to `#f5f5f5` with `#1d1d1d`
+Antd theme: colorPrimary teal for focus and selection tokens, `Menu` overrides it with grey and orange, but Button overrides primary to `#f5f5f5` with `#1d1d1d`
 text and no shadow (as in mock-up D v22).
 
 ## 3. Status vocabulary
@@ -66,12 +69,12 @@ matched. Orange is not used for "ok".
   picks the opening screen (Dashboard default).
 - Page head: title on the left, status line (Live, Paused, Game closed, Connecting) and Refresh on the right.
 - Banner area under the head for game states (paused, closed). Ant Alert, no icon.
-- Page body: full screen width, 16 px gaps, no maximum width. Comparable sections sit side by side from 1600 px and
-  stack below that. Where two sections sit side by side they share an Ant Splitter: drag the bar to resize, double-click
-  it to reset. The Dashboard puts the problem list left and its detail right from 1600 px, Trains from 1100 px, Power's
-  two tables from 1600 px.
-- Dashboard order, top to bottom: figure bar, then problem pager attached to the problem list and detail, then the
-  full-width Items table.
+- Page body: full screen width, cards share their borders, no gaps, no maximum width. From 1100 px the page is one window
+  high; the list and its detail sit in an Ant Splitter (drag the bar to resize, double-click it to reset) and scroll
+  inside. Below that they stack.
+- Dashboard order, top to bottom: status band (the website's tile field with its pixel factory: orange when something
+  has stopped, teal when it runs, grey while the game is off; the lit machines show the share producing), figure strip,
+  then the problem list beside its detail.
 - Simple mode (Dashboard header button, remembered): no rail and no tables, for a window beside the game or a second
   monitor. Exactly one window high, no scroll. The map fills the free space (fitted to the factory, the top problem
   ringed, zoom and whole-factory buttons). A strip under it holds the most urgent problem (What to do at 20 px, Open in
@@ -84,24 +87,22 @@ matched. Orange is not used for "ok".
   (`sc-simple-work`); closed leaves a small button on the map. Hidden below 900 px. Any click leaves Simple mode and
   opens the full app at that problem. Full storage and backed-up machines are grey with their own shape everywhere;
   orange stays for problems on the Dashboard list.
-- Problems have a fixed minimum height and never scroll inside; the section grows when a list is longer.
 
 ## 5. Components and patterns
 
-Figure bar (favourites). One Ant Card with a grid of Statistic cells. The user chooses which dashboard figures sit here
-and in what order, editing on the bar itself (v23). Default: power (with Progress and peak), machines, items short,
-trains, storage. Each cell is a button. The selected cell gets an orange 2 px underline and the raised fill. Clicking a
-cell opens that topic in the detail panel, or jumps to the map for trains.
+Figure strip (`Figs`). One row of figures under the head, the same on Dashboard, Power, Resources and AWESOME Sink. On
+the Dashboard the user chooses which figures sit here and in what order, editing on the strip itself. Default: power,
+machines, items short, trains, storage. Each one is a button that opens its topic. The selected one gets a 3 px teal
+underline.
 
-Problem pager. A bar attached to the top of the detail panel (square bottom corners, same border). Left: Segmented
-control with problem types and counts (Power, Trains, Supply), each with its status icon. Right: "N hidden" text button
-that opens a Popover list with "Show again". Arrow keys step through problems, wrapping.
+Problem list. One Ant Table, one line per problem: mark and name with its reference mark, Where and Type (wide windows),
+Loss. Repeats of one kind fold into a "N more" row. Right in the card head: "N hidden", a text button that opens a Popover
+list with "Show again", and Select. Arrow keys step through problems.
 
 Detail panel. Ant Card, small. Title: status icon, problem name, reference mark. Extra (right): small buttons Mark fixed
-and Snooze, then the primary "Show on map" (light fill, not orange). Body: the place as a grey caption, then "What to
-do" as one large sentence with a thin left rule (red only for no power, otherwise orange), then the facts as a strip of
-label-over-value pairs, with a map crop beside them that rings the affected machines. Machines and storage follow as
-plain rows (state icon, name, recipe and area, state, clock), not a table. No Alert box and no Descriptions table.
+and Snooze, then the primary "Show on map" (light fill, not orange). Body: "What to do" as one large sentence with a thin
+left rule (red only for no power and derailed, otherwise orange), then the facts as label and value on one wrapping line,
+the affected machines in a small Table, and a map crop that rings them and takes the height that is left. No Alert box.
 
 Problem actions. Always small buttons: Mark fixed (check icon) and Snooze (clock, opens a Popover with 15 minutes, 1
 hour, 4 hours, a time of day, and "Hide for good"). Mark fixed hides the problem until the game stops reporting it; if
@@ -109,12 +110,11 @@ it comes back it shows again. A snooze ends at its time (a time of day already p
 until you choose "Show again" in the "N hidden" popover. All of it is remembered across reloads. After an action the
 panel jumps to the next problem in the same type and an Ant message offers Undo.
 
-Per-type problem list. Left of the detail from 1600 px, above it below that: a "↑ ↓ to move" caption, a Select button,
-then an Ant Table (Problem, Where, How bad). Select turns on row checkboxes, shows "2 of 3 selected", and the same
-actions with counts ("Mark 2 fixed"), plus Cancel.
+Select on the problem list turns on row checkboxes, shows "2 of 3 selected", and the same actions with counts ("Mark 2
+fixed"), plus Cancel.
 
-Tables. Ant Table, small, no pagination, header on raised fill with text3 labels, numbers right-aligned and tabular,
-rows clickable with a pointer cursor. A picked row gets the raised fill and a 2 px orange left edge. Sorting on numeric
+Tables. Ant Table, small, no pagination, header on surface with text3 labels, numbers right-aligned and tabular,
+rows clickable with a pointer cursor. A picked row gets the dark teal fill and a 3 px teal left edge. Sorting on numeric
 columns. Long tables scroll inside the card.
 
 Coverage bars. Ant Progress, small. Grey while covered, orange when below 100%.
@@ -164,14 +164,13 @@ rule phases; Move to project, including Uncategorised). Every move shows a messa
 phase or in "No phase"; a rule task stays in its rule phase or one of its project's own phases.
 
 History charts live on Power; there is no History page
-(mock-up: https://claude.ai/artifact/PC9drwWnFaouPHENXJZitY). Power: the Power forecast card, then one Grid card with
-the consumption, max consumption and capacity figures, the meter and, under a divider, power over time in the look of
+(mock-up: https://claude.ai/artifact/PC9drwWnFaouPHENXJZitY). Power: the figure strip (with the time to the limit and the batteries), the Power
+forecast card only when it warns, then power over time in the look of
 the in-game power graph: a dark panel with plain solid lines (Consumption orange, Max consumption cyan, Capacity light grey, the game's
 colours, the one exception to the colour rules), a legend under it with the live values, and a segmented battery gauge
-on the right. Overview has no charts: it is a
-list of factories (state mark, name and what it makes, What to do, a box per machine type with problem types first, Open details) under a strip of
-power, trains and storage drawn as pictures. Each chart card carries a small Segmented range (5 min,
-10 min, 30 min, Custom with Last 1 h, 24 h, 7 d inside its picker), one shared choice. No taglines or explainer lines under card titles.
+on the right; then Generators, Networks and Consumption by area as three tables. Picking networks narrows the other two.
+The chart card carries a small Segmented range (5 min, 10 min, 30 min, Custom with Last 1 h, 24 h, 7 d inside its picker),
+one shared choice. No taglines or explainer lines under card titles. Overview is described in `docs/design-system.md` 4.6b.
 
 Right-click menu (`web/src/contextmenu.jsx`): one Ant Dropdown opened at the pointer, plain menu items with Ant icons,
 no colour, nothing destructive. Items: Refresh data, Copy link to this page, Go to (every page). The browser's own menu
@@ -223,7 +222,8 @@ Arrow-key paging does not fire inside inputs.
 2. The Electron app uses real Ant Design components (React + Vite, `web/`, built into `public/app/`). The mock-up's antd
    theme tokens carry over directly (`web/src/theme.js`). The existing map stays as the Map tab until its own mock-up is
    approved.
-3. Orange only for selection and attention, never button fills. Primary buttons follow mock-up D v22: `#f5f5f5` fill
+3. Orange only for attention and the open page in a side menu, never button fills. Teal for selection elsewhere and for
+   running (2026-12-22). Primary buttons follow mock-up D v22: `#f5f5f5` fill
    with `#1d1d1d` text.
 4. No separate problem types for storage or area. Types stay Power, Trains, Supply.
 5. The top bar is a set of favourites, configurable by the user. It pins dashboard figures only (not single items or
@@ -231,7 +231,7 @@ Arrow-key paging does not fire inside inputs.
 6. Resolved problems come back as a new problem if the rule fires again.
 7. Full screen width, no maximum. Comparable sections sit side by side from 1600 px in a resizable Splitter.
 8. In-app feedback is an Ant message (max 3 stacked), in Ant Design's dark showcase shape (`#1f1f1f` surface,
-   radius 8; `theme.js` `components.Message`) that comes in with a quiet 160 ms fade and a 4 px drop (`styles.css`
+   square corners; `theme.js` `components.Message`) that comes in with a quiet 160 ms fade and a 4 px drop (`styles.css`
    `sc-msg-in`, off under reduced motion), with icon colours from the app palette (orange warning, red
    error, grey info and success); alerts while the window is not focused are an Ant notification.
 9. The Map background is drawn from our own game data (grid, terrain tint, resource nodes), in a colour and a dark

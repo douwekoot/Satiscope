@@ -19,7 +19,7 @@ import {Mark, RefMark, cropBox, fmt, isRed} from './common.jsx';
 import {useStore} from './store.js';
 import {canWriteBoard} from './boardstore.js';
 import {useCompanion, useStaticLayers} from './companion.jsx';
-import {buildModel} from './model.jsx';
+import {RULES, buildModel} from './model.jsx';
 import MiniMap from './map/MiniMap.jsx';
 import {prepStatic} from './map/MapCanvas.jsx';
 import {
@@ -64,7 +64,7 @@ export function DiagTitle({d, strong}) {
 }
 
 /* Needed vs arrives as a meter with end labels and shortfall: orange below 100%, grey for backed up (taken vs made). */
-function Coverage({d}) {
+export function Coverage({d}) {
     if (d.need == null || d.got == null || !d.need) return null;
     const p = Math.min(100, Math.round((d.got / d.need) * 100));
     const gap = Math.max(0, d.need - d.got);
@@ -108,7 +108,7 @@ function Coverage({d}) {
 }
 
 /* Each fix: its check-off, what to do and what it gives, the value now and after, and Add to Work. */
-function Fixes({d}) {
+export function Fixes({d}) {
     const [done, setDone] = useStore('sc-work-done', {});
     const canEdit = canWriteBoard();
     const tick = (i) => {
@@ -144,7 +144,6 @@ function Fixes({d}) {
                 rowKey="i"
                 dataSource={rows}
                 scroll={{x: 480}}
-                className="wrap2"
                 rowClassName={(r) => `dfix${r.done ? ' taskdone' : ''}`}
                 columns={[
                     {
@@ -178,7 +177,7 @@ function Fixes({d}) {
     );
 }
 
-function Chain({d, onPick}) {
+export function Chain({d, onPick}) {
     const items = d.chain.map((s, i) => ({
         key: i,
         icon: <Mark sev={s.sev || 'orange'}/>,
@@ -209,7 +208,7 @@ function Chain({d, onPick}) {
     return <Timeline items={items}/>;
 }
 
-function Machines({d}) {
+export function Machines({d}) {
     const sorted = useMemo(
         () => [...(d.machines || [])].sort((a, b) => (a.productivity ?? 0) - (b.productivity ?? 0)),
         [d.machines],
@@ -331,7 +330,7 @@ function linesNear(S, pts) {
 }
 
 /* The map preview of a diagnosis: the area zoomed to fit its machines, which are ringed, with the belts and pipes at them highlighted. */
-function DiagMap({d}) {
+export function DiagMap({d}) {
     const c = useCompanion();
     const st = useStaticLayers();
     const M = useMemo(() => buildModel(c.live, c.status), [c.live, c.status]);
@@ -481,7 +480,9 @@ export function DiagDetail({d, onPick, go, actions}) {
 }
 
 /* The Diagnosis part of a factory window: one row per diagnosis in the factory's areas. */
-export function DiagnosisList({list, onOpen}) {
+export function DiagnosisList({list, unpowered = 0, onOpen}) {
+    // The Doctor leaves machines without power to the power pages, so an empty list alone does not mean all is well.
+    if (!list.length && unpowered) return <Flex align="center" gap={8}><Mark sev="red" size={10}/><span>{RULES.noPower(unpowered)}</span></Flex>;
     if (!list.length) return <div className="sub">No problems in this factory.</div>;
     return (
         <div className="fdiag-list">

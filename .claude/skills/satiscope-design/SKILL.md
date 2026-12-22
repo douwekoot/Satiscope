@@ -16,8 +16,8 @@ Sources, in order of authority:
 
 Hard rules (details in the doc):
 
-- Real Ant Design components and `@ant-design/icons`. Dark only, Roboto only.
-- Orange is selection and attention only, never a button fill. Primary button is `#f5f5f5` with ink text. Red only for
+- Real Ant Design components and `@ant-design/icons`. Dark only. Roboto for text, Roboto Flex for titles. Square corners.
+- Orange is attention only, never a button fill. Teal is selection and running. Side menus, brand and title bar stay grey with orange text, no teal, and keep their rounded items. Primary button is `#f5f5f5` with ink text. Red only for
   no power and derailed.
 - Every state has its own shape and a text label, never colour alone.
 - Problem types: Power, Trains (Transport), Supply.

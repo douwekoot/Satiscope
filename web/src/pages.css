@@ -1,0 +1,852 @@
+/* Page layouts and the parts of parts.jsx. From 1100 px up a page is one window high: its columns fill the window and
+   each card scrolls inside. Narrower, everything stacks and the page scrolls. Cards share their borders, so a page reads
+   as one field of tiles, like the website. The side menus and the title bar are not touched here. */
+
+/* Titles: the website's wide Roboto Flex. The brand and the menus stay Roboto. */
+.pagehead h1, .sband h2 {
+    font-family: 'Roboto Flex Variable', Roboto, sans-serif;
+    font-stretch: 125%;
+    font-weight: 640;
+    font-size: 20px;
+    letter-spacing: -.01em;
+}
+
+.content .ant-card-head-title, .ovcard h2 {
+    font-family: 'Roboto Flex Variable', Roboto, sans-serif;
+    font-stretch: 112%;
+    font-weight: 600;
+}
+
+/* ---- page head and gutters ---- */
+.content, .content.mappage {
+    padding: 0;
+    gap: 0;
+}
+
+.content > .pagehead, .content.mappage > .pagehead {
+    flex: none;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 0 0 0 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+}
+
+/* The head's buttons are full-height blocks at its right edge. */
+.content > .pagehead > .ant-flex:last-child {
+    align-self: stretch;
+    gap: 0 !important;
+}
+
+.pagehead .status {
+    padding: 0 16px;
+}
+
+.content > .pagehead > .ant-flex:last-child > .ant-btn {
+    height: auto;
+    min-height: 47px;
+    align-self: stretch;
+    border-width: 0 0 0 1px;
+    border-color: var(--border);
+    padding: 0 20px;
+    background: none;
+    box-shadow: none;
+}
+
+.content > .pagehead > .ant-flex:last-child > .ant-btn:hover {
+    background: var(--raised) !important;
+}
+
+.content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal) {
+    margin: 24px;
+}
+
+.stack {
+    gap: 12px;
+}
+
+/* ---- pages that fill the window ---- */
+.pgfill, .content > .stack:has(> .pgthree, > .pgsplit) {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+}
+
+.pgtools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 8px 24px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+}
+
+:is(.pgfill, .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
+.pgtwo-sp .ant-card, .pgfill > .figs, .stack:has(> .pgthree, > .pgsplit) > .figs {
+    border-width: 0 1px 1px 0;
+}
+
+.pgtwo, .pgthree {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+}
+
+.pgthree {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+
+.pgfill .ant-card-small > .ant-card-head, .stack:has(> .pgthree, > .pgsplit) .ant-card-small > .ant-card-head {
+    padding-inline: 24px 12px;
+}
+
+.pglist > .ant-card-body, .pgthree .ant-card-body {
+    padding: 0 !important;
+}
+
+:is(.pglist, .pgthree) .ant-table-cell:first-child {
+    padding-left: 24px !important;
+}
+
+:is(.pglist, .pgthree) .ant-table-cell:last-child {
+    padding-right: 16px !important;
+}
+
+.pgdetail > .ant-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    padding: 16px 24px !important;
+}
+
+/* A long title pushes the buttons to a second line instead of being cut. */
+.pgdetail > .ant-card-head > .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    padding: 4px 0;
+    row-gap: 4px;
+}
+
+.pgdetail > .ant-card-head .ant-card-head-title {
+    flex: 1 0 auto;
+    max-width: 100%;
+}
+
+.pgdetail .dwhere {
+    color: var(--text2);
+}
+
+/* A name with its state mark on one line, cut with an ellipsis. */
+.pname {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pname > span:not(.anticon, .ref, .sub) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nowrap {
+    white-space: nowrap;
+}
+
+/* Label and value pairs in one wrapping line. */
+.inlinefacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    margin: 0;
+}
+
+.inlinefacts > div {
+    display: flex;
+    gap: 8px;
+}
+
+.inlinefacts dt {
+    color: var(--text3);
+    white-space: nowrap;
+}
+
+.inlinefacts dd {
+    margin: 0;
+}
+
+/* The map crop takes the height the detail has left. */
+.pgmap {
+    flex: 1 1 280px;
+    min-height: 240px;
+    position: relative;
+    overflow: hidden;
+}
+
+.pgmap > div, .pgmap .crop {
+    position: absolute !important;
+    inset: 0;
+    max-width: none !important;
+}
+
+.pgmap > div, .pgmap .crop > div {
+    height: 100% !important;
+    aspect-ratio: auto !important;
+}
+
+.pgmach {
+    max-height: 220px;
+    overflow: auto;
+    flex: none;
+}
+
+.docbottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    flex: 1 1 260px;
+    min-height: 260px;
+}
+
+.docbottom .ant-tabs {
+    min-height: 0;
+    overflow: auto;
+}
+
+.pgchart-b {
+    height: 100%;
+    min-height: 200px;
+    overflow: hidden;
+}
+
+/* ---- figure strip (Figs) ---- */
+.figs {
+    display: flex;
+    flex-wrap: wrap;
+    flex: none;
+    padding-left: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    overflow: hidden;
+}
+
+.fig {
+    flex: 1 1 150px;
+    min-width: 0;
+    padding: 6px 16px 7px;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    border: 0;
+    border-right: 1px solid var(--border);
+    background: none;
+    color: inherit;
+    font: inherit;
+}
+
+button.fig {
+    cursor: pointer;
+}
+
+button.fig:hover {
+    background: var(--raised);
+}
+
+.fig:last-child {
+    border-right: 0;
+}
+
+.fig.on {
+    box-shadow: inset 0 -3px 0 var(--teal);
+}
+
+.fig-l {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--text3);
+}
+
+.fig-v {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.fig-v small {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text3);
+}
+
+.fig-v em {
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 400;
+    color: var(--text3);
+    margin-left: 8px;
+}
+
+/* In a window the strip is narrow: the note goes under the figure. */
+.ant-modal .fig-v {
+    white-space: normal;
+}
+
+.ant-modal .fig-v em {
+    display: block;
+    margin-left: 0;
+    line-height: 18px;
+}
+
+.fig-x {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+}
+
+/* ---- status band (StatusBand) ---- */
+.sband {
+    position: relative;
+    height: 104px;
+    flex: none;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+}
+
+.sband-orange {
+    background: var(--orange);
+    color: var(--ink);
+}
+
+.sband-teal {
+    background: var(--teal-deep);
+    color: #fff;
+}
+
+.sband-grey {
+    background: var(--raised);
+}
+
+.sband > svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+}
+
+.sband-t {
+    position: relative;
+    max-width: 46%;
+}
+
+.sband h2 {
+    margin: 0;
+    line-height: 26px;
+}
+
+.sband p {
+    margin: 2px 0 0;
+    line-height: 20px;
+}
+
+@media (max-width: 1000px) {
+    .sband-t {
+        max-width: 100%;
+    }
+}
+
+/* ---- tiles (Tiles): each state has its own shape as well as its colour ---- */
+.tiles {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+}
+
+.tiles > i, .tiles > button {
+    width: var(--ts, 14px);
+    height: var(--ts, 14px);
+    padding: 0;
+    display: block;
+    border: 0;
+    flex: none;
+    background: var(--teal);
+    position: relative;
+}
+
+.tiles :is(.t-idle, .t-docked, .t-empty) {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* half and part filled squares: hard steps, not fades */
+.tiles .t-blocked {
+    background: linear-gradient(to top, #7d8a8e 50%, transparent 50%);
+    box-shadow: inset 0 0 0 1px #7d8a8e;
+}
+
+.tiles .t-some {
+    background: linear-gradient(to top, var(--teal) var(--f, 50%), transparent var(--f, 50%));
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* unchanged for 30+ minutes: as full as it is, struck through */
+.tiles .t-stale {
+    background: linear-gradient(45deg, transparent 44%, #7d8a8e 44% 56%, transparent 56%);
+    box-shadow: inset 0 0 0 1px #7d8a8e;
+}
+
+.tiles :is(.t-attn, .t-stopped, .t-nofuel) {
+    background: radial-gradient(circle, var(--ink) 0 24%, var(--orange) 26%);
+}
+
+.tiles :is(.t-unpowered, .t-derailed) {
+    background: linear-gradient(45deg, var(--red) 42%, var(--ink) 42% 58%, var(--red) 58%);
+}
+
+.tiles-big {
+    gap: 4px;
+    --ts: 24px;
+}
+
+.tiles-big > button {
+    cursor: pointer;
+}
+
+.tiles-big > button.on {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+}
+
+.tiles-big > button.dim {
+    opacity: .25;
+    cursor: default;
+}
+
+.tilekey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.tilekey > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* ---- Overview cards ---- */
+.ovcards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+}
+
+.ovcard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.ovcard > header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 4px 0 24px;
+    height: 40px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+}
+
+.ovcard h2 {
+    font-size: 14px;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.ovcard > header .sub {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ovcard-b {
+    padding: 8px 24px;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.ovcard-b > .tilekey {
+    padding-top: 6px;
+    margin-top: auto;
+}
+
+.linerow, .facgrid button {
+    display: flex;
+    align-items: center;
+    border: 0;
+    border-bottom: 1px solid var(--raised);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.linerow {
+    gap: 10px;
+    min-height: 30px;
+    padding: 0;
+    width: 100%;
+}
+
+.linerow:hover, .facgrid button:hover {
+    background: var(--raised);
+}
+
+.linerow-a, .linerow-b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.linerow-b {
+    flex: 1;
+    min-width: 0;
+    color: var(--text3);
+}
+
+.linerow-v {
+    white-space: nowrap;
+}
+
+.resrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(40px, 1fr) 130px 96px;
+}
+
+.resrow .ant-progress {
+    margin: 0;
+    line-height: 1;
+}
+
+.resrow .linerow-v, .resrow .sub {
+    text-align: right;
+}
+
+.ovnone {
+    margin: auto;
+    color: var(--text3);
+}
+
+.taskbox {
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--line);
+    flex: none;
+}
+
+.facgrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    align-content: start;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.facgrid button {
+    gap: 8px;
+    min-height: 34px;
+    padding: 2px 0;
+}
+
+.facgrid-n {
+    flex: 0 1 170px;
+    min-width: 90px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.facgrid .tiles {
+    flex: 1;
+}
+
+.tileline {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 32px;
+}
+
+.tileline > span:first-child {
+    width: 130px;
+    flex: none;
+    color: var(--text3);
+}
+
+.spark {
+    flex: 1;
+    min-height: 60px;
+    width: 100%;
+    display: block;
+}
+
+.powbox .ovcard-b {
+    gap: 8px;
+}
+
+.powbox-f {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+}
+
+.powbox-f > div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.powbox-f i {
+    width: 10px;
+    height: 2px;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+}
+
+.powbox-f b {
+    font-weight: 500;
+}
+
+:is(.linerow, .facgrid button, .fig, .tiles-big > button):focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+}
+
+/* ---- Map and Work ---- */
+.content.mappage > .mapwrap {
+    padding: 0;
+}
+
+.mapbar {
+    padding: 0 24px;
+}
+
+.content.mappage .mapstage {
+    gap: 0;
+    border-top: 1px solid var(--border);
+}
+
+.mappage .mapwrap > .ant-alert {
+    border-width: 0 0 1px;
+    padding: 4px 24px;
+}
+
+/* the warning on one line */
+.mappage .mapwrap > .ant-alert .ant-alert-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 12px;
+}
+
+.mappage .mapwrap > .ant-alert .ant-alert-title {
+    font-size: 14px;
+    margin: 0;
+}
+
+.workgrid {
+    gap: 0;
+}
+
+/* ---- one window high ---- */
+@media (min-width: 1100px) {
+    .content:not(.mappage, .simple) {
+        height: var(--vh);
+        box-sizing: border-box;
+        overflow: auto;
+    }
+
+    .content > .pgfill, .content > .stack:has(> .pgthree, > .pgsplit), .content > .workgrid {
+        flex: 1 0 640px;
+        min-height: 0;
+        height: 0;
+    }
+
+    .ovcards {
+        flex: 1;
+        min-height: 0;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+    }
+
+    /* list and detail with the drag bar between them */
+    .pgsplit {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .pgtwo-sp, .pgtwo-sp .ant-splitter-panel > div {
+        height: 100%;
+        padding: 0 !important;
+    }
+
+    .pgtwo-sp .ant-splitter-panel {
+        overflow: hidden;
+    }
+
+    .pgtwo-sp .ant-card, .pgthree > .ant-card, .pgchart, .pwgridcard {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .pgtwo-sp .ant-card {
+        height: 100%;
+    }
+
+    .pgtwo-sp .ant-card > .ant-card-head {
+        flex: none;
+    }
+
+    :is(.pgtwo-sp, .pgthree, .pgchart, .pwgridcard) .ant-card-body {
+        flex: 1;
+        min-height: 0;
+    }
+
+    :is(.pgtwo-sp, .pgthree) .ant-card-body {
+        overflow: auto;
+    }
+
+    .pglist .ant-table-thead > tr > th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+
+    .pgchart {
+        flex: 1;
+    }
+
+    /* Power: the chart takes what the tables leave */
+    .stack > .pwgridcard {
+        flex: 1 1 0;
+        min-height: 280px;
+    }
+
+    .pwgridcard > .ant-card-body {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .pwgridcard .pgraph {
+        flex: 1;
+        min-height: 0;
+        margin: 0;
+    }
+
+    .pwgridcard .pmain {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .pwgridcard .graphpanel {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .stack > .pgthree {
+        flex: 0 1 auto;
+        max-height: 46%;
+        grid-auto-flow: column;
+        grid-template-columns: none;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+        min-height: 0;
+    }
+
+    .stack:has(> .pgthree) > .switches {
+        flex: none;
+        max-height: 30%;
+        overflow: auto;
+    }
+
+    .content > .workgrid {
+        align-items: stretch;
+    }
+
+    .workgrid > .ant-card, .workgrid > div {
+        overflow: auto;
+    }
+}
+
+@media (max-width: 1499px) {
+    .facgrid {
+        grid-template-columns: 1fr;
+    }
+
+    .fig {
+        padding-inline: 12px;
+    }
+
+    .fig-v em {
+        display: none;
+    }
+}
+
+@media (max-width: 1099px) {
+    .docbottom {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pgmap {
+        height: 300px;
+        flex: none;
+    }
+}
+
+@media (max-width: 767px) {
+    .content > .pagehead, .content.mappage > .pagehead {
+        padding-left: 12px;
+    }
+
+    .pagehead h1 {
+        line-height: 40px;
+    }
+
+    .content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal) {
+        margin: 12px;
+    }
+
+    .pgtools, .mapbar, .ovcard-b {
+        padding-inline: 12px;
+    }
+
+    .resrow {
+        grid-template-columns: minmax(0, 1fr) 96px;
+    }
+
+    .resrow .ant-progress, .resrow .sub {
+        display: none;
+    }
+}

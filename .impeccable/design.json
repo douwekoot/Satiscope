@@ -70,6 +70,12 @@
         "canonical": "#ff4d4f",
         "cssVar": "--red"
       },
+      "teal": {
+        "role": "secondary",
+        "displayName": "Selection and running teal",
+        "canonical": "#3a8ea3",
+        "cssVar": "--teal"
+      },
       "ink": {
         "role": "neutral",
         "displayName": "Ink on light",
@@ -139,21 +145,21 @@
       "refersTo": "button",
       "description": "Light-filled primary action (\"Show on map\"). Never orange.",
       "html": "<button class=\"ds-primary\">Show on map</button>",
-      "css": ".ds-primary{font:500 14px/1.5715 Roboto,'Segoe UI',system-ui,sans-serif;color:#1d1d1d;background:#f5f5f5;border:1px solid #f5f5f5;border-radius:4px;height:32px;padding:0 15px;box-shadow:none}.ds-primary:hover{background:#fff}"
+      "css": ".ds-primary{font:500 14px/1.5715 Roboto,'Segoe UI',system-ui,sans-serif;color:#1d1d1d;background:#f5f5f5;border:1px solid #f5f5f5;border-radius:0;height:32px;padding:0 15px;box-shadow:none}.ds-primary:hover{background:#fff}"
     },
     {
       "name": "Favourite Cell",
       "kind": "card",
       "refersTo": "card",
-      "description": "One figure on the favourites bar. Selected cell: raised fill and a 2 px orange underline.",
+      "description": "One figure on the favourites bar. Selected cell: a 3 px teal underline.",
       "html": "<div class=\"ds-cell\"><span class=\"t\">Power used</span><span class=\"v\">3,194 <small>/ 12,324 MW</small></span></div>",
-      "css": ".ds-cell{display:flex;flex-direction:column;gap:8px;padding:12px 16px;background:#28282c;border-bottom:2px solid #ff6f00;color:#f5f5f5;font:14px Roboto,sans-serif;min-width:180px}.ds-cell .t{font-size:12px;color:#a3a3a3}.ds-cell .v{font-size:24px;font-variant-numeric:tabular-nums}.ds-cell small{font-size:14px;color:#a3a3a3}"
+      "css": ".ds-cell{display:flex;flex-direction:column;gap:8px;padding:12px 16px;background:#28282c;border-bottom:3px solid #3a8ea3;color:#f5f5f5;font:14px Roboto,sans-serif;min-width:180px}.ds-cell .t{font-size:12px;color:#a3a3a3}.ds-cell .v{font-size:24px;font-variant-numeric:tabular-nums}.ds-cell small{font-size:14px;color:#a3a3a3}"
     },
     {
       "name": "Problem Row",
       "kind": "list-item",
       "refersTo": "table-row",
-      "description": "Picked problem row: raised fill, 2 px orange left edge, status icon, state label.",
+      "description": "Picked problem row: dark teal fill (#1b3a42), 3 px teal left edge, status icon, state label.",
       "html": "<div class=\"ds-row\"><span class=\"i\">▲</span><span>No power</span><span class=\"w\">Concrete factory</span><span class=\"n\">2 machines</span></div>",
       "css": ".ds-row{display:grid;grid-template-columns:24px 1fr 1fr auto;gap:8px;align-items:center;padding:8px 12px;background:#28282c;box-shadow:inset 2px 0 0 #ff6f00;color:#f5f5f5;font:14px Roboto,sans-serif}.ds-row .i{color:#ff4d4f}.ds-row .w{color:#a3a3a3}.ds-row .n{font-variant-numeric:tabular-nums}"
     },
@@ -163,7 +169,7 @@
       "refersTo": "alert",
       "description": "One plain rule-based sentence under the detail body. Warning (orange tint) or error (red tint).",
       "html": "<div class=\"ds-alert\"><b>What to do.</b> 2 machines without power: connect or remove.</div>",
-      "css": ".ds-alert{padding:8px 12px;border:1px solid rgba(255,77,79,.45);background:rgba(255,77,79,.10);border-radius:4px;color:#f5f5f5;font:14px Roboto,sans-serif}"
+      "css": ".ds-alert{padding:8px 12px;border:1px solid rgba(255,77,79,.45);background:rgba(255,77,79,.10);border-radius:0;color:#f5f5f5;font:14px Roboto,sans-serif}"
     },
     {
       "name": "Segmented, problem types",
@@ -171,14 +177,14 @@
       "refersTo": "segmented",
       "description": "Pager control: problem types with counts, small size, on a raised bar.",
       "html": "<div class=\"ds-seg\"><span class=\"on\">Power 2</span><span>Trains 1</span><span>Supply 9</span></div>",
-      "css": ".ds-seg{display:inline-flex;background:#1a1a1c;border-radius:4px;padding:2px;font:12px Roboto,sans-serif;color:#a3a3a3}.ds-seg span{padding:2px 8px;border-radius:2px}.ds-seg .on{background:#3a3a3e;color:#f5f5f5}"
+      "css": ".ds-seg{display:inline-flex;background:#1a1a1c;border-radius:0;padding:2px;font:12px Roboto,sans-serif;color:#a3a3a3}.ds-seg span{padding:2px 8px;border-radius:0}.ds-seg .on{background:#1f5b69;color:#f5f5f5}"
     }
   ],
   "narrative": {
     "northStar": "The Quiet Control Room",
     "overview": "A flat, dark dashboard built from Ant Design parts. The top of the screen answers \"is anything wrong?\" in one look; every figure leads to its problem and every problem to its place on the map. The map drawing is the only custom surface.",
     "keyCharacteristics": [
-      "One attention colour (orange); red only for no power and derailed",
+      "Orange for attention, teal for selection and running (side menus stay grey and orange); red only for no power and derailed",
       "State is never colour alone: shape plus label",
       "Dark only, flat surfaces, thin borders",
       "Rule-based \"What to do\" advice, no AI"

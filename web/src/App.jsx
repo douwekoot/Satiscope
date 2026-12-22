@@ -24,7 +24,6 @@ import {
     NodeIndexOutlined,
     ExpandOutlined,
     ExperimentOutlined,
-    InboxOutlined,
     MedicineBoxOutlined,
     MenuFoldOutlined,
     MenuOutlined,
@@ -51,16 +50,16 @@ import ErrorBoundary from './ErrorBoundary.jsx';
 import {useStore} from './store.js';
 import AppContextMenu from './contextmenu.jsx';
 import './styles.css';
+import './pages.css';
 
 // Every page except the Dashboard (and Simple mode, which shares its code) loads as its own chunk when first opened.
 const OverlayView = lazy(() => import('./pages/Overlay.jsx'));
 const Overview = lazy(() => import('./pages/Overview.jsx'));
 const Doctor = lazy(() => import('./pages/Doctor.jsx'));
 const MapPage = lazy(() => import('./pages/MapPage.jsx'));
-const Trains = lazy(() => import('./pages/Trains.jsx'));
+const Transport = lazy(() => import('./pages/Transport.jsx'));
 const Power = lazy(() => import('./pages/Power.jsx'));
 const Work = lazy(() => import('./pages/Work.jsx'));
-const Storage = lazy(() => import('./pages/Storage.jsx'));
 const Resources = lazy(() => import('./pages/Resources.jsx'));
 const Sink = lazy(() => import('./pages/Sink.jsx'));
 const Multiplayer = lazy(() => import('./pages/Multiplayer.jsx'));
@@ -76,8 +75,7 @@ const NAV = [
     {key: 'map', icon: <CompassOutlined/>, label: 'Map'},
     {key: 'work', icon: <CheckSquareOutlined/>, label: 'Work'},
     {key: 'power', icon: <ThunderboltOutlined/>, label: 'Power'},
-    {key: 'trains', icon: <NodeIndexOutlined/>, label: 'Transport'}, // trains today; drones and trucks later
-    {key: 'storage', icon: <InboxOutlined/>, label: 'Storage'},
+    {key: 'trains', icon: <NodeIndexOutlined/>, label: 'Transport'},
     {key: 'resources', icon: <ExperimentOutlined/>, label: 'Resources'},
     {key: 'sink', icon: <Tabler name="coins" size={14}/>, label: 'AWESOME Sink'},
     {type: 'divider'},
@@ -93,7 +91,7 @@ const TITLES = {
     work: 'Work',
     trains: 'Transport',
     power: 'Power',
-    storage: 'Storage',
+    storage: 'Resources', // the containers view of Resources; the address stays, links and alerts use it
     resources: 'Resources',
     sink: 'AWESOME Sink',
     mp: 'Multiplayer',
@@ -108,10 +106,10 @@ const PAGES = {
     overview: Overview,
     doctor: Doctor,
     map: MapPage,
-    trains: Trains,
+    trains: Transport,
     power: Power,
     work: Work,
-    storage: Storage,
+    storage: Resources,
     resources: Resources,
     sink: Sink,
     mp: Multiplayer,
@@ -394,7 +392,7 @@ function Shell() {
     const openId = page === 'plugin' ? pluginIdOfHash() : null;
     const menu = useMemo(() => (
         <Menu key={shut ? 'shut' : 'open'} mode="inline"
-              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page]}
+              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page === 'storage' ? 'resources' : page]}
               openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={(guest ? nav : [
                   ...NAV.slice(0, NAV.findIndex((n) => n.type === 'divider')),
                   ...pluginPages.map((x) => ({key: `plugin/${x.id}`, icon: <Tabler name={hasTabler(x.page.icon) ? x.page.icon : 'puzzle'} size={14}/>, label: x.page.title})),
@@ -450,7 +448,7 @@ function Shell() {
     }
 
     const content = (
-        <Layout.Content className={`content${page === 'map' ? ' mappage' : page === 'doctor' || page === 'plugin' ? ' fitpage' : ''}`}>
+        <Layout.Content className={`content${page === 'map' ? ' mappage' : page === 'plugin' ? ' fitpage' : ''}`}>
             <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
                 <Flex align="baseline" gap={8}>
                     <h1>{page === 'plugin' ? (c.plugins?.plugins.find((x) => x.id === openId)?.page?.title ?? TITLES.plugin) : TITLES[page]}</h1>

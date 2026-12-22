@@ -1,8 +1,9 @@
 // Session recap modal on Overview: play sessions from GET /api/history/sessions with KPIs, rule-based What changed
 // bullets, a power curve over the session, and start/end/peak figures. Host only (not on the share port).
 import {useEffect, useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Modal, Segmented, Skeleton, Statistic, Table} from 'antd';
+import {Button, Card, Empty, Flex, Modal, Segmented, Skeleton, Table} from 'antd';
 import {C} from './theme.js';
+import {Figs} from './parts.jsx';
 import {fmt} from './common.jsx';
 import {Legend, TimeChart} from './chart.jsx';
 import {S, getHistory} from './history.jsx';
@@ -235,24 +236,12 @@ export default function SessionRecap({open, onClose}) {
                             <span className="sub">From saved history samples</span>
                         </Flex>
 
-                        <Card size="small" className="topgrid" styles={{body: {padding: 0, display: 'flex', flexWrap: 'wrap'}}}>
-                            <Card.Grid hoverable={false} style={{flex: '1 1 150px', width: 'auto', padding: '12px 16px'}}>
-                                <Statistic title="Active play" value={durShort(s.activeMs)}/>
-                                <div className="sub num">{s.ongoing ? `Started ${hm(s.startT)}` : `${hm(s.startT)} – ${hm(s.endT)}`}</div>
-                            </Card.Grid>
-                            <Card.Grid hoverable={false} style={{flex: '1 1 150px', width: 'auto', padding: '12px 16px'}}>
-                                <Statistic title="Machines" value={mDelta == null ? '—' : signed(mDelta)}/>
-                                <div className="sub num">{m.machinesTotal ? (mDelta ? `${fmt(m.machinesTotal.start)} → ${fmt(m.machinesTotal.end)} total` : `${fmt(m.machinesTotal.end)} total`) : '—'}</div>
-                            </Card.Grid>
-                            <Card.Grid hoverable={false} style={{flex: '1 1 150px', width: 'auto', padding: '12px 16px'}}>
-                                <Statistic title="Power capacity" value={pDelta == null ? '—' : `${signed(pDelta)} MW`}/>
-                                <div className="sub num">{m.powerCapacityMW ? (pDelta ? `${fmt(Math.round(m.powerCapacityMW.start))} → ${fmt(Math.round(m.powerCapacityMW.end))} MW` : `${fmt(Math.round(m.powerCapacityMW.end))} MW steady`) : '—'}</div>
-                            </Card.Grid>
-                            <Card.Grid hoverable={false} style={{flex: '1 1 150px', width: 'auto', padding: '12px 16px'}}>
-                                <Statistic title="Incidents" value={s.events.length}/>
-                                <div className="sub num">{incSub}</div>
-                            </Card.Grid>
-                        </Card>
+                        <Figs items={[
+                            {k: 'a', label: 'Active play', value: durShort(s.activeMs), sub: s.ongoing ? `Started ${hm(s.startT)}` : `${hm(s.startT)} – ${hm(s.endT)}`},
+                            {k: 'm', label: 'Machines', value: mDelta == null ? '—' : signed(mDelta), sub: m.machinesTotal ? (mDelta ? `${fmt(m.machinesTotal.start)} → ${fmt(m.machinesTotal.end)} total` : `${fmt(m.machinesTotal.end)} total`) : null},
+                            {k: 'p', label: 'Power capacity', value: pDelta == null ? '—' : `${signed(pDelta)} MW`, sub: m.powerCapacityMW ? (pDelta ? `${fmt(Math.round(m.powerCapacityMW.start))} → ${fmt(Math.round(m.powerCapacityMW.end))} MW` : `${fmt(Math.round(m.powerCapacityMW.end))} MW steady`) : null},
+                            {k: 'i', label: 'Incidents', value: s.events.length, sub: incSub},
+                        ]}/>
 
                         <div>
                             <div className="ktitle" style={{marginBottom: 6}}>What changed</div>

@@ -66,14 +66,18 @@ function machineState(m) {
     return outputFull(m) ? 'blocked' : 'idle';
 }
 
+// How full a container is. FRM sums each item over the slots, while MaxAmount is what one slot holds, so with a slot
+// count the share is the stacks it holds out of its slots. Without one (tanks) it is the amount out of the maximum.
 function storagePct(s) {
     const inv = arr(s.Inventory).filter((i) => i && num(i.MaxAmount) > 0);
+    const slots = num(s.Slots);
+    if (inv.length && slots > 0) return Math.min(100, (inv.reduce((a, i) => a + num(i.Amount) / num(i.MaxAmount), 0) / slots) * 100);
     if (inv.length) {
         const amt = inv.reduce((a, i) => a + num(i.Amount), 0);
         const max = inv.reduce((a, i) => a + num(i.MaxAmount), 0);
         return Math.min(100, (amt / max) * 100);
     }
-    return num(s.Slots) > 0 ? Math.min(100, (num(s.SlotsUsed) / num(s.Slots)) * 100) : 0;
+    return slots > 0 ? Math.min(100, (num(s.SlotsUsed) / slots) * 100) : 0;
 }
 
 const isDocked = (t) => !!t.Docking && t.Docking !== 'TDS_None';

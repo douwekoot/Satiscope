@@ -1,9 +1,10 @@
 // AWESOME Sink: points, coupons and the time to the next coupon. Data: live.sink (src/sink.js, FRM getResourceSink).
 import {useMemo} from 'react';
-import {Card, Empty, Flex, Progress, Statistic} from 'antd';
+import {Card, Empty, Flex, Progress} from 'antd';
 import {useCompanion} from '../companion.jsx';
 import {TimeChart} from '../chart.jsx';
 import {C} from '../theme.js';
+import {Figs, useFill} from '../parts.jsx';
 
 const fmt = (n) => Number(n).toLocaleString('en-US');
 export function eta(min) {
@@ -13,38 +14,36 @@ export function eta(min) {
 }
 
 export default function Sink() {
-    const {live} = useCompanion();
-    const s = live?.sink;
+    const s = useCompanion().live?.sink;
+    const [box, room] = useFill();
     const chart = useMemo(() => {
         const ser = s?.series ?? [];
         return ser.length >= 2 ? {t: ser.map((x) => x[0]), v: ser.map((x) => x[1]), from: ser[0][0], to: ser.at(-1)[0]} : null;
     }, [s]);
     if (!s) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No AWESOME Sink data"/></Card>;
     return (
-        <div className="stack">
-            <Card size="small" className="topgrid" styles={{body: {padding: 0, display: 'flex', flexWrap: 'wrap'}}}>
-                {[['Total points', fmt(s.total)], ['Coupons', fmt(s.coupons)],
-                    ['Points per minute', s.perMin == null ? '—' : fmt(s.perMin)], ['Next coupon in', eta(s.etaMin)]].map(([t, v]) => (
-                    <Card.Grid key={t} hoverable={false} style={{flex: '1 1 160px', width: 'auto', padding: '12px 16px'}}>
-                        <Statistic title={t} value={v}/>
-                    </Card.Grid>
-                ))}
-            </Card>
-            <Card size="small" title="Next coupon">
+        <div className="pgfill">
+            <Figs items={[
+                {k: 'n', label: 'Next coupon in', value: eta(s.etaMin), sub: `${fmt(s.toNext)} points to go`},
+                {k: 'p', label: 'Points per minute', value: s.perMin == null ? '—' : fmt(s.perMin)},
+                {k: 'c', label: 'Coupons', value: fmt(s.coupons)},
+                {k: 't', label: 'Total points', value: fmt(s.total)},
+            ]}/>
+            <Card size="small" title="Next coupon" extra={<span className="num sub">{s.percent}%</span>}>
                 <Flex vertical gap={8}>
-                    <span>{fmt(s.toNext)} points to go</span>
-                    <Progress percent={s.percent} showInfo={false} strokeColor={C.text2} trailColor={C.border} size={{height: 8}}/>
-                    <span className="sub">{s.percent}% of this coupon. The time is worked out from the points of the last {s.perMin == null ? 'few' : '10'} minutes.</span>
+                    <Progress percent={s.percent} showInfo={false} strokeColor={C.tealLit} railColor={C.border} strokeLinecap="butt" size={{height: 12}} aria-label="Next coupon"/>
                     {s.dropPct != null ? <div className="dact" style={{borderLeftColor: C.orange}}>
                         <div className="dacttext">Points per minute fell by {s.dropPct}% in the last 5 minutes. Check that the Sinks are fed.</div>
                     </div> : null}
                 </Flex>
             </Card>
-            <Card size="small" title="Points per minute">
-                <TimeChart id="sink-rate" label="Points per minute over the last 10 minutes" height={150}
-                           t={chart?.t ?? []} from={chart?.from ?? 0} to={chart?.to ?? 1} gapMs={60000} unit=" /min" digits={0}
-                           series={[{key: 'p', label: 'Points per minute', values: chart?.v ?? [], color: C.text2, line: 'solid'}]}
-                           emptyText="Collecting points"/>
+            <Card size="small" title="Points per minute" className="pgchart">
+                <div className="pgchart-b" ref={box}>
+                    <TimeChart id="sink-rate" label="Points per minute over the last 10 minutes" height={Math.max(150, Math.min(340, room))} labels={false}
+                               t={chart?.t ?? []} from={chart?.from ?? 0} to={chart?.to ?? 1} gapMs={60000} unit=" /min" digits={0}
+                               series={[{key: 'p', label: 'Points per minute', values: chart?.v ?? [], color: '#5bb5c8', line: 'solid'}]}
+                               emptyText="Collecting points"/>
+                </div>
             </Card>
         </div>
     );

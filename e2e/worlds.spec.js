@@ -25,7 +25,7 @@ test('another world can be viewed and left again, with its own tasks', async ({p
     await expect(switcher(page)).toHaveText('Test world');
     await expect(page.getByRole('button', {name: 'Back to Demo world'})).toBeVisible();
     // every page draws a world shown from a save
-    for (const name of ['Overview', 'Doctor', 'Map', 'Power', 'Transport', 'Storage', 'Work']) {
+    for (const name of ['Overview', 'Doctor', 'Map', 'Power', 'Transport', 'Resources', 'Work']) {
         await page.locator('.ant-layout-sider .ant-menu-item', {hasText: name}).click();
         await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
         await page.waitForTimeout(600);

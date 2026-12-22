@@ -112,21 +112,23 @@ test('fixture factory: unpowered and idle are classified', () => {
     for (const m of s.machines.idle) assert.equal(m.polls, 1);
 });
 
-test('forced full storage appears; pctFull from Amount/MaxAmount else slots', () => {
+test('forced full storage appears; pctFull from the stacks in its slots, else the slots used', () => {
     const storage = [
         {
             ID: 's1',
             Name: 'Storage Container',
-            Inventory: [{Name: 'X', Amount: 480, MaxAmount: 500}],
+            Inventory: [{Name: 'X', Amount: 11520, MaxAmount: 500}],
             Slots: 24,
-            SlotsUsed: 1
+            SlotsUsed: 24
         },
         {ID: 's2', Name: 'Storage Container', Inventory: [], Slots: 24, SlotsUsed: 24},
         {ID: 's3', Name: 'Storage Container', Inventory: [], Slots: 24, SlotsUsed: 2},
+        {ID: 's4', Name: 'Storage Container', Inventory: [{Name: 'X', Amount: 500, MaxAmount: 500}], Slots: 24, SlotsUsed: 1}, // one full stack
+        {ID: 's5', Name: 'Fluid Buffer', Inventory: [{Name: 'Water', Amount: 390, MaxAmount: 400}]}, // a tank has no slots
     ];
     const s = analyze([snap({getStorageInv: storage})]);
-    assert.equal(s.storage.total, 3);
-    assert.deepEqual(s.storage.full.map((f) => f.id).sort(), ['s1', 's2']);
+    assert.equal(s.storage.total, 5);
+    assert.deepEqual(s.storage.full.map((f) => f.id).sort(), ['s1', 's2', 's5']);
     assert.ok(Math.abs(s.storage.full.find((f) => f.id === 's1').pctFull - 96) < 1e-6);
     assert.equal(s.storage.full.find((f) => f.id === 's2').pctFull, 100);
 });

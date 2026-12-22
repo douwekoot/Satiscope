@@ -15,7 +15,7 @@ export const WORK0 = {open: null, scope: 'all', group: 'phase'};
 export default function SimpleWork({M, open, onClose}) {
     const [opt, setOpt] = useStore('sc-simple-work', WORK0);
     const [showDone, setShowDone] = useStore('sc-work-show-done', false);
-    const [showSug, setShowSug] = useStore('sc-work-show-suggested', false);
+    const [showSug, setShowSug] = useStore('sc-work-show-suggested', true);
     const W = useWorkList(M);
     const canEdit = canWriteBoard();
     // A remembered project that was deleted since falls back to All tasks.
