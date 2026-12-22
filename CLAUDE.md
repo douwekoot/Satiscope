@@ -45,6 +45,7 @@ npm run web:build          # new app (web/, React + Ant Design + Vite) into publ
 npm run web:watch          # rebuild public/app on every change while working on web/
 npm run dev                # web:watch plus the companion (scripts/dev.js): edit, press F5, no restart; dev:demo uses the recorded data; flags pass through
 npm run testing            # dev:demo plus --demo-update (a made-up newer release shows the rail update button); for the testing branch
+npm run map:bench          # times dragging, zooming and polls of the Map page on a made-up big factory (--machines, --zoom, --profile, --shots; build first)
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
@@ -440,12 +441,17 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 
 Map performance: line layers skip points under 0.7 px apart on screen (`MIN_STEP`), so a zoomed-out redraw
 costs ~7 ms instead of ~100 ms; clicks test a line's box before its segments. Keep new per-frame work in `draw()` cheap.
-The new app's `web/src/map/MapCanvas.jsx` draws its `scene()` into a cache 40% larger than the window (`MARGIN`); a
-drag only shifts the cached picture, zooming scales it until the wheel rests (`ZOOM_IDLE`), and the cache is redrawn
-when data, layers or selection change or the view leaves the margin. Only grid labels and the `anchor` element (the
-pin form, moved by transform) are per frame. The world image is used at its own 5000 px (4096 px fallback when it
-cannot be decoded); only its visible part is copied. Keep React state out of pointer moves (the cursor readout writes
-the DOM directly). The Map page's detail card and pin form float over the map, so the canvas never changes size.
+The new app's `web/src/map/MapCanvas.jsx` keeps two pictures 40% larger than the window (`MARGIN`): the ground (world image)
+and the scene (ground plus everything on it). A drag only shifts the scene; new data, layers or a selection redraw the
+scene on the ground as it is. While the wheel turns, the ground is scaled and the overlay is drawn live, only on frames
+where the view changed, and nothing is rebuilt until the wheel rests (`ZOOM_IDLE`); then ground and scene follow in two
+frames. The zoom plan (`planOf`) runs on every zoom step, so `placeClear` looks obstacles up on a grid (`Obstacles`) and
+`BoxGrid` does the same for names; checking every pair there froze big saves for seconds. The world image is used at its
+own size, or at a half or quarter (`smaller`, made in `public/ink.js`) when zoomed out; only its visible part is copied. Keep
+React state out of pointer moves and zoom steps (the cursor readout writes the DOM directly, `ScaleBar` renders alone).
+`/api/static` answers that did not change keep the same objects (`companion.jsx`), so nothing is redrawn for them.
+`npm run map:bench` measures all this on a made-up factory of 4,000 machines (`test/helpers/bigfactory.js`; run it before and
+after a change to the drawing, on the same machine). The Map page's detail card and pin form float over the map, so the canvas never changes size.
 
 ## Rules (don't re-ask, don't break)
 

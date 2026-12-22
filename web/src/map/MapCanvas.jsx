@@ -149,6 +149,7 @@ function describe(o) {
     return o.name || null;
 }
 
+const KIND = Object.fromEntries(['machine', 'extractor', 'storage'].map((kind) => [kind, {kind}]));
 const ICON_PX = 30; // area icon side when zoomed out
 // Below the detail band only large areas carry their name; the others show it on hover or when picked.
 const LARGE_AREA = 8; // machines
@@ -297,9 +298,55 @@ export function prepStatic(st) {
     return out;
 }
 
+/** Boxes [x0, y0, x1, y1] in px on a grid, so a name is only checked against the ones around it. */
+class BoxGrid {
+    constructor(cell = 64) {
+        this.cell = cell;
+        this.size = 0;
+        this.at = new Map();
+    }
+
+    #cells(b, fn) {
+        const c = this.cell;
+        for (let i = Math.floor(b[0] / c); i <= Math.floor(b[2] / c); i++) {
+            for (let j = Math.floor(b[1] / c); j <= Math.floor(b[3] / c); j++) if (fn(i * 65536 + j)) return true;
+        }
+        return false;
+    }
+
+    add(b) {
+        this.size++;
+        this.#cells(b, (k) => {
+            const list = this.at.get(k);
+            if (list) list.push(b); else this.at.set(k, [b]);
+        });
+    }
+
+    hits(b) {
+        return this.#cells(b, (k) => this.at.get(k)?.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]));
+    }
+}
+
+// Widths of the names on the map, per font: the same few hundred are measured on every redraw.
+const widths = new Map();
+const forgetWidths = () => widths.clear();
+if (typeof document !== 'undefined') document.fonts?.addEventListener?.('loadingdone', forgetWidths); // measured in a stand-in font before
+function textWidth(ctx, text) {
+    const key = `${ctx.font}|${text}`;
+    let w = widths.get(key);
+    if (w === undefined) {
+        if (widths.size > 5000) forgetWidths();
+        widths.set(key, w = ctx.measureText(text).width);
+    }
+    return w;
+}
+
+/** The copy of the world image to draw at `px` device px per metre: the smallest that still has a pixel for each of them. */
+const imageFor = (back, px) => (back.smaller || []).findLast((b) => b.width / WW >= px) || back.bitmap;
+
 /* The whole scene (world image, grid lines, lines, markers, area labels, pins) for view v on a w x h px surface.
    It is drawn into the cache, not the screen: see frame() below. */
-export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
+export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
     const {
         M: m,
         S: s,
@@ -336,7 +383,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
     }
     if (part !== 'overlay' && back?.bitmap) {
         // Only the visible part of the image is copied (scaling the whole 5000 px image to tens of thousands of px was slow).
-        const bmp = back.bitmap;
+        const bmp = imageFor(back, v.scale * ctx.getTransform().a);
         const kx = bmp.width / WW;
         const ky = bmp.height / WH;
         const x0 = Math.max(WORLD.x0, vx0);
@@ -345,7 +392,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
         const y1 = Math.min(WORLD.y1, vy1);
         if (x1 > x0 && y1 > y0) {
             ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
+            ctx.imageSmoothingQuality = quality;
             ctx.drawImage(bmp, (x0 - WORLD.x0) * kx, (y0 - WORLD.y0) * ky, (x1 - x0) * kx, (y1 - y0) * ky, sx(x0), sy(y0), (x1 - x0) * v.scale, (y1 - y0) * v.scale);
         }
     }
@@ -362,8 +409,8 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
     // Names are collected while drawing and placed at the end, most important first (problem, area, station, machine);
     // one that would cover a mark or an earlier name tries its next position, else it is left out (hover shows it).
     const names = [];
-    const blocked = []; // boxes of marks that only a problem's name may cover
-    const block = (x, y, r) => blocked.push([x - r, y - r, x + r, y + r]);
+    const blocked = new BoxGrid(); // boxes of marks that only a problem's name may cover
+    const block = (x, y, r) => blocked.add([x - r, y - r, x + r, y + r]);
     const name = (pri, text, spots, extra) => names.push({pri, text, spots, ...extra});
     const label = (text, x, y) => name(3, text, [[x, y]], {font: '500 11px Roboto, sans-serif'});
     const beside = (x, y, r) => [[x + r, y], [x - r, y, 'right'], [x, y - r - 5, 'center']];
@@ -766,21 +813,20 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
         name(p.red ? 4 : 3, p.title, [[k.x + 16, k.y + dy], [k.x - 16, k.y + dy, 'right'], [k.x, k.y - 24, 'center'], [k.x, k.y + 26, 'center']], {font: '500 11px Roboto, sans-serif'});
     }
     // Place the names. A problem's name may cover marks, so only other names stop it.
-    const taken = [];
-    const hits = (b) => (t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1];
+    const taken = new BoxGrid();
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     for (const n of names.sort((a, b) => b.pri - a.pri)) {
-        if (taken.length >= 160) break;
+        if (taken.size >= 160) break;
         const font = n.font || '11px Roboto, sans-serif';
         ctx.font = font;
-        const wd = ctx.measureText(n.text).width;
-        const subW = n.sub ? ctx.measureText(n.sub).width * 0.92 : 0;
+        const wd = textWidth(ctx, n.text);
+        const subW = n.sub ? textWidth(ctx, n.sub) * 0.92 : 0;
         for (const [ax, y, align] of n.spots) {
             const x = align === 'right' ? ax - wd : align === 'center' ? ax - wd / 2 : ax;
             const b = [x - 2, y - 8, x + wd + subW + 2, y + 8];
-            if (taken.some(hits(b)) || (n.pri < 3 && blocked.some(hits(b)))) continue;
-            taken.push(b);
+            if (taken.hits(b) || (n.pri < 3 && blocked.hits(b))) continue;
+            taken.add(b);
             ctx.globalAlpha = n.alpha ?? 1;
             ctx.lineWidth = 3.5;
             ctx.strokeStyle = C.ground;
@@ -988,7 +1034,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         cachedPlan.current = {scale, plan};
         return plan;
     };
-    const scene = (ctx, v, w, h, part) => drawScene(ctx, v, w, h, props.current, part, part === 'bg' ? null : getPlan(v.scale));
+    const scene = (ctx, v, w, h, part, quality) => drawScene(ctx, v, w, h, props.current, part, part === 'bg' ? null : getPlan(v.scale), quality);
 
     /* Grid labels stick to the window edge while their cell is partly out of view, so they are drawn per frame. */
     const gridLabels = (ctx, v, w, h) => {
@@ -1012,31 +1058,40 @@ const MapCanvas = forwardRef(function MapCanvas({
         }
     };
 
-    /* The scene is drawn once into a cache a margin larger than the window. Dragging only shifts that picture; zooming
-       scales it until the wheel rests (ZOOM_IDLE ms), then the scene is drawn again, sharp, at the new scale. The cache
-       is also redrawn when the data, layers or selection change (stale) or the view leaves the margin. */
-    const cache = useRef(null); // { cv, scale, cx, cy, W, H, w, h, dpr }
+    /* Two pictures a margin larger than the window are kept: the ground (world image) and the scene (ground plus everything
+       on it). Dragging only shifts the scene. While the wheel turns, the ground is scaled and the rest is drawn live at the
+       real scale; nothing is rebuilt until the wheel rests (ZOOM_IDLE ms). New data, layers or a new selection redraw the
+       scene on the ground as it is. When the view leaves the margin or a zoom ends, the two are rebuilt in two frames. */
+    const ground = useRef(null); // { cv, scale, cx, cy, W, H, w, h, dpr, bitmap, mode }
+    const cache = useRef(null); // the same for the scene
     const stale = useRef(true);
-    const rebuild = (v, w, h, dpr) => {
-        const W = Math.ceil(w * (1 + 2 * MARGIN));
-        const H = Math.ceil(h * (1 + 2 * MARGIN));
-        const old = cache.current;
+    const liveNow = useRef(null); // what the last frame of a zoom was drawn for
+    const cleared = (old, W, H, dpr) => {
         const cv = old?.cv || document.createElement('canvas');
-        const ov = old?.ov || document.createElement('canvas');
-        for (const e of [cv, ov]) if (e.width !== Math.round(W * dpr) || e.height !== Math.round(H * dpr)) {
-            e.width = Math.round(W * dpr);
-            e.height = Math.round(H * dpr);
+        if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+            cv.width = Math.round(W * dpr);
+            cv.height = Math.round(H * dpr);
         }
-        const view2 = {cx: v.cx, cy: v.cy, scale: v.scale};
         const ctx = cv.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        scene(ctx, view2, W, H, 'bg');
-        const octx = ov.getContext('2d');
-        octx.setTransform(1, 0, 0, 1, 0, 0);
-        octx.clearRect(0, 0, ov.width, ov.height);
-        octx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        report(scene(octx, view2, W, H, 'overlay'));
-        cache.current = {cv, ov, scale: v.scale, cx: v.cx, cy: v.cy, W, H, w, h, dpr};
+        return [cv, ctx];
+    };
+    const drawGround = (v, w, h, dpr) => {
+        const W = Math.ceil(w * (1 + 2 * MARGIN));
+        const H = Math.ceil(h * (1 + 2 * MARGIN));
+        const [cv, ctx] = cleared(ground.current, W, H, dpr);
+        const {bg: back, mode: md} = props.current;
+        scene(ctx, {cx: v.cx, cy: v.cy, scale: v.scale}, W, H, 'bg');
+        ground.current = {cv, scale: v.scale, cx: v.cx, cy: v.cy, W, H, w, h, dpr, bitmap: back?.bitmap, mode: md};
+    };
+    const drawCache = () => { // on the ground, at the ground's place and scale
+        const {cv: under, W, H, dpr, ...g} = ground.current;
+        const [cv, ctx] = cleared(cache.current, W, H, dpr);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(under, 0, 0);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        report(scene(ctx, {cx: g.cx, cy: g.cy, scale: g.scale}, W, H, 'overlay'));
+        cache.current = {...g, W, H, dpr, cv};
         stale.current = false;
     };
     const frame = () => {
@@ -1051,32 +1106,46 @@ const MapCanvas = forwardRef(function MapCanvas({
         }
         const ctx = cv.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        let c = cache.current;
-        const same = c && c.scale === v.scale && c.w === w && c.h === h && c.dpr === dpr;
-        const inside = same && Math.abs(v.cx - c.cx) * v.scale <= (c.W - w) / 2 && Math.abs(v.cy - c.cy) * v.scale <= (c.H - h) / 2;
-        // The scaled cache may only stand in for the scene while it still covers the whole window. Zooming out quickly
-        // shrinks it below the window (a boxed map with dark around it), so then the scene is drawn again at once.
-        const covers = (() => {
-            if (!c) return false;
-            const k0 = v.scale / c.scale;
-            const l = (c.cx - v.cx) * v.scale + w / 2 - (c.W * k0) / 2;
-            const t = (c.cy - v.cy) * v.scale + h / 2 - (c.H * k0) / 2;
-            return l <= 0 && t <= 0 && l + c.W * k0 >= w && t + c.H * k0 >= h;
-        })();
-        const zooming = c && !same && covers && c.w === w && c.h === h && performance.now() - zoomedAt.current < ZOOM_IDLE;
-        if (!c || stale.current || (!inside && !zooming)) {
-            rebuild(v, w, h, dpr);
-            c = cache.current;
-        } else if (zooming) dirty.current = true; // look again next frame: redraw sharp once the wheel rests
-        ctx.fillStyle = props.current.mode === 'dark' ? 'rgb(12,19,27)' : C.ground;
-        ctx.fillRect(0, 0, w, h);
-        const k = v.scale / c.scale;
-        const at = (img) => ctx.drawImage(img, (c.cx - v.cx) * v.scale + w / 2 - (c.W * k) / 2, (c.cy - v.cy) * v.scale + h / 2 - (c.H * k) / 2, c.W * k, c.H * k);
+        const {bg: back, mode: md} = props.current;
+        const fits = (c) => !!c && c.w === w && c.h === h && c.dpr === dpr;
+        // The picture is at this scale and still reaches every window edge.
+        const inside = (c) => fits(c) && c.scale === v.scale && Math.abs(v.cx - c.cx) * v.scale <= (c.W - w) / 2 && Math.abs(v.cy - c.cy) * v.scale <= (c.H - h) / 2;
+        const put = (c) => {
+            const k = v.scale / c.scale;
+            ctx.drawImage(c.cv, (c.cx - v.cx) * v.scale + w / 2 - (c.W * k) / 2, (c.cy - v.cy) * v.scale + h / 2 - (c.H * k) / 2, c.W * k, c.H * k);
+        };
+        // Scaled, it may only stand in for the ground while it still covers the whole window: zooming out quickly shrinks
+        // it below that (a boxed map with dark around it).
+        const covers = (c) => {
+            if (!fits(c)) return false;
+            const k = v.scale / c.scale;
+            const l = (c.cx - v.cx) * v.scale + w / 2 - (c.W * k) / 2;
+            const t = (c.cy - v.cy) * v.scale + h / 2 - (c.H * k) / 2;
+            return l <= 0 && t <= 0 && l + c.W * k >= w && t + c.H * k >= h;
+        };
+        const current = (g) => g?.bitmap === back?.bitmap && g?.mode === md;
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'low';
-        at(c.cv);
-        // While zooming only the ground is scaled; markers and lines keep their pixel sizes, so they are drawn live at the real scale.
-        if (k !== 1) report(scene(ctx, v, w, h, 'overlay')); else at(c.ov);
+        const zooming = performance.now() - zoomedAt.current < ZOOM_IDLE;
+        // Between two steps of the wheel nothing changes: keep the picture and look again next frame.
+        const now = [v.cx, v.cy, v.scale, w, h, dpr, props.current, hovered.current?.id];
+        const waiting = zooming && liveNow.current?.every((x, i) => x === now[i]);
+        liveNow.current = zooming ? now : null;
+        if (waiting) {
+            dirty.current = true;
+            return;
+        }
+        ctx.fillStyle = md === 'dark' ? 'rgb(12,19,27)' : C.ground;
+        ctx.fillRect(0, 0, w, h);
+        const groundOk = inside(ground.current) && current(ground.current);
+        if (groundOk && !zooming && (stale.current || !inside(cache.current) || cache.current.cx !== ground.current.cx || cache.current.cy !== ground.current.cy)) drawCache();
+        if (groundOk && !stale.current && inside(cache.current)) put(cache.current);
+        else {
+            if (!zooming) drawGround(v, w, h, dpr);
+            if (covers(ground.current) && current(ground.current)) put(ground.current); else scene(ctx, v, w, h, 'bg', 'low');
+            report(scene(ctx, v, w, h, 'overlay'));
+            dirty.current = true; // the scene follows in the next frame, or once the wheel rests
+        }
         if (hovered.current && hovered.current.id !== props.current.selId) drawHover(ctx, v, w, h, props.current, hovered.current);
         gridLabels(ctx, v, w, h);
         // An element pinned to a map point (the pin form) follows the view without a React render.
@@ -1213,49 +1282,38 @@ const MapCanvas = forwardRef(function MapCanvas({
         };
         for (const b of plan?.badges || []) if (inBox(b.xy, 13)) return {id: b.id, kind: 'cluster', xy: b.xy, group: b.kind, n: b.n, items: b.items};
         let best = null;
+        let extra = null;
         let bd = Infinity;
-        const consider = (xy, r, o) => {
+        const consider = (xy, r, o, more) => { // more: what the picked one gets on top; copied at the end, not for every candidate
             const dx = (xy[0] - wx) * v.scale;
             const dy = (xy[1] - wy) * v.scale;
             const d = dx * dx + dy * dy;
             if (d <= r * r && d < bd) {
                 bd = d;
                 best = o;
+                extra = more;
             }
         };
         const flt = mergeFilters(props.current.filters);
-        if (L.has('vehicles')) for (const v of m.vehicles ?? []) if (!gone(v)) consider(v.xy, 10, {...v, kind: 'vehicle'});
-        if (L.has('trains')) for (const t of m.trains) if (!gone(t)) consider(t.xy, 12, {...t, kind: 'train'});
-        if (L.has('players')) for (const p of m.players) if (p.online) consider(p.xy, 12, {
-            ...p,
-            id: `player-${p.name}`,
-            kind: 'player'
-        });
+        if (L.has('vehicles')) for (const v of m.vehicles ?? []) if (!gone(v)) consider(v.xy, 10, v, {kind: 'vehicle'});
+        if (L.has('trains')) for (const t of m.trains) if (!gone(t)) consider(t.xy, 12, t, {kind: 'train'});
+        if (L.has('players')) for (const p of m.players) if (p.online) consider(p.xy, 12, p, {id: `player-${p.name}`, kind: 'player'});
         const F = props.current.flow;
         for (const u of flowUnits(props.current, plan)) consider(u.xy, 9, u.o);
-        if (L.has('machines') && !F) for (const x of m.machines) if (unitShown(x, flt.machines) && !gone(x)) consider(x.xy, 9, {
-            ...x,
-            kind: 'machine'
-        });
-        if (L.has('extractors') && !F) for (const x of m.extractors) if (unitShown(x, flt.extractors) && !gone(x)) consider(x.xy, 9, {
-            ...x,
-            kind: 'extractor'
-        });
+        if (L.has('machines') && !F) for (const x of m.machines) if (unitShown(x, flt.machines) && !gone(x)) consider(x.xy, 9, x, KIND.machine);
+        if (L.has('extractors') && !F) for (const x of m.extractors) if (unitShown(x, flt.extractors) && !gone(x)) consider(x.xy, 9, x, KIND.extractor);
         if (L.has('generators') && !F) m.generators.forEach((g, i) => {
-            if (unitShown(g, flt.generators) && !gone(g)) consider(g.xy, 9, {...g, id: `gen-${i}`, kind: 'generator'});
+            if (unitShown(g, flt.generators) && !gone(g)) consider(g.xy, 9, g, {id: `gen-${i}`, kind: 'generator'});
         });
-        if (L.has('storage')) for (const x of m.storage) if (!gone(x)) consider(x.xy, 7, {...x, kind: 'storage'});
-        if (L.has('stations')) for (const x of m.stations) consider(x.xy, 9, {
-            ...x,
-            id: `st-${x.name}`,
-            kind: 'station'
-        });
+        if (L.has('storage')) for (const x of m.storage) if (!gone(x)) consider(x.xy, 7, x, KIND.storage);
+        if (L.has('stations')) for (const x of m.stations) consider(x.xy, 9, x, {id: `st-${x.name}`, kind: 'station'});
         if (L.has('hypertubes')) for (const e of s.entrances) consider(e.xy, 8, e);
-        if (L.has('poles')) for (const sw of m.switches || []) consider(sw.xy, 10, {...sw, kind: 'switch'});
+        if (L.has('poles')) for (const sw of m.switches || []) consider(sw.xy, 10, sw, {kind: 'switch'});
         const polesNear = plan ? fineLines(props.current, plan, 'cables') : v.scale > POLE_MIN_SCALE;
         if (L.has('poles')) for (const e of s.poles) if (polesNear || e.form === 'tower') consider(e.xy, e.form === 'tower' ? 9 : 6, e);
         if (L.has('nodes')) for (const n of s.nodes) if (nodeShown(n, flt)) consider(n.xy, 7, n);
         if (L.has('collect')) for (const c of s.collect) if (collectShown(c, flt.collect)) consider(c.xy, 8, c);
+        if (best && extra) best = {...best, ...extra};
         // lines: the nearest one within 6 px of the click
         if (!best) {
             const tol = 6 / v.scale;
@@ -1273,11 +1331,12 @@ const MapCanvas = forwardRef(function MapCanvas({
                         const d = segDist(wx, wy, p[i], p[i + 1], p[i + 2], p[i + 3]);
                         if (d <= tol && d < ld) {
                             ld = d;
-                            best = {...l, at: [wx, wy]};
+                            best = l;
                         }
                     }
                 }
             }
+            if (best) best = {...best, at: [wx, wy]};
         }
         if (!best && plan?.band === 'overview') return null; // no names or boxes there, only icons
         if (!best && L.has('areas')) { // the name beside a factory is clickable too
