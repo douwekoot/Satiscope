@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DETAIL0, bandOf, cellSize, gridGroups, levelOf, mapProblems, mergeDetail, planOf} from '../web/src/map/zoom.js';
+import {DETAIL0, bandOf, cellSize, gridGroups, levelOf, mapProblems, mergeDetail, placeClear, planOf} from '../web/src/map/zoom.js';
 
 const machine = (id, x, y, extra) => ({id, name: 'Smelter', state: 'producing', area: 'A1', xy: [x, y], ...extra});
 const model = (over) => {
@@ -114,5 +114,35 @@ test('overview: dense cluster of areas spreads icons and loose marks so none ove
             const distPx = Math.hypot(p.icons[i].xy[0] - mk.xy[0], p.icons[i].xy[1] - mk.xy[1]) * scale;
             assert.ok(distPx >= 33.9, `expected >= 34 px between area icon and loose mark, got ${distPx}`);
         }
+    }
+});
+
+test('placeClear finds the nearest spot that every obstacle leaves free, as checking every spot would', () => {
+    let seed = 11;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let round = 0; round < 40; round++) {
+        const obs = Array.from({length: 60}, () => [rnd() * 300, rnd() * 300, rnd() < 0.5 ? 26 : 34]);
+        const pt = [100 + rnd() * 100, 100 + rnd() * 100];
+        const free = (x, y) => obs.every(([a, b, d]) => (x - a) ** 2 + (y - b) ** 2 >= (d * 0.999) ** 2);
+        const spots = free(...pt) ? [pt] : [];
+        for (const [a, b, d] of obs) {
+            const r = d * 1.001;
+            const l = Math.hypot(pt[0] - a, pt[1] - b);
+            spots.push([a + ((pt[0] - a) / l) * r, b + ((pt[1] - b) / l) * r]);
+            for (let k = 0; k < 16; k++) spots.push([a + Math.cos((k * Math.PI) / 8) * r, b + Math.sin((k * Math.PI) / 8) * r]);
+            for (const [a2, b2, d2] of obs) {
+                const r2 = d2 * 1.001;
+                const gap = Math.hypot(a2 - a, b2 - b);
+                if (gap < 1e-6 || gap >= r + r2 || gap <= Math.abs(r - r2)) continue;
+                const t = (r * r - r2 * r2 + gap * gap) / (2 * gap);
+                const h = Math.sqrt(Math.max(0, r * r - t * t));
+                for (const side of [1, -1]) spots.push([a + (t * (a2 - a) + side * h * (b2 - b)) / gap, b + (t * (b2 - b) - side * h * (a2 - a)) / gap]);
+            }
+        }
+        const away = ([x, y]) => Math.hypot(x - pt[0], y - pt[1]);
+        const want = Math.min(...spots.filter(([x, y]) => free(x, y)).map(away));
+        const got = placeClear(pt, obs);
+        assert.ok(free(...got));
+        assert.ok(Math.abs(away(got) - want) < 1e-6, `round ${round}: ${away(got)} instead of ${want}`);
     }
 });
