@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin adds an alert rule, an alert delivery channel, a tip rule or a page to Satiscope. Plugins are folders the user puts in the plugin folder and turns on in Settings.
+A plugin adds problems to the Dashboard, an alert rule, an alert delivery channel, a tip rule or a page to Satiscope. Plugins are folders the user puts in the plugin folder and turns on in Settings.
 
 Code: `src/plugins/` (`manifest.js`, `host.js`, `child.js`, `routes.js`), `public/plugin-sdk.js` and `.css`, `web/src/pages/PluginPage.jsx`, the Plugins section of `web/src/pages/Settings.jsx`. Tests: `test/plugins.test.js`. Examples: `examples/plugins/`.
 
@@ -21,12 +21,13 @@ Code: `src/plugins/` (`manifest.js`, `host.js`, `child.js`, `routes.js`), `publi
 
 | Kind | What it does | Runs in |
 |---|---|---|
+| Problem rule | Looks at the summary and adds rows to the Dashboard's Problems list. | The plugin process. |
 | Alert rule | Looks at the summary and raises alerts. | The plugin process. |
 | Alert delivery | Receives each alert batch and sends it somewhere (file, webhook, another app). | The plugin process. |
 | Tip rule | Looks at the summary and returns tips. | The plugin process. |
 | Page | A rail item with its own page. | The app, in a sandboxed frame. |
 
-Tip rules stay deterministic. Their tips go through the same dedupe and grouping as the built-in ones in `src/tips.js`, and they are held while the game is paused.
+Tip rules stay deterministic. Their tips go through the same dedupe and grouping as the built-in ones in `src/tips.js`, and they are held while the game is paused. The new app has no tips list: tips show on `/tips` and on the old map only. Use a problem rule for anything the user should see.
 
 ## Where it lives
 
@@ -57,7 +58,7 @@ Plugins are read once at startup. A change in the folder needs a restart of the 
 | `description` | yes | One sentence. |
 | `author`, `license`, `homepage` | no | Shown in the plugin's details. |
 | `permissions` | yes | List of permissions, see below. May be empty. |
-| `core` | one of `core` and `page` | `{ entry }`. A `.js` ES module, not in `data/`, that exports `rules`, `deliver` and/or `tips`. |
+| `core` | one of `core` and `page` | `{ entry }`. A `.js` ES module, not in `data/`, that exports `problems`, `rules`, `deliver` and/or `tips`. |
 | `page` | one of `core` and `page` | `{ title, entry, icon }`. `entry` is an `.html` file inside its own folder, like `page/index.html`. `icon` is the name of an icon the app already has (for example `bolt`), else a puzzle piece shows. |
 | `settings` | no | List of options `{ key, label, type, default }` with type `string`, `number` or `boolean`. The app draws them in the plugin's details. |
 
@@ -69,10 +70,11 @@ The user sees the list and approves it when turning the plugin on. A plugin that
 
 | Permission | Allows |
 |---|---|
-| `read:status` | `GET /api/status`, `/api/alerts`, `/api/tips`. Also hands the poll summary to `rules` and `tips`. |
+| `read:status` | `GET /api/status`, `/api/alerts`, `/api/tips`. Also hands the poll summary to `problems`, `rules` and `tips`. |
 | `read:live` | `GET /api/live`, `/api/doctor`, `/api/forecast`, `/api/resources`. |
 | `read:static` | `GET /api/static` (belts, nodes, collectibles). |
 | `read:history` | `GET /api/history`, `/api/history/info`. |
+| `problems:raise` | Return problems from `problems`. |
 | `alerts:raise` | Return alerts from `rules`. They go through the alert engine, so they follow the alert switch, reminders and quiet hours. |
 | `alerts:deliver` | Receive every alert batch in `deliver`. |
 | `tips:raise` | Return tips from `tips`. |
@@ -113,7 +115,7 @@ Always refused, with no permission to grant it:
 1. `startCore` creates the plugin host after the server is up and scans the plugin folder once. The curated list loads in the background.
 2. Each manifest is validated and checked against the settings key `plugins`: `{ checkList, items: { <id>: { enabled, granted, settings } } }`.
 3. An enabled plugin whose `granted` list covers its `permissions` is active. Otherwise it is listed as "needs approval".
-4. For an active plugin with a `core`, the host starts one child process and calls `rules`, `deliver` and `tips` over the message channel. `rules` and `tips` run after each poll, at most once every 5 s per plugin.
+4. For an active plugin with a `core`, the host starts one child process and calls `problems`, `rules`, `deliver` and `tips` over the message channel. `problems`, `rules` and `tips` run after each poll, at most once every 5 s per plugin.
 5. A call that crashes, times out or returns the wrong shape marks that plugin as failed.
 6. When another world is loaded, what plugins raised about the previous one is dropped.
 7. A failed plugin is started again after 10 minutes, or at once when the user presses Restart.
@@ -135,9 +137,10 @@ Writes use the same guard as `POST /api/settings`: same-Origin JSON only, saved 
 
 ## Core-side module
 
-The entry module exports any of three optional functions. Each gets a read-only context.
+The entry module exports any of four optional functions. Each gets a read-only context.
 
 ```js
+// problems(summary, ctx) -> array of rows for the Problems list, everything that is wrong now
 // rules(summary, ctx)   -> array of alerts the engine should treat as problems
 // deliver(batch, ctx)   -> called with each alert batch the engine fires
 // tips(summary, ctx)    -> array of tips
@@ -152,6 +155,24 @@ The entry module exports any of three optional functions. Each gets a read-only 
 | `machines` | Counts `total`, `producing`, `paused`, `blocked`, and the lists `idle` and `unpowered` with `{ id, name, recipe, polls }`. |
 | `storage` | `total` and `full`: `[{ id, name, pctFull, newlyFull }]`. |
 | `trains` | Counts `total` and `moving`, and the lists `derailed` and `stuck` with `{ id, name, polls }`. |
+
+A problem from `problems`:
+
+| Field | Meaning |
+|---|---|
+| `title` | Required, up to 80 characters. |
+| `body` | What to do, in one sentence. Shown first in the detail. |
+| `where` | Place, for the Where column. |
+| `loss` | What it costs, for the Loss column, like `6 of 40 machines`. |
+| `key` | Names the problem. Without it the title with its numbers left out is the key. Mark fixed, Snooze and Hide for good are remembered by key, so keep it the same while the problem lasts. |
+| `machines` | Ids of machines or extractors, as in `/api/live`. They are listed in the detail, and Show on map rings them. |
+
+- The list shows what the last answer held. A problem leaves the list when `problems` no longer returns it, when the plugin is turned off or fails, or when another world is loaded.
+- One plugin adds at most 5 problems, and the rest is dropped. The list shows 3 of them and folds the others into one row.
+- Plugin problems come after the factory's own problems and carry the plugin's name. They always have the orange "needs attention" mark.
+- They count in every problem count and show on the Overview and in Simple mode. The Doctor page shows only the factory doctor's own findings.
+- A problem raises no alert. Return the same thing from `rules` for that.
+- Friends you share with see them too, as they see alerts. A save or a last known state from an earlier run has none.
 
 An alert from `rules` has `title` (required), `body` and `key`. The core sets its `kind` to `plugin:<id>` and prefixes the key. Without a `key` the title with its numbers left out is the key, so give one when two alerts differ only in a number. The engine fires it once, reminds it and counts it fixed with the same timers as built-in alerts. A plugin alert has no map target in this version.
 
@@ -177,7 +198,7 @@ A `deliver` batch is a list of `{ key, kind, title, body, reminder, time, test, 
 
 ## Examples
 
-`examples/plugins/power-page` has a page and an alert rule. `examples/plugins/webhook-alerts` delivers alerts to a webhook. `examples/plugins/paused-machines` has a tip rule. `test/plugins.test.js` runs all three.
+`examples/plugins/power-page` has a page and an alert rule. `examples/plugins/webhook-alerts` delivers alerts to a webhook. `examples/plugins/paused-machines` has a problem rule. `test/plugins.test.js` runs all three.
 
 ```json
 {

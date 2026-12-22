@@ -8,7 +8,7 @@ export const API_VERSION = 1;
 
 export const PERMISSIONS = [
     'read:status', 'read:live', 'read:static', 'read:history',
-    'alerts:raise', 'alerts:deliver', 'tips:raise', 'storage',
+    'problems:raise', 'alerts:raise', 'alerts:deliver', 'tips:raise', 'storage',
 ];
 
 // API paths a plugin may read (GET, query string ignored) and the permission each needs. Nothing else is reachable.

@@ -720,6 +720,10 @@ function showTarget(show, M) {
         const pts = [...i.machines.map((x) => x.xy), ...gs.map((g) => g.xy)];
         return pts.length ? mk(i.machines.map((x) => x.id), pts, `${i.title} on circuit ${i.circuit.id}: ${plural(i.machines.length, 'machine', 'machines')} on it.`) : null;
     }
+    if (show.startsWith('plugin:')) {
+        const i = M.issues.find((x) => x.key === show);
+        return i?.machines.length ? mk(i.machines.map((x) => x.id), i.machines.map((x) => x.xy), `${i.title}: ${plural(i.machines.length, 'machine', 'machines')}.`) : null;
+    }
     if (show.startsWith('doc-')) {
         const d = M.doctor.find((x) => 'doc-' + x.key === show);
         if (!d) return null;

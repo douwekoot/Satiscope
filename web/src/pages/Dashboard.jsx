@@ -37,9 +37,10 @@ import dayjs from 'dayjs';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {gameState, useCompanion} from '../companion.jsx';
-import {buildModel, doctorKeyFor, keyOf, plural, selection} from '../model.jsx';
+import {buildModel, doctorKeyFor, goneFrom, keyOf, plural, selection, whereOf} from '../model.jsx';
 import {DetailLead, Mark, RefMark, Split, cropBox, fmt, seenAt} from '../common.jsx';
 import {famOfIssue, foldRows} from '../problemfold.js';
+import {Tabler} from '../tabler.jsx';
 import MapCrop from '../map/MiniMap.jsx';
 import {Figs, StatusBand, useWide} from '../parts.jsx';
 import {useStore} from '../store.js';
@@ -203,7 +204,7 @@ function HiddenProblems({hidden, onRestore}) {
                                            label: 'Show again'
                                        }], () => onRestore(x.key))}>
                                 <span>{x.title} <Text type="secondary"
-                                                      style={{fontSize: 12}}>{x.how === 'snoozed' ? `until ${x.until}` : x.where}</Text></span>
+                                                      style={{fontSize: 12}}>{x.how === 'snoozed' ? `until ${x.until}` : whereOf(x)}</Text></span>
                             </List.Item>
                         )}/>
                     </div>
@@ -274,7 +275,7 @@ function ProblemActions({onAct, count}) {
 
 const STOPPED = ['red', 'derailed', 'hatch'];
 /* Trains plus the factory doctor's belt, pipe and backed up problems: Transport. */
-const TYPE = {Power: 'Power', Trains: 'Transport', Supply: 'Supply'};
+const TYPE = {Power: 'Power', Trains: 'Transport', Supply: 'Supply', Plugins: 'Plugin'};
 const lossOf = (r) => String(r.item ? `−${fmt(r.item.used - r.item.made, 1)} /min` : r.value ?? '').replace(' /min', '\u00a0/min');
 
 function ProblemList({list, curKey, onPick, onAct, hidden, onRestore, since}) {
@@ -357,8 +358,9 @@ function ProblemList({list, curKey, onPick, onAct, hidden, onRestore, since}) {
                                                e.stopPropagation();
                                                toggle(r.fam);
                                            }}>
-                                       {r.isOpen ? 'Show fewer' : `${r.n} more ${r.n === 1 ? r.label.replace(/^items /, 'item ').replace(/s$/, '') : r.label}`}</Button>
-                               ) : <span className="pname"><Mark sev={r.sev}/><span title={r.title}>{r.title}</span><RefMark m={r.mark} sev={r.sev}/></span>)
+                                       {r.isOpen ? 'Show fewer' : `${r.n} more ${r.n === 1 && !r.fam.startsWith('plugin-') ? r.label.replace(/^items /, 'item ').replace(/s$/, '') : r.label}`}</Button>
+                               ) : <span className="pname"><Mark sev={r.sev}/><span title={r.title}>{r.title}</span><RefMark m={r.mark} sev={r.sev}/>
+                                   {r.plugin ? <span className="pfrom" title={`From the plugin ${r.plugin.name}`}><Tabler name="puzzle" size={13}/>{r.plugin.name}</span> : null}</span>)
                            },
                            ...(wide ? [{
                                title: 'Where', key: 'w', ellipsis: true, onCell: (r) => ({colSpan: r.fold ? 0 : 1}),
@@ -510,16 +512,15 @@ export default function Dashboard({go}) {
        A snooze ends at its time. Mark fixed ends when the game stops reporting the problem, so it shows again if it comes back.
        Hide for good stays until you show it again. */
     const [hid, setHid] = useStore('sc-hidden', {});
-    const issueKeys = M.issues.map((i) => i.key).join('|');
+    const issueKeys = [...M.issues.map((i) => i.key), ...M.pluginsHeard].join('|');
     useEffect(() => {
         if (!live?.factories) return undefined;
         const prune = () => {
             const now = Date.now();
-            const keys = new Set(M.issues.map((i) => i.key));
             let changed = false;
             const n = {...hid};
             for (const [k, v] of Object.entries(hid)) {
-                if ((v.how === 'snoozed' && v.at && v.at <= now) || (v.how === 'fixed' && !keys.has(k) && !M.doctor.some((d) => 'doc-' + d.key === k))) {
+                if ((v.how === 'snoozed' && v.at && v.at <= now) || (v.how === 'fixed' && goneFrom(k, M) && !M.doctor.some((d) => 'doc-' + d.key === k))) {
                     delete n[k];
                     changed = true;
                 }
@@ -556,7 +557,7 @@ export default function Dashboard({go}) {
         until = until?.label;
         if (ks.includes(k) && rest.length) pick(rest[Math.min(Math.max(at, 0), rest.length - 1)].key);
         const what = ks.length > 1 ? `${ks.length} problems` : 'Problem';
-        const text = how === 'fixed' ? `${what === 'Problem' ? 'It' : what} ${ks.length > 1 ? 'come' : 'comes'} back if the game still reports ${ks.length > 1 ? 'them' : 'it'}.`
+        const text = how === 'fixed' ? `${what === 'Problem' ? 'It' : what} ${ks.length > 1 ? 'come' : 'comes'} back if ${ks.every((x) => x.startsWith('plugin:')) ? 'the plugin' : 'the game'} still reports ${ks.length > 1 ? 'them' : 'it'}.`
             : how === 'snoozed' ? `${what} snoozed until ${until}.` : `${what} hidden for good.`;
         const mk = 'act-' + Date.now();
         /* In-app feedback is a message (max 3 stacked). Message has no action slot, so Undo is a link-style button in the content. */

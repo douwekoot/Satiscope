@@ -31,10 +31,11 @@ export function famOfDiagnosis(d) {
     return null;
 }
 
-/* Dashboard issue: a doctor diagnosis, or an item that is short world-wide. */
+/* Dashboard issue: a doctor diagnosis, an item that is short world-wide, or what one plugin reports. */
 export function famOfIssue(i) {
     if (i?.doc) return famOfDiagnosis(i.doc);
     if (i?.item) return {id: 'short', label: 'items short'};
+    if (i?.plugin) return {id: `plugin-${i.plugin.id}`, label: `from ${i.plugin.name}`};
     return null;
 }
 

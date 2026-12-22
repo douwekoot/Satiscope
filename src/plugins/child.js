@@ -71,7 +71,7 @@ proc.on('message', async (m) => {
         try {
             lockDown(m.root);
             mod = await import(pathToFileURL(m.entry).href);
-            send({t: 'ready', exports: ['rules', 'deliver', 'tips'].filter((k) => typeof mod[k] === 'function')});
+            send({t: 'ready', exports: ['problems', 'rules', 'deliver', 'tips'].filter((k) => typeof mod[k] === 'function')});
         } catch (e) {
             send({t: 'fatal', error: `Could not load: ${e.message}`});
         }

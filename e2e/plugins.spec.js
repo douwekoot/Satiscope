@@ -32,3 +32,39 @@ test('a plugin page is turned on in Settings and stays inside its frame', async 
     expect(outside).toEqual([]);
     await off();
 });
+
+test('plugin problems join the Problems list, after the factory\'s own, and leave when the plugin is turned off', async ({page, request, baseURL}) => {
+    const set = async (data) => expect((await request.post('/api/plugins/problem-maker', {data, headers: {Origin: new URL(baseURL).origin}})).ok()).toBe(true);
+    await set({enabled: false});
+    await page.setViewportSize({width: 1440, height: 1000});
+    await page.goto('/#/dashboard');
+    const rows = page.locator('.pglist tbody tr.ant-table-row');
+    const count = page.locator('.pglist .ant-card-head-title .num');
+    await expect(rows.first()).toBeVisible();
+    const before = Number(await count.textContent());
+    await set({granted: ['read:live', 'problems:raise'], enabled: true});
+    await expect(count).toHaveText(String(before + 5), {timeout: 25000}); // seven reported, five kept
+    await expect(rows.first()).not.toContainText('Test problem');
+    await expect(rows.last()).toContainText('2 more from Problem maker');
+    const first = rows.filter({hasText: 'Test problem 1'});
+    await expect(first).toContainText('Problem maker');
+
+    await first.click();
+    const detail = page.locator('.pgdetail');
+    await expect(detail).toContainText('Do thing 1.');
+    await expect(detail.getByRole('button', {name: 'Show test problem 1 on the map'})).toBeVisible();
+    await expect(detail.locator('tbody tr.ant-table-row')).toHaveCount(2);
+    await detail.getByRole('button', {name: 'Mark fixed'}).click();
+    await expect(first).toHaveCount(0);
+    await expect(count).toHaveText(String(before + 4));
+
+    // Restarting the plugin empties its list for a moment; what was marked fixed stays marked.
+    await set({enabled: false});
+    await expect(count).toHaveText(String(before), {timeout: 3000}); // at once, not with the next poll
+    await set({enabled: true});
+    await expect(count).toHaveText(String(before + 4), {timeout: 25000});
+    await expect(page.getByRole('button', {name: '1 hidden'})).toBeVisible();
+    await page.goto('/#/map?show=' + encodeURIComponent('plugin:problem-maker:p1'));
+    await expect(page.getByText('Test problem 1: 2 machines.')).toBeVisible();
+    await set({enabled: false});
+});

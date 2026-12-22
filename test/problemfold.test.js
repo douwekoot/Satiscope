@@ -30,6 +30,7 @@ test('families: belt and pipe limits, deliveries, starved lines and short items;
     assert.equal(famOfDiagnosis({kind: 'delivery'}).id, 'delivery');
     assert.equal(famOfDiagnosis({kind: 'fuel'}), null);
     assert.equal(famOfIssue({item: {}}).id, 'short');
+    assert.deepEqual(famOfIssue({plugin: {id: 'x', name: 'X plug'}}), {id: 'plugin-x', label: 'from X plug'});
     assert.equal(famOfIssue({key: 'np-1'}), null);
 });
 

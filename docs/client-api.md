@@ -128,7 +128,7 @@ Writes (same guard as `POST /api/settings`), each answering the new `status.worl
 
 ## Plugins
 
-Folders in the plugin folder that add alert rules, alert delivery, tip rules or pages (docs/plugins.md). Writes use the same guard as `POST /api/settings`.
+Folders in the plugin folder that add problems, alert rules, alert delivery, tip rules or pages (docs/plugins.md). `GET /api/live` carries their problems as `plugins`: `{ heard: [<plugin id>], problems: [{ key, plugin, name, title, where, loss, body, machines }] }`, where `heard` lists the plugins that have answered. Writes use the same guard as `POST /api/settings`.
 
 | Request | Answers |
 |---|---|
