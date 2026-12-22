@@ -23,7 +23,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Session recap: window on Overview ported (ce4b355, by Antigravity).
 - `docs/client-api.md` corrected against the routes (b0900d8).
 - Share port: friends send no icon requests and fewer world map requests; history 500 on an unknown metric fixed (24712ac, a917b1c).
-- Plugin system (`docs/plugins.md`).
+- Plugin system (`docs/plugins.md`), with the plugin process locked down to its own folder and no network of its own.
 - Agent docs: `docs/agent-context.md` (who does what for Antigravity and Claude), `docs/decisions.md`.
 - v3 UI clean-up on Dashboard, Power, Transport, Resources and Settings (69a89cd, by Antigravity).
 - Released: 0.1-a2.
@@ -36,7 +36,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Factory simulator: the core is built (`src/flow*.js`) and shown as the Map's Predicted speed layer (not yet tried in the real app). On the first real save its machine speeds were 9.0 points off on average, against 36.3 for the best simple guess (4.5 after fixes made on that same save). Next: check it on a second save, then decide on rebuild suggestions.
 - Factory timeline, plan versus reality.
 - Second-model review of the share port rate limit fix (15b42d2) is still pending.
-- Plugin follow-ups.
+- Plugin follow-ups: try one in the real app, decide on WebRTC in plugin pages, reload the plugin folder without a restart.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
 - Revoke the old API key still in git history (waits for public release).
 
