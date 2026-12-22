@@ -482,3 +482,47 @@ test('share: an unknown history metric is a bad request, not a server error', as
     assert.doesNotMatch(bad.body, /bogus/);
     assert.equal((await f.get('/api/history?metrics=powerUsedMW')).status, 200);
 });
+
+const program = (code) => new Tunnel({command: process.execPath, args: () => ['-e', code]});
+const until = async (ok) => {
+    for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.ok(ok());
+};
+
+test('tunnel: a start that fails says why, and a check does not clear it', async () => {
+    const tun = program("console.error('2026-12-22T10:00:00Z ERR failed to request quick Tunnel: Post \\\"https://api.trycloudflare.com/tunnel\\\": no such host');process.exit(1)");
+    await tun.start(1);
+    await until(() => tun.state === 'error');
+    assert.equal(tun.url, null);
+    assert.match(tun.message, /^The tunnel stopped before it gave an address: failed to request quick Tunnel/);
+    await tun.detect();
+    assert.equal(tun.info().state, 'error');
+    await tun.stop();
+    assert.deepEqual([tun.state, tun.message], ['stopped', null]);
+});
+
+test('share: switching sharing off stops the tunnel, so the next start gets a fresh address', async (t) => {
+    const tun = program("console.log('https://a-b-c.trycloudflare.com');setInterval(()=>{},1000)");
+    const {srv, gate} = await make({share: {tunnel: tun}});
+    t.after(() => srv.close());
+    await tun.start(gate.port);
+    await until(() => tun.state === 'running');
+    await gate.stop();
+    assert.equal(tun.info().state, 'stopped');
+    await gate.start();
+    assert.equal(gate.info().address, null);
+    await tun.start(gate.port);
+    await until(() => tun.state === 'running');
+    assert.equal(gate.info().address, 'https://a-b-c.trycloudflare.com');
+});
+
+test('board: a friend cannot write an edit from another world over this one', async (t) => {
+    const board = new BoardStore();
+    const {srv, gate, friend} = await make({board});
+    t.after(() => srv.close());
+    const f = await friend({scope: 'board'});
+    const post = (world) => rq(gate.port, {method: 'POST', path: '/api/board', headers: {...J, Origin: ORIGIN, Cookie: f.cookie}, body: {world, set: {'sc-work-user': {rev: 0, value: []}}}});
+    assert.equal((await post('World B')).status, 409);
+    assert.equal(board.read('World B').rev, 0);
+    assert.equal((await post('World A')).status, 200);
+});

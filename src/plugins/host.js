@@ -13,6 +13,9 @@ const CHILD = fileURLToPath(new URL('./child.js', import.meta.url));
 export const CURATED_URL = 'https://raw.githubusercontent.com/douwekoot/Satiscope/dev/plugins/curated.json';
 export const PLUGIN_DEFAULTS = {checkList: false, items: {}};
 const DAY = 24 * 3600 * 1000;
+const MAX_ASKS = 16; // requests one plugin may have open at once
+const LOG_LINES = 60; // per plugin and minute
+const MAX_ANSWER = 1e6; // bytes of a web answer a plugin gets
 const str = (v, max) => String(v ?? '').slice(0, max);
 
 /** The stored `plugins` block, cleaned: only booleans, known permissions and plain option values survive. */
@@ -54,6 +57,18 @@ export function localGet(port, p) {
     });
 }
 
+/** The text of a web answer, read no further than `max` bytes. */
+async function readUpTo(res, max) {
+    const parts = [];
+    let left = max;
+    for await (const chunk of res.body ?? []) {
+        parts.push(chunk.subarray(0, left));
+        left -= chunk.length;
+        if (left <= 0) break; // leaving the loop cancels the rest
+    }
+    return Buffer.concat(parts).toString('utf8');
+}
+
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
 export class PluginHost {
@@ -72,14 +87,16 @@ export class PluginHost {
                     },
                     fetchFn = (...a) => globalThis.fetch(...a), curatedUrl = CURATED_URL, curatedFile = null,
                     execPath = process.execPath, now = Date.now,
-                    callMs = 5000, deliverMs = 15000, loadMs = 10000, retryMs = 10 * 60000, gapMs = 5000,
+                    callMs = 5000, deliverMs = 15000, loadMs = 10000, retryMs = 10 * 60000, gapMs = 5000, memoryMb = 128,
                 } = {}) {
-        Object.assign(this, {dir, persist, log, onChange, readApi, fetchFn, curatedUrl, curatedFile, execPath, now, callMs, deliverMs, loadMs, retryMs, gapMs});
+        Object.assign(this, {dir, persist, log, onChange, readApi, fetchFn, curatedUrl, curatedFile, execPath, now, callMs, deliverMs, loadMs, retryMs, gapMs, memoryMb});
         this.block = cleanPluginsBlock(block);
         this.entries = new Map();
         this.curated = {list: [], at: null, error: null};
         this.timers = [];
         this.stopped = false;
+        this.epoch = 0;
+        this.listReady = Promise.resolve();
     }
 
     // ---- folders -----------------------------------------------------------------------------------------------
@@ -117,7 +134,8 @@ export class PluginHost {
         this.stopped = false;
         await this.scan();
         for (const e of this.entries.values()) if (this.#active(e)) this.#startProc(e);
-        await this.loadCurated();
+        this.#changed();
+        this.listReady = this.loadCurated(); // not awaited: a slow or missing connection must not hold up the companion
         const sweep = setInterval(() => this.#sweep(), 30000);
         const daily = setInterval(() => this.loadCurated(), DAY);
         sweep.unref?.();
@@ -135,7 +153,7 @@ export class PluginHost {
     // ---- state -------------------------------------------------------------------------------------------------
 
     #cfg(id) {
-        return this.block.items[id] ?? {enabled: false, granted: [], settings: {}};
+        return (Object.hasOwn(this.block.items, id) ? this.block.items[id] : null) ?? {enabled: false, granted: [], settings: {}};
     }
 
     #covered(e) {
@@ -204,27 +222,27 @@ export class PluginHost {
             }
         }
         if (enabled !== undefined) next.enabled = !!enabled;
-        this.block.items[id] = next;
         if (next.enabled && !e.manifest.permissions.every((p) => next.granted.includes(p))) {
-            this.block.items[id] = cur;
             throw fail(409, 'Approve every permission before turning the plugin on');
         }
-        await this.#save();
+        this.block.items[id] = next;
+        const saved = this.#save(); // applied even when saving fails: a plugin turned off must stop
         this.#stopProc(e);
         e.error = null;
-        e.alerts = [];
-        e.tips = [];
         if (this.#active(e)) this.#startProc(e);
         this.#changed();
+        await saved;
         return this.info();
     }
 
     async setCheckList(on) {
         this.block.checkList = !!on;
-        await this.#save();
+        const saved = this.#save();
+        saved.catch(() => { /* reported below, after the list */ });
         if (on) await this.loadCurated();
         else this.curated = {list: [], at: null, error: null};
         this.#changed();
+        await saved;
         return this.info();
     }
 
@@ -288,14 +306,29 @@ export class PluginHost {
 
     #startProc(e) {
         const m = e.manifest;
+        try {
+            e.checksum = folderChecksum(e.dir); // what runs now, which may differ from what the scan saw
+        } catch {
+            e.checksum = null;
+        }
         if (!m.core) return;
         const entry = path.join(e.dir, ...m.core.entry.split('/'));
         if (!existsSync(entry)) return this.#fail(e, `${m.core.entry} is missing`);
         const env = {ELECTRON_RUN_AS_NODE: '1'}; // nothing else: the companion's environment may hold tokens
         for (const k of ['SystemRoot', 'windir', 'TEMP', 'TMP']) if (process.env[k]) env[k] = process.env[k];
+        let root;
+        try {
+            root = realpathSync(e.dir);
+        } catch (err) {
+            return this.#fail(e, `Could not start: ${err.message}`);
+        }
+        // Node's permission model: read only the plugin's folder, write nowhere, no other processes, threads or native code.
+        // child.js closes what it leaves open (network modules).
+        const execArgv = ['--permission', `--allow-fs-read=${root}${path.sep}*`, `--allow-fs-read=${CHILD}`, `--max-old-space-size=${this.memoryMb}`];
         const child = fork(CHILD, [], {cwd: tmpdir(), env, // not the plugin's folder: a running plugin must not lock it on Windows
-             execPath: this.execPath, execArgv: [], stdio: ['ignore', 'ignore', 'pipe', 'ipc']});
-        const proc = {child, ready: false, seq: 0, pending: new Map(), stderr: '', loadTimer: null};
+             execPath: this.execPath, execArgv, stdio: ['ignore', 'ignore', 'pipe', 'ipc']});
+        const proc = {child, ready: false, seq: 0, pending: new Map(), stderr: '', loadTimer: null, asks: 0, logs: {from: 0, n: 0}};
+        e.last = {};
         e.proc = proc;
         e.exports = [];
         child.stderr?.on('data', (d) => {
@@ -309,11 +342,13 @@ export class PluginHost {
         });
         proc.loadTimer = setTimeout(() => e.proc === proc && !proc.ready && this.#fail(e, 'Did not load within 10 s'), this.loadMs);
         proc.loadTimer.unref?.();
-        child.send({t: 'init', entry, settings: settingValues(m, this.#cfg(e.id).settings), permissions: this.#cfg(e.id).granted});
+        child.send({t: 'init', root, entry: path.join(root, ...m.core.entry.split('/')), settings: settingValues(m, this.#cfg(e.id).settings), permissions: this.#cfg(e.id).granted});
     }
 
     #stopProc(e) {
         const proc = e.proc;
+        e.alerts = [];
+        e.tips = [];
         if (!proc) return;
         e.proc = null;
         clearTimeout(proc.loadTimer);
@@ -323,7 +358,7 @@ export class PluginHost {
         }
         proc.pending.clear();
         try {
-            proc.child.kill();
+            proc.child.kill('SIGKILL'); // a busy or stubborn plugin cannot hold it off
         } catch { /* already gone */
         }
     }
@@ -332,8 +367,6 @@ export class PluginHost {
         this.#stopProc(e);
         e.error = message;
         e.failedAt = this.now();
-        e.alerts = [];
-        e.tips = [];
         this.log(`Plugin ${e.id}: ${message}`);
         this.#changed();
     }
@@ -356,7 +389,7 @@ export class PluginHost {
             e.exports = Array.isArray(m.exports) ? m.exports : [];
             this.#changed();
         } else if (m.t === 'fatal') this.#fail(e, str(m.error, 300));
-        else if (m.t === 'log') this.log(`Plugin ${e.id}: ${str(m.text, 500)}`);
+        else if (m.t === 'log') this.#pluginLog(e, proc, m.text);
         else if (m.t === 'result') {
             const p = proc.pending.get(m.id);
             if (!p) return;
@@ -365,9 +398,23 @@ export class PluginHost {
             if (m.error) p.reject(new Error(m.error));
             else p.resolve(m.result);
         } else if (m.t === 'ask') {
-            this.#answer(e, m).then((result) => proc.child.connected && proc.child.send({t: 'answer', id: m.id, result}))
-                .catch((err) => proc.child.connected && proc.child.send({t: 'answer', id: m.id, error: str(err.message, 300)}));
+            const answer = (a) => proc.child.connected && proc.child.send({t: 'answer', id: m.id, ...a}, () => { /* gone meanwhile */ });
+            if (proc.asks >= MAX_ASKS) return answer({error: `More than ${MAX_ASKS} requests at once`});
+            proc.asks++;
+            this.#answer(e, m).then((result) => answer({result})).catch((err) => answer({error: str(err.message, 300)}))
+                .finally(() => {
+                    proc.asks--;
+                });
         }
+    }
+
+    // A plugin's log lines, at most LOG_LINES a minute so one plugin cannot fill the companion's log.
+    #pluginLog(e, proc, text) {
+        const t = this.now();
+        if (t - proc.logs.from >= 60000) proc.logs = {from: t, n: 0};
+        proc.logs.n++;
+        if (proc.logs.n <= LOG_LINES) this.log(`Plugin ${e.id}: ${str(text, 500).replace(/[\r\n]+/g, ' ')}`);
+        else if (proc.logs.n === LOG_LINES + 1) this.log(`Plugin ${e.id}: more than ${LOG_LINES} log lines this minute, the rest is dropped`);
     }
 
     #call(e, fn, arg, ms = this.callMs) {
@@ -443,7 +490,7 @@ export class PluginHost {
             method, headers, body: method === 'GET' ? undefined : init?.body ?? undefined,
             redirect: 'manual', signal: AbortSignal.timeout(10000),
         });
-        return {status: res.status, statusText: res.statusText, headers: Object.fromEntries(res.headers), body: (await res.text()).slice(0, 1e6)};
+        return {status: res.status, statusText: res.statusText, headers: Object.fromEntries(res.headers), body: await readUpTo(res, MAX_ANSWER)};
     }
 
     // ---- alerts and tips ---------------------------------------------------------------------------------------
@@ -453,21 +500,32 @@ export class PluginHost {
         if (paused) return;
         const t = this.now();
         for (const e of this.entries.values()) {
-            if (!e.proc?.ready) continue;
+            const proc = e.proc;
+            if (!proc?.ready) continue;
             const g = this.#cfg(e.id).granted;
             const arg = g.includes('read:status') ? summary : null;
             for (const [fn, perm, field, norm] of [['rules', 'alerts:raise', 'alerts', normAlerts], ['tips', 'tips:raise', 'tips', normTips]]) {
                 if (!e.exports.includes(fn) || !g.includes(perm) || e.last[fn]?.busy || t - (e.last[fn]?.at ?? 0) < this.gapMs) continue;
                 const st = (e.last[fn] = {busy: true, at: t});
+                const {epoch} = this;
                 this.#call(e, fn, arg)
-                    .then((res) => {
-                        if (e.proc) e[field] = norm(e, res);
+                    .then((res) => { // not from a process stopped meanwhile, nor about the previous world
+                        if (e.proc === proc && epoch === this.epoch) e[field] = norm(e, res);
                     })
-                    .catch((err) => e.proc && this.#fail(e, `${fn}: ${err.message}`))
+                    .catch((err) => e.proc === proc && this.#fail(e, `${fn}: ${err.message}`))
                     .finally(() => {
                         st.busy = false;
                     });
             }
+        }
+    }
+
+    /** Another world: what plugins said about the previous one is dropped. */
+    reset() {
+        this.epoch++;
+        for (const e of this.entries.values()) {
+            e.alerts = [];
+            e.tips = [];
         }
     }
 
@@ -485,9 +543,10 @@ export class PluginHost {
         const batch = list.map(({key, kind, title, body, reminder, time, test, world}) => ({key, kind, title, body, reminder: !!reminder, time, test: !!test, world}));
         for (const e of this.entries.values()) {
             if (!e.proc?.ready || !e.exports.includes('deliver') || !this.#cfg(e.id).granted.includes('alerts:deliver')) continue;
-            e.chain = (e.chain ?? Promise.resolve())
-                .then(() => e.proc?.ready && this.#call(e, 'deliver', batch, this.deliverMs))
-                .catch((err) => e.proc && this.#fail(e, `deliver: ${err.message}`));
+            const {proc} = e;
+            proc.chain = (proc.chain ?? Promise.resolve())
+                .then(() => e.proc === proc && this.#call(e, 'deliver', batch, this.deliverMs))
+                .catch((err) => e.proc === proc && this.#fail(e, `deliver: ${err.message}`));
         }
     }
 
@@ -513,13 +572,16 @@ export class PluginHost {
     }
 }
 
+// A key for an alert or tip that names none: its text with the numbers left out, so "at 96%" and "at 97%" are one problem.
+const textKey = (text) => str(text, 200).replace(/\d+(?:[.,]\d+)?/g, '#');
+
 function normAlerts(e, res) {
     if (res == null) return [];
     if (!Array.isArray(res)) throw new Error('returned the wrong shape');
     return res.slice(0, 20).map((a) => {
         if (!a || typeof a.title !== 'string' || !a.title.trim()) throw new Error('returned an alert without a title');
         return {
-            key: `plugin:${e.id}:${str(a.key ?? a.title, 80)}`, kind: `plugin:${e.id}`,
+            key: `plugin:${e.id}:${str(a.key ?? textKey(a.title), 80)}`, kind: `plugin:${e.id}`,
             title: str(a.title, 120), body: str(a.body, 300), plugin: e.id,
         };
     });
@@ -531,6 +593,6 @@ function normTips(e, res) {
     return res.slice(0, 10).map((t) => {
         if (!t || typeof t.text !== 'string' || !t.text.trim()) throw new Error('returned a tip without text');
         const sev = Number(t.severity);
-        return {topic: `plugin:${e.id}:${str(t.topic ?? t.text, 80)}`, text: str(t.text, 200), severity: sev >= 1 && sev <= 3 ? Math.round(sev) : 1, plugin: e.id};
+        return {topic: `plugin:${e.id}:${str(t.topic ?? textKey(t.text), 80)}`, text: str(t.text, 200), severity: sev >= 1 && sev <= 3 ? Math.round(sev) : 1, plugin: e.id};
     });
 }

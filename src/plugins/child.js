@@ -1,9 +1,13 @@
 // Entry of a plugin's own process (started by host.js with child_process.fork). It loads the plugin's core module and
 // answers the core's calls. Everything it needs from outside (network, API data, its data folder) goes through the
-// core over the message channel, where the permissions are checked. See docs/plugins.md.
-import {pathToFileURL} from 'node:url';
+// core over the message channel, where the permissions are checked. host.js starts it with Node's permission model on, and
+// lockDown() closes what that model leaves open (network modules, signals to other processes). See docs/plugins.md.
+import * as nodeModule from 'node:module';
+import path from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
-const send = (m) => process.send?.(m);
+const proc = process; // plugin code gets no `process` (lockDown), so it cannot signal other programs or use the channel itself
+const send = (m) => proc.send?.(m);
 const waiting = new Map();
 let seq = 0;
 
@@ -31,14 +35,41 @@ const ctxOf = (settings, perms) => ({
     } : null,
 });
 
+// Node modules a plugin may import: plain helpers only. Files, network, processes and threads go through ctx or not at all.
+const SAFE_MODULES = new Set(['assert', 'assert/strict', 'buffer', 'crypto', 'events', 'path', 'path/posix', 'path/win32',
+    'punycode', 'querystring', 'string_decoder', 'timers', 'timers/promises', 'url', 'util', 'util/types', 'zlib']);
+
+/** Leave the plugin only its own modules and the safe ones above, and none of the globals that reach outside. */
+function lockDown(root) {
+    if (typeof nodeModule.registerHooks !== 'function') throw new Error('plugins need Node 22.15 or newer');
+    nodeModule.registerHooks({
+        resolve(specifier, context, next) {
+            const r = next(specifier, context);
+            if (r.url.startsWith('node:')) {
+                if (!SAFE_MODULES.has(r.url.slice(5))) throw new Error(`${specifier} is not available to plugins`);
+                return r;
+            }
+            const rel = r.url.startsWith('file:') ? path.relative(root, fileURLToPath(r.url)) : null;
+            if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error(`${specifier} is outside the plugin's folder`);
+            // data/ is not part of the reviewed checksum, so nothing in it may run
+            if (/^data[\\/]/i.test(rel)) throw new Error(`${specifier} is in data/, which holds no code`);
+            return r;
+        },
+        // Always an ES module: a CommonJS one would get `require` and Node's module loader.
+        load: (url, context, next) => next(url, /\.m?js$/i.test(url) ? {...context, format: 'module'} : context),
+    });
+    // A plugin that skips ctx.fetch fails loudly instead of skipping the host check.
+    for (const k of ['fetch', 'WebSocket', 'EventSource', 'process']) delete globalThis[k];
+}
+
 let mod = null;
 let ctx = null;
 
-process.on('message', async (m) => {
+proc.on('message', async (m) => {
     if (m.t === 'init') {
-        delete globalThis.fetch; // a plugin that calls fetch directly fails loudly instead of skipping the host check
         ctx = ctxOf(m.settings, m.permissions);
         try {
+            lockDown(m.root);
             mod = await import(pathToFileURL(m.entry).href);
             send({t: 'ready', exports: ['rules', 'deliver', 'tips'].filter((k) => typeof mod[k] === 'function')});
         } catch (e) {
@@ -60,4 +91,4 @@ process.on('message', async (m) => {
     }
 });
 
-process.on('disconnect', () => process.exit(0));
+proc.on('disconnect', () => proc.exit(0));
