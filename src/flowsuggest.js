@@ -20,6 +20,7 @@ const SHARD = 0.5; // clock one power shard adds
 const MORE = 5; // a trial puts up to this many machines in the place of one
 const POWER_EXP = Math.log2(2.5); // the game's power use against clock speed
 const MINER = /^Build_MinerMk(\d)_C$/;
+const BRANCH = new Set(['splitter', 'smart', 'merger']);
 const WASTE = ' overflow out'; // the belt whatIf adds to the sink
 const TIER = /(?:Mk|Belt)(\d)/i;
 
@@ -104,6 +105,8 @@ export function suggestFlow(given, book = null, {limits = limitsOf(given), budge
     const nodes = new Map(model.nodes.map((n) => [n.id, n]));
     const edges = new Map(model.edges.map((e) => [e.id, e]));
     const runOf = new Map(model.edges.flatMap((e) => [[e.slowest, e.id], [e.id, e.id]]));
+    const outsOf = new Map();
+    for (const e of model.edges) push(outsOf, e.from, e);
     const intoSink = new Set(model.edges.filter((e) => nodes.get(e.to)?.kind === 'sink').map((e) => e.id));
     const skipped = {};
     const skip = (why) => {
@@ -210,6 +213,21 @@ export function suggestFlow(given, book = null, {limits = limitsOf(given), budge
         return ways;
     };
     const sinkable = (item) => limits.sink && !model.fluids?.includes(item);
+    /**
+     * Where an overflow can take the item that blocks a belt: past the splitters after it, on a run that only this item
+     * goes to, else on the blocked belt itself. On a mixed belt the item would block the way on again.
+     */
+    const relief = (id, item, state) => {
+        const alone = [];
+        const been = new Set([id]);
+        for (const at of been) for (const e of BRANCH.has(nodes.get(edges.get(at).to)?.kind) ? outsOf.get(edges.get(at).to) ?? [] : []) {
+            const offer = state.result.flows.get(e.id)?.offer ?? {};
+            if (been.has(e.id) || !(offer[item] > 0)) continue;
+            been.add(e.id);
+            if (Object.entries(offer).every(([i, v]) => i === item || !(v > 0))) alone.push(e.id);
+        }
+        return [...alone.slice(0, 2), id].filter((x) => !intoSink.has(x));
+    };
     const waysOut = (root, last, state) => {
         switch (root.kind) {
             case 'belt':
@@ -217,7 +235,7 @@ export function suggestFlow(given, book = null, {limits = limitsOf(given), budge
                 const id = runOf.get(root.belt);
                 if (!id) return [];
                 if (root.kind === 'belt') return [wider(id)].filter(Boolean);
-                return sinkable(root.stuck) && !intoSink.has(id) ? [{overflow: [id]}] : [];
+                return sinkable(root.stuck) ? relief(id, root.stuck, state).map((x) => ({overflow: [x]})) : [];
             }
             case 'pipe':
                 return limits.pipe > PIPES[0][0] ? [{pipes: {[root.pipe]: limits.pipe}}] : [];
