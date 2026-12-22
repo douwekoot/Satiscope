@@ -75,6 +75,8 @@ A link can open on 3 devices. A fourth device replaces the oldest one.
 
 The friend's page is replaced by a card. The page cannot tell why the host went away, so the text covers every cause.
 
+- The page checks three times before it says so, and comes back by itself once the host answers again.
+- Switching sharing off, auto-off included, also stops the tunnel. A new quick tunnel has a new address, so friends then need a new link.
 - No answer (sharing off, auto-off, Satiscope closed or the connection dropped): "Sharing stopped", with the world and the time of the last update, and Try again.
 - The host rejects the link (revoked, expired, or replaced by a fourth device): "This link no longer works", without Try again, since the same link fails again.
 

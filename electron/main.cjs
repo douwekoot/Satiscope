@@ -18,6 +18,7 @@
 const {app, BrowserWindow, Menu, Tray, Notification, shell, dialog, screen, session, globalShortcut} = require('electron');
 const {toastFor, SseParser} = require('./notify.cjs');
 const {cornerPosition, circleRects} = require('./overlaywin.cjs');
+const {quitCommand} = require('./quitscript.cjs');
 const {spawn} = require('node:child_process');
 const {parseArgs} = require('node:util');
 const http = require('node:http');
@@ -547,13 +548,7 @@ const openInBrowser = () => shell.openExternal(`${ORIGIN}/`);
 // Stops every Satiscope process of this install: the window, the companion and the autostart watcher (they are all
 // Satiscope.exe). Ending only the window from the taskbar leaves the watcher and companion running.
 function quitEverything() {
-    const q = (v) => v.replace(/'/g, "''");
-    // Every process of this install (all Satiscope.exe: window, companion, watcher) and any process running this
-    // folder's source (node or electron from a checkout).
-    const cmd = `Start-Sleep -Milliseconds 300; $dir='${q(path.dirname(process.execPath))}'; $root='${q(ROOT)}'; ` +
-        `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.ExecutablePath -like "$dir\*" -or ` +
-        `($_.CommandLine -like "*$root\src\*" -and $_.Name -match 'node|electron|Satiscope')) } | ` +
-        `ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
+    const cmd = quitCommand({exe: process.execPath, root: ROOT});
     try {
         spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', cmd], {
             detached: true,
