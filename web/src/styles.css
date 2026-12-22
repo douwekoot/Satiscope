@@ -29,7 +29,7 @@ html, body {
     background: var(--ground);
     color: var(--text);
     font-family: Roboto, 'Segoe UI', system-ui, sans-serif;
-    font-size: 14px;
+    font-size: 13px;
 }
 
 #root {
@@ -2447,4 +2447,20 @@ html.overlay, html.overlay body, html.overlay #root {
 
 .mmroot:hover .mmctl, .mmctl:focus-within {
     opacity: 1;
+}
+
+/* A tag with an icon: icon and text share one centred line (Tabler icons are plain svg, not .anticon). */
+.ant-tag:has(> svg, > .anticon) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ant-tag > svg {
+    vertical-align: 0 !important;
+    margin: 0 !important;
+}
+
+.ant-tag > svg + span, .ant-tag > .anticon + span {
+    margin-inline-start: 0;
 }

@@ -32,12 +32,18 @@ export const themeConfig = {
         fontFamily: "Roboto, 'Segoe UI', system-ui, sans-serif",
         controlItemBgActive: C.border,
         controlItemBgActiveHover: C.border,
-        fontSize: 14,
+        fontSize: 13,
         borderRadius: 0,
         borderRadiusLG: 0,
         borderRadiusSM: 0,
         borderRadiusXS: 0,
-        controlHeight: 32,
+        controlHeight: 30,
+        controlHeightSM: 24,
+        padding: 12,
+        paddingSM: 8,
+        paddingXS: 6,
+        margin: 12,
+        marginSM: 8,
         motion: false,
     },
     components: {
@@ -64,14 +70,23 @@ export const themeConfig = {
             horizontalItemSelectedColor: C.orange,
             activeBarHeight: 2
         },
-        Card: {headerFontSize: 14, colorBgContainer: C.surface},
+        Card: {
+            headerFontSize: 13,
+            headerFontSizeSM: 13,
+            headerHeightSM: 34,
+            headerPaddingSM: 10,
+            bodyPaddingSM: 10,
+            colorBgContainer: C.surface
+        },
         // A sorted column keeps the header fill (text3 on the default sort fill was 4.4:1, under AA).
         Table: {
             headerBg: C.surface,
             headerColor: C.text3,
             rowHoverBg: C.raised,
             rowExpandedBg: C.ground,
-            cellPaddingBlockSM: 6,
+            cellPaddingBlockSM: 5,
+            cellPaddingInlineSM: 10,
+            cellFontSizeSM: 13,
             headerSplitColor: 'transparent',
             headerSortActiveBg: C.surface,
             headerSortHoverBg: C.raised,
@@ -81,7 +96,7 @@ export const themeConfig = {
         Switch: {colorPrimary: C.text2, colorPrimaryHover: C.text, handleBg: C.ink},
         Pagination: {colorPrimary: C.text, colorPrimaryHover: C.white, itemActiveBg: C.raised},
         Segmented: {itemSelectedBg: C.teal, trackBg: C.ground, itemColor: C.text3, itemSelectedColor: C.white},
-        Statistic: {titleFontSize: 12, contentFontSize: 24},
+        Statistic: {titleFontSize: 11, contentFontSize: 18},
         // Messages keep Ant Design's dark showcase surface, text and motion; the type icons stay within the
         // design language: orange for attention (warning), red for errors, neutral grey for info and success.
         Message: {
