@@ -328,8 +328,23 @@ export function buildModel(live, status) {
             rule: fixRule(a),
         })),
     ];
+    // Problems reported by plugins (docs/plugins.md): always "needs attention", listed after the factory's own.
+    const unitById = Object.fromEntries([...machines, ...extractors].map((x) => [x.id, x]));
+    if (!offline) {
+        issues.push(...(live?.plugins?.problems || []).map((x) => ({
+            key: x.key,
+            sev: 'orange',
+            group: 'Plugins',
+            title: x.title,
+            where: x.where,
+            value: x.loss,
+            machines: x.machines.map((id) => unitById[id]).filter(Boolean),
+            rule: x.body,
+            plugin: {id: x.plugin, name: x.name},
+        })));
+    }
     // Biggest consequence first inside each group (no power and derailed, then stopped, then by what is lost).
-    const ORDER = ['Power', 'Trains', 'Supply'].flatMap((g) => rankProblems(issues.filter((i) => i.group === g)));
+    const ORDER = ['Power', 'Trains', 'Supply', 'Plugins'].flatMap((g) => rankProblems(issues.filter((i) => i.group === g)));
 
     const byType = Object.values(machines.reduce((acc, x) => {
         const t = acc[x.name] || (acc[x.name] = {
@@ -359,6 +374,7 @@ export function buildModel(live, status) {
         extractors,
         switches,
         doctor,
+        pluginsHeard: live?.plugins?.heard || [],
         docPoints,
         storage,
         stations,
@@ -380,6 +396,12 @@ export function buildModel(live, status) {
         world: health.world
     };
 }
+
+/* A plugin problem goes away only when its plugin has answered without it: one that is still starting has not said so yet. */
+export const goneFrom = (key, M) => !M.issues.some((i) => i.key === key) && (!key.startsWith('plugin:') || M.pluginsHeard.includes(key.split(':')[1]));
+
+/* Where a problem is, with the plugin that reports it, for lists without a place of their own for the plugin. */
+export const whereOf = (i) => (i.plugin ? [i.where, `${i.plugin.name} plugin`].filter(Boolean).join(' · ') : i.where);
 
 // The doctor diagnosis behind a problem, for "Open in Doctor": a doctor problem is its own, an item that is short
 // world-wide maps to the diagnosis of a line starved of it, a starved area to its first diagnosis. Null when none.
@@ -429,6 +451,18 @@ export function selection(sel, M) {
             mapKey: sel,
             doc: d,
             items: (d.facts || []).map(([label, v], n) => ({key: 'f' + n, label, children: v}))
+        };
+    }
+    if (sel.startsWith('plugin:')) {
+        const i = M.issues.find((x) => x.key === sel);
+        if (!i) return null;
+        return {
+            sev: i.sev,
+            title: i.title,
+            where: i.where,
+            machines: i.machines.length ? i.machines : null,
+            rule: i.rule,
+            items: [{key: 'p', label: 'Plugin', children: i.plugin.name}, ...(i.value ? [{key: 'v', label: 'Loss', children: i.value}] : [])]
         };
     }
     if (sel.startsWith('np-')) {

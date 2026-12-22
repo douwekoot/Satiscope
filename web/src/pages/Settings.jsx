@@ -640,6 +640,7 @@ const PERM_TEXT = {
     'read:live': 'Read live factory data',
     'read:static': 'Read map layers',
     'read:history': 'Read saved history',
+    'problems:raise': 'Add problems to the Dashboard',
     'alerts:raise': 'Raise alerts',
     'alerts:deliver': 'Receive every alert',
     'tips:raise': 'Add tips',

@@ -439,11 +439,44 @@ test('host: an alert or tip without a key stays one problem when only its number
     });
 });
 
+test('host: plugin problems are capped, need their permission and leave with their cause, the world or the plugin', async () => {
+    const infos = [];
+    await withPlugin('p', {permissions: ['read:status', 'problems:raise']}, {
+        'main.js': `export const problems = (s) => Array.from({length: s.n}, (_, i) => ({key: 'k' + (i >> 1), title: 'T' + i, machines: ['m', 7], extra: 1}));`,
+    }, {onChange: () => infos.push(1)}, async (host) => {
+        assert.deepEqual(host.problems(), {heard: [], problems: []}); // not asked yet
+        host.tick({n: 20});
+        const {problems} = await until(() => host.problems().heard.length && host.problems());
+        assert.deepEqual(problems.map((x) => x.title), ['T0', 'T2', 'T4', 'T6', 'T8']); // five, one per key
+        assert.deepEqual(problems[0], {key: 'plugin:p:k0', plugin: 'p', name: 'p', title: 'T0', where: '', loss: '', body: '', machines: ['m']});
+        await until(async () => { // the cause is gone
+            host.tick({n: 0});
+            await new Promise((r) => setTimeout(r, 30));
+            return !host.problems().problems.length;
+        });
+        assert.deepEqual(host.problems().heard, ['p']);
+        host.tick({n: 1});
+        await until(() => host.problems().problems.length);
+        host.reset();
+        assert.deepEqual(host.problems(), {heard: [], problems: []});
+        host.tick({n: 1});
+        await until(() => host.problems().problems.length);
+        await host.update('p', {enabled: false});
+        assert.deepEqual(host.problems(), {heard: [], problems: []});
+    });
+    await withPlugin('q', {permissions: ['read:status']}, {'main.js': `export const problems = () => [{title: 'No'}];`}, {}, async (host) => {
+        host.tick({});
+        await new Promise((r) => setTimeout(r, 200));
+        assert.deepEqual(host.problems().problems, []);
+    });
+});
+
 test('examples: every plugin in examples/plugins is valid and does what it says', async () => {
     const dir = fileURLToPath(new URL('../examples/plugins/', import.meta.url));
     const sent = [];
     const host = new PluginHost({
         dir, block: {}, gapMs: 0,
+        readApi: async () => ({factories: [{id: 'a', state: 'paused'}, {id: 'b', state: 'producing'}]}),
         fetchFn: async (url, init) => {
             sent.push([url, JSON.parse(init.body)]);
             return new Response('');
@@ -456,8 +489,11 @@ test('examples: every plugin in examples/plugins is valid and does what it says'
         for (const p of plugins) await host.update(p.id, {granted: p.permissions, enabled: true});
         await until(() => host.info().plugins.every((p) => p.state === 'running'));
         host.tick({machines: {total: 40, paused: 6}, power: {circuits: [{id: 3, usagePct: 97.4}, {id: 4, usagePct: 20}]}});
-        await until(() => host.extraAlerts().length && host.extraTips().length);
-        assert.deepEqual(host.extraTips().map((t) => [t.topic, t.text]), [['plugin:paused-machines:paused', '6 of 40 machines are paused: turn on the ones you still need.']]);
+        await until(() => host.extraAlerts().length && host.problems().problems.length);
+        assert.deepEqual(host.problems(), {heard: ['paused-machines'], problems: [{
+            key: 'plugin:paused-machines:paused', plugin: 'paused-machines', name: 'Paused machines', title: 'Machines paused', where: '',
+            loss: '6 of 40 machines', body: 'Turn on the ones you still need.', machines: ['a'],
+        }]});
         assert.deepEqual(host.extraAlerts().map((a) => [a.key, a.body]), [['plugin:power-page:circuit-3', 'It uses 97% of its capacity.']]);
         host.deliver([{key: 'k', kind: 'fuse', title: 'Fuse', body: 'b', time: 1}]);
         await until(() => sent.length);
@@ -465,8 +501,8 @@ test('examples: every plugin in examples/plugins is valid and does what it says'
         await host.update('paused-machines', {settings: {atLeast: 10}});
         await until(() => host.info().plugins[0].state === 'running');
         host.tick({machines: {total: 40, paused: 6}});
-        await new Promise((r) => setTimeout(r, 200));
-        assert.deepEqual(host.extraTips(), []);
+        await until(() => host.problems().heard.length);
+        assert.deepEqual(host.problems().problems, []);
     } finally {
         await host.stop();
     }

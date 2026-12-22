@@ -17,7 +17,7 @@ import {
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {gameState, useCompanion, useStaticLayers} from '../companion.jsx';
-import {buildModel, selection} from '../model.jsx';
+import {buildModel, selection, whereOf} from '../model.jsx';
 import {Mark, PowerMeter, RefMark, fmt, isRed} from '../common.jsx';
 import {useStore} from '../store.js';
 import MapCanvas, {prepStatic} from '../map/MapCanvas.jsx';
@@ -178,13 +178,13 @@ export default function Simple({open}) {
                                 <>
                                     <Flex align="center" gap={8} className="simplehead">
                                         <Mark sev={top.sev} size={14}/><b>{s.title}</b><RefMark m={s.mark} sev={s.sev}/>
-                                        <span className="sub simple-where">{s.where}</span>
+                                        <span className="sub simple-where">{top.plugin ? whereOf(top) : s.where}</span>
                                     </Flex>
-                                    <div className="dact" style={{borderLeftColor: ruleCol}}>
+                                    {s.rule ? <div className="dact" style={{borderLeftColor: ruleCol}}>
                                         <div className="ktitle">What to do</div>
                                         <div
                                             className="dacttext">{s.rule}</div>
-                                    </div>
+                                    </div> : null}
                                     <Flex gap={8} wrap className="simpleacts">
                                         <Button size="small" icon={<CheckOutlined/>} onClick={markTopFixed}>Mark fixed</Button>
                                         <Button size="small" onClick={() => open('dashboard', top.key)}>Open in
@@ -214,7 +214,7 @@ export default function Simple({open}) {
                             <div className="simplerows" ref={nextRef}>
                                 {next.length ? next.map((i) => (
                                     <div key={i.key} className="mrow simple-row" role="button" tabIndex={0}
-                                         aria-label={`${i.title}, ${i.where}. Open in Dashboard`}
+                                         aria-label={`${i.title}, ${whereOf(i)}. Open in Dashboard`}
                                          onContextMenu={withContext([{
                                              key: 'dashboard',
                                              icon: <EyeOutlined/>,
@@ -230,7 +230,7 @@ export default function Simple({open}) {
                                         <span className="simple-rowtitle">{i.title}<RefMark m={i.mark}
                                                                                             sev={i.sev}/></span>
                                         <span
-                                            className="sub simple-rowwhere">{i.item ? 'Whole factory' : i.where}</span>
+                                            className="sub simple-rowwhere">{i.item ? 'Whole factory' : whereOf(i)}</span>
                                         <span className="num">{i.value}</span>
                                     </div>
                                 )) : <Typography.Text

@@ -1,5 +1,5 @@
 // Plugin host: finds plugin folders, keeps one child process per enabled plugin with a core module, checks every request
-// the plugin makes against its approved permissions, and collects the alerts and tips plugins raise. See docs/plugins.md.
+// the plugin makes against its approved permissions, and collects the problems, alerts and tips plugins raise. See docs/plugins.md.
 import {fork} from 'node:child_process';
 import {existsSync, readFileSync, realpathSync, statSync} from 'node:fs';
 import {mkdir, readdir, readFile, writeFile} from 'node:fs/promises';
@@ -15,6 +15,7 @@ export const PLUGIN_DEFAULTS = {checkList: false, items: {}};
 const DAY = 24 * 3600 * 1000;
 const MAX_ASKS = 16; // requests one plugin may have open at once
 const LOG_LINES = 60; // per plugin and minute
+const MAX_PROBLEMS = 5; // per plugin, so one plugin cannot bury the factory's own problems
 const MAX_ANSWER = 1e6; // bytes of a web answer a plugin gets
 const str = (v, max) => String(v ?? '').slice(0, max);
 
@@ -110,7 +111,7 @@ export class PluginHost {
         }
         for (const name of names.sort()) {
             const dir = path.join(this.dir, name);
-            const e = {id: name, dir, manifest: null, errors: [], checksum: null, proc: null, error: null, failedAt: null, exports: [], alerts: [], tips: [], last: {}};
+            const e = {id: name, dir, manifest: null, errors: [], checksum: null, proc: null, error: null, failedAt: null, exports: [], problems: null, alerts: [], tips: [], last: {}};
             try {
                 const file = path.join(dir, 'plugin.json');
                 if (statSync(file).size > 64 * 1024) throw new Error('plugin.json is larger than 64 KB');
@@ -347,6 +348,7 @@ export class PluginHost {
 
     #stopProc(e) {
         const proc = e.proc;
+        e.problems = null;
         e.alerts = [];
         e.tips = [];
         if (!proc) return;
@@ -493,9 +495,9 @@ export class PluginHost {
         return {status: res.status, statusText: res.statusText, headers: Object.fromEntries(res.headers), body: await readUpTo(res, MAX_ANSWER)};
     }
 
-    // ---- alerts and tips ---------------------------------------------------------------------------------------
+    // ---- problems, alerts and tips ---------------------------------------------------------------------------------------
 
-    /** Call the rule functions of running plugins with this poll's summary. Results arrive later and are read by extraAlerts/extraTips. */
+    /** Call the rule functions of running plugins with this poll's summary. Results arrive later and are read by problems/extraAlerts/extraTips. */
     tick(summary, {paused = false} = {}) {
         if (paused) return;
         const t = this.now();
@@ -504,7 +506,7 @@ export class PluginHost {
             if (!proc?.ready) continue;
             const g = this.#cfg(e.id).granted;
             const arg = g.includes('read:status') ? summary : null;
-            for (const [fn, perm, field, norm] of [['rules', 'alerts:raise', 'alerts', normAlerts], ['tips', 'tips:raise', 'tips', normTips]]) {
+            for (const [fn, perm, field, norm] of [['problems', 'problems:raise', 'problems', normProblems], ['rules', 'alerts:raise', 'alerts', normAlerts], ['tips', 'tips:raise', 'tips', normTips]]) {
                 if (!e.exports.includes(fn) || !g.includes(perm) || e.last[fn]?.busy || t - (e.last[fn]?.at ?? 0) < this.gapMs) continue;
                 const st = (e.last[fn] = {busy: true, at: t});
                 const {epoch} = this;
@@ -524,9 +526,16 @@ export class PluginHost {
     reset() {
         this.epoch++;
         for (const e of this.entries.values()) {
+            e.problems = null;
             e.alerts = [];
             e.tips = [];
         }
+    }
+
+    /** What plugins add to the problem list. `heard`: the plugins that have answered, so a problem that is missing is really gone. */
+    problems() {
+        const from = [...this.entries.values()].filter((e) => e.proc?.ready && e.problems);
+        return {heard: from.map((e) => e.id), problems: from.flatMap((e) => e.problems)};
     }
 
     extraAlerts() {
@@ -572,8 +581,26 @@ export class PluginHost {
     }
 }
 
-// A key for an alert or tip that names none: its text with the numbers left out, so "at 96%" and "at 97%" are one problem.
+// A key for a problem, alert or tip that names none: its text with the numbers left out, so "at 96%" and "at 97%" are one problem.
 const textKey = (text) => str(text, 200).replace(/\d+(?:[.,]\d+)?/g, '#');
+
+function normProblems(e, res) {
+    if (res == null) return [];
+    if (!Array.isArray(res)) throw new Error('returned the wrong shape');
+    const byKey = new Map();
+    for (const p of res) {
+        if (byKey.size >= MAX_PROBLEMS) break;
+        if (!p || typeof p.title !== 'string' || !p.title.trim()) throw new Error('returned a problem without a title');
+        const key = `plugin:${e.id}:${str(p.key ?? textKey(p.title), 80)}`;
+        if (byKey.has(key)) continue;
+        byKey.set(key, {
+            key, plugin: e.id, name: e.manifest.name,
+            title: str(p.title, 80), where: str(p.where, 80), loss: str(p.loss, 40), body: str(p.body, 300),
+            machines: (Array.isArray(p.machines) ? p.machines : []).slice(0, 500).filter((id) => typeof id === 'string').map((id) => str(id, 200)),
+        });
+    }
+    return [...byKey.values()];
+}
 
 function normAlerts(e, res) {
     if (res == null) return [];

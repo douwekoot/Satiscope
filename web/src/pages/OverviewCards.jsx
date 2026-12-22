@@ -1,7 +1,7 @@
 // The Overview's first screen: six cards, two per row, each opening its page.
 import {Button, Progress} from 'antd';
 import {RightOutlined} from '@ant-design/icons';
-import {trainWhere} from '../model.jsx';
+import {trainWhere, whereOf} from '../model.jsx';
 import {Mark, RefMark, fmt} from '../common.jsx';
 import {useWorkList} from '../workdata.js';
 import {useHistory} from '../history.jsx';
@@ -76,7 +76,7 @@ export default function OverviewCards({M, rows, saved, go, onAll, onOpen, menuOf
                 <TileKey states={['unpowered', 'attn', 'blocked', 'idle', 'producing']}/></>}
             </Box>
             <Box title="Problems" note={`${M.ORDER.length}`} open="Dashboard" onOpen={() => go('dashboard')}>
-                {(n) => (M.ORDER.length ? M.ORDER.slice(0, n).map((i) => <Row key={i.key} sev={i.sev} mark={i.mark} a={i.title} b={i.item ? '' : i.where} v={i.value} onClick={() => go('dashboard', i.key)}/>) : <p className="ovnone">No problems</p>)}
+                {(n) => (M.ORDER.length ? M.ORDER.slice(0, n).map((i) => <Row key={i.key} sev={i.sev} mark={i.mark} a={i.title} b={i.item ? '' : whereOf(i)} v={i.value} onClick={() => go('dashboard', i.key)}/>) : <p className="ovnone">No problems</p>)}
             </Box>
             <Box title="Power" note={f?.power ? forecastClause(f) : ''} open="Power" onOpen={() => go('power')} cls="powbox">
                 {p ? <Spark data={res.data} cap={p.cap || 1}/> : <p className="ovnone">{saved ? 'Live data only. Power needs the Ficsit Remote Monitoring mod.' : 'No power data yet'}</p>}

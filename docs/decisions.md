@@ -8,6 +8,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - Satiscope is a free, open-source hobby project. Never sell it. (2026-11-30)
 - Licence is MIT. GPL-3.0 tools are reference only. (2026-11-28)
 - No bloat. Approved additions: save backups, map pins and notes, player marker with follow mode. Dropped: logistics ledger, co-op save handover, second-monitor layout and pop-out windows.
+- Plugins put what they find in the Dashboard's Problems list. There is no separate tips list. (2026-12-22)
 - Plugins come before public launch. v1 is core-side only, in a separate process, with a curated list and a warning badge for the rest. (2026-12-04)
 - Phone view may accept LAN connections. Control actions may store and use FRM's token. (2026-11-28)
 - It is a hobby project for sharing and iterating, not for winning users. Don't frame it as competing with other tools. (2026-12-04)

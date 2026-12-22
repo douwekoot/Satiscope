@@ -213,7 +213,10 @@ export async function startCore(o = {}) {
             curatedFile: demo || !USER_DIR ? null : path.join(USER_DIR, 'plugins-curated.json'),
             persist: (block) => (demo || !settingsFile ? null : saveSetting(settingsFile, 'plugins', block)),
             log: (m) => log(m),
-            onChange: (info) => server?.broadcast('plugins', info),
+            onChange: (info) => {
+                server?.broadcast('plugins', info);
+                server?.setPluginProblems(plugins.problems()); // a plugin turned off takes its problems along, also without a next poll
+            },
             readApi: (p) => localGet(port, p),
         });
         // The system plugin for Multiplayer: installs cloudflared on request (src/cloudflared.js).
@@ -354,7 +357,7 @@ export async function startCore(o = {}) {
         const world = name ?? playedWorld;
         const summary = analyze(hist);
         const pausedNow = !![].concat(snap.data.getSessionInfo ?? [])[0]?.IsPaused;
-        const extra = {vehicles: vehicleWatch.update(snap.data, snap.time, {paused: pausedNow}), sink: sinkWatch.update(snap.data, snap.time, {paused: pausedNow})};
+        const extra = {vehicles: vehicleWatch.update(snap.data, snap.time, {paused: pausedNow}), sink: sinkWatch.update(snap.data, snap.time, {paused: pausedNow}), plugins: plugins?.problems()};
         summary.vehicles = vehicleSummary(extra.vehicles);
         const text = formatSummary(summary);
         retries = 0;

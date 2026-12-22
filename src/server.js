@@ -251,7 +251,7 @@ export class CompanionServer {
         const state = {
             time: now,
             world: this.health?.world ?? null,
-            live: this.live,
+            live: {...this.live, plugins: undefined}, // a plugin may be off or gone at the next start
             health: this.health,
             summaryText: this.summaryText
         };
@@ -359,6 +359,7 @@ export class CompanionServer {
         this.live.vehicles = extra.vehicles ?? [];
         Object.assign(this.live, stationsOf(snapshot.data));
         this.live.sink = extra.sink ?? null;
+        this.live.plugins = extra.plugins ?? {heard: [], problems: []}; // what plugins add to the problem list
         this.recipes.learn(snapshot.data?.getFactory);
         this.recipes.learnLayers(this.live);
         // Storage use needs history: the watch remembers when each storage last changed (paused time excluded).
@@ -382,6 +383,13 @@ export class CompanionServer {
         this.#writeCache(now);
         this.worlds?.seen(this.health?.world);
         this.broadcast('status', this.status());
+        if (!this.worlds?.view) this.broadcast('live', this.live);
+    }
+
+    /** Plugins changed between polls. Only for a state that came from a poll: saves and stored states carry no plugin problems. */
+    setPluginProblems(p) {
+        if (!this.live?.plugins || JSON.stringify(this.live.plugins) === JSON.stringify(p)) return;
+        this.live = {...this.live, plugins: p}; // a new object: cached answers are kept per object
         if (!this.worlds?.view) this.broadcast('live', this.live);
     }
 
