@@ -59,6 +59,9 @@ export class Poller extends EventEmitter {
         this.pushedAt = {}; // endpoint -> last time the socket delivered it
         this.pulled = {}; // endpoint -> {data, time}: fetched over HTTP because the socket does not deliver it
         this.unpushed = '';
+        this.connection = 0; // counts lost connections: answers from before the last one are not used
+        this.lostAt = 0;
+        this.asked = false; // the top-up has run on this connection
         this.history = []; // oldest first; each: { time, durationMs, data: {endpoint: json}, errors: {endpoint: msg} }
         this.online = null; // unknown until the first cycle
         this.backoffMs = backoffStartMs;
@@ -75,7 +78,7 @@ export class Poller extends EventEmitter {
         this.running = true;
         if (this.socket?.available) {
             this.socket.on('cycle', this.#onPush);
-            this.socket.on('close', () => this.#setFeed('poll'));
+            this.socket.on('close', this.#onClose);
             this.socket.start();
         }
         this.#loop();
@@ -85,6 +88,7 @@ export class Poller extends EventEmitter {
         this.running = false;
         clearTimeout(this.timer);
         this.socket?.off('cycle', this.#onPush);
+        this.socket?.off('close', this.#onClose);
         this.socket?.stop();
     }
 
@@ -113,6 +117,17 @@ export class Poller extends EventEmitter {
         this.emit('feed', feed);
     }
 
+    // FRM goes away when a world is left, and the next one may be another world: nothing kept from before may be mixed
+    // into its pushes (the world's name is one of the endpoints FRM does not push).
+    #onClose = () => {
+        this.connection++;
+        this.lostAt = Date.now();
+        this.pulled = {};
+        this.pushedAt = {};
+        this.asked = false;
+        this.#setFeed('poll');
+    };
+
     // Endpoints the socket does not deliver (FRM may not push every endpoint) are fetched over HTTP at the poll interval.
     async #topUp() {
         const now = Date.now();
@@ -124,7 +139,9 @@ export class Poller extends EventEmitter {
         }
         const due = missing.filter((e) => !(now - (this.pulled[e]?.time ?? 0) < this.intervalMs - 50));
         if (!due.length) return;
+        const connection = this.connection;
         const results = await Promise.allSettled(due.map((e) => this.fetchFn(e, {host: this.host, timeoutMs: this.timeoutMs})));
+        if (connection !== this.connection) return;
         results.forEach((r, i) => {
             if (r.status === 'fulfilled') this.pulled[due[i]] = {data: r.value, time: now};
         });
@@ -135,16 +152,34 @@ export class Poller extends EventEmitter {
         const errors = Object.fromEntries(Object.entries(b.errors).map(([k, v]) => [k, v?.message ?? String(v)]));
         if (!Object.keys(b.data).length) return;
         for (const e of [...Object.keys(b.data), ...Object.keys(b.errors)]) this.pushedAt[e] = b.time;
+        // The first pushes after a lost connection lack what FRM does not push. Wait for the answer instead of guessing.
+        if (this.connection && !this.asked) {
+            this.#setFeed('push');
+            this.#askFirst();
+            return;
+        }
         // What this push lacks: the HTTP top-up, else the last snapshot's copy.
         const data = {...b.data};
         for (const e of this.endpoints) {
             if (e in data || e in errors) continue;
             if (this.pulled[e]) data[e] = this.pulled[e].data;
-            else if (this.latest?.data && e in this.latest.data) data[e] = this.latest.data[e];
+            else if (this.latest?.time > this.lostAt && e in this.latest.data) data[e] = this.latest.data[e];
         }
         this.#setFeed('push');
         this.#took({time: b.time, durationMs: 0, data, errors, via: 'push'});
     };
+
+    async #askFirst() {
+        if (this.asking) return;
+        this.asking = true;
+        const connection = this.connection;
+        try {
+            await this.#topUp();
+        } finally {
+            this.asking = false;
+            if (connection === this.connection) this.asked = true; // also when FRM gave no answer: go on without it
+        }
+    }
 
     /** Runs one cycle. Returns the delay before the next cycle. */
     async pollOnce() {

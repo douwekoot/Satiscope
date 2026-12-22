@@ -15,6 +15,7 @@ import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {fetchEndpoint, DEFAULT_HOST} from './frm.js';
 import {loadConfig, USER_DIR} from './config.js';
+import {loadedWorld} from './watchsession.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Installed app (Satiscope.exe --watch runs this file through Electron as Node): the install folder may not be
@@ -60,7 +61,7 @@ export function gameRunning() {
     });
 }
 
-/** Loaded world name, or null when FRM is not answering (game in main menu, loading, or FRM server off). */
+/** Loaded world name, or null when FRM is not answering. Only while no companion runs (src/watchsession.js). */
 export async function currentSession(host) {
     try {
         const s = await fetchEndpoint('getSessionInfo', {host, timeoutMs: 5000});
@@ -81,16 +82,6 @@ const portOf = () => {
     const i = companionArgs.indexOf('--port');
     return i >= 0 ? companionArgs[i + 1] : String(cfg.port);
 };
-
-/** True when something already answers as a companion on our port (started by hand, by `npm run dev`, or by the app itself). */
-async function companionUp() {
-    try {
-        const res = await fetch(`http://127.0.0.1:${portOf()}/api/status`, {signal: AbortSignal.timeout(2000)});
-        return res.ok;
-    } catch {
-        return false;
-    }
-}
 
 function startCompanion() {
     const out = path.join(logDir, 'companion.log');
@@ -180,12 +171,12 @@ async function tick() {
         state('waiting for the game');
         return stopCompanion('game closed');
     }
-    const session = await currentSession(opts.host);
+    const {session, companion} = await loadedWorld({port: portOf(), ownChild: !!child, askFrm: () => currentSession(opts.host)});
     if (session && (!opts.session || session === opts.session)) {
         missStreak = 0;
         state(`world ${session} loaded`);
         if (!child) {
-            if (await companionUp()) state(`world ${session} loaded, a companion already runs on port ${portOf()}: using it`);
+            if (companion) state(`world ${session} loaded, a companion already runs on port ${portOf()}: using it`);
             else maybeStart();
         }
     } else if (session) {

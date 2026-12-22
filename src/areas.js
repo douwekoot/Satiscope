@@ -380,9 +380,11 @@ export function areasOf(live = {}, ctx = {}, opts = {}) {
     if (mega) mega.hub = true;
 
     areas.sort((a, b) => b.machines + b.generators - (a.machines + a.generators) || a.x - b.x);
+    // Lasting ids when the caller keeps them (src/areaids.js), else numbers by size.
+    const ids = o.idsFor?.(areas.map((a) => ({x: a.x, y: a.y, box: a.box, ids: [...a._prod, ...a._gens, ...a._extr].map((m) => m.id).filter(Boolean)})));
     const seen = {};
     areas.forEach((a, i) => {
-        a.id = `A${i + 1}`;
+        a.id = ids?.[i] ?? `A${i + 1}`;
         seen[a.name] = (seen[a.name] || 0) + 1;
         if (seen[a.name] > 1) a.name = `${a.name} ${seen[a.name]}`;
     });

@@ -57,6 +57,11 @@ function valueOk(name, value) {
     return shapeOk(value, 1);
 }
 
+/** What pages hear after a write: which keys moved on, and to which revision. */
+export const boardEvent = (world, body) => ({
+    world, rev: body?.rev ?? null, keys: Object.fromEntries(Object.entries(body?.keys || {}).map(([k, v]) => [k, v.rev])),
+});
+
 export class BoardStore {
     #dir;
     #now;

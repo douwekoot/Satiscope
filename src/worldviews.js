@@ -271,6 +271,7 @@ export class WorldViews {
         if (name === this.playing || (s.online && name === s.health?.world)) throw new Error('Not while this world is being played');
         s.history?.deleteWorld(name);
         if (s.cacheFile) await deleteWorldState(s.cacheFile, name);
+        s.areaIds.forget(name);
         for (const key of ['areaEdits', 'floorNames']) {
             if (!s[key][name]) continue;
             const next = {...s[key]};

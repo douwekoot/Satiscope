@@ -5,7 +5,8 @@ import {EventEmitter} from 'node:events';
 import {existsSync} from 'node:fs';
 import path from 'node:path';
 
-const URL_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
+// Not api.trycloudflare.com: cloudflared names that one when it could not get a tunnel.
+const URL_RE = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/i;
 
 /** cloudflared on the PATH as a full path. Windows would otherwise look in the current folder first. */
 export function findOnPath(env = process.env, platform = process.platform) {
@@ -14,6 +15,12 @@ export function findOnPath(env = process.env, platform = process.platform) {
         if (dir && path.isAbsolute(dir) && existsSync(path.join(dir, name))) return path.join(dir, name);
     }
     return null;
+}
+
+/** The last error cloudflared printed, short enough for the Sharing card. */
+function reasonIn(text) {
+    const line = text.split(/\r?\n/).filter((l) => /\bERR\b|error|failed/i.test(l)).at(-1);
+    return line ? line.replace(/^\S*\d{4}-\d\d-\d\dT\S+\s+/, '').replace(/^ERR\s+/, '').trim().slice(0, 200) : '';
 }
 
 export class Tunnel extends EventEmitter {
@@ -35,6 +42,7 @@ export class Tunnel extends EventEmitter {
         this.url = null;
         this.message = null;
         this.stopping = false;
+        this.failed = false; // the last run ended by itself: its message stays until the next start or stop
     }
 
     info() {
@@ -60,7 +68,7 @@ export class Tunnel extends EventEmitter {
             }
             return false;
         }
-        if (this.state === 'error' && !this.child) {
+        if (this.state === 'error' && !this.child && !this.failed) {
             this.state = 'stopped';
             this.message = null;
         }
@@ -91,6 +99,7 @@ export class Tunnel extends EventEmitter {
     async start(port) {
         if (this.child || this.starting) return this.info();
         this.stopping = false;
+        this.failed = false;
         this.url = null;
         this.message = null;
         this.state = 'starting';
@@ -121,7 +130,7 @@ export class Tunnel extends EventEmitter {
         this.child = child;
         let seen = '';
         const read = (chunk) => {
-            if (this.url) return;
+            if (this.url || this.stopping) return;
             seen = (seen + chunk).slice(-4000);
             const m = URL_RE.exec(seen);
             if (!m) return;
@@ -149,9 +158,17 @@ export class Tunnel extends EventEmitter {
         child.once('exit', () => {
             clearTimeout(timer);
             if (this.child !== child) return;
+            const hadUrl = !!this.url;
             this.child = null;
             this.url = null;
-            this.state = this.stopping || !this.message ? 'stopped' : 'error';
+            this.failed = !this.stopping;
+            if (this.stopping) this.message = null;
+            else if (hadUrl) this.message = 'The tunnel stopped. Start it again and send friends a new link.';
+            else if (!this.message) {
+                const why = reasonIn(seen);
+                this.message = `The tunnel stopped before it gave an address${why ? `: ${why}` : ''}`;
+            }
+            this.state = this.failed ? 'error' : 'stopped';
             this.emit('stop');
         });
         return this.info();
@@ -166,6 +183,11 @@ export class Tunnel extends EventEmitter {
 
     stop() {
         this.stopping = true;
+        if (this.failed) {
+            this.failed = false;
+            this.state = 'stopped';
+            this.message = null;
+        }
         if (!this.child) return Promise.resolve(this.info());
         const c = this.child;
         return new Promise((resolve) => {
