@@ -4,6 +4,7 @@ import http from 'node:http';
 import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {folderChecksum, pathPermission, settingValues, validateManifest, validHost} from '../src/plugins/manifest.js';
 import {PluginHost, cleanPluginsBlock} from '../src/plugins/host.js';
 import {pluginRoutes} from '../src/plugins/routes.js';
@@ -35,6 +36,8 @@ test('manifest: refuses wrong ids, permissions, entries and API versions', () =>
     bad(good({permissions: ['net:127.0.0.1']}), 'unknown permission');
     bad(good({core: {entry: '../x.js'}}), 'core.entry');
     bad(good({core: {entry: '/etc/x.js'}}), 'core.entry');
+    bad(good({core: {entry: 'Data/x.js'}}), 'core.entry'); // data/ is outside the checksum
+    bad(good({core: undefined, page: {title: 'P', entry: 'data/index.html'}}), 'own folder');
     bad(good({api: 2}), 'needs plugin API 2');
     bad(good({version: 'one'}), 'SemVer');
     bad(good({core: undefined}), 'needs a core.entry');
@@ -263,6 +266,7 @@ test('host: the curated list gives the verified badge only for an unchanged, lis
         await host.stop();
         const again = new PluginHost({dir: root, block: {checkList: true}, fetchFn, curatedFile: path.join(root, '.cache.json')});
         await again.start();
+        await again.listReady;
         assert.equal(again.info().plugins[0].badge, 'uncurated', 'changed files lose the badge');
         await again.stop();
         await host.setCheckList(false);
@@ -278,12 +282,193 @@ test('host: a failing list request leaves every plugin uncurated and says why', 
         await plugin(root, 'p', {permissions: [], page: {title: 'P', entry: 'page/index.html'}}, {'page/index.html': 'x'});
         const host = new PluginHost({dir: root, block: {checkList: true}, fetchFn: async () => new Response('no', {status: 404})});
         await host.start();
+        await host.listReady;
         const info = host.info();
         assert.match(info.listError, /404/);
         assert.equal(info.plugins[0].badge, 'uncurated');
         await host.stop();
     } finally {
         await rm(root, {recursive: true, force: true});
+    }
+});
+
+// Runs one plugin named `id` and hands over the host once it is running.
+async function withPlugin(id, manifest, files, opts, fn) {
+    const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
+    const host = new PluginHost({dir: root, block: {}, gapMs: 0, ...opts});
+    try {
+        await plugin(root, id, {core: {entry: 'main.js'}, ...manifest}, files);
+        await host.start();
+        await host.update(id, {granted: manifest.permissions, enabled: true});
+        await until(() => host.info().plugins[0].state !== 'starting');
+        await fn(host, root);
+    } finally {
+        await host.stop();
+        await rm(root, {recursive: true, force: true});
+    }
+}
+
+test('sandbox: a plugin reaches no files, network, programs or loader of its own', async () => {
+    const outside = fileURLToPath(new URL('../package.json', import.meta.url));
+    const tries = {
+        fs: `import('node:fs')`, fsShort: `import('fs')`, net: `import('node:net')`, http: `import('node:http')`, dns: `import('node:dns')`,
+        child: `import('node:child_process')`, worker: `import('node:worker_threads')`, module: `import('node:module')`,
+        proc: `import('node:process')`, vm: `import('node:vm')`, sqlite: `import('node:sqlite')`,
+        file: `import(${JSON.stringify(new URL('../src/plugins/manifest.js', import.meta.url).href)})`,
+        json: `import(${JSON.stringify(new URL('../package.json', import.meta.url).href)}, {with: {type: 'json'}})`,
+        above: `import('../other/main.js')`, inline: `import('data:text/javascript,export default 1')`,
+        data: `import('./data/late.js')`, dataEncoded: `import('./d%61ta/late.js')`,
+        cjs: `import('./cjs.js')`, cjsExt: `import('./cjs.cjs')`,
+        processGlobal: `Promise.resolve().then(() => process.pid)`, socket: `Promise.resolve().then(() => new WebSocket('wss://example.com'))`,
+        fetch: `Promise.resolve().then(() => fetch('https://example.com'))`,
+    };
+    const main = `
+import {createHash} from 'node:crypto';
+import {word} from './lib/word.js';
+const out = [{title: 'ok ' + word + ' ' + createHash('sha256').update('x').digest('hex').length}];
+${Object.entries(tries).map(([k, v]) => `try { await ${v}; out.push({title: ${JSON.stringify(k)}}); } catch {}`).join('\n')}
+export const rules = () => out;`;
+    await withPlugin('box', {permissions: ['alerts:raise']}, {
+        'main.js': main, 'lib/word.js': `export const word = 'fine';`, 'data/late.js': 'export default 1;',
+        'cjs.js': `require('fs').readFileSync(${JSON.stringify(outside)});`, 'cjs.cjs': `module.constructor._load('net');`,
+    }, {}, async (host) => {
+        assert.equal(host.info().plugins[0].error, null);
+        host.tick({});
+        const alerts = await until(() => host.extraAlerts().length && host.extraAlerts());
+        assert.deepEqual(alerts.map((a) => a.title), ['ok fine 64'], 'every other line is something the plugin should not reach');
+    });
+});
+
+test('sandbox: a plugin that eats memory or never returns is stopped alone', async () => {
+    await withPlugin('hog', {permissions: ['alerts:raise']}, {'main.js': 'export function rules() { const a = []; for (;;) a.push({a: [1, 2, 3]}); }'}, {memoryMb: 32, callMs: 30000}, async (host) => {
+        host.tick({});
+        await until(() => host.info().plugins[0].state === 'failed', 20000);
+        assert.match(host.info().plugins[0].error, /^Stopped/);
+    });
+    await withPlugin('loop', {permissions: ['alerts:raise']}, {'main.js': 'export function rules() { for (;;) {} }'}, {callMs: 200}, async (host) => {
+        host.tick({});
+        const {child} = host.entries.get('loop').proc;
+        await until(() => host.info().plugins[0].state === 'failed');
+        await until(() => child.signalCode === 'SIGKILL' || child.exitCode !== null);
+    });
+});
+
+test('host: changing an option while a rule runs restarts the plugin instead of failing it', async () => {
+    await withPlugin('busy', {permissions: ['alerts:raise'], settings: [{key: 'n', label: 'N', type: 'number', default: 1}]},
+        {'main.js': `export async function rules(s, ctx) { await new Promise((r) => setTimeout(r, 300)); return [{title: 'n ' + ctx.settings.n, key: 'n'}]; }`}, {}, async (host) => {
+            host.tick({});
+            await host.update('busy', {settings: {n: 2}});
+            await until(() => host.info().plugins[0].state !== 'starting');
+            assert.equal(host.info().plugins[0].state, 'running');
+            host.tick({});
+            assert.equal((await until(() => host.extraAlerts()[0])).title, 'n 2');
+        });
+});
+
+test('host: another world drops what plugins said, also from a call still running', async () => {
+    await withPlugin('w', {permissions: ['read:status', 'alerts:raise']}, {'main.js': `export async function rules(s) { await new Promise((r) => setTimeout(r, 100)); return [{title: s.world}]; }`}, {}, async (host) => {
+        host.tick({world: 'one'});
+        host.reset();
+        await new Promise((r) => setTimeout(r, 300));
+        assert.deepEqual(host.extraAlerts(), []);
+        host.tick({world: 'two'});
+        assert.equal((await until(() => host.extraAlerts()[0])).title, 'two');
+        host.reset();
+        assert.deepEqual(host.extraAlerts(), []);
+    });
+});
+
+test('host: a plugin turned off stops even when the settings file cannot be written', async () => {
+    let broken = false;
+    await withPlugin('p', {permissions: []}, {'main.js': ''}, {
+        persist: () => {
+            if (broken) throw new Error('disk full');
+        },
+    }, async (host) => {
+        broken = true;
+        await assert.rejects(host.update('p', {enabled: false}), /not saved: disk full/);
+        assert.equal(host.info().plugins[0].state, 'off');
+        assert.equal(host.entries.get('p').proc, null);
+        await assert.rejects(host.setCheckList(false), /disk full/);
+    });
+});
+
+test('host: a slow curated list does not hold up the start', async () => {
+    const host = new PluginHost({dir: null, block: {checkList: true}, fetchFn: () => new Promise(() => {})});
+    await host.start();
+    assert.equal(host.info().listCheckedAt, null);
+    await host.stop();
+});
+
+test('host: log lines, open requests and web answers are capped', async () => {
+    const lines = [];
+    let open = 0, most = 0;
+    await withPlugin('loud', {permissions: ['read:live', 'alerts:raise', 'net:hooks.example.com']}, {
+        'main.js': `export async function rules(s, ctx) {
+          for (let i = 0; i < 500; i++) ctx.log('line', i);
+          const r = await Promise.allSettled(Array.from({length: 40}, () => ctx.get('/api/live')));
+          const text = await (await ctx.fetch('https://hooks.example.com/big')).text();
+          return [{title: r.filter((x) => x.status === 'rejected').length + ' refused, ' + text.length}];
+        }`,
+    }, {
+        log: (m) => lines.push(m),
+        readApi: async () => {
+            most = Math.max(most, ++open);
+            await new Promise((r) => setTimeout(r, 50));
+            open--;
+            return {};
+        },
+        fetchFn: async () => new Response(new ReadableStream({pull: (c) => c.enqueue(new Uint8Array(65536).fill(120))})), // never ends
+    }, async (host) => {
+        host.tick({});
+        assert.equal((await until(() => host.extraAlerts()[0])).title, '24 refused, 1000000');
+        assert.equal(most, 16);
+        assert.equal(lines.length, 61);
+        assert.match(lines.at(-1), /the rest is dropped/);
+    });
+});
+
+test('host: an alert or tip without a key stays one problem when only its numbers change', async () => {
+    await withPlugin('nokey', {permissions: ['alerts:raise', 'tips:raise']}, {
+        'main.js': `let n = 95; export const rules = () => [{title: 'Tank at ' + n++ + '%'}]; export const tips = () => [{text: 'Tank at ' + n++ + '%'}];`,
+    }, {}, async (host) => {
+        host.tick({});
+        await until(() => host.extraAlerts().length && host.extraTips().length);
+        assert.equal(host.extraAlerts()[0].key, 'plugin:nokey:Tank at #%');
+        assert.equal(host.extraTips()[0].topic, 'plugin:nokey:Tank at #%');
+    });
+});
+
+test('examples: every plugin in examples/plugins is valid and does what it says', async () => {
+    const dir = fileURLToPath(new URL('../examples/plugins/', import.meta.url));
+    const sent = [];
+    const host = new PluginHost({
+        dir, block: {}, gapMs: 0,
+        fetchFn: async (url, init) => {
+            sent.push([url, JSON.parse(init.body)]);
+            return new Response('');
+        },
+    });
+    try {
+        await host.start();
+        const {plugins} = host.info();
+        assert.deepEqual(plugins.map((p) => [p.id, p.errors]), [['paused-machines', []], ['power-page', []], ['webhook-alerts', []]]);
+        for (const p of plugins) await host.update(p.id, {granted: p.permissions, enabled: true});
+        await until(() => host.info().plugins.every((p) => p.state === 'running'));
+        host.tick({machines: {total: 40, paused: 6}, power: {circuits: [{id: 3, usagePct: 97.4}, {id: 4, usagePct: 20}]}});
+        await until(() => host.extraAlerts().length && host.extraTips().length);
+        assert.deepEqual(host.extraTips().map((t) => [t.topic, t.text]), [['plugin:paused-machines:paused', '6 of 40 machines are paused: turn on the ones you still need.']]);
+        assert.deepEqual(host.extraAlerts().map((a) => [a.key, a.body]), [['plugin:power-page:circuit-3', 'It uses 97% of its capacity.']]);
+        host.deliver([{key: 'k', kind: 'fuse', title: 'Fuse', body: 'b', time: 1}]);
+        await until(() => sent.length);
+        assert.deepEqual(sent, [['https://hooks.example.com/satiscope', {title: 'Fuse', body: 'b'}]]);
+        await host.update('paused-machines', {settings: {atLeast: 10}});
+        await until(() => host.info().plugins[0].state === 'running');
+        host.tick({machines: {total: 40, paused: 6}});
+        await new Promise((r) => setTimeout(r, 200));
+        assert.deepEqual(host.extraTips(), []);
+    } finally {
+        await host.stop();
     }
 });
 
