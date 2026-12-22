@@ -6,7 +6,7 @@
 // Items are the game's class names (Desc_IronIngot_C). Rates are per minute; fluids in m³.
 // Everything the model has to assume or cannot read is listed in `report`, so a wrong prediction can be traced.
 
-import {stacksOf, productivityOf} from './savefacts.js';
+import {stacksOf, productivityOf, isOn} from './savefacts.js';
 import {BELTS, PIPES} from './doctor.js';
 
 const LEVEL = /^Persistent_Level:PersistentLevel\./;
@@ -131,7 +131,7 @@ function poweredBy(objects) {
         }
         else if (cls === 'FGPowerInfoComponent' && (num(val(o, 'mBaseProduction')) > 0 || num(val(o, 'mDynamicProductionCapacity')) > 0)) feeds.push(id.slice(0, id.lastIndexOf('.')));
         else if (/^Build_PowerStorage/i.test(cls)) feeds.push(id);
-        else if (/^Build_(Priority)?PowerSwitch/i.test(cls) && val(o, 'mIsSwitchOn') === true) switches.push(id);
+        else if (/^Build_(Priority)?PowerSwitch/i.test(cls) && isOn(o, 'mIsSwitchOn')) switches.push(id);
     }
     if (!circuitOf.size) return null;
     for (const id of switches) {
@@ -277,7 +277,7 @@ export function flowGraph(objects, book) {
         } else {
             const clock = num(val(o, 'mCurrentPotential'), 1);
             const boost = num(val(o, 'mCurrentProductionBoost'), 1);
-            let off = val(o, 'mIsProductionPaused') === true ? 'paused' : null;
+            let off = isOn(o, 'mIsProductionPaused') ? 'paused' : null;
             if (!off && kind !== 'generator' && (powered ? !powered.has(id) : wired.get(id) === false)) off = 'unpowered';
             const node = add(o, id, cls, kind, {in: [], out: [], off, clock, boost, measured: productivityOf(o)});
             if (off === 'unpowered') node.grid = powered?.gridOf(id) ?? null;
@@ -447,7 +447,7 @@ const LIQUID_PLATFORM = 3200; // m3 in a platform for liquids
  * holds cargo. Without the game's transfer times (other vehicles) it counts as served.
  */
 function unserved(o, stacks) {
-    const loads = val(o, 'mIsInLoadMode') !== false;
+    const loads = !o.properties?.mIsInLoadMode || isOn(o, 'mIsInLoadMode'); // the save leaves out the default, loading
     const since = val(o, loads ? 'mTimeSinceLastLoadTransferUpdate' : 'mTimeSinceLastUnloadTransferUpdate');
     if (since === undefined || num(since) < SERVED_S) return false;
     return stacks.some((s) => s.item) === loads;

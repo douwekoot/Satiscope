@@ -13,6 +13,14 @@ const clsOf = (path) => {
     return (i >= 0 ? s.slice(i + 1) : s) || null;
 };
 const val = (o, k) => o?.properties?.[k]?.value;
+/**
+ * An on/off setting. The parser (4.1.2) reads every one of the current save format as false: it compares the flag bit
+ * 0x10 with 1. The tag's flags hold the real value; older formats come without flags and are read right.
+ */
+export const isOn = (o, k) => {
+    const p = o?.properties?.[k];
+    return p?.value === true || ((p?.flags ?? 0) & 0x10) !== 0;
+};
 const vals = (o, k) => o?.properties?.[k]?.values;
 const fin = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
 
@@ -76,8 +84,8 @@ export function saveFacts(objects) {
                 recipe: clsOf(val(o, 'mCurrentRecipe')?.pathName),
                 clock: fin(val(o, 'mCurrentPotential')) ?? 1,
                 productivity: productivityOf(o),
-                producing: val(o, 'mIsProducing') === true,
-                paused: val(o, 'mIsProductionPaused') === true,
+                producing: isOn(o, 'mIsProducing'),
+                paused: isOn(o, 'mIsProductionPaused'),
                 fuel: clsOf(val(o, 'mCurrentFuelClass')?.pathName),
                 input: stacksOf(ref(o, 'mInputInventory') ?? ref(o, 'mFuelInventory')),
                 output: stacksOf(ref(o, 'mOutputInventory')),
@@ -92,7 +100,7 @@ export function saveFacts(objects) {
             out.switches.push({
                 id, cls, ...at,
                 tag: String(val(o, 'mBuildingTag') ?? ''),
-                on: val(o, 'mIsSwitchOn') === true,
+                on: isOn(o, 'mIsSwitchOn'),
                 priority: /Priority/i.test(cls) ? fin(val(o, 'mPriority')) ?? 0 : null,
             });
         } else if (/^Build_Elevator_C$/.test(cls)) {
