@@ -14,6 +14,14 @@ The game's own models are never in the repo. `npm run buildings:extract` (needs 
 
 Use `-- --list` to list buildings and `-- --dump Build_ConstructorMk1` to diagnose one.
 
+## Looks and speed
+
+Models are drawn mid grey with a light tint of the state colour. Below 1.2 px per metre a model is drawn as its bounding box, and clicks always hit the box, never the triangles.
+
+## Facing check
+
+Exported models keep Unreal's axes, so their front is +X and they turn by minus the yaw. The hand-built shapes face +Z. To check the turn against the save, open the Map in 3D and run `__view3d.ports()` in the console. It lists, per building class, the mean angle of the belt ends that leave (`out`) and arrive (`in`) in the machine's own frame. Machines with a front output and a back input show about 0 and 180.
+
 ## Not verified
 
-The exporter has not run against real game files. The front axis (`FRONT` in `View3D.jsx`) and the model units (a model larger than 100 units is treated as centimetres) are assumptions. Check them with a screenshot after the first extraction.
+The exporter has not run against real game files. Whether the models face the way `ports()` says belts leave. The sign of the yaw turn has only been reasoned out, not seen on a real model.

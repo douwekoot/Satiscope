@@ -11,11 +11,13 @@ import {MapControls} from 'three/addons/controls/MapControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {C} from '../theme.js';
-import {SHAPES, STATE_COLOR, beltSegments, unitsOf} from './buildings3d.js';
+import {SHAPES, STATE_COLOR, beltSegments, portSides, unitsOf} from './buildings3d.js';
 import {loadOf} from './flowcore.js';
 
 const ROLE = {body: '#5a5a62', trim: '#8a8a93', light: '#c4c4ca', void: '#0b0b0d', state: '#ffffff'};
-const DIM_BODY = '#4a4a50';
+const DIM_BODY = '#3a3a40';
+const MODEL_BASE = '#8a867f';
+const LOD_ZOOM = 1.2; // below this many px per metre a model is drawn as its box
 const DIM_STATE = '#3a3a40';
 // How a model's front turns against the building's turn in the save. Checked by eye against the game, see docs/3d-view.md.
 const FRONT = Math.PI / 2;
@@ -107,8 +109,8 @@ function createEngine(host, canvas, labels, handlers) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(C.ground);
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 24000);
-    scene.add(new THREE.AmbientLight('#ffffff', 1.6));
-    const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+    scene.add(new THREE.AmbientLight('#ffffff', 1.0));
+    const sun = new THREE.DirectionalLight('#ffffff', 1.7);
     sun.position.set(-0.4, 1, 0.6);
     scene.add(sun);
     const controls = new MapControls(camera, canvas);
@@ -121,6 +123,7 @@ function createEngine(host, canvas, labels, handlers) {
     const M4 = new THREE.Matrix4();
     const UP = new THREE.Vector3(0, 1, 0);
     const K = new THREE.Color();
+    const K2 = new THREE.Color();
     let frame = 0;
     const render = () => {
         frame = 0;
@@ -130,7 +133,8 @@ function createEngine(host, canvas, labels, handlers) {
     const want = () => { frame ||= requestAnimationFrame(render); };
 
     const spot = (x, y, z) => V.set(x, z, y);
-    const turnOf = (u) => FRONT - u.yaw;
+    // Exported models keep Unreal's axes (x forward, y to the side, z up), so their front is +X; the hand-built shapes face +Z.
+    const turnOf = (u, own) => (own ? 0 : FRONT) - u.yaw;
     const place = (target, zoom) => {
         controls.target.copy(target);
         camera.position.setFromSphericalCoords(9000, POLAR, AZIMUTH).add(target);
@@ -140,7 +144,11 @@ function createEngine(host, canvas, labels, handlers) {
         want();
     };
     const view = () => ({cx: controls.target.x, cy: controls.target.z, scale: camera.zoom});
-    controls.addEventListener('change', want);
+    const lod = () => {
+        const near = camera.zoom >= LOD_ZOOM;
+        for (const g of S.groups ?? []) if (g.proxy && g.body.visible !== near) { g.body.visible = near; g.proxy.visible = !near; }
+    };
+    controls.addEventListener('change', () => { lod(); want(); });
     let viewTimer = 0;
     controls.addEventListener('end', () => handlers.onView?.(view()));
     controls.addEventListener('change', () => {
@@ -211,14 +219,22 @@ function createEngine(host, canvas, labels, handlers) {
         S.groups = [];
         const bodyShape = new THREE.MeshBasicMaterial({vertexColors: true});
         const stateShape = new THREE.MeshBasicMaterial({vertexColors: true});
-        const bodyModel = new THREE.MeshLambertMaterial({color: '#ffffff'});
+        const bodyModel = new THREE.MeshLambertMaterial({color: MODEL_BASE}); // the game's machines are mid grey, not white
         for (const g of groups.values()) {
             const shape = g.own ? null : shapeOf(g.kind);
             const n = g.units.length;
             const body = instanced(g.own ?? shape.body, g.own ? bodyModel : bodyShape, n);
             let plate;
             let reach;
+            let proxy = null;
             if (g.own) {
+                const b = g.own.boundingBox;
+                const bs = b.getSize(new THREE.Vector3());
+                const bc = b.getCenter(new THREE.Vector3());
+                const boxGeo = new THREE.BoxGeometry(bs.x, bs.y, bs.z).translate(bc.x, bc.y, bc.z);
+                proxy = instanced(boxGeo, bodyModel, n);
+                body.visible = camera.zoom >= LOD_ZOOM;
+                proxy.visible = !body.visible;
                 const sz = g.own.boundingBox.getSize(new THREE.Vector3());
                 const plateGeo = new THREE.BoxGeometry(Math.max(6, sz.x), 0.4, Math.max(6, sz.z)).translate(0, 0.2, 0);
                 plate = instanced(plateGeo, new THREE.MeshBasicMaterial({color: '#ffffff'}), n);
@@ -230,9 +246,10 @@ function createEngine(host, canvas, labels, handlers) {
             const gauge = instanced(gaugeGeo, new THREE.MeshBasicMaterial({color: '#ffffff'}), n);
             g.units.forEach((u, i) => {
                 spot(u.x, u.y, u.z);
-                Q.setFromAxisAngle(UP, turnOf(u));
+                Q.setFromAxisAngle(UP, turnOf(u, !!g.own));
                 M4.compose(V, Q, new THREE.Vector3(1, 1, 1));
                 body.setMatrixAt(i, M4);
+                proxy?.setMatrixAt(i, M4);
                 plate.setMatrixAt(i, M4);
                 // The gauge stands at the back corner: as tall as the machine at full speed, filled to the predicted speed.
                 const at = new THREE.Vector3(6.6, 0, -5.8).applyQuaternion(Q).add(V);
@@ -240,8 +257,9 @@ function createEngine(host, canvas, labels, handlers) {
             });
             body.userData = {units: g.units};
             plate.userData = {units: g.units};
-            S.pickable.push(body, plate);
-            S.groups.push({units: g.units, body, plate, gauge, own: !!g.own});
+            if (proxy) proxy.userData = {units: g.units};
+            S.pickable.push(proxy ?? body, plate); // a model is picked by its box, never by its triangles
+            S.groups.push({units: g.units, body, proxy, plate, gauge, own: !!g.own});
         }
         paint();
         want();
@@ -255,18 +273,20 @@ function createEngine(host, canvas, labels, handlers) {
             g.units.forEach((u, i) => {
                 const dim = dimmed(u, lit, onlyProblems);
                 const hide = floorIds && !floorIds.has(u.id);
-                g.body.setColorAt(i, K.set(hide ? '#000000' : dim ? DIM_BODY : '#ffffff'));
+                const tint = hide ? '#000000' : dim ? DIM_BODY : g.own ? K.set('#ffffff').lerp(K2.set(STATE_COLOR[u.state] ?? STATE_COLOR.none), 0.22) : '#ffffff';
+                g.body.setColorAt(i, K.set(tint));
+                g.proxy?.setColorAt(i, K);
                 g.plate.setColorAt(i, K.set(dim ? DIM_STATE : STATE_COLOR[u.state] ?? STATE_COLOR.none));
                 g.gauge.setColorAt(i, K.set(dim ? DIM_STATE : STATE_COLOR[u.state] ?? STATE_COLOR.none));
                 if (hide) { // collapse what the floor filter hides
-                    for (const m of [g.body, g.plate, g.gauge]) {
+                    for (const m of [g.body, g.proxy, g.plate, g.gauge].filter(Boolean)) {
                         m.getMatrixAt(i, M4);
                         M4.scale(V.set(0, 0, 0));
                         m.setMatrixAt(i, M4);
                     }
                 }
             });
-            for (const m of [g.body, g.plate, g.gauge]) {
+            for (const m of [g.body, g.proxy, g.plate, g.gauge].filter(Boolean)) {
                 m.instanceMatrix.needsUpdate = true;
                 if (m.instanceColor) m.instanceColor.needsUpdate = true;
             }
@@ -429,6 +449,7 @@ function createEngine(host, canvas, labels, handlers) {
         zoom(f) { place(controls.target.clone(), camera.zoom * f); handlers.onView?.(view()); },
         whole: wholeMap,
         view,
+        ports: () => portSides(S.lastF),
         stats: () => ({units: S.units.length, groups: (S.groups ?? []).length, models: (S.groups ?? []).filter((g) => g.own).length}),
         dispose() {
             ro.disconnect();

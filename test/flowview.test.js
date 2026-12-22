@@ -26,7 +26,7 @@ test('the view names what holds each machine back, and the way there', () => {
     assert.equal(v.belts[belt.belt].flow, 120);
     assert.equal(v.belts[belt.belt].state, 'full');
     const rod = byTitle(v, 'Not enough Iron Rod');
-    assert.equal(rod.text, 'The only source of Iron Rod, a Constructor at 100% clock, already runs at full speed: 15 /min.');
+    assert.equal(rod.text, 'The only source of Iron Rod, a Constructor Mk1 at 100% clock, already runs at full speed: 15 /min.');
     const rotor = v.machines[rod.slows[0]];
     assert.equal(rotor.rate, 0.75);
     assert.equal(rotor.state, 'slow');

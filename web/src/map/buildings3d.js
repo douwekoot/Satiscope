@@ -103,3 +103,30 @@ export function beltSegments(b) {
     for (let i = 1; i < n; i++) out.push([p[2 * i - 2], p[2 * i - 1], z[i - 1], p[2 * i], p[2 * i + 1], z[i]]);
     return out;
 }
+
+/**
+ * Which side of a machine its belts leave and arrive on, from the save alone. For each building class: the mean angle
+ * (degrees) of the belt ends that leave the machine (`out`) and that arrive (`in`), in the machine's own frame where 0 is
+ * its forward axis (Unreal +X) and angles turn the way yaw turns. Compares with the way a model is turned in the view.
+ */
+export function portSides(F) {
+    const byId = new Map();
+    for (const u of F?.units ?? []) if (u.p && u.xy) byId.set(u.id, u);
+    const acc = {};
+    const add = (cls, key, ang) => {
+        const a = (acc[cls] ??= {in: [0, 0, 0], out: [0, 0, 0]})[key];
+        a[0] += Math.cos(ang);
+        a[1] += Math.sin(ang);
+        a[2] += 1;
+    };
+    for (const b of F?.belts ?? []) {
+        const p = b.p;
+        if (!p || p.length < 2) continue;
+        const out = byId.get(b.from);
+        const into = byId.get(b.to);
+        if (out && out.p.cls) add(out.p.cls, 'out', Math.atan2(p[1] - out.xy[1], p[0] - out.xy[0]) - (out.p.yaw ?? 0));
+        if (into && into.p.cls) add(into.p.cls, 'in', Math.atan2(p[p.length - 1] - into.xy[1], p[p.length - 2] - into.xy[0]) - (into.p.yaw ?? 0));
+    }
+    const deg = ([c, s, n]) => (n ? {deg: Math.round((Math.atan2(s, c) * 180) / Math.PI), n, spread: Math.round((1 - Math.hypot(c, s) / n) * 100) / 100} : null);
+    return Object.fromEntries(Object.entries(acc).map(([cls, v]) => [cls, {in: deg(v.in), out: deg(v.out)}]));
+}

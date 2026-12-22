@@ -239,6 +239,7 @@ export function viewOf(model, book, lineOf, heightsOf = () => null) {
             state: (f?.total ?? 0) < 0.05 ? 'stopped' : f.full ? 'full' : f.backedUp ? 'backed' : 'moving',
             p: e.belts.flatMap(metres),
             z: heightsFor(e),
+            from: e.from, to: e.to,
         };
     });
     for (const c of causes) if (c.belt != null) c.xy = middle(belts[c.belt].p) ?? c.xy;

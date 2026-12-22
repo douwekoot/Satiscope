@@ -47,3 +47,15 @@ test('beltSegments: along the points, straight up for a lone lift, none without 
     assert.deepEqual(beltSegments({p: [0, 0, 10, 0], z: null}), []);
     assert.deepEqual(beltSegments({p: [0, 0, 10, 0], z: [1]}), []);
 });
+
+test('portSides finds the side of a machine its belts arrive on and leave by', async () => {
+    const {portSides} = await import('../web/src/map/buildings3d.js');
+    const yaw = Math.PI / 2; // the machine turned so its forward points along +y
+    const F = {
+        units: [{id: 'm', xy: [0, 0], p: {cls: 'Build_X_C', yaw}}],
+        belts: [{from: 'm', to: 'x', p: Float32Array.from([0, 5, 9, 9])}, {from: 'y', to: 'm', p: Float32Array.from([9, 9, 0, -5])}],
+    };
+    const r = portSides(F).Build_X_C;
+    assert.equal(r.out.deg, 0); // leaves by its front
+    assert.equal(Math.abs(r.in.deg), 180); // arrives at its back
+});
