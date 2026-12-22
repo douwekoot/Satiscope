@@ -20,7 +20,7 @@ export function bigFactory({machines = 4000, seed = 7} = {}) {
     const out = {...demoStatic(fx), ...fx, getSessionInfo: {SessionName: DEMO_WORLD, IsPaused: false}};
     const lists = {getFactory: [], getExtractor: [], getGenerators: [], getStorageInv: [], getBelts: [], getPipes: [], getCables: [], getPowerPoles: [], getTrainRails: [], getTrains: [], getTrainStation: [], getResourceNode: []};
     let id = 0;
-    const add = (list, prefix, o) => lists[list].push({ID: `${prefix}_${++id}`, ...o});
+    const add = (list, prefix, o) => lists[list].push({...o, ID: `${prefix}_${++id}`});
     const at = (x, y, z = 0) => ({x, y, z, rotation: 0});
     const spline = (pts) => pts.map(([x, y, z = 0]) => ({x, y, z}));
     /** A belt or pipe from a to b as the game stores one: an L with rounded corner points. */
@@ -73,7 +73,8 @@ export function bigFactory({machines = 4000, seed = 7} = {}) {
             if (i % 2) {
                 add('getPowerPoles', 'Build_PowerPoleMk1_C', {Name: 'Power Pole Mk.1', location: at(x + step / 2, y + 400, z + 300)});
                 add('getCables', 'Build_PowerLine_C', {Name: 'Power Line', location0: at(x + step / 2, y + 400, z + 300), location1: at(x + step * 2.5, y + 400, z + 300)});
-                add('getStorageInv', 'Build_StorageContainerMk1_C', {Name: 'Storage Container', location: at(x + 300, y + 1500, z), Inventory: [{Name: recipe, Amount: Math.round(4800 * rnd()), MaxAmount: 200}], Slots: 24, SlotsUsed: rnd() < 0.05 ? 24 : 12});
+                const full = rnd() < 0.05;
+                add('getStorageInv', 'Build_StorageContainerMk1_C', {Name: 'Storage Container', location: at(x + 300, y + 1500, z), Inventory: [{Name: recipe, Amount: full ? 4800 : 1200, MaxAmount: 200}], Slots: 24, SlotsUsed: full ? 24 : 12});
             }
             if (i % 9 === 0) add('getGenerators', 'Build_GeneratorCoal_C', {...fx.getGenerators[0], Name: 'Coal Generator', LoadPercentage: rnd() < 0.9 ? 80 : 0, location: at(x, y + 30000, z), PowerInfo: {CircuitID: 0, CircuitGroupID: 0}});
             if (i % 11 === 0) add('getExtractor', 'Build_MinerMk2_C', {...machine0, Name: 'Miner Mk.2', Recipe: 'Iron Ore', location: at(x - 8000, y - 12000, z), Productivity: 100, IsProducing: true, PowerInfo: {...machine0.PowerInfo, CircuitID: 0}});

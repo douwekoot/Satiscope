@@ -1,5 +1,6 @@
 // Worker for map.js: decodes the world map image and re-inks it into the sheet's palette off the main thread.
-// In: { seq, blob, size, water, lo, hi } (colours as [r, g, b]). Out: { seq, bitmap } or { seq, error }.
+// In: { seq, blob, size, water, lo, hi } (colours as [r, g, b]). Out: { seq, bitmap, smaller } or { seq, error }.
+// smaller: the same picture at half and a quarter of the size, for drawing it zoomed out.
 'use strict';
 const cache = {blob: null, size: -1, src: null}; // decoded source, kept for theme changes
 
@@ -28,8 +29,16 @@ self.onmessage = async ({data: {seq, blob, size, water, lo, hi, raw}}) => {
             ink(new Uint32Array(img.data.buffer), water, lo, hi);
             g.putImageData(img, 0, 0);
         }
+        const smaller = [];
+        for (let from = c; smaller.length < 2 && from.width >= 2048;) {
+            const half = new OffscreenCanvas(from.width >> 1, from.height >> 1);
+            half.getContext('2d').drawImage(from, 0, 0, half.width, half.height); // exactly half: every pixel is the average of four
+            smaller.push(half);
+            from = half;
+        }
         const bitmap = c.transferToImageBitmap();
-        self.postMessage({seq, bitmap}, [bitmap]);
+        const less = smaller.map((x) => x.transferToImageBitmap());
+        self.postMessage({seq, bitmap, smaller: less}, [bitmap, ...less]);
     } catch (e) {
         self.postMessage({seq, error: String(e?.message || e)});
     }

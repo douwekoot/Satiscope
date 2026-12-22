@@ -105,22 +105,38 @@ export function placeClear(pt, obstacles) {
     // Only nearby obstacles affect candidates near (x0, y0); keeps dense maps O(N) instead of O(N^3).
     const near = obs.filter(([qx, qy, d]) => (qx - x0) ** 2 + (qy - y0) ** 2 <= (d * 8) ** 2);
     const src = near.length ? near : obs;
-    const cands = [];
-    for (const [qx, qy, d] of src) {
+    // Every spot tried lies on the circle around an obstacle (or where two of them cross), so a circle further away than
+    // the best spot so far cannot hold a better one and is skipped.
+    let best = null;
+    let bd = Infinity; // squared
+    let reach = Infinity; // its root, a hair wider
+    const tryAt = (x, y) => {
+        const d2 = (x - x0) ** 2 + (y - y0) ** 2;
+        if (d2 < bd && ok(x, y)) { // the distance first: it rules out most spots without looking at their neighbours
+            bd = d2;
+            reach = Math.sqrt(d2) * (1 + 1e-6);
+            best = [x, y];
+        }
+    };
+    const away = src.map(([qx, qy, d]) => Math.abs(Math.hypot(x0 - qx, y0 - qy) - d * 1.001)); // from pt to each circle
+    src.forEach(([qx, qy, d], i) => {
+        if (away[i] > reach) return;
         const dx = x0 - qx;
         const dy = y0 - qy;
         const l = Math.hypot(dx, dy);
         const r = d * 1.001;
-        if (l > 1e-6) cands.push([qx + (dx / l) * r, qy + (dy / l) * r]);
+        if (l > 1e-6) tryAt(qx + (dx / l) * r, qy + (dy / l) * r);
         for (let k = 0; k < 16; k++) {
             const a = (k * Math.PI) / 8;
-            cands.push([qx + Math.cos(a) * r, qy + Math.sin(a) * r]);
+            tryAt(qx + Math.cos(a) * r, qy + Math.sin(a) * r);
         }
-    }
+    });
     for (let i = 0; i < src.length; i++) {
+        if (away[i] > reach) continue;
         const [x1, y1, d1] = src[i];
         const r1 = d1 * 1.001;
         for (let j = i + 1; j < src.length; j++) {
+            if (away[j] > reach) continue;
             const [x2, y2, d2] = src[j];
             const r2 = d2 * 1.001;
             const dx = x2 - x1;
@@ -131,17 +147,9 @@ export function placeClear(pt, obstacles) {
                 const h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
                 const mx = x1 + (a * dx) / dist;
                 const my = y1 + (a * dy) / dist;
-                cands.push([mx + (h * dy) / dist, my - (h * dx) / dist], [mx - (h * dy) / dist, my + (h * dx) / dist]);
+                tryAt(mx + (h * dy) / dist, my - (h * dx) / dist);
+                tryAt(mx - (h * dy) / dist, my + (h * dx) / dist);
             }
-        }
-    }
-    let best = null;
-    let bd = Infinity;
-    for (const [cx, cy] of cands) {
-        const d2 = (cx - x0) ** 2 + (cy - y0) ** 2;
-        if (d2 < bd && ok(cx, cy)) { // the distance first: it rules out most spots without looking at their neighbours
-            bd = d2;
-            best = [cx, cy];
         }
     }
     if (best) return best;
