@@ -9,6 +9,7 @@ Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <com
 - 2026-12-22 | Doctor | By factory showed a factory without power as idle | fixed with the 2026-12-22 redesign
 - 2026-12-22 | AWESOME Sink | The chart's end label ran off the card | fixed with the 2026-12-22 redesign
 - 2026-12-22 | Map | The missing world map warning told users to run an npm command | fixed with the 2026-12-22 redesign
+- 2026-12-22 | Saves | On/off settings always read as off (parser bug), so closed power switches showed as open and paused machines were missed | fixed 5955385
 - 2026-12-22 | Autostart | The watcher asked FRM for data every 15 s beside the companion | fixed, not yet tried on Windows
 - 2026-12-22 | Desktop app | Quit Satiscope completely also closed other Node and Electron programs | fixed, not yet tried on Windows
 - 2026-12-22 | Areas | Work data moved to another factory when one outgrew the other | fixed, not yet tried on Windows

@@ -6,7 +6,7 @@
 // Items are the game's class names (Desc_IronIngot_C). Rates are per minute; fluids in m³.
 // Everything the model has to assume or cannot read is listed in `report`, so a wrong prediction can be traced.
 
-import {stacksOf, productivityOf} from './savefacts.js';
+import {stacksOf, productivityOf, isOn} from './savefacts.js';
 import {BELTS, PIPES} from './doctor.js';
 
 const LEVEL = /^Persistent_Level:PersistentLevel\./;
@@ -113,7 +113,7 @@ class Union {
 }
 
 /**
- * Buildings on a circuit that something feeds, as a test on the building id. Closed power switches join circuits.
+ * Which buildings are on a circuit that something feeds, { has(id), gridOf(id) }. Closed power switches join circuits.
  * Null when the save lists no circuits. Overloaded circuits (fuse) are not worked out.
  */
 function poweredBy(objects) {
@@ -131,7 +131,7 @@ function poweredBy(objects) {
         }
         else if (cls === 'FGPowerInfoComponent' && (num(val(o, 'mBaseProduction')) > 0 || num(val(o, 'mDynamicProductionCapacity')) > 0)) feeds.push(id.slice(0, id.lastIndexOf('.')));
         else if (/^Build_PowerStorage/i.test(cls)) feeds.push(id);
-        else if (/^Build_(Priority)?PowerSwitch/i.test(cls) && val(o, 'mIsSwitchOn') === true) switches.push(id);
+        else if (/^Build_(Priority)?PowerSwitch/i.test(cls) && isOn(o, 'mIsSwitchOn')) switches.push(id);
     }
     if (!circuitOf.size) return null;
     for (const id of switches) {
@@ -139,7 +139,10 @@ function poweredBy(objects) {
         if (a && b) joined.join(a, b);
     }
     const fed = new Set(feeds.flatMap((id) => circuitOf.get(id) ?? []).map((c) => joined.find(c)));
-    return (id) => (circuitOf.get(id) ?? []).some((c) => fed.has(joined.find(c)));
+    return {
+        has: (id) => (circuitOf.get(id) ?? []).some((c) => fed.has(joined.find(c))),
+        gridOf: (id) => (circuitOf.has(id) ? joined.find(circuitOf.get(id)[0]) : null),
+    };
 }
 
 /**
@@ -148,6 +151,7 @@ function poweredBy(objects) {
  * @returns {
  *   nodes: [{ id, cls, kind, x, y, z, measured,           // measured: share of time producing in the save, or null
  *             in: [[item, perMin]], out: [[item, perMin]], off,   // machines, extractors, generators
+ *             grid,                                   // the circuit of an unpowered one, null without a wire
  *             rules, priorities, stock: [[item, n]], room: (item) => n, pool, idle, level, size }],  // level and size: tanks, m³
  *   edges: [{ id, from, to, fromPort, toPort, cap, belts, slowest, seen }],   // from or to is null on an open end
  *   pipes: [{ id, fluid, links: [{ a, b, cap, id }], ports: [{ node, joint, dir }] }],
@@ -273,9 +277,10 @@ export function flowGraph(objects, book) {
         } else {
             const clock = num(val(o, 'mCurrentPotential'), 1);
             const boost = num(val(o, 'mCurrentProductionBoost'), 1);
-            let off = val(o, 'mIsProductionPaused') === true ? 'paused' : null;
-            if (!off && kind !== 'generator' && (powered ? !powered(id) : wired.get(id) === false)) off = 'unpowered';
+            let off = isOn(o, 'mIsProductionPaused') ? 'paused' : null;
+            if (!off && kind !== 'generator' && (powered ? !powered.has(id) : wired.get(id) === false)) off = 'unpowered';
             const node = add(o, id, cls, kind, {in: [], out: [], off, clock, boost, measured: productivityOf(o)});
+            if (off === 'unpowered') node.grid = powered?.gridOf(id) ?? null;
             if (kind === 'machine') {
                 const recipe = clsOf(ref(o, 'mCurrentRecipe'));
                 node.recipe = recipe;
@@ -393,7 +398,7 @@ export function flowGraph(objects, book) {
         else {
             const limit = num(val(buildings.get(id), 'mUserFlowLimit'), -1); // m³ per second on a valve, -1 for none
             const cap = /Valve/i.test(cls) && limit >= 0 ? (limit > 20 ? limit : limit * 60) : Infinity;
-            for (const c of pc) links.push({a: c.name, b: `${id}.*`, cap, id});
+            for (const c of pc) links.push({a: c.name, b: `${id}.*`, cap, id, pipe: false}); // a valve or tank is not a pipe to upgrade
             if (nodes.has(id)) ports.push({node: id, joint: `${id}.*`, port: '*'});
         }
     }
@@ -404,7 +409,7 @@ export function flowGraph(objects, book) {
         const r = nets.find(joints.find(joint));
         return pipes.get(r) ?? pipes.set(r, {id: `pipe-${pipes.size + 1}`, fluid: null, links: [], ports: []}).get(r);
     };
-    for (const l of links) netAt(l.a).links.push({a: joints.find(l.a), b: joints.find(l.b), cap: l.cap, id: l.id});
+    for (const l of links) netAt(l.a).links.push({a: joints.find(l.a), b: joints.find(l.b), cap: l.cap, id: l.id, ...(l.pipe === false ? {pipe: false} : {})});
     for (const c of comps.values()) if (c.pipe && fluidOfNet.has(c.net)) netAt(c.name).fluid ??= fluidOfNet.get(c.net);
     for (const p of ports) netAt(p.joint).ports.push({...p, joint: joints.find(p.joint)});
     for (const net of pipes.values()) {
@@ -442,7 +447,7 @@ const LIQUID_PLATFORM = 3200; // m3 in a platform for liquids
  * holds cargo. Without the game's transfer times (other vehicles) it counts as served.
  */
 function unserved(o, stacks) {
-    const loads = val(o, 'mIsInLoadMode') !== false;
+    const loads = !o.properties?.mIsInLoadMode || isOn(o, 'mIsInLoadMode'); // the save leaves out the default, loading
     const since = val(o, loads ? 'mTimeSinceLastLoadTransferUpdate' : 'mTimeSinceLastUnloadTransferUpdate');
     if (since === undefined || num(since) < SERVED_S) return false;
     return stacks.some((s) => s.item) === loads;
