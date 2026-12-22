@@ -113,7 +113,7 @@ class Union {
 }
 
 /**
- * Buildings on a circuit that something feeds, as a test on the building id. Closed power switches join circuits.
+ * Which buildings are on a circuit that something feeds, { has(id), gridOf(id) }. Closed power switches join circuits.
  * Null when the save lists no circuits. Overloaded circuits (fuse) are not worked out.
  */
 function poweredBy(objects) {
@@ -139,7 +139,10 @@ function poweredBy(objects) {
         if (a && b) joined.join(a, b);
     }
     const fed = new Set(feeds.flatMap((id) => circuitOf.get(id) ?? []).map((c) => joined.find(c)));
-    return (id) => (circuitOf.get(id) ?? []).some((c) => fed.has(joined.find(c)));
+    return {
+        has: (id) => (circuitOf.get(id) ?? []).some((c) => fed.has(joined.find(c))),
+        gridOf: (id) => (circuitOf.has(id) ? joined.find(circuitOf.get(id)[0]) : null),
+    };
 }
 
 /**
@@ -148,6 +151,7 @@ function poweredBy(objects) {
  * @returns {
  *   nodes: [{ id, cls, kind, x, y, z, measured,           // measured: share of time producing in the save, or null
  *             in: [[item, perMin]], out: [[item, perMin]], off,   // machines, extractors, generators
+ *             grid,                                   // the circuit of an unpowered one, null without a wire
  *             rules, priorities, stock: [[item, n]], room: (item) => n, pool, idle, level, size }],  // level and size: tanks, m³
  *   edges: [{ id, from, to, fromPort, toPort, cap, belts, slowest, seen }],   // from or to is null on an open end
  *   pipes: [{ id, fluid, links: [{ a, b, cap, id }], ports: [{ node, joint, dir }] }],
@@ -274,8 +278,9 @@ export function flowGraph(objects, book) {
             const clock = num(val(o, 'mCurrentPotential'), 1);
             const boost = num(val(o, 'mCurrentProductionBoost'), 1);
             let off = val(o, 'mIsProductionPaused') === true ? 'paused' : null;
-            if (!off && kind !== 'generator' && (powered ? !powered(id) : wired.get(id) === false)) off = 'unpowered';
+            if (!off && kind !== 'generator' && (powered ? !powered.has(id) : wired.get(id) === false)) off = 'unpowered';
             const node = add(o, id, cls, kind, {in: [], out: [], off, clock, boost, measured: productivityOf(o)});
+            if (off === 'unpowered') node.grid = powered?.gridOf(id) ?? null;
             if (kind === 'machine') {
                 const recipe = clsOf(ref(o, 'mCurrentRecipe'));
                 node.recipe = recipe;
