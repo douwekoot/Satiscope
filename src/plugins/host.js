@@ -72,9 +72,9 @@ export class PluginHost {
                     },
                     fetchFn = (...a) => globalThis.fetch(...a), curatedUrl = CURATED_URL, curatedFile = null,
                     execPath = process.execPath, now = Date.now,
-                    callMs = 5000, deliverMs = 15000, loadMs = 10000, retryMs = 10 * 60000, gapMs = 5000,
+                    callMs = 5000, deliverMs = 15000, loadMs = 10000, retryMs = 10 * 60000, gapMs = 5000, memoryMb = 128,
                 } = {}) {
-        Object.assign(this, {dir, persist, log, onChange, readApi, fetchFn, curatedUrl, curatedFile, execPath, now, callMs, deliverMs, loadMs, retryMs, gapMs});
+        Object.assign(this, {dir, persist, log, onChange, readApi, fetchFn, curatedUrl, curatedFile, execPath, now, callMs, deliverMs, loadMs, retryMs, gapMs, memoryMb});
         this.block = cleanPluginsBlock(block);
         this.entries = new Map();
         this.curated = {list: [], at: null, error: null};
@@ -293,8 +293,17 @@ export class PluginHost {
         if (!existsSync(entry)) return this.#fail(e, `${m.core.entry} is missing`);
         const env = {ELECTRON_RUN_AS_NODE: '1'}; // nothing else: the companion's environment may hold tokens
         for (const k of ['SystemRoot', 'windir', 'TEMP', 'TMP']) if (process.env[k]) env[k] = process.env[k];
+        let root;
+        try {
+            root = realpathSync(e.dir);
+        } catch (err) {
+            return this.#fail(e, `Could not start: ${err.message}`);
+        }
+        // Node's permission model: read only the plugin's folder, write nowhere, no other processes, threads or native code.
+        // child.js closes what it leaves open (network modules).
+        const execArgv = ['--permission', `--allow-fs-read=${root}${path.sep}*`, `--allow-fs-read=${CHILD}`, `--max-old-space-size=${this.memoryMb}`];
         const child = fork(CHILD, [], {cwd: tmpdir(), env, // not the plugin's folder: a running plugin must not lock it on Windows
-             execPath: this.execPath, execArgv: [], stdio: ['ignore', 'ignore', 'pipe', 'ipc']});
+             execPath: this.execPath, execArgv, stdio: ['ignore', 'ignore', 'pipe', 'ipc']});
         const proc = {child, ready: false, seq: 0, pending: new Map(), stderr: '', loadTimer: null};
         e.proc = proc;
         e.exports = [];
@@ -309,7 +318,7 @@ export class PluginHost {
         });
         proc.loadTimer = setTimeout(() => e.proc === proc && !proc.ready && this.#fail(e, 'Did not load within 10 s'), this.loadMs);
         proc.loadTimer.unref?.();
-        child.send({t: 'init', entry, settings: settingValues(m, this.#cfg(e.id).settings), permissions: this.#cfg(e.id).granted});
+        child.send({t: 'init', root, entry: path.join(root, ...m.core.entry.split('/')), settings: settingValues(m, this.#cfg(e.id).settings), permissions: this.#cfg(e.id).granted});
     }
 
     #stopProc(e) {
@@ -323,7 +332,7 @@ export class PluginHost {
         }
         proc.pending.clear();
         try {
-            proc.child.kill();
+            proc.child.kill('SIGKILL'); // a busy or stubborn plugin cannot hold it off
         } catch { /* already gone */
         }
     }
