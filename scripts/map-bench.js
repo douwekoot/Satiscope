@@ -1,4 +1,4 @@
-// Measures the Map page on a big made-up factory: node scripts/map-bench.js [--machines 4000] [--json out.json] [--shots folder].
+// Measures the Map page on a big made-up factory: node scripts/map-bench.js [--machines 4000] [--json out.json] [--shots folder] [--zoom].
 // Needs the web build (npm run web:build) and Playwright's Chromium; no game. Compare two builds on the same machine only.
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {parseArgs} from 'node:util';
@@ -9,6 +9,7 @@ import {bigFetch} from '../test/helpers/bigfactory.js';
 const {values: o} = parseArgs({options: {
     machines: {type: 'string', default: '4000'}, port: {type: 'string', default: '8197'}, json: {type: 'string'}, shots: {type: 'string'},
     flow: {type: 'boolean', default: false}, colour: {type: 'boolean', default: false},
+    zoom: {type: 'boolean', default: false}, // only the two zoom runs
     profile: {type: 'boolean', default: false}, // also list the functions that took the most time (build with --minify false for readable names)
 }});
 const port = Number(o.port);
@@ -123,7 +124,7 @@ try {
         for (let i = 0; i < 60; i++) await page.mouse.move(b.x + b.width * (0.2 + i * 0.01), b.y + b.height * (0.3 + (i % 20) * 0.02));
     };
     const everything = ['nodes', 'poles', 'pipes', 'cables', 'rails', 'belts', 'hypertubes', 'stations', 'storage', 'generators', 'extractors', 'machines', 'vehicles', 'trains', 'areaboxes', 'areas', 'grid', 'players', 'pins', 'drawings', 'collect'];
-    for (const [name, scale] of [['whole', 0.12], ['area', 0.9], ['detail', 1.7], ['close', 4]]) {
+    for (const [name, scale] of o.zoom ? [] : [['whole', 0.12], ['area', 0.9], ['detail', 1.7], ['close', 4]]) {
         await open(scale, everything);
         await shot(name);
         await measure(`${name}: drag`, () => drag(-700, -300));
