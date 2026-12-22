@@ -272,9 +272,11 @@ function createEngine(host, canvas, labels, handlers) {
             g.units.forEach((u, i) => {
                 const dim = dimmed(u, lit, onlyProblems);
                 const hide = floorIds && !floorIds.has(u.id);
-                const tint = hide ? '#000000' : dim ? DIM_BODY : g.own ? K.set('#ffffff').lerp(K2.set(STATE_COLOR[u.state] ?? STATE_COLOR.none), 0.22) : '#ffffff';
+                const st = STATE_COLOR[u.state] ?? STATE_COLOR.none;
+                const tint = hide ? '#000000' : dim ? DIM_BODY : g.own ? K.set('#ffffff').lerp(K2.set(st), 0.38) : '#ffffff';
                 g.body.setColorAt(i, K.set(tint));
-                g.proxy?.setColorAt(i, K);
+                // Seen from far away the box carries the state: mostly the state colour, so it reads at a few pixels.
+                g.proxy?.setColorAt(i, hide ? K.set('#000000') : dim ? K.set(DIM_BODY) : K.set('#ffffff').lerp(K2.set(st), 0.8));
                 g.plate.setColorAt(i, K.set(dim ? DIM_STATE : STATE_COLOR[u.state] ?? STATE_COLOR.none));
                 g.gauge.setColorAt(i, K.set(dim ? DIM_STATE : STATE_COLOR[u.state] ?? STATE_COLOR.none));
                 if (hide) { // collapse what the floor filter hides
