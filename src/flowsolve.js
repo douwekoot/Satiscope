@@ -20,6 +20,7 @@
 const JAM = 20;
 const CHECK = 20; // sweeps between two looks at what still moves
 const CALM = 4; // looks in a row without a machine changing speed, after which the rest doesn't matter
+const QUICK = {check: 8, calm: 3, same: 1e-3}; // the same for a quick trial, against 1e-4
 const EPS = 1e-9;
 const BIG = 1e9;
 const sumOf = (m) => {
@@ -173,64 +174,88 @@ function smart(n) {
         i, q: got.get(i), max: outs.map((o) => acceptOf(o, i)),
         yes: outs.map((o) => rules.some((r) => r.out === o.fromPort && (r.item === i || r.item === 'any' || (r.item === 'undefined' && !named.has(i))))),
     }));
-    // Flows for the input at `scale`; output number `free` counts as never backed up.
-    const lim = outs.map(() => 0);
+    // Flows for the input at `scale`; output number `free` counts as never backed up. This runs thousands of times on a
+    // sorting line with many items, so it works on flat lists: item n at output k is n * m + k.
+    const m = outs.length;
+    const size = list.length;
+    const q = Float64Array.from(list, (l) => l.q);
+    const max = Float64Array.from(list.flatMap((l) => l.max));
+    const yes = Uint8Array.from(list.flatMap((l) => l.yes.map(Number)));
+    const lim = new Float64Array(m);
+    const open = new Float64Array(m);
+    const flow = new Float64Array(size * m);
+    const offer = new Float64Array(size * m);
+    let fits = 0; // the scale at which what was just placed would have been everything
     const route = (scale, free = -1) => {
-        const open = outs.map(() => 1);
-        const flow = list.map(() => outs.map(() => 0));
-        const offer = list.map(() => outs.map(() => 0));
+        open.fill(1);
+        flow.fill(0);
+        offer.fill(0);
         for (let round = 0; round < 60; round++) {
             let moved = 0;
-            for (let k = 0; k < outs.length; k++) {
+            for (let k = 0; k < m; k++) {
                 let t = 0;
-                list.forEach(({q, yes}, n) => {
-                    const mine = flow[n];
+                for (let n = 0; n < size; n++) {
+                    const at = n * m;
                     let v = 0;
-                    if (yes[k]) {
-                        for (let j = 0; j < outs.length; j++) lim[j] = !yes[j] ? 0 : open[j] < 1 ? mine[j] : Infinity;
-                        v = shareOf(q * scale, lim, k);
+                    if (yes[at + k]) {
+                        for (let j = 0; j < m; j++) lim[j] = !yes[at + j] ? 0 : open[j] < 1 ? flow[at + j] : Infinity;
+                        v = shareOf(q[n] * scale, lim, k);
                     } else if (spill[k]) {
-                        let rest = q * scale;
+                        let rest = q[n] * scale;
                         let backed = true;
-                        for (let j = 0; j < outs.length; j++) {
-                            if (yes[j]) {
-                                rest -= mine[j];
+                        for (let j = 0; j < m; j++) {
+                            if (yes[at + j]) {
+                                rest -= flow[at + j];
                                 backed &&= open[j] < 1;
                             }
-                            lim[j] = yes[j] || !spill[j] ? 0 : open[j] < 1 ? mine[j] : Infinity;
+                            lim[j] = yes[at + j] || !spill[j] ? 0 : open[j] < 1 ? flow[at + j] : Infinity;
                         }
                         if (backed && rest > EPS * 100) v = shareOf(rest, lim, k);
                     }
-                    offer[n][k] = v;
+                    offer[at + k] = v;
                     t += v;
-                });
+                }
                 let f = 1;
                 if (k !== free && t > EPS) {
                     f = Math.min(1, outs[k].cap / t);
-                    list.forEach(({max}, n) => {
-                        if (offer[n][k] > EPS) f = Math.min(f, max[k] / offer[n][k]);
-                    });
+                    for (let at = k; at < flow.length; at += m) if (offer[at] > EPS) f = Math.min(f, max[at] / offer[at]);
                 }
-                for (let n = 0; n < list.length; n++) {
-                    const v = offer[n][k] * f;
-                    moved = Math.max(moved, Math.abs(v - flow[n][k]));
-                    flow[n][k] = v;
+                for (let at = k; at < flow.length; at += m) {
+                    const v = offer[at] * f;
+                    moved = Math.max(moved, Math.abs(v - flow[at]));
+                    flow[at] = v;
                 }
                 moved = Math.max(moved, Math.abs(f - open[k]));
                 open[k] = f;
             }
             if (moved < 1e-7) break;
         }
-        const placed = list.every(({q}, n) => flow[n].reduce((a, v) => a + v, 0) >= q * scale * (1 - 1e-6) - 1e-6);
-        return {offer: (k) => new Map(list.flatMap(({i}, n) => (offer[n][k] > EPS ? [[i, offer[n][k]]] : []))), placed};
+        fits = Infinity;
+        for (let n = 0; n < size; n++) {
+            let sum = 0;
+            for (let k = 0; k < m; k++) sum += flow[n * m + k];
+            fits = Math.min(fits, (sum + 1e-6) / (q[n] * (1 - 1e-6)));
+        }
+        return fits >= scale;
     };
+    const offerTo = (k) => new Map(list.flatMap(({i}, n) => (offer[n * m + k] > EPS ? [[i, offer[n * m + k]]] : [])));
+    /** The largest scale up to `hi` at which everything finds a place. */
     const most = (hi, free = -1) => {
-        if (route(hi, free).placed) return hi;
+        if (route(hi, free)) return hi;
         let lo = 0;
-        for (let k = 0; k < 36; k++) {
-            const mid = (lo + hi) / 2;
-            if (route(mid, free).placed) lo = mid;
-            else hi = mid;
+        for (let k = 0; k < 40 && hi - lo > hi * 1e-8; k++) {
+            // Mostly the item that is short of room has the same room at a lower scale: that gives the answer at once.
+            const guess = fits * (1 - 1e-9);
+            const mid = k % 3 < 2 && guess > lo && guess < hi ? guess : (lo + hi) / 2;
+            if (!route(mid, free)) {
+                hi = mid;
+                continue;
+            }
+            lo = mid;
+            const next = mid * (1 + 5e-9);
+            if (next >= hi || !route(next, free)) return lo;
+            lo = next;
+            fits = 0;
         }
         return lo;
     };
@@ -238,8 +263,11 @@ function smart(n) {
     const outCap = outs.reduce((a, o) => a + o.cap, 0);
     const up = most(Math.max(1, (Math.min(outCap, BIG) / total) * 1.01));
     // An item that is stuck at the input also holds back what the other outputs could get.
-    const base = route(1);
-    const offers = outs.map((_, k) => (base.placed ? base : route(most(1, k), k)).offer(k));
+    const placed = route(1);
+    const offers = outs.map((_, k) => {
+        if (!placed) route(most(1, k), k);
+        return offerTo(k);
+    });
     return {offers, accepts: n.ins.map(() => ({all: Infinity, of: new Map(items.map((i) => [i, got.get(i) * up]))}))};
 }
 
@@ -558,15 +586,38 @@ function prepare(model) {
     return {nodes, edges};
 }
 
+/** Puts back the messages of an earlier result; only buildings that changed, or that touch a changed belt, are due. */
+function resume(model, from, nodes, edges) {
+    for (const e of edges) {
+        const was = from.state.get(e.id);
+        if (was) Object.assign(e, was);
+        else for (const n of [e.fromNode, e.toNode]) if (n) n.due = true;
+    }
+    const due = (...ids) => ids.forEach((id) => {
+        if (nodes.has(id)) nodes.get(id).due = true;
+    });
+    const changed = (key) => {
+        const old = new Set(from.model[key]);
+        return model[key].filter((x) => !old.has(x));
+    };
+    for (const n of changed('nodes')) due(n.id);
+    for (const e of changed('edges')) due(e.from, e.to);
+    for (const p of changed('pipes')) due(p.id, ...p.ports.map((t) => t.node));
+}
+
 /**
  * Settled flow rates of the whole model.
- * opts: horizonMin (see above), maxSweeps, tolerance (per minute).
+ * opts: horizonMin (see above), maxSweeps, tolerance (per minute), from (an earlier result for the same horizon, of this
+ * model before `whatIf` changed something: only what the change reaches is worked out again, usually in milliseconds.
+ * It can end elsewhere than a fresh solve where the outcome depends on how belts filled up, so check a final answer fresh),
+ * quick (stop as soon as the machines hold their speed, for trying many changes).
  * Returns {
+ *   model, state, restless,       // for `from`: Map edge id -> its last messages, and the machines that never settled
  *   settled, sweeps, moving,      // moving: belts still changing when the sweeps ran out
  *   makers: Map id -> { rate, limit },   // rate 0..1 of full speed; limit null | { side: 'in' | 'out' | 'off', item, reason }
  *   flows: Map edge id -> { items: { item: perMin }, total, cap, offered, offer: { item: perMin }, full, backedUp, from, to } }
  */
-export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolerance = 0.01} = {}) {
+export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolerance = 0.01, from = null, quick = false} = {}) {
     const {nodes, edges} = prepare(model);
     const order = flowOrder([...new Set(nodes.values())]);
     const flowNow = () => edges.map((e) => {
@@ -575,7 +626,8 @@ export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolera
     });
     const totalOf = (l) => l.reduce((a, [, v]) => a + v, 0);
     // Only buildings whose belts changed are worked out again, so the settled part of a factory costs nothing.
-    for (const n of order) n.due = true;
+    if (from) resume(model, from, nodes, edges);
+    else for (const n of order) n.due = true;
     const visit = (n) => {
         if (!n.due) return;
         n.due = false;
@@ -597,13 +649,16 @@ export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolera
         // The mix on one belt can depend on what this building just learned about another.
         if (n.type === 'pool') n.due ||= n.outs.some((o) => o.offer.size > 1) && n.rounds !== (n.rounds = sumOf(n.outs[0]?.offer ?? new Map()));
     };
+    const {check, calm: enough, same} = quick ? QUICK : {check: CHECK, calm: CALM, same: 1e-4};
     let last = null;
     let speeds = [];
+    let looks = []; // machines that changed speed, in each of the last three looks
+    const watched = [...nodes.values()].filter((n) => n.type === 'maker' && !n.off);
     let calm = 0;
     let sweeps = 0;
     let moving = [];
     const marks = [];
-    let still = false; // no belt has moved by more than `tolerance` in the last CHECK sweeps
+    let still = false; // no belt has moved by more than `tolerance` in the last `check` sweeps
     while (!still && sweeps < maxSweeps && order.some((n) => n.due)) {
         for (const n of order) visit(n);
         for (let k = order.length - 1; k >= 0; k--) visit(order[k]);
@@ -615,16 +670,19 @@ export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolera
                 marks.length = 0;
             }
         }
-        if (sweeps % CHECK === 0) {
+        if (sweeps % check === 0) {
             const now = flowNow().map(totalOf);
             if (last) moving = edges.filter((_, k) => Math.abs(now[k] - last[k]) > tolerance).map((e) => e.id);
             still = Boolean(last) && !moving.length;
             last = now;
             // A few belts may keep swinging without any machine noticing. That is `settled: false`, but no reason to go on.
-            const rates = [...nodes.values()].filter((n) => n.type === 'maker' && !n.off).map((n) => rateOf(n).rate);
-            calm = rates.every((v, k) => Math.abs(v - speeds[k]) < 1e-4) ? calm + 1 : 0;
+            const rates = watched.map((n) => rateOf(n).rate);
+            const moved = watched.filter((_, k) => !(Math.abs(rates[k] - speeds[k]) < same)).map((n) => n.id);
+            looks = [...looks.slice(-2), moved];
+            // In a trial, machines that never came to rest before the change either don't hold it up.
+            calm = moved.every((id) => quick && from?.restless.has(id)) ? calm + 1 : 0;
             speeds = rates;
-            if (calm >= CALM) break;
+            if (calm >= enough) break;
         }
     }
     const settled = still || !order.some((n) => n.due);
@@ -645,7 +703,8 @@ export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolera
         if (n?.type !== 'maker') continue;
         makers.set(m.id, n.off ? {rate: 0, limit: {side: 'off', item: null, reason: n.off}} : rateOf(n));
     }
-    return {settled, sweeps, moving, makers, flows};
+    const state = new Map(edges.map((e) => [e.id, {offer: e.offer, accept: e.accept}]));
+    return {settled, sweeps, moving, makers, flows, model, state, restless: new Set(settled ? [] : looks.flat())};
 }
 
 /** Speed of one machine from what really arrives and leaves, and the side that holds it back. */
@@ -739,19 +798,38 @@ function leap(edges, [a, b, c]) {
 }
 
 /**
- * The same factory with something changed, to ask "what if": solve the result again and compare.
- * @param change { belts: { run id: items per minute }, clocks: { machine id: clock, 1 = 100% }, off: [machine id] }
+ * The same factory with something changed, to ask "what if": solve the result again and compare. Unchanged parts stay
+ * the same objects, so `solveFlow(changed, { from: result })` knows where to start.
+ * @param change {
+ *   belts: { run id: items per minute }, clocks: { machine id: clock, 1 = 100% },
+ *   times: { machine id: n },     // n times the building on the same belts: machines added beside it, or a faster miner
+ *   off: [machine id], on: [machine id],
+ *   pipes: { network id: m³ per minute },   // every pipe in it carries at least this
+ *   overflow: [run id] }          // a smart splitter at the end of the run: what cannot go on goes to an AWESOME Sink
  */
-export function whatIf(model, {belts = {}, clocks = {}, off = []} = {}) {
+export function whatIf(model, {belts = {}, clocks = {}, times = {}, off = [], on = [], pipes = {}, overflow = []} = {}) {
     const scaled = (l, k) => l.map(([i, v]) => [i, v * k]);
+    const nodes = model.nodes.map((n) => {
+        if (off.includes(n.id)) return {...n, off: 'switched off'};
+        if (!(n.id in clocks) && !(n.id in times) && !on.includes(n.id)) return n;
+        const clock = clocks[n.id] ?? n.clock ?? 1;
+        const k = (clock / (n.clock ?? 1)) * (times[n.id] ?? 1);
+        return {...n, clock, times: (n.times ?? 1) * (times[n.id] ?? 1), off: on.includes(n.id) ? null : n.off, in: scaled(n.in, k), out: scaled(n.out, k)};
+    });
+    const edges = model.edges.flatMap((e) => {
+        const x = e.id in belts ? {...e, cap: belts[e.id]} : e;
+        if (!overflow.includes(e.id)) return [x];
+        const at = `${e.id} overflow`;
+        nodes.push({id: at, kind: 'smart', rules: [{out: 'Output1', item: 'any'}, {out: 'Output2', item: 'overflow'}]}, {id: `${at} sink`, kind: 'sink'});
+        const more = {belts: [], slowest: null, seen: null, toPort: null, cap: x.cap};
+        return [
+            {...x, to: at, toPort: 'Input1'},
+            {...more, id: `${at} on`, from: at, fromPort: 'Output1', to: e.to, toPort: e.toPort},
+            {...more, id: `${at} out`, from: at, fromPort: 'Output2', to: `${at} sink`},
+        ];
+    });
     return {
-        ...model,
-        edges: model.edges.map((e) => (e.id in belts ? {...e, cap: belts[e.id]} : e)),
-        nodes: model.nodes.map((n) => {
-            if (off.includes(n.id)) return {...n, off: 'switched off'};
-            if (!(n.id in clocks)) return n;
-            const k = clocks[n.id] / (n.clock ?? 1);
-            return {...n, clock: clocks[n.id], in: scaled(n.in, k), out: scaled(n.out, k)};
-        }),
+        ...model, nodes, edges,
+        pipes: model.pipes.map((p) => (p.id in pipes ? {...p, links: p.links.map((l) => (l.cap < pipes[p.id] && l.pipe !== false ? {...l, cap: pipes[p.id]} : l))} : p)),
     };
 }

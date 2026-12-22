@@ -4,6 +4,7 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 
+- 2026-12-22 | Saves | On/off settings always read as off (parser bug), so closed power switches showed as open and paused machines were missed | fixed 5955385
 - 2026-12-22 | Autostart | The watcher asked FRM for data every 15 s beside the companion | fixed, not yet tried on Windows
 - 2026-12-22 | Desktop app | Quit Satiscope completely also closed other Node and Electron programs | fixed, not yet tried on Windows
 - 2026-12-22 | Areas | Work data moved to another factory when one outgrew the other | fixed, not yet tried on Windows
