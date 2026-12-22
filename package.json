@@ -33,6 +33,7 @@
     "map:bench": "node scripts/map-bench.js",
     "map:fetch": "node scripts/fetch-map.js",
     "map:extract": "node scripts/extract-map.js",
+    "buildings:extract": "node scripts/extract-buildings.js",
     "model:extract": "node scripts/model-extract.js",
     "flow:check": "node scripts/flow-check.js",
     "flow:suggest": "node scripts/flow-suggest.js"

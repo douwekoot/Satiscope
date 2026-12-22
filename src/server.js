@@ -59,12 +59,14 @@ const TYPES = {
     '.png': 'image/png',
     '.svg': 'image/svg+xml',
     '.gif': 'image/gif',
+    '.glb': 'model/gltf-binary',
     '.json': 'application/json; charset=utf-8',
     '.md': 'text/markdown; charset=utf-8',
 };
-// Flat file names only (no slashes, so no path traversal): page scripts, fonts, optional world map.
+// Flat file names only (no slashes, so no path traversal): page scripts, fonts, optional world map and the machine
+// models you exported from your own game (assets/models, in %APPDATA%\Satiscope; never shipped).
 // 3D models: public/models/<slug>/{as-built,rebuild}.json and notes.md.
-const ASSET = /^\/(?:[\w-]+\.(?:js|css)|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png|models\/[\w-]+\/(?:as-built\.json|rebuild\.json|notes\.md))$/;
+const ASSET = /^\/(?:[\w-]+\.(?:js|css)|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png|assets\/models\/(?:[\w-]+\.glb|index\.json)|models\/[\w-]+\/(?:as-built\.json|rebuild\.json|notes\.md))$/;
 // Bundle files of the new app (public/app/assets): one flat name each, hashed by the build.
 const APP_ASSET = /^\/app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg|gif)$/;
 // three.js for the 3D model page, a fixed list from node_modules (no path from the request reaches the disk).

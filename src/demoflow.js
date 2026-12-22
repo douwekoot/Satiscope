@@ -12,10 +12,13 @@ export function demoFlowModel(fx = loadFixtures()) {
     const nodes = [];
     const edges = [];
     const lines = new Map();
+    const heights = new Map(); // belt id -> its height at each point, cm
     const at = new Map(); // node -> [x, y] in cm
+    const zOf = new Map(); // node -> height in cm
     const add = (id, kind, x, y, more = {}) => {
         nodes.push({id, kind, x, y, ...more});
         at.set(id, [x, y]);
+        zOf.set(id, more.z ?? 0);
         return id;
     };
     // A belt with one corner, from one building to the next. drawn = false: supply that only keeps a machine busy.
@@ -23,6 +26,8 @@ export function demoFlowModel(fx = loadFixtures()) {
         const id = `demo-flow-${edges.length}`;
         const [a, b] = [at.get(from.split('.')[0]), at.get(to.split('.')[0])];
         lines.set(id, drawn ? [...a, b[0], a[1], ...b] : []);
+        const [za, zb] = [zOf.get(from.split('.')[0]) ?? 0, zOf.get(to.split('.')[0]) ?? 0];
+        heights.set(id, [za, za, zb]);
         const [f, fromPort = null] = from.split('.');
         const [t, toPort = null] = to.split('.');
         edges.push({id, from: f, fromPort, to: t, toPort, cap, belts: [id], slowest: id, seen: null});
@@ -32,7 +37,7 @@ export function demoFlowModel(fx = loadFixtures()) {
     const ids = list.map((f) => {
         const clock = (Number(f.ManuSpeed) || 100) / 100;
         return add(f.ID, 'machine', f.location.x, f.location.y, {
-            cls: f.Name, recipe: f.Recipe, clock, measured: Math.min(1, (Number(f.Productivity) || 0) / 100),
+            cls: f.Name, z: f.location.z ?? 0, recipe: f.Recipe, clock, measured: Math.min(1, (Number(f.Productivity) || 0) / 100),
             in: rates(f.ingredients, 'MaxConsumed'), out: rates(f.production, 'MaxProd'), off: null,
         });
     });
@@ -84,7 +89,7 @@ export function demoFlowModel(fx = loadFixtures()) {
         for (const [item, perMin] of n.in) belt(add(`demo-supply-${i}-${item}`, 'storage', n.x, n.y, {stock: [[item, perMin * 100]], room: () => 0}), n.id, 1200, false);
         belt(n.id, add(`demo-sink-${i}`, 'sink', n.x, n.y), 1200, false);
     });
-    return {nodes, edges, pipes: [], fluids: [], lines};
+    return {nodes, edges, pipes: [], fluids: [], lines, heights};
 }
 
 /** The { get } of src/flowrun.js for --demo; only the recorded world has a prediction. */
@@ -96,8 +101,8 @@ export function createDemoFlow({delayMs = 400, now = Date.now()} = {}) {
             if (world !== DEMO_WORLD) throw new Error('No save of this world on this PC');
             if (!json) {
                 await new Promise((r) => setTimeout(r, delayMs)); // long enough to see it load
-                const {lines, ...model} = demoFlowModel();
-                json = JSON.stringify({world, saved, ...viewOf(model, new RecipeBook(), (id) => lines.get(id) ?? [])});
+                const {lines, heights, ...model} = demoFlowModel();
+                json = JSON.stringify({world, saved, ...viewOf(model, new RecipeBook(), (id) => lines.get(id) ?? [], (id) => heights.get(id) ?? null)});
             }
             return {json, saved};
         },

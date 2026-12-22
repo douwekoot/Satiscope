@@ -200,3 +200,16 @@ test('GET /api/flow: the prediction, unchanged for a save the page has, 503 with
     srv.flow = null;
     assert.equal((await get(port, '/api/flow')).status, 503);
 });
+
+test('machines carry building class, height and turn, and belts carry a height per point', () => {
+    const {lines, heights, ...model} = demoFlowModel();
+    const v = viewOf(model, new RecipeBook(), (id) => lines.get(id) ?? [], (id) => heights.get(id) ?? null);
+    for (const m of Object.values(v.machines)) {
+        assert.equal(typeof m.cls, 'string');
+        assert.ok(Number.isFinite(m.z));
+        assert.ok(Number.isFinite(m.yaw));
+    }
+    const withZ = v.belts.filter((b) => b.z);
+    assert.ok(withZ.length > 0);
+    for (const b of withZ) assert.equal(b.z.length, b.p.length / 2);
+});

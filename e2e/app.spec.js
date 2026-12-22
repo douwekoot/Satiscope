@@ -696,6 +696,16 @@ test('the Layers panel has a Power poles layer that is off by default and rememb
     expect(errors).toEqual([]);
 });
 
+test('the Map switches to a 3D view with the machines at their heights', async ({page}) => {
+    await withMapImage(page);
+    await openApp(page, '#/map');
+    await page.locator('#map-view').getByText('3D', {exact: true}).click();
+    await expect(page.locator('[data-view="3d"]')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__view3d?.stats().units ?? 0)).toBeGreaterThan(0);
+    await page.locator('#map-view').getByText('2D', {exact: true}).click();
+    await expect(page.locator('[data-view="3d"]')).toHaveCount(0);
+});
+
 test('the app opens on the page it was left on', async ({page}) => {
     await openApp(page, '#/power');
     await page.goto('/');

@@ -37,3 +37,5 @@ tools/map-extract/obj/
 
 # ProvenMap plugin files (hold credentials), local only
 .provenmap/
+tools/building-export/bin/
+tools/building-export/obj/

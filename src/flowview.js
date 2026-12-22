@@ -5,7 +5,7 @@ import {flowGraph} from './flowgraph.js';
 import {solveFlow} from './flowsolve.js';
 import {causeOf} from './flowcause.js';
 import {BELT} from './model.js';
-import {linePath} from './save.js';
+import {lineHeights, linePath} from './save.js';
 
 const STOCK_MIN = 5; // the game measures productivity over about 5 minutes, so container stock counts for that long
 const FULL = 0.95; // a held back machine from here up is shown as full speed
@@ -126,20 +126,21 @@ function wording(root, {item, stuck, belt, last, off, ends}) {
 /** The layer for one save: parsed save objects and a RecipeBook. */
 export function flowView(objects, book) {
     const byId = new Map(objects.map((o) => [String(o.instanceName ?? '').replace(/^Persistent_Level:PersistentLevel\./, ''), o]));
-    return viewOf(flowGraph(objects, book), book, (id) => (byId.has(id) ? linePath(byId.get(id)) : []));
+    return viewOf(flowGraph(objects, book), book, (id) => (byId.has(id) ? linePath(byId.get(id)) : []), (id) => (byId.has(id) ? lineHeights(byId.get(id)) : null));
 }
 
 /**
  * @param model from flowGraph; book: RecipeBook; lineOf: belt or pipe id -> flat [x, y, ...] in cm
  * @returns { machines, belts, pipes, spots, causes, counts }
- *   machines: { id: { name, building, xy, kind, state, rate, measured, clock, in: [[item, needs, gets]], limit, cause, next, way } }
+ *   machines: { id: { name, building, cls, z, yaw, xy, kind, state, rate, measured, clock, in: [[item, needs, gets]], limit, cause, next, way } }
  *     state: full | slow | waiting (enough is made) | unpowered | off. rate and measured: 0 to 1. xy in metres.
  *     limit: ['in' | 'out', item] that holds it back. cause: index in causes. next: the next machine towards it. way: steps to it, { belt }, { pipes: [id] } or { train: [id, id] }.
- *   belts: [{ name, ids, cap, flow, items: [[item, perMin]], state: moving | full | backed | stopped, p }], p in metres, along the flow
+ *   belts: [{ name, ids, cap, flow, items: [[item, perMin]], state: moving | full | backed | stopped, p, z }], p in metres, along the flow;
+ *     z: the height in metres of each point of p (a lone lift: its foot, then the top), null when unknown
  *   pipes: { id: p } and spots: { station id: xy } for the ways
  *   causes: [{ kind, title, text, fine?, xy, node?, belt?, ends?, way, slows: [other machine ids] }], most machines first
  */
-export function viewOf(model, book, lineOf) {
+export function viewOf(model, book, lineOf, heightsOf = () => null) {
     const result = solveFlow(model, {horizonMin: STOCK_MIN});
     const nodes = new Map(model.nodes.map((n) => [n.id, n]));
     const item = (c) => book.itemName(c) ?? c;
@@ -160,6 +161,7 @@ export function viewOf(model, book, lineOf) {
         const m = {
             name: book.recipes.get(n.recipe)?.name ?? (n.kind !== 'generator' && n.out?.[0] ? item(n.out[0][0]) : buildingOf(n.cls)),
             building: buildingOf(n.cls), kind: n.kind, xy: xyOf(n), state: 'full',
+            cls: n.cls, z: round((n.z ?? 0) / 100, 1), yaw: round(n.yaw ?? 0),
             rate: round(r.rate), measured: n.measured == null ? null : round(n.measured), clock: round(n.clock ?? 1),
         };
         const needs = (n.in ?? []).filter(([, v]) => v > 0).map(([i, v]) => [item(i), round(v), round(Math.min(v, gets.get(id)?.get(i) ?? 0))]);
@@ -214,6 +216,21 @@ export function viewOf(model, book, lineOf) {
     for (const c of causes) delete c.key;
 
     const metres = (id) => lineOf(id).map((v) => round(v / 100, 1));
+    // Heights in metres, one per point of the belt's path. A lone lift (one point) gets its foot and then the height of
+    // the building it ends at, so it can be drawn straight up.
+    const heightsFor = (e) => {
+        const z = [];
+        for (const id of e.belts) {
+            const h = heightsOf(id);
+            if (!h || h.length !== lineOf(id).length / 2) return null;
+            z.push(...h.map((v) => round(v / 100, 1)));
+        }
+        if (z.length === 1) {
+            const top = nodes.get(e.to)?.z ?? nodes.get(e.from)?.z;
+            if (top != null) z.push(round(top / 100, 1));
+        }
+        return z;
+    };
     const belts = model.edges.map((e) => {
         const f = result.flows.get(e.id);
         return {
@@ -221,6 +238,7 @@ export function viewOf(model, book, lineOf) {
             items: Object.entries(f?.items ?? {}).filter(([, v]) => v >= 0.005).map(([i, v]) => [item(i), round(v)]).sort((a, b) => b[1] - a[1]),
             state: (f?.total ?? 0) < 0.05 ? 'stopped' : f.full ? 'full' : f.backedUp ? 'backed' : 'moving',
             p: e.belts.flatMap(metres),
+            z: heightsFor(e),
         };
     });
     for (const c of causes) if (c.belt != null) c.xy = middle(belts[c.belt].p) ?? c.xy;
