@@ -18,6 +18,7 @@ import {readFileSync, writeFileSync, renameSync, mkdirSync} from 'node:fs';
 import path from 'node:path';
 import {resourcesOf, checkNeeds} from './resources.js';
 import {forecastOf} from './forecast.js';
+import {boardEvent} from './board.js';
 
 export const SHARE_DEFAULTS = {
     port: 8092, // the share listener (127.0.0.1)
@@ -303,10 +304,12 @@ export class ShareGate {
         this.http = null;
         this.port = null;
         if (this.address?.tunnel) this.address = null;
-        if (srv) await new Promise((resolve) => {
-            srv.close(() => resolve());
+        const closed = srv && new Promise((resolve) => {
+            srv.close(() => resolve()); // first: the port must be free when sharing is switched on again
             srv.closeAllConnections?.();
         });
+        await this.tunnel?.stop(); // a tunnel left running would keep an address nobody is shown
+        await closed;
         return this.info();
     }
 
@@ -564,8 +567,10 @@ export class ShareGate {
         const b = await this.#readBody(req, BOARD_MAX);
         if (!b) return fixed(res, 400, 'The board change could not be read');
         const world = this.#world();
+        // An edit made in the world the host has since left is refused, never written over another world's board.
+        if (b.world !== undefined && b.world !== world) return jsonReply(res, {error: 'The host plays another world now. Your last change was not saved.'}, 409);
         const r = this.board.write(world, b, {name: s.invite.name});
-        if (r.status === 200) this.host.broadcast('board', {world, rev: r.body?.rev ?? null}); // the host's pages and every friend
+        if (r.status === 200) this.host.broadcast('board', boardEvent(world, r.body)); // the host's pages and every friend
         return jsonReply(res, r.body, r.status);
     }
 

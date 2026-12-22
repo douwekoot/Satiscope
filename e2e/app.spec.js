@@ -1049,7 +1049,7 @@ test('Transport lists trains, vehicles and stations together, flags a vehicle wi
 test('AWESOME Sink page shows points, coupons and the time to the next coupon', async ({page}) => {
     const errors = await openApp(page, '#/sink');
     await expect(page.getByText('Total points')).toBeVisible({timeout: 15000});
-    await expect(page.getByText('3,3')).toBeVisible();
+    await expect(page.locator('.ant-statistic-content-value', {hasText: /^3,3/})).toBeVisible(); // the points to go can hold the same digits
     await expect(page.getByText('Next coupon in')).toBeVisible();
     expect(errors).toEqual([]);
 });

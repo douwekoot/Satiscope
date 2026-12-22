@@ -825,6 +825,22 @@ function scaleBar(scale) {
     return {px: step * scale, label: step >= 1000 ? `${step / 1000} km` : `${step} m`};
 }
 
+/** The scale bar. `setRef.current(scale)` redraws it alone. */
+function ScaleBar({initial, setRef}) {
+    const [scale, setScale] = useState(initial);
+    useEffect(() => {
+        setRef.current = setScale;
+        return () => {
+            setRef.current = null;
+        };
+    }, [setRef]);
+    const sb = scaleBar(scale);
+    return <>
+        <div className="bar" style={{width: sb.px}}/>
+        <span>{sb.label}</span>
+    </>;
+}
+
 export default function MapPage({go}) {
     const screens = Grid.useBreakpoint();
     const narrow = !screens.lg;
@@ -858,7 +874,7 @@ export default function MapPage({go}) {
         if (!a || !floorPick.ids.length) return null;
         return new Set((a.levels || []).filter((f) => floorPick.ids.includes(f.id)).flatMap((f) => f.ids));
     }, [floorPick, M]);
-    const [view, setView] = useState({scale: savedView?.scale || 0.1});
+    const scaleEl = useRef(null); // the scale bar follows the zoom by itself: rendering the whole page on every step made zooming stutter
     const hoverEl = useRef(null); // the cursor readout is written straight to the DOM: a React render per mouse move made dragging slow
     const [anchorEl, setAnchorEl] = useState(null); // the pin form, pinned to its map point by the canvas
     const [q, setQ] = useState('');
@@ -1363,6 +1379,8 @@ export default function MapPage({go}) {
         .map((k) => [k, COLLECT[k].short, S.collect.filter((c) => c.type === k && !c.looted).length]), [S]);
     const nodeCounts = useMemo(() => countBy(S.nodes, 'type').filter(([r]) => RES[r] || true), [S]);
     const fltN = (flt.nodes.res.filter((r) => !NODE_HIDDEN0.includes(r)).length + NODE_HIDDEN0.filter((r) => !flt.nodes.res.includes(r)).length) + flt.nodes.purity.length + (flt.nodes.miner !== 'all' ? 1 : 0);
+    const unitCounts = useMemo(() => Object.fromEntries([['machines', M.machines], ['generators', M.generators], ['extractors', M.extractors]]
+        .map(([k, list]) => [k, {state: countBy(list, 'state'), name: countBy(list, 'name')}])), [M]);
     const filterItems = [
         {
             key: 'nodes',
@@ -1399,7 +1417,7 @@ export default function MapPage({go}) {
                                    options={[{value: 'open', label: 'Not looted'}, {value: 'all', label: 'All'}]}/></div>
                 </Flex>) : <div className="sub">None in this data. Collectibles come from the running game.</div>
         },
-        ...[['machines', 'Machines', M.machines], ['generators', 'Generators', M.generators], ['extractors', 'Extractors', M.extractors]].map(([k, label, list]) => {
+        ...[['machines', 'Machines'], ['generators', 'Generators'], ['extractors', 'Extractors']].map(([k, label]) => {
             const n = flt[k].state.length + flt[k].type.length;
             return {
                 key: k,
@@ -1407,9 +1425,9 @@ export default function MapPage({go}) {
                 children: (
                     <Flex vertical gap={10}>
                         <div><ShownList title="State"
-                                        options={countBy(list, 'state').map(([v, , c]) => [v, STATE_NAMES[v] || v, c])}
+                                        options={unitCounts[k].state.map(([v, , c]) => [v, STATE_NAMES[v] || v, c])}
                                         hidden={flt[k].state} onChange={(state) => setUnit(k, {state})}/></div>
-                        <div><ShownList title="Type" options={countBy(list, 'name')} hidden={flt[k].type}
+                        <div><ShownList title="Type" options={unitCounts[k].name} hidden={flt[k].type}
                                         onChange={(type) => setUnit(k, {type})}/></div>
                     </Flex>)
             };
@@ -1571,7 +1589,6 @@ export default function MapPage({go}) {
             <div className="mapside-body">{tab === 'layers' ? layerPanel : tab === 'causes' ? <FlowCauses flow={flow} M={M} picked={picked?.id} onPick={pickCause}/> : keyPanel}</div>
         </aside>
     ) : null;
-    const sb = scaleBar(view.scale);
     const player = M.players.find((p) => p.online) || M.players[0];
     // Follow mode: the view stays centred on the player at the current zoom until you drag the map or switch it off.
     const [follow, setFollow] = useState(false);
@@ -1690,7 +1707,7 @@ export default function MapPage({go}) {
                                        ringIds={target ? target.ids : new Set()} floorIds={floorIds} selId={picked?.id} onPick={setPicked}
                                        onUserPan={() => setFollow(false)}
                                        onView={(v) => {
-                                           setView((o) => (Math.abs(o.scale - v.scale) > 1e-9 ? {scale: v.scale} : o));
+                                           scaleEl.current?.(v.scale);
                                            clearTimeout(viewSave.current);
                                            viewSave.current = setTimeout(() => setSavedView({
                                                cx: Math.round(v.cx),
@@ -1732,8 +1749,8 @@ export default function MapPage({go}) {
                                                 label: 'Dark map'
                                             }]} aria-label="Map background"/></div>
                     <div className="mapscale" aria-hidden="true">
-                        <div className="bar" style={{width: sb.px}}/>
-                        <span>{sb.label}</span><span className="sub" ref={hoverEl}/></div>
+                        <ScaleBar initial={savedView?.scale || 0.1} setRef={scaleEl}/>
+                        <span className="sub" ref={hoverEl}/></div>
                     {/* Always mounted so a screen reader announces the card when a marker is picked. */}
                     <div role="status" aria-label="Selected on the map">{info ? <div className="mapfloat">{info}</div> : null}</div>
                     <NewNetwork open={newNet} onClose={() => setNewNet(false)} onStart={({layer, name}) => {

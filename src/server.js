@@ -23,6 +23,8 @@ import {RecipeBook} from './recipes.js';
 import {IconStore} from './icons.js';
 import {frmFromSave} from './savesource.js';
 import {saveFiles} from './save.js';
+import {boardEvent} from './board.js';
+import {AreaIds, knownFromLive} from './areaids.js';
 import {loadLastState, loadWorldState, saveLastState} from './laststate.js';
 import {WorldViews, worldRoutes} from './worldviews.js';
 import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
@@ -162,6 +164,11 @@ export class CompanionServer {
         this.save = null; // { file, time } when layers come from a save
         this.cached = null; // { time, world } when the live layers are the last known state from a previous run
         this.cacheWrittenAt = 0;
+        this.areaIds = new AreaIds({
+            dir: cacheFile ? path.join(path.dirname(cacheFile), 'area-ids') : null,
+            // First run with lasting ids: keep the ones the last known state was shown with.
+            seed: (world) => (cacheFile ? knownFromLive(loadWorldState(cacheFile, world)?.live) : null),
+        });
         this.game = null; // { running, launcher, starting } while the game watch is on
         this.launchedAt = 0; // Play was pressed: the launcher may first update the game, so wait up to STARTING_MS for it
         this.launcher = undefined;
@@ -219,7 +226,7 @@ export class CompanionServer {
         // A state saved before floors existed: work them out from the data in hand (no elevator names until the game answers).
         if (live.factories && live.areas?.some((a) => !a.levels)) {
             try {
-                const fresh = new Map(areasOf(live, {}, this.areaOptsFor(c.world)).map((a) => [a.id, a.levels]));
+                const fresh = new Map(this.areasFor(live, {}, c.world).map((a) => [a.id, a.levels]));
                 for (const a of live.areas) a.levels ??= fresh.get(a.id) || [];
             } catch { /* keep the cached areas */ }
         }
@@ -258,6 +265,13 @@ export class CompanionServer {
         return {...this.areaOpts, edits: this.areaEdits[w] || [], floorNames: this.floorNames[w] || []};
     }
 
+    /** The areas of one world, with ids that stay the same as factories grow (src/areaids.js). */
+    areasFor(live, ctx, world) {
+        const keep = !!live.factories?.length; // a poll without its machines must not teach it anything
+        const idsFor = world ? (areas) => this.areaIds.assign(world, areas, {keep}) : undefined;
+        return areasOf(live, ctx, {...this.areaOptsFor(world), idsFor});
+    }
+
     /** What pages see: the world you picked while another is followed, else this server's own state. */
     get shown() {
         return this.worlds?.view ?? this;
@@ -267,7 +281,7 @@ export class CompanionServer {
     #recomputeAreas() {
         for (const s of new Set([this, this.shown])) {
             if (!s.live?.factories) continue;
-            s.live.areas = areasOf(s.live, s.areaCtx || {}, this.areaOptsFor(s.health?.world));
+            s.live.areas = this.areasFor(s.live, s.areaCtx || {}, s.health?.world);
             s.live.stock = stockList(s.live.areas, this.areaOpts);
         }
         this.broadcastLive();
@@ -358,7 +372,7 @@ export class CompanionServer {
             switches: snapshot.data?.getSwitches,
             elevators: snapshot.data?.getElevators,
         };
-        this.live.areas = areasOf(this.live, this.areaCtx, this.areaOptsFor(this.health?.world));
+        this.live.areas = this.areasFor(this.live, this.areaCtx, this.health?.world);
         this.live.stock = stockList(this.live.areas, this.areaOpts);
         this.live.phases = phasesOf(this.areaOpts);
         // Factory doctor: rule-based diagnoses of slow lines and generators (src/doctor.js), held while paused.
@@ -429,6 +443,7 @@ export class CompanionServer {
             version: VERSION,
             feed: this.frmFeed ?? 'poll',
             online: this.worlds?.view ? false : this.online,
+            frmOnline: !!this.online, // FRM answers, whichever world is shown (the autostart watcher reads this)
             sources: this.source?.info() ?? [],
             summary: s.summaryText,
             health: s.health,
@@ -553,7 +568,7 @@ export class CompanionServer {
         }
         for (const t of live.trains) t.saved = true;
         const areaCtx = {switches: data.getSwitches, elevators: data.getElevators};
-        live.areas = areasOf(live, areaCtx, this.areaOptsFor(world));
+        live.areas = this.areasFor(live, areaCtx, world);
         live.stock = stockList(live.areas, this.areaOpts);
         live.phases = phasesOf(this.areaOpts);
         live.world = world;
@@ -896,14 +911,16 @@ export class CompanionServer {
 
     // GET/POST /api/board: the Work data on the host (src/board.js), for the host's own pages. Friends use the share port.
     async #boardRoute(req, res) {
-        const world = this.shown.health?.world || 'default';
-        if (req.method === 'GET') return json(res, this.board.read(world));
+        const shown = this.shown.health?.world || 'default';
+        if (req.method === 'GET') return json(res, this.board.read(shown));
         if (req.method !== 'POST') return send(res, 405, 'text/plain', 'Method not allowed');
         if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
         const b = await this.#readJson(req, res, 262144);
         if (!b) return;
+        // The page names the world its edit was made in: another one may be shown by the time it arrives.
+        const world = typeof b.world === 'string' && b.world ? b.world : shown;
         const r = this.board.write(world, b, {name: 'Host'});
-        if (r.status === 200) this.broadcast('board', {world, rev: r.body.rev});
+        if (r.status === 200) this.broadcast('board', boardEvent(world, r.body));
         return json(res, r.body, r.status);
     }
 

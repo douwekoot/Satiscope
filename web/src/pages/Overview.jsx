@@ -614,7 +614,7 @@ export default function Overview({go}) {
     if (!live?.factories) {
         return (
             <Card size="small">
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No world loaded."/>
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No world loaded"/>
             </Card>
         );
     }
