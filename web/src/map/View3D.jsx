@@ -11,7 +11,7 @@ import {MapControls} from 'three/addons/controls/MapControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {C} from '../theme.js';
-import {SHAPES, STATE_COLOR, beltSegments, portSides, unitsOf} from './buildings3d.js';
+import {SHAPES, STATE_COLOR, beltSegments, portSides, turnOf as turnFor, unitsOf} from './buildings3d.js';
 import {loadOf} from './flowcore.js';
 
 const ROLE = {body: '#5a5a62', trim: '#8a8a93', light: '#c4c4ca', void: '#0b0b0d', state: '#ffffff'};
@@ -20,7 +20,6 @@ const MODEL_BASE = '#8a867f';
 const LOD_ZOOM = 1.2; // below this many px per metre a model is drawn as its box
 const DIM_STATE = '#3a3a40';
 // How a model's front turns against the building's turn in the save. Checked by eye against the game, see docs/3d-view.md.
-const FRONT = Math.PI / 2;
 const POLAR = 0.85;
 const AZIMUTH = -0.6;
 
@@ -134,7 +133,7 @@ function createEngine(host, canvas, labels, handlers) {
 
     const spot = (x, y, z) => V.set(x, z, y);
     // Exported models keep Unreal's axes (x forward, y to the side, z up), so their front is +X; the hand-built shapes face +Z.
-    const turnOf = (u, own) => (own ? 0 : FRONT) - u.yaw;
+    const turnOf = (u, own) => turnFor(u.yaw, own);
     const place = (target, zoom) => {
         controls.target.copy(target);
         camera.position.setFromSphericalCoords(9000, POLAR, AZIMUTH).add(target);

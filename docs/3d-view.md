@@ -20,7 +20,9 @@ Models are drawn mid grey with a light tint of the state colour. Below 1.2 px pe
 
 ## Facing check
 
-Exported models keep Unreal's axes, so their front is +X and they turn by minus the yaw. The hand-built shapes face +Z. To check the turn against the save, open the Map in 3D and run `__view3d.ports()` in the console. It lists, per building class, the mean angle of the belt ends that leave (`out`) and arrive (`in`) in the machine's own frame. Machines with a front output and a back input show about 0 and 180.
+Exported models keep Unreal's axes, so their front is +X and they turn by minus the yaw. The hand-built shapes face +Z. To check the turn against the save, open the Map in 3D and run `__view3d.ports()` in the console. It lists, per building class, the mean angle of the belt ends that leave (`out`) and arrive (`in`) in the machine's own frame. `in` and `out` sit on opposite sides, so `opposite` is true. The angle depends on the machine: about 0 and 180 for a front output and a back input, and about -90 and +90 for the long machines (smelter, constructor, assembler), which take and give at their ends along Unreal's Y.
+
+The turn is proven by `test/buildings3d.test.js`: an off-centre point of a model, taken through the exporter's swap of y and z and placed with minus the yaw, lands where Unreal puts it, not mirrored and not half a turn off. What the test cannot show is whether the game's mesh itself is drawn on the side the belts use; that needs a look beside the game.
 
 ## Not verified
 

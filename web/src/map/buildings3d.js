@@ -128,5 +128,20 @@ export function portSides(F) {
         if (into && into.p.cls) add(into.p.cls, 'in', Math.atan2(p[p.length - 1] - into.xy[1], p[p.length - 2] - into.xy[0]) - (into.p.yaw ?? 0));
     }
     const deg = ([c, s, n]) => (n ? {deg: Math.round((Math.atan2(s, c) * 180) / Math.PI), n, spread: Math.round((1 - Math.hypot(c, s) / n) * 100) / 100} : null);
-    return Object.fromEntries(Object.entries(acc).map(([cls, v]) => [cls, {in: deg(v.in), out: deg(v.out)}]));
+    // Arrive and leave sit on opposite sides (about 180 apart): at the ends of a long machine, or its back and front.
+    const apart = (a, b) => (a && b ? Math.abs((((a.deg - b.deg) % 360) + 360) % 360 - 180) <= 30 : null);
+    return Object.fromEntries(Object.entries(acc).map(([cls, v]) => [cls, {in: deg(v.in), out: deg(v.out), opposite: apart(deg(v.in), deg(v.out))}]));
 }
+
+/**
+ * Turn about the vertical axis (radians, three.js sense) that puts a building in the scene. The scene uses (x, z, y) of
+ * Unreal's (x, y, z), the same swap the exporter applies to a model, so a model keeps its handedness and turns by minus the
+ * yaw. The hand-built shapes face +Z, a quarter turn from an exported model's +X.
+ */
+export const turnOf = (yaw, ownModel) => (ownModel ? 0 : Math.PI / 2) - yaw;
+
+/** Unreal point (cm or m, left handed) to the scene's axes, as the exporter and the view both do it. */
+export const toScene = ([x, y, z]) => [x, z, y];
+
+/** A scene point turned about the vertical axis by `turn`, as `Object3D.rotation.y` does. */
+export const turned = ([x, y, z], turn) => [x * Math.cos(turn) + z * Math.sin(turn), y, -x * Math.sin(turn) + z * Math.cos(turn)];
