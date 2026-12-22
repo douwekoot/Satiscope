@@ -33,7 +33,8 @@
     "map:fetch": "node scripts/fetch-map.js",
     "map:extract": "node scripts/extract-map.js",
     "model:extract": "node scripts/model-extract.js",
-    "flow:check": "node scripts/flow-check.js"
+    "flow:check": "node scripts/flow-check.js",
+    "flow:suggest": "node scripts/flow-suggest.js"
   },
   "engines": {
     "node": ">=22.13"
