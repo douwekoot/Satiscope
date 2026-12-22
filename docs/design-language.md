@@ -134,6 +134,15 @@ ring, heavier than the highlight ring. A dismissible info Alert says what is bei
 figure ("2 machines without power in Concrete factory."). Highlighted things get an orange ring. Without the world image
 an Alert says "World map not downloaded".
 
+Predicted speed layer (Map). A switch at the top of the Layers panel, off by default; while it is on the panel has a third
+tab, Causes, and the layer takes the place of the live machine marks, problem marks and storage badges. Each machine is a
+gauge filled to its predicted speed: light grey at full speed, orange when held back, a rounded grey gauge when its product
+is not needed, a dashed outline when off, the red disc without power, a small ring when it was built after the save. Belts
+are thicker and lighter the fuller they are and dotted when stopped. Zoomed out, an area shows how many of its machines
+are below full speed. Causes lists what holds machines back, most machines first. Picking a cause or a machine dims the rest
+and draws the way between them in orange with numbered steps; the card says the cause in one sentence, then predicted against
+measured speed and what its inputs need and get.
+
 Notifications. Two kinds, never mixed. In-app feedback (Mark fixed, Snooze, Hide for good, bulk actions) uses the Ant
 message API, at most 3 stacked, about 6 seconds, with Undo as a small link-style Button inside the message (message has
 no action slot). Mark fixed is message.success, the others message.info. Alerts raised while the Satiscope window is not

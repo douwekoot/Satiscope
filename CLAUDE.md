@@ -164,7 +164,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   game's `CommunityResources/Docs/en-US.json` (UTF-16, found via `deps.js` `findGameDirs`; nothing committed), plus
   rates learned from live FRM data (`learn`, `learnLayers`: modded recipes, and each extractor's 100% rate by id, since
   a save has no node purity). `save.js` `readNewestSave` parses once per file and mtime for layers, wires and facts.
-- Factory simulator (core only, no UI; tried on one real save so far, see below): predicts belt and machine speeds from a
+- Factory simulator (tried on one real save so far, see below; shown as the Map's Predicted speed layer, next item): predicts belt and machine speeds from a
   save alone. `src/flowgraph.js` `flowGraph(objects, book)` builds the connected model from the game's own connection
   records (`mConnectedComponent` on `FGFactoryConnectionComponent` / `FGPipeConnection*`), never from distances: nodes, belt
   runs (belts and lifts joined end to end, cap of the slowest), pipe networks, and `report` with everything assumed or not
@@ -184,6 +184,15 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   head lift, no pressure), while the game favours some machines; a line that ran dry just before the save still measures its
   old speed; fuses are not worked out; node purity comes from the last known state, else normal. Tests: `test/flow.test.js`
   compares random factories with an item-by-item simulation (`test/helpers/beltsim.js`).
+- Predicted speed layer (the simulator on the Map): `src/flowview.js` (pure) `flowView(objects, book)` turns the prediction
+  into what the map draws: machines, belts with their line in metres (`linePath` in `src/save.js`), and `causes` with their
+  sentence and the machines each one slows. `src/flowrun.js` `FlowRunner` runs it in a worker (`src/flowworker.js`, about 7 s
+  for 500 machines), only when `GET /api/flow` is asked, one save at a time, and keeps the answer until a newer save; never
+  run it on the companion's own thread or on a timer. On the share port's deny list. `--demo`: `src/demoflow.js`, made-up
+  lines over the fixtures solved by the real simulator. Web: `web/src/map/flowcore.js` (pure: `prepFlow` joins it to the live
+  machines by id, `causeGroups`, the way from a machine to its cause), `flowdraw.js` (canvas), `flow.jsx` (`useFlow`, switch,
+  key, Causes tab, card parts). `flow` in `sc-map-layers`, off by default; `MapCanvas` takes `flow` and `flowWay`, skips the
+  live machine and belt marks while it is on and writes `data-flow` (`off`, `on`, `way`) on its wrapper for the browser tests.
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`
   (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).

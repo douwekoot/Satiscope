@@ -39,6 +39,17 @@ test('a manifold that is short of ore starves its last machines', () => {
     assert.deepEqual(r.makers.get('B').limit, {side: 'in', item: 'ore'});
 });
 
+test('a full belt after a merger is the cause, not the machines behind it', () => {
+    const model = factory(
+        [maker('A', {}, {ore: 50}), maker('B', {}, {ore: 50}), node('m', 'merger'), node('K', 'sink')],
+        belts('A>m', 'B>m', 'm>K'),
+    );
+    const r = solveFlow(model);
+    assert.deepEqual(rates(r), {A: 0.6, B: 0.6});
+    assert.ok(r.flows.get('m>K').full && r.flows.get('m>K').backedUp);
+    assert.deepEqual(causeOf(model, r, 'A').root, {item: 'ore', kind: 'belt', belt: 'm>K', cap: 60});
+});
+
 test('smart splitter: overflow only takes what the first output leaves', () => {
     const r = solveFlow(factory(
         [maker('S', {}, {ore: 60}), node('p', 'smart', {rules: [{out: 'Output1', item: 'any'}, {out: 'Output2', item: 'overflow'}]}), maker('A', {ore: 25}, {ingot: 25}), node('K', 'sink')],

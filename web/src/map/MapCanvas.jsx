@@ -23,9 +23,11 @@ import {
     drawLineProblem,
     drawProblemBadge
 } from './markers.js';
-import {planOf, textStays} from './zoom.js';
+import {bandOf, planOf, textStays} from './zoom.js';
 import {COLLECT_FILTER0, collectFilterCount, collectShown, drawCollectible, prepCollect} from './collect.jsx';
 import {drawAreaIcon, iconFor} from './areaicons.js';
+import {flowDetail, flowPlan} from './flowcore.js';
+import {drawFlowBelts, drawFlowMarks, drawFlowWay, drawGauge} from './flowdraw.js';
 
 export const WORLD = {x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750};
 const WW = WORLD.x1 - WORLD.x0;
@@ -128,11 +130,13 @@ const purityOf = (p) => {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const GROUP_NOUN = {m: ['machine', 'machines'], g: ['generator', 'generators'], s: ['storage container', 'storage containers']};
 
+const fmtRate = (v) => v.toLocaleString('en-US', {maximumFractionDigits: 1});
+
 /** One line naming what is under the mouse. */
 function describe(o) {
     if (!o || o.kind === 'pin') return null;
-    if (o.kind === 'line') return o.name || null;
-    if (o.kind === 'area') return `${o.name} · ${o.role === 'power' ? plural(o.generators, 'generator', 'generators') : plural(o.machines, 'machine', 'machines')}${o.problems ? ` · ${plural(o.problems, 'problem', 'problems')}` : ''}`;
+    if (o.kind === 'line') return o.flow != null ? `${o.name} · ${o.flow >= 0.05 ? `${fmtRate(o.flow)} /min` : 'Stopped'}` : o.name || null;
+    if (o.kind === 'area') return `${o.name} · ${o.role === 'power' ? plural(o.generators, 'generator', 'generators') : plural(o.machines, 'machine', 'machines')}${o.problems ? ` · ${plural(o.problems, 'problem', 'problems')}` : ''}${o.held ? ` · ${o.held} below full speed` : ''}`;
     if (o.kind === 'cluster') return plural(o.n, ...GROUP_NOUN[o.group]);
     if (o.kind === 'pcluster') return `${o.list.length} problems: ${[...new Set(o.list.map((p) => p.title))].slice(0, 3).join(', ')}`;
     if (o.kind === 'problem') return `${o.problem.title} · ${o.problem.where}`;
@@ -157,12 +161,18 @@ export function planFor(P, scale) {
     const keep = new Set([...(P.ringIds || []), ...(P.floorIds || [])]);
     if (P.selId) keep.add(String(P.selId).startsWith('gen-') ? P.M.generators[+String(P.selId).slice(4)]?.id : P.selId);
     const LAYER = {machine: 'machines', extractor: 'extractors', generator: 'generators', storage: 'storage'};
-    return planOf(P.M, scale, P.detail, {
+    const plan = planOf(P.M, scale, P.flow ? flowDetail(P.detail) : P.detail, {
         keep,
-        shown: (kind, o) => L.has(LAYER[kind]) && (kind === 'storage' || unitShown(o, flt[LAYER[kind]])),
+        // The Predicted speed layer draws every machine itself, and a storage badge would cover its gauges.
+        shown: (kind, o) => (P.flow ? kind === 'storage' && bandOf(scale, P.detail) === 'overview' : kind === 'storage' || unitShown(o, flt[LAYER[kind]])) && L.has(LAYER[kind]),
         iconArea: (a) => L.has('areas') && !P.areaHidden?.has(`a:${a.id}`),
     });
+    return P.flow ? flowPlan(plan, P.flow) : plan;
 }
+
+/** Machines of the Predicted speed layer drawn at this zoom: all from the area band on, else those on the lit way and the picked one. */
+const flowUnits = (P, plan) => (!P.flow ? [] : !plan || plan.band !== 'overview' ? P.flow.units
+    : P.flow.units.filter((u) => P.flowWay?.units.has(u.id) || u.sel === P.selId));
 
 /** Belts, pipes and local power lines are left out below the detail band, except the layer you are editing. */
 const fineLines = (P, plan, layer) => !plan || plan.band === 'detail' || P.edit?.layer === layer;
@@ -306,7 +316,9 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
         pinRings,
         areaHidden,
         areaCats,
-        nets
+        nets,
+        flow,
+        flowWay
     } = P;
     const flt = mergeFilters(P.filters);
     const plan = part === 'bg' ? null : (prePlan !== undefined ? prePlan : planFor(P, v.scale));
@@ -447,7 +459,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
         lineLayer(s.cablesHigh, 1, 2.2, C.text, [9, 4], true);
     }
     if (L.has('rails')) lineLayer(s.rails, 0.9, 2, C.text3, [7, 3], true);
-    if (L.has('belts') && fineLines(P, plan, 'belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
+    if (L.has('belts') && !flow && fineLines(P, plan, 'belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
     if (L.has('hypertubes')) lineLayer(s.hypertubes, 0.95, 2.4, TUBE_COLOR, [1, 3.5], true);
     // networks you coloured: their lines again, thicker and in the chosen colour, with the name once on the longest line
     if (nets?.length) {
@@ -489,6 +501,13 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
     // belts and pipes a mini map is about (the doctor's lines) get the selection look
     if (P.hiLines) for (const id of P.hiLines) hiLine(s.lineById?.get(id));
     hiLine(sel && s.lineById?.get(sel));
+    if (flow) {
+        const t = {sx, sy, casing: md !== 'dark', alpha: flowWay ? 0.35 : 0.9, boxInView: (b) => b[2] >= vx0 && b[0] <= vx1 && b[3] >= vy0 && b[1] <= vy1};
+        if (plan?.band !== 'overview') drawFlowBelts(ctx, flow, t);
+        if (flowWay) drawFlowWay(ctx, flow, flowWay, t);
+        const mine = sel && String(sel).startsWith('flow-') ? flow.belts[+String(sel).slice(5)] : null;
+        if (mine) drawFlowWay(ctx, flow, {belts: [mine.i], pipes: [], trains: []}, t);
+    }
     // power poles: small squares, only when zoomed in (a world has thousands)
     if (L.has('poles')) { // towers (a few) show at any zoom, poles and outlets (thousands) only when zoomed in
         const near = plan ? fineLines(P, plan, 'cables') : v.scale > POLE_MIN_SCALE;
@@ -536,7 +555,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
             if (sel === st.id) selRing(x, y + dy, r);
         }
     }
-    if (L.has('generators')) {
+    if (L.has('generators') && !flow) {
         m.generators.forEach((g, i) => {
             if (!inView(g.xy) || !unitShown(g, flt.generators) || gone(g.id)) return;
             const x = sx(g.xy[0]);
@@ -548,7 +567,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
             if (sel === `gen-${i}`) selRing(x, y + dy, r);
         });
     }
-    if (L.has('extractors')) {
+    if (L.has('extractors') && !flow) {
         for (const ex of m.extractors) {
             if (!inView(ex.xy) || !unitShown(ex, flt.extractors) || gone(ex.id)) continue;
             const x = sx(ex.xy[0]);
@@ -559,7 +578,22 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
             if (sel === ex.id) selRing(x, y + dy, r + 4);
         }
     }
-    if (L.has('machines')) {
+    for (const u of flowUnits(P, plan)) {
+        if (!inView(u.xy)) continue;
+        const x = sx(u.xy[0]);
+        const y = sy(u.xy[1]);
+        const a = floorIds && !floorIds.has(u.id) ? 0.12 : flowWay && !flowWay.units.has(u.id) ? 0.3 : only && u.state !== 'slow' && u.state !== 'unpowered' ? 0.22 : 1;
+        ctx.globalAlpha = a;
+        const [dy, r] = drawGauge(ctx, u, x, y, v.scale);
+        ctx.globalAlpha = 1;
+        if (rings.has(u.id)) ring(x, y + dy, r + 2, C.orange);
+        if (sel === u.sel) selRing(x, y + dy, r + 4);
+        if (plan?.band !== 'detail') continue;
+        block(x, y, 5);
+        const slow = u.state === 'slow' || u.state === 'waiting';
+        name(slow ? 1.4 : 1, slow ? `${u.name} ${Math.round(u.rate * 100)}%` : u.name, beside(x, y, 12), {color: C.text2, alpha: a});
+    }
+    if (L.has('machines') && !flow) {
         for (const mc of m.machines) {
             if (!inView(mc.xy) || !unitShown(mc, flt.machines) || gone(mc.id)) continue;
             const x = sx(mc.xy[0]);
@@ -794,6 +828,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan) { // part: 'bg' = grou
         quiet: zoomedOut
     });
     drawMarks();
+    if (flow && flowWay) drawFlowMarks(ctx, flow, flowWay, {sx, sy});
     return plan;
 }
 
@@ -821,6 +856,8 @@ const MapCanvas = forwardRef(function MapCanvas({
                                                     areaCats,
                                                     nets,
                                                     hiLines,
+                                                    flow,
+                                                    flowWay,
                                                     edit,
                                                     onResizePin,
                                                     pins = [],
@@ -868,6 +905,8 @@ const MapCanvas = forwardRef(function MapCanvas({
         areaCats,
         nets,
         hiLines,
+        flow,
+        flowWay,
         edit,
         detail,
         areaIcons
@@ -881,16 +920,18 @@ const MapCanvas = forwardRef(function MapCanvas({
         const lo = fitScale() * 0.9;
         v.scale = Math.max(lo, Math.min(MAX_SCALE, v.scale));
     };
-    const flyTo = (pts, padM = 40) => {
+    // left, right, bottom: px of the map covered by the detail card or the zoom buttons; the points are fitted beside them.
+    const flyTo = (pts, padM = 40, {left = 0, right = 0, bottom = 0} = {}) => {
         const xs = pts.map((p) => p[0]);
         const ys = pts.map((p) => p[1]);
         // Fit the targets' box plus padding, but never tighter than 150 x 100 m, so a single target keeps its belts and neighbours around it.
         const bw = Math.max(Math.max(...xs) - Math.min(...xs) + 2 * padM, 150);
         const bh = Math.max(Math.max(...ys) - Math.min(...ys) + 2 * padM, 100);
+        const scale = Math.min((size.current.w - left - right) / bw, (size.current.h - bottom) / bh, MAX_SCALE);
         view.current = {
-            cx: (Math.max(...xs) + Math.min(...xs)) / 2,
-            cy: (Math.max(...ys) + Math.min(...ys)) / 2,
-            scale: Math.min(size.current.w / bw, size.current.h / bh, MAX_SCALE)
+            cx: (Math.max(...xs) + Math.min(...xs)) / 2 - (left - right) / 2 / scale,
+            cy: (Math.max(...ys) + Math.min(...ys)) / 2 + bottom / 2 / scale,
+            scale
         };
         fitted.current = true;
         clampView();
@@ -936,6 +977,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         d.icons = plan.icons.length;
         d.badges = plan.badges.length;
         d.marks = plan.marks.length;
+        d.flow = props.current.flow ? (props.current.flowWay ? 'way' : 'on') : 'off';
     };
 
     const cachedPlan = useRef(null);
@@ -1069,7 +1111,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         stale.current = true;
         dirty.current = true;
         cachedPlan.current = null;
-    }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, floorIds, selId, pins, pinTasks, pinRings, icons, icons?.size, areaHidden, areaCats, nets, hiLines, detail, areaIcons, edit?.layer]);
+    }, [M, S, filters, layers, onlyProblems, problemIds, bg, mode, ringIds, floorIds, selId, pins, pinTasks, pinRings, icons, icons?.size, areaHidden, areaCats, nets, hiLines, flow, flowWay, detail, areaIcons, edit?.layer]);
     useEffect(() => {
         dirty.current = true;
     }, [anchor?.el, anchor?.xy?.[0], anchor?.xy?.[1]]);
@@ -1167,7 +1209,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         }
         const inBox = (xy, r) => Math.abs(toX(xy[0]) - px) <= r && Math.abs(toY(xy[1]) - py) <= r;
         for (const i of [...(plan?.icons || [])].reverse()) if (inBox(i.xy, ICON_PX / 2 + 2)) return {
-            ...i.area, id: `area-${i.area.id}`, areaId: i.area.id, kind: 'area', problems: i.count
+            ...i.area, id: `area-${i.area.id}`, areaId: i.area.id, kind: 'area', ...(props.current.flow ? {held: i.count} : {problems: i.count})
         };
         for (const b of plan?.badges || []) if (inBox(b.xy, 13)) return {id: b.id, kind: 'cluster', xy: b.xy, group: b.kind, n: b.n, items: b.items};
         let best = null;
@@ -1189,15 +1231,17 @@ const MapCanvas = forwardRef(function MapCanvas({
             id: `player-${p.name}`,
             kind: 'player'
         });
-        if (L.has('machines')) for (const x of m.machines) if (unitShown(x, flt.machines) && !gone(x)) consider(x.xy, 9, {
+        const F = props.current.flow;
+        for (const u of flowUnits(props.current, plan)) consider(u.xy, 9, u.o);
+        if (L.has('machines') && !F) for (const x of m.machines) if (unitShown(x, flt.machines) && !gone(x)) consider(x.xy, 9, {
             ...x,
             kind: 'machine'
         });
-        if (L.has('extractors')) for (const x of m.extractors) if (unitShown(x, flt.extractors) && !gone(x)) consider(x.xy, 9, {
+        if (L.has('extractors') && !F) for (const x of m.extractors) if (unitShown(x, flt.extractors) && !gone(x)) consider(x.xy, 9, {
             ...x,
             kind: 'extractor'
         });
-        if (L.has('generators')) m.generators.forEach((g, i) => {
+        if (L.has('generators') && !F) m.generators.forEach((g, i) => {
             if (unitShown(g, flt.generators) && !gone(g)) consider(g.xy, 9, {...g, id: `gen-${i}`, kind: 'generator'});
         });
         if (L.has('storage')) for (const x of m.storage) if (!gone(x)) consider(x.xy, 7, {...x, kind: 'storage'});
@@ -1217,9 +1261,10 @@ const MapCanvas = forwardRef(function MapCanvas({
             const tol = 6 / v.scale;
             let ld = Infinity;
             for (const layer of ['pipes', 'hypertubes', 'belts', 'rails', 'cables']) {
-                if (!L.has(layer)) continue;
+                const own = F && layer === 'belts'; // the layer draws every belt itself
+                if (!L.has(layer) && !own) continue;
                 // lines left out at this zoom are not clickable; high-voltage lines stay
-                const drawn = layer === 'rails' || layer === 'hypertubes' || fineLines(props.current, plan, layer) ? s[layer] : layer === 'cables' ? s.cablesHigh : [];
+                const drawn = own ? (plan?.band === 'overview' ? [] : F.belts) : layer === 'rails' || layer === 'hypertubes' || fineLines(props.current, plan, layer) ? s[layer] : layer === 'cables' ? s.cablesHigh : [];
                 for (const l of drawn) {
                     const b = l.box;
                     if (wx < b[0] - tol || wx > b[2] + tol || wy < b[1] - tol || wy > b[3] + tol) continue;

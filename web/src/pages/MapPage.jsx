@@ -89,6 +89,8 @@ import {hasPin, pinsOf} from '../links.js';
 import {TaskBlock, pinTaskCounts} from '../map/tasks.jsx';
 import {canWriteBoard} from '../boardstore.js';
 import {FloorsPanel} from '../map/floors.jsx';
+import {FlowBlock, FlowCauseCard, FlowCauses, FlowKey, FlowSwitch, beltItems, useFlow} from '../map/flow.jsx';
+import {pointsOf, samePick, wayOfGroup, wayOfMachine} from '../map/flowcore.js';
 import {
     PIN_KINDS,
     PinForm,
@@ -422,6 +424,10 @@ function infoOf(o, M, S) {
     if (o.kind === 'line') {
         const a = [o.p[0], o.p[1]];
         const b = [o.p[o.p.length - 2], o.p[o.p.length - 1]];
+        if (o.flow != null) return {
+            sev: null, title: o.name, where: `${LINE_KIND.belts} · ${cellOf(...(o.at || a))}`, line: 'belts',
+            items: [...beltItems(o), {key: 'l', label: 'Length', children: `${fmt(o.len)} m`}]
+        };
         return {
             sev: null, title: o.name, where: `${LINE_KIND[o.layer]} · ${cellOf(...(o.at || a))}`, line: o.layer,
             items: [{key: 'l', label: 'Length', children: `${fmt(o.len)} m`}, ...(o.ipm ? [{
@@ -604,9 +610,10 @@ function ProblemsBlock({list, onPick}) {
     );
 }
 
-function MapInfo({o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, tasks, floors, onZoom, onProblem, onIcon}) {
+function MapInfo({o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, tasks, floors, onZoom, onProblem, onIcon, flow, flowCause}) {
     const s = infoOf(o, M, S);
     if (!s) return null;
+    if (flowCause) s.rule = null; // the simulator's cause says what to do
     // Same verdict as the problem list (model.jsx 'starved'): a machine in a starved area is not shown as producing.
     const area = o.kind === 'area' ? M.areaById[o.areaId] : null;
     const starved = !!(area && area.pct != null && area.pct < 50 && area.starved);
@@ -624,7 +631,7 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, t
               })}
               extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined/>}
                              onClick={onClose}/>}>
-            <DetailLead s={s}/>
+            {flow ? <><div className="dlead"><div className="dwhere">{s.where}</div></div>{flow}<DetailLead s={{...s, where: null}}/></> : <DetailLead s={s}/>}
             {s.problems ? <ProblemsBlock list={s.problems} onPick={onProblem}/> : null}
             {s.zoom || s.box || s.doctor ? <Flex gap={8} wrap style={{marginTop: 12}}>
                 {s.zoom ? <Button size="small" icon={<ZoomInOutlined/>} onClick={() => onZoom(o)}>Zoom in</Button> : null}
@@ -821,7 +828,7 @@ function scaleBar(scale) {
 export default function MapPage({go}) {
     const screens = Grid.useBreakpoint();
     const narrow = !screens.lg;
-    const {live, status} = useCompanion();
+    const {live, status, guest} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const st = useStaticLayers();
     const S = useMemo(() => prepStatic(st), [st]);
@@ -839,13 +846,13 @@ export default function MapPage({go}) {
     const flt = useMemo(() => mergeFilters(fltRaw), [fltRaw]);
     const [savedView, setSavedView] = useStore('sc-map-view', null);
     const viewSave = useRef(0);
-    const [picked, setPicked] = useState(null);
+    const [pickedAt, setPicked] = useState(null);
     // Floors of a factory shown on the map (the rest is dimmed); kept while you pick machines inside that factory.
     const [floorPick, setFloorPick] = useState({area: null, ids: []});
     useEffect(() => {
         if (floorPick.area == null) return;
-        if (!picked || (picked.kind === 'area' && picked.areaId !== floorPick.area)) setFloorPick({area: null, ids: []});
-    }, [picked, floorPick.area]);
+        if (!pickedAt || (pickedAt.kind === 'area' && pickedAt.areaId !== floorPick.area)) setFloorPick({area: null, ids: []});
+    }, [pickedAt, floorPick.area]);
     const floorIds = useMemo(() => {
         const a = floorPick.area != null ? M.areaById[floorPick.area] : null;
         if (!a || !floorPick.ids.length) return null;
@@ -931,6 +938,33 @@ export default function MapPage({go}) {
         return () => window.removeEventListener('keydown', f);
     }, [edit]);
     const [manageCats, setManageCats] = useState(false);
+    // Predicted speed (the factory simulator): friends on a shared link do not have it.
+    const flowOn = !guest && layers.includes('flow');
+    const flow = useFlow(flowOn, M, world);
+    const picked = useMemo(() => samePick(flow.F, pickedAt), [flow.F, pickedAt]);
+    const flowUnit = flow.F && ['machine', 'extractor', 'generator'].includes(picked?.kind) ? flow.F.unitById.get(picked.id) ?? null : null;
+    const flowWay = useMemo(() => {
+        if (!flow.F || !picked) return null;
+        return picked.kind === 'flowcause' ? wayOfGroup(flow.F, picked.group) : wayOfMachine(flow.F, picked.id);
+    }, [flow.F, picked]);
+    const setFlowOn = (on) => {
+        setLayers(on ? [...layers, 'flow'] : layers.filter((l) => l !== 'flow'));
+        if (!on && (picked?.kind === 'flowcause' || picked?.flow != null)) setPicked(null);
+    };
+    const beside = screens.sm ? {left: 372, right: 52} : {}; // the detail card floats at the left (styles.css .mapfloat), the zoom buttons at the right
+    const pickCause = (group) => {
+        if (picked?.id === group.key) {
+            setPicked(null);
+            return;
+        }
+        setPicked({id: group.key, kind: 'flowcause', xy: flow.F.causes[group.list[0]].xy, group});
+        canvas.current?.flyTo(pointsOf(flow.F, wayOfGroup(flow.F, group)), 30, beside);
+    };
+    const pickUnit = (u) => {
+        const way = wayOfMachine(flow.F, u.id);
+        setPicked(u.o);
+        canvas.current?.flyTo(way ? [u.xy, ...pointsOf(flow.F, way)] : [u.xy], 20, beside);
+    };
     // Areas of hidden categories are left off the map; the labels carry the category name.
     const areaHidden = useMemo(() => new Set([...M.areas.map((a) => areaKey(a.id)), ...pins.filter((p) => p.box && !p.shape).map((p) => p.id)].filter((k) => CATS.isHidden(k))), [M.areas, pins, CATS.hiddenList, CATS.cats, CATS.of]); // eslint-disable-line react-hooks/exhaustive-deps
     const areaCats = useMemo(() => new Map([...M.areas.map((a) => areaKey(a.id)), ...pins.filter((p) => p.box && !p.shape).map((p) => p.id)].map((k) => [k, CATS.catOf(k)?.name]).filter(([, n]) => n)), [M.areas, pins, CATS.cats, CATS.of]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1386,6 +1420,7 @@ export default function MapPage({go}) {
         <Flex vertical gap={12}>
             <Flex gap={8}><Button size="small" onClick={() => setLayers(LAYERS0)}>Reset layers</Button><Button
                 size="small" disabled={!anyFilter} onClick={() => setFlt(FILTERS0)}>Reset filters</Button></Flex>
+            {guest ? null : <FlowSwitch on={flowOn} onChange={setFlowOn} flow={flow} onCauses={() => setPanelTab('causes')}/>}
             {LAYER_GROUPS.map(([g, opts]) => (
                 <div key={g}><Flex justify="space-between" align="center" style={{marginBottom: 6}}>
                     <div className="ktitle">{g}</div>
@@ -1440,17 +1475,19 @@ export default function MapPage({go}) {
     // on a wide window, closed on a narrow one.
     const [panelOpen, setPanelOpen] = useStore('sc-map-panel', null);
     const [panelTab, setPanelTab] = useStore('sc-map-tab', 'key');
+    const tab = panelTab === 'causes' && !flowOn ? 'layers' : panelTab;
     const showPanel = panelOpen ?? !!screens.lg;
     const keyPanel = (
         <Flex vertical gap={8}>
-            {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['moving', 'Train moving'], ['docked', 'Train docked'], ['hatch', 'Train stopped §'], ['derailed', 'Train derailed ‡'], ['supply', 'Short on input'], ['merged', 'Merged at this zoom']].map(([s, l]) =>
+            {flowOn ? <><FlowKey/><Divider style={{margin: '2px 0'}}/></> : null}
+            {[['producing', 'Producing'], ['blocked', 'Backed up'], ['idle', 'Idle'], ['red', 'No power †'], ['moving', 'Train moving'], ['docked', 'Train docked'], ['hatch', 'Train stopped §'], ['derailed', 'Train derailed ‡'], ['supply', 'Short on input'], ['merged', 'Merged at this zoom']].filter(([k]) => !flowOn || ['moving', 'docked', 'hatch', 'derailed', 'merged'].includes(k)).map(([s, l]) =>
                 <Flex key={s} align="center" gap={8}><KeyMark sev={s}/>
                     {s === 'red' ? <Tooltip title="No power: the machine's circuit is not supplying it."><span tabIndex={0}>{l}</span></Tooltip>
                         : s === 'hatch' ? <Tooltip title="Train stopped: it is not moving and not docked."><span tabIndex={0}>{l}</span></Tooltip>
                             : s === 'derailed' ? <Tooltip title="Train derailed: it left the track and needs your help."><span tabIndex={0}>{l}</span></Tooltip>
                                 : l}</Flex>)}
-            <Flex align="center" gap={8}><span className="keycount" aria-hidden="true">3</span>Number of problems in an
-                area</Flex>
+            {flowOn ? null : <Flex align="center" gap={8}><span className="keycount" aria-hidden="true">3</span>Number of problems in an
+                area</Flex>}
             <Divider style={{margin: '2px 0'}}/>
             <div className="ktitle">Reading the map</div>
             <div className="sub">A number on a marker counts the machines merged into it at this zoom.</div>
@@ -1525,13 +1562,13 @@ export default function MapPage({go}) {
     const sidePanel = showPanel ? (
         <aside className="mapside" aria-label="Key and layers">
             <div className="mapside-tabs">
-                <Segmented block aria-label="Map panel tab" value={panelTab} onChange={setPanelTab}
+                <Segmented block aria-label="Map panel tab" value={tab} onChange={setPanelTab}
                            options={[{value: 'key', label: 'Key'}, {
                                value: 'layers',
                                label: <>Layers{anyFilter ? <Badge dot color={C.text} offset={[4, -8]}/> : null}</>
-                           }]}/>
+                           }, ...(flowOn ? [{value: 'causes', label: 'Causes'}] : [])]}/>
             </div>
-            <div className="mapside-body">{panelTab === 'layers' ? layerPanel : keyPanel}</div>
+            <div className="mapside-body">{tab === 'layers' ? layerPanel : tab === 'causes' ? <FlowCauses flow={flow} M={M} picked={picked?.id} onPick={pickCause}/> : keyPanel}</div>
         </aside>
     ) : null;
     const sb = scaleBar(view.scale);
@@ -1571,7 +1608,7 @@ export default function MapPage({go}) {
     };
     // While a line's card is open its whole network is lit (the same orange selection look as the doctor's lines).
     const hiNet = useMemo(() => {
-        if (picked?.kind !== 'line' || !NET_LAYERS[picked.layer]) return null;
+        if (picked?.kind !== 'line' || picked.flow != null || !NET_LAYERS[picked.layer]) return null;
         const mine = resolvedNets.find((n) => n.lines.some((l) => l.id === picked.id));
         return new Set((mine ? mine.lines : networkOf(S, picked.layer, picked.id, optOf(null, netCtx))).map((l) => l.id));
     }, [picked, S, resolvedNets, netCtx]);
@@ -1586,6 +1623,8 @@ export default function MapPage({go}) {
                      <CategoryPick areaKey={pickedPin.id} C={CATS}/> : null}<TaskBlock
                      tasks={userTasks.filter((t) => hasPin(t, pickedPin.id))} done={doneMap} toggle={toggleDone}
                      from={`pin:${pickedPin.id}`} onCreate={(text) => addTask(text, {pin: pickedPin.id})}/></>}/>
+    ) : picked?.kind === 'flowcause' ? (flow.F ?
+        <FlowCauseCard key={picked.id} F={flow.F} M={M} group={picked.group} cell={cellOf(...picked.xy)} onPick={pickUnit} onClose={() => setPicked(null)}/> : null
     ) : picked && picked.kind !== 'pin' ?
         <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onOnlyCollect={onlyCollect}
                  onNext={nextCollect} onZoom={zoomOn}
@@ -1596,7 +1635,9 @@ export default function MapPage({go}) {
             setPicked({...m, kind: 'machine'});
             canvas.current?.flyTo([m.xy], 20);
         }} go={go}
-                 tasks={picked.kind === 'line' && NET_LAYERS[picked.layer] ?
+                 flow={flowUnit ? <FlowBlock key={flowUnit.id} F={flow.F} M={M} unit={flowUnit} way={flowWay} onPick={pickUnit}/> : null}
+                 flowCause={flowUnit?.p?.cause != null}
+                 tasks={picked.kind === 'line' && picked.flow == null && NET_LAYERS[picked.layer] ?
                      <NetworkBlock key={picked.id} S={S} line={picked} ctx={netCtx} N={N} resolved={resolvedNets}
                                    onEdit={(e) => {
                                        setPicked(null);
@@ -1640,7 +1681,7 @@ export default function MapPage({go}) {
                             <MapCanvas ref={canvas} M={M} S={S} filters={flt} initialView={savedView} layers={L}
                                        nets={netDraw}
                                        edit={edit ? {layer: edit.layer, onLine: editToggle, onBox: editBox} : null}
-                                       onResizePin={resizePin} hiLines={hiNet} icons={nodeIcons} areaHidden={areaHidden}
+                                       onResizePin={resizePin} hiLines={hiNet} flow={flow.F} flowWay={flowWay} icons={nodeIcons} areaHidden={areaHidden}
                                        areaCats={areaCats} detail={detail} areaIcons={areaIcons} pins={pins} pinTasks={pinTasks} pinRings={pinRings}
                                        placing={placing} previewFrom={areaStart && placing !== 'shape:line' && placing !== 'shape:arrow' ? areaStart : null}
                                 onPlace={onPlace} onContext={(x, y) => {
