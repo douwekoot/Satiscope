@@ -1080,3 +1080,31 @@ test('Overview opens Session recap with figures and power chart from history', a
     await expect(modal).toBeHidden();
     expect(errors).toEqual([]);
 });
+
+/* The game's state is replaced in the browser: FRM is off and the last known state is from an hour ago. The pushed
+   status event is replaced too, or the demo's own would put it back. */
+async function gameAs(page, game) {
+    const patch = (status) => ({...status, online: false, frmOnline: false, game, last: {time: Date.now() - 3600_000}});
+    await page.route('**/api/status', async (route) => {
+        const res = await route.fetch();
+        await route.fulfill({response: res, json: patch(await res.json())});
+    });
+    await page.route('**/api/events*', async (route) => {
+        const res = await page.request.get('/api/status');
+        const body = `retry: 1000\nevent: status\ndata: ${JSON.stringify(patch(await res.json()))}\n\n`;
+        await route.fulfill({status: 200, headers: {'content-type': 'text/event-stream', 'cache-control': 'no-cache'}, body});
+    });
+}
+
+test('the Dashboard band says Waiting for a save when the game is at its menu and a last state is shown', async ({page}) => {
+    await gameAs(page, {running: true});
+    await page.goto('/#/dashboard');
+    await expect(page.locator('.sband').getByRole('heading', {name: 'Waiting for a save'})).toBeVisible();
+    await expect(page.locator('.sband').getByText(/Last seen/)).toBeVisible();
+});
+
+test('the Dashboard band says Game closed when the game is not running and a last state is shown', async ({page}) => {
+    await gameAs(page, {running: false});
+    await page.goto('/#/dashboard');
+    await expect(page.locator('.sband').getByRole('heading', {name: 'Game closed'})).toBeVisible();
+});

@@ -156,7 +156,10 @@ function Figures({M, sel, onSel}) {
 function Band({M, list}) {
     const S = M.summary;
     const lit = Math.round((S.producing / Math.max(1, S.machines)) * 4);
-    if (M.stale) return <StatusBand kind="grey" lit={0} title="Game closed" sub={`Last seen ${seenAt(M.lastTime)}`}/>;
+    const gs = gameState(useCompanion());
+    const seen = M.lastTime ? `Last seen ${seenAt(M.lastTime)}` : '';
+    if (M.stale && gs === 'menu') return <StatusBand kind="teal" lit={0} title="Waiting for a save" sub={seen}/>;
+    if (M.stale) return <StatusBand kind="grey" lit={0} title="Game closed" sub={seen}/>;
     const stopped = list.filter((i) => STOPPED.includes(i.sev));
     const n = list.length;
     if (!stopped.length) {
