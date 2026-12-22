@@ -37,7 +37,7 @@ export function demoFlowModel(fx = loadFixtures()) {
     const ids = list.map((f) => {
         const clock = (Number(f.ManuSpeed) || 100) / 100;
         return add(f.ID, 'machine', f.location.x, f.location.y, {
-            cls: f.Name, z: f.location.z ?? 0, recipe: f.Recipe, clock, measured: Math.min(1, (Number(f.Productivity) || 0) / 100),
+            cls: f.ClassName ?? f.Name, z: f.location.z ?? 0, recipe: f.Recipe, clock, measured: Math.min(1, (Number(f.Productivity) || 0) / 100),
             in: rates(f.ingredients, 'MaxConsumed'), out: rates(f.production, 'MaxProd'), off: null,
         });
     });

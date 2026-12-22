@@ -67,6 +67,8 @@ foreach (var (path, name) in found)
             if (e.Name.Contains("Cable", StringComparison.OrdinalIgnoreCase) || e.Name.Contains("Wire", StringComparison.OrdinalIgnoreCase)) continue;
             var smRef = e.GetOrDefault<FPackageIndex>("StaticMesh");
             var sm = smRef?.Load<UStaticMesh>();
+            // Smoke, steam and light planes are effects, not building: the fuel generator's smoke plane is 95 m high.
+            if (sm != null && System.Text.RegularExpressions.Regex.IsMatch(sm.Name, "Smoke|Steam|Fog|Plane|Beam|Glow|Cone", RegexOptions.IgnoreCase)) continue;
             if (sm == null || !sm.TryConvert(out var cm) || cm.LODs.Count == 0) continue;
             var lod = cm.LODs[0];
             var idx = new List<uint>();
@@ -87,6 +89,12 @@ foreach (var (path, name) in found)
                 // Unreal: X forward, Y right, Z up, left handed, centimetres. glTF: right handed, Y up, metres. (x, z, y), winding flipped below.
                 pos[i * 3] = (float)p.X * 0.01f; pos[i * 3 + 1] = (float)p.Z * 0.01f; pos[i * 3 + 2] = (float)p.Y * 0.01f;
                 nor[i * 3] = (float)n.X; nor[i * 3 + 1] = (float)n.Z; nor[i * 3 + 2] = (float)n.Y;
+            }
+            if (args.Contains("--verbose"))
+            {
+                float mnx = 1e9f, mxx = -1e9f, mny = 1e9f, mxy = -1e9f, mnz = 1e9f, mxz = -1e9f;
+                for (int i = 0; i < pos.Length; i += 3) { mnx = Math.Min(mnx, pos[i]); mxx = Math.Max(mxx, pos[i]); mny = Math.Min(mny, pos[i + 1]); mxy = Math.Max(mxy, pos[i + 1]); mnz = Math.Min(mnz, pos[i + 2]); mxz = Math.Max(mxz, pos[i + 2]); }
+                Console.WriteLine($"    {e.Name} [{e.ExportType}] mesh {sm.Name} size {mxx - mnx:F1} x {mxy - mny:F1} x {mxz - mnz:F1} m, {lod.Vertices.Length} verts, at {loc.X:F0},{loc.Y:F0},{loc.Z:F0} scale {scl.X:F2},{scl.Y:F2},{scl.Z:F2}");
             }
             var ia = idx.ToArray();
             for (int i = 0; i + 2 < ia.Length; i += 3) (ia[i + 1], ia[i + 2]) = (ia[i + 2], ia[i + 1]);
