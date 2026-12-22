@@ -49,6 +49,7 @@ npm run map:fetch          # download world map image to public/assets/ (gitigno
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
 npm run flow:check         # factory simulator against the newest save: predicted machine speeds next to the ones the save measured (reads files only; --save, --state, --docs, --why <id>, --json)
+npm run flow:suggest       # rebuild suggestions for the newest save, ranked by predicted gain (reads files only; --save, --state, --docs, --top, --seconds, --json)
 npm run watch              # autostart watcher (src/autostart.js)
 npm run app                # desktop app: Electron window on the map, starts or reuses the companion; from source it
                            # rebuilds web/ on change (scripts/dev-app.js), reloads the window and restarts its own companion on src/ changes
@@ -164,7 +165,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   game's `CommunityResources/Docs/en-US.json` (UTF-16, found via `deps.js` `findGameDirs`; nothing committed), plus
   rates learned from live FRM data (`learn`, `learnLayers`: modded recipes, and each extractor's 100% rate by id, since
   a save has no node purity). `save.js` `readNewestSave` parses once per file and mtime for layers, wires and facts.
-- Factory simulator (tried on one real save so far, see below; shown as the Map's Predicted speed layer, next item): predicts belt and machine speeds from a
+- Factory simulator (tried on five saves of one real world, see below; shown as the Map's Predicted speed layer, next item): predicts belt and machine speeds from a
   save alone. `src/flowgraph.js` `flowGraph(objects, book)` builds the connected model from the game's own connection
   records (`mConnectedComponent` on `FGFactoryConnectionComponent` / `FGPipeConnection*`), never from distances: nodes, belt
   runs (belts and lifts joined end to end, cap of the slowest), pipe networks, and `report` with everything assumed or not
@@ -176,7 +177,9 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   prediction with the productivity and belt items the same save holds (never fed to the solver) and with two simple guesses;
   `npm run flow:check` prints it. First real save (modded, 351 machines, 2026-12-21): machine speeds 9.0 points off on
   average on the first run, against 36.3 for the best simple guess; 4.5 after reading errors found on that same save were
-  fixed, so that second number is not independent. Checked there: smart splitter rules, valves, tanks, liquid platforms,
+  fixed, so that second number is not independent.
+  First run on four older saves of the same world: 9.3, 6.4, 2.7 and 4.7 points off, against 31 to 38 for the best simple
+  guess. Checked there: smart splitter rules, valves, tanks, liquid platforms,
   train platforms (one that no train used for an hour is `idle`: it gives nothing and only fills up), power circuits (a
   circuit without a generator, across closed switches, is `unpowered`), and mod belts and pipes, which are known by their
   ports, not their names. Not seen yet: priority mergers. Limits: belts with mixed items through plain splitters are an
@@ -184,6 +187,17 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   head lift, no pressure), while the game favours some machines; a line that ran dry just before the save still measures its
   old speed; fuses are not worked out; node purity comes from the last known state, else normal. Tests: `test/flow.test.js`
   compares random factories with an item-by-item simulation (`test/helpers/beltsim.js`).
+- Rebuild suggestions (no UI yet, only `npm run flow:suggest`): `src/flowsuggest.js` (pure) `suggestFlow(model, book)` follows
+  each cause up to four changes deep (faster belts and pipes, clocks, more machines or a better miner, power, resume, an
+  overflow to an AWESOME Sink), solves each try, cuts it down to what is used and ranks by gain, the lower of now (5 min) and
+  after an hour. Gain is sink points per minute of net products plus MW, as part of the whole factory; raw resources, liquids
+  and sunk items count 0. It only suggests tiers and clocks the save already uses (`limitsOf`). Machines whose speed never
+  settles in the solver (`restless`) don't count. Not tried: other recipes, new lines, trains. About 50 s for 534 machines,
+  bounded by `budgetMs` (`complete: false` when cut short), so run it in a worker and only on request. `solveFlow` takes
+  `from` (continue from an earlier result) and `quick` for the trials. `src/flowadvice.js` holds the wording. Promised gains
+  are checked against the item-by-item simulation (`test/flowsuggest.test.js`), not yet against a real rebuild.
+- Save on/off settings: the save parser (4.1.2) reads every on/off property of current saves as false. Read them with `isOn`
+  (`src/savefacts.js`), which looks at the flag, never with `.value` directly.
 - Predicted speed layer (the simulator on the Map): `src/flowview.js` (pure) `flowView(objects, book)` turns the prediction
   into what the map draws: machines, belts with their line in metres (`linePath` in `src/save.js`), and `causes` with their
   sentence and the machines each one slows. `src/flowrun.js` `FlowRunner` runs it in a worker (`src/flowworker.js`, about 7 s
