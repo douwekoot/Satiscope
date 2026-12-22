@@ -91,12 +91,13 @@ export function together(a, b) {
  *                        // power, the rank; machines: full machines' worth of work; items: what is left over more or less
  *     faster: [id], slower: [id], draw,  // machines at least 5 points faster or slower; extra power use in MW
  *     cost: { belts, pipes, shards, machines, miners, sinks, links },
- *     or: [{ steps, change, now, later, cost }],   // other ways to lift the same cause
+ *     or: [{ steps, change, now, later, cost }],   // other ways to lift the same cause, or a smaller version
  *     checked }],        // calculated again from an empty factory with the same result; null when the time ran out
  *   plan: [{ at, share }],               // suggestions one after another, each on top of the ones before it
  *   skipped: { reason: count }, problems, tried, complete }   // complete: false when the time ran out
  */
-export function suggestFlow(model, book = null, {limits = limitsOf(model), budgetMs = 120000, keep = 12, now = Date.now} = {}) {
+export function suggestFlow(given, book = null, {limits = limitsOf(given), budgetMs = 120000, keep = 12, now = Date.now} = {}) {
+    const model = {...given, nodes: given.nodes.map((n) => (n.in && !n.clock ? {...n, clock: 1} : n))};
     const start = now();
     const late = (part) => now() - start > budgetMs * part;
     const points = pointsOf(model, book);
@@ -484,8 +485,20 @@ export function suggestFlow(model, book = null, {limits = limitsOf(model), budge
         for (const q of queue) Object.assign(q, {fresh: false, state: null});
     }
 
+    // What adds nothing after the others and changes the same things as one of them is a smaller version of it.
+    const targets = (c) => new Set([...['belts', 'pipes', 'clocks', 'times'].flatMap((k) => Object.keys(c[k] ?? {})), ...(c.on ?? []), ...(c.overflow ?? [])]);
+    const planned = new Set(plan.map((p) => chosen[p.at]));
+    const kept = chosen.filter((s) => {
+        if (planned.has(s) || !plan.length) return true;
+        const mine = targets(s.change);
+        const big = [...planned].find((x) => [...targets(x.change)].some((id) => mine.has(id)));
+        if (big && big.or.length < 3) big.or.push({steps: s.steps, change: s.change, now: s.now, later: s.later, cost: s.cost});
+        return !big;
+    });
+    for (const p of plan) p.of = chosen[p.at];
+
     // ---- the answers once more from an empty factory ----
-    for (const s of chosen) {
+    for (const s of kept) {
         s.checked = null; // no time left
         if (late(1)) continue;
         const fresh = apply(s.change, null);
@@ -493,7 +506,7 @@ export function suggestFlow(model, book = null, {limits = limitsOf(model), budge
         s.checked = same;
         if (!same) s.now = pack(fresh.gain, fresh.is, base.is);
     }
-    const suggestions = chosen.filter((s) => s.now.share > 0).map(({problems: ps, ...s}) => {
+    const suggestions = kept.filter((s) => s.now.share > 0).map(({problems: ps, ...s}) => {
         const [p] = [...ps].sort((a, b) => b.lost - a.lost);
         const spot = nodes.get(p.root.node ?? edges.get(runOf.get(p.root.belt))?.from ?? p.root.makers?.[0] ?? p.slows[0]) ?? nodes.get(p.slows[0]);
         return {...s, problem: {kind: p.root.kind, item: p.root.item ?? null}, xy: [spot.x ?? 0, spot.y ?? 0]};
@@ -502,7 +515,7 @@ export function suggestFlow(model, book = null, {limits = limitsOf(model), budge
     const rates = [...base.result.makers.values()];
     return {
         base: {machines: rates.length, full: rates.filter((m) => m.rate >= SLOW).length, value: round(base.is.value), mw: round(base.is.mw), settled: base.result.settled, restless: base.result.restless.size},
-        suggestions, plan: plan.filter((x) => at.has(chosen[x.at].change)).map((x) => ({at: at.get(chosen[x.at].change), share: x.share})),
+        suggestions, plan: plan.filter((x) => at.has(x.of.change)).map((x) => ({at: at.get(x.of.change), share: x.share})),
         skipped, problems: ordered.length, followed: seen, tried, complete,
     };
 }
