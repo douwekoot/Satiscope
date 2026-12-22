@@ -67,17 +67,33 @@ class Obstacles {
     constructor(cell, list = []) {
         this.cell = cell;
         this.list = [];
-        this.grid = new Map(); // column -> row -> obstacles
+        this.grid = new Map(); // column -> row -> places in the list
+        this.least = Infinity; // the smallest d
         for (const o of list) this.add(o);
     }
 
     add(o) {
-        this.list.push(o);
         const gx = Math.floor(o[0] / this.cell);
         const gy = Math.floor(o[1] / this.cell);
         const col = this.grid.get(gx) ?? this.grid.set(gx, new Map()).get(gx);
         const at = col.get(gy);
-        if (at) at.push(o); else col.set(gy, [o]);
+        if (at) at.push(this.list.length); else col.set(gy, [this.list.length]);
+        this.list.push(o);
+        this.least = Math.min(this.least, o[2]);
+    }
+
+    /** Obstacles in the cells within `r` of a spot, in the order they were added. */
+    around(x, y, r) {
+        const found = [];
+        const c = this.cell;
+        for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) {
+            const col = this.grid.get(i);
+            if (col) for (let j = Math.floor((y - r) / c); j <= Math.floor((y + r) / c); j++) {
+                const at = col.get(j);
+                if (at) found.push(...at);
+            }
+        }
+        return found.sort((a, b) => a - b).map((i) => this.list[i]);
     }
 
     clear(x, y) {
@@ -88,39 +104,36 @@ class Obstacles {
             if (!col) continue;
             for (let j = gy - 1; j <= gy + 1; j++) {
                 const at = col.get(j);
-                if (at) for (const o of at) if ((x - o[0]) ** 2 + (y - o[1]) ** 2 < (o[2] * 0.999) ** 2) return false;
+                if (at) for (const k of at) {
+                    const o = this.list[k];
+                    if ((x - o[0]) ** 2 + (y - o[1]) ** 2 < (o[2] * 0.999) ** 2) return false;
+                }
             }
         }
         return true;
     }
 }
 
-/** Nearest spot to `pt` that sits at least `d` world units from every `[qx, qy, d]` in `obs` (a list, or Obstacles). */
-export function placeClear(pt, obstacles) {
-    const [x0, y0] = pt;
-    const index = obstacles instanceof Obstacles ? obstacles : new Obstacles(Math.max(1e-6, ...obstacles.map((o) => o[2])), obstacles);
-    const obs = index.list;
-    const ok = (x, y) => index.clear(x, y);
-    if (!obs.length || ok(x0, y0)) return pt;
-    // Only nearby obstacles affect candidates near (x0, y0); keeps dense maps O(N) instead of O(N^3).
-    const near = obs.filter(([qx, qy, d]) => (qx - x0) ** 2 + (qy - y0) ** 2 <= (d * 8) ** 2);
-    const src = near.length ? near : obs;
-    // Every spot tried lies on the circle around an obstacle (or where two of them cross), so a circle further away than
-    // the best spot so far cannot hold a better one and is skipped.
+/**
+ * The clear spot nearest to x0, y0 on the circles around `src`, or where two of them cross; the first of equals. A circle
+ * further away than the best spot so far (`within` to begin with) cannot hold a better one and is skipped.
+ */
+function spotOn(src, x0, y0, index, {within = Infinity, crossings = true} = {}) {
     let best = null;
-    let bd = Infinity; // squared
-    let reach = Infinity; // its root, a hair wider
+    let reach = within * (1 + 1e-6); // a hair wider than the best distance
+    let bd = reach * reach;
     const tryAt = (x, y) => {
         const d2 = (x - x0) ** 2 + (y - y0) ** 2;
-        if (d2 < bd && ok(x, y)) { // the distance first: it rules out most spots without looking at their neighbours
+        if (d2 < bd && index.clear(x, y)) { // the distance first: it rules out most spots without looking at their neighbours
             bd = d2;
             reach = Math.sqrt(d2) * (1 + 1e-6);
             best = [x, y];
         }
     };
-    const away = src.map(([qx, qy, d]) => Math.abs(Math.hypot(x0 - qx, y0 - qy) - d * 1.001)); // from pt to each circle
-    src.forEach(([qx, qy, d], i) => {
-        if (away[i] > reach) return;
+    const away = src.map(([qx, qy, d]) => Math.abs(Math.hypot(x0 - qx, y0 - qy) - d * 1.001)); // from x0, y0 to each circle
+    for (let i = 0; i < src.length; i++) {
+        if (away[i] > reach) continue;
+        const [qx, qy, d] = src[i];
         const dx = x0 - qx;
         const dy = y0 - qy;
         const l = Math.hypot(dx, dy);
@@ -130,8 +143,8 @@ export function placeClear(pt, obstacles) {
             const a = (k * Math.PI) / 8;
             tryAt(qx + Math.cos(a) * r, qy + Math.sin(a) * r);
         }
-    });
-    for (let i = 0; i < src.length; i++) {
+    }
+    if (crossings) for (let i = 0; i < src.length; i++) {
         if (away[i] > reach) continue;
         const [x1, y1, d1] = src[i];
         const r1 = d1 * 1.001;
@@ -151,6 +164,25 @@ export function placeClear(pt, obstacles) {
                 tryAt(mx - (h * dy) / dist, my + (h * dx) / dist);
             }
         }
+    }
+    return best;
+}
+
+/** Nearest spot to `pt` that sits at least `d` world units from every `[qx, qy, d]` in `obs` (a list, or Obstacles). */
+export function placeClear(pt, obstacles) {
+    const [x0, y0] = pt;
+    const index = obstacles instanceof Obstacles ? obstacles : new Obstacles(Math.max(1e-6, ...obstacles.map((o) => o[2])), obstacles);
+    const obs = index.list;
+    if (!obs.length || index.clear(x0, y0)) return pt;
+    // A quick look close by says how far the answer can be at most; then only the obstacles within that distance matter.
+    const first = spotOn(index.around(x0, y0, index.cell * 2), x0, y0, index, {crossings: false});
+    const within = first ? Math.hypot(first[0] - x0, first[1] - y0) : Infinity;
+    let best;
+    if (within < index.least * 6.9) best = spotOn(index.around(x0, y0, within * 1.01 + index.cell * 1.01), x0, y0, index, {within});
+    else {
+        // Only nearby obstacles affect candidates near (x0, y0); keeps dense maps O(N) instead of O(N^3).
+        const near = obs.filter(([qx, qy, d]) => (qx - x0) ** 2 + (qy - y0) ** 2 <= (d * 8) ** 2);
+        best = spotOn(near.length ? near : obs, x0, y0, index);
     }
     if (best) return best;
     const maxR = Math.max(...obs.map(([qx, qy, d]) => Math.hypot(qx - x0, qy - y0) + d));
