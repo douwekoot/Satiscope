@@ -1,0 +1,13 @@
+{
+  "id": "paused-machines",
+  "name": "Paused machines",
+  "version": "0.1.0",
+  "api": 1,
+  "description": "Adds a tip when many machines are paused.",
+  "license": "MIT",
+  "permissions": ["read:status", "tips:raise"],
+  "core": { "entry": "main.js" },
+  "settings": [
+    { "key": "atLeast", "label": "Tip from this many paused machines", "type": "number", "default": 5 }
+  ]
+}

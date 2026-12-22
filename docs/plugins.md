@@ -57,7 +57,7 @@ Plugins are read once at startup. A change in the folder needs a restart of the 
 | `description` | yes | One sentence. |
 | `author`, `license`, `homepage` | no | Shown in the plugin's details. |
 | `permissions` | yes | List of permissions, see below. May be empty. |
-| `core` | one of `core` and `page` | `{ entry }`. A `.js` module that exports `rules`, `deliver` and/or `tips`. |
+| `core` | one of `core` and `page` | `{ entry }`. A `.js` ES module, not in `data/`, that exports `rules`, `deliver` and/or `tips`. |
 | `page` | one of `core` and `page` | `{ title, entry, icon }`. `entry` is an `.html` file inside its own folder, like `page/index.html`. `icon` is the name of an icon the app already has (for example `bolt`), else a puzzle piece shows. |
 | `settings` | no | List of options `{ key, label, type, default }` with type `string`, `number` or `boolean`. The app draws them in the plugin's details. |
 
@@ -94,10 +94,15 @@ Always refused, with no permission to grant it:
 - Each plugin with a `core` runs in its own child process, started with an environment that holds nothing from the companion's own.
 - The process talks to the core only over a message channel, and the core answers only what the plugin's permissions cover.
 - `ctx.fetch` goes through the core, which allows https only, the approved hosts only, no credentials in the URL, a 10 s limit, and does not follow redirects.
-- The plugin process has no global `fetch`, so a plugin that skips `ctx.fetch` fails at once.
-- A plugin that crashes, hangs for more than 5 s (15 s for `deliver`) or returns the wrong shape is stopped on its own. The core and the other plugins keep running.
+- The process runs under Node's permission model (`--permission`): it reads only the plugin's folder, writes nowhere, and starts no other processes, threads or native code.
+- A plugin may import its own ES modules and these Node modules: `assert`, `buffer`, `crypto`, `events`, `path`, `punycode`, `querystring`, `string_decoder`, `timers`, `url`, `util`, `zlib`. Any other import fails, including `node:fs`, `node:net`, `node:http` and CommonJS files.
+- The plugin process has no global `fetch`, `WebSocket`, `EventSource` or `process`, so a plugin that skips `ctx` fails at once.
+- Nothing in `data/` can be imported or used as an entry, since the checksum leaves that folder out.
+- One plugin gets 128 MB of JavaScript memory, 16 open requests, 60 log lines a minute and the first 1 MB of a web answer.
+- A plugin that crashes, runs out of memory, hangs for more than 5 s (15 s for `deliver`) or returns the wrong shape is stopped on its own. The core and the other plugins keep running.
 - A page runs in an iframe with `sandbox="allow-scripts"` and no `allow-same-origin`. It cannot call the API, read the app's storage or reach the network.
 - A page is served with a Content-Security-Policy of its own (`connect-src 'none'`, no forms, no nested frames), and only files inside its page folder.
+- The app allows frames from its own address only (`frame-src 'self'`), so a page cannot carry data out by opening a web address in its frame.
 - Plugin code must not call an AI service. This is a policy check at review time, since the core cannot recognise it.
 - A separate process limits mistakes, but it is not a guaranteed boundary against code that is meant to be hostile. Users should install only plugins they trust.
 - Plugins only get core data, so they add no FRM requests. This keeps the rule that nothing queries FRM beside the companion's own polling.
@@ -105,14 +110,15 @@ Always refused, with no permission to grant it:
 
 ## How the app loads plugins
 
-1. `startCore` creates the plugin host after the server is up and scans the plugin folder once.
+1. `startCore` creates the plugin host after the server is up and scans the plugin folder once. The curated list loads in the background.
 2. Each manifest is validated and checked against the settings key `plugins`: `{ checkList, items: { <id>: { enabled, granted, settings } } }`.
 3. An enabled plugin whose `granted` list covers its `permissions` is active. Otherwise it is listed as "needs approval".
 4. For an active plugin with a `core`, the host starts one child process and calls `rules`, `deliver` and `tips` over the message channel. `rules` and `tips` run after each poll, at most once every 5 s per plugin.
 5. A call that crashes, times out or returns the wrong shape marks that plugin as failed.
-6. A failed plugin is started again after 10 minutes, or at once when the user presses Restart.
-7. Settings turns a plugin on after showing what it may do. The confirm window shows a warning first for a plugin that is not on the curated list.
-8. The app adds a rail item for each running plugin with a page.
+6. When another world is loaded, what plugins raised about the previous one is dropped.
+7. A failed plugin is started again after 10 minutes, or at once when the user presses Restart.
+8. Settings turns a plugin on after showing what it may do. The confirm window shows a warning first for a plugin that is not on the curated list.
+9. The app adds a rail item for each running plugin with a page.
 
 ## API
 
@@ -137,11 +143,19 @@ The entry module exports any of three optional functions. Each gets a read-only 
 // tips(summary, ctx)    -> array of tips
 ```
 
-`summary` is the poll summary when the plugin has `read:status`, else `null`.
+`summary` is the poll summary when the plugin has `read:status`, else `null`. Its parts (`analyze` in `src/analysis.js`):
 
-An alert from `rules` has `title` (required), `body` and `key`. The core sets its `kind` to `plugin:<id>` and prefixes the key. The engine fires it once, reminds it and counts it fixed with the same timers as built-in alerts. A plugin alert has no map target in this version.
+| Part | Holds |
+|---|---|
+| `power` | `consumedMW`, `capacityMW`, `maxConsumedMW`, `headroomMW`, `usagePct`, `anyFuseTripped`, and `circuits` with the same figures per circuit plus `id`, `productionMW`, `fuseTripped` and the `battery…` values. |
+| `items` | `[{ name, className, prodPerMin, consPerMin, netPerMin, status }]`. `status` is `deficit`, `balanced` or `surplus`. |
+| `machines` | Counts `total`, `producing`, `paused`, `blocked`, and the lists `idle` and `unpowered` with `{ id, name, recipe, polls }`. |
+| `storage` | `total` and `full`: `[{ id, name, pctFull, newlyFull }]`. |
+| `trains` | Counts `total` and `moving`, and the lists `derailed` and `stuck` with `{ id, name, polls }`. |
 
-A tip has `text` (required), `severity` (1 to 3) and `topic`. The core prefixes the topic with `plugin:<id>`.
+An alert from `rules` has `title` (required), `body` and `key`. The core sets its `kind` to `plugin:<id>` and prefixes the key. Without a `key` the title with its numbers left out is the key, so give one when two alerts differ only in a number. The engine fires it once, reminds it and counts it fixed with the same timers as built-in alerts. A plugin alert has no map target in this version.
+
+A tip has `text` (required), `severity` (1 to 3) and `topic`. The core prefixes the topic with `plugin:<id>`. Without a `topic` the text with its numbers left out is the topic. A topic is not repeated for 30 minutes.
 
 A `deliver` batch is a list of `{ key, kind, title, body, reminder, time, test, world }`. It also holds the alerts of other plugins and test alerts.
 
@@ -163,7 +177,7 @@ A `deliver` batch is a list of `{ key, kind, title, body, reminder, time, test, 
 
 ## Examples
 
-`examples/plugins/power-page` has a page and a rule. `examples/plugins/webhook-alerts` delivers alerts to a webhook.
+`examples/plugins/power-page` has a page and an alert rule. `examples/plugins/webhook-alerts` delivers alerts to a webhook. `examples/plugins/paused-machines` has a tip rule. `test/plugins.test.js` runs all three.
 
 ```json
 {
@@ -218,6 +232,8 @@ The curated list is empty until the repo is public.
 
 ## Known limits
 
-- The plugin process does not use Node's permission flags yet, so code that imports `node:fs` or `node:net` itself is not stopped. The checks above cover everything that goes through the context.
+- Node says its permission model is not a boundary against hostile code. The block on network modules is Satiscope's own (`lockDown` in `src/plugins/child.js`), since Node 22 and 24 have no switch for it.
+- Plugins with a `core` need Node 22.15 or newer. The desktop app has it.
+- A plugin page is not stopped from using WebRTC, which a Content-Security-Policy does not cover.
 - An approved host that later resolves to a local address is not checked.
-- Call timeouts are fixed. There are no memory limits per plugin.
+- Call timeouts and limits are fixed. Memory outside the JavaScript heap (large buffers) is not limited.
