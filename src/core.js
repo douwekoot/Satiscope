@@ -15,6 +15,7 @@ import {analyze, formatSummary, healthOf} from './analysis.js';
 import {TipEngine} from './tips.js';
 import {CompanionServer} from './server.js';
 import {loadSaveLayers, loadWireNets} from './save.js';
+import {FlowRunner} from './flowrun.js';
 import {HistoryStore} from './history.js';
 import {SaveBackups, DemoBackups} from './backups.js';
 import {DEFAULTS, USER_DIR, historyFile, saveSetting} from './config.js';
@@ -249,6 +250,7 @@ export async function startCore(o = {}) {
             fetchFn: source.fetch,
             source,
             recipes,
+            flow: demo ? (await import('./demoflow.js')).createDemoFlow() : new FlowRunner(),
             icons: demo || !USER_DIR ? null : new IconStore({cacheDir: path.join(USER_DIR, 'assets', 'icons'), gameDirs: findGameDirs()}),
             cacheFile,
             gameWatch: !demo && !once,

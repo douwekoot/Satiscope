@@ -79,6 +79,7 @@ Board (host routes on the main port and friend routes on the share port; the hos
 | `GET /api/history/info`                        | What the history holds; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `GET /api/forecast`                            | Rule-based power and battery outlook; see Forecast below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `GET /api/resources`                           | Item flows and stock per world, area and floor, and the shortfall check; see Resources below. |
+| `GET /api/flow`                                | The factory simulator's prediction for the newest save: machine speeds, belt flows and causes; see Predicted speed below. |
 | `GET /api/doctor`                              | Factory doctor diagnoses (the same as `live.doctor`); see Factory doctor below. `503` before the first live poll.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `GET /api/backups`                             | Save backups: the options plus `dir`, `problem` (why backups can't run, else null), `lastRun` and `items` (`[{ save, file, time, size }]`); see below. Without backups in the companion: `{ enabled: false, items: [], problem }`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `GET /api/update`                              | Update state: `{ current, available, latest: { version, notes, url, size, published } or null, checkedAt, error, busy ('checking' / 'downloading' / 'installing' / null), tokenSet, canInstall }`. `503` under `--demo`. SSE event `update` carries the same body.                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -329,6 +330,27 @@ Every item's flow and stock, from the live layers (no extra FRM request). `503` 
   `{name, raw, kind, need, have, short, ok, sources}` (`sources`: up to three areas with the largest surplus of a short
   item); `buildFirst` lists the short items, raw ones first. The same functions (`resourcesOf`, `checkNeeds` in
   `src/resources.js`) are meant for the factory planner and the Work list.
+
+### `GET /api/flow`
+
+The factory simulator's prediction for the newest save of the world on show, for the Map's Predicted speed layer. It reads
+the save file only and never asks FRM. The simulation runs on a worker thread and only on request: the first answer for a
+save takes seconds on a large factory, after that it is kept until a newer save exists. A save that can't be read falls back
+to one of the two before it. `503 { error }` without a readable save. Not on the share port.
+
+- `?have=<saved>`: `{unchanged: true}` while that save is still the newest.
+- `{world, saved, machines, belts, pipes, spots, causes, counts}`. `saved` is the save's time (ms); positions are metres,
+  y down.
+- `machines[<id>]`: `{name, building, xy, kind, state, rate, measured, clock, in, limit, cause, next, way}`. `state` is
+  `full`, `slow` (held back), `waiting` (its product is not needed), `unpowered` or `off`; `rate` is the predicted share of
+  full speed and `measured` the share the save holds (null when none). `in` is `[[item, needs, gets]]` per minute, `limit`
+  is `['in' | 'out', item]`, `cause` an index in `causes`, `next` the machine one step closer to the cause and `way` the
+  belts to it.
+- `belts[]`: `{name, ids, cap, flow, items, state, p}`. A belt is a run of belts and lifts joined end to end; `ids` are FRM's
+  ids, `state` is `moving`, `full`, `backed` or `stopped`, `p` its line as `[x, y, ...]`.
+- `causes[]`: `{kind, title, text, fine, xy, node, belt, ends, way, slows}`, the one that slows most machines first; `slows`
+  are the ids of the machines it holds back and `fine` marks a cause that needs no action.
+- `counts`: machines per `state`.
 
 ### `GET /api/forecast`
 

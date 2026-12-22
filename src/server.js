@@ -22,6 +22,7 @@ import {analyze, formatSummary, healthOf} from './analysis.js';
 import {RecipeBook} from './recipes.js';
 import {IconStore} from './icons.js';
 import {frmFromSave} from './savesource.js';
+import {saveFiles} from './save.js';
 import {loadLastState, loadWorldState, saveLastState} from './laststate.js';
 import {WorldViews, worldRoutes} from './worldviews.js';
 import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
@@ -109,6 +110,7 @@ export class CompanionServer {
                     doctor = {}, // factory doctor options (src/doctor.js DOCTOR_DEFAULTS); --demo shows diagnoses at once
                     source = null, // FrmSource (src/source.js): per-endpoint health for status.sources
                     icons = null, // IconStore (src/icons.js); core.js builds the real one
+                    flow = null, // FlowRunner (src/flowrun.js), or { get } under --demo: the factory simulator behind /api/flow
                     recipes = null, // RecipeBook (src/recipes.js): rates for pages shown from a save; learns from live data
                     worlds = null, // { store: WorldStore, list(dir), build?(name) } (src/worlds.js); null = no world switching
                     saveDir = null, // the save folder, for listing worlds; loadSave gets { files } for one world
@@ -120,6 +122,7 @@ export class CompanionServer {
                 } = {}) {
         this.plugins = plugins;
         this.cloudflared = cloudflared;
+        this.flow = flow;
         Object.assign(this, {
             source,
             mode,
@@ -827,6 +830,23 @@ export class CompanionServer {
         return a ? json(res, a) : json(res, {error: 'Unknown area'}, 404);
     }
 
+    // GET /api/flow: the factory simulator's prediction for the newest save of the world on show (src/flowview.js). The first
+    // answer for a save takes seconds. `have=<saved>`: { unchanged: true } while that save is still the newest.
+    async #getFlow(url, res) {
+        if (!this.flow) return json(res, {error: 'The simulator is not available'}, 503);
+        const world = this.shown.health?.world ?? null;
+        try {
+            const files = this.worlds
+                ? this.worlds.saves.find((w) => w.name === world)?.files ?? []
+                : await saveFiles(this.saveDir ?? undefined);
+            const r = await this.flow.get(files, {world, book: this.recipes});
+            if (Number(url.searchParams.get('have')) === r.saved) return json(res, {unchanged: true});
+            return send(res, 200, 'application/json; charset=utf-8', r.json);
+        } catch (e) {
+            return json(res, {error: e.message}, 503);
+        }
+    }
+
     #getForecast(res) {
         if (!this.history) return json(res, {error: 'History is not available'}, 503);
         const now = Date.now();
@@ -1013,6 +1033,7 @@ export class CompanionServer {
         }
         if (p === '/api/forecast') return this.#getForecast(res);
         if (p === '/api/resources') return this.#getResources(url, res);
+        if (p === '/api/flow') return this.#getFlow(url, res);
         if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, {error: 'History is not available'}, 503);
         if (p === '/api/models') return json(res, await listModels());
         if (p === '/api/backups') return json(res, this.backups ? await this.backups.info() : {
@@ -1118,6 +1139,7 @@ export class CompanionServer {
         this.worlds?.stop();
         this.dedicated?.stop();
         this.share?.close();
+        this.flow?.close?.();
         for (const res of this.clients.keys()) res.end();
         this.clients.clear();
         return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));

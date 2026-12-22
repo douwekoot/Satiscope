@@ -113,6 +113,14 @@ function splinePoints(o) {
     return pts.length >= 2 ? pts : null;
 }
 
+/** One belt, pipe or lift as a flat [x, y, ...] line in cm; a lift goes straight up, so it is one point. */
+export function linePath(o) {
+    const pts = splinePoints(o);
+    if (pts) return flattenPath(pts);
+    const t = translation(o);
+    return t ? [Math.round(t.x), Math.round(t.y)] : [];
+}
+
 // Power lines: mWireInstances[].properties.Locations holds the two absolute end points.
 function wirePoints(o) {
     const inst = o?.properties?.mWireInstances?.values;

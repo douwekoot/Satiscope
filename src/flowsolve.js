@@ -144,7 +144,7 @@ function junction(n) {
     const mixed = sumOf(now.mix);
     const offers = outs.map((o, k) => {
         if (!(mixed > 0)) return new Map();
-        const share = Math.min(o.cap, shareOf(total, now.takes, k));
+        const share = Math.min(BIG, shareOf(total, now.takes, k)); // may be more than the belt carries: then the belt is the limit
         return new Map([...now.mix].map(([i, v]) => [i, (v / mixed) * share]));
     });
     const accepts = ins.map((e, k) => {

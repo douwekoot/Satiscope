@@ -683,6 +683,50 @@ test('the app opens on the page it was left on', async ({page}) => {
     await expect(page).toHaveURL(/#\/power/);
 });
 
+test('the Predicted speed layer lists causes, follows one to its machines and goes off again', async ({page}) => {
+    await withMapImage(page);
+    const errors = await openApp(page, '#/map');
+    const map = page.locator('[data-flow]');
+    await expect(map).toHaveAttribute('data-flow', 'off');
+    await openLayers(page);
+    await expect(page.locator('.mapside-tabs').getByText('Causes')).toHaveCount(0); // the tab belongs to the layer
+    await page.getByRole('checkbox', {name: 'Predicted speed'}).check();
+    await expect(map).toHaveAttribute('data-flow', 'on');
+    await page.getByRole('button', {name: 'Show causes'}).click();
+    const causes = page.getByRole('list', {name: 'Causes'});
+    await expect(causes.getByRole('button').first()).toContainText('Miner Mk.1 without power');
+    await causes.getByRole('button', {name: /Mk\.2 belt full at 120 \/min/}).click();
+    await expect(map).toHaveAttribute('data-flow', 'way');
+    const card = page.locator('.mapinfo');
+    await expect(card).toContainText('This Mk.2 belt is full at 120 /min with more Iron Ingot waiting.');
+    await expect(card).toContainText('4 machines');
+    await card.locator('.mrow').first().click(); // one of the machines: its own card with the way back to the belt
+    await expect(card).toContainText('Predicted speed');
+    await expect(card.locator('.dact').first()).toContainText('This Mk.2 belt is full');
+    await card.getByRole('button', {name: 'Close details'}).click();
+    await expect(map).toHaveAttribute('data-flow', 'on');
+    await page.reload();
+    await expect(map).toHaveAttribute('data-flow', 'on'); // remembered
+    await openLayers(page);
+    await page.getByRole('checkbox', {name: 'Predicted speed'}).uncheck();
+    await expect(map).toHaveAttribute('data-flow', 'off');
+    await expect(page.locator('.mapside-tabs').getByText('Causes')).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+
+test('without a save the Predicted speed layer says why and the map keeps working', async ({page}) => {
+    await withMapImage(page);
+    await page.route('**/api/flow*', (r) => r.fulfill({status: 503, contentType: 'application/json', body: '{"error":"No save of this world on this PC"}'}));
+    const errors = await openApp(page, '#/map');
+    await openLayers(page);
+    await page.getByRole('checkbox', {name: 'Predicted speed'}).check();
+    await expect(page.locator('.flowstate')).toHaveText('No save of this world on this PC');
+    await page.getByPlaceholder(/Find an area/).fill('Constructor');
+    await page.getByText('Constructor, Concrete factory').click();
+    await expect(page.locator('.mapinfo')).toContainText('Constructor');
+    expect(errors).toEqual([]);
+});
+
 test('Doctor lists diagnoses with exact fixes, adds a fix to Work, filters by type and shows one on the map', async ({page}) => {
     const errors = await openApp(page, '#/doctor');
     await expect(page.getByRole('heading', {name: 'Doctor'})).toBeVisible();
