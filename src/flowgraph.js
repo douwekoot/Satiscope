@@ -243,7 +243,9 @@ export function flowGraph(objects, book) {
     const nameToCls = new Map([...book.items].map(([cls, i]) => [i.name, cls]));
     const add = (o, id, cls, kind, more) => {
         const t = o.transform?.translation ?? {};
-        const n = {id, cls, kind, x: num(t.x), y: num(t.y), z: num(t.z), ...more};
+        const q = o.transform?.rotation;
+        const yaw = q && Number.isFinite(q.w) ? Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)) : 0;
+        const n = {id, cls, kind, x: num(t.x), y: num(t.y), z: num(t.z), yaw, ...more};
         nodes.set(id, n);
         return n;
     };

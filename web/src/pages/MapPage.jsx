@@ -1,7 +1,7 @@
 // Map tab: toolbar (search, layers, problems only, key), the map canvas with zoom buttons, scale bar and background
 // switch, and a centred details window. Show on map from the Dashboard and Work
 // arrives as #/map?show=<target> and rings the target.
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {Suspense, lazy, useEffect, useMemo, useRef, useState} from 'react';
 import {
     Alert,
     App as AntApp,
@@ -13,14 +13,16 @@ import {
     Collapse,
     Divider,
     Dropdown,
+    Empty,
     Flex,
     Grid,
     Input,
     List,
     Segmented,
+    Skeleton,
     Space,
     Tooltip,
-    Typography
+    Typography,
 } from 'antd';
 import {
     AimOutlined,
@@ -91,6 +93,8 @@ import {canWriteBoard} from '../boardstore.js';
 import {FloorsPanel} from '../map/floors.jsx';
 import {FlowBlock, FlowCauseCard, FlowCauses, FlowKey, FlowSwitch, beltItems, useFlow} from '../map/flow.jsx';
 import {pointsOf, samePick, wayOfGroup, wayOfMachine} from '../map/flowcore.js';
+
+const View3D = lazy(() => import('../map/View3D.jsx')); // three.js stays out of the main chunk
 import {
     PIN_KINDS,
     PinForm,
@@ -862,6 +866,7 @@ export default function MapPage({go}) {
     }, []);
     const [mode, setMode] = useStore('sc-map-bg', 'dark');
     const [onlyProblems, setOnlyProblems] = useStore('sc-map-only-problems', false);
+    const [view3dOn, setView3d] = useStore('sc-map-3d', false);
     const [fltRaw, setFlt] = useStore('sc-map-filters', FILTERS0);
     const flt = useMemo(() => mergeFilters(fltRaw), [fltRaw]);
     const [savedView, setSavedView] = useStore('sc-map-view', null);
@@ -959,7 +964,9 @@ export default function MapPage({go}) {
     }, [edit]);
     const [manageCats, setManageCats] = useState(false);
     // Predicted speed (the factory simulator): friends on a shared link do not have it.
-    const flowOn = !guest && layers.includes('flow');
+    const view3d = !guest && view3dOn; // the 3D view needs the prediction (the newest save), which friends on a shared link do not get
+    const flowLayer = !guest && layers.includes('flow');
+    const flowOn = flowLayer || view3d;
     const flow = useFlow(flowOn, M, world);
     const picked = useMemo(() => samePick(flow.F, pickedAt), [flow.F, pickedAt]);
     const flowUnit = flow.F && ['machine', 'extractor', 'generator'].includes(picked?.kind) ? flow.F.unitById.get(picked.id) ?? null : null;
@@ -1442,7 +1449,7 @@ export default function MapPage({go}) {
         <Flex vertical gap={12}>
             <Flex gap={8}><Button size="small" onClick={() => setLayers(LAYERS0)}>Reset layers</Button><Button
                 size="small" disabled={!anyFilter} onClick={() => setFlt(FILTERS0)}>Reset filters</Button></Flex>
-            {guest ? null : <FlowSwitch on={flowOn} onChange={setFlowOn} flow={flow} onCauses={() => setPanelTab('causes')}/>}
+            {guest ? null : <FlowSwitch on={flowLayer} onChange={setFlowOn} flow={flow} onCauses={() => setPanelTab('causes')}/>}
             {LAYER_GROUPS.map(([g, opts]) => (
                 <div key={g}><Flex justify="space-between" align="center" style={{marginBottom: 6}}>
                     <div className="ktitle">{g}</div>
@@ -1574,6 +1581,9 @@ export default function MapPage({go}) {
                                options={[{value: 'all', label: 'All'}, {value: 'problems', label: 'Problems only'}]}/>
                 </span>
             </Tooltip>
+            {guest ? null : <Segmented id="map-view" value={view3d ? '3d' : '2d'} aria-label="Map view"
+                                       onChange={(v) => setView3d(v === '3d')}
+                                       options={[{value: '2d', label: '2D'}, {value: '3d', label: '3D'}]}/>}
             <Button icon={showPanel ? <RightOutlined/> : <LeftOutlined/>} aria-expanded={showPanel}
                     style={{marginInlineStart: 'auto'}} onClick={() => setPanelOpen(!showPanel)}
                     onContextMenu={withContext([{key: 'reset', icon: <UndoOutlined/>, label: 'Reset layers'}],
@@ -1694,6 +1704,21 @@ export default function MapPage({go}) {
             {/* The detail card and the pin form float over the map, so the canvas keeps its size when they open. */}
             <div className="mapstage">
                 <div className={`mapview${info ? ' withinfo' : ''}`}>
+                    {view3d ? (
+                        <div className="bigmapwrap">
+                            {flow.F ? (
+                                <Suspense fallback={<div className="pageload" role="status" aria-label="Loading the 3D view"><Skeleton active/></div>}>
+                                    <View3D ref={canvas} F={flow.F} M={M} flowWay={flowWay} floorIds={floorIds} ringIds={target ? target.ids : null}
+                                            selId={picked?.id} onlyProblems={onlyProblems} onPick={setPicked} initialView={savedView}
+                                            onView={(v) => setSavedView({cx: Math.round(v.cx), cy: Math.round(v.cy), scale: +v.scale.toFixed(5)})}/>
+                                </Suspense>
+                            ) : flow.state === 'error' ? (
+                                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`The 3D view reads the newest save. ${flow.error ?? ''}`}/>
+                            ) : (
+                                <div role="status" aria-label="Reading the newest save"><Skeleton active/></div>
+                            )}
+                        </div>
+                    ) : (
                     <Dropdown trigger={['contextMenu']} menu={{
                         items: [{key: 'pin', label: 'Add pin here', icon: <PushpinOutlined/>}],
                         onClick: () => ctxAt.current && startPin(...ctxAt.current)
@@ -1725,6 +1750,7 @@ export default function MapPage({go}) {
                                        }}/>
                         </div>
                     </Dropdown>
+                    )}
                     <Space.Compact orientation="vertical" className="mapzoom">
                         <Tooltip title="Zoom in" placement="left"><Button icon={<PlusOutlined/>} aria-label="Zoom in"
                                                                           onContextMenu={zoomCtx}
@@ -1744,17 +1770,17 @@ export default function MapPage({go}) {
                             type={follow ? 'primary' : 'default'} disabled={!player} onContextMenu={zoomCtx}
                             onClick={() => setFollow((f) => !f)}/></Tooltip>
                     </Space.Compact>
-                    <div className="mapbg" onContextMenu={withContext([
+                    {view3d ? null : <div className="mapbg" onContextMenu={withContext([
                         {key: 'colour', icon: <EyeOutlined/>, label: 'Colour map', disabled: mode === 'colour'},
                         {key: 'dark', icon: <EyeInvisibleOutlined/>, label: 'Dark map', disabled: mode === 'dark'},
                     ], setMode)}><Segmented size="small" value={mode} onChange={setMode}
                                             options={[{value: 'colour', label: 'Colour map'}, {
                                                 value: 'dark',
                                                 label: 'Dark map'
-                                            }]} aria-label="Map background"/></div>
-                    <div className="mapscale" aria-hidden="true">
+                                            }]} aria-label="Map background"/></div>}
+                    {view3d ? null : <div className="mapscale" aria-hidden="true">
                         <ScaleBar initial={savedView?.scale || 0.1} setRef={scaleEl}/>
-                        <span className="sub" ref={hoverEl}/></div>
+                        <span className="sub" ref={hoverEl}/></div>}
                     {/* Always mounted so a screen reader announces the card when a marker is picked. */}
                     <div role="status" aria-label="Selected on the map">{info ? <div className="mapfloat">{info}</div> : null}</div>
                     <NewNetwork open={newNet} onClose={() => setNewNet(false)} onStart={({layer, name}) => {

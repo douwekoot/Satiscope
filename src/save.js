@@ -2,7 +2,7 @@
 // Uses @etothepii/satisfactory-file-parser (optional dependency, loaded on demand).
 import {readdir, stat, readFile} from 'node:fs/promises';
 import path from 'node:path';
-import {flattenPath} from './geometry.js';
+import {flattenHeights, flattenPath} from './geometry.js';
 import {saveFacts} from './savefacts.js';
 
 export function defaultSaveDir() {
@@ -108,7 +108,7 @@ function splinePoints(o) {
         const loc = findVec(v, 'Location', 4);
         if (!loc) continue;
         const w = rotate({x: loc.x, y: loc.y, z: loc.z ?? 0}, q);
-        pts.push({x: origin.x + w.x, y: origin.y + w.y});
+        pts.push({x: origin.x + w.x, y: origin.y + w.y, z: (translation(o)?.z ?? 0) + w.z});
     }
     return pts.length >= 2 ? pts : null;
 }
@@ -119,6 +119,14 @@ export function linePath(o) {
     if (pts) return flattenPath(pts);
     const t = translation(o);
     return t ? [Math.round(t.x), Math.round(t.y)] : [];
+}
+
+/** The height in cm of each point linePath returns: along a spline, or the foot of a lift (one point, straight up). */
+export function lineHeights(o) {
+    const pts = splinePoints(o);
+    if (pts) return flattenHeights(pts);
+    const t = translation(o);
+    return t ? [Math.round(t.z ?? 0)] : null;
 }
 
 // Power lines: mWireInstances[].properties.Locations holds the two absolute end points.

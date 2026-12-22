@@ -34,6 +34,25 @@ export function flattenPath(points, minStep = 200) {
     return out;
 }
 
+/** The height (cm) of every point flattenPath keeps, in the same order, so a flat path can be lifted into 3D. */
+export function flattenHeights(points, minStep = 200) {
+    const out = [];
+    let px = null;
+    let py = null;
+    const pts = arr(points);
+    pts.forEach((p, i) => {
+        if (!p) return;
+        const x = r(p.x);
+        const y = r(p.y);
+        const last = i === pts.length - 1;
+        if (px !== null && !last && Math.hypot(x - px, y - py) < minStep) return;
+        out.push(r(p.z ?? 0));
+        px = x;
+        py = y;
+    });
+    return out;
+}
+
 function lineOf(e) {
     const spline = parseMaybe(e.SplineData);
     if (Array.isArray(spline) && spline.length >= 2) return flattenPath(spline);
