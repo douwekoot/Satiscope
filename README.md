@@ -132,7 +132,7 @@ Satiscope can share the world you follow with friends in co-op. Turn it on in Se
 | `npm run app:installer` | Build Windows installer in `dist/` (requires Inno Setup) |
 | `npm run autostart:install` | Install/start Windows logon watcher (`autostart:uninstall` to remove) |
 
-Common CLI flags: `--port <n>`, `--host <url>`, `--interval <s>`, `--no-push`, `--headless`, `--config <file>`, `--save-dir <dir>`. See [`companion.config.example.json`](companion.config.example.json) for all config keys and [`docs/client-api.md`](docs/client-api.md) for the local HTTP API.
+Common CLI flags: `--port <n>`, `--host <url>`, `--interval <s>`, `--push` (live WebSocket, off by default), `--no-push`, `--headless`, `--config <file>`, `--save-dir <dir>`. See [`companion.config.example.json`](companion.config.example.json) for all config keys and [`docs/client-api.md`](docs/client-api.md) for the local HTTP API.
 
 <!-- ROADMAP -->
 

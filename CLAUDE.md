@@ -72,11 +72,11 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   (the poller emits `process-error` instead of dying), core.js reruns the pure steps without each endpoint, quarantines
   the culprit for 10 min (or until FRM comes back) and processes the poll without it.
 - `src/poller.js`: polls endpoints, non-overlapping cycles, exponential backoff when offline, short history.
-  Live (`push` config, `--no-push`): `src/frmsocket.js` `FrmSocket` subscribes on `ws://<FRM host>/` (array form only;
+  Live (off by default since the 2026-12-22 FRM crash, issue 337: `push: true` in the config or `--push` turns it on, `--no-push` forces it off; polling stays at `interval`, 10 s, with no faster catch-up): `src/frmsocket.js` `FrmSocket` subscribes on `ws://<FRM host>/` (array form only;
   FRM's single-string unsubscribe indexes its map unchecked) and turns each burst of pushed endpoints into a snapshot
   (`via: 'push'`, data through `FrmSource.accept`, same shape check and quarantine). FRM pushes on a timer, not on
-  change: `uWS.PushCycle` in GameUserSettings.ini (default 5 s, read each cycle; setup `--frm-push` / installer task
-  `frmpush` sets 1 s, `withFrmPushCycle` in deps.js, never while the game runs). HTTP polling runs only while pushes
+  change: `uWS.PushCycle` in GameUserSettings.ini (default 5 s, read each cycle; setup `--frm-push` is now a no-op and the installer task `frmpush` is gone,
+  `withFrmPushCycle` in deps.js stays unused until a fixed FRM is released). HTTP polling runs only while pushes
   stop for `staleMs` (15 s). Endpoints FRM does not push (measured: `getSessionInfo`) are fetched at `interval` and
   merged (`#topUp`, logged once). History keeps about `interval` between pushed snapshots (the newest replaces the
   last) so analysis streaks and tip poll thresholds keep their meaning; pages get every push. Status `feed`.

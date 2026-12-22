@@ -63,7 +63,6 @@ Name: "startmenu"; Description: "Start menu shortcut"
 Name: "desktopicon"; Description: "Desktop shortcut"
 Name: "frm"; Description: "Install the Ficsit Remote Monitoring mod if it's missing (via Satisfactory Mod Manager)"; GroupDescription: "Game setup:"
 Name: "frmautostart"; Description: "Turn on FRM's web server when a world loads (FRM autostart)"; GroupDescription: "Game setup:"
-Name: "frmpush"; Description: "Live updates: FRM sends new data every second"; GroupDescription: "Game setup:"
 Name: "firewall"; Description: "Block FRM's port from your network (asks for administrator permission)"; GroupDescription: "Game setup:"
 Name: "map"; Description: "Download the world map background from the Satisfactory wiki"; GroupDescription: "Game setup:"
 
@@ -251,7 +250,6 @@ begin
   Result := Result + ' --frm-port ' + TextPage.Values[1] + ' --port ' + TextPage.Values[2];
   if WizardIsTaskSelected('frm') then Result := Result + ' --frm';
   if WizardIsTaskSelected('frmautostart') then Result := Result + ' --frm-autostart';
-  if WizardIsTaskSelected('frmpush') then Result := Result + ' --frm-push';
   if WizardIsTaskSelected('firewall') then Result := Result + ' --firewall';
   if WizardIsTaskSelected('map') then Result := Result + ' --map';
 end;

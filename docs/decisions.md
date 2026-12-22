@@ -54,7 +54,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - Signing: make the repo public shortly before the first stable release and use SignPath Foundation. Fallback is Azure Artifact Signing. Alphas stay unsigned on GitHub. (2026-12-12)
 - The live planner is a link to Satisfactory Tools, not built in Satiscope. (2026-12-14)
 - In-game pins and an own SML mod are parked. (2026-12-10)
-- Faster FRM polling and WebSocket push wait for the upstream crash fix (issue 337). (2026-12-12)
+- Faster FRM polling and WebSocket push wait for the upstream crash fix (issue 337). (2026-12-12) Push is off by default in code, config and installer since the crash of 2026-12-22 (FRM 1.5.6, a client connecting at FRM start); the fix is merged upstream (PR 339) but not released. Turn it back on once a release has it.
 - Antigravity (Neon, Hydrogen) does UI, design and mock-ups. Claude does core, API, security, Multiplayer, data side, tests and merges. See `docs/agent-context.md`. (2026-12-13)
 - Sonnet reviews Antigravity's core changes. Douwe checks its UI diffs. Antigravity runs tests and build after its changes. (2026-12-13)
 - These docs are the source of truth for both Claude and Antigravity. Decisions made in chat go here in the same session. (2026-12-13)

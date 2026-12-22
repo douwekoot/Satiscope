@@ -36,7 +36,8 @@ const {values: opts} = parseArgs({
         'demo-alerts': {type: 'boolean', default: false},
         'demo-update': {type: 'boolean', default: false},
         'demo-board': {type: 'boolean', default: false}, // the shared Work board in memory (the browser tests of sharing); without it --demo keeps Work in the browser
-        'no-push': {type: 'boolean', default: false},
+        'no-push': {type: 'boolean', default: false}, // kept: push is off unless the config key push is true
+        push: {type: 'boolean', default: false}, // turn on FRM's WebSocket push for this run (crashes FRM before the fix for issue 337)
     },
 });
 
@@ -81,7 +82,7 @@ try {
     core = await startCore({
         host: opts.host,
         intervalS,
-        push: !opts['no-push'] && cfg.push !== false,
+        push: !opts['no-push'] && (opts.push || cfg.push === true),
         historySize: opts.history,
         port,
         serve: !opts['no-serve'],

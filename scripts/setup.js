@@ -6,7 +6,7 @@
 //   --port <n>         local map port                                                       -> "port"
 //   --frm              install the FRM mod when it's missing (Satisfactory Mod Manager too, if needed)
 //   --frm-autostart    switch on FRM's web server autostart in the game's settings
-//   --frm-push         set FRM's WebSocket push cycle to 1 s in the game's settings (live updates)
+//   --frm-push         no longer changes anything: push stays off until an FRM release fixes issue 337
 //   --map              download the world map image to %APPDATA%\Satiscope\assets
 //   --firewall         block the FRM port inbound (asks for administrator permission)
 //   --config <file>    settings file to write (default %APPDATA%\Satiscope\config.json)
@@ -30,7 +30,7 @@ import {pipeline} from 'node:stream/promises';
 import path from 'node:path';
 import {USER_DIR} from '../src/config.js';
 import {
-    findGameDirs, frmInstalledIn, smmInstalled, withFrmAutostart, withFrmPushCycle,
+    findGameDirs, frmInstalledIn, smmInstalled, withFrmAutostart,
     FRM_INSTALL_URI, SMM_RELEASE_API, SMM_SETUP_ASSET, SMM_SIGNER,
 } from '../src/deps.js';
 import {fetchWorldMap, fetchResourceIcons} from './fetch-map.js';
@@ -160,9 +160,6 @@ function frmSetting(label, edit, done, manual) {
 
 const frmAutostart = () => frmSetting('FRM autostart', withFrmAutostart, 'on',
     'turn it on in Options → Mods → Ficsit Remote Monitoring.');
-const frmPush = () => frmSetting('FRM push cycle', (t) => withFrmPushCycle(t), '1 s',
-    'set Websocket Push Cycle to 1 in Options → Mods → Ficsit Remote Monitoring.');
-
 // ---- extras ----
 async function worldMap() {
     const out = path.join(USER_DIR, 'assets', 'world-map.jpg');
@@ -189,6 +186,6 @@ function firewall() {
 await step('Settings', writeSettings);
 if (opts.frm) await step('FRM mod', ensureFrm);
 if (opts['frm-autostart']) await step('FRM autostart', frmAutostart);
-if (opts['frm-push']) await step('FRM push cycle', frmPush);
+if (opts['frm-push']) log('FRM push cycle: left as it is, push waits for the FRM fix (issue 337).');
 if (opts.map) await step('World map', worldMap);
 if (opts.firewall) await step('Firewall', firewall);
