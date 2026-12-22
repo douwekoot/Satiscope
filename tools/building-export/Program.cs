@@ -70,7 +70,10 @@ foreach (var (path, name) in found)
             // Smoke, steam and light planes are effects, not building: the fuel generator's smoke plane is 95 m high.
             if (sm != null && System.Text.RegularExpressions.Regex.IsMatch(sm.Name, "Smoke|Steam|Fog|Plane|Beam|Glow|Cone", RegexOptions.IgnoreCase)) continue;
             if (sm == null || !sm.TryConvert(out var cm) || cm.LODs.Count == 0) continue;
-            var lod = cm.LODs[0];
+            // The map shows hundreds of machines at once: take the cheapest level of detail that still has a real shape
+            // (at least 1500 triangles; the lowest levels are boxes), else the richest one.
+            var lod = cm.LODs.Where(l => l.Indices != null && l.Indices.Length / 3 >= 1500).OrderBy(l => l.Indices.Length).FirstOrDefault()
+                      ?? cm.LODs.OrderByDescending(l => l.Indices?.Length ?? 0).First();
             var idx = new List<uint>();
             var ib = lod.Indices;
             if (ib == null) continue;
@@ -94,7 +97,7 @@ foreach (var (path, name) in found)
             {
                 float mnx = 1e9f, mxx = -1e9f, mny = 1e9f, mxy = -1e9f, mnz = 1e9f, mxz = -1e9f;
                 for (int i = 0; i < pos.Length; i += 3) { mnx = Math.Min(mnx, pos[i]); mxx = Math.Max(mxx, pos[i]); mny = Math.Min(mny, pos[i + 1]); mxy = Math.Max(mxy, pos[i + 1]); mnz = Math.Min(mnz, pos[i + 2]); mxz = Math.Max(mxz, pos[i + 2]); }
-                Console.WriteLine($"    {e.Name} [{e.ExportType}] mesh {sm.Name} size {mxx - mnx:F1} x {mxy - mny:F1} x {mxz - mnz:F1} m, {lod.Vertices.Length} verts, at {loc.X:F0},{loc.Y:F0},{loc.Z:F0} scale {scl.X:F2},{scl.Y:F2},{scl.Z:F2}");
+                Console.WriteLine($"    {e.Name} [{e.ExportType}] mesh {sm.Name} size {mxx - mnx:F1} x {mxy - mny:F1} x {mxz - mnz:F1} m, {lod.Vertices.Length} verts, {lod.Indices.Length / 3} tris of {cm.LODs.Count} LODs ({string.Join("/", cm.LODs.Select(l => l.Indices.Length / 3))}), at {loc.X:F0},{loc.Y:F0},{loc.Z:F0} scale {scl.X:F2},{scl.Y:F2},{scl.Z:F2}");
             }
             var ia = idx.ToArray();
             for (int i = 0; i + 2 < ia.Length; i += 3) (ia[i + 1], ia[i + 2]) = (ia[i + 2], ia[i + 1]);
