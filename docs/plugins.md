@@ -212,7 +212,7 @@ To try one, copy its folder into the plugin folder, restart Satiscope and turn i
 ## Curated list
 
 - Plugins on the curated list show a small Verified badge in Settings.
-- Any other plugin still works and shows a small warning badge: uncurated, install at your own risk.
+- Any other plugin still works and shows a small warning badge, Unverified.
 - Turning on a plugin that is not on the list shows the same warning in the confirm window.
 - The list is `plugins/curated.json` in the Satiscope GitHub repo: `{ "plugins": [{ "id", "version", "checksum" }] }`.
 - The core fetches it only when the user turns on "Check the curated list" in Settings, which is off by default.

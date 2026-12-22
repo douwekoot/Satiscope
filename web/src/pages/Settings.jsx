@@ -654,7 +654,7 @@ function PluginBadge({p}) {
         : (
             <Tooltip title="This plugin is not on the curated list. Install it only if you trust it.">
                 <Tag icon={<Tabler name="alert-triangle" size={13}/>}
-                     style={{margin: 0, color: C.orange, borderColor: C.orange, background: 'transparent'}}>Uncurated, at your own risk</Tag>
+                     style={{margin: 0, color: C.orange, borderColor: C.orange, background: 'transparent'}}>Unverified</Tag>
             </Tooltip>
         );
 }
