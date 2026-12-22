@@ -393,7 +393,7 @@ export function flowGraph(objects, book) {
         else {
             const limit = num(val(buildings.get(id), 'mUserFlowLimit'), -1); // m³ per second on a valve, -1 for none
             const cap = /Valve/i.test(cls) && limit >= 0 ? (limit > 20 ? limit : limit * 60) : Infinity;
-            for (const c of pc) links.push({a: c.name, b: `${id}.*`, cap, id});
+            for (const c of pc) links.push({a: c.name, b: `${id}.*`, cap, id, pipe: false}); // a valve or tank is not a pipe to upgrade
             if (nodes.has(id)) ports.push({node: id, joint: `${id}.*`, port: '*'});
         }
     }
@@ -404,7 +404,7 @@ export function flowGraph(objects, book) {
         const r = nets.find(joints.find(joint));
         return pipes.get(r) ?? pipes.set(r, {id: `pipe-${pipes.size + 1}`, fluid: null, links: [], ports: []}).get(r);
     };
-    for (const l of links) netAt(l.a).links.push({a: joints.find(l.a), b: joints.find(l.b), cap: l.cap, id: l.id});
+    for (const l of links) netAt(l.a).links.push({a: joints.find(l.a), b: joints.find(l.b), cap: l.cap, id: l.id, ...(l.pipe === false ? {pipe: false} : {})});
     for (const c of comps.values()) if (c.pipe && fluidOfNet.has(c.net)) netAt(c.name).fluid ??= fluidOfNet.get(c.net);
     for (const p of ports) netAt(p.joint).ports.push({...p, joint: joints.find(p.joint)});
     for (const net of pipes.values()) {

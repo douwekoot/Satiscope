@@ -558,15 +558,37 @@ function prepare(model) {
     return {nodes, edges};
 }
 
+/** Puts back the messages of an earlier result; only buildings that changed, or that touch a changed belt, are due. */
+function resume(model, from, nodes, edges) {
+    for (const e of edges) {
+        const was = from.state.get(e.id);
+        if (was) Object.assign(e, was);
+        else for (const n of [e.fromNode, e.toNode]) if (n) n.due = true;
+    }
+    const due = (...ids) => ids.forEach((id) => {
+        if (nodes.has(id)) nodes.get(id).due = true;
+    });
+    const changed = (key) => {
+        const old = new Set(from.model[key]);
+        return model[key].filter((x) => !old.has(x));
+    };
+    for (const n of changed('nodes')) due(n.id);
+    for (const e of changed('edges')) due(e.from, e.to);
+    for (const p of changed('pipes')) due(p.id, ...p.ports.map((t) => t.node));
+}
+
 /**
  * Settled flow rates of the whole model.
- * opts: horizonMin (see above), maxSweeps, tolerance (per minute).
+ * opts: horizonMin (see above), maxSweeps, tolerance (per minute), from (an earlier result for the same horizon, of this
+ * model before `whatIf` changed something: only what the change reaches is worked out again, usually in milliseconds.
+ * It can end elsewhere than a fresh solve where the outcome depends on how belts filled up, so check a final answer fresh).
  * Returns {
+ *   model, state,                 // state: Map edge id -> its last messages, for `from`
  *   settled, sweeps, moving,      // moving: belts still changing when the sweeps ran out
  *   makers: Map id -> { rate, limit },   // rate 0..1 of full speed; limit null | { side: 'in' | 'out' | 'off', item, reason }
  *   flows: Map edge id -> { items: { item: perMin }, total, cap, offered, offer: { item: perMin }, full, backedUp, from, to } }
  */
-export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolerance = 0.01} = {}) {
+export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolerance = 0.01, from = null} = {}) {
     const {nodes, edges} = prepare(model);
     const order = flowOrder([...new Set(nodes.values())]);
     const flowNow = () => edges.map((e) => {
@@ -575,7 +597,8 @@ export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolera
     });
     const totalOf = (l) => l.reduce((a, [, v]) => a + v, 0);
     // Only buildings whose belts changed are worked out again, so the settled part of a factory costs nothing.
-    for (const n of order) n.due = true;
+    if (from) resume(model, from, nodes, edges);
+    else for (const n of order) n.due = true;
     const visit = (n) => {
         if (!n.due) return;
         n.due = false;
@@ -645,7 +668,8 @@ export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolera
         if (n?.type !== 'maker') continue;
         makers.set(m.id, n.off ? {rate: 0, limit: {side: 'off', item: null, reason: n.off}} : rateOf(n));
     }
-    return {settled, sweeps, moving, makers, flows};
+    const state = new Map(edges.map((e) => [e.id, {offer: e.offer, accept: e.accept}]));
+    return {settled, sweeps, moving, makers, flows, model, state};
 }
 
 /** Speed of one machine from what really arrives and leaves, and the side that holds it back. */
@@ -739,19 +763,38 @@ function leap(edges, [a, b, c]) {
 }
 
 /**
- * The same factory with something changed, to ask "what if": solve the result again and compare.
- * @param change { belts: { run id: items per minute }, clocks: { machine id: clock, 1 = 100% }, off: [machine id] }
+ * The same factory with something changed, to ask "what if": solve the result again and compare. Unchanged parts stay
+ * the same objects, so `solveFlow(changed, { from: result })` knows where to start.
+ * @param change {
+ *   belts: { run id: items per minute }, clocks: { machine id: clock, 1 = 100% },
+ *   times: { machine id: n },     // n times the building on the same belts: machines added beside it, or a faster miner
+ *   off: [machine id], on: [machine id],
+ *   pipes: { network id: m³ per minute },   // every pipe in it carries at least this
+ *   overflow: [run id] }          // a smart splitter at the end of the run: what cannot go on goes to an AWESOME Sink
  */
-export function whatIf(model, {belts = {}, clocks = {}, off = []} = {}) {
+export function whatIf(model, {belts = {}, clocks = {}, times = {}, off = [], on = [], pipes = {}, overflow = []} = {}) {
     const scaled = (l, k) => l.map(([i, v]) => [i, v * k]);
+    const nodes = model.nodes.map((n) => {
+        if (off.includes(n.id)) return {...n, off: 'switched off'};
+        if (!(n.id in clocks) && !(n.id in times) && !on.includes(n.id)) return n;
+        const clock = clocks[n.id] ?? n.clock ?? 1;
+        const k = (clock / (n.clock ?? 1)) * (times[n.id] ?? 1);
+        return {...n, clock, times: (n.times ?? 1) * (times[n.id] ?? 1), off: on.includes(n.id) ? null : n.off, in: scaled(n.in, k), out: scaled(n.out, k)};
+    });
+    const edges = model.edges.flatMap((e) => {
+        const x = e.id in belts ? {...e, cap: belts[e.id]} : e;
+        if (!overflow.includes(e.id)) return [x];
+        const at = `${e.id} overflow`;
+        nodes.push({id: at, kind: 'smart', rules: [{out: 'Output1', item: 'any'}, {out: 'Output2', item: 'overflow'}]}, {id: `${at} sink`, kind: 'sink'});
+        const more = {belts: [], slowest: null, seen: null, toPort: null, cap: x.cap};
+        return [
+            {...x, to: at, toPort: 'Input1'},
+            {...more, id: `${at} on`, from: at, fromPort: 'Output1', to: e.to, toPort: e.toPort},
+            {...more, id: `${at} out`, from: at, fromPort: 'Output2', to: `${at} sink`},
+        ];
+    });
     return {
-        ...model,
-        edges: model.edges.map((e) => (e.id in belts ? {...e, cap: belts[e.id]} : e)),
-        nodes: model.nodes.map((n) => {
-            if (off.includes(n.id)) return {...n, off: 'switched off'};
-            if (!(n.id in clocks)) return n;
-            const k = clocks[n.id] / (n.clock ?? 1);
-            return {...n, clock: clocks[n.id], in: scaled(n.in, k), out: scaled(n.out, k)};
-        }),
+        ...model, nodes, edges,
+        pipes: model.pipes.map((p) => (p.id in pipes ? {...p, links: p.links.map((l) => (l.cap < pipes[p.id] && l.pipe !== false ? {...l, cap: pipes[p.id]} : l))} : p)),
     };
 }

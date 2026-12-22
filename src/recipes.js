@@ -21,7 +21,7 @@ export function parseItemList(s) {
 export class RecipeBook {
     constructor() {
         this.recipes = new Map(); // class -> { name, out: [[itemClass, perMin]], in: [...] } at 100% clock
-        this.items = new Map(); // item class -> { name, fluid }
+        this.items = new Map(); // item class -> { name, fluid, stack, energy, points (AWESOME Sink), raw }
         this.buildings = new Map(); // building class -> { name, mw }
         this.extractors = new Map(); // building class -> { perMin } on a normal node at 100% (purity unknown)
         this.generators = new Map(); // generator class -> { mw, water }: water litres per MJ (coal, nuclear)
@@ -38,7 +38,7 @@ export class RecipeBook {
             for (const c of group?.Classes ?? []) {
                 // Items: every class with a stack size (parts, resources, ammo, equipment), whatever its native class.
                 if (c.mStackSize && c.mDisplayName && !/^(Recipe_|Build_)/.test(c.ClassName)) {
-                    this.items.set(c.ClassName, {name: c.mDisplayName, fluid: fluid(c.mForm), stack: STACK[c.mStackSize] ?? null, energy: num(c.mEnergyValue), raw: /FGResourceDescriptor'/.test(nc)});
+                    this.items.set(c.ClassName, {name: c.mDisplayName, fluid: fluid(c.mForm), stack: STACK[c.mStackSize] ?? null, energy: num(c.mEnergyValue), points: num(c.mResourceSinkPoints), raw: /FGResourceDescriptor'/.test(nc)});
                 }
                 if (/FGRecipe'/.test(nc) && c.ClassName) {
                     const s = num(c.mManufactoringDuration);
