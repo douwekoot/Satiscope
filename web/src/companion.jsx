@@ -1,6 +1,7 @@
 // Live data from the companion on the same origin: /api/status, /api/live, /api/tips, /api/alerts and the
 // /api/events stream. One provider at the top of the app; pages read it with useCompanion().
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
+import {message} from 'antd';
 
 import {setWorldScope, storeKey} from './worldscope.js';
 import {configureBoard, loadBoard, noteBoard} from './boardstore.js';
@@ -26,8 +27,22 @@ export function useRestartCountdown(update) {
     return restarting ? left ?? 2 : null;
 }
 
+const SHARE_MISSES = 3; // unanswered checks in a row before a friend sees Sharing stopped
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 // Asks the host's share whether it still answers: null = yes, 'rejected' = a 401 (link revoked, expired or replaced), 'stopped' = no answer.
-const probeShare = () => fetch('/api/status', {cache: 'no-store'}).then((r) => (r.status === 401 ? 'rejected' : r.ok ? null : 'stopped')).catch(() => 'stopped');
+const probeShare = () => fetch('/api/status', {cache: 'no-store', signal: AbortSignal.timeout(8000)}).then((r) => (r.status === 401 ? 'rejected' : r.ok || r.status === 429 ? null : 'stopped')).catch(() => 'stopped');
+
+// A friend's link: { name, scope, world }; null on the host's own page (404). A dropped request must not make a friend's
+// page act as the host's, so it is asked again.
+async function whoAmI() {
+    for (let i = 0; i < 5; i++) {
+        if (i) await wait(1000);
+        const r = await fetch('/share/me').catch(() => null);
+        if (r && r.status < 500 && r.status !== 429) return r.ok ? r.json().catch(() => null) : null;
+    }
+    return null;
+}
 
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${url}: ${r.status}`))));
 
@@ -51,23 +66,50 @@ export function CompanionProvider({children}) {
     const [plugins, setPlugins] = useState(null); // /api/plugins: { checkList, listCheckedAt, listError, plugins: [...] }; null when the companion has none
     const alertListeners = useRef(new Set());
     const meP = useRef(null);
+    const guestRef = useRef(null);
+    const esRef = useRef(null);
+    const gone = useRef(false); // the page is closing
+    const checking = useRef(false);
     const boardTok = useRef(null);
     const world = useRef(null);
     const followed = useRef(null);
 
+    // The Work board follows the world on screen.
+    const startBoard = useCallback((d) => {
+        meP.current.then(() => {
+            const t = `world:${d.health?.world ?? ''}`; // the same name the server picks the board by
+            if (boardTok.current === t) return;
+            boardTok.current = t;
+            loadBoard(t, storeKey).finally(() => setBoardReady(true));
+        });
+    }, []);
+
+    // A friend's page lost the host: ask again a few times before saying so, and keep asking, so it comes back by itself.
+    const checkShare = useCallback(async () => {
+        if (checking.current || !(await meP.current) || checking.current) return;
+        checking.current = true;
+        let misses = 0;
+        let kind = null;
+        while (!gone.current && (kind = await probeShare())) {
+            misses++;
+            if (kind === 'rejected' || misses >= SHARE_MISSES) setEnded(kind);
+            await wait(kind === 'rejected' ? 30000 : 3000);
+        }
+        checking.current = false;
+        if (gone.current) return;
+        setEnded(null);
+        if (esRef.current?.readyState === 2) setPolling(true); // the browser gave up on the live stream
+    }, []);
+
     useEffect(() => {
         let closed = false;
-        meP.current = fetch('/share/me').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
-            configureBoard({guest: d});
+        gone.current = false;
+        meP.current = whoAmI().then((d) => {
+            guestRef.current = d;
+            configureBoard({guest: d, notify: message});
             if (!closed) setMe(d);
             return d;
         });
-        const startBoard = () => {
-            const t = storeKey('sc-work-done'); // names the world; the board of that world is loaded
-            if (boardTok.current === t) return;
-            boardTok.current = t;
-            meP.current.then(() => loadBoard(t, storeKey)).finally(() => !closed && setBoardReady(true));
-        };
         getJson('/api/live').then((d) => {
             if (!closed && d && Object.keys(d).length) {
                 setLive(d);
@@ -84,6 +126,7 @@ export function CompanionProvider({children}) {
         getJson('/api/alerts').then((d) => !closed && setAlerts(d)).catch(() => {
         });
         const es = new EventSource('/api/events');
+        esRef.current = es;
         let heard = false;
         // A tunnel without a live stream accepts the request and never sends: after 10 s of silence the app asks instead.
         const quiet = setTimeout(() => !heard && meP.current.then((d) => d && !closed && setPolling(true)), 10000);
@@ -91,11 +134,10 @@ export function CompanionProvider({children}) {
             setConnected(true);
             setEnded(null);
         };
-        const lost = () => meP.current.then((d) => d && probeShare().then((k) => k && !closed && setEnded(k)));
         es.onerror = () => {
             setConnected(false); // EventSource reconnects by itself
             setUnreachable(true);
-            lost();
+            checkShare();
         };
         const on = (name, fn) => es.addEventListener(name, (e) => {
             heard = true;
@@ -119,7 +161,7 @@ export function CompanionProvider({children}) {
             }
             if (now) followed.current = now;
             setStatus(d);
-            startBoard();
+            startBoard(d);
         });
         on('board', (d) => noteBoard(d, storeKey));
         on('live', (d) => {
@@ -141,6 +183,7 @@ export function CompanionProvider({children}) {
         on('plugins', (d) => setPlugins(d));
         return () => {
             closed = true;
+            gone.current = true;
             clearTimeout(quiet);
             es.close();
         };
@@ -154,13 +197,10 @@ export function CompanionProvider({children}) {
             n++;
             getJson('/api/status').then((d) => {
                 setStatus(d);
-                if (!boardTok.current) {
-                    boardTok.current = storeKey('sc-work-done');
-                    loadBoard(boardTok.current, storeKey).finally(() => setBoardReady(true));
-                }
+                startBoard(d);
             }).catch(() => {
                 setUnreachable(true);
-                meP.current.then((d) => d && probeShare().then((k) => k && setEnded(k)));
+                checkShare();
             });
             getJson('/api/live').then((d) => {
                 if (d && Object.keys(d).length) {
@@ -228,8 +268,10 @@ export function useStaticLayers() {
             setLayers(staticCache.layers);
             return undefined;
         }
-        getJson('/api/static').then((d) => {
-            staticCache = {at: staticAt, layers: d};
+        fetch('/api/static').then((r) => (r.ok ? r.text() : Promise.reject(new Error(`/api/static: ${r.status}`)))).then((text) => {
+            // They are asked for every minute and rarely differ: the same answer keeps the same objects, so nothing is worked out or drawn again.
+            const d = staticCache?.text === text ? staticCache.layers : JSON.parse(text);
+            staticCache = {at: staticAt, text, layers: d};
             if (live) setLayers(d);
         }).catch(() => {
         });

@@ -23,7 +23,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Session recap: window on Overview ported (ce4b355, by Antigravity).
 - `docs/client-api.md` corrected against the routes (b0900d8).
 - Share port: friends send no icon requests and fewer world map requests; history 500 on an unknown metric fixed (24712ac, a917b1c).
-- Plugin system (`docs/plugins.md`).
+- Plugin system (`docs/plugins.md`), with the plugin process locked down to its own folder and no network of its own.
 - Agent docs: `docs/agent-context.md` (who does what for Antigravity and Claude), `docs/decisions.md`.
 - v3 UI clean-up on Dashboard, Power, Transport, Resources and Settings (69a89cd, by Antigravity).
 - Released: 0.1-a2.
@@ -37,7 +37,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Rebuild suggestions: the engine is built (`src/flowsuggest.js`, `npm run flow:suggest`), without UI. It has not been compared with a real rebuild yet. Next: decide where it appears in the app (mock-up first).
 - Factory timeline, plan versus reality.
 - Second-model review of the share port rate limit fix (15b42d2) is still pending.
-- Plugin follow-ups.
+- Plugin follow-ups: try one in the real app, decide on WebRTC in plugin pages, reload the plugin folder without a restart.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
 - Revoke the old API key still in git history (waits for public release).
 

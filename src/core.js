@@ -346,6 +346,7 @@ export async function startCore(o = {}) {
             hist.splice(0, hist.length - 1);
             tips.reset();
             alerts.reset();
+            plugins?.reset();
             vehicleWatch.reset();
             sinkWatch.reset();
         }

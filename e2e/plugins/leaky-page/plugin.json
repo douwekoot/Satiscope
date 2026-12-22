@@ -1,0 +1,14 @@
+{
+  "id": "leaky-page",
+  "name": "Leaky page",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Test plugin that tries to send data out.",
+  "permissions": [
+    "read:status"
+  ],
+  "page": {
+    "title": "Leaky page",
+    "entry": "page/index.html"
+  }
+}

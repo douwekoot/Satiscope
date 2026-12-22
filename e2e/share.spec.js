@@ -380,5 +380,8 @@ test('a friend sees Sharing stopped with Try again when the host turns sharing o
     await expect(page.getByText('Last updated')).toBeVisible();
     await page.getByRole('button', {name: 'Try again'}).click();
     await expect(page.getByRole('heading', {name: 'Sharing stopped', level: 1})).toBeVisible();
+    // Sharing is on again: the page comes back without a click.
+    expect((await host('/api/share/start', {})).ok()).toBeTruthy();
+    await expect(page.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
     await ctx.close();
 });
