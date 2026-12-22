@@ -26,7 +26,7 @@ test('the view names what holds each machine back, and the way there', () => {
     assert.equal(v.belts[belt.belt].flow, 120);
     assert.equal(v.belts[belt.belt].state, 'full');
     const rod = byTitle(v, 'Not enough Iron Rod');
-    assert.equal(rod.text, 'The only source of Iron Rod, a Constructor at 100% clock, already runs at full speed: 15 /min.');
+    assert.equal(rod.text, 'The only source of Iron Rod, a Constructor Mk1 at 100% clock, already runs at full speed: 15 /min.');
     const rotor = v.machines[rod.slows[0]];
     assert.equal(rotor.rate, 0.75);
     assert.equal(rotor.state, 'slow');
@@ -199,4 +199,17 @@ test('GET /api/flow: the prediction, unchanged for a save the page has, 503 with
     assert.deepEqual((await get(port, `/api/flow?have=${r.body.saved}`)).body, {unchanged: true});
     srv.flow = null;
     assert.equal((await get(port, '/api/flow')).status, 503);
+});
+
+test('machines carry building class, height and turn, and belts carry a height per point', () => {
+    const {lines, heights, ...model} = demoFlowModel();
+    const v = viewOf(model, new RecipeBook(), (id) => lines.get(id) ?? [], (id) => heights.get(id) ?? null);
+    for (const m of Object.values(v.machines)) {
+        assert.equal(typeof m.cls, 'string');
+        assert.ok(Number.isFinite(m.z));
+        assert.ok(Number.isFinite(m.yaw));
+    }
+    const withZ = v.belts.filter((b) => b.z);
+    assert.ok(withZ.length > 0);
+    for (const b of withZ) assert.equal(b.z.length, b.p.length / 2);
 });

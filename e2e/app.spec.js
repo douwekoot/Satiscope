@@ -1,5 +1,6 @@
 // Browser tests for the new app (React + Ant Design, served at /) on the demo data. The old map's tests are in map.spec.js.
 import {test, expect} from '@playwright/test';
+import {boxGlb} from './boxglb.js';
 
 /* The layers sit on their own tab in the panel beside the map. */
 const openLayers = (page) => page.locator('.mapside-tabs .ant-segmented-item', {hasText: 'Layers'}).click();
@@ -672,7 +673,7 @@ test('the Layers panel has pipes, hypertubes and filters, and the map remembers 
     await page.getByRole('checkbox', {name: /Copper Ore/}).uncheck();
     await page.locator('.mapbar .ant-segmented-item', {hasText: 'Problems only'}).click();
     await page.reload();
-    await expect(page.locator('.mapbar .ant-segmented-item-selected')).toHaveText('Problems only');
+    await expect(page.locator('.mapbar .ant-segmented-item-selected', {hasText: 'Problems only'})).toHaveCount(1);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sc-map-filters')).nodes.res)).toContain('Copper Ore');
 });
 
@@ -693,6 +694,51 @@ test('the Layers panel has a Power poles layer that is off by default and rememb
     await page.evaluate(() => {
         localStorage.removeItem('sc-map-layers');
     });
+    expect(errors).toEqual([]);
+});
+
+test('the Map switches to a 3D view with the machines at their heights', async ({page}) => {
+    await withMapImage(page);
+    await openApp(page, '#/map');
+    await page.locator('#map-view').getByText('3D', {exact: true}).click();
+    await expect(page.locator('[data-view="3d"]')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__view3d?.stats().units ?? 0)).toBeGreaterThan(0);
+    await page.locator('#map-view').getByText('2D', {exact: true}).click();
+    await expect(page.locator('[data-view="3d"]')).toHaveCount(0);
+});
+
+test('the 3D view falls back to its own shapes when models are missing, broken or only some exist', async ({page}) => {
+    await withMapImage(page);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const flow = await (await page.request.get('/api/flow')).json();
+    const classes = [...new Set(Object.values(flow.machines).map((m) => m.cls))];
+    const stats = async () => {
+        await page.locator('#map-view').getByText('3D', {exact: true}).click();
+        await expect.poll(() => page.evaluate(() => window.__view3d?.stats().units ?? 0)).toBeGreaterThan(0);
+        await page.waitForTimeout(500);
+        return page.evaluate(() => window.__view3d.stats());
+    };
+    // No index at all.
+    await page.route('**/assets/models/index.json', (r) => r.fulfill({status: 404, body: 'no'}));
+    await openApp(page, '#/map');
+    expect((await stats()).models).toBe(0);
+    // An index that is not JSON.
+    await page.unroute('**/assets/models/index.json');
+    await page.route('**/assets/models/index.json', (r) => r.fulfill({body: '<html>', contentType: 'application/json'}));
+    await page.reload();
+    expect((await stats()).models).toBe(0);
+    // One class has a model, one lists a file that is missing, one file is not a model.
+    const [a, b, c] = classes;
+    await page.unroute('**/assets/models/index.json');
+    await page.route('**/assets/models/index.json', (r) => r.fulfill({json: {version: 1, models: {[a]: {file: 'a.glb'}, [b]: {file: 'b.glb'}, ...(c ? {[c]: {file: 'c.glb'}} : {})}}}));
+    await page.route('**/assets/models/a.glb', (r) => r.fulfill({body: boxGlb(4, 5, 6), contentType: 'model/gltf-binary'}));
+    await page.route('**/assets/models/b.glb', (r) => r.fulfill({status: 404, body: 'no'}));
+    await page.route('**/assets/models/c.glb', (r) => r.fulfill({body: 'not a model', contentType: 'model/gltf-binary'}));
+    await page.reload();
+    const s = await stats();
+    expect(s.models).toBe(1);
+    expect(s.groups).toBeGreaterThan(1);
     expect(errors).toEqual([]);
 });
 
