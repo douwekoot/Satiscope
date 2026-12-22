@@ -46,6 +46,7 @@ function relPath(v, ext) {
     if (typeof v !== 'string' || !v || v.length > 120 || v.includes('\\') || v.startsWith('/') || /^[a-z]:/i.test(v)) return null;
     const parts = v.split('/');
     if (parts.some((s) => !s || s === '.' || s === '..')) return null;
+    if (parts[0].toLowerCase() === 'data') return null; // written by the plugin and outside the checksum: never code or pages
     return ext.test(v) ? parts.join('/') : null;
 }
 

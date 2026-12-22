@@ -1171,7 +1171,9 @@ async function listModels() {
 }
 
 function send(res, code, type, body) {
-    res.writeHead(code, {'Content-Type': type, 'X-Content-Type-Options': 'nosniff'});
+    // frame-src: a plugin's page (an iframe in the app) cannot send its frame to a web address, which could carry data out.
+    const csp = type.startsWith('text/html') ? {'Content-Security-Policy': "frame-src 'self'"} : {};
+    res.writeHead(code, {'Content-Type': type, 'X-Content-Type-Options': 'nosniff', ...csp});
     res.end(body);
 }
 
