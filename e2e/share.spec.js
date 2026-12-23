@@ -46,6 +46,9 @@ test('a friend opens the link and sees the app without Settings or Server', asyn
         await page.locator('.ant-layout-sider .ant-menu-item', {hasText: name}).click();
         await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
     }
+    await page.goto(`${SHARE}/#/flow`);
+    await expect(page.getByRole('button', {name: /^Copper Ingot, /})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Show on map'})).toHaveCount(0);
     await page.waitForLoadState('networkidle', {timeout: 3000}).catch(() => {});
     expect(refused).toEqual([]);
     // the host-only calls are not there

@@ -1,5 +1,6 @@
 // FRM responses -> compact 2D map layers (world units, x east, y south, as in the game).
 // Shared by the live map (FRM) and the save fallback (save.js builds the same shapes).
+import {burnOf} from './fuel.js';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -192,6 +193,8 @@ export function liveLayers(d = {}) {
             z: Math.round(num(g.location?.z)),
             circuit: Number.isFinite(Number(g.PowerInfo?.CircuitID)) ? Number(g.PowerInfo.CircuitID) : undefined,
             state: num(g.LoadPercentage) > 0 ? 'producing' : 'idle',
+            // What it burns (and the waste it makes) per minute: [name, now, at full power]. A save brings its own (savesource.js).
+            ...(g.Burned ? {burn: g.Burned, waste: []} : burnOf(g)),
         })),
         storage: points(d.getStorageInv, (s) => ({
             z: Math.round(num(s.location?.z)),

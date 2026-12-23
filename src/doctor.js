@@ -13,6 +13,8 @@
 // The Doctor holds first-seen times, so a diagnosis shows once it has lasted `persistMs` (a filling manifold or a
 // train delivery gap does not flicker in and out), and keeps its "since" while it lasts.
 
+import {FUEL} from './fuel.js';
+
 const arr = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -38,18 +40,6 @@ export const DOCTOR_DEFAULTS = {
 export const BELTS = [[60, 'Mk.1'], [120, 'Mk.2'], [270, 'Mk.3'], [480, 'Mk.4'], [780, 'Mk.5'], [1200, 'Mk.6']];
 export const PIPES = [[300, 'Mk.1'], [600, 'Mk.2']];
 
-// Fuel per minute at 100% clock, per generator and fuel (game values).
-const FUEL = {
-    'Coal-Powered Generator': {Coal: 15, 'Compacted Coal': 50 / 7, 'Petroleum Coke': 25},
-    'Fuel-Powered Generator': {
-        Fuel: 20,
-        'Liquid Biofuel': 20,
-        Turbofuel: 7.5,
-        'Rocket Fuel': 25 / 6,
-        'Ionized Fuel': 3
-    },
-    'Nuclear Power Plant': {'Uranium Fuel Rod': 0.2, 'Plutonium Fuel Rod': 0.1, 'Ficsonium Fuel Rod': 1},
-};
 const DEFAULT_FUEL = {
     'Coal-Powered Generator': 'Coal',
     'Fuel-Powered Generator': 'Fuel',

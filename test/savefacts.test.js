@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {saveFacts, productivityOf} from '../src/savefacts.js';
 import {RecipeBook, parseItemList} from '../src/recipes.js';
+import {liveLayers} from '../src/geometry.js';
 
 const P = 'Persistent_Level:PersistentLevel.';
 const obj = (prop) => ({value: {levelName: 'Persistent_Level', pathName: prop}});
@@ -124,4 +125,5 @@ test('frmFromSave: generators burn fuel and water; raw items drop out while an e
     const d = frmFromSave(facts([gen, miner]), book);
     assert.deepEqual(d.getProdStats.find((p) => p.Name === 'Coal'), {Name: 'Coal', CurrentProd: 60, MaxProd: 60, CurrentConsumed: 15, MaxConsumed: 15, ProdPercent: 100, ConsPercent: 100});
     assert.equal(d.getGenerators[0].Name, 'Coal-Powered Generator');
+    assert.deepEqual(liveLayers(d).generators[0].burn, [['Coal', 15, 15], ['Water', 45, 45]]);
 });

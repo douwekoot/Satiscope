@@ -13,12 +13,15 @@ const add = (map, name, key, n) => {
     (map.get(name) ?? map.set(name, blank()).get(name))[key] += n;
 };
 
-// Per item for the machines, extractors and storage given. made/used are the estimate at the current productivity,
-// makeMax/useMax the full-speed rate at the current clock (what the line asks for when nothing starves it).
-function tally(machines, extractors, storages) {
+// The share of its full speed a machine runs at now.
+const pace = (m) => (m.state === 'producing' && Number.isFinite(m.productivity) ? m.productivity / 100 : 0);
+
+// Per item for the machines, extractors, generators and storage given. made/used are the estimate at the current
+// productivity, makeMax/useMax the full-speed rate at the current clock (what the line asks for when nothing starves it).
+function tally({machines, extractors, generators, storages}) {
     const map = new Map();
     for (const m of machines) {
-        const factor = m.state === 'producing' && Number.isFinite(m.productivity) ? m.productivity / 100 : 0;
+        const factor = pace(m);
         for (const [name, n] of arr(m.rates?.out)) {
             add(map, name, 'makeMax', num(n));
             add(map, name, 'made', num(n) * factor);
@@ -33,12 +36,45 @@ function tally(machines, extractors, storages) {
         add(map, name, 'made', num(e.rate));
         add(map, name, 'makeMax', num(e.maxRate));
     }
+    for (const g of generators) {
+        for (const [list, now, max] of [[g.burn, 'used', 'useMax'], [g.waste, 'made', 'makeMax']]) {
+            for (const [name, n, full] of arr(list)) {
+                add(map, name, now, num(n));
+                add(map, name, max, num(full));
+            }
+        }
+    }
     for (const s of storages) for (const [name, n] of arr(s.stock)) add(map, name, 'stock', num(n));
     return map;
 }
 
-/* World totals from the game's own item table when there is one: it counts what generators burn, which the machines
-   lists do not carry. Stock still comes from the containers. Per area the flows stay a sum of machines and extractors. */
+export const GENERATORS = 'Generators';
+
+/* What turns into what right now: one line per recipe over the machines given, and one for all generators.
+   { name, in: [[item, perMin]], out: [[item, perMin]], sink? } with sink on the generators, which take items for power.
+   Same rates as tally, so the lines add up to its made and used. Recipes that stand still are left out. */
+function linesOf({machines, generators}) {
+    const by = new Map();
+    const sum = (map, name, n) => n && map.set(name, (map.get(name) ?? 0) + n);
+    const line = (key, name) => by.get(key) ?? by.set(key, {name, in: new Map(), out: new Map()}).get(key);
+    for (const m of machines) {
+        const factor = pace(m);
+        const [ins, outs] = [arr(m.rates?.in), arr(m.rates?.out)];
+        if (!factor || !outs.length) continue;
+        const l = line(JSON.stringify([m.recipe, ins.map((x) => x[0]), outs.map((x) => x[0])]), m.recipe ?? outs[0][0]);
+        for (const [name, n] of ins) sum(l.in, name, num(n) * factor);
+        for (const [name, n] of outs) sum(l.out, name, num(n) * factor);
+    }
+    for (const g of generators) {
+        for (const [name, n] of arr(g.burn)) if (n) sum(line(GENERATORS, GENERATORS).in, name, num(n));
+        for (const [name, n] of arr(g.waste)) if (n) sum(line(GENERATORS, GENERATORS).out, name, num(n));
+    }
+    const list = (map) => [...map].map(([name, n]) => [name, Math.round(n * 100) / 100]);
+    return [...by].map(([key, l]) => ({name: l.name, in: list(l.in), out: list(l.out), ...(key === GENERATORS ? {sink: true} : {})}));
+}
+
+/* World totals from the game's own item table when there is one. Stock still comes from the containers. Per area the
+   flows are a sum of machines, extractors and generators. */
 function withTable(map, table) {
     if (!table.length) return map;
     const out = new Map();
@@ -62,31 +98,33 @@ const rows = (map) => [...map.entries()].map(([name, v]) => ({
 })).sort((a, b) => b.raw - a.raw || a.name.localeCompare(b.name));
 
 /**
- * Every item's flow and stock for the world, each area and each floor of an area.
- * @returns {{items: Row[], areas: [{id, name, role, hub, items: Row[], floors: [{id, number, name, items: Row[]}]}]}}
+ * Every item's flow and stock for the world, each area and each floor of an area, and which recipes move it.
+ * @returns {{items: Row[], lines: Line[], areas: [{id, name, role, hub, items: Row[], lines: Line[], floors: [{id, number, name, items: Row[]}]}]}}
+ *   Line: see linesOf
  *   Row: { name, raw, made, used, net, makeMax, useMax, netMax (per min), stock (items in containers) }
  */
 export function resourcesOf(live = {}, areas = []) {
     const table = arr(live.items);
-    const factories = arr(live.factories), extractors = arr(live.extractors), storage = arr(live.storage);
-    const byId = (list) => new Map(list.map((x) => [x.id, x]));
-    const f = byId(factories), e = byId(extractors), s = byId(storage);
-    const scope = (ids) => tally(
-        ids.map((id) => f.get(id)).filter(Boolean),
-        ids.map((id) => e.get(id)).filter(Boolean),
-        ids.map((id) => s.get(id)).filter(Boolean));
+    const all = {machines: arr(live.factories), extractors: arr(live.extractors), generators: arr(live.generators), storages: arr(live.storage)};
+    const kinds = Object.entries(all).map(([k, list]) => [k, new Map(list.map((x) => [x.id, x]))]);
+    const scope = (ids) => Object.fromEntries(kinds.map(([k, byId]) => [k, ids.map((id) => byId.get(id)).filter(Boolean)]));
     return {
-        items: rows(withTable(tally(factories, extractors, storage), table)),
-        // 'game': world flows are the game's item table (generators included); 'machines': summed from machines and extractors.
+        items: rows(withTable(tally(all), table)),
+        lines: arr(live.lines).length ? live.lines : linesOf(all), // live.lines: only --demo (src/demolines.js)
+        // 'game': world flows are the game's item table; 'machines': summed from machines, extractors and generators.
         worldFrom: table.length ? 'game' : 'machines',
-        areas: arr(areas).map((a) => ({
-            id: a.id,
-            name: a.name,
-            role: a.role,
-            hub: !!a.hub,
-            items: rows(scope(arr(a.levels).flatMap((l) => arr(l.ids)))),
-            floors: arr(a.levels).map((l) => ({id: l.id, number: l.number, name: l.name, items: rows(scope(arr(l.ids)))})),
-        })),
+        areas: arr(areas).map((a) => {
+            const here = scope(arr(a.levels).flatMap((l) => arr(l.ids)));
+            return {
+                id: a.id,
+                name: a.name,
+                role: a.role,
+                hub: !!a.hub,
+                items: rows(tally(here)),
+                lines: linesOf(here),
+                floors: arr(a.levels).map((l) => ({id: l.id, number: l.number, name: l.name, items: rows(tally(scope(arr(l.ids))))})),
+            };
+        }),
     };
 }
 
@@ -125,8 +163,8 @@ export function checkNeeds(book, scope = {}, needs = []) {
 }
 
 /**
- * Where is an item? Containers that hold it, machines that make or use it (grouped by area and recipe) and the
- * extractors that mine it. Same data as resourcesOf, so it also works from a save and on the demo.
+ * Where is an item? Containers that hold it, machines that make or use it (grouped by area and recipe), generators
+ * that burn it and the extractors that mine it. Same data as resourcesOf, so it also works from a save and on the demo.
  * @returns {{name, stock, containers: [{id, area, areaName, amount}], makers: Group[], users: Group[], extractors: [{id, area, areaName, perMin}]}}
  *   Group: { area, areaName, recipe, building, count, perMin, ids }
  */
@@ -147,8 +185,18 @@ export function whereItem(live = {}, areas = [], name = '') {
             const k = `${p.id}|${m.recipe}|${m.kind ?? ''}`;
             const g = by.get(k) ?? by.set(k, {area: p.id, areaName: p.name, recipe: m.recipe ?? '', building: m.kind ?? '', count: 0, perMin: 0, ids: []}).get(k);
             g.count += 1;
-            g.perMin = r1(g.perMin + num(n) * (m.state === 'producing' && Number.isFinite(m.productivity) ? m.productivity / 100 : 0));
+            g.perMin = r1(g.perMin + num(n) * pace(m));
             g.ids.push(m.id);
+        }
+        for (const x of arr(live.generators)) {
+            const n = arr(key === 'in' ? x.burn : x.waste).find((b) => b[0] === name);
+            if (!n) continue;
+            const p = place(x.id);
+            const k = `${p.id}||${x.kind}`;
+            const g = by.get(k) ?? by.set(k, {area: p.id, areaName: p.name, recipe: '', building: x.kind ?? '', count: 0, perMin: 0, ids: []}).get(k);
+            g.count += 1;
+            g.perMin = r1(g.perMin + num(n[1]));
+            g.ids.push(x.id);
         }
         return [...by.values()].sort((a, b) => b.perMin - a.perMin || b.count - a.count);
     };

@@ -9,6 +9,7 @@ import {useCompanion} from '../companion.jsx';
 import {Mark, Split, fmt} from '../common.jsx';
 import {needLine, shortLine, taskText} from '../resourcetext.js';
 import {useStore} from '../store.js';
+import {useWhere} from '../usewhere.js';
 import {canWriteBoard} from '../boardstore.js';
 import {ItemIcon} from '../itemicon.jsx';
 import {C} from '../theme.js';
@@ -67,21 +68,6 @@ function useCheck(needs, area, floor) {
     return res;
 }
 
-/* Where one item is held, made and used. Reloads with the live data. */
-function useWhere(name, tick) {
-    const [w, setW] = useState(null);
-    useEffect(() => {
-        if (!name) return undefined;
-        let on = true;
-        fetch(`/api/resources?where=${encodeURIComponent(name)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-            .then((x) => on && setW(x));
-        return () => {
-            on = false;
-        };
-    }, [name, tick]);
-    return w?.name === name ? w : null;
-}
-
 function whereRowsOf(w) {
     if (!w) return [];
     const count = (n) => String(Math.round(n * 10) / 10).replace(/\.0$/, '');
@@ -137,7 +123,7 @@ export default function Resources({go}) {
     const [scope, setScope] = useStore('sc-res-area', undefined);
     const [filter, setFilter] = useStore('sc-res-filter', 'all');
     const [q, setQ] = useState('');
-    const [pick, setPick] = useState(null);
+    const [pick, setPick] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show')?.match(/^item:(.+)/)?.[1] ?? null);
     // #/storage (the former Storage page) opens the containers; #/resources the items.
     const view = /^#\/storage/.test(window.location.hash) ? 'containers' : 'items';
     const [needs, setNeeds] = useStore('sc-res-check', []);
