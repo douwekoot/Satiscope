@@ -1,8 +1,13 @@
-import {test} from 'node:test';
+import {test, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {FrmGate} from '../src/frmgate.js';
 import {FrmSource} from '../src/source.js';
+
+// The gate's own wait timer is unref'd (it must not keep the app alive), so a test that only waits on it would end
+// with an empty event loop and be cancelled. This ref'd timer keeps the loop alive for the whole file.
+const keepAlive = setInterval(() => {}, 1000);
+after(() => clearInterval(keepAlive));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -117,4 +122,19 @@ test('FrmSource sends its requests through the gate', async () => {
 test('FrmSource without a gate fetches directly', async () => {
     const source = new FrmSource({host: 'http://x', fetchFn: async (e) => [{e}]});
     assert.deepEqual(await source.fetch('getPower'), [{e: 'getPower'}]);
+});
+
+test('right after connecting, before the first burst, requests wait for it', async () => {
+    const socket = fakeSocket({ago: Date.now()}); // lastCycle 0
+    socket.lastCycle = 0;
+    socket.connectedAt = Date.now() - 2000;
+    const gate = new FrmGate({socket});
+    assert.equal(gate.pushing, true);
+    let ran = false;
+    const p = gate.run(async () => { ran = true; });
+    await sleep(30);
+    assert.equal(ran, false);
+    socket.burst();
+    await p;
+    assert.equal(ran, true);
 });

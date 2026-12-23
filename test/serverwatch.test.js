@@ -191,3 +191,36 @@ test('probes FRM on the server host and refreshes on demand', async () => {
     assert.deepEqual(await watch.installFrm(), {opened: true});
     assert.equal(opened, 1);
 });
+
+test('back and full alerts, uptime, and the admin actions', async () => {
+    const {watch, api, alerts, step, names} = setup({players: 4, config: {alerts: {full: true}}});
+    await step();
+    api.world.down = true;
+    for (let i = 0; i < 6; i++) await step();
+    api.world.down = false;
+    await step();
+    assert.deepEqual(alerts.map((a) => a.kind), ['serverFull', 'serverOff', 'serverBack', 'serverFull']);
+    const info = watch.info();
+    assert.ok(info.uptime.day.outages >= 1 && info.uptime.day.percent < 100);
+    assert.equal(info.players.limit, 4);
+    await watch.rename({name: 'Base'});
+    assert.throws(() => watch.rename({name: ''}), /1 to 64/);
+    assert.ok(names().includes('RenameServer'));
+    await assert.rejects(watch.applyAdvanced({settings: {'FG.GameRules.NoPower': true}, confirm: true}), /achievements/);
+    await watch.applyAdvanced({settings: {'FG.GameRules.NoPower': true}, enable: true, confirm: true});
+    assert.equal(api.world.advanced.settings['FG.GameRules.NoPower'], 'True');
+    assert.throws(() => watch.applyAdvanced({settings: {'bad key': 1}, confirm: true}), /Unknown setting/);
+});
+
+test('delete save needs confirm, keeps a copy and refuses the newest save of the loaded world', async () => {
+    const {watch, api, step} = setup();
+    await step();
+    const old = watch.sessions.find((s) => s.name === 'Before coal power');
+    const key = `s:${old.session}|${old.name}`;
+    assert.throws(() => watch.deleteSave({key}), /confirmed/);
+    const newest = watch.newest();
+    await assert.rejects(watch.deleteSave({key: `s:${newest.session}|${newest.name}`, confirm: true}), /newest save/);
+    await watch.deleteSave({key, confirm: true});
+    assert.ok(!api.world.saves.some((s) => s.saveName === old.name));
+    assert.ok((await watch.d.copies.list()).some((c) => c.name === old.name));
+});

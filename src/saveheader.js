@@ -4,7 +4,19 @@ import {open} from 'node:fs/promises';
 
 const HEAD_BYTES = 65536;
 
-/** { sessionName, saveName, saveId, playSeconds, modded } from a header buffer, or null when it cannot be read. */
+/** The mod list in a header's metadata text (JSON with Mods: [{Reference, Name, Version}]); [] when absent or unreadable. */
+export function parseMods(text) {
+    try {
+        const list = JSON.parse(text)?.Mods;
+        if (!Array.isArray(list)) return [];
+        return list.filter((m) => m && typeof m === 'object' && (m.Reference || m.Name))
+            .map((m) => ({name: String(m.Name || m.Reference).slice(0, 80), reference: String(m.Reference ?? '').slice(0, 80), version: String(m.Version ?? '').slice(0, 40)}));
+    } catch {
+        return [];
+    }
+}
+
+/** { sessionName, saveName, saveId, playSeconds, modded, mods } from a header buffer, or null when it cannot be read. */
 export function parseSaveHeader(buf) {
     try {
         let o = 0;
@@ -36,17 +48,18 @@ export function parseSaveHeader(buf) {
         o += 1; // session visibility
         if (headerType >= 7) int(); // editor object version
         let modded = false;
+        let mods = [];
         let saveId = '';
         // A header cut short after the session name still names the world.
         try {
             if (headerType >= 8) {
-                str(); // mod metadata
+                mods = parseMods(str());
                 modded = int() !== 0;
             }
             if (headerType >= 10) saveId = str();
         } catch { /* keep what we have */
         }
-        return sessionName ? {sessionName, saveName, saveId, playSeconds: Math.max(0, playSeconds), modded} : null;
+        return sessionName ? {sessionName, saveName, saveId, playSeconds: Math.max(0, playSeconds), modded, mods} : null;
     } catch {
         return null;
     }

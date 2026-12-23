@@ -218,7 +218,7 @@ export class Updater {
 
     /** Looks for a release newer than the running version. Resolves with info(); sets state.error instead of throwing. */
     async check() {
-        if (this.state.busy === 'checking') return this.info();
+        if (this.state.busy) return this.info(); // checking, downloading or installing: leave it alone
         this.state.busy = 'checking';
         this.emit();
         try {

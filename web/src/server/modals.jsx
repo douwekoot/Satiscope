@@ -6,7 +6,7 @@ import {addressOf, getServer, isAway, playtime, postServer, useAct, when} from '
 const row = (label, control) => <Flex key={label} justify="space-between" align="center" gap={16} className="sv-row"><span>{label}</span>{control}</Flex>;
 const head = (t) => <Typography.Title level={5} className="sv-sect">{t}</Typography.Title>;
 const people = (n) => (n === 1 ? '1 player is' : `${n} players are`);
-const ALERTS = [['off', 'Server not reachable'], ['slow', 'Running slow'], ['noAutosave', 'No autosave while people play'], ['join', 'A player joins']];
+const ALERTS = [['off', 'Server not reachable'], ['slow', 'Running slow'], ['noAutosave', 'No autosave while people play'], ['join', 'A player joins'], ['back', 'Server is back after being unreachable'], ['full', 'Server is full']];
 const AUTO_LABEL = 'The server starts again by itself after it shuts down';
 const AUTOSAVES = [300, 600, 900, 1800];
 

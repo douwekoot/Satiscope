@@ -85,7 +85,14 @@ function writeSettings() {
     let cfg = {};
     try {
         cfg = JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, ''));
-    } catch { /* new file */
+    } catch (e) {
+        if (e.code !== 'ENOENT') { // unreadable or broken: keep a copy before it is replaced
+            try {
+                copyFileSync(file, `${file}.broken-${Date.now()}`);
+                log(`Settings file could not be read, copy kept: ${file}.broken-*`);
+            } catch { /* nothing to copy */
+            }
+        }
     }
     const world = opts.world ?? process.env.SATISCOPE_SETUP_WORLD;
     if (opts.app !== undefined) cfg.app = opts.app !== '0';

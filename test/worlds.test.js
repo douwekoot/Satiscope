@@ -22,7 +22,7 @@ const header = (session) => Buffer.concat([int(14), int(52), int(1), str('save')
 
 test('the save header names the world, its play time and whether it is modded', () => {
     assert.deepEqual(parseSaveHeader(header('Fresh start')),
-        {sessionName: 'Fresh start', saveName: 'save', saveId: 'abc', playSeconds: 6300, modded: true});
+        {sessionName: 'Fresh start', saveName: 'save', saveId: 'abc', playSeconds: 6300, modded: true, mods: []});
     assert.equal(parseSaveHeader(Buffer.from('not a save')), null);
 });
 

@@ -30,6 +30,7 @@ import {DiskCopies, MemoryCopies} from './servercopies.js';
 import {frmFromSave} from './savesource.js';
 import {mkdir} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
+import {gameRunning} from './game.js';
 import {Updater, DemoUpdater} from './updater.js';
 import {loadRecipeBook} from './recipes.js';
 import {IconStore} from './icons.js';
@@ -118,6 +119,7 @@ export async function startCore(o = {}) {
         : new SaveBackups({
             ...(o.backups || {}),
             saveDir: saveDir || undefined,
+            gameRunning: () => gameRunning(true), // a restore is refused when the process list cannot be read
             log: (m) => log(`[${new Date().toLocaleTimeString()}] ${m}`)
         });
     backups?.start();
