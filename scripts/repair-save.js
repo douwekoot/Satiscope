@@ -16,7 +16,7 @@ try {
     else {
         if (process.platform === 'win32' && await gameRunning(true)) throw new Error('close Satisfactory first');
         console.log(await movePlayerToHub({
-            srcFile, playerId, outDir: path.dirname(path.resolve(srcFile)), backupDir: path.join(USER_DIR, 'backups', 'before-repair')
+            srcFile, playerId, outDir: path.dirname(path.resolve(srcFile)), backupDir: USER_DIR ? path.join(USER_DIR, 'backups', 'before-repair') : undefined
         }));
     }
 } catch (e) {
