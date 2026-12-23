@@ -108,7 +108,7 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 * **Work & Section** — Area-based factory tasks, elevator floor stacks, side-view **Section**, and optional local 3D models (`npm run model:extract`).
 * **Power, Transport & Resources** — Live history charts, power forecast, trains, trucks and drones, resource usage, and container inventory.
 * **Server** — Monitor and control a Satisfactory dedicated server (status, performance, saves, and factory overview).
-* **Overlay & Alerts** — Always-on-top minimap overlay (`Ctrl+Alt+M`) and Windows notifications for tripped fuses, low batteries, derailed trains, or full storage.
+* **Overlay & Alerts** — Always-on-top minimap overlay (`Ctrl+Alt+M`) and Windows notifications for tripped fuses, low batteries, derailed trains, full storage, or a player joining or leaving.
 * **Worlds & Backups** — Automatic world following and switching, local save backups with in-app **Restore**, and local history.
 * **Security** — Binds to `127.0.0.1` only, uses read-only FRM endpoints without touching the FRM auth token, and runs Electron in a sandboxed window.
 

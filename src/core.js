@@ -23,6 +23,7 @@ import {Tunnel} from './tunnel.js';
 import {CloudflaredInstaller, DemoCloudflared} from './cloudflared.js';
 import {BoardStore} from './board.js';
 import {DiscordHook} from './discord.js';
+import {PlayerWatch, playerAlert} from './players.js';
 import {AlertEngine, inQuietHours} from './alerts.js';
 import {DedicatedApi, dpapiServerStore, memoryServerStore, probeCertificate} from './dedicated.js';
 import {ServerWatch, factorySummary} from './serverwatch.js';
@@ -343,6 +344,7 @@ export async function startCore(o = {}) {
     });
 
     const vehicleWatch = new VehicleWatch();
+    const playerWatch = new PlayerWatch({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'players')});
     const sinkWatch = new SinkWatch();
     const onSnapshot = (snap, hist) => {
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
@@ -380,6 +382,10 @@ export async function startCore(o = {}) {
         const raised = alerts.update(summary, {paused, extra: plugins?.extraAlerts()});
         for (const a of raised) log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
         server?.addAlerts(raised);
+        const who = playerWatch.update(world, snap.data.getPlayer, snap.time, {paused});
+        const o2 = alerts.opts;
+        if (o2.enabled && o2.players && !inQuietHours(o2.quietHours, new Date(snap.time))) server?.addAlerts(who.events.map(playerAlert));
+        extra.players = who.stats;
         if (paused) {
             if (printNow) log('  (game paused: tips on hold)');
             server?.updateSnapshot(snap, `${text}\n(game paused)`, health, extra);
@@ -407,6 +413,10 @@ export async function startCore(o = {}) {
         async stop() {
             poller.stop();
             backups?.stop();
+            try {
+                playerWatch.save();
+            } catch { /* nothing to lose but a minute */
+            }
             updater?.stop();
             await plugins?.stop();
             await server?.close();

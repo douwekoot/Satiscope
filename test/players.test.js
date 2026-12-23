@@ -1,0 +1,47 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {PlayerWatch, playerAlert} from '../src/players.js';
+
+const on = (...names) => names.map((Name) => ({Name, Online: true}));
+
+test('counts online time, and only while polls are close together and the game runs', () => {
+    const w = new PlayerWatch();
+    w.update('a', on('Ann'), 1000);
+    assert.equal(w.update('a', on('Ann'), 11000).stats.Ann.totalMs, 10000);
+    assert.equal(w.update('a', on('Ann'), 21000, {paused: true}).stats.Ann.totalMs, 10000);
+    assert.equal(w.update('a', on('Ann'), 500000).stats.Ann.totalMs, 10000);
+});
+
+test('join and leave events: none on the first look, none for a short flap', () => {
+    const w = new PlayerWatch();
+    assert.deepEqual(w.update('a', on('Ann'), 1000).events, []);
+    assert.deepEqual(w.update('a', on('Ann', 'Ben'), 11000).events, [{type: 'join', name: 'Ben', time: 11000}]);
+    assert.deepEqual(w.update('a', on('Ann'), 21000).events, []);
+    assert.deepEqual(w.update('a', on('Ann', 'Ben'), 31000).events, []);
+    w.update('a', on('Ann'), 41000);
+    w.update('a', on('Ann'), 51000);
+    w.update('a', on('Ann'), 61000);
+    const left = w.update('a', on('Ann'), 71000);
+    assert.deepEqual(left.events, [{type: 'leave', name: 'Ben', time: 71000}]);
+    assert.equal(left.stats.Ben.since, null);
+    assert.equal(left.stats.Ben.lastSeen, 31000);
+});
+
+test('records are kept per world across restarts', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'sc-players-'));
+    const w = new PlayerWatch({dir});
+    w.update('a', on('Ann'), 1000);
+    w.update('a', on('Ann'), 11000);
+    w.save(11000);
+    const again = new PlayerWatch({dir});
+    assert.equal(again.update('a', [], 20000).stats.Ann.totalMs, 10000);
+    assert.deepEqual(again.update('b', [], 21000).stats, {});
+    rmSync(dir, {recursive: true, force: true});
+});
+
+test('a join reads as an alert', () => {
+    assert.equal(playerAlert({type: 'join', name: 'Ann', time: 1}).title, 'Ann joined the game');
+});

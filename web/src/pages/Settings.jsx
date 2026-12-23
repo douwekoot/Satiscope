@@ -157,6 +157,7 @@ const ALERT_KINDS = [
     ['batteryEmpty', 'Batteries empty'],
     ['derailed', 'Train derailed'],
     ['storageFull', 'Storage just filled up'],
+    ['players', 'A player joins or leaves'],
 ];
 const QUIET_DEFAULT = ['23:00', '07:00'];
 

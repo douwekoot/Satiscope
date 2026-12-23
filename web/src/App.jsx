@@ -264,6 +264,8 @@ const ALERT_PAGE = {
     batteryLow: 'power',
     derailed: 'trains',
     storageFull: 'storage',
+    playerJoin: 'map',
+    playerLeave: 'map',
     serverOff: 'server',
     serverSlow: 'server',
     serverNoAutosave: 'server',
@@ -281,7 +283,7 @@ function useDesktopAlerts(go) {
         for (const a of shown) {
             const key = `alert-${a.kind}-${Date.now()}`;
             const page = ALERT_PAGE[a.kind] || 'dashboard';
-            notification[a.test ? 'info' : a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
+            notification[a.test || a.kind === 'playerJoin' || a.kind === 'playerLeave' ? 'info' : a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
                 key, placement: 'bottomRight', duration: 0, title: a.title, description: a.body,
                 actions: <Button size="small" onClick={async () => {
                     notification.destroy(key);
