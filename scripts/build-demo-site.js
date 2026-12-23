@@ -55,7 +55,14 @@ try {
         const d = await get(`/api/${p}`, null);
         if (d !== null) common[p] = d;
     }
-    common['history/sessions'] = await get('/api/history/sessions?limit=5');
+    common['history/sessions'] = await get('/api/history/sessions?limit=100');
+    const log = {};
+    for (const what of ['events', 'trains']) log[what] = await get(`/api/history/${what}?from=0`);
+    const repair = await get('/api/repair', null);
+    if (repair) {
+        common.repair = repair;
+        for (const s of repair.saves ?? []) common[`repair?save=${encodeURIComponent(s.id)}`] = await get(`/api/repair?save=${encodeURIComponent(s.id)}`, {error: 'Not available in the online demo'});
+    }
     const serverHistory = {};
     for (const range of ['3h', '24h', '7d']) serverHistory[range] = await get(`/api/server/history?range=${range}`);
     const to = Date.now();
@@ -78,8 +85,17 @@ try {
             const d = await get(`/api/${p}`, null);
             if (d !== null) worlds[name][p] = d;
         }
+        for (let i = 0; i < 60; i++) { // the simulator answers { running: true } until it is done
+            const d = await get('/api/suggest', null);
+            if (d === null) break;
+            if (!d.running) {
+                worlds[name].suggest = d;
+                break;
+            }
+            await new Promise((r) => setTimeout(r, 500));
+        }
     }
-    data = {capturedAt: Date.now(), followed, metrics: METRICS, common, worlds, series, serverHistory};
+    data = {capturedAt: Date.now(), followed, metrics: METRICS, common, worlds, series, serverHistory, log};
 } finally {
     await core.stop();
 }

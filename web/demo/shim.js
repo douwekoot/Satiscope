@@ -98,11 +98,18 @@ async function answer(url, init) {
     if (p === '/api/history') return json(history(data, url.searchParams));
     if (p === '/api/resources') return resources(shown.live, url.searchParams);
     if (p === '/api/server/history') return json(data.serverHistory[url.searchParams.get('range') ?? '24h'] ?? data.serverHistory['24h']);
-    const key = p.replace(/^\/api\//, '') + (p === '/api/history/sessions' ? url.search : '');
+    if (p === '/api/history/events' || p === '/api/history/trains') {
+        const q = url.searchParams;
+        const to = Number(q.get('to') ?? Date.now());
+        const from = Number(q.get('from') ?? to - 7 * DAY);
+        const field = p.endsWith('events') ? 'events' : 'visits';
+        const all = data.log[field === 'events' ? 'events' : 'trains'][field];
+        return json({from, to, [field]: all.filter((e) => e.t >= from && e.t <= to)});
+    }
+    const key = p.replace(/^\/api\//, '') + (p === '/api/repair' ? url.search : '');
     if (key === 'refresh') return json({ok: true});
     if (key in shown) return json(shown[key]);
-    const common = key.startsWith('history/sessions') ? 'history/sessions' : key;
-    return common in data.common ? json(data.common[common]) : json({error: OFF}, 404);
+    return key in data.common ? json(data.common[key]) : json({error: OFF}, 404);
 }
 
 window.fetch = (input, init) => {
