@@ -14,6 +14,7 @@ import {ItemIcon} from '../itemicon.jsx';
 import {C} from '../theme.js';
 import {Figs} from '../parts.jsx';
 import Containers from './Containers.jsx';
+import Plans from './Plans.jsx';
 
 const POLL_MS = 10000;
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), 1).replace(/\.0$/, '');
@@ -131,6 +132,7 @@ export default function Resources({go}) {
     const {live, status} = useCompanion();
     const fullIds = new Set(status?.health?.storageFullIds || []);
     const book = useBook();
+    const [plansOpen, setPlansOpen] = useState(false);
     const [scope, setScope] = useStore('sc-res-area', undefined);
     const [filter, setFilter] = useStore('sc-res-filter', 'all');
     const [q, setQ] = useState('');
@@ -299,9 +301,10 @@ export default function Resources({go}) {
                 {k: 'm', label: 'Raw mined', value: `${fmt(Math.round(mined))} /min`},
                 {k: 'i', label: 'In containers', value: fmt(stock)},
                 {k: 'c', label: 'Containers full', value: (live?.storage || []).filter((x) => fullIds.has(x.id)).length, of: ` / ${(live?.storage || []).length}`},
-            ]} extra={<Segmented aria-label="View" value={view} onChange={(v) => go(v === 'containers' ? 'storage' : 'resources')}
-                                 options={[{value: 'items', label: 'Items'}, {value: 'containers', label: 'Containers'}]}/>}/>
-            {view === 'containers' ? <Containers go={go}/> : (
+            ]} extra={<Segmented aria-label="View" value={plansOpen ? 'plans' : view}
+                                 onChange={(v) => { setPlansOpen(v === 'plans'); go(v === 'containers' ? 'storage' : 'resources'); }}
+                                 options={[{value: 'items', label: 'Items'}, {value: 'containers', label: 'Containers'}, {value: 'plans', label: 'Plans'}]}/>}/>
+            {plansOpen ? <Plans/> : view === 'containers' ? <Containers go={go}/> : (
                 <div className="pgsplit">
                     <Split id="resources" cls="pgtwo" bp={1100} init={58} min={30}>
                         {list}
