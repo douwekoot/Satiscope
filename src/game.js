@@ -7,10 +7,11 @@ import {STEAM_APP_ID, findGameDirs} from './deps.js';
 
 const GAME_EXE = /^FactoryGame.*-Win64-Shipping\.exe$/i;
 
-export function gameRunning() {
+/** `unknown` is the answer when the process list cannot be read (default false; a guard passes true to stay safe). */
+export function gameRunning(unknown = false) {
     return new Promise((resolve) => {
         execFile('tasklist.exe', ['/FO', 'CSV', '/NH'], {windowsHide: true, maxBuffer: 8 * 1024 * 1024}, (err, out) => {
-            if (err) return resolve(false);
+            if (err) return resolve(unknown);
             resolve(String(out).split(/\r?\n/).some((l) => GAME_EXE.test(l.split(',')[0]?.replace(/"/g, '') ?? '')));
         });
     });

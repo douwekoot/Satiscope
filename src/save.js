@@ -22,7 +22,8 @@ export async function saveFiles(dir = defaultSaveDir(), prefix = '') {
             const p = path.join(d, e.name);
             if (e.isDirectory() && depth > 0) await scan(p, depth - 1);
             else if (e.isFile() && e.name.endsWith('.sav') && e.name.startsWith(prefix) && !NOT_WORLD.test(e.name)) {
-                files.push({file: p, time: (await stat(p)).mtimeMs});
+                const st = await stat(p).catch(() => null); // deleted since readdir
+                if (st) files.push({file: p, time: st.mtimeMs});
             }
         }
     };

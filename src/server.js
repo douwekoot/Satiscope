@@ -703,6 +703,7 @@ export class CompanionServer {
 
     // The request body as JSON (small bodies only); null after an error reply.
     async #readJson(req, res, max = 16384) {
+        req.setEncoding('utf8'); // decoder keeps multi-byte characters whole across chunk borders
         let body = '';
         for await (const chunk of req) {
             body += chunk;
@@ -960,6 +961,14 @@ export class CompanionServer {
         if (!this.#hostAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
         const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
         const p = url.pathname;
+        // No other site may frame the app (clickjacking).
+        res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+        // Browsers say who made a request. A page of another site (or another local port) that fires a GET at the API,
+        // such as a refresh that makes the companion work, is refused. Tools without the header (curl, tests) pass.
+        const site = req.headers['sec-fetch-site'];
+        if (p.startsWith('/api/') && site && site !== 'same-origin' && site !== 'none') {
+            return send(res, 403, 'text/plain', 'Forbidden');
+        }
         if (this.worlds && p.startsWith('/api/worlds')) {
             return worldRoutes(this.worlds, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
@@ -1199,7 +1208,7 @@ async function listModels() {
 
 function send(res, code, type, body) {
     // frame-src: a plugin's page (an iframe in the app) cannot send its frame to a web address, which could carry data out.
-    const csp = type.startsWith('text/html') ? {'Content-Security-Policy': "frame-src 'self'"} : {};
+    const csp = type.startsWith('text/html') ? {'Content-Security-Policy': "frame-src 'self'; frame-ancestors 'self'"} : {};
     res.writeHead(code, {'Content-Type': type, 'X-Content-Type-Options': 'nosniff', ...csp});
     res.end(body);
 }
