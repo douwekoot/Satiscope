@@ -78,12 +78,14 @@ export function frmFromSave(save, book) {
             });
         } else {
             // Fuel and water a generator burns count as used, as FRM's item table counts them.
-            for (const [n, v] of book.burn(m.cls, m.fuel)) Object.assign(stat(n), {used: stat(n).used + v * prod, maxUsed: stat(n).maxUsed + v});
+            const burn = book.burn(m.cls, m.fuel);
+            for (const [n, v] of burn) Object.assign(stat(n), {used: stat(n).used + v * prod, maxUsed: stat(n).maxUsed + v});
             getGenerators.push({
                 ...base,
                 LoadPercentage: round(prod * 100, 1),
                 ProductionCapacity: book.buildings.get(m.cls)?.mw ?? 0,
                 FuelResource: m.fuel ? book.itemName(m.fuel) ?? m.fuel : null,
+                Burned: burn.map(([n, v]) => [n, round(v * prod), round(v)]), // not a FRM field: FRM gives no fuel rate
                 IsPaused: m.paused,
             });
         }

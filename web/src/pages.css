@@ -869,7 +869,13 @@ button.fig:hover {
 }
 
 .flowbox {
+    position: relative;
     min-width: 0;
+}
+
+.flowscroll {
+    height: 100%;
+    overflow: auto;
 }
 
 .flow {
@@ -899,6 +905,24 @@ button.fig:hover {
 .flow .rib-down {
     fill: var(--teal-deep);
     pointer-events: none;
+}
+
+/* A loop's way back is a line below the columns, not a filled shape. */
+.flow .loop, .flow .loop:hover {
+    fill: none;
+    stroke: #35353a;
+}
+
+.flow .rib.loop:hover {
+    stroke: #46464c;
+}
+
+.flow .loop.rib-up {
+    stroke: var(--teal);
+}
+
+.flow .loop.rib-down {
+    stroke: var(--teal-deep);
 }
 
 .flow .body {
@@ -987,6 +1011,10 @@ button.fig:hover {
     background: repeating-linear-gradient(135deg, var(--text4) 0 1.5px, transparent 1.5px 5px);
 }
 
+.k-from {
+    border: 1px solid var(--text4);
+}
+
 .flowcols {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
@@ -998,6 +1026,10 @@ button.fig:hover {
     font-size: 12px;
     font-weight: 400;
     color: var(--text3);
+}
+
+.flowcol > p {
+    margin: 4px 0;
 }
 
 .flowlead {
@@ -1031,7 +1063,6 @@ button.fig:hover {
     .flowcard > .ant-card-body {
         flex: 1;
         min-height: 0;
-        overflow: auto;
     }
 
     .flowbox {
@@ -1066,6 +1097,12 @@ button.fig:hover {
 
     :is(.flowcard, .flowdetail) .ant-card-extra {
         margin: 0;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+    .flowbox {
+        height: 460px;
     }
 }
 

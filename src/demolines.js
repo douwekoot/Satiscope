@@ -1,5 +1,5 @@
-// MOCK-UP ONLY: the demo world's recipe lines. The recorded data holds 40 of its machines but the item table of the whole
-// world; these lines are the standard recipes that add up to that table (checked in the thread, every item within 1%).
+// --demo stand-in for the world's recipe lines (src/resources.js linesOf). The recorded data holds 40 of its machines but
+// the item table of the whole world; these are the standard recipes that add up to that table (test/resources.test.js).
 const R = (out, inp) => ({name: out[0][0], out, in: inp});
 export const DEMO_LINES = [
     R([['Iron Ingot', 382.2]], [['Iron Ore', 382.2]]),

@@ -474,9 +474,9 @@ function Shell() {
                             <Button icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
                         </Tooltip>
                     ) : null}
+                    {page === 'overview' && !empty ? <Button onClick={() => go('flow')}>Flow</Button> : null}
                     {page === 'overview' && !guest && !empty ? (
                         <>
-                            <Button onClick={() => go('flow')}>Flow</Button>
                             <Button onClick={() => go('timeline')}>Timeline</Button>
                             <Button onClick={() => setRecap(true)}>Session recap</Button>
                         </>

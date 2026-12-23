@@ -1177,3 +1177,55 @@ test('Multiplayer lists the players and shows the online one on the map', async 
     await table.getByRole('button', {name: 'Show on map'}).click();
     await expect(page.locator('.mapfloat')).toContainText('All time');
 });
+
+test('Flow draws what the factory moves, follows the picked item and opens its machines on the map', async ({page}) => {
+    const errors = await openApp(page, '#/overview');
+    await page.getByRole('button', {name: 'Flow', exact: true}).click();
+    await expect(page.getByRole('heading', {name: 'Flow'})).toBeVisible();
+    const detail = page.locator('.flowdetail');
+    await expect(detail.locator('.ant-card-head-title')).toHaveText('Copper Ingot'); // the item that is shortest
+    await expect(detail.locator('.dacttext')).toContainText('Copper Ore');
+    const node = (name) => page.getByRole('button', {name: new RegExp(`^${name}, `)});
+    await node('Steel Ingot').press('Enter');
+    await expect(node('Steel Ingot')).toHaveAttribute('aria-pressed', 'true');
+    await expect(detail.getByRole('button', {name: /^Steel Beam/})).toBeVisible();
+    await expect(detail.getByRole('button', {name: /^Coal/})).toHaveCount(2); // made from it, and a raw item it needs
+    // The broadest ribbon: the coal the generators burn.
+    const [x, y] = await page.locator('.flow .rib').first().evaluate((el) => {
+        const at = el.getPointAtLength(0).matrixTransform(el.getScreenCTM());
+        return [at.x + 8, at.y + 8];
+    });
+    await page.mouse.move(x, y);
+    await expect(page.locator('.flowbox .ctip')).toContainText('Coal to Generators');
+    await expect(node('Water')).toHaveCount(0);
+    await page.getByRole('switch').click();
+    await expect(node('Water')).toBeVisible();
+    // One factory: what it burns comes from elsewhere.
+    await page.getByRole('combobox', {name: 'Scope'}).click();
+    await page.locator('.ant-select-item-option', {hasText: 'Coal power'}).click();
+    await node('Generators').locator('text').click();
+    await expect(detail).toContainText('8 of 8');
+    await expect(page.locator('.flowkey')).toContainText('From elsewhere');
+    await page.reload();
+    await expect(node('Generators')).toBeVisible(); // the scope and Water are remembered
+    await expect(node('Water')).toBeVisible();
+    await node('Generators').locator('text').click();
+    await detail.getByRole('button', {name: 'Show on map'}).click();
+    await expect(page).toHaveURL(/#\/map\?show=ids/);
+    expect(errors).toEqual([]);
+});
+
+test('Flow says when nothing moves, and shows one item with its neighbours on a phone', async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const errors = await openApp(page, '#/flow?show=item:Wire');
+    await expect(page.locator('.flowdetail .ant-card-head-title')).toHaveText('Wire');
+    await expect(page.locator('.flow .fnode')).toHaveCount(4); // Copper Ingot, Wire, Cable, Stator
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.route('**/api/resources', async (r) => {
+        const book = await (await r.fetch()).json();
+        await r.fulfill({json: {...book, lines: [], items: book.items.map((i) => ({...i, made: 0, used: 0}))}});
+    });
+    await page.reload();
+    await expect(page.getByText('Nothing moves right now.')).toBeVisible();
+    expect(errors).toEqual([]);
+});

@@ -36,6 +36,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Factory simulator: the core is built (`src/flow*.js`) and shown as the Map's Predicted speed layer (not yet tried in the real app). On the first real save its machine speeds were 9.0 points off on average, against 36.3 for the best simple guess (4.5 after fixes made on that same save). On four older saves of the same world it was 2.7 to 9.3 points off on the first run.
 - Rebuild suggestions: Doctor > Improvements (`src/flowsuggest.js`, 2026-12-23). Not tried on Windows or compared with a real rebuild.
 - Factory timeline (Overview > Timeline) and train analytics (Transport > Analytics), built 2026-12-23: not yet tried with the game running.
+- Flow page (Overview > Flow, 2026-12-23): what the factory moves per minute, measured. Not yet tried with the game running.
 - Task assignment on the Work board, per-player stats and join/leave alerts (2026-12-23): not yet tried in a co-op session.
 - Not built: small save repairs.
 - After launch: Linux, Steam Deck and the Prometheus endpoint. Power switch reset is scrapped (2026-12-23).
@@ -47,7 +48,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 ## Next
 
 1. Close the Multiplayer gaps.
-2. Try Doctor > Improvements, the factory timeline and train analytics on Windows.
+2. Try Doctor > Improvements, the factory timeline, the Flow page and train analytics on Windows.
 3. Check drones and trucks against real game data.
 4. Server division: add screens for mods, player figures, uptime and advanced settings, then try on a real server.
 5. Public launch: make the repo public, signing, release pipeline, README screenshot, website.
@@ -87,7 +88,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Recaps | Partly: session recap only, untried |
 | Switch reset from the map | Scrapped (2026-12-23) |
 | Small save repairs | Not started |
-| Measured-flow Sankey | Not started |
+| Measured-flow Sankey | Done as Overview > Flow, untried |
 | Phone view | Not started, parked |
 | Linux and Steam Deck | After launch |
 | Shared live map | Partly: real tunnel untried |

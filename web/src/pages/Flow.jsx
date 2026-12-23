@@ -1,95 +1,35 @@
-// Flow: what the factory moves per minute, from raw items to finished ones. Opened from Overview. A ribbon is as wide as
-// what it carries; an item's left side is what goes in, its right side what comes out. Picking an item colours the part
-// of every ribbon that ends up in it.
-import {useEffect, useMemo, useRef, useState} from 'react';
+// Flow: what the factory moves per minute now, from raw items to finished ones (GET /api/resources: items and recipe
+// lines, for the world or one area). Opened from Overview. A ribbon is as wide as what it carries; an item's left side is
+// what goes in, its right side what comes out. Picking an item colours the part of every ribbon that ends up in it.
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {AutoComplete, Button, Card, Empty, Flex, Grid, Input, Select, Switch} from 'antd';
 import {ArrowLeftOutlined, EnvironmentOutlined, SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {buildModel, needsAttn, RULES} from '../model.jsx';
 import {ItemIcon} from '../itemicon.jsx';
-import {layoutFlow, linksOf, traceOf} from '../flowlayout.js';
-import {DEMO_LINES} from '../flowmock.js';
-import {C} from '../theme.js';
+import {FlowChart, RATE, n1} from '../flowchart.jsx';
+import {graphOf, traceOf} from '../flowlayout.js';
 import {useStore} from '../store.js';
+import {useWhere} from '../usewhere.js';
+import {C} from '../theme.js';
 
-const GEN = 'Generators';
-const n1 = (v) => fmt(v, v < 100 ? 1 : 0).replace(/\.0$/, '');
-const RATE = '/min';
-const MIN_W = 1130; // narrower than this the names of two columns would meet, so the card scrolls sideways
+const GEN = 'Generators'; // the node src/resources.js gives everything that is burned for power
+const WATER = 'Water';
+const byRate = (a, b) => b.v - a.v;
+const without = (lines, item) => lines.map((l) => ({...l, in: l.in.filter(([n]) => n !== item), out: l.out.filter(([n]) => n !== item)}));
 
-function useSize() {
-    const ref = useRef(null);
-    const [s, setS] = useState({w: 0, h: 0});
+/* The resource book, again with every new state of the factory. null while loading, false without data. */
+function useBook(live) {
+    const [book, setBook] = useState(null);
     useEffect(() => {
-        const ro = new ResizeObserver(([e]) => setS({w: Math.floor(e.contentRect.width), h: Math.floor(e.contentRect.height)}));
-        ro.observe(ref.current);
-        return () => ro.disconnect();
-    }, []);
-    return [ref, s];
-}
-
-const face = (x0, x1, a, ah, b, bh) => `${x0},${a} ${x1},${b} ${x1},${b + bh} ${x0},${a + ah}`;
-
-/* Fills the card; on a phone it shows one item with what goes in and what takes it, 300 px high. */
-function FlowBox({fixed, ...rest}) {
-    const [ref, size] = useSize();
-    return <div className="flowbox" ref={ref}>{size.w ? <Diagram {...rest} size={fixed ? {w: size.w, h: fixed} : {w: Math.max(size.w, MIN_W), h: size.h}}/> : null}</div>;
-}
-
-function Diagram({items, lines, pick, onPick, size, labelW, stacked}) {
-    const NW = 14;
-    const G = useMemo(() => layoutFlow(items, lines, {w: size.w - 2, h: size.h - 2, nodeW: NW, labelW, ...(stacked ? {labelH: 34, maxW: 72} : {})}), [items, lines, size.w, size.h, labelW, stacked]);
-    const T = useMemo(() => traceOf(G, pick), [G, pick]);
-    const byName = useMemo(() => new Map(items.map((i) => [i.name, i])), [items]);
-    const big = [...G.links].sort((a, b) => b.w - a.w);
-    return (
-        <svg className="flow" width={G.w} height={stacked ? G.bottom - G.top + 4 : G.h} viewBox={stacked ? `0 ${G.top} ${G.w} ${G.bottom - G.top + 4}` : undefined} role="group" aria-label="Items per minute, from raw to finished">
-            <defs>
-                <pattern id="flow-rest" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <rect width="1.6" height="5" fill={C.text4}/>
-                </pattern>
-            </defs>
-            {big.map((l) => <path key={`${l.from}|${l.to}`} className={`rib${l.w < 6 ? ' thin' : ''}`} d={l.d()}><title>{`${l.from} to ${l.to}, ${n1(l.v)} ${RATE}`}</title></path>)}
-            {big.map((l) => {
-                const s = T.up.get(l);
-                if (s) return <path key={`${l.from}|${l.to}`} className="rib-up" d={l.d(0, Math.max(2, l.w * s))}/>;
-                if (T.down.has(l)) return <path key={`${l.from}|${l.to}`} className={T.down.get(l) ? 'rib-up' : 'rib-down'} d={l.d()}/>;
-                return null;
-            })}
-            {G.nodes.map((n) => {
-                const it = byName.get(n.name);
-                const short = it && needsAttn(it);
-                const on = n.name === pick;
-                const sink = n.name === GEN;
-                const lit = T.share.has(n.name);
-                const val = sink ? n.vIn : it?.made ?? 0;
-                const x1 = n.x + NW;
-                return (
-                    <g key={n.name} className={`fnode${on ? ' on' : ''}`} tabIndex="0" role="button" aria-pressed={on}
-                       aria-label={`${n.name}, ${sink ? `${n1(val)} burned per minute` : `${n1(it?.made ?? 0)} made and ${n1(it?.used ?? 0)} used per minute${short ? ', short' : ''}`}`}
-                       onClick={() => onPick(n.name)}
-                       onKeyDown={(e) => {
-                           if (e.key === 'Enter' || e.key === ' ') {
-                               e.preventDefault();
-                               onPick(n.name);
-                           }
-                       }}>
-                        <rect className="hit" x={n.x - 4} y={n.y - 18} width={Math.min(G.pitch || 150, 170) - 14} height={n.h + 22}/>
-                        <polygon className={on ? 'body-on' : lit ? 'body-lit' : 'body'}
-                                 points={n.vIn ? face(n.x, x1, n.inY, Math.max(n.inH, 1.5), sink ? n.inY : n.outY, sink ? n.inH : Math.max(n.outH, 1.5)) : face(n.x, x1, n.outY, n.outH, n.outY, n.outH)}/>
-                        {n.restH >= 4 ? <rect x={x1 + 1} y={n.restY} width="16" height={n.restH} fill="url(#flow-rest)" stroke={C.line} strokeWidth="1"/> : null}
-                        {short ? <rect x={x1 - 5} y={n.gapY} width="5" height={Math.max(n.gapH, 3)} fill={C.orange}/> : null}
-                        <text x={n.x} y={n.y - (stacked ? 21 : 6)}>
-                            <tspan className="fname">{n.name}</tspan>
-                            <tspan className="frate" {...(stacked ? {x: n.x, dy: 15} : {dx: 6})}>{n1(val)}</tspan>
-                            {short ? <tspan className="frate short" dx="5">−{n1(it.used - it.made)}</tspan> : null}
-                        </text>
-                    </g>
-                );
-            })}
-        </svg>
-    );
+        let on = true;
+        fetch('/api/resources').then((r) => (r.ok ? r.json() : false)).catch(() => false).then((x) => on && setBook(x && x.items ? x : false));
+        return () => {
+            on = false;
+        };
+    }, [live]);
+    return book;
 }
 
 function Rows({title, rows, onPick, empty}) {
@@ -97,101 +37,145 @@ function Rows({title, rows, onPick, empty}) {
         <section className="flowcol">
             <h3>{title}</h3>
             {rows.length ? rows.map((r) => (
-                <button type="button" className="linerow" key={r.k ?? r.a} onClick={r.go ?? (() => onPick(r.a))} disabled={r.plain}>
-                    {r.mark}<span className="linerow-a">{r.a}</span><span className="linerow-b">{r.b}</span><span className="num linerow-v">{r.v}</span>
+                <button type="button" className="linerow" key={r.k ?? r.a} onClick={() => onPick(r.a)} disabled={r.plain}>
+                    {r.mark}<span className="linerow-a">{r.a}</span><span className="num linerow-v">{r.v}</span>
                 </button>
             )) : <p className="sub">{empty}</p>}
         </section>
     );
 }
 
+/* One item with what goes in and what takes it, for a narrow window. */
+function besides(graph, name) {
+    const here = graph.nodes.find((n) => n.name === name);
+    const ins = graph.links.filter((l) => l.to === name), outs = graph.links.filter((l) => l.from === name);
+    const lines = [
+        ...(ins.length ? [{name, in: ins.map((l) => [l.from, l.v]), out: here.vOut ? [[name, here.vOut]] : [[name, here.vIn]]}] : []),
+        ...outs.map((l) => ({name: l.to, in: [[name, l.v]], out: [[l.to, l.v]]})),
+    ];
+    const amount = new Map([...ins.map((l) => [l.from, l.v]), ...outs.map((l) => [l.to, l.v])]);
+    return {graph: graphOf([{name, made: here.made, end: !here.vOut}, ...[...amount].map(([n, v]) => ({name: n, made: v, end: true}))], lines), amount};
+}
+
 export default function Flow({go}) {
-    const {live, status} = useCompanion();
+    const {live, status, guest} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const narrow = !Grid.useBreakpoint().md;
     const [water, setWater] = useStore('sc-flow-water', false);
+    const [scope, setScope] = useStore('sc-flow-area', undefined);
     const [picked, setPick] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show')?.replace(/^item:/, '') ?? null);
     const [q, setQ] = useState('');
-    const [book, setBook] = useState(null);
-    useEffect(() => {
-        fetch('/api/resources').then((r) => (r.ok ? r.json() : null)).then(setBook).catch(() => {});
-    }, [live]);
-    const all = (book?.items ?? []).filter((i) => i.made > 0 || i.used > 0);
-    const lines = useMemo(() => (water ? DEMO_LINES : DEMO_LINES.map((l) => ({...l, in: l.in.filter(([n]) => n !== 'Water')}))), [water]);
-    const items = useMemo(() => all.filter((i) => water || i.name !== 'Water'), [book, water]);
-    const worst = [...all].filter(needsAttn).sort((a, b) => (b.used - b.made) / b.used - (a.used - a.made) / a.used)[0];
-    const pick = picked ?? worst?.name ?? items[0]?.name;
-    const it = all.find((i) => i.name === pick);
-    const links = useMemo(() => linksOf(DEMO_LINES), []);
-    const near = useMemo(() => {
-        if (!narrow) return null;
-        const ls = lines.filter((l) => l.in.some(([n]) => n === pick) || l.out.some(([n]) => n === pick) || l.name === pick);
-        const keep = linksOf(ls).filter((l) => l.from === pick || l.to === pick);
-        const ins = keep.filter((l) => l.to === pick).map((l) => [l.from, l.v]);
-        const own = ins.length ? [{name: pick, in: ins, out: [[pick, it?.made ?? 0]]}] : [];
-        const uses = keep.filter((l) => l.from === pick).map((l) => (l.to === GEN ? {name: GEN, sink: true, in: [[pick, l.v]], out: []} : {name: l.to, in: [[pick, l.v]], out: [[l.to, l.v]]}));
-        const names = new Set([pick, ...ins.map(([n]) => n), ...uses.map((l) => l.name)]);
-        return {lines: [...own, ...uses], items: items.filter((i) => names.has(i.name)).map((i) => (i.name === pick ? i : {...i, made: keep.find((l) => l.from === i.name || l.to === i.name)?.v ?? 0, used: 0, end: true}))};
-    }, [narrow, lines, pick, items, it]);
-    if (!live?.factories || !book) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={live ? 'Loading' : 'No world loaded'}/></Card>;
+    const book = useBook(live);
 
-    const G0 = layoutFlow(all, DEMO_LINES, {w: 1000, h: 800});
-    const raw = traceOf(G0, pick).raw;
-    const short = it && needsAttn(it);
-    const diag = M.doctor.filter((d) => d.sev !== 'blocked').find((d) => (d.where || '').startsWith(`${pick} line`));
-    const from = links.filter((l) => l.to === pick).sort((a, b) => b.v - a.v);
-    const to = links.filter((l) => l.from === pick).sort((a, b) => b.v - a.v);
-    const rest = it ? it.made - to.reduce((s, l) => s + l.v, 0) : 0;
-    const opts = [...items.map((i) => i.name), GEN].filter((n) => n.toLowerCase().includes(q.trim().toLowerCase())).sort().map((n) => ({value: n}));
-    const attn = (name) => {
-        const x = all.find((i) => i.name === name);
-        return x && needsAttn(x) ? <Mark sev="orange" size={10} title="Short"/> : null;
+    const area = book ? book.areas.find((a) => a.id === scope) ?? null : null;
+    const src = area ?? book;
+    const rows = useMemo(() => new Map((src?.items ?? []).map((i) => [i.name, i])), [src]);
+    const shorts = useMemo(() => new Map((book?.items ?? []).filter(needsAttn).map((i) => [i.name, i.used - i.made])), [book]);
+    const graph = useMemo(() => {
+        if (!src) return null;
+        const items = src.items.filter((i) => i.made > 0 || i.used > 0);
+        return water ? graphOf(items, src.lines) : graphOf(items.filter((i) => i.name !== WATER), without(src.lines, WATER));
+    }, [src, water]);
+    const gens = useMemo(() => {
+        const ids = area && new Set((live?.areas ?? []).find((a) => a.id === area.id)?.levels?.flatMap((l) => l.ids) ?? []);
+        const list = (live?.generators ?? []).filter((g) => !ids || ids.has(g.id));
+        return {ids: list.map((g) => g.id), running: list.filter((g) => g.state === 'producing').length, mw: list.reduce((s, g) => s + (g.capMw * g.load) / 100, 0)};
+    }, [live, area]);
+    const info = useCallback((name) => {
+        if (name === GEN) return {value: `${fmt(gens.mw)} MW`, short: null};
+        const n = graph?.nodes.find((x) => x.name === name);
+        const gap = shorts.get(name);
+        return {value: n1(n?.made || n?.vOut || n?.vIn || 0), short: !gap ? null : area ? 'short' : `−${n1(gap)}`};
+    }, [graph, shorts, gens, area]);
+
+    // The picked item, else the shortest one here, else the most made of the finished items.
+    const pick = useMemo(() => {
+        if (!graph?.nodes.length) return null;
+        if (graph.nodes.some((n) => n.name === picked)) return picked;
+        const lack = (n) => shorts.get(n.name) / (book.items.find((i) => i.name === n.name)?.used || 1);
+        return ([...graph.nodes].filter((n) => shorts.has(n.name)).sort((a, b) => lack(b) - lack(a))[0]
+            ?? [...graph.nodes].sort((a, b) => b.col - a.col || b.vOut - a.vOut)[0]).name;
+    }, [graph, picked, shorts, book]);
+    const near = useMemo(() => (narrow && pick ? besides(graph, pick) : null), [narrow, graph, pick]);
+    const nearInfo = useCallback((name) => (near?.amount.has(name) && name !== GEN ? {...info(name), value: n1(near.amount.get(name))} : info(name)), [near, info]);
+    const trace = useMemo(() => (pick ? traceOf(graph, pick, {local: !!area}) : null), [graph, pick, area]);
+    const where = useWhere(pick === GEN || guest ? null : pick, live);
+
+    const choose = (name) => {
+        setPick(name);
+        setQ('');
     };
-    const row = (key) => (l) => ({a: l[key], v: `${n1(l.v)} ${RATE}`, mark: attn(l[key])});
-    const facts = it ? [['Made', `${n1(it.made)} ${RATE}`], ['Used', `${n1(it.used)} ${RATE}`], ['Full speed', `${n1(it.makeMax)} ${RATE}`], ...(it.stock ? [['In containers', fmt(it.stock)]] : [])] : [['Burned', `${n1(from.reduce((s, l) => s + l.v, 0))} ${RATE}`]];
-    const waterRow = all.find((i) => i.name === 'Water');
+    const waterRow = rows.get(WATER);
+    const tools = (
+        <div className="pgtools">
+            <Flex gap={8} wrap align="center">
+                <Button icon={<ArrowLeftOutlined/>} onClick={() => go('overview')}>Overview</Button>
+                <Select aria-label="Scope" value={area?.id ?? ''} onChange={(v) => setScope(v || undefined)} style={{width: 200}} disabled={!book}
+                        options={[{value: '', label: 'Whole world'}, ...(book ? book.areas : []).map((a) => ({value: a.id, label: a.name}))]}/>
+                <AutoComplete value={q} onChange={setQ} onSelect={choose} disabled={!pick}
+                              options={(graph?.nodes ?? []).map((n) => n.name).filter((n) => n.toLowerCase().includes(q.trim().toLowerCase())).sort().map((n) => ({value: n}))}>
+                    <Input allowClear aria-label="Find an item" prefix={<SearchOutlined style={{color: C.text3}}/>} placeholder="Find an item" style={{width: 200}}/>
+                </AutoComplete>
+            </Flex>
+            {waterRow?.made || waterRow?.used ? <label className="flowswitch"><Switch size="small" checked={water} onChange={setWater}/> Water <span className="num sub">{n1(waterRow.made || waterRow.used)} {RATE}</span></label> : null}
+        </div>
+    );
+    const blank = (text) => <div className="pgfill flowpage">{tools}<Card size="small" className="flowcard" loading={!text}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text}/></Card></div>;
+    if (book === null) return blank(null);
+    if (!book) return blank('No factory data yet.');
+    if (!pick) return blank(area ? `Nothing moves in ${area.name} right now.` : 'Nothing moves right now.');
+
+    const row = rows.get(pick);
+    const node = graph.nodes.find((n) => n.name === pick);
+    const gap = shorts.get(pick);
+    const diag = M.doctor.filter((d) => d.sev !== 'blocked' && (!area || d.area === area.id))
+        .find((d) => (pick === GEN ? ['fuel', 'water', 'waste'].includes(d.kind) : (d.where || '').startsWith(`${pick} line`)));
+    const mark = (name) => (shorts.has(name) ? <Mark sev="orange" size={10} title="Short"/> : null);
+    const line = (key) => (l) => ({a: l[key], v: `${n1(l.v)} ${RATE}`, mark: mark(l[key])});
+    const from = graph.links.filter((l) => l.to === pick).sort(byRate).map(line('from'));
+    const to = graph.links.filter((l) => l.from === pick).sort(byRate).map(line('to'));
+    const plain = (k, a, v) => ({k, a, v: `${n1(v)} ${RATE}`, plain: true});
+    if (area && node.gap) from.push(plain('gap', 'From elsewhere', node.gap));
+    if (node.mined && from.length) from.push(plain('mined', 'Mined', node.mined));
+    if (node.rest) to.push(plain('rest', area ? 'Not used here' : 'Not used by a machine', node.rest));
+    const facts = pick === GEN ? [['Running', `${gens.running} of ${gens.ids.length}`], ['Production', `${fmt(gens.mw)} MW`]]
+        : !row ? [['Used', `${n1(node.vUse)} ${RATE}`]] // a save that does not say how fast an extractor runs
+            : [['Made', `${n1(row.made)} ${RATE}`], ['Used', `${n1(row.used)} ${RATE}`], ['Full speed', `${n1(row.makeMax)} ${RATE}`], ...(row.stock ? [['In containers', fmt(row.stock)]] : [])];
+    const ids = pick === GEN ? gens.ids : [...(where?.makers ?? []), ...(where?.users ?? []), ...(where?.extractors ?? []).map((e) => ({...e, ids: [e.id]}))]
+        .filter((g) => !area || g.area === area.id).flatMap((g) => g.ids);
+    const some = (key) => graph.nodes.some((n) => n[key]);
 
     return (
         <div className="pgfill flowpage">
-            <div className="pgtools">
-                <Flex gap={8} wrap align="center">
-                    <Button icon={<ArrowLeftOutlined/>} onClick={() => go('overview')}>Overview</Button>
-                    <Select aria-label="Scope" value="" style={{width: 180}} options={[{value: '', label: 'Whole world'}, ...book.areas.map((a) => ({value: a.id, label: a.name}))]}/>
-                    <AutoComplete value={q} options={opts} onChange={setQ} onSelect={(v) => {
-                        setPick(v);
-                        setQ('');
-                    }}>
-                        <Input allowClear aria-label="Find an item" prefix={<SearchOutlined style={{color: C.text3}}/>} placeholder="Find an item" style={{width: 200}}/>
-                    </AutoComplete>
-                </Flex>
-                {waterRow ? <label className="flowswitch"><Switch size="small" checked={water} onChange={setWater}/> Water <span className="num sub">{n1(waterRow.made)} {RATE}</span></label> : null}
-            </div>
-            <Card size="small" className="flowcard" title="Items per minute" extra={(
+            {tools}
+            <Card size="small" className="flowcard" title={M.estimate ? 'Items per minute (estimate)' : 'Items per minute'} extra={(
                 <span className="flowkey">
                     <span><i className="k-up"/>{pick}</span>
-                    <span><i className="k-short"/>Short</span>
-                    {narrow ? null : <span><i className="k-rest"/>Not used by a machine</span>}
+                    {graph.nodes.some((n) => shorts.has(n.name)) ? <span><i className="k-short"/>Short</span> : null}
+                    {!narrow && some('rest') ? <span><i className="k-rest"/>{area ? 'Not used here' : 'Not used by a machine'}</span> : null}
+                    {!narrow && area && some('gap') ? <span><i className="k-from"/>From elsewhere</span> : null}
                 </span>
             )}>
-                <FlowBox items={near?.items ?? items} lines={near?.lines ?? lines} pick={pick} onPick={setPick} fixed={narrow ? 250 : null} labelW={narrow ? 104 : 150} stacked={narrow}/>
+                {near ? <FlowChart key={pick} graph={near.graph} info={nearInfo} pick={pick} onPick={setPick} stacked={250}/>
+                    : <FlowChart key={`${area?.id}|${water}`} graph={graph} info={info} pick={pick} onPick={setPick} local={!!area}/>}
             </Card>
             <Card size="small" className="flowdetail" title={<><ItemIcon name={pick}/>{pick}</>} extra={(
                 <Flex gap={8} wrap>
                     {diag ? <Button size="small" onClick={() => go('doctor', diag.key)}>Open in Doctor</Button> : null}
-                    {it ? <Button size="small" onClick={() => go('resources', `item:${pick}`)}>Open in Resources</Button> : null}
-                    <Button size="small" type="primary" icon={<EnvironmentOutlined/>}>Show on map</Button>
+                    {row ? <Button size="small" onClick={() => go('resources', `item:${pick}`)}>Open in Resources</Button> : null}
+                    {guest && pick !== GEN ? null : <Button size="small" type="primary" icon={<EnvironmentOutlined/>} disabled={!ids.length} onClick={() => go('map', `ids:${ids.join(',')}`)}>Show on map</Button>}
                 </Flex>
             )}>
                 <div className="flowcols">
                     <section className="flowcol flowlead">
                         {diag ? <div className="dwhere">{diag.areaName}</div> : null}
-                        {short || diag ? <div className="dact" style={{borderLeftColor: C.orange}}><div className="dacttext">{diag?.rule ?? RULES.short(pick, it.used - it.made)}</div></div> : null}
+                        {gap || diag ? <div className="dact" style={{borderLeftColor: C.orange}}><div className="dacttext">{diag?.rule ?? RULES.short(pick, gap)}</div></div> : null}
                         <dl className="inlinefacts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>
                     </section>
-                    <Rows title="Made from" rows={from.map(row('from'))} onPick={setPick} empty="Mined"/>
-                    <Rows title="Goes to" onPick={setPick} empty="Nothing takes it"
-                          rows={[...to.map(row('to')), ...(rest > 0.05 ? [{k: 'rest', a: 'Not used by a machine', v: `${n1(rest)} ${RATE}`, plain: true}] : [])]}/>
-                    <Rows title="Raw items it needs" rows={raw.map((r) => ({a: r.name, v: `${n1(r.perMin)} ${RATE}`, mark: attn(r.name)}))} onPick={setPick} empty="It is a raw item"/>
+                    <Rows title={pick === GEN ? 'Burned' : 'Made from'} rows={from} onPick={setPick} empty={area && !row?.made ? 'Comes from elsewhere' : 'Mined'}/>
+                    {pick === GEN && !to.length ? null : <Rows title={pick === GEN ? 'Left behind' : 'Goes to'} rows={to} onPick={setPick} empty="Nothing"/>}
+                    <Rows title={area ? 'Starts from' : 'Raw items it needs'} rows={trace.start.map((r) => ({a: r.name, v: `${n1(r.perMin)} ${RATE}`, mark: mark(r.name)}))}
+                          onPick={setPick} empty={row?.raw ? 'It is a raw item' : 'Nothing'}/>
                 </div>
             </Card>
         </div>

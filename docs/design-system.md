@@ -150,6 +150,16 @@ shared crosshair, lines break at gaps.
 - Range is a small Segmented (5 min, 10 min, 30 min, Custom; the Custom picker has Last 1 h, 24 h, 7 d), one shared choice (`sc-history-range`).
 - States: Skeleton loading, Empty with "Open Settings" when history is off, info Alert under 3 samples (`HistoryGate`).
 
+Flow (`flowchart.jsx`, page `pages/Flow.jsx`) is the second drawn chart: items in columns from raw to finished, joined by
+ribbons as wide as what they carry per minute now.
+
+- Ribbons are grey. The picked item is bold and its share of every ribbon is teal, deep teal further down the line.
+- Short items carry an orange edge and the missing amount as a number. In one factory the word "short" stands there.
+- Hatched box on the right: no machine takes it. Open box on the left: it comes from elsewhere. A key names both.
+- Water is off by default, since it dwarfs the rest. Loops run back under the columns.
+- Items keep their place when new amounts arrive. A factory that does not fit scrolls inside its card.
+- On a phone it shows one item with what goes in and what takes it.
+
 ### 4.6 Map
 
 Drawn on one canvas in metres, cached per `MapCanvas.jsx` (keep per-frame work cheap, no React state on pointer moves).
