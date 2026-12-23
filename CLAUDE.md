@@ -213,7 +213,8 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - 3D Map view (`web/src/map/View3D.jsx`, `buildings3d.js`, `docs/3d-view.md`): the 2D/3D switch in the Map toolbar; machines and belts at real heights from `/api/flow` (`cls`, `z`, `yaw`); local game models from `/assets/models/` (never committed), hand-built shapes as fallback.
 - `src/saverepair.js` (+ `scripts/repair-save.js`): small repairs on a copy of a save; so far only moving a player to
   the HUB. Every run first requires an unchanged rewrite to give a byte-identical body, then that only the 12 position
-  bytes differ. Source never written. Tested only on a made-up save (`test/saverepair.test.js`); no screen yet.
+  bytes differ. Source never written. Tested only on a made-up save (`test/saverepair.test.js`). Screen: Settings > Save
+  repair, `GET`/`POST /api/repair` (`src/repairservice.js`, worker `src/saverepairworker.js`; `DemoSaveRepair` under `--demo`).
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`
   (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).

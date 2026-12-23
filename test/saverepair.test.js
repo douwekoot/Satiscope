@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {Parser, SaveEntity} from '@etothepii/satisfactory-file-parser';
 import {bodyDiff, inspectSave, movePlayerToHub, writeSave} from '../src/saverepair.js';
+import {RepairRefused, SaveRepair} from '../src/repairservice.js';
 
 // A made-up save, written by the parser itself. It proves the repair logic, not that the parser matches the game.
 function entity(typePath, name, x, y, z, properties = {}) {
@@ -77,4 +78,17 @@ test('an unknown player writes nothing', async () => {
 test('body differences are counted with their span', () => {
     assert.deepEqual(bodyDiff(Buffer.from([1, 2, 3, 4]), Buffer.from([1, 9, 3, 9])), {count: 2, span: 3});
     assert.equal(bodyDiff(Buffer.from([1]), Buffer.from([1, 2])).count, Infinity);
+});
+
+test('the service lists saves, reads one in a worker and refuses names outside the list', async () => {
+    const {dir, file} = await madeUpSave();
+    const backups = {root: await mkdtemp(path.join(tmpdir(), 'repair-backups-')), problem: () => null};
+    const service = new SaveRepair({saveDir: dir, backups});
+    assert.deepEqual((await service.list()).saves.map((s) => s.id), ['World.sav']);
+    assert.equal((await service.inspect('World.sav')).players.length, 2);
+    await assert.rejects(service.inspect('../World.sav'), RepairRefused);
+    const r = await service.move('World.sav', 'Char_Player_C_1');
+    assert.equal(r.name, 'World (repaired)');
+    assert.equal((await readdir(path.join(backups.root, 'before-repair'))).length, 1);
+    assert.ok((await readFile(file)).length);
 });

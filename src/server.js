@@ -17,6 +17,7 @@ import {stationsOf} from './vehicles.js';
 import {OVERLAY_DEFAULTS, cleanOverlaySettings} from './overlay.js';
 import {FORECAST_DEFAULTS, cleanForecastSettings, forecastOf} from './forecast.js';
 import {BACKUP_DEFAULTS, cleanBackupSettings} from './backups.js';
+import {RepairRefused} from './repairservice.js';
 import {UPDATE_DEFAULTS, cleanUpdateSettings} from './updater.js';
 import {Doctor} from './doctor.js';
 import {analyze, formatSummary, healthOf} from './analysis.js';
@@ -108,6 +109,7 @@ export class CompanionServer {
                     forecast = {}, // forecast thresholds (src/forecast.js FORECAST_DEFAULTS)
                     updater = null, // Updater (src/updater.js): /api/update and the updates settings; null under --demo
                     backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
+                    repair = null, // SaveRepair (src/repairservice.js): /api/repair; null = not available
                     gameWatch = false, // look for the game process while FRM is unreachable (the Play Satisfactory button); off for tests and --demo
                     cacheFile = null, // last-state file (src/laststate.js); null = no caching (demo, tests)
                     mode = 'live', // 'live' or 'demo': reported in /api/status so the app can refuse a companion of the wrong kind
@@ -127,6 +129,7 @@ export class CompanionServer {
                     plugins = null, // PluginHost (src/plugins/host.js): /api/plugins, /plugins/..., alert delivery; null = no plugins
                 } = {}) {
         this.plugins = plugins;
+        this.repair = repair;
         this.cloudflared = cloudflared;
         this.flow = flow;
         this.suggest = suggest;
@@ -932,6 +935,35 @@ export class CompanionServer {
         return json(res, forecastOf({data, summary: this.summary, opts: this.forecastOpts, now}));
     }
 
+    // GET /api/repair lists the saves; with ?save=<id> the players and HUB of one.
+    async #getRepair(url, res) {
+        if (!this.repair) return json(res, {error: 'Save repair is not available'}, 409);
+        const id = url.searchParams.get('save');
+        try {
+            return json(res, id ? await this.repair.inspect(id) : await this.repair.list());
+        } catch (e) {
+            if (e instanceof RepairRefused) return json(res, {error: e.message}, 409);
+            return json(res, {error: e.message}, 500);
+        }
+    }
+
+    // POST /api/repair { save, player }: move that player to the HUB in a new copy. Never while the game runs.
+    async #postRepair(req, res) {
+        if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        if (!this.repair) return json(res, {error: 'Save repair is not available'}, 409);
+        const body = await this.#readJson(req, res);
+        if (!body) return;
+        if (this.mode !== 'demo' && (this.online || this.game?.running || (this.gameWatch && await gameRunning(true)))) {
+            return json(res, {error: 'Close Satisfactory to repair a save'}, 409);
+        }
+        try {
+            return json(res, await this.repair.move(String(body.save ?? ''), String(body.player ?? '')));
+        } catch (e) {
+            if (e instanceof RepairRefused) return json(res, {error: e.message}, 409);
+            return json(res, {error: e.message}, 500);
+        }
+    }
+
     // Back up the saves now (only those that changed since their newest copy). Same guard as the settings.
     async #postBackupNow(req, res) {
         if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
@@ -1037,6 +1069,7 @@ export class CompanionServer {
             && await pluginRoutes(this.plugins, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json})) return;
         if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
         if (req.method === 'POST' && p === '/api/floors/name') return this.#postFloorName(req, res);
+        if (req.method === 'POST' && p === '/api/repair') return this.#postRepair(req, res);
         if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
         if (req.method === 'POST' && p === '/api/backups/restore') return this.#postBackupRestore(req, res);
         // A made-up alert through the real path (SSE, the app's toast or notification), so alerts can be tried without a
@@ -1127,6 +1160,7 @@ export class CompanionServer {
         if (p === '/api/history/trains') return this.#getLog(url, res, 'visits');
         if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, {error: 'History is not available'}, 503);
         if (p === '/api/models') return json(res, await listModels());
+        if (p === '/api/repair') return this.#getRepair(url, res);
         if (p === '/api/backups') return json(res, this.backups ? await this.backups.info() : {
             enabled: false,
             items: [],
