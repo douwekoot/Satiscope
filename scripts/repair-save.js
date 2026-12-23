@@ -1,0 +1,25 @@
+// Move a stuck player to the HUB in a COPY of a save.
+//   node scripts/repair-save.js <save.sav>                 list the players
+//   node scripts/repair-save.js <save.sav> <player id>     write "<save> (repaired).sav" beside it
+import path from 'node:path';
+import {inspectSave, movePlayerToHub} from '../src/saverepair.js';
+import {gameRunning} from '../src/game.js';
+import {USER_DIR} from '../src/config.js';
+
+const [srcFile, playerId] = process.argv.slice(2);
+if (!srcFile) {
+    console.error('usage: node scripts/repair-save.js <save.sav> [player id]');
+    process.exit(1);
+}
+try {
+    if (!playerId) console.log(await inspectSave(srcFile));
+    else {
+        if (process.platform === 'win32' && await gameRunning(true)) throw new Error('close Satisfactory first');
+        console.log(await movePlayerToHub({
+            srcFile, playerId, outDir: path.dirname(path.resolve(srcFile)), backupDir: path.join(USER_DIR, 'backups', 'before-repair')
+        }));
+    }
+} catch (e) {
+    console.error(e.message);
+    process.exit(1);
+}

@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp, readFile, writeFile, readdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {Parser, SaveEntity} from '@etothepii/satisfactory-file-parser';
+import {bodyDiff, inspectSave, movePlayerToHub, writeSave} from '../src/saverepair.js';
+
+// A made-up save, written by the parser itself. It proves the repair logic, not that the parser matches the game.
+function entity(typePath, name, x, y, z, properties = {}) {
+    const o = new SaveEntity(typePath, 'Persistent_Level', `Persistent_Level:PersistentLevel.${name}`);
+    Object.assign(o, {flags: 0, saveCustomVersion: 46, shouldMigrateObjectRefsToPersistent: false, needTransform: true,
+        properties, specialProperties: {type: 'EmptySpecialProperties'}, trailingData: []});
+    o.transform.translation = {x, y, z};
+    return o;
+}
+
+async function madeUpSave() {
+    const save = {
+        name: 'World',
+        header: {
+            saveHeaderType: 13, saveVersion: 46, buildVersion: 372858, saveName: 'World', mapName: 'Persistent_Level',
+            mapOptions: '', sessionName: 'World', playDurationSeconds: 1, saveDateTime: '1700000000000',
+            sessionVisibility: 0, fEditorObjectVersion: 40, rawModMetadataString: '', isModdedSave: 0,
+            saveIdentifier: 'x', partitionEnabledFlag: true, consistencyHashBytes: {isValid: false, md5Hash: []},
+            creativeModeEnabled: false
+        },
+        compressionInfo: {packageFileTag: 0x9E2A83C1 | 0, maxUncompressedChunkContentSize: 131072, chunkHeaderVersion: 0x22222222},
+        saveBodyValidation: {grids: {}},
+        levels: {
+            Persistent_Level: {
+                name: 'Persistent_Level', collectables: [], writesDestroyedActorsInTOCBlob: false,
+                destroyedActorsMap: {},
+                objects: [
+                    entity('/Game/FactoryGame/Buildable/Factory/TradingPost/Build_TradingPost.Build_TradingPost_C', 'Hub', 100000, 200000, 3000),
+                    entity('/Game/FactoryGame/Character/Player/Char_Player.Char_Player_C', 'Char_Player_C_1', -5000, 7000, -90000),
+                    entity('/Game/FactoryGame/Character/Player/Char_Player.Char_Player_C', 'Char_Player_C_2', 1000, 2000, 4000)
+                ]
+            }
+        }
+    };
+    const dir = await mkdtemp(path.join(tmpdir(), 'repair-'));
+    const file = path.join(dir, 'World.sav');
+    await writeFile(file, (await writeSave(save)).bytes);
+    return {dir, file};
+}
+
+const read = async (file) => Parser.ParseSave('World', new Uint8Array(await readFile(file)).buffer, {throwErrors: true});
+
+test('lists players and the HUB in metres', async () => {
+    const {file} = await madeUpSave();
+    const info = await inspectSave(file);
+    assert.deepEqual(info.hub, {x: 1000, y: 2000, z: 30});
+    assert.deepEqual(info.players.map((p) => p.id), ['Char_Player_C_1', 'Char_Player_C_2']);
+});
+
+test('moves one player into a copy and leaves everything else alone', async () => {
+    const {dir, file} = await madeUpSave();
+    const original = await readFile(file);
+    const r = await movePlayerToHub({srcFile: file, playerId: 'Char_Player_C_1', outDir: dir});
+    assert.deepEqual(r.to, {x: 1000, y: 2000, z: 35});
+    assert.deepEqual(await readFile(file), original);
+    assert.deepEqual(await readFile(r.backup), original);
+    const before = await read(file), after = await read(r.file);
+    const [hub, moved, other] = after.levels.Persistent_Level.objects;
+    assert.deepEqual(moved.transform.translation, {x: 100000, y: 200000, z: 3500});
+    assert.deepEqual(hub, before.levels.Persistent_Level.objects[0]);
+    assert.deepEqual(other, before.levels.Persistent_Level.objects[2]);
+});
+
+test('an unknown player writes nothing', async () => {
+    const {dir, file} = await madeUpSave();
+    await assert.rejects(movePlayerToHub({srcFile: file, playerId: 'nobody', outDir: dir}), /no player/);
+    assert.deepEqual(await readdir(dir), ['World.sav']);
+});
+
+test('body differences are counted with their span', () => {
+    assert.deepEqual(bodyDiff(Buffer.from([1, 2, 3, 4]), Buffer.from([1, 9, 3, 9])), {count: 2, span: 3});
+    assert.equal(bodyDiff(Buffer.from([1]), Buffer.from([1, 2])).count, Infinity);
+});
