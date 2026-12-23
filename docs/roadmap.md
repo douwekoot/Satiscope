@@ -36,7 +36,8 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Factory simulator: the core is built (`src/flow*.js`) and shown as the Map's Predicted speed layer (not yet tried in the real app). On the first real save its machine speeds were 9.0 points off on average, against 36.3 for the best simple guess (4.5 after fixes made on that same save). On four older saves of the same world it was 2.7 to 9.3 points off on the first run.
 - Rebuild suggestions: the engine is built (`src/flowsuggest.js`, `npm run flow:suggest`), without UI. It has not been compared with a real rebuild yet. Next: decide where it appears in the app (mock-up first).
 - Being ported: rebuild suggestions screen, factory timeline, train analytics.
-- Not built: per-player stats, small save repairs, Linux and Steam Deck.
+- Not built: per-player stats, small save repairs.
+- After launch: Linux, Steam Deck and the Prometheus endpoint. Power switch reset is scrapped (2026-12-23).
 - Second-model review of the share port rate limit fix (15b42d2) is still pending.
 - Plugin follow-ups: try one in the real app, decide on WebRTC in plugin pages, reload the plugin folder without a restart.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
@@ -72,22 +73,22 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Overview overhaul | Done, new look untried on Windows |
 | Item search | Done |
 | Drones, trucks, tractors | Partly: built, data fields untried |
-| Exploration layer | Done, untried |
+| Exploration layer | Done |
 | Icons | Done for items |
-| AWESOME Sink | Done, untried |
+| AWESOME Sink | Done |
 | Train analytics | Being ported |
 | Local save backups | Done, restore untried |
 | Map pins, notes and object search | Done |
-| Player marker with follow mode | Done, untried |
+| Player marker with follow mode | Done |
 | Factory doctor | Done |
 | Live planner | Done as link and plan import, untried |
 | Rebuild architect | In progress: suggestions screen being ported |
 | Recaps | Partly: session recap only, untried |
-| Switch reset from the map | Not started |
+| Switch reset from the map | Scrapped (2026-12-23) |
 | Small save repairs | Not started |
 | Measured-flow Sankey | Not started |
 | Phone view | Not started, parked |
-| Linux and Steam Deck | Not started |
+| Linux and Steam Deck | After launch |
 | Shared live map | Partly: real tunnel untried |
 | Shared task board | Partly: no assignees |
 | Per-player stats | Not started |
@@ -104,7 +105,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Public demo site | Not started |
 | Launch README and screenshots | Not started |
 | Languages | Not started |
-| Prometheus endpoint | Not started |
+| Prometheus endpoint | After launch |
 
 ## Parked
 
