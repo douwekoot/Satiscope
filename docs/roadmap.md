@@ -36,7 +36,8 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Factory simulator: the core is built (`src/flow*.js`) and shown as the Map's Predicted speed layer (not yet tried in the real app). On the first real save its machine speeds were 9.0 points off on average, against 36.3 for the best simple guess (4.5 after fixes made on that same save). On four older saves of the same world it was 2.7 to 9.3 points off on the first run.
 - Rebuild suggestions: Doctor > Improvements (`src/flowsuggest.js`, 2026-12-23). Not tried on Windows or compared with a real rebuild.
 - Factory timeline (Overview > Timeline) and train analytics (Transport > Analytics), built 2026-12-23: not yet tried with the game running.
-- Not built: per-player stats, small save repairs.
+- Task assignment on the Work board, per-player stats and join/leave alerts (2026-12-23): not yet tried in a co-op session.
+- Not built: small save repairs.
 - After launch: Linux, Steam Deck and the Prometheus endpoint. Power switch reset is scrapped (2026-12-23).
 - Second-model review of the share port rate limit fix (15b42d2) is still pending.
 - Plugin follow-ups: try one in the real app, decide on WebRTC in plugin pages, reload the plugin folder without a restart.
@@ -90,8 +91,8 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Phone view | Not started, parked |
 | Linux and Steam Deck | After launch |
 | Shared live map | Partly: real tunnel untried |
-| Shared task board | Partly: no assignees |
-| Per-player stats | Not started |
+| Shared task board | Done, untried in co-op |
+| Per-player stats | Done, untried in co-op |
 | Discord alerts | Done, webhook untried |
 | Server monitoring | Partly: no map or tips over FRM |
 | Server admin | Partly: no start when stopped |

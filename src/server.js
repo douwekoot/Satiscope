@@ -367,6 +367,7 @@ export class CompanionServer {
         this.live.vehicles = extra.vehicles ?? [];
         Object.assign(this.live, stationsOf(snapshot.data));
         this.live.sink = extra.sink ?? null;
+        this.live.players = this.live.players.map((p) => ({...p, ...extra.players?.[p.name]}));
         this.live.plugins = extra.plugins ?? {heard: [], problems: []}; // what plugins add to the problem list
         this.recipes.learn(snapshot.data?.getFactory);
         this.recipes.learnLayers(this.live);

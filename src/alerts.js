@@ -17,6 +17,7 @@ export const ALERT_DEFAULTS = {
     batteryEmpty: true, // batteries empty while the circuit draws more than it makes
     derailed: true, // train derailed
     storageFull: false, // storage that just filled up (full boxes are often deliberate buffers)
+    players: true, // another player joins or leaves (src/players.js)
     batteryMinutes: 10,
     remindMin: 30, // reminder while a problem lasts; 0 = only once
     clearMin: 5, // gone this long before it counts as fixed (and can fire again)
@@ -38,7 +39,7 @@ const QUIET = /^\s*([01]?\d|2[0-3]):([0-5]\d)\s*-\s*([01]?\d|2[0-3]):([0-5]\d)\s
 export function cleanAlertSettings(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected an object');
     const out = {};
-    for (const k of ['enabled', ...ALERT_KINDS]) {
+    for (const k of ['enabled', 'players', ...ALERT_KINDS]) {
         if (!(k in input)) continue;
         if (typeof input[k] !== 'boolean') throw new Error(`${k} must be true or false`);
         out[k] = input[k];
