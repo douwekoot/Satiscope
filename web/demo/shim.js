@@ -1,0 +1,152 @@
+// The public demo site (scripts/build-demo-site.js): no companion, so this answers the app's /api calls in the
+// browser from demo-data.json, recorded from `--demo` at build time. Imported before the app, only in that build.
+import {checkNeeds, resourcesOf, whereItem} from '../../src/resources.js';
+
+window.satiscopeDemo = true; // pages ask for no game art, which the site does not ship
+
+const OFF = 'Not available in the online demo';
+const realFetch = window.fetch.bind(window);
+const DAY = 86400000;
+
+// Recorded times are moved so the data ends now.
+function shift(v, from, by) {
+    const near = (n) => n > from - 100 * DAY && n < from + 40 * DAY;
+    if (typeof v === 'number') return near(v) ? v + by : v;
+    if (typeof v === 'string') return /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v) && near(Date.parse(v)) ? new Date(Date.parse(v) + by).toISOString() : v;
+    if (Array.isArray(v)) return v.map((x) => shift(x, from, by));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shift(x, from, by)]));
+    return v;
+}
+
+let world = null;
+const ready = realFetch(new URL('demo-data.json', document.baseURI)).then((r) => r.json()).then((d) => {
+    const data = shift(d, d.capturedAt, Date.now() - d.capturedAt);
+    world = data.followed;
+    return data;
+});
+const streams = new Set();
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json'}});
+
+// The same bucketing as HistoryStore.query, over the recorded one-minute samples.
+function history(data, q) {
+    const raw = data.series;
+    const now = Date.now();
+    const to = Number(q.get('to')) || Date.parse(q.get('to') ?? '') || now;
+    const from = Number(q.get('from')) || Date.parse(q.get('from') ?? '') || to - DAY;
+    const names = q.get('metrics')?.split(',') ?? Object.keys(raw.series);
+    const step = Math.max(Math.round(Number(q.get('step')) || 0) || 60, Math.ceil((to - from) / 1000 / 2000));
+    const size = step * 1000;
+    const buckets = new Map();
+    const end = raw.t[raw.t.length - 1];
+    const add = (t, i) => {
+        if (t < from || t > to) return;
+        const k = Math.floor(t / size);
+        if (!buckets.has(k)) buckets.set(k, []);
+        buckets.get(k).push(i);
+    };
+    raw.t.forEach(add);
+    // Time spent on the page since it loaded: the demo factory has not changed.
+    for (let t = end + 60000; t <= Math.min(now, to); t += 60000) add(t, raw.t.length - 1);
+    const t = [];
+    const series = Object.fromEntries(names.map((n) => [n, []]));
+    const net = raw.series.topItemNetPerMin;
+    for (const [k, list] of buckets) {
+        t.push(k * size);
+        const top = list.filter((i) => net[i] !== null).reduce((a, i) => (a === null || Math.abs(net[i]) > Math.abs(net[a]) ? i : a), null);
+        for (const n of names) {
+            const col = raw.series[n] ?? [];
+            if (data.metrics[n] === 'top') {
+                series[n].push(top === null ? null : col[top]);
+                continue;
+            }
+            const vals = list.map((i) => col[i]).filter((v) => v !== null && v !== undefined);
+            series[n].push(!vals.length ? null : data.metrics[n] === 'max' ? Math.max(...vals) : Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100);
+        }
+    }
+    return {from, to, stepSeconds: step, t, series};
+}
+
+function resources(live, q) {
+    if (q.get('where')) return json(whereItem(live, live.areas, q.get('where')));
+    const book = resourcesOf(live, live.areas);
+    const parse = (key, field) => q.getAll(key).map((v) => {
+        const i = v.lastIndexOf(':');
+        return i > 0 ? {name: v.slice(0, i), [field]: Number(v.slice(i + 1))} : null;
+    }).filter(Boolean);
+    const needs = [...parse('need', 'amount'), ...parse('rate', 'perMin')];
+    if (needs.length) return json(checkNeeds(book, {area: q.get('area'), floor: q.get('floor')}, needs));
+    const area = q.get('area');
+    if (!area) return json(book);
+    const a = book.areas.find((x) => x.id === area);
+    return a ? json(a) : json({error: 'Unknown area'}, 404);
+}
+
+async function answer(url, init) {
+    const data = await ready;
+    const p = url.pathname;
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (method !== 'GET') {
+        if (p !== '/api/worlds/view') return json({error: OFF}, 403);
+        const name = JSON.parse(init.body).world ?? data.followed;
+        if (!data.worlds[name]) return json({error: OFF}, 409);
+        world = name;
+        streams.forEach((es) => es.sendWorld(data));
+        return json(data.worlds[name].status.world);
+    }
+    const shown = data.worlds[world];
+    if (p === '/api/history') return json(history(data, url.searchParams));
+    if (p === '/api/resources') return resources(shown.live, url.searchParams);
+    if (p === '/api/server/history') return json(data.serverHistory[url.searchParams.get('range') ?? '24h'] ?? data.serverHistory['24h']);
+    const key = p.replace(/^\/api\//, '') + (p === '/api/history/sessions' ? url.search : '');
+    if (key === 'refresh') return json({ok: true});
+    if (key in shown) return json(shown[key]);
+    const common = key.startsWith('history/sessions') ? 'history/sessions' : key;
+    return common in data.common ? json(data.common[common]) : json({error: OFF}, 404);
+}
+
+window.fetch = (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, window.location.href);
+    if (url.origin !== window.location.origin || url.pathname.endsWith('demo-data.json')) return realFetch(input, init);
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/share/')) return answer(url, init);
+    if (url.pathname.startsWith('/assets/') && !url.pathname.includes('/assets/index')) return Promise.resolve(new Response('', {status: 404}));
+    return realFetch(input, init);
+};
+
+// /api/events: the current state once, then again when another world is picked.
+window.EventSource = class {
+    readyState = 0;
+    listeners = {};
+
+    constructor() {
+        streams.add(this);
+        ready.then((data) => {
+            if (!streams.has(this)) return;
+            this.readyState = 1;
+            this.onopen?.();
+            this.emit('status', data.worlds[world].status);
+            this.emit('tips', data.worlds[world].tips);
+            if (data.common.server) this.emit('server', data.common.server);
+        });
+    }
+
+    sendWorld(data) {
+        const w = data.worlds[world];
+        this.emit('status', w.status);
+        this.emit('live', w.live);
+        this.emit('static', {at: Date.now()});
+    }
+
+    addEventListener(name, fn) {
+        (this.listeners[name] ??= []).push(fn);
+    }
+
+    emit(name, d) {
+        this.listeners[name]?.forEach((fn) => fn({data: JSON.stringify(d)}));
+    }
+
+    close() {
+        streams.delete(this);
+        this.readyState = 2;
+    }
+};

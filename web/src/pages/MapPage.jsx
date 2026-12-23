@@ -164,7 +164,7 @@ function KeyShape({k}) {
 /* The game's image of a resource (when downloaded), else its coloured dot. */
 function ResIcon({n}) {
     const [bad, setBad] = useState(false);
-    if (bad || !nodeIconNames.has(n)) return <span className="nodedot" style={{background: RES[n]}}/>;
+    if (bad || window.satiscopeDemo || !nodeIconNames.has(n)) return <span className="nodedot" style={{background: RES[n]}}/>;
     return <img src={`/assets/res/${n.replace(/ /g, '_')}.png`} alt="" width="16" height="16"
                 onError={() => setBad(true)} style={{marginRight: 6, verticalAlign: '-3px'}}/>;
 }
@@ -1699,7 +1699,7 @@ export default function MapPage({go}) {
             {target ?
                 <Alert type="info" showIcon={false} title={target.text} closable={{'aria-label': 'Stop highlighting'}}
                        onClose={() => setTarget(null)}/> : null}
-            {bg.state === 'missing' ? <Alert type="warning" showIcon={false} title="World map missing"
+            {bg.state === 'missing' && !window.satiscopeDemo ? <Alert type="warning" showIcon={false} title="World map missing"
                                              description="Run the Satiscope installer again with the world map ticked."/> : null}
             {/* The detail card and the pin form float over the map, so the canvas keeps its size when they open. */}
             <div className="mapstage">

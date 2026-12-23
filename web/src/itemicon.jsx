@@ -8,7 +8,7 @@ const missing = new Set(); // names that answered 404 this session: not asked ag
 export function ItemIcon({name, size = 16, style}) {
     const [, bump] = useState(0);
     const guest = !!useCompanion()?.guest; // the share port serves no icons, and each try counts against the friend's limit
-    if (guest || !name || missing.has(name)) return null;
+    if (guest || window.satiscopeDemo || !name || missing.has(name)) return null;
     return <img src={`/api/icon/${encodeURIComponent(name)}`} alt="" width={size} height={size} loading="lazy"
                 style={{verticalAlign: '-3px', marginRight: 6, flex: 'none', ...style}}
                 onError={() => {

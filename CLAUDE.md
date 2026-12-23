@@ -46,6 +46,7 @@ npm run web:watch          # rebuild public/app on every change while working on
 npm run dev                # web:watch plus the companion (scripts/dev.js): edit, press F5, no restart; dev:demo uses the recorded data; flags pass through
 npm run testing            # dev:demo plus --demo-update (a made-up newer release shows the rail update button); for the testing branch
 npm run map:bench          # times dragging, zooming and polls of the Map page on a made-up big factory (--machines, --zoom, --profile, --shots; build first)
+npm run demo:site          # public demo as static files in dist/demo-site (app + web/demo/shim.js answering /api from data recorded under --demo); not published anywhere. A new app /api call or game image needs a look there
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run buildings:extract  # real building models from the installed game's Paks into %APPDATA%/Satiscope/assets/models (.NET 10 SDK; docs/3d-view.md)
