@@ -449,3 +449,10 @@ Fetch `/api/status`, `/api/live` and `/api/tips` once, open `/api/events`, then 
 refetch `/api/static` on `static`. Reconnect after the stream drops (the companion may restart). For alerts only,
 `/api/events?only=alerts` is cheap. There is no AI in the product; tips and alerts are rules (`src/tips.js`,
 `src/alerts.js`).
+
+### Server additions
+
+- `GET /api/server` also carries `mods` (name, reference, version, read from the newest downloaded save's header; null until read), `players` (`now`, `limit`, `day` and `week` with `peak` and `busyMin`; the server API gives no player names) and `uptime` (`day`, `week`: `percent`, `outages`, `longestMin`; `lastOffAt`).
+- `GET /api/server/advanced`: `{ enabled, settings }` (Advanced Game Settings).
+- `POST /api/server/rename` `{ name }`; `advanced-apply` `{ settings: {"FG.…": value}, confirm: true, enable? }` (`enable` is needed when they are off, since that disables achievements); `delete-save` `{ key, confirm: true }` (copies the save to this PC first, refuses the newest save of the loaded world).
+- Server alert options `back` (server answers again) and `full` (player limit reached).
