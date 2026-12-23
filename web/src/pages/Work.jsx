@@ -28,6 +28,7 @@ import {
 } from 'antd';
 import {
     AimOutlined,
+    UserOutlined,
     ArrowDownOutlined,
     ArrowUpOutlined,
     ControlOutlined,
@@ -95,7 +96,8 @@ function TaskDrawer({
                         go,
                         pin,
                         back,
-                        canEdit
+                        canEdit,
+                        people
                     }) {
     const [draft, setDraft] = useState('');
     const x = extra[t.key] || {};
@@ -144,6 +146,13 @@ function TaskDrawer({
                                     options={phaseChoices} aria-label="Phase"/>
                         )
                     }]),
+                    ...(people.length && (canEdit || x.who) ? [{
+                        key: 'w', label: 'Assigned to', children: canEdit ? (
+                            <Select size="small" style={{width: 220}} value={x.who || ''} aria-label="Assigned to"
+                                    onChange={(v) => put({who: v || undefined})}
+                                    options={[{value: '', label: 'Nobody'}, ...people.map((p) => ({value: p, label: p}))]}/>
+                        ) : x.who
+                    }] : []),
                     ...(t.impact ? [{
                         key: 'r',
                         label: 'Why',
@@ -378,6 +387,7 @@ export default function Work({go}) {
         if (!['all', 'none', 'rules'].includes(scope) && !projects.some((p) => p.id === scope)) setScope('all');
     }, [scope, projects]);
     const [showDone, setShowDone] = useStore('sc-work-show-done', false);
+    const [who, setWho] = useState(null); // tasks of one person ('' = nobody's), null = everyone's
     const [showSug, setShowSug] = useStore('sc-work-show-suggested', true); // the rule-based suggestions, until switched off
     /* Undo puts back only what its own action changed, so what friends added on a shared board meanwhile stays. */
     const latest = useRef({});
@@ -692,8 +702,16 @@ export default function Work({go}) {
         setDone(n);
     };
     const inAll = (t) => showSug || !t.rule;
-    const scoped = ALL.filter((t) => (scope === 'all' ? inAll(t) : projectOf(t) === scope));
+    /* Who a task can go to: everyone the companion knows in this world, and anyone already named on a task. Alone and
+       with nothing assigned, none of this shows. */
+    const whoOf = (t) => extra[t.key]?.who || '';
+    const assigned = [...new Set(ALL.map(whoOf).filter(Boolean))];
+    const people = M.players.length > 1 || assigned.length
+        ? [...new Set([...M.players.map((p) => p.name).filter(Boolean), ...assigned])].sort((a, b) => a.localeCompare(b)) : [];
+    const whoShown = who === null || who === '' || people.includes(who) ? who : null;
+    const scoped = ALL.filter((t) => (scope === 'all' ? inAll(t) : projectOf(t) === scope) && (whoShown === null || whoOf(t) === whoShown));
     const rows = scoped.filter((t) => showDone || !done[t.key]);
+    const assign = (t, name) => setExtra({...extra, [t.key]: {...(extra[t.key] || {}), who: name || undefined}});
     const startTasks = scope === 'all' && !userTasks.length && !showSug
         ? TASKS.filter((t) => !done[t.key]).slice(0, 3)
         : [];
@@ -786,6 +804,7 @@ export default function Work({go}) {
                         {pinsOf(t).length ? <Tooltip title="Has a pin on the map"><Tag style={{margin: 0}}
                                                                                        icon={<Tabler name="map-pin"
                                                                                                      size={12} style={{verticalAlign: 'middle'}}/>}>{pinsOf(t).length > 1 ? `${pinsOf(t).length} pins` : 'Pin'}</Tag></Tooltip> : null}
+                        {x.who ? <Tag style={{margin: 0}} icon={<UserOutlined/>}>{x.who}</Tag> : null}
                         {group !== 'area' && t.area ? <span>{t.area.name}</span> : null}
                         {group !== 'phase' ? <Tag style={{margin: 0}}>{phaseName(phaseOf(t))}</Tag> : null}
                         {t.impact ? <Flex align="center" gap={4}>{t.impact.sev ?
@@ -804,6 +823,10 @@ export default function Work({go}) {
         ...(t.area ? [{key: 'map', icon: <AimOutlined/>, label: 'Show on map'}] : []),
         ...(canEdit ? [
             {type: 'divider'},
+            ...(people.length ? [{
+                key: 'who', label: 'Assign to',
+                children: ['', ...people].map((p) => ({key: `who:${p}`, label: p || 'Nobody', disabled: p === whoOf(t)}))
+            }] : []),
             {key: 'phase', label: 'Move to phase', children: phaseMenu(t)},
             {
                 key: 'project',
@@ -824,6 +847,7 @@ export default function Work({go}) {
     const taskPick = (t, key) => {
         if (key === 'done') toggle(t.key); else if (key === 'open') setOpenKey(t.key); else if (key === 'map') go('map', `area:${t.area.id}`);
         else if (key === 'rename') askRename('task', t.key, t.text); else if (key === 'delete') deleteTask(t);
+        else if (key.startsWith('who:')) assign(t, key.slice(4));
         else if (key.startsWith('ph:')) setPhase(t, key.slice(3)); else if (key.startsWith('pr:')) setProject(t, key.slice(3));
     };
     const phaseCtx = (ci, pid, title) => [[
@@ -951,6 +975,12 @@ export default function Work({go}) {
                             <span>Show suggested <span className="num" style={{color: C.text3}}>{sugN}</span></span>
                         </Flex> : null}
 
+                        {people.length ? <Select size="small" style={{width: 170}} aria-label="Assigned to"
+                                                 value={whoShown === null ? '*' : whoShown}
+                                                 onChange={(v) => setWho(v === '*' ? null : v)}
+                                                 options={[{value: '*', label: 'Everyone’s tasks'}, ...people.map((p) => ({value: p, label: p})),
+                                                     {value: '', label: 'Not assigned'}]}/> : null}
+
                         {canEdit && isProject && group === 'phase' ? <Button size="small" icon={<PlusOutlined/>} onClick={() => {
                             phaseForm.resetFields();
                             setPhaseModal({});
@@ -1021,7 +1051,7 @@ export default function Work({go}) {
                                      projectId={projectOf(openT)} onProject={(p) => setProject(openT, p)}
                                      onClose={() => setOpenKey(null)} done={done} toggle={toggle} go={go}
                                      pin={pinsOf(openT).map((id) => pins.find((p) => p.id === id)).filter(Boolean)}
-                                     back={backToMap} canEdit={canEdit}/> : null}
+                                     back={backToMap} canEdit={canEdit} people={people}/> : null}
                 {projectOpen && (projects.some((p) => p.id === projectOpen) || ['all', 'none', 'rules'].includes(projectOpen)) ? (() => {
                     const p = projects.find((x) => x.id === projectOpen) || {
                         id: projectOpen,

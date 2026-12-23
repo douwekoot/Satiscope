@@ -1166,3 +1166,26 @@ test('the Dashboard band says Game closed when the game is not running and a las
     await page.goto('/#/dashboard');
     await expect(page.locator('.sband').getByRole('heading', {name: 'Game closed'})).toBeVisible();
 });
+
+test('Work: a task can be assigned to a player and filtered by them', async ({page}) => {
+    await openApp(page, '#/work');
+    await page.getByPlaceholder('Add a task', {exact: true}).fill('Fix the coal line');
+    await page.getByPlaceholder('Add a task', {exact: true}).press('Enter');
+    const row = page.locator('.taskrow', {hasText: 'Fix the coal line'});
+    await row.click({button: 'right'});
+    await page.getByRole('menuitem', {name: 'Assign to'}).hover();
+    await page.getByRole('menuitem', {name: 'Player2'}).click();
+    await expect(row.locator('.ant-tag', {hasText: 'Player2'})).toBeVisible();
+    await page.locator('.ant-select[aria-label="Assigned to"], .ant-select:has([aria-label="Assigned to"])').first().click();
+    await page.locator('.ant-select-item-option', {hasText: 'Player2'}).click();
+    await expect(page.locator('.taskrow')).toHaveCount(1);
+});
+
+test('Multiplayer lists the players and shows the online one on the map', async ({page}) => {
+    await openApp(page, '#/mp');
+    const table = page.locator('.ant-card', {hasText: 'Players'}).first();
+    await expect(table.locator('tr', {hasText: 'Player1'})).toContainText('Online');
+    await expect(table.locator('tr', {hasText: 'Player2'})).toContainText('Offline');
+    await table.getByRole('button', {name: 'Show on map'}).click();
+    await expect(page.locator('.mapfloat')).toContainText('All time');
+});

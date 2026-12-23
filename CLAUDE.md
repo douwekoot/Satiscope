@@ -190,7 +190,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   head lift, no pressure), while the game favours some machines; a line that ran dry just before the save still measures its
   old speed; fuses are not worked out; node purity comes from the last known state, else normal. Tests: `test/flow.test.js`
   compares random factories with an item-by-item simulation (`test/helpers/beltsim.js`).
-- Rebuild suggestions (no UI yet, only `npm run flow:suggest`): `src/flowsuggest.js` (pure) `suggestFlow(model, book)` follows
+- Rebuild suggestions (Doctor > Improvements through `GET /api/suggest`, `web/src/improve.jsx`; also `npm run flow:suggest`): `src/flowsuggest.js` (pure) `suggestFlow(model, book)` follows
   each cause up to four changes deep (faster belts and pipes, clocks, more machines or a better miner, power, resume, an
   overflow to an AWESOME Sink), solves each try, cuts it down to what is used and ranks by gain, the lower of now (5 min) and
   after an hour. Gain is sink points per minute of net products plus MW, as part of the whole factory; raw resources, liquids
@@ -277,6 +277,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - Map user areas are pins with a `box` (kind Area, drawn by two clicks from the Pin menu). The Area boxes layer outlines
   the factory areas; their names on the map are clickable.
 - Minimap overlay: `src/overlay.js` (defaults, `cleanOverlaySettings`, `validHotkey`; settings key `overlay`, `POST /api/settings`, SSE `settings`). `electron/main.cjs` `watchOverlay` follows it and keeps a second small `BrowserWindow` (frameless, transparent, always on top at `screen-saver` level, not focusable, `setOpacity`, `setIgnoreMouseEvents` for click through, `setShape` with `electron/overlaywin.cjs` `circleRects` for the round frame) placed by `cornerPosition` on the chosen display; the hotkey is a `globalShortcut` that flips `enabled` through the companion. The window loads `#/overlay` (`web/src/pages/Overlay.jsx`, App.jsx renders it without the shell): the Map page's `MapCanvas` centred on the player at `size / viewM` px per metre, a facing arrow from `players[].rot` (FRM `location.rotation`, degrees clockwise from north: 0 when facing north, checked by hand in the game; the direction of turning is assumed clockwise), CSS rotation for Turn with player. A separate window; never hooks or injects into the game; exclusive fullscreen hides it (Windows). Settings page section Overlay. Not yet tried in a real Electron window.
+- `src/players.js` `PlayerWatch`: per world and player, online time as seen by the companion (today, all time, last seen) and join/leave events (30 s leave delay, none on the first look), saved in `USER_DIR/players/` (memory under `--demo`). `core.js` puts the figures on `live.players` and raises `playerJoin`/`playerLeave` alerts (alert option `players`). Shown on the Multiplayer page and the map's player card. A Work task's assignee is `extra[key].who` in `sc-work-extra`, so it needs no server code.
 - `src/server.js`: static pages plus `/api/static`, `/api/live`, `/api/status`, `/api/tips`, `/api/alerts`,
   `/api/settings`, `/api/history`, `/api/history/info`, `/api/backups` (list of copies, options, folder),
   `POST /api/backups/now`, `POST /api/backups/restore` (same guard as settings), `/api/models`
@@ -302,6 +303,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `GET /api/history/items` (Resources item chart, `web/src/itemhistory.jsx`) and `recap()` (`GET /api/history/recap`;
   Recap tabs While away and Week, `web/src/recapperiod.jsx`; "away" starts at `sc-recap-seen`, `recapseen.js`). Config key `history`; changed through `POST /api/settings` (`cleanHistorySettings`). If `node:sqlite` fails to load
   the companion runs without history.
+- `src/eventlog.js` `EventWatch` (fed by core.js after `updateSnapshot`): building, fuse, derail and full-storage events and train station visits, stored in two more history tables. Never measures across a gap or a pause. Web: `pages/Timeline.jsx` (from Overview), `analytics.jsx` + pure `trainstats.js` (Transport > Analytics). Host only.
 - `src/forecast.js`: rule-based power forecast, `forecastOf` (least-squares trend of `powerUsedMW` over `windowMin` of
   history + live battery flow from the Summary: level ok/watch/warn, minutes to the limit, battery time left). Served at
   `GET /api/forecast`; config key `forecast` (`windowMin`, `watchMinutes`, `warnMinutes`), changed through

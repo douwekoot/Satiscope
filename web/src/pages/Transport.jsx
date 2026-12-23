@@ -10,6 +10,8 @@ import {RULES, buildModel} from '../model.jsx';
 import {DetailLead, Mark, Split} from '../common.jsx';
 import MiniMap from '../map/MiniMap.jsx';
 import {useWide} from '../parts.jsx';
+import {useStore} from '../store.js';
+import Analytics from '../analytics.jsx';
 import {StopList, VSTATE, duration, fuelText, isDrone, portFuel, whatToDo} from '../vehicles.jsx';
 
 // [mark, label, order in the list]
@@ -68,12 +70,30 @@ function boxOf(r) {
 
 export default function Transport({go}) {
     const wide = useWide();
-    const {live, status} = useCompanion();
+    const {live, status, guest} = useCompanion();
+    const [view, setView] = useStore('sc-transport-view', 'list');
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const [kind, setKind] = useState('all');
     const [sel, setSel] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
     const all = useMemo(() => rowsOf(M), [M]);
-    if (!all.length) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={M.offline ? 'Game not running' : 'No trains or vehicles'}/></Card>;
+    // Analytics reads the recorded trips, so it also works with no train on the map now. Not on a friend's link.
+    const views = guest ? null : <Segmented aria-label="Transport view" value={view} onChange={setView} options={[{value: 'list', label: 'List'}, {value: 'stats', label: 'Analytics'}]}/>;
+    if (view === 'stats' && !guest) {
+        return (
+            <Flex vertical gap={12}>
+                <div className="pgtools">{views}</div>
+                <Analytics/>
+            </Flex>
+        );
+    }
+    if (!all.length) {
+        return (
+            <Flex vertical gap={12}>
+                <div className="pgtools">{views}</div>
+                <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={M.offline ? 'Game not running' : 'No trains or vehicles'}/></Card>
+            </Flex>
+        );
+    }
 
     const count = (k) => (k === 'all' ? all.length : all.filter((x) => x.g === k).length);
     const list = all.filter((x) => kind === 'all' || x.g === kind);
@@ -83,6 +103,7 @@ export default function Transport({go}) {
     return (
         <div className="pgfill">
             <div className="pgtools">
+                {views}
                 <Segmented aria-label="Show" value={kind} onChange={(k) => {
                     setKind(k);
                     setSel(null);

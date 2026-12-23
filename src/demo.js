@@ -204,6 +204,38 @@ export function createDemoWorlds({fx = loadFixtures(), now = Date.now()} = {}) {
  * daily curve, the battery drains and refills, machines and trains wobble around the recorded counts, and a short
  * fuse trip and derailment give the graphs something to show. Deterministic (no randomness).
  */
+/** Made-up events and train visits for the Timeline and Transport analytics. Coal Depot gets slower over the days. */
+function seedDemoLog(store, {days, now}) {
+    const H = 3600000;
+    const ev = (hoursAgo, kind, name, {delta = null, mins = 0} = {}) => ({t: now - hoursAgo * H, end: now - hoursAgo * H + mins * 60000, kind, name, delta, ids: []});
+    store.log({
+        events: [
+            ev(1.5, 'fuse', 'Circuit 3', {mins: 2}), ev(2.5, 'built', 'Iron Ingot factory', {delta: 12}), ev(3, 'full', 'Iron Storage', {mins: 14}),
+            ev(22, 'derailed', 'Coal 2', {mins: 6}), ev(23, 'built', 'Copper Ingot factory', {delta: 8}), ev(47, 'removed', 'Machines', {delta: -2}),
+            ev(49, 'built', 'Iron Ingot factory', {delta: 6}),
+        ].filter((e) => e.t > now - days * 86400000),
+    });
+    const routes = [
+        {stops: ['Coal Depot', 'Coal Power'], trains: ['Coal 1', 'Coal 2', 'Coal 3'], travel: 230},
+        {stops: ['Iron Hub', 'Main factory'], trains: ['Iron 1', 'Iron 2'], travel: 160},
+        {stops: ['Oil Refinery', 'Plastic Plant'], trains: ['Oil 1'], travel: 120},
+    ];
+    const visits = [];
+    for (const r of routes) r.trains.forEach((name, n) => {
+        let t = now - days * 86400000 + n * 90000;
+        for (let k = 0; t < now; k++) {
+            const stop = r.stops[k % r.stops.length];
+            const age = 1 - (now - t) / (days * 86400000); // 0 at the start, 1 now
+            const wait = stop === 'Coal Depot' ? Math.round(40 + 110 * age + 10 * (k % 3)) : 15 + 5 * (k % 4);
+            const travel = r.travel + 6 * (k % 3);
+            const load = 45 + 3 * (k % 5);
+            t += (travel + wait + load) * 1000;
+            if (t < now) visits.push({t, train: `demo-${name}`, name, route: r.stops.join('\n'), stop, travel, wait, load});
+        }
+    });
+    store.log({visits: visits.sort((a, b) => a.t - b.t)});
+}
+
 export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0, now = Date.now(), fx = loadFixtures()} = {}) {
     const factories = fx.getFactory.length || 40;
     const trains = fx.getTrains.length || 3;
@@ -275,6 +307,7 @@ export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0,
             if (Math.floor(t / 60000) % 5 === 0) store.insertItems(t, itemsAt(t, level));
         }
     }
+    seedDemoLog(store, {days, now});
     store.db.exec('COMMIT');
     return store;
 }

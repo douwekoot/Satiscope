@@ -116,6 +116,7 @@ export class CompanionServer {
                     source = null, // FrmSource (src/source.js): per-endpoint health for status.sources
                     icons = null, // IconStore (src/icons.js); core.js builds the real one
                     flow = null, // FlowRunner (src/flowrun.js), or { get } under --demo: the factory simulator behind /api/flow
+                    suggest = null, // the same for /api/suggest (src/flowsuggest.js): { poll }
                     recipes = null, // RecipeBook (src/recipes.js): rates for pages shown from a save; learns from live data
                     worlds = null, // { store: WorldStore, list(dir), build?(name) } (src/worlds.js); null = no world switching
                     saveDir = null, // the save folder, for listing worlds; loadSave gets { files } for one world
@@ -128,6 +129,7 @@ export class CompanionServer {
         this.plugins = plugins;
         this.cloudflared = cloudflared;
         this.flow = flow;
+        this.suggest = suggest;
         Object.assign(this, {
             source,
             mode,
@@ -362,6 +364,7 @@ export class CompanionServer {
         this.live.vehicles = extra.vehicles ?? [];
         Object.assign(this.live, stationsOf(snapshot.data));
         this.live.sink = extra.sink ?? null;
+        this.live.players = this.live.players.map((p) => ({...p, ...extra.players?.[p.name]}));
         this.live.plugins = extra.plugins ?? {heard: [], problems: []}; // what plugins add to the problem list
         this.recipes.learn(snapshot.data?.getFactory);
         this.recipes.learnLayers(this.live);
@@ -820,6 +823,19 @@ export class CompanionServer {
         }
     }
 
+    // GET /api/history/events and /api/history/trains: what happened and the train station visits of the shown world.
+    #getLog(url, res, kind) {
+        if (!this.history) return json(res, {error: 'History is not available'}, 503);
+        const num = (k) => (url.searchParams.has(k) ? Number(url.searchParams.get(k)) : undefined);
+        const world = this.worlds ? this.shown.health?.world ?? undefined : undefined;
+        try {
+            return json(res, this.history[kind]({from: num('from'), to: num('to'), world}));
+        } catch (e) {
+            if (e instanceof RangeError) return json(res, {error: e.message}, 400);
+            throw e;
+        }
+    }
+
     // GET /api/history/sessions?limit&gap: play sessions of the shown world, newest first (history.js sessions()).
     #getSessions(url, res) {
         if (!this.history) return json(res, {error: 'History is not available'}, 503);
@@ -897,15 +913,33 @@ export class CompanionServer {
         if (!this.flow) return json(res, {error: 'The simulator is not available'}, 503);
         const world = this.shown.health?.world ?? null;
         try {
-            const files = this.worlds
-                ? this.worlds.saves.find((w) => w.name === world)?.files ?? []
-                : await saveFiles(this.saveDir ?? undefined);
+            const files = await this.#worldSaves(world);
             const r = await this.flow.get(files, {world, book: this.recipes});
             if (Number(url.searchParams.get('have')) === r.saved) return json(res, {unchanged: true});
             return send(res, 200, 'application/json; charset=utf-8', r.json);
         } catch (e) {
             return json(res, {error: e.message}, 503);
         }
+    }
+
+    // GET /api/suggest: what to change, from the newest save of the world on show (src/flowsuggest.js). It takes up to a few
+    // minutes, so the answer is { running: true } until it is done. `have=<saved>` as for /api/flow.
+    async #getSuggest(url, res) {
+        if (!this.suggest) return json(res, {error: 'The simulator is not available'}, 503);
+        const world = this.shown.health?.world ?? null;
+        try {
+            const files = await this.#worldSaves(world);
+            const r = await this.suggest.poll(files, {world, book: this.recipes, areas: this.shown.live?.areas ?? []});
+            if (r.running) return json(res, {running: true});
+            if (Number(url.searchParams.get('have')) === r.saved) return json(res, {unchanged: true});
+            return send(res, 200, 'application/json; charset=utf-8', r.json);
+        } catch (e) {
+            return json(res, {error: e.message}, 503);
+        }
+    }
+
+    async #worldSaves(world) {
+        return this.worlds ? this.worlds.saves.find((w) => w.name === world)?.files ?? [] : saveFiles(this.saveDir ?? undefined);
     }
 
     #getForecast(res) {
@@ -1108,6 +1142,9 @@ export class CompanionServer {
         if (p === '/api/forecast') return this.#getForecast(res);
         if (p === '/api/resources') return this.#getResources(url, res);
         if (p === '/api/flow') return this.#getFlow(url, res);
+        if (p === '/api/suggest') return this.#getSuggest(url, res);
+        if (p === '/api/history/events') return this.#getLog(url, res, 'events');
+        if (p === '/api/history/trains') return this.#getLog(url, res, 'visits');
         if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, {error: 'History is not available'}, 503);
         if (p === '/api/models') return json(res, await listModels());
         if (p === '/api/backups') return json(res, this.backups ? await this.backups.info() : {
@@ -1214,6 +1251,7 @@ export class CompanionServer {
         this.dedicated?.stop();
         this.share?.close();
         this.flow?.close?.();
+        this.suggest?.close?.();
         for (const res of this.clients.keys()) res.end();
         this.clients.clear();
         return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));

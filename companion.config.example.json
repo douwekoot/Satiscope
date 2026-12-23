@@ -20,6 +20,7 @@
     "batteryEmpty": true,
     "derailed": true,
     "storageFull": false,
+    "players": true,
     "batteryMinutes": 10,
     "remindMin": 30,
     "quietHours": null

@@ -14,7 +14,8 @@ const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 export function exportWork({projects = [], phaseMap = {}, userTasks = [], extra = {}, done = {}}) {
     const task = (u) => {
         const subs = (extra[u.key]?.subs || []).map((s) => ({text: s.text, ...(s.done ? {done: true} : {})}));
-        return {text: u.text, ...(done[u.key] ? {done: true} : {}), ...(subs.length ? {subtasks: subs} : {})};
+        const who = extra[u.key]?.who;
+        return {text: u.text, ...(done[u.key] ? {done: true} : {}), ...(who ? {assignee: who} : {}), ...(subs.length ? {subtasks: subs} : {})};
     };
     const projectOf = (u) => extra[u.key]?.project ?? u.project ?? 'none';
     const out = {format: FORMAT, version: VERSION, projects: [], tasks: []};
@@ -99,7 +100,7 @@ export function parseWork(text) {
         }
         if (typeof t === 'string') {
             const s = str(t, at, MAX.text, 'the task');
-            return s ? {text: s, done: false, subtasks: []} : null;
+            return s ? {text: s, done: false, assignee: null, subtasks: []} : null;
         }
         if (!isObj(t)) {
             errors.push(`${at}: a task is text or an object with "text".`);
@@ -121,7 +122,8 @@ export function parseWork(text) {
             return x ? {text: x, done: d} : null;
         }).filter(Boolean);
         const d = doneOf(t.done, at);
-        return s ? {text: s, done: d, subtasks} : null;
+        const assignee = t.assignee == null ? null : str(t.assignee, `${at}.assignee`, MAX.name, '"assignee"');
+        return s ? {text: s, done: d, assignee, subtasks} : null;
     }).filter(Boolean);
 
     const data = {projects: [], tasks: tasks(raw.tasks, 'tasks')};
@@ -169,13 +171,11 @@ export function mergeWork(state, data, now = Date.now()) {
             }
             const key = `u-${now}-${n++}`;
             userTasks.push({key, text: t.text, phase: phaseId, project: projectId, area: null});
-            if (t.subtasks.length) extra[key] = {
-                subs: t.subtasks.map((s, i) => ({
-                    id: now + i + n * 1000,
-                    text: s.text,
-                    done: s.done
-                }))
+            const x = {
+                ...(t.assignee ? {who: t.assignee} : {}),
+                ...(t.subtasks.length ? {subs: t.subtasks.map((s, i) => ({id: now + i + n * 1000, text: s.text, done: s.done}))} : {}),
             };
+            if (Object.keys(x).length) extra[key] = x;
             if (t.done) done[key] = now;
             added.tasks++;
         }

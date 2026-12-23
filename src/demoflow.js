@@ -1,5 +1,7 @@
 // --demo stand-in for the factory simulator's saves: the recorded machines have no belts, so a few of them are joined
 // into small made-up lines, and the real simulator (src/flowsolve.js, src/flowview.js) works those out.
+import {viewSuggest} from './flowadvice.js';
+import {suggestFlow} from './flowsuggest.js';
 import {viewOf} from './flowview.js';
 import {RecipeBook} from './recipes.js';
 import {loadFixtures} from '../test/fixtures/load.js';
@@ -103,6 +105,28 @@ export function createDemoFlow({delayMs = 400, now = Date.now()} = {}) {
                 await new Promise((r) => setTimeout(r, delayMs)); // long enough to see it load
                 const {lines, heights, ...model} = demoFlowModel();
                 json = JSON.stringify({world, saved, ...viewOf(model, new RecipeBook(), (id) => lines.get(id) ?? [], (id) => heights.get(id) ?? null)});
+            }
+            return {json, saved};
+        },
+    };
+}
+
+/** The { poll } of src/flowrun.js for --demo: real suggestions for the made-up lines, worked out once. */
+export function createDemoSuggest({now = Date.now()} = {}) {
+    const saved = now - 4 * 60000;
+    let json = null;
+    let asked = false;
+    return {
+        async poll(files, {world, areas = []} = {}) {
+            if (world !== DEMO_WORLD) throw new Error('No save of this world on this PC');
+            if (!asked) {
+                asked = true;
+                return {running: true}; // long enough to see it work
+            }
+            if (!json) {
+                const {lines, heights, ...model} = demoFlowModel();
+                const book = new RecipeBook();
+                json = JSON.stringify({world, saved, ...viewSuggest(suggestFlow(model, book, {budgetMs: 8000}), model, book, {areas})});
             }
             return {json, saved};
         },
