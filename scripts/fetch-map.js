@@ -25,11 +25,11 @@ export const RESOURCE_ICONS = ['Iron_Ore', 'Copper_Ore', 'Limestone', 'Coal', 'C
     'Blue_Power_Slug', 'Yellow_Power_Slug', 'Purple_Power_Slug', 'Mercer_Sphere', 'Somersloop'];
 export const PUBLIC_RES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'res');
 
-/** Downloads the resource icons into `dir`; returns how many were saved. A missing or failed icon is skipped (the map draws a plain disc). */
-export async function fetchResourceIcons(dir = PUBLIC_RES) {
+/** Downloads the resource icons (or other items' images, `names` as the wiki files them) into `dir`; returns how many were saved. A missing or failed icon is skipped (the map draws a plain disc). */
+export async function fetchResourceIcons(dir = PUBLIC_RES, names = RESOURCE_ICONS) {
     await mkdir(dir, {recursive: true});
     let n = 0;
-    for (const name of RESOURCE_ICONS) {
+    for (const name of names) {
         try {
             const res = await fetch(`https://satisfactory.wiki.gg/images/${name}.png`, {headers: {'User-Agent': 'satiscope/0.1'}});
             const buf = Buffer.from(await res.arrayBuffer());

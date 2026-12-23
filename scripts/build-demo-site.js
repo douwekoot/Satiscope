@@ -1,7 +1,9 @@
 // `npm run demo:site`: the public demo as static files in dist/demo-site, for any static host (GitHub Pages).
 // It is the app built with web/demo/shim.js plus demo-data.json, recorded from a --demo companion started here.
-// No game art, no settings or files of this machine; the build fails if a local path ends up in the data.
-import {mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
+// The game art (copyright Coffee Stain Studios) is added to the built site only, never to the repo: the world map and
+// images from the wiki (scripts/fetch-map.js), and building models if `npm run buildings:extract` has run here.
+// No settings or files of this machine otherwise; the build fails if a local path ends up in the data.
+import {cp, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -13,11 +15,23 @@ const BASE = `http://127.0.0.1:${PORT}`;
 
 // Nothing of this machine's Satiscope (settings, plugins, map image) may be read into the recording.
 const home = os.homedir();
+// The one thing taken from the real settings folder: extracted building models.
+const models = process.env.APPDATA ? path.join(process.env.APPDATA, 'Satiscope', 'assets', 'models') : null;
 const temp = await mkdtemp(path.join(os.tmpdir(), 'demo-site-'));
 process.env.APPDATA = temp;
 const {startCore} = await import('../src/core.js');
 const {METRICS} = await import('../src/history.js');
 const {build} = await import('vite');
+const {fetchResourceIcons, fetchWorldMap, RESOURCE_ICONS} = await import('./fetch-map.js');
+
+// The app asks for its art at the site root; the demo sits in a folder, so these become relative.
+const PATHS = [
+    ["'/assets/", "'./assets/"],
+    ['`/assets/', '`./assets/'],
+    ["new Worker('/ink.js')", "new Worker('./ink.js')"],
+    // Item icons: the companion serves them from the game install, the site from the wiki's images.
+    ['`/api/icon/${encodeURIComponent(name)}`', "`./assets/icons/${encodeURIComponent(name.replaceAll(' ', '_'))}.png`"],
+];
 
 await build({
     configFile: path.join(ROOT, 'web', 'vite.config.js'),
@@ -31,8 +45,11 @@ await build({
             return source === '../error.gif' ? path.join(ROOT, 'web', 'logo.svg') : null;
         },
         transform(code, id) {
-            if (!id.replace(/\\/g, '/').endsWith('/web/src/main.jsx')) return null;
-            return {code: `import '../demo/shim.js';\n${code}`, map: null};
+            const file = id.replace(/\\/g, '/');
+            if (!file.includes('/web/src/')) return null;
+            let out = PATHS.reduce((c, [from, to]) => c.replaceAll(from, to), code);
+            if (file.endsWith('/web/src/main.jsx')) out = `import '../demo/shim.js';\n${out}`;
+            return out === code ? null : {code: out, map: null};
         },
     }],
 });
@@ -109,6 +126,18 @@ try {
     await core.stop();
 }
 
+// Game art, into the built site only.
+const assets = path.join(OUT, 'assets');
+await cp(path.join(ROOT, 'public', 'ink.js'), path.join(OUT, 'ink.js'));
+await fetchWorldMap(path.join(assets, 'world-map.jpg'));
+const res = await fetchResourceIcons(path.join(assets, 'res'));
+const items = [...new Set(Object.keys(data.items).map((k) => k.split('|')[0].replaceAll(' ', '_')))];
+const icons = await fetchResourceIcons(path.join(assets, 'icons'), items);
+let hasModels = false;
+if (models) await cp(models, path.join(assets, 'models'), {recursive: true}).then(() => (hasModels = true), () => {
+});
+console.log(`Game art: world map, ${res} of ${RESOURCE_ICONS.length} resource images, ${icons} of ${items.length} item icons, ${hasModels ? '' : 'no '}building models.`);
+
 // Local paths out, then check that none is left.
 let text = JSON.stringify(data);
 const esc = (s) => JSON.stringify(s).slice(1, -1);
@@ -123,7 +152,8 @@ const bad = [...local, /[A-Z]:\\\\Users\\\\/, /\/(home|Users)\/[a-z]/i, /ghp_|gi
 for (const file of await readdir(OUT, {recursive: true, withFileTypes: true})) {
     if (!file.isFile()) continue;
     const full = path.join(file.parentPath, file.name);
-    if (/\.(jpe?g|png|webp|gif|sav|sqlite)$/i.test(file.name)) problems.push(`unexpected file ${file.name}`);
+    const art = full === path.join(assets, 'world-map.jpg') || [path.join(assets, 'res'), path.join(assets, 'icons'), path.join(assets, 'models')].some((d) => full.startsWith(d + path.sep));
+    if (/\.(jpe?g|png|webp|gif|sav|sqlite)$/i.test(file.name) && !art) problems.push(`unexpected file ${file.name}`);
     if (!/\.(js|json|css|html|svg)$/.test(file.name)) continue;
     const body = await readFile(full, 'utf8');
     for (const b of bad) if (typeof b === 'string' ? body.includes(b) : b.test(body)) problems.push(`${file.name} contains ${b}`);

@@ -13,7 +13,7 @@ export function useNodeIcons() {
     const [, bump] = useState(0);
     useEffect(() => {
         let live = true;
-        for (const n of window.satiscopeDemo ? [] : NAMES) {
+        for (const n of NAMES) {
             if (cache.has(n)) continue;
             cache.set(n, null);
             const img = new Image();

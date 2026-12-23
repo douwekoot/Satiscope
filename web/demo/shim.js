@@ -2,8 +2,6 @@
 // browser from demo-data.json, recorded from `--demo` at build time. Imported before the app, only in that build.
 import {checkNeeds, resourcesOf, whereItem} from '../../src/resources.js';
 
-window.satiscopeDemo = true; // pages ask for no game art, which the site does not ship
-
 const OFF = 'Not available in the online demo';
 const realFetch = window.fetch.bind(window);
 const DAY = 86400000;
@@ -121,7 +119,6 @@ window.fetch = (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, window.location.href);
     if (url.origin !== window.location.origin || url.pathname.endsWith('demo-data.json')) return realFetch(input, init);
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/share/')) return answer(url, init);
-    if (url.pathname.startsWith('/assets/') && !url.pathname.includes('/assets/index')) return Promise.resolve(new Response('', {status: 404}));
     return realFetch(input, init);
 };
 
