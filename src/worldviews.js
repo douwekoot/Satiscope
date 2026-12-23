@@ -3,6 +3,7 @@
 import {saveSetting} from './config.js';
 import {deleteWorldState, loadLastState, loadWorldState} from './laststate.js';
 import {staticLayers} from './geometry.js';
+import {Doctor} from './doctor.js';
 import {saveNameOf} from './backups.js';
 import {chooseOwner, detectPlaying, listSaveWorlds, worldName} from './worlds.js';
 
@@ -133,6 +134,22 @@ export class WorldViews {
         }));
     }
 
+    /** New live data from the dedicated server: build its view again. */
+    update(name) {
+        return (this.queue = this.queue.catch(() => {
+        }).then(async () => {
+            if (this.view?.name !== name) return;
+            const view = await this.build(name);
+            if (!view || this.view?.name !== name || this.store.data.pick !== name) return;
+            const moved = JSON.stringify(view.static) !== JSON.stringify(this.view.static);
+            this.view = view;
+            const s = this.server;
+            s.broadcastLive();
+            s.broadcast('status', s.status());
+            if (moved) s.broadcast('static', {at: Date.now()});
+        }));
+    }
+
     #announce() {
         const s = this.server;
         s.broadcast('status', s.status());
@@ -154,7 +171,12 @@ export class WorldViews {
         if (made || this.source.build) {
             const r = made ?? await this.source.build(name);
             if (!r) return null;
-            return {name, ...s.dataBundle(r.data, {time: r.time}, {file: null, time: r.time, rates: 'game'}), static: r.static, from: 'save', time: r.time};
+            const bundle = s.dataBundle(r.data, {time: r.time}, {file: null, time: r.time, rates: 'game'}, r.live ? r.history : null);
+            if (r.live) {
+                this.feedDoctor ??= new Doctor(s.doctorOpts);
+                bundle.live.doctor = this.feedDoctor.update(r.data, bundle.live.areas, {now: r.time});
+            }
+            return {name, ...bundle, static: r.static, from: r.live ? 'live' : 'save', time: r.time};
         }
         // The dedicated server's newest save wins over an older one on this PC.
         const local = this.saves.find((w) => w.name === name);

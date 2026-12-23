@@ -28,6 +28,8 @@ import {DiscordHook} from './discord.js';
 import {PlayerWatch, playerAlert} from './players.js';
 import {AlertEngine, inQuietHours} from './alerts.js';
 import {DedicatedApi, dpapiServerStore, memoryServerStore, probeCertificate} from './dedicated.js';
+import {ServerFeed} from './serverfeed.js';
+import {runStart} from './serverstart.js';
 import {ServerWatch, factorySummary} from './serverwatch.js';
 import {DiskCopies, MemoryCopies} from './servercopies.js';
 import {frmFromSave} from './savesource.js';
@@ -161,6 +163,9 @@ export async function startCore(o = {}) {
                 apiFor: () => api,
                 probe: async () => fake.DEMO_FINGERPRINT,
                 probeFrm: async () => true,
+                runStart: async () => {
+                    api.world.down = false;
+                },
                 installFrm: async () => ({opened: true}),
                 copies: new MemoryCopies([]),
                 persist: () => {
@@ -198,6 +203,10 @@ export async function startCore(o = {}) {
                 } : null,
                 copies: new DiskCopies(USER_DIR ? path.join(own, 'server-backups') : null),
                 stateFile: path.join(own, 'server-history.json'),
+                runStart,
+                feed: new ServerFeed(),
+                viewed: (name) => server.worlds?.store.data.pick === name,
+                fed: (name) => server.worlds?.update(name),
                 persist: (block) => settingsFile && saveSetting(settingsFile, 'server', block),
                 localWorlds: async () => (await server.worlds.scan()).filter((w) => w.files.length)
                     .map((w) => ({name: w.name, time: w.time, playSeconds: w.playSeconds, file: w.files[0].file})),
@@ -353,6 +362,7 @@ export async function startCore(o = {}) {
     const vehicleWatch = new VehicleWatch();
     const playerWatch = new PlayerWatch({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'players')});
     const sinkWatch = new SinkWatch();
+    const demoLines = demo ? (await import('./demolines.js')).DEMO_LINES : null;
     const onSnapshot = (snap, hist) => {
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
         const name = [].concat(snap.data.getSessionInfo ?? [])[0]?.SessionName?.trim() || null;
@@ -369,6 +379,7 @@ export async function startCore(o = {}) {
         const summary = analyze(hist);
         const pausedNow = !![].concat(snap.data.getSessionInfo ?? [])[0]?.IsPaused;
         const extra = {vehicles: vehicleWatch.update(snap.data, snap.time, {paused: pausedNow}), sink: sinkWatch.update(snap.data, snap.time, {paused: pausedNow}), plugins: plugins?.problems()};
+        if (demoLines) extra.lines = demoLines;
         summary.vehicles = vehicleSummary(extra.vehicles);
         const text = formatSummary(summary);
         retries = 0;

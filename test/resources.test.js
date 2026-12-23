@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {resourcesOf, checkNeeds} from '../src/resources.js';
+import {resourcesOf, checkNeeds, whereItem} from '../src/resources.js';
+import {burnOf} from '../src/fuel.js';
+import {DEMO_LINES} from '../src/demolines.js';
 import {areasOf} from '../src/areas.js';
 import {liveLayers} from '../src/geometry.js';
 import {loadFixtures} from './fixtures/load.js';
@@ -89,7 +91,7 @@ test('resources: runs on the recorded fixtures and ignores bad input', () => {
     const b = resourcesOf(l, areasOf(l, {circuits: d.getPower}));
     assert.ok(b.items.length > 0);
     assert.ok(b.items.some((i) => i.stock > 0));
-    assert.deepEqual(resourcesOf({}, []), {items: [], worldFrom: 'machines', areas: []});
+    assert.deepEqual(resourcesOf({}, []), {items: [], lines: [], worldFrom: 'machines', areas: []});
     assert.equal(checkNeeds(b, {area: 'nope'}, [{name: 'x'}, null]).ok, true);
 });
 
@@ -145,4 +147,60 @@ test('whereItem lists containers, makers, users and extractors with ids', async 
     assert.equal(w.users[0].ids[0], 'h2');
     assert.equal(whereItem(live, areas, 'Iron Ore').extractors[0].id, 'e1');
     assert.equal(whereItem(live, areas, 'Nothing').containers.length, 0);
+});
+
+const near = (a, b, tol = 0.06) => assert.ok(Math.abs(a - b) <= tol, `${a} is not ${b}`);
+/* What the lines make and use of an item together. */
+const sums = (lines, key) => {
+    const by = new Map();
+    for (const l of lines) for (const [name, n] of l[key]) by.set(name, (by.get(name) ?? 0) + n);
+    return by;
+};
+
+test('resources: what a generator burns, from its own inventory and the game rates', () => {
+    const coal = {
+        Name: 'Coal-Powered Generator', LoadPercentage: 100, CurrentPotential: 200, FuelResource: 'Solid', ProductionCapacity: 150,
+        Supplement: {Name: 'Water', CurrentConsumed: 90, MaxConsumed: 90},
+        FuelInventory: [{Name: 'Water', Amount: 50}, {Name: 'Compacted Coal', Amount: 12}],
+    };
+    assert.deepEqual(burnOf(coal), {burn: [['Compacted Coal', 14.29, 14.29], ['Water', 90, 90]], waste: []});
+    assert.deepEqual(burnOf({...coal, LoadPercentage: 0}).burn, [['Compacted Coal', 0, 14.29], ['Water', 0, 90]]);
+    // A Biomass Burner burns by the power it gives: 20 MW x 60 / 180 MJ at full load.
+    const bio = {Name: 'Biomass Burner', LoadPercentage: 50, ProductionCapacity: 20, FuelInventory: '[{"Name":"Biomass","Amount":3}]', AvailableFuel: [{Name: 'Biomass', Amount: 180}], Supplement: {Name: 'N/A'}};
+    assert.deepEqual(burnOf(bio).burn, [['Biomass', 3.33, 6.67]]);
+    const nuclear = {Name: 'Nuclear Power Plant', LoadPercentage: 100, CurrentPotential: 100, FuelInventory: [{Name: 'Uranium Fuel Rod', Amount: 1}]};
+    assert.deepEqual(burnOf(nuclear), {burn: [['Uranium Fuel Rod', 0.2, 0.2]], waste: [['Uranium Waste', 10, 10]]});
+    assert.deepEqual(burnOf({Name: 'Geothermal Generator', LoadPercentage: 100}), {burn: [], waste: []});
+    assert.deepEqual(burnOf(undefined), {burn: [], waste: []});
+});
+
+test('resources: recipe lines add up to made and used, per area too, with what generators burn', () => {
+    const d = loadFixtures();
+    const l = liveLayers(d);
+    const b = resourcesOf({...l, items: []}, areasOf(l, {circuits: d.getPower}));
+    assert.ok(b.lines.length > 5);
+    for (const scope of [b, ...b.areas]) {
+        const made = sums(scope.lines, 'out'), used = sums(scope.lines, 'in');
+        for (const r of scope.items) {
+            near(r.used, used.get(r.name) ?? 0, 0.1);
+            if (made.has(r.name)) near(r.made, made.get(r.name), 0.1);
+        }
+        assert.ok(scope.lines.every((x) => [...x.in, ...x.out].every(([, n]) => n > 0)), 'nothing that stands still');
+    }
+    const plant = b.areas.find((a) => a.lines.some((x) => x.sink));
+    assert.deepEqual(plant.lines, [{name: 'Generators', in: [['Coal', 120], ['Water', 360]], out: [], sink: true}]);
+    const coal = row(plant.items, 'Coal');
+    assert.deepEqual([coal.used, coal.useMax], [120, 120]);
+    const w = whereItem(l, areasOf(l, {circuits: d.getPower}), 'Coal');
+    assert.ok(w.users.some((u) => u.building === 'Coal-Powered Generator' && u.count === 8 && u.perMin === 120 && u.ids.length === 8));
+});
+
+test('resources: the made-up demo lines add up to the recorded item table', () => {
+    const items = liveLayers(loadFixtures()).items;
+    const made = sums(DEMO_LINES, 'out'), used = sums(DEMO_LINES, 'in');
+    for (const i of items) {
+        if (made.has(i.name)) near(made.get(i.name), i.made, 0.1);
+        near(used.get(i.name) ?? 0, i.used, Math.max(0.15, i.used * 0.01));
+    }
+    assert.equal(resourcesOf({items, lines: DEMO_LINES}).lines, DEMO_LINES);
 });

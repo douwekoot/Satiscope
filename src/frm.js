@@ -17,7 +17,7 @@ export async function fetchEndpoint(endpoint, {host = DEFAULT_HOST, timeoutMs = 
     const url = `${host}/${endpoint}`;
     let res;
     try {
-        res = await fetch(url, {signal: AbortSignal.timeout(timeoutMs)});
+        res = await fetch(url, {signal: AbortSignal.timeout(timeoutMs), redirect: 'error'});
     } catch (err) {
         const timedOut = err.name === 'TimeoutError' || err.name === 'AbortError';
         throw new FrmError(

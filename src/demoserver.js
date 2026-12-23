@@ -129,6 +129,8 @@ export function seedDemoServer(watch, {now = watch.now()} = {}) {
         samples.push([ago(m), off ? 'off' : slow ? 'slow' : 'ok', off ? null : Math.round(tick * 10) / 10, off ? null : players]);
     }
     watch.samples = samples;
+    watch.mods = {key: 'demo', list: [['Ficsit Remote Monitoring', 'FicsitRemoteMonitoring', '1.4.2'], ['Satisfactory Mod Loader', 'SML', '3.11.0'], ['Refined Power', 'RefinedPower', '3.3.1']]
+        .map(([name, reference, version]) => ({name, reference, version}))};
     watch.activity = [
         [ago(2), 'Autosave'], [ago(22), 'A player joined, 2 connected'], [ago(35), 'Backed up to this PC'],
         [ago(163), 'Saved “Before coal power”'], [ago(196), 'Server restarted'], [ago(213), 'Everyone left, world paused'], [ago(300), 'Running slow for 1 h 12 min'],

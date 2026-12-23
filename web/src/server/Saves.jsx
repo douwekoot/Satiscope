@@ -80,6 +80,13 @@ function SaveTable({s, ask}) {
                                                 disabled: !r.server || away || r.session === s.state?.autoLoad,
                                                 onClick: () => act('autoload', {key: r.key}, `${r.session} loads when the server starts`),
                                             },
+                                            {
+                                                key: 'delete',
+                                                label: 'Delete from the server…',
+                                                danger: true,
+                                                disabled: !r.server || away,
+                                                onClick: () => ask('delete', r),
+                                            },
                                         ],
                                     }}
                                 >

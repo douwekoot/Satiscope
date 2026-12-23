@@ -135,7 +135,7 @@ export function StatusLine({onWorlds}) {
     else if (world?.away) {
         const back = world.playing ?? world.followed;
         s = {
-            icon: 'device-floppy', label: world.playing || c.status.game?.running ? 'Saved' : 'Game not running', detail: dated,
+            icon: world.from === 'live' ? 'refresh' : 'device-floppy', label: world.from === 'live' ? 'Live from the server' : world.playing || c.status.game?.running ? 'Saved' : 'Game not running', detail: dated,
             there: world.playingProblems, action: back ? link(`Back to ${labelOf(world, back)}`, null) : null,
         };
     } else if (gs === 'live') s = {label: '', detail: `${name}, updated ${secs ?? 0} s ago`};

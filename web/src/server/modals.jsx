@@ -1,6 +1,6 @@
 // The Server page's dialogs: settings, and the confirmations for restart, load, restore and upload.
 import {useEffect, useState} from 'react';
-import {App as AntApp, Button, Checkbox, Divider, Flex, Form, InputNumber, Modal, Popconfirm, Radio, Select, Switch, Typography} from 'antd';
+import {App as AntApp, Button, Checkbox, Divider, Flex, Form, Input, InputNumber, Modal, Popconfirm, Radio, Select, Switch, Typography} from 'antd';
 import {addressOf, getServer, isAway, playtime, postServer, useAct, when} from './shared.jsx';
 
 const row = (label, control) => <Flex key={label} justify="space-between" align="center" gap={16} className="sv-row"><span>{label}</span>{control}</Flex>;
@@ -15,6 +15,7 @@ function SettingsForm({s, onClose, reconnect}) {
     const [busy, setBusy] = useState(false);
     const [start] = useState(() => ({
         autosaveSec: s.options?.autosaveSec, autosaveOnLeave: !!s.options?.autosaveOnLeave, autoPause: !!s.options?.autoPause,
+        live: !!s.live, startKind: s.start?.kind ?? '', startUser: s.start?.user ?? '', startName: s.start?.name ?? '', startPort: s.start?.port ?? 22,
         autoRestart: s.autoRestart, every: s.backup.enabled ? s.backup.intervalMin : 0, keep: s.backup.keep, alerts: s.alerts,
     }));
     const [v, setV] = useState(start);
@@ -26,7 +27,8 @@ function SettingsForm({s, onClose, reconnect}) {
         setBusy(true);
         const changed = {};
         for (const k of ['autosaveSec', 'autosaveOnLeave', 'autoPause']) if (canWrite && v[k] !== start[k]) changed[k] = v[k];
-        let ok = await act('settings', {autoRestart: v.autoRestart, backup: {enabled: v.every > 0, ...(v.every > 0 ? {intervalMin: v.every} : {}), keep: v.keep}, alerts: v.alerts},
+        const startOn = v.startKind ? {kind: v.startKind, user: v.startUser, name: v.startName, port: v.startPort} : null;
+        let ok = await act('settings', {live: v.live, start: startOn, autoRestart: v.autoRestart, backup: {enabled: v.every > 0, ...(v.every > 0 ? {intervalMin: v.every} : {}), keep: v.keep}, alerts: v.alerts},
             Object.keys(changed).length ? undefined : 'Server settings saved');
         if (ok && Object.keys(changed).length) ok = await act('options', changed, 'Server settings saved');
         setBusy(false);
@@ -42,6 +44,21 @@ function SettingsForm({s, onClose, reconnect}) {
             {row('Autosave when a player leaves', toggle('autosaveOnLeave', 'Autosave when a player leaves', !canWrite))}
             {row('Pause when nobody is connected', toggle('autoPause', 'Pause when nobody is connected', !canWrite))}
             {row(AUTO_LABEL, toggle('autoRestart', AUTO_LABEL))}
+            <Divider/>
+            {head('Factory')}
+            {row('Read it live from FRM on the server', toggle('live', 'Read the factory live from FRM on the server'))}
+            <Divider/>
+            {head('Starting a stopped server')}
+            {row('Start with', choose('startKind', 'Start with', [{value: '', label: 'Off'}, {value: 'docker', label: 'Docker over SSH'}, {value: 'systemd', label: 'systemd over SSH'}]))}
+            {v.startKind ? (
+                <>
+                    {row('SSH user', <Input value={v.startUser} onChange={(e) => set('startUser', e.target.value)} aria-label="SSH user" style={{width: 160}}/>)}
+                    {row(v.startKind === 'docker' ? 'Container name' : 'Service name',
+                        <Input value={v.startName} onChange={(e) => set('startName', e.target.value)} aria-label={v.startKind === 'docker' ? 'Container name' : 'Service name'} style={{width: 160}}/>)}
+                    {row('SSH port', <InputNumber value={v.startPort} onChange={(x) => set('startPort', x ?? 22)} min={1} max={65535} aria-label="SSH port" style={{width: 160}}/>)}
+                    <div className="sub">Uses your own SSH key. Log in once by hand first, without a password prompt.</div>
+                </>
+            ) : null}
             <Divider/>
             {head('Backups to this PC')}
             {row('Back up', choose('every', 'Back up', backups))}
@@ -140,6 +157,17 @@ export function ConfirmModal({s, q, onClose}) {
             </>
         );
         go = () => run('load', {key: r.key, saveFirst, ...sure}, 'Loading the save');
+    } else if (q.kind === 'delete') {
+        title = `Delete ${r.name}?`;
+        label = 'Delete';
+        body = <p>Saved {when(r.time).toLowerCase()}. It is deleted from the server. A copy is kept on this PC.</p>;
+        go = () => run('delete-save', {key: r.key, confirm: true}, 'Save deleted from the server');
+    } else if (q.kind === 'start') {
+        title = 'Start the server';
+        label = 'Start';
+        off = !s.canStart;
+        body = <p>Runs <Typography.Text code>{s.start?.kind === 'docker' ? `docker start ${s.start.name}` : `systemctl start ${s.start?.name}`}</Typography.Text> on <span className="num">{s.address?.host}</span> over SSH.</p>;
+        go = () => run('start', {confirm: true}, 'Starting the server');
     } else {
         const restore = q.kind === 'restore';
         title = restore ? 'Put this backup back on the server?' : 'Upload a save';
