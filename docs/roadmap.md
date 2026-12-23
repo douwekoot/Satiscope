@@ -1,6 +1,6 @@
 # Roadmap
 
-Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-20 against a1-test.
+Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-23 against a1-test.
 
 Order: Step 0, Solo, Multiplayer, Server, public launch.
 
@@ -31,11 +31,11 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 ## Open
 
 - Multiplayer gaps: real cloudflared tunnel test.
-- Live planner: link to Satisfactory Tools (decided 2026-12-14). Add the link in the app.
+- Planning: link to Satisfactory Tools (decided 2026-12-14) and import its plans, with plan versus reality (decided 2026-12-23). Neither is built.
 - Drones and trucks: check the fields against real game data.
 - Factory simulator: the core is built (`src/flow*.js`) and shown as the Map's Predicted speed layer (not yet tried in the real app). On the first real save its machine speeds were 9.0 points off on average, against 36.3 for the best simple guess (4.5 after fixes made on that same save). On four older saves of the same world it was 2.7 to 9.3 points off on the first run.
 - Rebuild suggestions: the engine is built (`src/flowsuggest.js`, `npm run flow:suggest`), without UI. It has not been compared with a real rebuild yet. Next: decide where it appears in the app (mock-up first).
-- Factory timeline, plan versus reality.
+- Not built: factory timeline, train analytics, per-player stats, small save repairs, Linux and Steam Deck.
 - Second-model review of the share port rate limit fix (15b42d2) is still pending.
 - Plugin follow-ups: try one in the real app, decide on WebRTC in plugin pages, reload the plugin folder without a restart.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
@@ -44,9 +44,9 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 ## Next
 
 1. Close the Multiplayer gaps.
-2. Add the Satisfactory Tools link for the planner.
+2. Add the Satisfactory Tools link and plan import.
 3. Check drones and trucks against real game data.
-4. Server division: remote admin, players, mods, uptime alerts.
+4. Server division is built (admin, players, mods, options, backups, alerts); try it again on a real server.
 5. Public launch: make the repo public, signing, release pipeline, README screenshot, website.
 6. Custom installer after public launch: setup-card design from Manual (step cards, not started). Today's installer stays Inno Setup.
 
@@ -56,5 +56,6 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - In-game pins.
 - Faster polling, push and a live minimap: blocked on FRM issue 337.
 - Website: until public launch.
+- Trend tips: scrapped (2026-12-23).
 
 More in `docs/agent-context.md`.
