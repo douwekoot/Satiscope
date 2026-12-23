@@ -76,6 +76,41 @@ export function adviceOf(advice, model, book, {areaOf} = {}) {
     });
 }
 
+/** What a change takes, short: "14 belts, 6 power shards". */
+function needsOf(cost) {
+    const out = [
+        cost.belts && many(cost.belts, 'belt'), cost.pipes && many(cost.pipes, 'pipe'), cost.machines && many(cost.machines, 'machine'),
+        cost.miners && many(cost.miners, 'miner'), cost.sinks && many(cost.sinks, 'Smart Splitter'), cost.shards > 0 && many(cost.shards, 'power shard'),
+        cost.links && 'power lines',
+    ].filter(Boolean);
+    return out.join(', ') || 'Nothing to build';
+}
+
+/**
+ * The suggestions for the app (GET /api/suggest): the words of adviceOf with their figures. `areas`: live.areas, whose
+ * boxes (cm) name the place of a change.
+ */
+export function viewSuggest(advice, model, book, {areas = []} = {}) {
+    const nodes = new Map(model.nodes.map((n) => [n.id, n]));
+    const areaOf = (n) => areas.find((a) => a.box && n.x >= a.box[0] && n.x <= a.box[2] && n.y >= a.box[1] && n.y <= a.box[3])?.name;
+    const said = adviceOf(advice, model, book, {areaOf});
+    return {
+        base: {full: advice.base.full, machines: advice.base.machines},
+        complete: advice.complete !== false,
+        plan: advice.plan.map((p) => ({at: p.at, share: p.share})),
+        suggestions: advice.suggestions.map((s, k) => {
+            const ids = s.faster.length ? s.faster : s.steps.flatMap((x) => x.ids ?? []);
+            const first = ids.map((id) => nodes.get(id)).find(Boolean);
+            return {
+                ...said[k],
+                title: said[k].title.replace(/ \([\d.]+% of the factory\)$/, ''),
+                share: s.now.share, later: s.later?.share ?? null, mw: s.now.mw, draw: s.draw, shards: s.cost.shards,
+                faster: s.faster.length, slower: s.slower.length, needs: needsOf(s.cost), area: (first && areaOf(first)) || null, ids,
+            };
+        }),
+    };
+}
+
 /** Everything as plain text. */
 export function adviceText(advice, model, book, opts = {}) {
     const lines = [`${whole(advice.base.full)} of ${whole(advice.base.machines)} machines run at full speed.`];

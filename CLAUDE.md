@@ -190,7 +190,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   head lift, no pressure), while the game favours some machines; a line that ran dry just before the save still measures its
   old speed; fuses are not worked out; node purity comes from the last known state, else normal. Tests: `test/flow.test.js`
   compares random factories with an item-by-item simulation (`test/helpers/beltsim.js`).
-- Rebuild suggestions (no UI yet, only `npm run flow:suggest`): `src/flowsuggest.js` (pure) `suggestFlow(model, book)` follows
+- Rebuild suggestions (Doctor > Improvements through `GET /api/suggest`, `web/src/improve.jsx`; also `npm run flow:suggest`): `src/flowsuggest.js` (pure) `suggestFlow(model, book)` follows
   each cause up to four changes deep (faster belts and pipes, clocks, more machines or a better miner, power, resume, an
   overflow to an AWESOME Sink), solves each try, cuts it down to what is used and ranks by gain, the lower of now (5 min) and
   after an hour. Gain is sink points per minute of net products plus MW, as part of the whole factory; raw resources, liquids
@@ -299,6 +299,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   (`USER_DIR/history.sqlite`, gitignored in the project folder); `--demo` uses memory seeded by `demo.seedDemoHistory`.
   `sessions()` splits the samples into play sessions for `GET /api/history/sessions` (session recap; not on the share port). Config key `history`; changed through `POST /api/settings` (`cleanHistorySettings`). If `node:sqlite` fails to load
   the companion runs without history.
+- `src/eventlog.js` `EventWatch` (fed by core.js after `updateSnapshot`): building, fuse, derail and full-storage events and train station visits, stored in two more history tables. Never measures across a gap or a pause. Web: `pages/Timeline.jsx` (from Overview), `analytics.jsx` + pure `trainstats.js` (Transport > Analytics). Host only.
 - `src/forecast.js`: rule-based power forecast, `forecastOf` (least-squares trend of `powerUsedMW` over `windowMin` of
   history + live battery flow from the Summary: level ok/watch/warn, minutes to the limit, battery time left). Served at
   `GET /api/forecast`; config key `forecast` (`windowMin`, `watchMinutes`, `warnMinutes`), changed through
