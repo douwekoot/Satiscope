@@ -55,9 +55,19 @@ try {
         const d = await get(`/api/${p}`, null);
         if (d !== null) common[p] = d;
     }
+    const to = Date.now();
     common['history/sessions'] = await get('/api/history/sessions?limit=100');
     const log = {};
     for (const what of ['events', 'trains']) log[what] = await get(`/api/history/${what}?from=0`);
+    // Item history at the three ranges of web/src/itemhistory.jsx, and one week's recap either way.
+    const items = {};
+    for (const {name} of (await get('/api/resources')).items) {
+        for (const [hours, step] of [[1, 300], [24, 900], [168, 3600]]) {
+            items[`${name}|${step}`] = await get(`/api/history/items?item=${encodeURIComponent(name)}&from=${to - hours * 3600000}&to=${to}&step=${step}`);
+        }
+    }
+    const recap = {};
+    for (const compare of ['window', 'session']) recap[compare] = await get(`/api/history/recap?from=${to - 7 * 86400000}&to=${to}&compare=${compare}`);
     const repair = await get('/api/repair', null);
     if (repair) {
         common.repair = repair;
@@ -65,7 +75,6 @@ try {
     }
     const serverHistory = {};
     for (const range of ['3h', '24h', '7d']) serverHistory[range] = await get(`/api/server/history?range=${range}`);
-    const to = Date.now();
     const series = await get(`/api/history?from=${to - 3 * 86400000}&to=${to}&step=60`);
 
     const overview = await get('/api/worlds');
@@ -95,7 +104,7 @@ try {
             await new Promise((r) => setTimeout(r, 500));
         }
     }
-    data = {capturedAt: Date.now(), followed, metrics: METRICS, common, worlds, series, serverHistory, log};
+    data = {capturedAt: Date.now(), followed, metrics: METRICS, common, worlds, series, serverHistory, log, items, recap};
 } finally {
     await core.stop();
 }

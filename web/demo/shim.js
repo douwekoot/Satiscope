@@ -98,6 +98,11 @@ async function answer(url, init) {
     if (p === '/api/history') return json(history(data, url.searchParams));
     if (p === '/api/resources') return resources(shown.live, url.searchParams);
     if (p === '/api/server/history') return json(data.serverHistory[url.searchParams.get('range') ?? '24h'] ?? data.serverHistory['24h']);
+    if (p === '/api/history/items') {
+        const d = data.items[`${url.searchParams.get('item')}|${url.searchParams.get('step')}`];
+        return d ? json(d) : json({error: OFF}, 404);
+    }
+    if (p === '/api/history/recap') return json(data.recap[url.searchParams.get('compare') ?? 'window']);
     if (p === '/api/history/events' || p === '/api/history/trains') {
         const q = url.searchParams;
         const to = Number(q.get('to') ?? Date.now());
