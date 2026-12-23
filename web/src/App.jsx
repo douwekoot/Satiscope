@@ -48,6 +48,7 @@ import Simple from './pages/Simple.jsx';
 
 import ErrorBoundary from './ErrorBoundary.jsx';
 import {useStore} from './store.js';
+import {markSeen} from './recapseen.js';
 import AppContextMenu from './contextmenu.jsx';
 import './styles.css';
 import './pages.css';
@@ -387,6 +388,15 @@ function Shell() {
     const [recap, setRecap] = useState(false);
     const openWorlds = () => setWorlds(true);
     const shownWorld = c.status?.world?.shown ?? ''; // pages start over when another world comes on screen
+    // Remember when the app was last open, for the recap's While away.
+    const known = !!c.status;
+    useEffect(() => {
+        if (!known) return undefined;
+        const mark = () => document.visibilityState === 'visible' && markSeen();
+        mark();
+        const id = setInterval(mark, 60000);
+        return () => clearInterval(id);
+    }, [known, shownWorld]);
     const empty = noWorlds(c.status);
     // On a phone a horizontal menu collapsed to one page and "â€¦"; the pages go in a drawer instead.
     const serverTab = useServerTab();
@@ -478,7 +488,7 @@ function Shell() {
                     {page === 'overview' && !guest && !empty ? (
                         <>
                             <Button onClick={() => go('timeline')}>Timeline</Button>
-                            <Button onClick={() => setRecap(true)}>Session recap</Button>
+                            <Button onClick={() => setRecap(true)}>Recap</Button>
                         </>
                     ) : null}
                     {page === 'server' || guest ? null : <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}

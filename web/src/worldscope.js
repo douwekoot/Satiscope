@@ -2,7 +2,7 @@
 // original keys, so nothing is moved; every other world gets `<key>::<world>`. Pins, networks, categories and area
 // icons were per world already (`sc-pins-<world>` and friends).
 export const WORLD_KEYS = ['sc-work-done', 'sc-work-extra', 'sc-work-projects', 'sc-work-user', 'sc-work-phases',
-    'sc-work-scope', 'sc-hidden', 'sc-doc-auto', 'sc-factories', 'sc-map-view', 'sc-st-area', 'sc-simple-work', 'sc-res-area', 'sc-res-check', 'sc-res-where', 'sc-res-plans', 'sc-flow-area'];
+    'sc-work-scope', 'sc-hidden', 'sc-doc-auto', 'sc-factories', 'sc-map-view', 'sc-st-area', 'sc-simple-work', 'sc-res-area', 'sc-res-check', 'sc-res-where', 'sc-res-plans', 'sc-recap-seen', 'sc-flow-area'];
 const NAMED = ['sc-pins-', 'sc-nets-', 'sc-nets-hidden-', 'sc-cats-', 'sc-cats-hidden-', 'sc-area-icons-'];
 const BACKUP = 'sc-backup-pre-worlds';
 

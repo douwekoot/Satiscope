@@ -16,6 +16,7 @@ import {C} from '../theme.js';
 import {Figs} from '../parts.jsx';
 import Containers from './Containers.jsx';
 import Plans from './Plans.jsx';
+import ItemHistory from '../itemhistory.jsx';
 
 const POLL_MS = 10000;
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), 1).replace(/\.0$/, '');
@@ -216,6 +217,7 @@ export default function Resources({go}) {
                                 .filter((x) => x.perMin > 0).sort((a, b) => b.perMin - a.perMin)[0] ?? null)
                             : `${signed(selected.netMax)}/min ${selected.name}`}</div>
                     </div>
+                    <ItemHistory name={selected.name}/>
                     {!byArea.length && where_ && !whereRows.length ? (
                         <div className="sub">Not in any area and in no container.</div>
                     ) : (
