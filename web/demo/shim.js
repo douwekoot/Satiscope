@@ -217,11 +217,39 @@ async function act(data, p, body) {
         case '/api/share/discord':
             return share({...common.share, discord: body.url == null ? data.share.off.discord : data.share.discord});
         default: {
+            if (p.startsWith('/api/server/')) return serverAction(data, p.slice('/api/server/'.length), body);
             const recorded = data.actions[p];
             if (recorded) return json(recorded.body, recorded.status);
         }
     }
     return json({error: OFF}, 403);
+}
+
+// The Server page's buttons. The server is made up, so a change shows on the page and goes nowhere else.
+function serverAction(data, what, body) {
+    const common = data.common;
+    let server = common.server;
+    let result = null;
+    const recorded = data.actions[`/api/server/${what}`];
+    if (recorded?.status === 200) {
+        const {saves, activity, backup, lastAutosave} = recorded.body.server;
+        server = {...server, saves, activity, backup, lastAutosave};
+        result = recorded.body.result;
+    }
+    if (what === 'settings') {
+        for (const k of ['live', 'autoRestart']) if (k in body) server = {...server, [k]: body[k]};
+        for (const k of ['backup', 'alerts']) if (body[k]) server = {...server, [k]: {...server[k], ...body[k]}};
+    }
+    if (what === 'options') server = {...server, options: {...server.options, ...body}};
+    if (what === 'autoload') server = {...server, state: {...server.state, autoLoad: server.saves.find((x) => x.key === body.key)?.session ?? server.state.autoLoad}};
+    if (what === 'delete-save') server = {...server, saves: server.saves.filter((x) => x.key !== body.key)};
+    if (what === 'advanced-apply') {
+        const a = common['server/advanced'];
+        common['server/advanced'] = {enabled: true, settings: {...a.settings, ...body.settings}};
+    }
+    common.server = server;
+    emit('server', server);
+    return json({result, server});
 }
 
 async function answer(url, init) {

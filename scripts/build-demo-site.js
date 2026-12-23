@@ -85,6 +85,13 @@ try {
         if (d !== null) common[p] = d;
     }
     const to = Date.now();
+    // The server's factory is read on the first ask and ready a moment later.
+    for (let i = 0; i < 30 && ['none', 'reading'].includes(common['server/factory']?.status); i++) {
+        await new Promise((r) => setTimeout(r, 200));
+        common['server/factory'] = await get('/api/server/factory');
+    }
+    common.server = await get('/api/server'); // now with the factory in it
+    common['server/advanced'] = await get('/api/server/advanced');
     common['history/sessions'] = await get('/api/history/sessions?limit=100');
     const log = {};
     for (const what of ['events', 'trains']) log[what] = await get(`/api/history/${what}?from=0`);
