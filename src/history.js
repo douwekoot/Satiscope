@@ -1,6 +1,7 @@
 // Saved history: one compact sample of the Summary per minute in a small SQLite file (built-in node:sqlite,
 // Node >= 22.13), so graphs can look back hours or days. Only counts and totals are kept, never positions, and a
-// name only for the single biggest item. Retention is applied on every write: rows older than `retentionDays` are
+// name only for the single biggest item. Two more tables hold what src/eventlog.js sees: events (with the names of
+// factories, trains and storage) and train station visits. Retention is applied on every write: rows older than `retentionDays` are
 // deleted. retentionDays 0 = off: nothing is recorded and nothing is kept.
 import {existsSync, mkdirSync, renameSync, rmSync, statSync} from 'node:fs';
 import path from 'node:path';
@@ -156,6 +157,12 @@ export class HistoryStore {
         const names = [...COLUMNS, ...(this.worlds ? ['world'] : [])];
         this.insertSql = this.db.prepare(
             `INSERT OR REPLACE INTO samples (t, ${names.join(', ')}) VALUES (?, ${names.map(() => '?').join(', ')})`);
+        this.db.exec(`CREATE TABLE IF NOT EXISTS events (t INTEGER, end INTEGER, world TEXT, kind TEXT, name TEXT, delta REAL, ids TEXT);
+            CREATE INDEX IF NOT EXISTS events_at ON events (world, t);
+            CREATE TABLE IF NOT EXISTS visits (t INTEGER, world TEXT, train TEXT, name TEXT, route TEXT, stop TEXT, travel REAL, wait REAL, load REAL);
+            CREATE INDEX IF NOT EXISTS visits_at ON visits (world, t)`);
+        // An event that was going on when Satiscope closed has no known end.
+        this.db.exec('UPDATE events SET end = t WHERE end IS NULL');
         this.lastT = this.db.prepare('SELECT MAX(t) AS t FROM samples').get().t ?? 0;
         this.prune();
     }
@@ -194,9 +201,55 @@ export class HistoryStore {
         return world === this.owner ? [' AND (world = ? OR world IS NULL)', [world]] : [' AND world = ?', [world]];
     }
 
+    // The same for events and visits, which always have the column.
+    #logWhere(world) {
+        if (!world) return ['', []];
+        return !this.owner || world === this.owner ? [' AND (world = ? OR world IS NULL)', [world]] : [' AND world = ?', [world]];
+    }
+
+    /** Store what EventWatch.update returned. */
+    log({events = [], ended = [], visits = []}, world = null) {
+        if (!this.active) return;
+        for (const e of events) {
+            e.row = this.db.prepare('INSERT INTO events (t, end, world, kind, name, delta, ids) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                .run(e.t, e.end ?? null, world, e.kind, e.name, e.delta ?? null, JSON.stringify((e.ids ?? []).slice(0, 500))).lastInsertRowid;
+        }
+        for (const e of ended) if (e.row !== undefined) this.db.prepare('UPDATE events SET end = ? WHERE rowid = ?').run(e.end, e.row);
+        for (const v of visits) {
+            this.db.prepare('INSERT INTO visits (t, world, train, name, route, stop, travel, wait, load) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                .run(v.t, world, v.train, v.name, v.route, v.stop, v.travel, v.wait, v.load);
+        }
+    }
+
+    #range(from, to, days) {
+        to = Number(to ?? this.now());
+        from = Number(from ?? to - days * DAY);
+        if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new RangeError('from and to must be times with from <= to');
+        return [from, to];
+    }
+
+    /** Events from..to, newest first; `end` is null while one goes on. */
+    events({from, to, world} = {}) {
+        const [a, b] = this.#range(from, to, 7);
+        const [sql, values] = this.#logWhere(world);
+        const rows = this.db.prepare(`SELECT t, end, kind, name, delta, ids FROM events WHERE t >= ? AND t <= ?${sql} ORDER BY t DESC LIMIT 1000`).all(a, b, ...values);
+        return {from: a, to: b, events: rows.map((r) => ({...r, ids: JSON.parse(r.ids ?? '[]')}))};
+    }
+
+    /** Train station visits from..to, oldest first (the newest 20,000). Times in seconds. */
+    visits({from, to, world} = {}) {
+        const [a, b] = this.#range(from, to, 7);
+        const [sql, values] = this.#logWhere(world);
+        const rows = this.db.prepare(`SELECT t, train, name, route, stop, travel, wait, load FROM visits WHERE t >= ? AND t <= ?${sql} ORDER BY t DESC LIMIT 20000`).all(a, b, ...values);
+        return {from: a, to: b, visits: rows.reverse().map((r) => ({...r}))};
+    }
+
     /** Delete one world's rows (the owner's include those without a world). */
     deleteWorld(world) {
-        if (!this.worlds || !world) return 0;
+        if (!world) return 0;
+        const [logSql, logValues] = this.#logWhere(world);
+        for (const table of ['events', 'visits']) this.db.prepare(`DELETE FROM ${table} WHERE 1${logSql}`).run(...logValues);
+        if (!this.worlds) return 0;
         const [sql, values] = this.#where(world);
         return Number(this.db.prepare(`DELETE FROM samples WHERE 1${sql}`).run(...values).changes);
     }
@@ -224,6 +277,7 @@ export class HistoryStore {
     prune(at = this.now()) {
         const cutoff = this.opts.retentionDays > 0 ? at - this.opts.retentionDays * DAY : Number.MAX_SAFE_INTEGER;
         const r = this.db.prepare('DELETE FROM samples WHERE t < ?').run(cutoff);
+        for (const table of ['events', 'visits']) this.db.prepare(`DELETE FROM ${table} WHERE t < ?`).run(cutoff);
         if (this.opts.retentionDays === 0) this.lastT = 0;
         return Number(r.changes);
     }

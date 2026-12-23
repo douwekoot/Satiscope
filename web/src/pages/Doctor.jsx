@@ -52,6 +52,7 @@ import {
     useDoctorActions,
 } from '../doctorstate.jsx';
 import {famOfDiagnosis, foldRows} from '../problemfold.js';
+import Improvements from '../improve.jsx';
 
 function DiagTable({list, picked, onPick, onOpen, go, hid, done, userTasks, actions}) {
     const wide = useWide();
@@ -305,18 +306,37 @@ export default function Doctor({go}) {
     };
     const opened = every.find((d) => d.key === open);
 
+    // Improvements come from the save, so they work without the game. Not on a friend's link.
+    const views = (
+        <Segmented
+            aria-label="Doctor view"
+            value={c.guest && view === 'improve' ? 'diagnoses' : view}
+            onChange={setView}
+            options={[
+                {value: 'diagnoses', label: 'Problems'},
+                {value: 'factories', label: 'By factory'},
+                ...(c.guest ? [] : [{value: 'improve', label: 'Improvements'}]),
+            ]}
+        />
+    );
     if (state === 'loading') return <Card size="small"><Skeleton active/></Card>;
-    if (fromSave(c.status) && !doc) {
+    if (view === 'improve' && !c.guest) {
         return (
-            <Card size="small">
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Live data only. Doctor needs the Ficsit Remote Monitoring mod."/>
-            </Card>
+            <div className="pgfill">
+                <div className="pgtools">{views}</div>
+                <Improvements go={go}/>
+            </div>
         );
     }
-    if (state === 'menu') return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No world loaded"/></Card>;
-    if ((state === 'closed' && !c.status?.last) || !doc) {
-        return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Game not running"/></Card>;
-    }
+    const none = (text) => (
+        <div className="pgfill">
+            <div className="pgtools">{views}</div>
+            <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text}/></Card>
+        </div>
+    );
+    if (fromSave(c.status) && !doc) return none('Live data only. Problems need the Ficsit Remote Monitoring mod.');
+    if (state === 'menu') return none('No world loaded');
+    if ((state === 'closed' && !c.status?.last) || !doc) return none('Game not running');
 
     // One Show menu holds every extra list, with how many rows each one is about.
     const opt = (key, on, set, label, n) => ({
@@ -340,15 +360,7 @@ export default function Doctor({go}) {
     const tools = (
         <div className="pgtools">
                 <Flex gap={10} wrap align="center">
-                    <Segmented
-                        aria-label="Doctor view"
-                        value={view}
-                        onChange={setView}
-                        options={[
-                            {value: 'diagnoses', label: 'Problems'},
-                            {value: 'factories', label: 'By factory'},
-                        ]}
-                    />
+                    {views}
                     {view === 'diagnoses' ? (
                         <Segmented
                                 aria-label="Problem type"
