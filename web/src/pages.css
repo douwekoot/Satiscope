@@ -862,3 +862,216 @@ button.fig:hover {
         display: none;
     }
 }
+
+/* ---- Flow ---- */
+.flowcard > .ant-card-body {
+    padding: 12px 24px 12px !important;
+}
+
+.flowbox {
+    min-width: 0;
+}
+
+.flow {
+    display: block;
+}
+
+.flow .rib {
+    fill: #35353a;
+    stroke: var(--surface);
+    stroke-width: 1;
+}
+
+.flow .rib.thin {
+    fill: #4a4a50;
+    stroke: none;
+}
+
+.flow .rib:hover {
+    fill: #46464c;
+}
+
+.flow .rib-up {
+    fill: var(--teal);
+    pointer-events: none;
+}
+
+.flow .rib-down {
+    fill: var(--teal-deep);
+    pointer-events: none;
+}
+
+.flow .body {
+    fill: var(--text4);
+}
+
+.flow .body-lit {
+    fill: var(--text2);
+}
+
+.flow .body-on {
+    fill: var(--text);
+}
+
+.flow text {
+    font-size: 12px;
+    fill: var(--text2);
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+
+.flow .fnode.on .fname {
+    fill: var(--text);
+    font-weight: 700;
+}
+
+.flow .frate {
+    fill: var(--text3);
+    font-variant-numeric: tabular-nums;
+}
+
+.flow .frate.short {
+    fill: var(--orange);
+}
+
+.flow .fnode {
+    cursor: pointer;
+    outline: none;
+}
+
+.flow .hit {
+    fill: transparent;
+}
+
+.flow .fnode:hover .hit {
+    fill: rgb(245 245 245 / 5%);
+}
+
+.flow .fnode:focus-visible .hit {
+    stroke: var(--text);
+    stroke-width: 2;
+}
+
+.flowkey, .flowkey > span, .flowswitch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.flowkey {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 12px;
+    color: var(--text3);
+    padding-right: 12px;
+}
+
+.flowkey i {
+    width: 16px;
+    height: 10px;
+}
+
+.k-up {
+    background: var(--teal);
+}
+
+.k-short {
+    background: var(--orange);
+    width: 5px !important;
+}
+
+.k-rest {
+    border: 1px solid var(--line);
+    background: repeating-linear-gradient(135deg, var(--text4) 0 1.5px, transparent 1.5px 5px);
+}
+
+.flowcols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+    gap: 0 24px;
+}
+
+.flowcol h3 {
+    margin: 0 0 2px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text3);
+}
+
+.flowlead {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.flowcol .linerow {
+    min-height: 26px;
+}
+
+.flowcol .linerow:disabled {
+    color: var(--text3);
+    cursor: default;
+    background: none;
+}
+
+.flowdetail > .ant-card-body {
+    padding: 10px 24px 14px !important;
+}
+
+@media (min-width: 1100px) {
+    .flowcard {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .flowcard > .ant-card-body {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+    }
+
+    .flowbox {
+        height: 100%;
+    }
+
+    .flowdetail {
+        flex: none;
+        height: 196px;
+        overflow: auto;
+    }
+}
+
+@media (max-width: 767px) {
+    .flowcard > .ant-card-head, .flowdetail > .ant-card-head {
+        padding-inline: 12px !important;
+    }
+
+    .flowcard > .ant-card-body, .flowdetail > .ant-card-body {
+        padding-inline: 12px !important;
+    }
+
+    :is(.flowcard, .flowdetail) > .ant-card-head > .ant-card-head-wrapper {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 0;
+    }
+
+    :is(.flowcard, .flowdetail) .ant-card-head-title {
+        flex: 1 0 100%;
+    }
+
+    :is(.flowcard, .flowdetail) .ant-card-extra {
+        margin: 0;
+    }
+}
+
+@media (max-width: 1099px) {
+    .flowcols {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+}

@@ -62,6 +62,7 @@ const Power = lazy(() => import('./pages/Power.jsx'));
 const Work = lazy(() => import('./pages/Work.jsx'));
 const Resources = lazy(() => import('./pages/Resources.jsx'));
 const Sink = lazy(() => import('./pages/Sink.jsx'));
+const Flow = lazy(() => import('./pages/Flow.jsx'));
 const Multiplayer = lazy(() => import('./pages/Multiplayer.jsx'));
 const Server = lazy(() => import('./pages/Server.jsx'));
 const SessionRecap = lazy(() => import('./recap.jsx'));
@@ -94,6 +95,7 @@ const TITLES = {
     storage: 'Resources', // the containers view of Resources; the address stays, links and alerts use it
     resources: 'Resources',
     sink: 'AWESOME Sink',
+    flow: 'Flow', // opened from Overview
     mp: 'Multiplayer',
     server: 'Server',
     plugin: 'Plugin', // a plugin's own page: #/plugin?show=<id>, titled with the plugin's page title
@@ -112,6 +114,7 @@ const PAGES = {
     storage: Resources,
     resources: Resources,
     sink: Sink,
+    flow: Flow,
     mp: Multiplayer,
     server: Server,
     plugin: PluginPage,
@@ -392,7 +395,7 @@ function Shell() {
     const openId = page === 'plugin' ? pluginIdOfHash() : null;
     const menu = useMemo(() => (
         <Menu key={shut ? 'shut' : 'open'} mode="inline"
-              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page === 'storage' ? 'resources' : page]}
+              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page === 'storage' ? 'resources' : page === 'flow' ? 'overview' : page]}
               openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={(guest ? nav : [
                   ...NAV.slice(0, NAV.findIndex((n) => n.type === 'divider')),
                   ...pluginPages.map((x) => ({key: `plugin/${x.id}`, icon: <Tabler name={hasTabler(x.page.icon) ? x.page.icon : 'puzzle'} size={14}/>, label: x.page.title})),
@@ -467,7 +470,8 @@ function Shell() {
                         </Tooltip>
                     ) : null}
                     {page === 'overview' && !guest && !empty ? (
-                        <Button onClick={() => setRecap(true)}>Session recap</Button>
+                        <><Button onClick={() => go('flow')}>Flow</Button>
+                        <Button onClick={() => setRecap(true)}>Session recap</Button></>
                     ) : null}
                     {page === 'server' || guest ? null : <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}
                                                        aria-label="Refresh">Refresh</Button>}
