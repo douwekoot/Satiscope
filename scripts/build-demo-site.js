@@ -42,7 +42,11 @@ await build({
         enforce: 'pre',
         // The error screen's picture is a frame from another game: the public site shows the logo there instead.
         resolveId(source) {
+            if (source === 'node:zlib') return '\0no-zlib'; // src/sftplan.js; the page inflates with the browser's own
             return source === '../error.gif' ? path.join(ROOT, 'web', 'logo.svg') : null;
+        },
+        load(id) {
+            return id === '\0no-zlib' ? 'export const inflateSync = null;' : null;
         },
         transform(code, id) {
             const file = id.replace(/\\/g, '/');
@@ -54,7 +58,8 @@ await build({
     }],
 });
 
-const core = await startCore({demo: true, port: PORT, intervalS: 1, pluginsDir: path.join(temp, 'plugins')});
+// demoAlerts: the script of problems (fuse, battery, derailment, full storage), recorded once round and replayed.
+const core = await startCore({demo: true, demoAlerts: true, port: PORT, intervalS: 1, pluginsDir: path.join(temp, 'plugins')});
 let data;
 try {
     const get = async (p, fallback) => {
@@ -65,7 +70,14 @@ try {
     };
     const view = (world) => fetch(`${BASE}/api/worlds/view`, {method: 'POST', headers: {'Content-Type': 'application/json', Origin: BASE}, body: JSON.stringify({world})});
     for (let i = 0; i < 50 && !(await get('/api/live')).factories; i++) await new Promise((r) => setTimeout(r, 200));
-    await new Promise((r) => setTimeout(r, 3000)); // a few polls, so the doctor and forecast have answered
+    // One round of the followed world, a frame a second. The page plays them slower (shim.js).
+    const frames = [];
+    for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        const frame = {at: Date.now(), alerts: await get('/api/alerts')};
+        for (const p of ['status', 'live', 'tips', 'doctor', 'forecast']) frame[p] = await get(`/api/${p}`, null);
+        frames.push(frame);
+    }
 
     const common = {};
     for (const p of ['alerts', 'settings', 'backups', 'share', 'server', 'server/factory', 'server/local', 'plugins', 'system/cloudflared', 'history/info']) {
@@ -121,7 +133,34 @@ try {
             await new Promise((r) => setTimeout(r, 500));
         }
     }
-    data = {capturedAt: Date.now(), followed, metrics: METRICS, common, worlds, series, serverHistory, log, items, recap};
+    // What the buttons answer: the demo companion is asked once, the page repeats its answer.
+    const post = async (p, body = {}) => {
+        const r = await fetch(`${BASE}${p}`, {method: 'POST', headers: {'Content-Type': 'application/json', Origin: BASE}, body: JSON.stringify(body)});
+        return {status: r.status, body: await r.json().catch(() => ({}))};
+    };
+    await view(null);
+    const actions = {};
+    actions['/api/backups/now'] = await post('/api/backups/now');
+    const copy = common.backups?.items?.[0];
+    if (copy) actions['/api/backups/restore'] = await post('/api/backups/restore', {save: copy.save, file: copy.file});
+    for (const a of ['save', 'backup', 'refresh']) actions[`/api/server/${a}`] = await post(`/api/server/${a}`);
+    for (const s of common.repair?.saves ?? []) {
+        const detail = common[`repair?save=${encodeURIComponent(s.id)}`];
+        if (detail?.players?.length) actions['/api/repair'] ??= await post('/api/repair', {save: s.id, player: detail.players[0].id});
+    }
+    // The Multiplayer page with its Cloudflare plugin installed (the demo's installer only pretends).
+    const check = (await post('/api/system/cloudflared/check')).body;
+    await post('/api/system/cloudflared/install', {version: check.latest.version});
+    common['system/cloudflared'] = await get('/api/system/cloudflared');
+    const share = {off: await get('/api/share')};
+    common.share = share.off;
+    share.on = (await post('/api/share/start')).body;
+    share.invite = (await post('/api/share/invite', {name: 'Alex', scope: 'board'})).body;
+    share.discord = (await post('/api/share/discord', {url: 'https://discord.com/api/webhooks/1/demo'})).body.discord;
+    await post('/api/share/discord', {url: null});
+    await post('/api/share/stop');
+    for (const s of [share.off, share.on]) if (s.tunnel) s.tunnel.found = true; // the pretend install has no file to find
+    data = {frames, actions, share, capturedAt: Date.now(), followed, metrics: METRICS, common, worlds, series, serverHistory, log, items, recap};
 } finally {
     await core.stop();
 }
