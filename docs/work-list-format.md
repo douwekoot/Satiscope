@@ -34,7 +34,7 @@ Rule-based suggestions are not part of the file (they come from the live factory
 | `name`     | project, phase | Required, 1 to 120 characters.                                                                                                             |
 | `phases`   | project        | Optional list, at most 100. Each has `name` and `tasks`.                                                                                   |
 | `tasks`    | project, phase | Optional list. Project-level tasks have no phase.                                                                                          |
-| task       | in any `tasks` | Either a string, or an object: `text` (required, 1 to 500 characters), `done` (optional boolean), `subtasks` (optional list, at most 200). |
+| task       | in any `tasks` | Either a string, or an object: `text` (required, 1 to 500 characters), `done` (optional boolean), `assignee` (optional player name, 1 to 120 characters), `subtasks` (optional list, at most 200). |
 | subtask    | in `subtasks`  | Either a string, or `{ "text": "...", "done": true }`.                                                                                     |
 
 At most 5000 tasks in total, file size at most 2 MB. Unknown fields are ignored. There are no ids: everything is

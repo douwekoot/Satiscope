@@ -1,6 +1,7 @@
 // Saved history: one compact sample of the Summary per minute in a small SQLite file (built-in node:sqlite,
 // Node >= 22.13), so graphs can look back hours or days. Only counts and totals are kept, never positions, and a
-// name only for the single biggest item. Retention is applied on every write: rows older than `retentionDays` are
+// name only for the single biggest item. Two more tables hold what src/eventlog.js sees: events (with the names of
+// factories, trains and storage) and train station visits. Retention is applied on every write: rows older than `retentionDays` are
 // deleted. retentionDays 0 = off: nothing is recorded and nothing is kept.
 import {existsSync, mkdirSync, renameSync, rmSync, statSync} from 'node:fs';
 import path from 'node:path';
@@ -34,6 +35,9 @@ const COLUMNS = Object.keys(METRICS);
 const MAX_POINTS = 2000;
 const EVENTS = ['fuseTripped', 'trainsDerailed', 'trainsStuck']; // counters whose times a session lists
 const SESSION_GAP = 600; // seconds without a sample that end a play session (paused and offline time is not recorded)
+// Per item: made and used per minute, averaged over the polls of each stretch (table item_samples). Coarser than the
+// summary samples, since a factory has over a hundred items.
+export const ITEM_SECONDS = 300;
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -111,7 +115,10 @@ function summarise(run, sample, gap, now) {
     const events = [];
     for (const kind of EVENTS) {
         let open = null;
+        let prev = null;
         for (const row of run) {
+            if (prev !== null && row.t - prev > gap) open = null;
+            prev = row.t;
             if (!(row[kind] > 0)) {
                 open = null;
                 continue;
@@ -153,9 +160,27 @@ export class HistoryStore {
         const have = new Set(this.db.prepare('PRAGMA table_info(samples)').all().map((c) => c.name));
         for (const c of COLUMNS) if (!have.has(c)) this.db.exec(`ALTER TABLE samples
             ADD COLUMN ${c} ${c === 'topItem' ? 'TEXT' : 'REAL'}`);
+        this.db.exec(`CREATE TABLE IF NOT EXISTS item_samples
+                      (
+                          item TEXT NOT NULL,
+                          t INTEGER NOT NULL,
+                          world TEXT NOT NULL DEFAULT '',
+                          made REAL NOT NULL,
+                          used REAL NOT NULL,
+                          PRIMARY KEY (item, t, world)
+                      ) WITHOUT ROWID`);
+        this.db.exec('CREATE INDEX IF NOT EXISTS item_samples_t ON item_samples (t)');
+        this.itemSql = this.db.prepare('INSERT OR REPLACE INTO item_samples (item, t, world, made, used) VALUES (?, ?, ?, ?, ?)');
+        this.pending = null; // item sums since the last item sample
         const names = [...COLUMNS, ...(this.worlds ? ['world'] : [])];
         this.insertSql = this.db.prepare(
             `INSERT OR REPLACE INTO samples (t, ${names.join(', ')}) VALUES (?, ${names.map(() => '?').join(', ')})`);
+        this.db.exec(`CREATE TABLE IF NOT EXISTS events (t INTEGER, end INTEGER, world TEXT, kind TEXT, name TEXT, delta REAL, ids TEXT);
+            CREATE INDEX IF NOT EXISTS events_at ON events (world, t);
+            CREATE TABLE IF NOT EXISTS visits (t INTEGER, world TEXT, train TEXT, name TEXT, route TEXT, stop TEXT, travel REAL, wait REAL, load REAL);
+            CREATE INDEX IF NOT EXISTS visits_at ON visits (world, t)`);
+        // An event that was going on when Satiscope closed has no known end.
+        this.db.exec('UPDATE events SET end = t WHERE end IS NULL');
         this.lastT = this.db.prepare('SELECT MAX(t) AS t FROM samples').get().t ?? 0;
         this.prune();
     }
@@ -194,9 +219,63 @@ export class HistoryStore {
         return world === this.owner ? [' AND (world = ? OR world IS NULL)', [world]] : [' AND world = ?', [world]];
     }
 
+    // The same for item_samples, where '' is the owner world.
+    #whereItems(world) {
+        if (!this.worlds || !world) return ['', []];
+        return world === this.owner ? [" AND world IN (?, '')", [world]] : [' AND world = ?', [world]];
+    }
+
+    // The same for events and visits, which always have the column.
+    #logWhere(world) {
+        if (!world) return ['', []];
+        return !this.owner || world === this.owner ? [' AND (world = ? OR world IS NULL)', [world]] : [' AND world = ?', [world]];
+    }
+
+    /** Store what EventWatch.update returned. */
+    log({events = [], ended = [], visits = []}, world = null) {
+        if (!this.active) return;
+        for (const e of events) {
+            e.row = this.db.prepare('INSERT INTO events (t, end, world, kind, name, delta, ids) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                .run(e.t, e.end ?? null, world, e.kind, e.name, e.delta ?? null, JSON.stringify((e.ids ?? []).slice(0, 500))).lastInsertRowid;
+        }
+        for (const e of ended) if (e.row !== undefined) this.db.prepare('UPDATE events SET end = ? WHERE rowid = ?').run(e.end, e.row);
+        for (const v of visits) {
+            this.db.prepare('INSERT INTO visits (t, world, train, name, route, stop, travel, wait, load) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                .run(v.t, world, v.train, v.name, v.route, v.stop, v.travel, v.wait, v.load);
+        }
+    }
+
+    #range(from, to, days) {
+        to = Number(to ?? this.now());
+        from = Number(from ?? to - days * DAY);
+        if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new RangeError('from and to must be times with from <= to');
+        return [from, to];
+    }
+
+    /** Events from..to, newest first; `end` is null while one goes on. */
+    events({from, to, world} = {}) {
+        const [a, b] = this.#range(from, to, 7);
+        const [sql, values] = this.#logWhere(world);
+        const rows = this.db.prepare(`SELECT t, end, kind, name, delta, ids FROM events WHERE t >= ? AND t <= ?${sql} ORDER BY t DESC LIMIT 1000`).all(a, b, ...values);
+        return {from: a, to: b, events: rows.map((r) => ({...r, ids: JSON.parse(r.ids ?? '[]')}))};
+    }
+
+    /** Train station visits from..to, oldest first (the newest 20,000). Times in seconds. */
+    visits({from, to, world} = {}) {
+        const [a, b] = this.#range(from, to, 7);
+        const [sql, values] = this.#logWhere(world);
+        const rows = this.db.prepare(`SELECT t, train, name, route, stop, travel, wait, load FROM visits WHERE t >= ? AND t <= ?${sql} ORDER BY t DESC LIMIT 20000`).all(a, b, ...values);
+        return {from: a, to: b, visits: rows.reverse().map((r) => ({...r}))};
+    }
+
     /** Delete one world's rows (the owner's include those without a world). */
     deleteWorld(world) {
-        if (!this.worlds || !world) return 0;
+        if (!world) return 0;
+        const [logSql, logValues] = this.#logWhere(world);
+        for (const table of ['events', 'visits']) this.db.prepare(`DELETE FROM ${table} WHERE 1${logSql}`).run(...logValues);
+        const [itemSql, itemValues] = this.#whereItems(world);
+        this.db.prepare(`DELETE FROM item_samples WHERE 1${itemSql}`).run(...itemValues);
+        if (!this.worlds) return 0;
         const [sql, values] = this.#where(world);
         return Number(this.db.prepare(`DELETE FROM samples WHERE 1${sql}`).run(...values).changes);
     }
@@ -224,6 +303,8 @@ export class HistoryStore {
     prune(at = this.now()) {
         const cutoff = this.opts.retentionDays > 0 ? at - this.opts.retentionDays * DAY : Number.MAX_SAFE_INTEGER;
         const r = this.db.prepare('DELETE FROM samples WHERE t < ?').run(cutoff);
+        this.db.prepare('DELETE FROM item_samples WHERE t < ?').run(cutoff);
+        for (const table of ['events', 'visits']) this.db.prepare(`DELETE FROM ${table} WHERE t < ?`).run(cutoff);
         if (this.opts.retentionDays === 0) this.lastT = 0;
         return Number(r.changes);
     }
@@ -231,10 +312,37 @@ export class HistoryStore {
     /** Store one sample of the Summary, at most once per sampleSeconds. Returns true when a row was written. */
     record(summary, time = this.now(), world = null) {
         if (!this.active || !summary) return false;
+        this.#recordItems(summary, time, world);
         if (time - this.lastT < this.opts.sampleSeconds * 1000) return false;
         this.insertRow(time, metricsOf(summary), world);
         this.prune(time);
         return true;
+    }
+
+    // Called on every poll: sums each item and writes the averages every ITEM_SECONDS (at once after a break).
+    #recordItems(summary, time, world) {
+        let p = this.pending;
+        if (!p || p.world !== world || time - p.seen > SESSION_GAP * 1000) {
+            p = this.pending = {world, since: time - ITEM_SECONDS * 1000, seen: time, polls: 0, sums: new Map()};
+        }
+        p.seen = time;
+        p.polls++;
+        for (const i of summary.items || []) {
+            const name = String(i.name ?? i.className ?? '');
+            if (!name) continue;
+            const sum = p.sums.get(name) || [0, 0];
+            sum[0] += num(i.prodPerMin);
+            sum[1] += num(i.consPerMin);
+            p.sums.set(name, sum);
+        }
+        if (time - p.since < ITEM_SECONDS * 1000) return;
+        this.insertItems(time, [...p.sums].map(([name, [made, used]]) => ({name, made: made / p.polls, used: used / p.polls})), world);
+        this.pending = {world, since: time, seen: time, polls: 0, sums: new Map()};
+    }
+
+    /** Write one item sample as is (recording, demo seeding, tests). */
+    insertItems(time, items, world = null) {
+        for (const i of items) this.itemSql.run(i.name, time, (this.worlds && world) || '', r2(i.made), r2(i.used));
     }
 
     /** Write a row as is (demo seeding, tests); no throttle, no prune. */
@@ -305,6 +413,101 @@ export class HistoryStore {
             }
         }
         return {from, to, stepSeconds: step, t, series};
+    }
+
+    /**
+     * One item's made and used per minute from..to, in buckets of `stepSeconds` (at least ITEM_SECONDS). A sample
+     * without the item counts as 0. Columnar: t[i] goes with made[i] and used[i]. Throws RangeError on bad input.
+     */
+    itemSeries({item, from, to = this.now(), stepSeconds, world} = {}) {
+        if (!item) throw new RangeError('item is required');
+        to = Number(to);
+        from = Number(from ?? to - DAY);
+        if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new RangeError('from and to must be times with from <= to');
+        let step = stepSeconds === undefined ? 0 : Number(stepSeconds);
+        if (!Number.isFinite(step) || step < 0) throw new RangeError('step must be a number of seconds');
+        step = Math.max(Math.round(step), ITEM_SECONDS, Math.ceil((to - from) / 1000 / MAX_POINTS));
+        const [sql, values] = this.#whereItems(world);
+        const times = this.db.prepare(`SELECT DISTINCT t FROM item_samples WHERE t >= ? AND t <= ?${sql} ORDER BY t`).all(from, to, ...values);
+        const own = new Map(this.db.prepare(`SELECT t, made, used FROM item_samples WHERE item = ? AND t >= ? AND t <= ?${sql}`)
+            .all(String(item), from, to, ...values).map((r) => [r.t, r]));
+        const buckets = new Map();
+        for (const {t} of times) {
+            const k = Math.floor(t / (step * 1000));
+            const b = buckets.get(k) || {n: 0, made: 0, used: 0};
+            b.n++;
+            b.made += own.get(t)?.made ?? 0;
+            b.used += own.get(t)?.used ?? 0;
+            buckets.set(k, b);
+        }
+        const list = [...buckets];
+        return {
+            item: String(item), from, to, stepSeconds: step,
+            t: list.map(([k]) => k * step * 1000),
+            made: list.map(([, b]) => r2(b.made / b.n)),
+            used: list.map(([, b]) => r2(b.used / b.n)),
+        };
+    }
+
+    // Average made and used per item over from..to, or null without item samples.
+    #itemAverages(from, to, world) {
+        const [sql, values] = this.#whereItems(world);
+        const n = Number(this.db.prepare(`SELECT COUNT(DISTINCT t) AS n FROM item_samples WHERE t >= ? AND t <= ?${sql}`).get(from, to, ...values).n);
+        if (!n) return null;
+        const rows = this.db.prepare(`SELECT item, SUM(made) AS made, SUM(used) AS used FROM item_samples WHERE t >= ? AND t <= ?${sql} GROUP BY item`).all(from, to, ...values);
+        return new Map(rows.map((r) => [r.item, {made: r.made / n, used: r.used / n}]));
+    }
+
+    /**
+     * What changed: the stretch from..to beside what came before it. `compare` 'window' takes the same length of time
+     * before `from` (week against week); 'session' takes the last play session that ended by `from` (while you were
+     * away). `current` and `previous` are summaries as in sessions() or null, `days` the played time per local day in
+     * from..to, `items` made and used per minute in both (null without item samples). Throws RangeError on bad input.
+     */
+    recap({world, from, to = this.now(), compare = 'window'} = {}) {
+        from = Number(from);
+        to = Number(to);
+        if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) throw new RangeError('from and to must be times with from < to');
+        if (compare !== 'window' && compare !== 'session') throw new RangeError('compare must be window or session');
+        const sample = this.opts.sampleSeconds * 1000;
+        const gap = Math.max(SESSION_GAP * 1000, sample * 2.5);
+        const [sql, values] = this.#where(world);
+        const between = (a, b) => this.db.prepare(`SELECT * FROM samples WHERE t > ? AND t <= ?${sql} ORDER BY t`).all(a, b, ...values);
+        const rows = between(from, to);
+        let before;
+        if (compare === 'window') before = between(from - (to - from), from);
+        else {
+            const last = this.db.prepare(`SELECT MAX(t) AS t FROM samples WHERE t <= ?${sql}`).get(from, ...values).t;
+            const all = last === null ? [] : between(last - DAY, last);
+            let start = all.length - 1;
+            while (start > 0 && all[start].t - all[start - 1].t <= gap) start--;
+            before = all.slice(Math.max(0, start));
+        }
+        const days = new Map();
+        let sessions = 0;
+        for (let i = 0; i < rows.length; i++) {
+            const joined = i > 0 && rows[i].t - rows[i - 1].t <= gap;
+            if (!joined) sessions++;
+            const day = new Date(rows[i].t).setHours(0, 0, 0, 0);
+            days.set(day, (days.get(day) || 0) + (joined ? Math.min(rows[i].t - rows[i - 1].t, sample * 1.5) : sample));
+        }
+        const whole = (run) => (run.length ? summarise(run, sample, gap, to) : null);
+        const now = this.#itemAverages(from, to, world);
+        const then = before.length ? this.#itemAverages(before[0].t - 1, before.at(-1).t, world) : null;
+        const names = new Set([...(now?.keys() || []), ...(then?.keys() || [])]);
+        const items = [...names].map((name) => ({
+            name,
+            made: now ? r2(now.get(name)?.made ?? 0) : null,
+            used: now ? r2(now.get(name)?.used ?? 0) : null,
+            prevMade: then ? r2(then.get(name)?.made ?? 0) : null,
+            prevUsed: then ? r2(then.get(name)?.used ?? 0) : null,
+        }));
+        return {
+            from, to, compare, sessions,
+            current: whole(rows), previous: whole(before),
+            days: [...days].map(([t, activeMs]) => ({t, activeMs: Math.round(activeMs)})),
+            items,
+        };
     }
 
     /**

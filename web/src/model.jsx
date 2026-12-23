@@ -147,6 +147,9 @@ export function buildModel(live, status) {
         name: p.name,
         online: p.online,
         hp: p.hp,
+        todayMs: p.todayMs,
+        totalMs: p.totalMs,
+        lastSeen: p.lastSeen,
         rot: p.rot, // facing, degrees clockwise from north (FRM location.rotation; 0 when facing north, per Douwe's check in the game)
         xy: [m(p.x), m(p.y)]
     }));

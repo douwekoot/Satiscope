@@ -16,13 +16,16 @@ import {TipEngine} from './tips.js';
 import {CompanionServer} from './server.js';
 import {loadSaveLayers, loadWireNets} from './save.js';
 import {FlowRunner} from './flowrun.js';
+import {EventWatch} from './eventlog.js';
 import {HistoryStore} from './history.js';
 import {SaveBackups, DemoBackups} from './backups.js';
+import {SaveRepair, DemoSaveRepair} from './repairservice.js';
 import {DEFAULTS, USER_DIR, historyFile, saveSetting} from './config.js';
 import {Tunnel} from './tunnel.js';
 import {CloudflaredInstaller, DemoCloudflared} from './cloudflared.js';
 import {BoardStore} from './board.js';
 import {DiscordHook} from './discord.js';
+import {PlayerWatch, playerAlert} from './players.js';
 import {AlertEngine, inQuietHours} from './alerts.js';
 import {DedicatedApi, dpapiServerStore, memoryServerStore, probeCertificate} from './dedicated.js';
 import {ServerFeed} from './serverfeed.js';
@@ -109,7 +112,7 @@ export async function startCore(o = {}) {
     if (!once) {
         try {
             history = new HistoryStore({file: demo ? ':memory:' : o.historyFile ?? historyFile(), ...hopts});
-            if (demo) (await import('./demo.js')).seedDemoHistory(history);
+            if (demo) (await import('./demo.js')).seedDemoHistory(history, {earlierDays: 13});
         } catch (e) {
             log(`History unavailable (${e.message}); continuing without it.`);
         }
@@ -125,6 +128,7 @@ export async function startCore(o = {}) {
             log: (m) => log(`[${new Date().toLocaleTimeString()}] ${m}`)
         });
     backups?.start();
+    const repair = once ? null : demo ? new DemoSaveRepair() : new SaveRepair({saveDir: saveDir || undefined, backups});
 
     // Update check (packaged and source runs alike; the install step only works in the installed app). Demo: only with --demo-update (a made-up release).
     const updater = once || !serve ? null : demo ? (demoUpdate ? new DemoUpdater(o.updates) : null) : new Updater(o.updates, {log: (m) => log(m)});
@@ -258,6 +262,7 @@ export async function startCore(o = {}) {
             forecast: o.forecast,
             overlay: o.overlay,
             backups,
+            repair,
             updater,
             settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
             doctor: demo ? {persistMs: 0} : {}, // demo: the recorded data never changes, so show diagnoses at once
@@ -265,6 +270,7 @@ export async function startCore(o = {}) {
             source,
             recipes,
             flow: demo ? (await import('./demoflow.js')).createDemoFlow() : new FlowRunner(),
+            suggest: demo ? (await import('./demoflow.js')).createDemoSuggest() : new FlowRunner({task: 'suggest', timeoutMs: 400000}),
             icons: demo || !USER_DIR ? null : new IconStore({cacheDir: path.join(USER_DIR, 'assets', 'icons'), gameDirs: findGameDirs()}),
             cacheFile,
             gameWatch: !demo && !once,
@@ -351,7 +357,10 @@ export async function startCore(o = {}) {
         }
     });
 
+    const eventWatch = new EventWatch();
+    let eventWorld = null;
     const vehicleWatch = new VehicleWatch();
+    const playerWatch = new PlayerWatch({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'players')});
     const sinkWatch = new SinkWatch();
     const onSnapshot = (snap, hist) => {
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
@@ -389,8 +398,13 @@ export async function startCore(o = {}) {
         const raised = alerts.update(summary, {paused, extra: plugins?.extraAlerts()});
         for (const a of raised) log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
         server?.addAlerts(raised);
+        const who = playerWatch.update(world, snap.data.getPlayer, snap.time, {paused});
+        const o2 = alerts.opts;
+        if (o2.enabled && o2.players && !inQuietHours(o2.quietHours, new Date(snap.time))) server?.addAlerts(who.events.map(playerAlert));
+        extra.players = who.stats;
         if (paused) {
             if (printNow) log('  (game paused: tips on hold)');
+            eventWatch.update({time: snap.time, paused: true});
             server?.updateSnapshot(snap, `${text}\n(game paused)`, health, extra);
             if (once) finish();
             return;
@@ -404,6 +418,16 @@ export async function startCore(o = {}) {
         if (printSummary) for (const tip of fresh) log(`  tip: ${tip.text}`);
         server?.updateSnapshot(snap, text, health, extra);
         server?.addTips(fresh);
+        // After updateSnapshot: the factories' names come from the server. A change of world starts over.
+        if (history && server?.live) {
+            try {
+                if (world !== eventWorld) eventWatch.reset();
+                eventWorld = world;
+                history.log(eventWatch.update({time: snap.time, live: server.live, health, errors: snap.errors}), world);
+            } catch (e) {
+                log(`  history: ${e.message}`);
+            }
+        }
         if (once) finish();
     };
     poller.on('snapshot', onSnapshot);
@@ -416,6 +440,10 @@ export async function startCore(o = {}) {
         async stop() {
             poller.stop();
             backups?.stop();
+            try {
+                playerWatch.save();
+            } catch { /* nothing to lose but a minute */
+            }
             updater?.stop();
             await plugins?.stop();
             await server?.close();

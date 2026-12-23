@@ -1112,16 +1112,28 @@ test('Resources, Containers: finding an item dims the other containers', async (
     expect(errors).toEqual([]);
 });
 
-test('Overview opens Session recap with figures and power chart from history', async ({page}) => {
+test('Resources shows an item made and used over time', async ({page}) => {
+    const errors = await openApp(page, '#/resources');
+    await expect(page.getByText('Made and used, whole world')).toBeVisible();
+    await page.getByText('Week', {exact: true}).click();
+    await expect(page.getByRole('img', {name: /made and used per minute/})).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('Overview opens Recap with figures and power chart from history', async ({page}) => {
     const errors = await openApp(page, '#/overview');
     await expect(page.getByRole('heading', {name: 'Overview'})).toBeVisible();
-    await page.getByRole('button', {name: 'Session recap'}).click();
+    await page.getByRole('button', {name: 'Recap'}).click();
     const modal = page.locator('.ant-modal');
     await expect(modal).toBeVisible();
     await expect(modal.getByText('Active play')).toBeVisible();
     await expect(modal.getByText('What changed')).toBeVisible();
     await expect(modal.getByText('Power over the session')).toBeVisible();
     await expect(modal.getByText('Session figures')).toBeVisible();
+    await modal.getByText('While away').click();
+    await expect(modal.getByText(/^Since /)).toBeVisible();
+    await modal.getByText('Week', {exact: true}).click();
+    await expect(modal.getByText('Played per day')).toBeVisible();
     await modal.getByRole('button', {name: 'Close', exact: true}).last().click();
     await expect(modal).toBeHidden();
     expect(errors).toEqual([]);
@@ -1153,4 +1165,27 @@ test('the Dashboard band says Game closed when the game is not running and a las
     await gameAs(page, {running: false});
     await page.goto('/#/dashboard');
     await expect(page.locator('.sband').getByRole('heading', {name: 'Game closed'})).toBeVisible();
+});
+
+test('Work: a task can be assigned to a player and filtered by them', async ({page}) => {
+    await openApp(page, '#/work');
+    await page.getByPlaceholder('Add a task', {exact: true}).fill('Fix the coal line');
+    await page.getByPlaceholder('Add a task', {exact: true}).press('Enter');
+    const row = page.locator('.taskrow', {hasText: 'Fix the coal line'});
+    await row.click({button: 'right'});
+    await page.getByRole('menuitem', {name: 'Assign to'}).hover();
+    await page.getByRole('menuitem', {name: 'Player2'}).click();
+    await expect(row.locator('.ant-tag', {hasText: 'Player2'})).toBeVisible();
+    await page.locator('.ant-select[aria-label="Assigned to"], .ant-select:has([aria-label="Assigned to"])').first().click();
+    await page.locator('.ant-select-item-option', {hasText: 'Player2'}).click();
+    await expect(page.locator('.taskrow')).toHaveCount(1);
+});
+
+test('Multiplayer lists the players and shows the online one on the map', async ({page}) => {
+    await openApp(page, '#/mp');
+    const table = page.locator('.ant-card', {hasText: 'Players'}).first();
+    await expect(table.locator('tr', {hasText: 'Player1'})).toContainText('Online');
+    await expect(table.locator('tr', {hasText: 'Player2'})).toContainText('Offline');
+    await table.getByRole('button', {name: 'Show on map'}).click();
+    await expect(page.locator('.mapfloat')).toContainText('All time');
 });

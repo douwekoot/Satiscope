@@ -1,0 +1,92 @@
+// Transport > Analytics: round trips per route, waits per stop and where each train's time goes.
+import {Card, Empty, Flex, Segmented, Skeleton, Table, Tooltip} from 'antd';
+import {C} from './theme.js';
+import {DetailLead} from './common.jsx';
+import {LOG_RANGES, useLog} from './logdata.js';
+import {Figs} from './parts.jsx';
+import {useStore} from './store.js';
+import {change, clock, trainStats} from './trainstats.js';
+
+const load = async (from, to, read) => {
+    const {visits} = await read(`/api/history/trains?from=${from - (to - from)}&to=${to}`);
+    return trainStats(visits, from, to);
+};
+const pct = (v) => `${Math.round(v * 100)}%`;
+
+function Spark({v, color}) {
+    if (v.length < 2) return <span className="sub">–</span>;
+    const max = Math.max(...v);
+    const min = Math.min(...v);
+    const pts = v.map((y, i) => `${(i / (v.length - 1)) * 90},${20 - ((y - min) / (max - min || 1)) * 18}`).join(' ');
+    return <svg width="90" height="22" aria-hidden="true"><polyline points={pts} fill="none" stroke={color} strokeWidth="1.5"/></svg>;
+}
+
+// Travelling is solid, loading hatched, waiting an outline: told apart without colour.
+const PARTS = [
+    ['travel', 'Travelling', {background: C.line}],
+    ['load', 'Loading', {background: `repeating-linear-gradient(45deg, ${C.line} 0 2px, transparent 2px 5px)`}],
+    ['wait', 'Waiting', {border: `2px solid ${C.text3}`, boxSizing: 'border-box'}],
+];
+
+export default function Analytics() {
+    const [range, setRange] = useStore('sc-transport-range', '7');
+    const {data: d, error} = useLog(range, load);
+    const pick = <div><Segmented aria-label="Period" value={range} onChange={setRange} options={LOG_RANGES}/></div>;
+    const wrap = (body) => <>{pick}{body}</>;
+    if (error) return wrap(<Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={error}/></Card>);
+    if (!d) return wrap(<Card size="small"><Skeleton active/></Card>);
+    if (!d.trips) return wrap(<Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No train trips recorded yet. They are recorded while the game runs."/></Card>);
+    const s = d.slow;
+    const tone = (stop) => (s && stop === s.stop ? C.orange : C.text3);
+    const points = d.waitingBefore == null ? null : Math.round((d.waiting - d.waitingBefore) * 100);
+    return wrap(
+        <>
+            <Figs items={[
+                {k: 'round', label: 'Median round trip', value: clock(d.round)},
+                {k: 'wait', label: 'Time waiting', value: pct(d.waiting), sub: points ? `${points > 0 ? '+' : '−'}${Math.abs(points)} points` : null},
+                {k: 'slow', label: 'Longest wait', value: d.stops[0].stop, sub: clock(d.stops[0].wait)},
+                {k: 'trips', label: 'Station visits', value: d.trips},
+            ]}/>
+            {s ? <Card size="small"><DetailLead s={{
+                sev: 'orange',
+                rule: `${s.stop} is slowing the network. ${s.trains === 1 ? 'Its train waits' : `Its ${s.trains} trains wait`} ${clock(s.wait)} on average before they can dock${s.change > 10 ? `, up from ${clock(s.prev)}` : ''}. Add a platform there or move a train to another route.`,
+            }}/></Card> : null}
+            <Flex gap={12} wrap align="stretch">
+                <Card size="small" title="Routes" style={{flex: '1.4 1 520px', minWidth: 0}}>
+                    <Table size="small" pagination={false} rowKey="key" dataSource={d.routes} scroll={{x: 'max-content'}}
+                           columns={[
+                               {title: 'Route', dataIndex: 'name'},
+                               {title: 'Trains', dataIndex: 'trains', align: 'right'},
+                               {title: 'Round trip', dataIndex: 'round', align: 'right', render: (v) => <span className="num">{clock(v)}</span>},
+                               {title: 'Change', dataIndex: 'change', align: 'right', render: (v) => <span className="num sub">{change(v)}</span>},
+                               {title: 'Waiting', dataIndex: 'waiting', align: 'right', render: (v) => <span className="num">{pct(v)}</span>},
+                               {title: 'Trend', dataIndex: 'trend', render: (v) => <Spark v={v} color={C.text3}/>},
+                           ]}/>
+                </Card>
+                <Card size="small" title="Stops, longest wait first" style={{flex: '1 1 380px', minWidth: 0}}>
+                    <Table size="small" pagination={false} rowKey="stop" dataSource={d.stops} scroll={{x: 'max-content'}}
+                           columns={[
+                               {title: 'Stop', dataIndex: 'stop'},
+                               {title: 'Wait', dataIndex: 'wait', align: 'right', render: (v) => <span className="num">{clock(v)}</span>},
+                               {title: 'Change', dataIndex: 'change', align: 'right', render: (v, x) => <span className="num" style={{color: tone(x.stop)}}>{change(v)}</span>},
+                               {title: 'Trend', dataIndex: 'trend', render: (v, x) => <Spark v={v} color={tone(x.stop)}/>},
+                           ]}/>
+                </Card>
+            </Flex>
+            <Card size="small" title="Where each train's time goes" extra={<Flex gap={14}>{PARTS.map(([k, label, style]) => (
+                <Flex key={k} align="center" gap={6} className="sub"><span style={{width: 12, height: 10, ...style}}/>{label}</Flex>))}</Flex>}>
+                <Flex vertical gap={8}>
+                    {d.trains.map((t) => (
+                        <Tooltip key={t.id} title={PARTS.map(([k, label]) => `${label} ${pct(t[k])}`).join(', ')}>
+                            <Flex align="center" gap={12} tabIndex={0}>
+                                <span style={{width: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{t.name}</span>
+                                <Flex style={{flex: 1, height: 14}}>{PARTS.map(([k, , style]) => <div key={k} style={{width: `${t[k] * 100}%`, ...style}}/>)}</Flex>
+                                <span className="num sub" style={{width: 40, textAlign: 'right'}}>{pct(t.wait)}</span>
+                            </Flex>
+                        </Tooltip>
+                    ))}
+                </Flex>
+            </Card>
+        </>,
+    );
+}

@@ -1,5 +1,6 @@
-// Session recap modal on Overview: play sessions from GET /api/history/sessions with KPIs, rule-based What changed
-// bullets, a power curve over the session, and start/end/peak figures. Host only (not on the share port).
+// Recap modal on Overview. Sessions: play sessions from GET /api/history/sessions with KPIs, rule-based What changed
+// bullets, a power curve over the session, and start/end/peak figures. While away and Week: recapperiod.jsx.
+// Host only (not on the share port).
 import {useEffect, useMemo, useState} from 'react';
 import {Button, Card, Empty, Flex, Modal, Segmented, Skeleton, Table} from 'antd';
 import {C} from './theme.js';
@@ -7,6 +8,7 @@ import {Figs} from './parts.jsx';
 import {fmt} from './common.jsx';
 import {Legend, TimeChart} from './chart.jsx';
 import {S, getHistory} from './history.jsx';
+import Period from './recapperiod.jsx';
 
 /* Line colours of the in-game power graph, matching Power.jsx. */
 const GAME = {used: '#e8923a', max: '#5bb5c8', cap: '#c8c8c8'};
@@ -121,6 +123,7 @@ export default function SessionRecap({open, onClose}) {
     const [selId, setSelId] = useState(null);
     const [chart, setChart] = useState(null);
     const [hover, setHover] = useState(null);
+    const [tab, setTab] = useState('session');
 
     useEffect(() => {
         if (!open) return;
@@ -212,28 +215,29 @@ export default function SessionRecap({open, onClose}) {
             width={820}
             title={
                 <div>
-                    <div>Session recap</div>
-                    {s ? <div className="sub" style={{fontWeight: 400}}>
+                    <div>Recap</div>
+                    {s && tab === 'session' ? <div className="sub" style={{fontWeight: 400}}>
                         {dayShort(s.startT)}, {hm(s.startT)} – {hm(s.endT)} · {durShort(s.activeMs)} active · {fmt(s.sampleCount)} samples
                     </div> : null}
                 </div>
             }
             footer={
-                <Flex justify="space-between" align="center">
-                    <span className="sub">Rule-based summary from local history.</span>
+                <Flex justify="end">
                     <Button type="primary" onClick={onClose}>Close</Button>
                 </Flex>
             }
         >
+            <Segmented aria-label="Recap" value={tab} onChange={setTab} style={{marginBottom: 16}}
+                       options={[{value: 'session', label: 'Sessions'}, {value: 'away', label: 'While away'}, {value: 'week', label: 'Week'}]}/>
             {state === 'loading' ? <Skeleton active paragraph={{rows: 6}}/>
                 : state === 'off' ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="History is off in Settings."/>
                 : state === 'error' ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Could not load session history."/>
                 : !s ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No play sessions recorded yet."/>
+                : tab !== 'session' ? <Period kind={tab} sessions={sessions}/>
                 : (
                     <Flex vertical gap={16}>
                         <Flex justify="space-between" align="center" wrap gap={8}>
-                            <Segmented size="small" value={s.id} onChange={setSelId} options={opts}/>
-                            <span className="sub">From saved history samples</span>
+                            <Segmented size="small" aria-label="Session" value={s.id} onChange={setSelId} options={opts}/>
                         </Flex>
 
                         <Figs items={[

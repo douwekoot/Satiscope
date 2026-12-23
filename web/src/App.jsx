@@ -48,6 +48,7 @@ import Simple from './pages/Simple.jsx';
 
 import ErrorBoundary from './ErrorBoundary.jsx';
 import {useStore} from './store.js';
+import {markSeen} from './recapseen.js';
 import AppContextMenu from './contextmenu.jsx';
 import './styles.css';
 import './pages.css';
@@ -65,6 +66,7 @@ const Sink = lazy(() => import('./pages/Sink.jsx'));
 const Multiplayer = lazy(() => import('./pages/Multiplayer.jsx'));
 const Server = lazy(() => import('./pages/Server.jsx'));
 const SessionRecap = lazy(() => import('./recap.jsx'));
+const Timeline = lazy(() => import('./pages/Timeline.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const PluginPage = lazy(() => import('./pages/PluginPage.jsx'));
 
@@ -85,6 +87,7 @@ const NAV = [
 const FOOT = [{key: 'settings', icon: <SettingOutlined/>, label: 'Settings'}];
 const TITLES = {
     overview: 'Overview',
+    timeline: 'Timeline', // opened from Overview
     doctor: 'Doctor',
     dashboard: 'Dashboard',
     map: 'Map',
@@ -104,6 +107,7 @@ const TITLES = {
 const PAGES = {
     dashboard: Dashboard,
     overview: Overview,
+    timeline: Timeline,
     doctor: Doctor,
     map: MapPage,
     trains: Transport,
@@ -264,6 +268,8 @@ const ALERT_PAGE = {
     batteryLow: 'power',
     derailed: 'trains',
     storageFull: 'storage',
+    playerJoin: 'map',
+    playerLeave: 'map',
     serverOff: 'server',
     serverSlow: 'server',
     serverNoAutosave: 'server',
@@ -281,7 +287,7 @@ function useDesktopAlerts(go) {
         for (const a of shown) {
             const key = `alert-${a.kind}-${Date.now()}`;
             const page = ALERT_PAGE[a.kind] || 'dashboard';
-            notification[a.test ? 'info' : a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
+            notification[a.test || a.kind === 'playerJoin' || a.kind === 'playerLeave' ? 'info' : a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
                 key, placement: 'bottomRight', duration: 0, title: a.title, description: a.body,
                 actions: <Button size="small" onClick={async () => {
                     notification.destroy(key);
@@ -361,7 +367,7 @@ function Shell() {
     useDoctorLifecycle();
     const c = useCompanion();
     const guest = !!c.guest; // a friend's link: no Settings, no Server, nothing that changes the host
-    const page = guest && (rawPage === 'settings' || rawPage === 'server' || rawPage === 'plugin' || rawPage === 'mp') ? 'dashboard' : rawPage;
+    const page = guest && (rawPage === 'settings' || rawPage === 'server' || rawPage === 'plugin' || rawPage === 'mp' || rawPage === 'timeline') ? 'dashboard' : rawPage;
     const nav = guest ? NAV.filter((n) => !n.type && n.key !== 'mp' && n.key !== 'server') : NAV;
     const narrow = !Grid.useBreakpoint().md;
     const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
@@ -379,6 +385,15 @@ function Shell() {
     const [recap, setRecap] = useState(false);
     const openWorlds = () => setWorlds(true);
     const shownWorld = c.status?.world?.shown ?? ''; // pages start over when another world comes on screen
+    // Remember when the app was last open, for the recap's While away.
+    const known = !!c.status;
+    useEffect(() => {
+        if (!known) return undefined;
+        const mark = () => document.visibilityState === 'visible' && markSeen();
+        mark();
+        const id = setInterval(mark, 60000);
+        return () => clearInterval(id);
+    }, [known, shownWorld]);
     const empty = noWorlds(c.status);
     // On a phone a horizontal menu collapsed to one page and "â€¦"; the pages go in a drawer instead.
     const serverTab = useServerTab();
@@ -392,7 +407,7 @@ function Shell() {
     const openId = page === 'plugin' ? pluginIdOfHash() : null;
     const menu = useMemo(() => (
         <Menu key={shut ? 'shut' : 'open'} mode="inline"
-              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page === 'storage' ? 'resources' : page]}
+              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page === 'storage' ? 'resources' : page === 'timeline' ? 'overview' : page]}
               openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={(guest ? nav : [
                   ...NAV.slice(0, NAV.findIndex((n) => n.type === 'divider')),
                   ...pluginPages.map((x) => ({key: `plugin/${x.id}`, icon: <Tabler name={hasTabler(x.page.icon) ? x.page.icon : 'puzzle'} size={14}/>, label: x.page.title})),
@@ -467,7 +482,10 @@ function Shell() {
                         </Tooltip>
                     ) : null}
                     {page === 'overview' && !guest && !empty ? (
-                        <Button onClick={() => setRecap(true)}>Session recap</Button>
+                        <>
+                            <Button onClick={() => go('timeline')}>Timeline</Button>
+                            <Button onClick={() => setRecap(true)}>Recap</Button>
+                        </>
                     ) : null}
                     {page === 'server' || guest ? null : <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}
                                                        aria-label="Refresh">Refresh</Button>}
