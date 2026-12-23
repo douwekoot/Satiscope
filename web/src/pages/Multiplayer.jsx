@@ -12,6 +12,7 @@ import {
     useCloudflared,
 } from '../cloudflared.jsx';
 import SharingCard from './SharingCard.jsx';
+import PlayersCard from './PlayersCard.jsx';
 
 const NO_ANSWER = 'No answer from the companion. Check that it is running.';
 
@@ -25,7 +26,16 @@ const post = (url, body) => fetch(url, {
     return d;
 });
 
-export default function Multiplayer() {
+export default function Multiplayer({go}) {
+    return (
+        <div className="stack">
+            <PlayersCard go={go}/>
+            <Sharing/>
+        </div>
+    );
+}
+
+function Sharing() {
     const [share, setShare] = useState(null);
     const [shareErr, setShareErr] = useState(null);
     const [shareTick, setShareTick] = useState(0);

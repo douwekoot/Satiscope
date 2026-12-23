@@ -10,6 +10,12 @@ Friends open Satiscope in a browser and see the world you follow while you play.
 - Nothing about settings, backups, the server page or the game's controls.
 - The factory only updates while your game runs. Co-op is peer to peer, so the data comes from your PC.
 
+## Players and tasks
+
+The Multiplayer tab lists each player with whether they are online, where they are, and how long Satiscope has seen them play, today and in all. Play time counts only while Satiscope runs. A player joining or leaving raises an alert, which you can switch off in Settings > Alerts.
+
+A Work task can be assigned to a player. Friends with View and edit Work can assign tasks too.
+
 ## What friends cannot do
 
 - Change settings.
