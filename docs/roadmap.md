@@ -31,7 +31,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 ## Open
 
 - Multiplayer gaps: real cloudflared tunnel test.
-- Live planner: link to Satisfactory Tools (decided 2026-12-14). Add the link in the app.
+- Live planner: link to Satisfactory Tools (decided 2026-12-14). Link and `.sft` plan import with plan versus reality built on Resources > Plans (2026-12-23, not yet tried on Windows).
 - Drones and trucks: check the fields against real game data.
 - Factory simulator: the core is built (`src/flow*.js`) and shown as the Map's Predicted speed layer (not yet tried in the real app). On the first real save its machine speeds were 9.0 points off on average, against 36.3 for the best simple guess (4.5 after fixes made on that same save). On four older saves of the same world it was 2.7 to 9.3 points off on the first run.
 - Rebuild suggestions: the engine is built (`src/flowsuggest.js`, `npm run flow:suggest`), without UI. It has not been compared with a real rebuild yet. Next: decide where it appears in the app (mock-up first).
