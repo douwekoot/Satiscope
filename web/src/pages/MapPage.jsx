@@ -52,7 +52,7 @@ import {useCompanion, useStaticLayers} from '../companion.jsx';
 import {RULES, buildModel, headingLabel, plural, stateLabel, trainWhere} from '../model.jsx';
 import {DetailLead, Mark, RefMark, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
-import {LAYERS0} from '../shared.js';
+import {LAYERS0, duration} from '../shared.js';
 import MapCanvas, {
     FILTERS0,
     NODE_HIDDEN0,
@@ -419,7 +419,9 @@ function infoOf(o, M, S) {
         sev: null,
         title: o.name,
         where: `Player · ${cell}`,
-        items: [{key: 'h', label: 'Health', children: o.hp != null ? `${Math.round(o.hp)}%` : '–'}, {
+        items: [{key: 'h', label: 'Health', children: o.hp != null ? `${Math.round(o.hp)}%` : '–'},
+            ...(o.totalMs != null ? [{key: 't', label: 'Play time today', children: duration(o.todayMs)},
+                {key: 'all', label: 'All time', children: duration(o.totalMs)}] : []), {
             key: 'x',
             label: 'Position',
             children: `${fmt(o.xy[0])} m, ${fmt(o.xy[1])} m`
@@ -679,6 +681,7 @@ function showTarget(show, M) {
             return null;
         }
         const t = a.target || {};
+        if (t.type === 'player') return showTarget(`player:${t.id}`, M);
         if (t.type === 'trains') {
             const tr = M.trains.find((x) => x.id === t.id || x.name === t.id);
             return tr ? mk([tr.id], [tr.xy], a.title || `${tr.name}`, {
@@ -698,6 +701,10 @@ function showTarget(show, M) {
             return pts.length ? mk(ms.map((x) => x.id), pts, `${a.title || 'Circuit'}: ${plural(ms.length, 'machine', 'machines')} on it.`) : null;
         }
         return null;
+    }
+    if (show.startsWith('player:')) {
+        const p = M.players.find((x) => x.name === show.slice(7) && x.online);
+        return p ? mk([], [p.xy], `${p.name}.`, {...p, id: `player-${p.name}`, kind: 'player'}) : null;
     }
     if (show.startsWith('ids:')) {
         // Machines, containers and extractors by id (Resources > Where it is).
