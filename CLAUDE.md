@@ -297,7 +297,10 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   compact metrics (`metricsOf`) at most once per `sampleSeconds` (paused game: none), prunes to `retentionDays` on every
   write (0 = off, deletes), and answers `query()` as columnar buckets for `/api/history`. File: `config.historyFile()`
   (`USER_DIR/history.sqlite`, gitignored in the project folder); `--demo` uses memory seeded by `demo.seedDemoHistory`.
-  `sessions()` splits the samples into play sessions for `GET /api/history/sessions` (session recap; not on the share port). Config key `history`; changed through `POST /api/settings` (`cleanHistorySettings`). If `node:sqlite` fails to load
+  `sessions()` splits the samples into play sessions for `GET /api/history/sessions` (session recap; not on the share port).
+  Table `item_samples` holds made and used per item from `getProdStats`, averaged over 5 minutes (`ITEM_SECONDS`), for
+  `GET /api/history/items` (Resources item chart, `web/src/itemhistory.jsx`) and `recap()` (`GET /api/history/recap`;
+  Recap tabs While away and Week, `web/src/recapperiod.jsx`; "away" starts at `sc-recap-seen`, `recapseen.js`). Config key `history`; changed through `POST /api/settings` (`cleanHistorySettings`). If `node:sqlite` fails to load
   the companion runs without history.
 - `src/forecast.js`: rule-based power forecast, `forecastOf` (least-squares trend of `powerUsedMW` over `windowMin` of
   history + live battery flow from the Summary: level ok/watch/warn, minutes to the limit, battery time left). Served at

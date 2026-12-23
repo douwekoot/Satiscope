@@ -204,7 +204,7 @@ export function createDemoWorlds({fx = loadFixtures(), now = Date.now()} = {}) {
  * daily curve, the battery drains and refills, machines and trains wobble around the recorded counts, and a short
  * fuse trip and derailment give the graphs something to show. Deterministic (no randomness).
  */
-export function seedDemoHistory(store, {days = 3, everyMin = 1, now = Date.now(), fx = loadFixtures()} = {}) {
+export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0, now = Date.now(), fx = loadFixtures()} = {}) {
     const factories = fx.getFactory.length || 40;
     const trains = fx.getTrains.length || 3;
     const cap = Math.max(100, Math.round(fx.getPower.reduce((a, c) => a + (Number(c.PowerCapacity) || 0), 0)) || 400);
@@ -250,6 +250,30 @@ export function seedDemoHistory(store, {days = 3, everyMin = 1, now = Date.now()
             topItem: items[topIdx],
             topItemNetPerMin: r2((topIdx % 2 ? -1 : 1) * (40 + 30 * (1 + wave(t, 90)))),
         });
+    }
+    // Made and used per item every 5 minutes: a day wave around what the fixtures report now.
+    const prod = fx.getProdStats.filter((p) => p.CurrentProd > 0 || p.CurrentConsumed > 0);
+    const itemsAt = (t, level) => prod.map((p, i) => ({
+        name: p.Name,
+        made: (Number(p.CurrentProd) || 0) * level * (1 + 0.08 * wave(t - now, 240 + i * 17)),
+        used: (Number(p.CurrentConsumed) || 0) * level * (1 + 0.08 * wave(t - now, 300 + i * 13)),
+    }));
+    for (let t = now; t >= first; t -= 300000) store.insertItems(t, itemsAt(t, 1));
+    // Earlier evenings, when the factory was smaller, so the recap has a week before this one to compare with.
+    for (let d = earlierDays; d > days; d--) {
+        const end = now - d * 86400000;
+        const level = 1 - d * 0.02;
+        const made = Math.round(factories * level);
+        for (let t = end - (2 + (d % 3)) * 3600000; t <= end; t += everyMin * 60000) {
+            store.insertRow(t, {
+                powerUsedMW: r2(liveUsed * level), powerCapacityMW: r2(cap * (d > 7 ? 0.85 : 1)), powerMaxMW: r2(liveMax * level),
+                batteryPct: 60, fuseTripped: 0, machinesTotal: made, machinesProducing: Math.round(made * 0.7),
+                machinesPaused: 0, machinesBlocked: 2, machinesIdle: 2, machinesUnpowered: 0, storageFull: 3,
+                storageTotal: fx.getStorageInv.length, trainsMoving: trains, trainsTotal: trains, trainsDerailed: 0, trainsStuck: 0,
+                topItem: null, topItemNetPerMin: null,
+            });
+            if (Math.floor(t / 60000) % 5 === 0) store.insertItems(t, itemsAt(t, level));
+        }
     }
     store.db.exec('COMMIT');
     return store;

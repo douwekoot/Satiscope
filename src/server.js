@@ -836,6 +836,23 @@ export class CompanionServer {
         }
     }
 
+    // GET /api/history/items?item&from&to&step: one item's made and used per minute (history.js itemSeries()).
+    // GET /api/history/recap?from&to&compare: what changed since `from` (history.js recap()).
+    #getHistoryMore(url, res, which) {
+        if (!this.history) return json(res, {error: 'History is not available'}, 503);
+        const q = url.searchParams;
+        const num = (k) => (q.get(k) ? Number(q.get(k)) : undefined);
+        const args = {world: this.worlds ? this.shown.health?.world : undefined, from: num('from'), to: num('to')};
+        try {
+            return json(res, which === 'items'
+                ? this.history.itemSeries({...args, item: q.get('item'), stepSeconds: num('step')})
+                : this.history.recap({...args, compare: q.get('compare') || undefined}));
+        } catch (e) {
+            if (e instanceof RangeError) return json(res, {error: e.message}, 400);
+            throw e;
+        }
+    }
+
     // POST /api/plans/import { text }: the text of a Satisfactory Tools .sft export. Reads nothing from disk and keeps
     // nothing; answers { plans } with each target compared with what the world on show makes (src/sftplan.js).
     async #postPlansImport(req, res) {
@@ -1075,6 +1092,8 @@ export class CompanionServer {
         if (p === '/api/update') return this.updater ? json(res, this.updater.info()) : json(res, {error: 'Updates are not available'}, 503);
         if (p === '/api/history') return this.#getHistory(url, res);
         if (p === '/api/history/sessions') return this.#getSessions(url, res);
+        if (p === '/api/history/items') return this.#getHistoryMore(url, res, 'items');
+        if (p === '/api/history/recap') return this.#getHistoryMore(url, res, 'recap');
         if (p.startsWith('/api/icon/')) {
             let key = '';
             try {

@@ -1112,16 +1112,28 @@ test('Resources, Containers: finding an item dims the other containers', async (
     expect(errors).toEqual([]);
 });
 
-test('Overview opens Session recap with figures and power chart from history', async ({page}) => {
+test('Resources shows an item made and used over time', async ({page}) => {
+    const errors = await openApp(page, '#/resources');
+    await expect(page.getByText('Made and used, whole world')).toBeVisible();
+    await page.getByText('Week', {exact: true}).click();
+    await expect(page.getByRole('img', {name: /made and used per minute/})).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('Overview opens Recap with figures and power chart from history', async ({page}) => {
     const errors = await openApp(page, '#/overview');
     await expect(page.getByRole('heading', {name: 'Overview'})).toBeVisible();
-    await page.getByRole('button', {name: 'Session recap'}).click();
+    await page.getByRole('button', {name: 'Recap'}).click();
     const modal = page.locator('.ant-modal');
     await expect(modal).toBeVisible();
     await expect(modal.getByText('Active play')).toBeVisible();
     await expect(modal.getByText('What changed')).toBeVisible();
     await expect(modal.getByText('Power over the session')).toBeVisible();
     await expect(modal.getByText('Session figures')).toBeVisible();
+    await modal.getByText('While away').click();
+    await expect(modal.getByText(/^Since /)).toBeVisible();
+    await modal.getByText('Week', {exact: true}).click();
+    await expect(modal.getByText('Played per day')).toBeVisible();
     await modal.getByRole('button', {name: 'Close', exact: true}).last().click();
     await expect(modal).toBeHidden();
     expect(errors).toEqual([]);
