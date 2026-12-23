@@ -104,6 +104,7 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 * **Dashboard & Simple mode** — Pinned favourites, active problems with *Mark fixed* and *Snooze*, and a stripped **Simple** view sized for a second monitor.
 * **Overview** — Factories, problems, power, transport, resources and work on one screen, with every factory one click away.
 * **Doctor** — Rule-based root-cause diagnosis for stalled or slow lines, with exact clock and rate fixes and *Add to Work*.
+* **Improvements, Timeline and train analytics** — Suggested changes ranked by gain (Doctor), what changed while you played (Overview), and waits and round trips per train route (Transport).
 * **Map** — Interactive world map with zoom-based detail, search, layers, filters, collectibles (slugs, spheres, sloops, drop pods), custom pins, coloured networks, floor views, and a **Predicted speed** layer that simulates your newest save and shows what holds each machine back.
 * **Work & Section** — Area-based factory tasks, elevator floor stacks, side-view **Section**, and optional local 3D models (`npm run model:extract`).
 * **Power, Transport & Resources** — Live history charts, power forecast, trains, trucks and drones, resource usage, and container inventory.
