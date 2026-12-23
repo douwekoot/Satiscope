@@ -1,8 +1,9 @@
 // Settings: a section list on the left, one section's rows on the right. Options go through POST /api/settings and save
 // at once; each section has "Reset to recommended". The backups list comes from GET /api/backups, "Back up now" posts
-// /api/backups/now, "Restore" posts /api/backups/restore, updates use /api/update/*. Doctor's snooze length is a browser setting (sc-doc-snooze).
+// /api/backups/now, "Restore" posts /api/backups/restore, save repair /api/repair, updates use /api/update/*. Doctor's snooze length is a browser setting (sc-doc-snooze).
 import {createContext, useCallback, useContext, useEffect, useState} from 'react';
 import {
+    Alert,
     App as AntApp,
     Button,
     Empty,
@@ -441,6 +442,98 @@ function BackupsSection() {
     );
 }
 
+const metres = (n) => `${Math.round(n).toLocaleString('en-US')} m`;
+
+function RepairSection() {
+    const {message, modal} = AntApp.useApp();
+    const {status} = useCompanion();
+    const [list, setList] = useState(null);
+    const [save, setSave] = useState(null);
+    const [info, setInfo] = useState(null); // { hub, players } of the picked save, or { error }
+    const [busy, setBusy] = useState(false);
+    const gameRunning = status?.mode !== 'demo' && !!(status?.online || status?.game?.running);
+
+    const read = async (url) => {
+        const r = await fetch(url);
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `${r.status}`);
+        return d;
+    };
+
+    useEffect(() => {
+        read('/api/repair').then((d) => {
+            setList(d);
+            setSave(d.saves[0]?.id ?? null);
+        }).catch((e) => setList({saves: [], problem: e.message}));
+    }, []);
+
+    useEffect(() => {
+        if (!save) return undefined;
+        let stale = false;
+        setInfo(null);
+        read(`/api/repair?save=${encodeURIComponent(save)}`)
+            .then((d) => stale || setInfo(d), (e) => stale || setInfo({error: e.message}));
+        return () => {
+            stale = true;
+        };
+    }, [save]);
+
+    const rows = (info?.players || []).map((p, i) => ({
+        ...p, label: `Player ${i + 1}`,
+        away: info.hub ? Math.hypot(p.x - info.hub.x, p.y - info.hub.y) : null,
+        up: info.hub ? p.z - info.hub.z : null
+    }));
+    const name = list?.saves.find((s) => s.id === save)?.name;
+
+    const confirm = (p) => modal.confirm({
+        title: `Move ${p.label} to the HUB?`,
+        content: `Satiscope writes "${name} (repaired)" next to your save and puts a copy of the original in your backups.`,
+        okText: 'Write repaired save',
+        cancelButtonProps: {type: 'text'},
+        centered: true,
+        onOk: async () => {
+            setBusy(true);
+            try {
+                const d = await post('/api/repair', {save, player: p.id});
+                message.success(`Saved as ${d.name}`);
+            } catch (e) {
+                message.error(e.message);
+            } finally {
+                setBusy(false);
+            }
+        },
+    });
+
+    if (!list) return <Skeleton active/>;
+    return (
+        <Section title="Save repair">
+            {gameRunning ? <Alert type="warning" showIcon title="Close Satisfactory to repair a save."/> : null}
+            {list.problem ? <Typography.Paragraph type="secondary">{list.problem}.</Typography.Paragraph> : null}
+            <Row label="Save" wide>
+                <Select aria-label="Save" style={{width: '100%'}} value={save} onChange={setSave} disabled={busy}
+                        notFoundContent="No saves found"
+                        options={list.saves.map((s) => ({value: s.id, label: `${s.name}, ${when(s.time)}`}))}/>
+            </Row>
+            {info?.error ? <Typography.Paragraph type="secondary">{info.error}.</Typography.Paragraph> : null}
+            {info && !info.error && !info.hub ? <Typography.Paragraph type="secondary">This save has no HUB to move a player to.</Typography.Paragraph> : null}
+            <Table size="small" className="settable" rowKey="id" loading={!!save && !info} dataSource={rows}
+                   pagination={false}
+                   locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No players in this save"/>}}
+                   columns={[
+                       {title: 'Player', dataIndex: 'label'},
+                       {title: 'Distance from HUB', dataIndex: 'away', render: (v) => <span className="num">{v === null ? '' : metres(v)}</span>},
+                       {title: 'Height vs HUB', dataIndex: 'up', render: (v) => <span className="num">{v === null ? '' : `${v > 0 ? '+' : ''}${metres(v)}`}</span>},
+                       {
+                           title: '', key: 'actions', align: 'right',
+                           render: (_, p) => <Button size="small" disabled={busy || gameRunning || !info?.hub || !!list.problem}
+                                                     onClick={() => confirm(p)}>Move to HUB</Button>
+                       },
+                   ]}/>
+            <Typography.Paragraph type="secondary">Repairs go into a new save and your original stays as it is.</Typography.Paragraph>
+        </Section>
+    );
+}
+
 function HistorySection() {
     const {data, err, reload, save} = useSection('history');
     if (!data) return err ? <LoadError title="History" err={err} onRetry={reload}/> : <Skeleton active/>;
@@ -770,6 +863,7 @@ const SECTIONS = [
     {key: 'doctor', label: 'Doctor', View: DoctorSection},
     {key: 'updates', label: 'Updates', View: UpdatesSection},
     {key: 'backups', label: 'Backups', View: BackupsSection},
+    {key: 'repair', label: 'Save repair', View: RepairSection},
     {key: 'sharing', label: 'Sharing', View: SharingCard},
     {key: 'history', label: 'History', View: HistorySection},
     {key: 'forecast', label: 'Power forecast', View: ForecastSection},

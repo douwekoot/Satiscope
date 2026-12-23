@@ -19,6 +19,7 @@ import {FlowRunner} from './flowrun.js';
 import {EventWatch} from './eventlog.js';
 import {HistoryStore} from './history.js';
 import {SaveBackups, DemoBackups} from './backups.js';
+import {SaveRepair, DemoSaveRepair} from './repairservice.js';
 import {DEFAULTS, USER_DIR, historyFile, saveSetting} from './config.js';
 import {Tunnel} from './tunnel.js';
 import {CloudflaredInstaller, DemoCloudflared} from './cloudflared.js';
@@ -125,6 +126,7 @@ export async function startCore(o = {}) {
             log: (m) => log(`[${new Date().toLocaleTimeString()}] ${m}`)
         });
     backups?.start();
+    const repair = once ? null : demo ? new DemoSaveRepair() : new SaveRepair({saveDir: saveDir || undefined, backups});
 
     // Update check (packaged and source runs alike; the install step only works in the installed app). Demo: only with --demo-update (a made-up release).
     const updater = once || !serve ? null : demo ? (demoUpdate ? new DemoUpdater(o.updates) : null) : new Updater(o.updates, {log: (m) => log(m)});
@@ -251,6 +253,7 @@ export async function startCore(o = {}) {
             forecast: o.forecast,
             overlay: o.overlay,
             backups,
+            repair,
             updater,
             settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
             doctor: demo ? {persistMs: 0} : {}, // demo: the recorded data never changes, so show diagnoses at once
