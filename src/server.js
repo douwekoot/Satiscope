@@ -984,7 +984,7 @@ export class CompanionServer {
         // Browsers say who made a request. A page of another site (or another local port) that fires a GET at the API,
         // such as a refresh that makes the companion work, is refused. Tools without the header (curl, tests) pass.
         const site = req.headers['sec-fetch-site'];
-        if (p.startsWith('/api/') && site && site !== 'same-origin' && site !== 'none') {
+        if (/^\/api\//.test(p) && site && site !== 'same-origin' && site !== 'none') {
             return send(res, 403, 'text/plain', 'Forbidden');
         }
         if (this.worlds && p.startsWith('/api/worlds')) {
