@@ -21,6 +21,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Share port rate limit fixed: the app's own files no longer count against the call limit.
 - Drones and trucks on Transport: page ported (340dbdd, by Antigravity).
 - Session recap: window on Overview ported (ce4b355, by Antigravity).
+- Item history on Resources, and While away and Week in the recap.
 - `docs/client-api.md` corrected against the routes (b0900d8).
 - Share port: friends send no icon requests and fewer world map requests; history 500 on an unknown metric fixed (24712ac, a917b1c).
 - Plugin system (`docs/plugins.md`), with the plugin process locked down to its own folder and no network of its own.

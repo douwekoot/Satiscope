@@ -303,7 +303,10 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   compact metrics (`metricsOf`) at most once per `sampleSeconds` (paused game: none), prunes to `retentionDays` on every
   write (0 = off, deletes), and answers `query()` as columnar buckets for `/api/history`. File: `config.historyFile()`
   (`USER_DIR/history.sqlite`, gitignored in the project folder); `--demo` uses memory seeded by `demo.seedDemoHistory`.
-  `sessions()` splits the samples into play sessions for `GET /api/history/sessions` (session recap; not on the share port). Config key `history`; changed through `POST /api/settings` (`cleanHistorySettings`). If `node:sqlite` fails to load
+  `sessions()` splits the samples into play sessions for `GET /api/history/sessions` (session recap; not on the share port).
+  Table `item_samples` holds made and used per item from `getProdStats`, averaged over 5 minutes (`ITEM_SECONDS`), for
+  `GET /api/history/items` (Resources item chart, `web/src/itemhistory.jsx`) and `recap()` (`GET /api/history/recap`;
+  Recap tabs While away and Week, `web/src/recapperiod.jsx`; "away" starts at `sc-recap-seen`, `recapseen.js`). Config key `history`; changed through `POST /api/settings` (`cleanHistorySettings`). If `node:sqlite` fails to load
   the companion runs without history.
 - `src/eventlog.js` `EventWatch` (fed by core.js after `updateSnapshot`): building, fuse, derail and full-storage events and train station visits, stored in two more history tables. Never measures across a gap or a pause. Web: `pages/Timeline.jsx` (from Overview), `analytics.jsx` + pure `trainstats.js` (Transport > Analytics). Host only.
 - `src/forecast.js`: rule-based power forecast, `forecastOf` (least-squares trend of `powerUsedMW` over `windowMin` of

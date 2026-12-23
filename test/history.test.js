@@ -312,3 +312,51 @@ test('history: sessions split at gaps, with per-metric figures and incident stre
     assert.throws(() => s.sessions({limit: 0}), RangeError);
     s.close();
 });
+
+const items = (made, used = 0) => ({items: [{name: 'Iron Plate', prodPerMin: made, consPerMin: used}]});
+
+test('history: item samples average the polls of each 5 minutes', () => {
+    let at = T0;
+    const h = new HistoryStore({now: () => at});
+    for (let i = 0; i <= 30; i++) { // every 10 s for 5 minutes
+        at = T0 + i * 10000;
+        h.record(items(i < 16 ? 10 : 30, 4), at);
+    }
+    const s = h.itemSeries({item: 'Iron Plate', from: T0 - MIN, to: at});
+    assert.equal(s.stepSeconds, 300);
+    assert.deepEqual(s.made, [10, 20]); // the first poll is written at once, then the average of the next 30
+    assert.deepEqual(s.used, [4, 4]);
+    assert.throws(() => h.itemSeries({from: T0, to: at}), RangeError);
+});
+
+test('history: an item missing from a sample counts as 0, and retention removes item samples', () => {
+    let at = T0;
+    const h = new HistoryStore({now: () => at, retentionDays: 1});
+    h.insertItems(T0, [{name: 'Screw', made: 60, used: 0}]);
+    h.insertItems(T0 + 5 * MIN, [{name: 'Cable', made: 1, used: 0}]);
+    assert.deepEqual(h.itemSeries({item: 'Screw', from: T0 - MIN, to: T0 + 6 * MIN, stepSeconds: 3600}).made, [30]);
+    at = T0 + 2 * DAY;
+    h.prune();
+    assert.deepEqual(h.itemSeries({item: 'Screw', from: T0 - MIN, to: at}).t, []);
+});
+
+test('history: recap compares with the week before and with the session before', () => {
+    const h = new HistoryStore({now: () => T0});
+    const run = (end, minutes, machines, made) => {
+        for (let t = end - minutes * MIN; t <= end; t += MIN) h.insertRow(t, {machinesTotal: machines});
+        h.insertItems(end, [{name: 'Screw', made, used: 0}]);
+    };
+    run(T0 - 9 * DAY, 30, 10, 40);
+    run(T0 - 2 * DAY, 60, 14, 100);
+    run(T0 - MIN, 20, 15, 100);
+    const week = h.recap({from: T0 - 7 * DAY, to: T0});
+    assert.equal(week.sessions, 2);
+    assert.equal(week.current.metrics.machinesTotal.end, 15);
+    assert.equal(week.previous.metrics.machinesTotal.end, 10);
+    assert.deepEqual(week.items, [{name: 'Screw', made: 100, used: 0, prevMade: 40, prevUsed: 0}]);
+    assert.equal(week.days.length, 2);
+    const away = h.recap({from: T0 - DAY, to: T0, compare: 'session'});
+    assert.equal(away.sessions, 1);
+    assert.equal(away.previous.metrics.machinesTotal.end, 14);
+    assert.throws(() => h.recap({from: T0, to: T0}), RangeError);
+});

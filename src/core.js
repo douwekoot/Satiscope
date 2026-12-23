@@ -110,7 +110,7 @@ export async function startCore(o = {}) {
     if (!once) {
         try {
             history = new HistoryStore({file: demo ? ':memory:' : o.historyFile ?? historyFile(), ...hopts});
-            if (demo) (await import('./demo.js')).seedDemoHistory(history);
+            if (demo) (await import('./demo.js')).seedDemoHistory(history, {earlierDays: 13});
         } catch (e) {
             log(`History unavailable (${e.message}); continuing without it.`);
         }
