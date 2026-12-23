@@ -5,7 +5,7 @@ import {CheckCircleFilled, ExclamationCircleFilled, MinusCircleOutlined, ReloadO
 import {C} from '../theme.js';
 import {useCompanion} from '../companion.jsx';
 
-export const TABS = [['status', 'Status'], ['performance', 'Performance'], ['saves', 'Saves'], ['factory', 'Factory']];
+export const TABS = [['status', 'Status'], ['performance', 'Performance'], ['saves', 'Saves'], ['factory', 'Factory'], ['admin', 'Admin']];
 
 const readTab = () => {
     const t = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('show');
@@ -74,7 +74,7 @@ export const bytes = (n) => (n == null ? '—' : n >= 1e9 ? `${(n / 1e9).toFixed
 export const addressOf = (a) => (a ? (a.port === 7777 ? a.host : `${a.host}:${a.port}`) : '');
 
 /** True while the server cannot be asked anything. */
-export const isAway = (s) => !s || ['off', 'blocked', 'loading', 'restarting', 'checking', 'none'].includes(s.reach);
+export const isAway = (s) => !s || ['off', 'blocked', 'loading', 'restarting', 'starting', 'checking', 'none'].includes(s.reach);
 
 const STATES = {
     ok: [CheckCircleFilled, C.text2, 'Running'],
@@ -83,6 +83,7 @@ const STATES = {
     blocked: [ExclamationCircleFilled, C.orange, 'Not connected'],
     loading: [SyncOutlined, C.text2, 'Loading'],
     restarting: [SyncOutlined, C.text2, 'Restarting'],
+    starting: [SyncOutlined, C.text2, 'Starting'],
     checking: [SyncOutlined, C.text3, 'Connecting'],
     none: [MinusCircleOutlined, C.text3, 'No server'],
 };

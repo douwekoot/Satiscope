@@ -107,7 +107,9 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 * **Map** — Interactive world map with zoom-based detail, search, layers, filters, collectibles (slugs, spheres, sloops, drop pods), custom pins, coloured networks, floor views, and a **Predicted speed** layer that simulates your newest save and shows what holds each machine back.
 * **Work & Section** — Area-based factory tasks, elevator floor stacks, side-view **Section**, and optional local 3D models (`npm run model:extract`).
 * **Power, Transport & Resources** — Live history charts, power forecast, trains, trucks and drones, resource usage, and container inventory.
-* **Server** — Monitor and control a Satisfactory dedicated server (status, performance, saves, and factory overview).
+* **Server** — Monitor and control a Satisfactory dedicated server: status, uptime, players, mods, performance, saves, factory overview and admin.
+  * **Live factory:** with FRM's web server running on the server, switch on the live reading in the server settings and pick the server's world. Allow port 8080 on the server only from your PC.
+  * **Starting a stopped server:** Satiscope can run `docker start` or `systemctl start` on the host over SSH with your own key. Log in once by hand first. Docker rights amount to root, so use a dedicated key limited to that command (`restrict,command="docker start <name>"` in `authorized_keys`). For systemd the user needs passwordless `sudo` for that one command.
 * **Overlay & Alerts** — Always-on-top minimap overlay (`Ctrl+Alt+M`) and Windows notifications for tripped fuses, low batteries, derailed trains, or full storage.
 * **Worlds & Backups** — Automatic world following and switching, local save backups with in-app **Restore**, and local history.
 * **Security** — Binds to `127.0.0.1` only, uses read-only FRM endpoints without touching the FRM auth token, and runs Electron in a sandboxed window.

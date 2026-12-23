@@ -136,8 +136,12 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `confirm` and the unchanged player count; a save is verified in the server's list before Shutdown or load; Restart
   needs `autoRestart` (the user states the server comes back); a 401/403 or another certificate stops all calls; upload
   never sets load-on-upload. The server's world joins the world switcher (`WorldViews` `source.remote`, built from its
-  newest save) and never becomes the owner or the played world. `--demo` and the tests use `src/demoserver.js`; never
-  test against a real server. Config key `server`. Not ported: the server's daily restart time (format undocumented).
+  newest save) and never becomes the owner or the played world. With `server.live` on, `src/serverfeed.js` reads FRM on
+  the server (its own `FrmSource`, one request at a time) only while that world is picked; it is a second read-only view,
+  never the followed world (no history, alerts or ownership). Don't ask FRM on the server outside that queue or
+  `probeFrm` (both sequential inside the watch tick). `src/serverstart.js` starts a stopped server over the system ssh:
+  one fixed command, strict name checks, no stored keys, no new listener. `--demo` and the tests use `src/demoserver.js`;
+  never test against a real server. Config key `server`. Not ported: the server's daily restart time (format undocumented).
   Web: `pages/Server.jsx` and `web/src/server/`; tabs are also a rail submenu (`#/server?show=<tab>`) with the active tab named in the page head; Performance uses `TimeChart`; graphs stay small.
 - `src/areas.js`: groups machines into areas (150 m single-link clusters) and derives tasks per area and phase
   for the Work layer. Each task has a stable `key` and, for stock, local and starved tasks, `needs` (`[{name, perMin?}]`, shown as Needs in the Work task window); the map stores check-offs by it in `localStorage`. Floors are

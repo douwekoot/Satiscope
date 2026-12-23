@@ -12,12 +12,15 @@ import {readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {cleanAddress, cleanToken, field, normFingerprint} from './dedicated.js';
 import {readSaveHeader} from './saveheader.js';
+import {cleanStart} from './serverstart.js';
 import {copyName, folderOf} from './servercopies.js';
 
 export const SERVER_DEFAULTS = {
     host: null, // address of the dedicated server; null = not connected
     port: 7777,
     fingerprint: null, // SHA-256 of the certificate trusted at first connection
+    live: false, // read the factory live from FRM on the server (src/serverfeed.js)
+    start: null, // { kind, user, name, port } to start a stopped server over SSH (src/serverstart.js)
     autoRestart: false, // you said the server starts again by itself after Shutdown; Restart needs this
     backup: {enabled: true, intervalMin: 30, keep: 20},
     alerts: {off: true, slow: true, noAutosave: true, join: false, back: true, full: false},
@@ -49,6 +52,8 @@ export function cleanServerSettings(input) {
         return n;
     };
     if ('autoRestart' in input) out.autoRestart = bool(input, 'autoRestart', 'autoRestart');
+    if ('live' in input) out.live = bool(input, 'live', 'live');
+    if ('start' in input) out.start = cleanStart(input.start);
     if (input.backup) {
         const b = {};
         if ('enabled' in input.backup) b.enabled = bool(input.backup, 'enabled', 'backup.enabled');
@@ -288,7 +293,8 @@ export class ServerWatch {
         this.d.tokens.set(conn);
         const same = this.id === `${address.host}:${address.port}`;
         const keep = same ? {samples: this.samples, activity: this.activity, weeks: this.weeks} : null;
-        this.config = {...this.config, ...address, fingerprint, autoRestart: same && this.config.autoRestart};
+        // What you allowed for one server is not carried over to another.
+        this.config = {...this.config, ...address, fingerprint, autoRestart: same && this.config.autoRestart, live: same && this.config.live, start: same ? this.config.start : null};
         this.#reset();
         if (keep) Object.assign(this, keep);
         else this.#load();
@@ -338,7 +344,12 @@ export class ServerWatch {
             this.#arrived(state, t);
             this.#players(before, state, t);
             if (t - this.listsAt >= LISTS_MS) await this.#lists();
-            if (this.d.probeFrm && !this.away && (this.frm === null || t - this.frmAt >= LISTS_MS)) {
+            const fed = await this.#feed(state);
+            if (api !== this.api) return undefined;
+            if (fed) {
+                this.frm = true;
+                this.frmAt = this.now();
+            } else if (this.d.probeFrm && !this.away && (this.frm === null || t - this.frmAt >= LISTS_MS)) {
                 const ok = await this.d.probeFrm(this.config.host).catch(() => false);
                 if (api !== this.api) return undefined;
                 this.frm = !!ok;
@@ -373,7 +384,8 @@ export class ServerWatch {
         }
         const a = this.away;
         if (a && this.now() - a.since > AWAY_MS) {
-            this.notice = a.kind === 'restart' ? `The server has not come back since the restart at ${clock(a.since)}.` : `The server has not answered since the load at ${clock(a.since)}.`;
+            this.notice = a.kind === 'restart' ? `The server has not come back since the restart at ${clock(a.since)}.`
+                : a.kind === 'start' ? `The server has not answered since it was started at ${clock(a.since)}.` : `The server has not answered since the load at ${clock(a.since)}.`;
             this.log(this.notice.replace(/\.$/, ''));
             this.away = null;
             this.offSince = a.since;
@@ -387,7 +399,7 @@ export class ServerWatch {
         if (!a) return;
         const waited = t - a.since;
         if (!(a.gap || waited >= (a.kind === 'load' ? 20000 : 60000)) || !state.running) return;
-        this.log(a.kind === 'restart' ? 'Server restarted' : `Loaded ${a.save}`);
+        this.log(a.kind === 'restart' ? 'Server restarted' : a.kind === 'start' ? 'Server started' : `Loaded ${a.save}`);
         this.away = null;
         this.listsAt = 0;
     }
@@ -422,7 +434,7 @@ export class ServerWatch {
     reach() {
         if (!this.config.host) return 'none';
         if (this.problem || this.tokenInvalid || this.certChanged) return 'blocked';
-        if (this.away) return this.away.kind === 'load' ? 'loading' : 'restarting';
+        if (this.away) return this.away.kind === 'load' ? 'loading' : this.away.kind === 'start' ? 'starting' : 'restarting';
         if (this.failures >= 2 || (this.failures && !this.state)) return 'off';
         if (!this.state) return 'checking';
         return this.state.running && !this.state.paused && this.state.tickRate <= SLOW_TICKS ? 'slow' : 'ok';
@@ -803,6 +815,43 @@ export class ServerWatch {
         });
     }
 
+    // FRM on the server is only asked while you look at the server's world.
+    async #feed(state) {
+        const feed = this.d.feed;
+        if (!feed || !this.config.live || this.away || !state.running || !this.d.viewed?.(state.session)) return false;
+        const got = await feed.poll(this.config.host).catch(() => false);
+        if (got) await this.d.fed?.(state.session)?.catch?.(() => {
+        });
+        return got;
+    }
+
+    /** Start the stopped server over SSH (src/serverstart.js). Only when it really does not answer. */
+    async startServer({confirm} = {}) {
+        if (confirm !== true) throw new OpError('This needs to be confirmed', 400);
+        if (!this.api || this.tokenInvalid || this.certChanged) this.#usable();
+        if (!this.config.start) throw new OpError('Set up starting the server in the settings first');
+        if (this.op) throw new OpError('Another server action is still running');
+        if (this.reach() === 'ok' || this.reach() === 'slow') throw new OpError('The server is already running');
+        this.op = {kind: 'start', since: this.now()};
+        this.#emit();
+        try {
+            try {
+                await this.api.call('QueryServerState');
+                throw new OpError('The server is already running');
+            } catch (e) {
+                if (e instanceof OpError || e.code === 'unauthorized' || e.code === 'cert_changed') throw e;
+            }
+            await this.d.runStart(this.config.host, this.config.start);
+            this.waiting = null;
+            this.offSince = null;
+            this.away = {kind: 'start', since: this.now(), gap: true};
+            this.log('Starting the server');
+        } finally {
+            this.op = null;
+            this.#emit();
+        }
+    }
+
     // --- backups ---
     async #copy(api, save) {
         const made = await this.d.copies.add(save, (file) => api.download(save.name, file));
@@ -907,6 +956,7 @@ export class ServerWatch {
                 const s = this.config.host ? this.current()[0] : null;
                 return s ? [{name: s.session, time: s.time, playSeconds: s.playSeconds, modded: s.modded}] : [];
             },
+            data: (name) => this.d.feed?.get(name) ?? null,
             save: async (name) => {
                 if (name !== this.state?.session) return null;
                 await this.readFactory();
@@ -963,6 +1013,10 @@ export class ServerWatch {
             },
             alerts: {...this.config.alerts},
             autoRestart: this.config.autoRestart,
+            live: this.config.live,
+            liveNow: !!this.d.feed?.get(this.state?.session),
+            start: this.config.start,
+            canStart: !!this.config.start && this.reach() === 'off',
             waiting: this.waiting ? {since: this.waiting.since} : null,
             op: this.op ? {...this.op} : null,
             away: this.away ? {kind: this.away.kind, since: this.away.since} : null,
@@ -991,6 +1045,7 @@ const ACTIONS = {
     settings: (w, b) => w.settings(b),
     refresh: (w) => w.refresh(),
     save: (w) => w.save(),
+    start: (w, b) => w.startServer(b),
     load: (w, b) => w.load(b),
     upload: (w, b) => w.upload(b),
     restart: (w, b) => w.restart(b),

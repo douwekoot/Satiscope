@@ -456,3 +456,6 @@ refetch `/api/static` on `static`. Reconnect after the stream drops (the compani
 - `GET /api/server/advanced`: `{ enabled, settings }` (Advanced Game Settings).
 - `POST /api/server/rename` `{ name }`; `advanced-apply` `{ settings: {"FG.…": value}, confirm: true, enable? }` (`enable` is needed when they are off, since that disables achievements); `delete-save` `{ key, confirm: true }` (copies the save to this PC first, refuses the newest save of the loaded world).
 - Server alert options `back` (server answers again) and `full` (player limit reached).
+- `GET /api/server` also carries `live`, `liveNow`, `start` (`{ kind, user, name, port }` or null) and `canStart`. `reach` can be `starting`.
+- `settings` takes `live` (read the factory from FRM on the server, `http://<server>:8080`, only while you look at that world) and `start` (`{ kind: "docker" | "systemd", user, name, port }`, null turns it off). Both are cleared when you connect another server.
+- `POST /api/server/start` `{ confirm: true }`: only while the server does not answer. Runs `ssh … docker start <name>` or `sudo -n systemctl start <name>.service` with your own keys (`src/serverstart.js`).

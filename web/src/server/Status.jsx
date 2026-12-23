@@ -52,8 +52,61 @@ function LastDay({s}) {
     );
 }
 
+function Uptime({s}) {
+    const u = s.uptime;
+    if (!u) return null;
+    const row = (label, pick) => ({key: label, label, day: pick(u.day), week: pick(u.week)});
+    const percent = (x) => (x.percent == null ? '—' : `${x.percent} %`);
+    return (
+        <Card size="small" title="Uptime" styles={{body: {padding: 0}}}>
+            <Table size="small" pagination={false} rowKey="key" dataSource={[
+                row('Answering', percent),
+                row('Outages', (x) => x.outages),
+                row('Longest outage', (x) => durationOf(x.longestMin)),
+            ]} columns={[
+                {title: '', dataIndex: 'label'},
+                {title: '24 hours', dataIndex: 'day', align: 'right', className: 'num'},
+                {title: '7 days', dataIndex: 'week', align: 'right', className: 'num'},
+            ]}/>
+        </Card>
+    );
+}
+
+function Players({s}) {
+    const p = s.players;
+    if (!p) return null;
+    const row = (label, pick) => ({key: label, label, day: pick(p.day), week: pick(p.week)});
+    return (
+        <Card size="small" title="Players" styles={{body: {padding: 0}}}
+              extra={<span className="sub">{p.now == null || isAway(s) ? '—' : `${p.now} of ${p.limit} now`}</span>}>
+            <Table size="small" pagination={false} rowKey="key" dataSource={[
+                row('Most at once', (x) => x.peak ?? '—'),
+                row('Time with someone on', (x) => durationOf(x.busyMin)),
+            ]} columns={[
+                {title: '', dataIndex: 'label'},
+                {title: '24 hours', dataIndex: 'day', align: 'right', className: 'num'},
+                {title: '7 days', dataIndex: 'week', align: 'right', className: 'num'},
+            ]}/>
+        </Card>
+    );
+}
+
+function Mods({s}) {
+    const mods = s.mods;
+    let body;
+    if (mods?.length) {
+        body = <Table size="small" pagination={false} rowKey={(m) => m.reference || m.name} dataSource={mods} scroll={{y: 240}} columns={[
+            {title: 'Mod', dataIndex: 'name'},
+            {title: 'Version', dataIndex: 'version', width: 100, align: 'right', className: 'num'},
+        ]}/>;
+    } else {
+        const why = s.modded === false ? 'No mods in the newest save' : 'Open the Factory tab to read the newest save';
+        body = <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={why}/>;
+    }
+    return <Card size="small" title="Mods" extra={mods?.length ? <span className="sub num">{mods.length}</span> : null} styles={{body: {padding: 0}}}>{body}</Card>;
+}
+
 function About({s}) {
-    const mods = s.modded == null ? '—' : s.modded ? 'Yes' : 'None';
     const loaded = isAway(s) || !s.state?.durationS ? '—' : span(s.state.durationS / 60);
     return (
         <Card size="small" title="About">
@@ -61,7 +114,6 @@ function About({s}) {
                 ['Tech tier', s.state?.tier ?? '—'],
                 ['Project phase', s.state?.phase ?? '—'],
                 ['Game build', s.build ?? '—'],
-                ['Mods', mods],
                 ['Loads on start', s.state?.autoLoad || '—'],
                 ['World loaded for', loaded],
             ]}/>
@@ -104,6 +156,11 @@ export default function StatusTab({s, openSettings}) {
                 <ComingUp s={s} openSettings={openSettings}/>
                 <LastDay s={s}/>
                 <About s={s}/>
+            </div>
+            <div className="sv-cols sv-three">
+                <Uptime s={s}/>
+                <Players s={s}/>
+                <Mods s={s}/>
             </div>
             <Activity s={s}/>
         </>

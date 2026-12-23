@@ -566,24 +566,28 @@ export class CompanionServer {
         return this.dataBundle(data, s, {file: s.file, time: s.time, rates: this.recipes.source ? 'game' : 'learned'});
     }
 
-    dataBundle(data, s, save) {
-        const summary = analyze([{time: s.time, durationMs: 0, data, errors: {}}]);
-        const world = data.getSessionInfo?.SessionName?.trim() || null;
-        const health = healthOf(summary, {world});
+    dataBundle(data, s, save, history = null) {
+        const summary = analyze(history ?? [{time: s.time, durationMs: 0, data, errors: {}}]);
+        const session = [].concat(data.getSessionInfo ?? [])[0]; // FRM answers a list here, a save one object
+        const world = session?.SessionName?.trim() || null;
+        const health = healthOf(summary, {world, paused: !!session?.IsPaused});
         const live = liveLayers(data);
-        // A save has no power figures or circuits: leave them out rather than show 0 MW.
-        for (const m of [...live.factories, ...live.extractors]) {
-            delete m.mw;
-            delete m.maxMw;
-            delete m.circuit;
+        // With a history the data is live FRM data from the dedicated server, so nothing is left out.
+        if (!history) {
+            // A save has no power figures or circuits: leave them out rather than show 0 MW.
+            for (const m of [...live.factories, ...live.extractors]) {
+                delete m.mw;
+                delete m.maxMw;
+                delete m.circuit;
+            }
+            for (const t of live.trains) t.saved = true;
         }
-        for (const t of live.trains) t.saved = true;
         const areaCtx = {switches: data.getSwitches, elevators: data.getElevators};
         live.areas = this.areasFor(live, areaCtx, world);
         live.stock = stockList(live.areas, this.areaOpts);
         live.phases = phasesOf(this.areaOpts);
         live.world = world;
-        return {live, health, summaryText: formatSummary(summary), areaCtx, save: {...save, world}, cached: null};
+        return {live, health, summaryText: formatSummary(summary), areaCtx, save: history ? null : {...save, world}, cached: null};
     }
 
     // The save knows which power lines are wired together (FRM does not): lines it lists get `n` (network) and `s` (switch ends).

@@ -25,6 +25,8 @@ import {BoardStore} from './board.js';
 import {DiscordHook} from './discord.js';
 import {AlertEngine, inQuietHours} from './alerts.js';
 import {DedicatedApi, dpapiServerStore, memoryServerStore, probeCertificate} from './dedicated.js';
+import {ServerFeed} from './serverfeed.js';
+import {runStart} from './serverstart.js';
 import {ServerWatch, factorySummary} from './serverwatch.js';
 import {DiskCopies, MemoryCopies} from './servercopies.js';
 import {frmFromSave} from './savesource.js';
@@ -157,6 +159,9 @@ export async function startCore(o = {}) {
                 apiFor: () => api,
                 probe: async () => fake.DEMO_FINGERPRINT,
                 probeFrm: async () => true,
+                runStart: async () => {
+                    api.world.down = false;
+                },
                 installFrm: async () => ({opened: true}),
                 copies: new MemoryCopies([]),
                 persist: () => {
@@ -194,6 +199,10 @@ export async function startCore(o = {}) {
                 } : null,
                 copies: new DiskCopies(USER_DIR ? path.join(own, 'server-backups') : null),
                 stateFile: path.join(own, 'server-history.json'),
+                runStart,
+                feed: new ServerFeed(),
+                viewed: (name) => server.worlds?.store.data.pick === name,
+                fed: (name) => server.worlds?.update(name),
                 persist: (block) => settingsFile && saveSetting(settingsFile, 'server', block),
                 localWorlds: async () => (await server.worlds.scan()).filter((w) => w.files.length)
                     .map((w) => ({name: w.name, time: w.time, playSeconds: w.playSeconds, file: w.files[0].file})),

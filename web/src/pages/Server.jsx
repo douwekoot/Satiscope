@@ -14,6 +14,7 @@ import StatusTab from '../server/Status.jsx';
 import PerformanceTab from '../server/Performance.jsx';
 import SavesTab from '../server/Saves.jsx';
 import FactoryTab from '../server/Factory.jsx';
+import AdminTab from '../server/Admin.jsx';
 
 /* Tick rate over the last half hour; the dashed line is where the server counts as slow. */
 function Spark({values = []}) {
@@ -30,13 +31,13 @@ function Spark({values = []}) {
     );
 }
 
-function Problem({s, ask, reconnect}) {
+function Problem({s, ask, reconnect, openSettings}) {
     const act = useAct();
     const [snoozed, setSnoozed] = useState(() => sessionStorage.getItem('sc-server-snooze'));
     const key = ['blocked', 'off', 'slow'].includes(s.reach) ? s.reach : s.notice ? 'notice' : null;
     if (!key || (key !== 'blocked' && snoozed === key)) return null;
     const rule = {
-        off: 'Check that the server box is on and the Satisfactory container is running.',
+        off: s.start ? 'Start the server. If it stays unreachable, check that the server box is on.' : 'Check that the server box is on and the Satisfactory container is running.',
         slow: 'Restart the server when the tick rate stays below 10 /s.',
         blocked: `${s.problem ?? 'The stored connection cannot be used.'}`,
         notice: `${s.notice} Check the container on the server box.`,
@@ -56,6 +57,8 @@ function Problem({s, ask, reconnect}) {
                             setSnoozed(key);
                         }}>Snooze</Button>
                     )}
+                    {key === 'off' && s.canStart ? <Button size="small" type="primary" onClick={() => ask('start')}>Start server…</Button> : null}
+                    {key === 'off' && !s.start ? <Button size="small" type="text" onClick={openSettings}>Set up starting</Button> : null}
                     {key === 'off' || key === 'notice' ? <Button size="small" onClick={() => act('refresh')}>Try again</Button> : null}
                     {key === 'slow' ? <Button size="small" onClick={() => ask('restart')}>Restart…</Button> : null}
                 </Flex>
@@ -130,7 +133,7 @@ function FrmAlert({s, onInstall}) {
     );
 }
 
-const PANES = {status: StatusTab, performance: PerformanceTab, saves: SavesTab, factory: FactoryTab};
+const PANES = {status: StatusTab, performance: PerformanceTab, saves: SavesTab, factory: FactoryTab, admin: AdminTab};
 
 export default function Server({go}) {
     const {server: s} = useCompanion();
@@ -148,7 +151,7 @@ export default function Server({go}) {
     const Pane = PANES[tab];
     return (
         <>
-            <Problem s={s} ask={ask} reconnect={() => setReconnect(true)}/>
+            <Problem s={s} ask={ask} openSettings={openSettings} reconnect={() => setReconnect(true)}/>
             <Strip s={s} ask={ask} openSettings={openSettings}/>
             <FrmAlert s={s} onInstall={() => setInstallFrm(true)}/>
             <Pane s={s} ask={ask} go={go} openSettings={openSettings}/>
