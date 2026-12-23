@@ -16,6 +16,7 @@ import {TipEngine} from './tips.js';
 import {CompanionServer} from './server.js';
 import {loadSaveLayers, loadWireNets} from './save.js';
 import {FlowRunner} from './flowrun.js';
+import {EventWatch} from './eventlog.js';
 import {HistoryStore} from './history.js';
 import {SaveBackups, DemoBackups} from './backups.js';
 import {DEFAULTS, USER_DIR, historyFile, saveSetting} from './config.js';
@@ -256,6 +257,7 @@ export async function startCore(o = {}) {
             source,
             recipes,
             flow: demo ? (await import('./demoflow.js')).createDemoFlow() : new FlowRunner(),
+            suggest: demo ? (await import('./demoflow.js')).createDemoSuggest() : new FlowRunner({task: 'suggest', timeoutMs: 400000}),
             icons: demo || !USER_DIR ? null : new IconStore({cacheDir: path.join(USER_DIR, 'assets', 'icons'), gameDirs: findGameDirs()}),
             cacheFile,
             gameWatch: !demo && !once,
@@ -342,6 +344,8 @@ export async function startCore(o = {}) {
         }
     });
 
+    const eventWatch = new EventWatch();
+    let eventWorld = null;
     const vehicleWatch = new VehicleWatch();
     const sinkWatch = new SinkWatch();
     const onSnapshot = (snap, hist) => {
@@ -382,6 +386,7 @@ export async function startCore(o = {}) {
         server?.addAlerts(raised);
         if (paused) {
             if (printNow) log('  (game paused: tips on hold)');
+            eventWatch.update({time: snap.time, paused: true});
             server?.updateSnapshot(snap, `${text}\n(game paused)`, health, extra);
             if (once) finish();
             return;
@@ -395,6 +400,16 @@ export async function startCore(o = {}) {
         if (printSummary) for (const tip of fresh) log(`  tip: ${tip.text}`);
         server?.updateSnapshot(snap, text, health, extra);
         server?.addTips(fresh);
+        // After updateSnapshot: the factories' names come from the server. A change of world starts over.
+        if (history && server?.live) {
+            try {
+                if (world !== eventWorld) eventWatch.reset();
+                eventWorld = world;
+                history.log(eventWatch.update({time: snap.time, live: server.live, health, errors: snap.errors}), world);
+            } catch (e) {
+                log(`  history: ${e.message}`);
+            }
+        }
         if (once) finish();
     };
     poller.on('snapshot', onSnapshot);

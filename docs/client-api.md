@@ -297,6 +297,16 @@ Metrics:
 | `trainsMoving`, `trainsTotal`, `trainsDerailed`, `trainsStuck`                                                 | Train counts. `trainsTotal` is null in samples saved before it existed.                                                           |
 | `topItem`, `topItemNetPerMin`                                                                                  | The item with the largest net production (positive) or shortfall (negative) per minute.                                           |
 
+### `GET /api/history/events?from&to` and `GET /api/history/trains?from&to`
+
+What `src/eventlog.js` recorded for the shown world (default the last 7 days). Kept and pruned like the samples. Not
+available on the share port. `400` for a bad range, `503` without a history store.
+
+- `events`: `{t, end, kind, name, delta, ids}`, newest first, at most 1000. `kind` is `built` (`name` the factory,
+  `delta` machines added), `removed`, `fuse`, `derailed` or `full`; `end` is null while it goes on.
+- `trains`: `visits[]` of `{t, train, name, route, stop, travel, wait, load}`, oldest first, the newest 20,000. One per
+  station a train left; `route` is the timetable's stations joined by newlines; times are seconds, as fine as the polls.
+
 ### `GET /api/history/sessions?limit&gap`
 
 Play sessions of the shown world, newest first: runs of samples with no gap longer than `gap` seconds (default 600,
@@ -332,6 +342,13 @@ Every item's flow and stock, from the live layers (no extra FRM request). `503` 
   `{name, raw, kind, need, have, short, ok, sources}` (`sources`: up to three areas with the largest surplus of a short
   item); `buildFirst` lists the short items, raw ones first. The same functions (`resourcesOf`, `checkNeeds` in
   `src/resources.js`) are meant for the factory planner and the Work list.
+
+### `GET /api/suggest`
+
+Rebuild suggestions for the newest save of the shown world (`src/flowsuggest.js`), worked out on request on a worker
+thread. `{ "running": true }` until done: ask again. Then `{ world, saved, base: {full, machines}, complete,
+plan: [{at, share}], suggestions: [{title, steps, notes, or, share, later, mw, draw, shards, faster, slower, needs,
+area, ids}] }`. `have=<saved>` answers `{ "unchanged": true }`. `503 { error }` without a save. Not on the share port.
 
 ### `GET /api/flow`
 
