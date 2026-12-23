@@ -31,11 +31,12 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 ## Open
 
 - Multiplayer gaps: real cloudflared tunnel test.
-- Planning: link to Satisfactory Tools (decided 2026-12-14) and import its plans, with plan versus reality (decided 2026-12-23). Neither is built.
+- Live planner: link to Satisfactory Tools (decided 2026-12-14). Link and `.sft` plan import with plan versus reality built on Resources > Plans (2026-12-23, not yet tried on Windows).
 - Drones and trucks: check the fields against real game data.
 - Factory simulator: the core is built (`src/flow*.js`) and shown as the Map's Predicted speed layer (not yet tried in the real app). On the first real save its machine speeds were 9.0 points off on average, against 36.3 for the best simple guess (4.5 after fixes made on that same save). On four older saves of the same world it was 2.7 to 9.3 points off on the first run.
 - Rebuild suggestions: the engine is built (`src/flowsuggest.js`, `npm run flow:suggest`), without UI. It has not been compared with a real rebuild yet. Next: decide where it appears in the app (mock-up first).
-- Not built: factory timeline, train analytics, per-player stats, small save repairs, Linux and Steam Deck.
+- Being ported: rebuild suggestions screen, factory timeline, train analytics.
+- Not built: per-player stats, small save repairs, Linux and Steam Deck.
 - Second-model review of the share port rate limit fix (15b42d2) is still pending.
 - Plugin follow-ups: try one in the real app, decide on WebRTC in plugin pages, reload the plugin folder without a restart.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
@@ -44,11 +45,66 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 ## Next
 
 1. Close the Multiplayer gaps.
-2. Add the Satisfactory Tools link and plan import.
+2. Finish porting rebuild suggestions, factory timeline and train analytics.
 3. Check drones and trucks against real game data.
-4. Server division is built (admin, players, mods, options, backups, alerts); try it again on a real server.
+4. Server division: add screens for mods, player figures, uptime and advanced settings, then try on a real server.
 5. Public launch: make the repo public, signing, release pipeline, README screenshot, website.
 6. Custom installer after public launch: setup-card design from Manual (step cards, not started). Today's installer stays Inno Setup.
+
+## Roadmap rows
+
+Same statuses as the roadmap page. "Untried" means never tried in the game or on real data.
+
+| Feature | Status |
+|---|---|
+| Clean up branches | Done |
+| Remove the Claude tip pass | Done |
+| CI on pull requests to dev | Done |
+| Demo mode | Done |
+| Browser tests on demo data | Done |
+| Windows notifications | Done, real alerts untried |
+| Persistent history | Done |
+| Charts over time | Partly: per-item charts missing |
+| Battery and power forecast | Done, untried |
+| WebSocket push | Partly: built, off after FRM crash |
+| FRM adapter | Done, save fallback untried |
+| Map zoom declutter | Done |
+| Overview overhaul | Done, new look untried on Windows |
+| Item search | Done |
+| Drones, trucks, tractors | Partly: built, data fields untried |
+| Exploration layer | Done, untried |
+| Icons | Done for items |
+| AWESOME Sink | Done, untried |
+| Train analytics | Being ported |
+| Local save backups | Done, restore untried |
+| Map pins, notes and object search | Done |
+| Player marker with follow mode | Done, untried |
+| Factory doctor | Done |
+| Live planner | Done as link and plan import, untried |
+| Rebuild architect | In progress: suggestions screen being ported |
+| Recaps | Partly: session recap only, untried |
+| Switch reset from the map | Not started |
+| Small save repairs | Not started |
+| Measured-flow Sankey | Not started |
+| Phone view | Not started, parked |
+| Linux and Steam Deck | Not started |
+| Shared live map | Partly: real tunnel untried |
+| Shared task board | Partly: no assignees |
+| Per-player stats | Not started |
+| Discord alerts | Done, webhook untried |
+| Server monitoring | Partly: no map or tips over FRM |
+| Server admin | Partly: no start when stopped |
+| Server backups | Done, restore untried |
+| Server players | Partly: counts and join alerts only |
+| Server mods | Partly: list read, no screen |
+| Server settings | Partly: name and advanced settings have no screen |
+| Uptime alerts | Done |
+| Release pipeline and auto-update | Partly: installer and updater only |
+| Project website | Partly: design chosen, not live |
+| Public demo site | Not started |
+| Launch README and screenshots | Not started |
+| Languages | Not started |
+| Prometheus endpoint | Not started |
 
 ## Parked
 

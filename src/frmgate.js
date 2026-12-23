@@ -20,7 +20,13 @@ export class FrmGate {
     }
 
     get pushing() {
-        return !!this.socket?.connected && this.now() - this.socket.lastCycle < this.staleMs;
+        return !!this.socket?.connected && this.now() - this.#lastBurst() < this.staleMs;
+    }
+
+    // Time of the last push burst; before the first one, the time the socket connected.
+    #lastBurst() {
+        const {socket} = this;
+        return Math.max(socket.lastCycle || 0, socket.connectedAt || 0);
     }
 
     /** Runs `fn` (one FRM HTTP request) after the requests queued before it, in a quiet gap while FRM pushes. */
@@ -31,7 +37,7 @@ export class FrmGate {
     }
 
     async #quiet() {
-        while (this.pushing && this.now() - this.socket.lastCycle > this.windowMs) await this.#nextBurst();
+        while (this.pushing && this.now() - this.#lastBurst() > this.windowMs) await this.#nextBurst();
     }
 
     // Resolves when a push burst completes, the socket closes, or (never stuck) the socket would count as stale.

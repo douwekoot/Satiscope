@@ -11,6 +11,7 @@ import {readFileSync, writeFileSync, mkdirSync, renameSync, rmSync} from 'node:f
 import {readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {cleanAddress, cleanToken, field, normFingerprint} from './dedicated.js';
+import {readSaveHeader} from './saveheader.js';
 import {copyName, folderOf} from './servercopies.js';
 
 export const SERVER_DEFAULTS = {
@@ -19,7 +20,7 @@ export const SERVER_DEFAULTS = {
     fingerprint: null, // SHA-256 of the certificate trusted at first connection
     autoRestart: false, // you said the server starts again by itself after Shutdown; Restart needs this
     backup: {enabled: true, intervalMin: 30, keep: 20},
-    alerts: {off: true, slow: true, noAutosave: true, join: false},
+    alerts: {off: true, slow: true, noAutosave: true, join: false, back: true, full: false},
 };
 export const AUTOSAVE_CHOICES = [300, 600, 900, 1800];
 const SLOW_TICKS = 10;
@@ -193,6 +194,7 @@ export class ServerWatch {
         this.weeks = {};
         this.factory = {status: 'none'};
         this.factorySave = null;
+        this.mods = null; // { key, list } from the header of the newest save read
         this.factoryJob = null;
         this.copyCache = [];
     }
@@ -499,6 +501,40 @@ export class ServerWatch {
         return {range, from, to: t, slowAt: SLOW_TICKS, points, segments, minutes, weeks};
     }
 
+    /** How much of the last 24 hours and 7 days the server answered, and the outages in them. Samples are one per minute. */
+    uptime() {
+        const t = this.now();
+        const over = (span) => {
+            const rows = this.samples.filter((x) => x[0] >= t - span);
+            if (!rows.length) return {percent: null, minutes: 0, outages: 0, longestMin: 0};
+            let outages = 0;
+            let run = 0;
+            let longest = 0;
+            let off = 0;
+            for (const x of rows) {
+                if (x[1] === 'off') {
+                    if (!run) outages++;
+                    run++;
+                    off++;
+                    longest = Math.max(longest, run);
+                } else run = 0;
+            }
+            return {percent: Math.round(((rows.length - off) / rows.length) * 1000) / 10, minutes: rows.length, outages, longestMin: longest};
+        };
+        const lastOff = [...this.samples].reverse().find((x) => x[1] === 'off');
+        return {day: over(DAY), week: over(7 * DAY), lastOffAt: lastOff ? lastOff[0] : null};
+    }
+
+    /** The API gives no player names, only the count: this is the count now and how busy the server has been. */
+    playersInfo() {
+        const t = this.now();
+        const over = (span) => {
+            const counts = this.samples.filter((x) => x[0] >= t - span && x[3] !== null).map((x) => x[3]);
+            return {peak: counts.length ? Math.max(...counts) : null, busyMin: counts.filter((n) => n > 0).length};
+        };
+        return {now: this.state?.players ?? null, limit: this.state?.playerLimit ?? null, day: over(DAY), week: over(7 * DAY)};
+    }
+
     // --- alerts ---
     #raise(kind, title, body) {
         if (this.d.muted?.()) return false;
@@ -514,8 +550,11 @@ export class ServerWatch {
             else if (!this.fired.has(key) && raise()) this.fired.add(key);
         };
         const r = this.reach();
+        if (this.fired.has('off') && r !== 'off' && o.back) this.#raise('back', 'Server is back', 'The server answers again.');
         once('off', o.off && r === 'off' && this.failures >= 3, () => this.#raise('off', 'Server not reachable', 'Check that the server box is on and the Satisfactory container is running.'));
         once('slow', o.slow && this.slowSince !== null && t - this.slowSince >= 60000, () => this.#raise('slow', 'Server running slow', `${this.state.tickRate} ticks per second.`));
+        const full = r !== 'off' && !!this.state && this.state.playerLimit > 0 && this.state.players >= this.state.playerLimit;
+        once('full', o.full && full, () => this.#raise('full', 'Server is full', `${this.state.players} of ${this.state.playerLimit} players connected.`));
         const every = (this.options?.autosaveSec ?? 0) * 1000;
         const last = this.lastAutosave();
         const late = r === 'ok' && every > 0 && last && this.playingSince && t - Math.max(last, this.playingSince) > 2 * every + 120000;
@@ -713,6 +752,57 @@ export class ServerWatch {
         });
     }
 
+    // --- admin ---
+    rename({name} = {}) {
+        const n = typeof name === 'string' ? name.trim() : '';
+        if (!n || n.length > 64 || /[\u0000-\u001f]/.test(n)) throw new OpError('The server name must be 1 to 64 characters', 400);
+        return this.#lock('rename', async (api) => {
+            await api.call('RenameServer', {ServerName: n});
+            this.log(`Server renamed to ${n}`);
+            return {name: n};
+        });
+    }
+
+    async advanced() {
+        this.#usable();
+        const data = await this.api.call('GetAdvancedGameSettings');
+        return {enabled: !!field(data, 'creativeModeEnabled'), settings: {...(field(data, 'advancedGameSettings') ?? {})}};
+    }
+
+    /** Advanced Game Settings (the game's own creative options). Turning them on disables achievements in that save. */
+    applyAdvanced({settings, enable, confirm} = {}) {
+        if (confirm !== true) throw new OpError('This needs to be confirmed', 400);
+        if (!settings || typeof settings !== 'object' || Array.isArray(settings) || !Object.keys(settings).length) throw new OpError('No settings given', 400);
+        const applied = {};
+        for (const [k, v] of Object.entries(settings)) {
+            if (!/^FG\.[A-Za-z0-9_.]{1,80}$/.test(k)) throw new OpError(`Unknown setting ${k}`, 400);
+            if (!['string', 'number', 'boolean'].includes(typeof v)) throw new OpError(`${k} must be text, a number or true or false`, 400);
+            applied[k] = typeof v === 'boolean' ? (v ? 'True' : 'False') : String(v);
+        }
+        return this.#lock('advanced', async (api) => {
+            const now = await this.advanced();
+            if (!now.enabled && enable !== true) throw new OpError('Advanced Game Settings are off for this world. Turning them on disables achievements, so confirm that first.');
+            await api.call('ApplyAdvancedGameSettings', {AppliedAdvancedGameSettings: applied});
+            this.log(`Advanced game settings changed (${Object.keys(applied).length})`);
+            return {applied: Object.keys(applied).length};
+        });
+    }
+
+    /** Deletes one save on the server, after a copy of it is on this PC. Never the newest save of the loaded world. */
+    deleteSave({key, confirm} = {}) {
+        if (confirm !== true) throw new OpError('This needs to be confirmed', 400);
+        return this.#lock('delete', async (api) => {
+            const save = this.#serverSave(key);
+            if (this.newest()?.name === save.name && save.session === this.state?.session) throw new OpError('That is the newest save of the loaded world. Save again first or delete an older one.');
+            const have = (await this.d.copies.list()).some((c) => c.session === save.session && c.id.split('/')[1] === copyName(save.name, save.time));
+            if (!have && !(await this.#copy(api, save)) ) throw new OpError('The save could not be copied to this PC, so nothing was deleted', 502);
+            await api.call('DeleteSaveFile', {SaveName: save.name});
+            this.sessions = parseSessions(await api.call('EnumerateSessions'), this.now());
+            this.log(`Deleted ${save.name} on the server (copy kept on this PC)`);
+            return {name: save.name};
+        });
+    }
+
     // --- backups ---
     async #copy(api, save) {
         const made = await this.d.copies.add(save, (file) => api.download(save.name, file));
@@ -796,9 +886,11 @@ export class ServerWatch {
                 const file = path.join(dir, `${folderOf(entry.session)}-${Math.round(entry.time / 1000)}.sav`);
                 await this.api.download(entry.name, file);
                 got = await this.d.parseFactory(file, entry.time);
+                got.mods ??= (await readSaveHeader(file))?.mods;
                 for (const f of await readdir(dir)) if (path.join(dir, f) !== file) rmSync(path.join(dir, f), {force: true});
             }
             this.factorySave = {key, session: entry.session, save: got.save};
+            if (got.mods) this.mods = {key, list: got.mods};
             this.factory = {status: 'ready', key, session: entry.session, name: entry.name, time: entry.time, ...got.factory};
             this.#weekOf(this.now()).machines = got.factory.machines;
         } catch (e) {
@@ -858,6 +950,9 @@ export class ServerWatch {
             state: this.state,
             build: newest?.build ?? null,
             modded: newest ? newest.modded : null,
+            mods: this.mods?.list ?? null,
+            players: this.playersInfo(),
+            uptime: this.uptime(),
             options: this.options,
             lastAutosave: last,
             nextAutosave: last && every && this.state?.players ? last + every * 1000 : null,
@@ -902,6 +997,9 @@ const ACTIONS = {
     'cancel-restart': (w) => w.cancelRestart(),
     autoload: (w, b) => w.autoload(b),
     options: (w, b) => w.applyOptions(b),
+    rename: (w, b) => w.rename(b),
+    'advanced-apply': (w, b) => w.applyAdvanced(b),
+    'delete-save': (w, b) => w.deleteSave(b),
     keep: (w, b) => w.keep(b),
     backup: (w) => w.backupNow(),
     folder: (w) => w.openFolder(),
@@ -921,6 +1019,13 @@ export async function serverRoutes(watch, p, req, res, {url, allowed, body, json
             watch.readFactory().catch(() => {
             });
             return json(res, {...watch.factory, key: undefined});
+        }
+        if (what === 'advanced') {
+            try {
+                return json(res, await watch.advanced());
+            } catch (e) {
+                return json(res, {error: e.message, code: e.code}, e.status && e instanceof OpError ? e.status : 502);
+            }
         }
         if (what === 'local') return json(res, (await watch.d.localWorlds()).map(({name, time, playSeconds}) => ({name, time, playSeconds})));
         return json(res, {error: 'Not found'}, 404);

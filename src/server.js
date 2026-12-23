@@ -8,6 +8,7 @@ import {createHash} from 'node:crypto';
 import {fetchEndpoint} from './frm.js';
 import {staticLayers, liveLayers} from './geometry.js';
 import {areasOf, stockList, phasesOf, StorageWatch} from './areas.js';
+import {parseSft, comparePlans} from './sftplan.js';
 import {resourcesOf, checkNeeds, whereItem} from './resources.js';
 import {USER_DIR, saveSetting} from './config.js';
 import {ALERT_DEFAULTS, cleanAlertSettings} from './alerts.js';
@@ -703,6 +704,7 @@ export class CompanionServer {
 
     // The request body as JSON (small bodies only); null after an error reply.
     async #readJson(req, res, max = 16384) {
+        req.setEncoding('utf8'); // decoder keeps multi-byte characters whole across chunk borders
         let body = '';
         for await (const chunk of req) {
             body += chunk;
@@ -834,6 +836,23 @@ export class CompanionServer {
         }
     }
 
+    // POST /api/plans/import { text }: the text of a Satisfactory Tools .sft export. Reads nothing from disk and keeps
+    // nothing; answers { plans } with each target compared with what the world on show makes (src/sftplan.js).
+    async #postPlansImport(req, res) {
+        if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        const body = await this.#readJson(req, res, 2_100_000);
+        if (!body) return;
+        let plans;
+        try {
+            plans = parseSft(body.text);
+        } catch (e) {
+            return json(res, {error: e.message}, 400);
+        }
+        const live = this.shown.live;
+        const items = live?.factories ? resourcesOf(live, live.areas).items : [];
+        return json(res, {plans: comparePlans(plans, items, this.recipes), live: !!live?.factories});
+    }
+
     // GET /api/forecast: rule-based power and battery outlook from the last windowMin of history plus the live Summary.
     // GET /api/resources: flows and stock per item for the world, each area and floor. With `need=Name:amount` and/or
     // `rate=Name:perMin` (repeatable) and optional `area`, `floor`: the shortfall check (src/resources.js).
@@ -960,6 +979,14 @@ export class CompanionServer {
         if (!this.#hostAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
         const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
         const p = url.pathname;
+        // No other site may frame the app (clickjacking).
+        res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+        // Browsers say who made a request. A page of another site (or another local port) that fires a GET at the API,
+        // such as a refresh that makes the companion work, is refused. Tools without the header (curl, tests) pass.
+        const site = req.headers['sec-fetch-site'];
+        if (/^\/api\//.test(p) && site && site !== 'same-origin' && site !== 'none') {
+            return send(res, 403, 'text/plain', 'Forbidden');
+        }
         if (this.worlds && p.startsWith('/api/worlds')) {
             return worldRoutes(this.worlds, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
@@ -982,6 +1009,7 @@ export class CompanionServer {
         // A made-up alert through the real path (SSE, the app's toast or notification), so alerts can be tried without a
         // real problem. It comes after `delaySec` (0 to 30), so there is time to switch to the game first.
         if (req.method === 'POST' && p === '/api/areas/edit') return this.#postAreaEdit(req, res);
+        if (req.method === 'POST' && p === '/api/plans/import') return this.#postPlansImport(req, res);
         if (req.method === 'POST' && p === '/api/alerts/test') {
             if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
             const body = await this.#readJson(req, res);
@@ -1199,7 +1227,7 @@ async function listModels() {
 
 function send(res, code, type, body) {
     // frame-src: a plugin's page (an iframe in the app) cannot send its frame to a web address, which could carry data out.
-    const csp = type.startsWith('text/html') ? {'Content-Security-Policy': "frame-src 'self'"} : {};
+    const csp = type.startsWith('text/html') ? {'Content-Security-Policy': "frame-src 'self'; frame-ancestors 'self'"} : {};
     res.writeHead(code, {'Content-Type': type, 'X-Content-Type-Options': 'nosniff', ...csp});
     res.end(body);
 }

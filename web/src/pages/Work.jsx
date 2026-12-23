@@ -55,6 +55,7 @@ import {Tabler} from '../tabler.jsx';
 import {buildModel} from '../model.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
+import {revertChanges} from '../undomerge.js';
 import {PHASE_LABEL, PHASE_ORDER, headOf} from '../shared.js';
 import {withContext} from '../contextmenu.jsx';
 import {EXTENSION, exportWork, mergeWork, parseWork} from '../workfile.js';
@@ -378,6 +379,22 @@ export default function Work({go}) {
     }, [scope, projects]);
     const [showDone, setShowDone] = useStore('sc-work-show-done', false);
     const [showSug, setShowSug] = useStore('sc-work-show-suggested', true); // the rule-based suggestions, until switched off
+    /* Undo puts back only what its own action changed, so what friends added on a shared board meanwhile stays. */
+    const latest = useRef({});
+    latest.current = {extra, userTasks, done, phaseMap, projects, scope};
+    const undos = useRef([]);
+    useEffect(() => {
+        for (const u of undos.current) u.after ??= {...latest.current}; // the state right after the action's render
+    });
+    const makeUndo = (before) => {
+        const u = {before, after: null};
+        undos.current = [...undos.current.slice(-19), u];
+        const setters = {extra: setExtra, userTasks: setUserTasks, done: setDone, phaseMap: setPhaseMap, projects: setProjects, scope: setScope};
+        return () => {
+            const after = u.after ?? latest.current;
+            for (const f of Object.keys(before)) setters[f](revertChanges(before[f], after[f], latest.current[f]));
+        };
+    };
     // Opened from the Map ("Work →" under a pin or area): #/work?show=task:<key>&from=<map target>. Back returns there.
     const hashQ = useMemo(() => new URLSearchParams(window.location.hash.split('?')[1] || ''), []);
     const from = hashQ.get('from');
@@ -459,14 +476,13 @@ export default function Work({go}) {
     const canProject = (t, proj) => proj !== 'all' && proj !== projectOf(t) && (proj !== 'rules' || t.rule);
     /* Every move keeps the state before it, so the message can undo it. */
     const moved = (t, where) => {
-        const before = {extra, userTasks};
+        const undo = makeUndo({extra, userTasks});
         const mk = `move-${Date.now()}`;
         message.success({
             key: mk,
             duration: 6,
             content: <span>Moved to <b>{where}</b>. <Button size="small" type="link" onClick={() => {
-                setExtra(before.extra);
-                setUserTasks(before.userTasks);
+                undo();
                 message.destroy(mk);
             }}>Undo</Button></span>
         });
@@ -539,7 +555,7 @@ export default function Work({go}) {
         setRenameFor({kind, id});
     };
     const deleteTask = (t) => {
-        const prev = {userTasks, extra, done};
+        const undo = makeUndo({userTasks, extra, done});
         setUserTasks(userTasks.filter((u) => u.key !== t.key));
         const e = {...extra};
         delete e[t.key];
@@ -552,15 +568,13 @@ export default function Work({go}) {
         message.info({
             key: mk, duration: 6,
             content: <span>Deleted “{t.text}”. <Button size="small" type="link" onClick={() => {
-                setUserTasks(prev.userTasks);
-                setExtra(prev.extra);
-                setDone(prev.done);
+                undo();
                 message.destroy(mk);
             }}>Undo</Button></span>,
         });
     };
     const deleteProject = (p) => {
-        const prev = {extra, userTasks, phaseMap, projects, scope};
+        const undo = makeUndo({extra, userTasks, phaseMap, projects, scope});
         setExtra(Object.fromEntries(Object.entries(extra).map(([k, x]) => [k, x?.project === p.id ? (({
                                                                                                           project,
                                                                                                           ...rest
@@ -576,23 +590,19 @@ export default function Work({go}) {
         message.info({
             key: mk, duration: 6,
             content: <span>Deleted project “{p.name}”. <Button size="small" type="link" onClick={() => {
-                setExtra(prev.extra);
-                setUserTasks(prev.userTasks);
-                setPhaseMap(prev.phaseMap);
-                setProjects(prev.projects);
-                setScope(prev.scope);
+                undo();
                 message.destroy(mk);
             }}>Undo</Button></span>,
         });
     };
     const deletePhase = (pid, title) => {
-        const prev = myPhases;
+        const undo = makeUndo({phaseMap});
         setMy(myPhases.filter((x) => x.id !== pid));
         const mk = `del-ph-${Date.now()}`;
         message.info({
             key: mk, duration: 6,
             content: <span>Deleted phase “{title}”. <Button size="small" type="link" onClick={() => {
-                setMy(prev);
+                undo();
                 message.destroy(mk);
             }}>Undo</Button></span>,
         });
@@ -653,6 +663,7 @@ export default function Work({go}) {
             return;
         }
         const before = {projects, phaseMap, userTasks, extra, done};
+        const undo = makeUndo(before);
         const {state, added} = mergeWork(before, res.data);
         setProjects(state.projects);
         setPhaseMap(state.phaseMap);
@@ -665,11 +676,7 @@ export default function Work({go}) {
             content:
                 <span>{added.tasks ? `Added ${added.tasks} task${added.tasks === 1 ? '' : 's'}` : 'No new tasks'}{added.projects ? `, ${added.projects} project${added.projects === 1 ? '' : 's'}` : ''}{added.phases ? `, ${added.phases} phase${added.phases === 1 ? '' : 's'}` : ''}{added.skipped ? `. ${added.skipped} already there` : ''}. {added.tasks || added.projects || added.phases ?
                     <Button size="small" type="link" onClick={() => {
-                        setProjects(before.projects);
-                        setPhaseMap(before.phaseMap);
-                        setUserTasks(before.userTasks);
-                        setExtra(before.extra);
-                        setDone(before.done);
+                        undo();
                         message.destroy(mk);
                     }}>Undo</Button> : null}</span>,
         });

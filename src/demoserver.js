@@ -26,6 +26,7 @@ export function createDemoServerApi({now = Date.now, players = 2, awayMs = 8000,
     const lastAuto = Math.floor((start - 2 * minute) / 1000) * 1000;
     const w = {
         session: world, players, playerLimit: 4, tickRate: 27.4, running: true, paused: false, autoLoad: world, down: false, downUntil: 0,
+        advanced: {enabled: false, settings: {'FG.GameRules.NoPower': 'False', 'FG.GameRules.UnlockAllResearch': 'False'}},
         error: null, // a ServerError every call throws (a revoked token, another certificate)
         options: {'FG.AutosaveInterval': '300.0', 'FG.DSAutoPause': 'True', 'FG.DSAutoSaveOnDisconnect': 'True', 'FG.ServerRestartTimeSlot': '1440.0'},
         saves: [
@@ -65,6 +66,19 @@ export function createDemoServerApi({now = Date.now, players = 2, awayMs = 8000,
                     return {serverOptions: {...w.options}, pendingServerOptions: {}};
                 case 'ApplyServerOptions':
                     Object.assign(w.options, data.updatedServerOptions);
+                    return null;
+                case 'RenameServer':
+                    w.name = data.ServerName;
+                    return null;
+                case 'GetAdvancedGameSettings':
+                    return {creativeModeEnabled: w.advanced.enabled, advancedGameSettings: {...w.advanced.settings}};
+                case 'ApplyAdvancedGameSettings':
+                    w.advanced.enabled = true;
+                    Object.assign(w.advanced.settings, data.AppliedAdvancedGameSettings);
+                    return null;
+                case 'DeleteSaveFile':
+                    if (!w.saves.some((x) => x.saveName === data.SaveName)) throw Object.assign(new Error('No such save'), {code: 'delete_save_file_failed'});
+                    w.saves = w.saves.filter((x) => x.saveName !== data.SaveName);
                     return null;
                 case 'SaveGame':
                     add(data.saveName);

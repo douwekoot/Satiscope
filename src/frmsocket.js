@@ -42,6 +42,7 @@ export class FrmSocket extends EventEmitter {
         this.ws = null;
         this.connected = false;
         this.lastCycle = 0; // time of the last complete cycle
+        this.connectedAt = 0; // time the current connection opened
         this.backoffMs = backoffStartMs;
         this.burst = null;
         this.timers = {burst: null, retry: null};
@@ -84,6 +85,7 @@ export class FrmSocket extends EventEmitter {
         ws.onopen = () => {
             if (this.ws !== ws) return;
             this.connected = true;
+            this.connectedAt = this.now();
             this.backoffMs = this.backoffStartMs;
             ws.send(JSON.stringify({action: 'subscribe', endpoints: this.endpoints}));
             this.emit('open');
