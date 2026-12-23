@@ -247,7 +247,10 @@ export default function Resources({go}) {
                         </>
                     )}
                     <Flex vertical gap={8} style={{borderTop: '1px solid var(--border)', paddingTop: 12}}>
-                        <Typography.Text strong>Check a build</Typography.Text>
+                        <Flex justify="space-between" align="center" gap={8}>
+                            <Typography.Text strong>Check a build</Typography.Text>
+                            <Typography.Link href="https://www.satisfactorytools.com/" target="_blank" rel="noopener noreferrer">Plan in Satisfactory Tools</Typography.Link>
+                        </Flex>
                         <Flex gap={8} wrap align="center">
                             <Select aria-label="Check where" allowClear placeholder="Whole world" value={where.area}
                                     style={{width: 180}} onChange={(v) => setWhere({area: v, floor: undefined})}
