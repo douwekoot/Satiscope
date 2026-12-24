@@ -15,8 +15,8 @@ No library that ships conflicts with releasing Satiscope under MIT.
 | Model extractor (.NET)                    | MIT, Apache 2.0, BSD 2-Clause          | Written by `scripts/build-extractor.js`       |
 
 - The save parser `@etothepii/satisfactory-file-parser` is MIT (`LICENCE.md` in the package).
-- ImageSharp is under the Six Labors Split License. It grants Apache 2.0 to open source software and to indirect
-  dependencies, and Satiscope meets both.
+- ImageSharp (Six Labors Split License) does not ship. The model extractor leaves it out, because it is not needed and
+  the versions without known vulnerabilities ask for a licence key to build.
 - `tools/map-extract` is not shipped.
 - No npm or NuGet dependency is GPL. Whether any source was copied from a GPL tool can't be checked by machine.
 - Run `node scripts/third-party-notices.js` after adding or updating a library.

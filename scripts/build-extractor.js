@@ -22,7 +22,9 @@ if (run.status !== 0) process.exit(run.status ?? 1);
 // Each package's own licence file, else its declared licence and copyright line.
 const assets = JSON.parse(readFileSync(path.join(project, 'obj', 'project.assets.json'), 'utf8'));
 const folders = Object.keys(assets.packageFolders);
-const libraries = Object.entries(assets.libraries).filter(([, v]) => v.type === 'package').map(([name, v]) => [name, v.path]);
+const libraries = Object.entries(assets.libraries).filter(([, v]) => v.type === 'package')
+    .filter(([name]) => !name.startsWith('SixLabors.ImageSharp/')) // left out of the exe (BuildingExport.csproj)
+    .map(([name, v]) => [name, v.path]);
 const dotnet = Object.values(assets.project.frameworks)[0].downloadDependencies
     ?.find((d) => d.name === 'Microsoft.NETCore.App.Runtime.win-x64');
 if (dotnet) {
@@ -30,8 +32,7 @@ if (dotnet) {
     libraries.push([`${dotnet.name}/${v}`, `${dotnet.name}/${v}`.toLowerCase()]);
 }
 const tag = (xml, name) => xml.match(new RegExp(`<${name}[^>]*>([^<]*)</${name}>`))?.[1]?.trim() ?? '';
-const text = ['Third-party software in BuildingExport.exe.',
-    'SixLabors.ImageSharp is used under the Apache License 2.0 (Six Labors Split License, open source use).'];
+const text = ['Third-party software in BuildingExport.exe.'];
 for (const [name, rel] of libraries.sort()) {
     const dir = folders.map((f) => path.join(f, rel)).find(existsSync);
     if (!dir) throw new Error(`Package folder not found: ${name}`);
