@@ -80,9 +80,12 @@
       "src/**",
       "public/**",
       "!public/assets/**",
+      "!public/models/**",
       "scripts/setup.js",
       "scripts/fetch-map.js",
-      "package.json"
+      "package.json",
+      "LICENSE",
+      "THIRD-PARTY-NOTICES.txt"
     ],
     "win": {
       "target": "portable",
