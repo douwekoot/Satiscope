@@ -973,7 +973,8 @@ export class CompanionServer {
         }
     }
 
-    // POST /api/repair { save, player }: move that player to the HUB in a new copy. Never while the game runs.
+    // POST /api/repair { save, player, action }: in a new copy, move that player to the HUB ('move', the default) or
+    // remove them ('remove'). Never while the game runs.
     async #postRepair(req, res) {
         if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
         if (!this.repair) return json(res, {error: 'Save repair is not available'}, 409);
@@ -983,7 +984,9 @@ export class CompanionServer {
             return json(res, {error: 'Close Satisfactory to repair a save'}, 409);
         }
         try {
-            return json(res, await this.repair.move(String(body.save ?? ''), String(body.player ?? '')));
+            const action = body.action ?? 'move';
+            if (action !== 'move' && action !== 'remove') return json(res, {error: 'Unknown repair'}, 400);
+            return json(res, await this.repair[action](String(body.save ?? ''), String(body.player ?? '')));
         } catch (e) {
             if (e instanceof RepairRefused) return json(res, {error: e.message}, 409);
             return json(res, {error: e.message}, 500);

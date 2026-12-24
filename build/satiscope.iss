@@ -35,6 +35,15 @@ AppId={{{#AppGuid}}
 AppName=Satiscope
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersionNumeric}
+; SignPath checks that every signed file carries the same product name and version.
+VersionInfoProductName=Satiscope
+VersionInfoProductVersion={#AppVersionNumeric}
+VersionInfoProductTextVersion={#AppVersionNumeric}
+; Signed release builds only: Inno puts the uninstaller in SignDir for signing and takes the signed copy from there.
+#ifdef SignDir
+SignedUninstaller=yes
+SignedUninstallerDir={#SignDir}
+#endif
 AppPublisher=Satiscope
 DefaultDirName={autopf}\Satiscope
 DefaultGroupName=Satiscope

@@ -101,3 +101,18 @@ test('Save repair lists the players and writes a repaired copy only after confir
     expect(writes).toBe(1);
     expect(errors).toEqual([]);
 });
+
+test('Save repair removes a player only after the box is ticked', async ({page}) => {
+    const errors = await open(page, '#/settings');
+    const sent = [];
+    page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/api/repair') && sent.push(r.postDataJSON()));
+    await page.getByRole('menuitem', {name: 'Save repair'}).click();
+    await page.getByRole('row', {name: /Player 1/}).getByRole('button', {name: 'Remove'}).click();
+    const ask = page.getByRole('dialog');
+    await expect(ask.getByRole('button', {name: 'Write repaired save'})).toBeDisabled();
+    await ask.getByRole('checkbox').check();
+    await ask.getByRole('button', {name: 'Write repaired save'}).click();
+    await expect(page.getByText('Saved as Demo world (repaired)')).toBeVisible();
+    expect(sent).toEqual([{save: 'demo/Demo world.sav', player: 'demo-1', action: 'remove'}]);
+    expect(errors).toEqual([]);
+});

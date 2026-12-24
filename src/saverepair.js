@@ -1,14 +1,18 @@
-// Small repairs on a COPY of a save. The first one: move a stuck player character to the HUB.
+// Small repairs on a COPY of a save: move a stuck player character to the HUB, or remove a ghost player.
 //
 // The save parser was not written for perfect round trips, so every repair proves itself on the save it is given:
 // 1. writing the parsed save back unchanged must give the same uncompressed body, byte for byte, else nothing is written;
-// 2. the repaired body must differ from the original only in the 12 bytes of one position, and read back as that position.
+// 2. a move must differ from the original only in the 12 bytes of one position, and read back as that position;
+//    a removal must leave no name of a removed object anywhere in the body, and every other object as it was.
 // The source is only read. The repaired save is a new file, never an overwrite, and the original is copied first.
 import {readFile, writeFile, copyFile, mkdir, stat, link, rename, rm} from 'node:fs/promises';
 import path from 'node:path';
+import {isDeepStrictEqual} from 'node:util';
+import {stacksOf} from './savefacts.js';
 
 const PLAYER = /\.Char_Player_C$/;
 const HUB = /\.Build_TradingPost_C$/;
+const PLAYER_STATE = /\.BP_PlayerState_C$/;
 const LIFT_CM = 500; // put the player this far above the HUB, so they land on it rather than inside it
 const POSITION_BYTES = 12; // three floats
 
@@ -53,13 +57,29 @@ export function bodyDiff(a, b) {
     return {count, span: count ? last - first + 1 : 0};
 }
 
+// 'Desc_IronPlate_C' -> 'Iron Plate'
+const itemLabel = (cls) => cls.replace(/^(Desc|BP_ItemDescriptor|BP_EquipmentDescriptor|BP_EqDesc)_?/, '').replace(/_C$/, '')
+    .replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+
+/** What a player carries, over all their inventories: `{total, top}`, `top` the three largest as `[{name, n}]`. */
+function carried(objects, player) {
+    const sums = new Map();
+    for (const o of objects) {
+        if (o.parentEntityName !== player.instanceName) continue;
+        for (const s of stacksOf(o)) if (s.item) sums.set(s.item, (sums.get(s.item) || 0) + s.n);
+    }
+    const all = [...sums].sort((a, b) => b[1] - a[1]);
+    return {total: all.reduce((sum, [, n]) => sum + n, 0), top: all.slice(0, 3).map(([cls, n]) => ({name: itemLabel(cls), n}))};
+}
+
 /** The player characters in the save and the HUB, positions in metres. A save has no readable player names. */
 export function playersOf(save) {
     const objects = objectsOf(save);
     const hub = objects.find((o) => HUB.test(o.typePath));
     return {
         hub: hub ? metres(hub.transform.translation) : null,
-        players: objects.filter((o) => PLAYER.test(o.typePath)).map((o) => ({id: shortId(o), ...metres(o.transform.translation)}))
+        players: objects.filter((o) => PLAYER.test(o.typePath))
+            .map((o) => ({id: shortId(o), ...metres(o.transform.translation), items: carried(objects, o)}))
     };
 }
 
@@ -121,13 +141,62 @@ export async function movePlayerToHub({srcFile, playerId, outDir, backupDir = ou
         throw new Error('the repaired save does not read back with the new position, so it was not kept');
     }
 
+    return {...await keep({srcFile, name, bytes: out.bytes, outDir, backupDir}), from, to: metres(target)};
+}
+
+// Copy the original aside, then write the repaired save under a new name.
+async function keep({srcFile, name, bytes, outDir, backupDir}) {
     await mkdir(outDir, {recursive: true});
     await mkdir(backupDir, {recursive: true});
     const backup = path.join(backupDir, `${name} (before repair ${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}).sav`);
     await copyFile(srcFile, backup);
     const file = await freeName(outDir, name);
-    await writeWhole(file, out.bytes);
-    return {file, backup, from, to: metres(target)};
+    await writeWhole(file, bytes);
+    return {file, backup};
+}
+
+// The class of the first object that mentions `name`, for the refusal.
+function holderOf(objects, name) {
+    const quoted = JSON.stringify(name);
+    const o = objects.find((x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? String(v) : v)).includes(quoted));
+    return o ? String(o.typePath).split('.').pop() : 'data Satiscope cannot read';
+}
+
+/**
+ * Write a copy of `srcFile` without the player `playerId`: their character, its inventories and their player state.
+ * Refuses when anything that stays still points to one of those. Returns `{file, backup, removed}` or throws, having
+ * written nothing.
+ */
+export async function removePlayer({srcFile, playerId, outDir, backupDir = outDir}) {
+    const {name, save} = await loadChecked(srcFile);
+    const objects = objectsOf(save);
+    const players = objects.filter((o) => PLAYER.test(o.typePath));
+    const player = players.find((o) => shortId(o) === playerId);
+    if (!player) throw new Error(`no player ${playerId} in this save`);
+    if (players.length < 2) throw new Error('this is the only player in the save, so it cannot be removed');
+
+    const owners = new Set([player.instanceName]);
+    for (const o of objects) {
+        if (PLAYER_STATE.test(o.typePath) && o.properties?.mOwnedPawn?.value?.pathName === player.instanceName) owners.add(o.instanceName);
+    }
+    const gone = new Set(objects.filter((o) => owners.has(o.instanceName) || owners.has(o.parentEntityName)));
+    for (const level of Object.values(save.levels)) {
+        if (level?.objects) level.objects = level.objects.filter((o) => !gone.has(o));
+    }
+    const kept = objectsOf(save);
+
+    const out = await writeSave(save);
+    // Names are written with a closing zero byte, so this also finds references in data the parser leaves as raw bytes.
+    for (const o of gone) {
+        if (out.body.includes(`${o.instanceName}\0`)) {
+            throw new Error(`${holderOf(kept, o.instanceName)} still points to this player, so nothing was removed`);
+        }
+    }
+    const read = objectsOf((await parse(name, out.bytes)).save);
+    if (read.length !== kept.length || !read.every((o, i) => isDeepStrictEqual(o, kept[i]))) {
+        throw new Error('the repaired save does not read back as expected, so it was not kept');
+    }
+    return {...await keep({srcFile, name, bytes: out.bytes, outDir, backupDir}), removed: gone.size};
 }
 
 /** The players and HUB of a save file. Only reads it: the slow rewrite check is left to the repair itself. */
