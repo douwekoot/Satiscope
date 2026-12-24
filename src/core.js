@@ -362,7 +362,7 @@ export async function startCore(o = {}) {
     const vehicleWatch = new VehicleWatch();
     const playerWatch = new PlayerWatch({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'players')});
     const sinkWatch = new SinkWatch();
-    const demoLines = demo ? (await import('./demolines.js')).DEMO_LINES : null;
+    const demoLines = demo ? await import('./demolines.js') : null;
     const onSnapshot = (snap, hist) => {
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
         const name = [].concat(snap.data.getSessionInfo ?? [])[0]?.SessionName?.trim() || null;
@@ -379,7 +379,10 @@ export async function startCore(o = {}) {
         const summary = analyze(hist);
         const pausedNow = !![].concat(snap.data.getSessionInfo ?? [])[0]?.IsPaused;
         const extra = {vehicles: vehicleWatch.update(snap.data, snap.time, {paused: pausedNow}), sink: sinkWatch.update(snap.data, snap.time, {paused: pausedNow}), plugins: plugins?.problems()};
-        if (demoLines) extra.lines = demoLines;
+        if (demoLines) {
+            extra.lines = demoLines.DEMO_LINES;
+            extra.fullLines = demoLines.demoFullLines(snap.data.getProdStats);
+        }
         summary.vehicles = vehicleSummary(extra.vehicles);
         const text = formatSummary(summary);
         retries = 0;

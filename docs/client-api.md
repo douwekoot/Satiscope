@@ -345,6 +345,7 @@ Every item's flow and stock, from the live layers (no extra FRM request). `503` 
 
 - No query: `{items, lines, worldFrom, areas}`. `items` is the world, `areas[]` is `{id, name, role, hub, items, lines, floors: [{id, number, name, items}]}`.
   `lines` is what turns into what right now, one per recipe: `{name, in: [[item, perMin]], out: [[item, perMin]]}`. Recipes that stand still are left out. All generators together are one line named `Generators` with `sink: true`: `in` is what they burn, `out` the nuclear waste.
+  `fullLines` (world and each area) is the same with every machine and generator at full speed, stopped recipes included.
   A world row's flows (`items`) come from the game's item table when FRM or the save gives one (`worldFrom: 'game'`: generators' fuel and water count); areas and floors sum machines, extractors and generators. `net` is `made - used` and `netMax` is `makeMax - useMax`, each on its own basis. A row is `{name, raw, made, used, net, makeMax, useMax, netMax, stock}`: `made`/`used`/`net` per minute at the current
   productivity (idle and blocked machines count 0), `makeMax`/`useMax`/`netMax` per minute at full speed (what a line asks
   for when nothing starves it), `stock` the items in containers. Extractors count as makers of their resource.

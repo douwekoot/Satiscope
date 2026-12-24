@@ -1210,6 +1210,9 @@ test('Flow draws what the factory moves, follows the picked item and opens its m
     await page.mouse.move(x, y);
     await expect(page.locator('.flowbox .ctip')).toContainText('Coal to Generators');
     await expect(node('Water')).toHaveCount(0);
+    await page.getByTitle('Full speed').click();
+    await expect(page.locator('.flowcard .ant-card-head-title')).toHaveText('Items per minute at full speed');
+    await page.getByTitle('Now').click();
     await page.getByRole('switch').click();
     await expect(node('Water')).toBeVisible();
     // One factory: what it burns comes from elsewhere.
