@@ -1,11 +1,14 @@
 // Satisfactory Tools plans (.sft files): read-only import, and the comparison with what the factory makes.
-// A file holds comment lines (#) and one data line: "0" followed by base64 of a zlib-deflated JSON object
-// { type: 'tabs', tabs: [production plan] }. A plan holds the request only (targets, inputs, recipe choices), not the
-// solved factory, so Satiscope compares the targets per item with the world's production.
+// A file holds comment lines (#) and one data line: a format character, then base64 of zlib-deflated JSON.
+// "1", the current tools (github.com/SatisfactoryTools/SFTools): { type: 'sftools-plans', roots: [{ type: 'plan' |
+// 'folder', node }] }; a plan node has { name, data (JSON string), subplans }, a folder { children, plans }.
+// "0", the old tools (greeny/SatisfactoryTools): { type: 'tabs', tabs: [{ metadata, request }] }.
+// Both hold the request (targets, inputs, recipe choices), so Satiscope compares the targets per item with the
+// world's production.
 import {inflateSync} from 'node:zlib';
 
 const MAX_TEXT = 2_000_000;
-const MAX_JSON = 8_000_000;
+const MAX_JSON = 32_000_000; // current exports also carry each plan's drawn graph
 
 /** "Desc_IronPlate_C" -> "Iron Plate", for items the recipe book does not know (mods, no game install). */
 export function itemFromClass(cls) {
@@ -20,7 +23,7 @@ export function sftData(text) {
     if (text.length > MAX_TEXT) throw new Error('The file is too large.');
     const data = text.split('\n').map((l) => l.trim()).filter((l) => l && l[0] !== '#').join('');
     if (!data) throw new Error(NOT_SFT);
-    if (data[0] !== '0') throw new Error(`Unknown export version "${data[0]}".`);
+    if (data[0] !== '0' && data[0] !== '1') throw new Error(/\d/.test(data[0]) ? `Unknown export version "${data[0]}".` : NOT_SFT);
     return data.slice(1);
 }
 
@@ -38,16 +41,21 @@ export function parseSft(text) {
 
 /** The plans in a decoded export. */
 export function sftPlans(parsed) {
-    if (parsed?.type !== 'tabs' || !Array.isArray(parsed.tabs)) throw new Error('This export holds no production lines.');
-    return parsed.tabs.map(planOf).filter(Boolean);
+    if (parsed?.type === 'tabs' && Array.isArray(parsed.tabs)) return parsed.tabs.map(tabPlan).filter(Boolean);
+    if (parsed?.type === 'sftools-plans' && Array.isArray(parsed.roots)) {
+        const plans = parsed.roots.flatMap((r) => (r?.type === 'folder' ? folderPlans(r.node) : [nodePlan(r?.node)])).filter(Boolean);
+        plans.forEach((p, i) => { p.name ||= `Plan ${i + 1}`; });
+        if (plans.length) return plans;
+    }
+    throw new Error('This export holds no production lines.');
 }
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const list = (a) => (Array.isArray(a) ? a : []);
 
-function planOf(tab, i) {
+function tabPlan(tab, i) {
     const req = tab?.request;
     if (!req || typeof req !== 'object') return null;
-    const list = (a) => (Array.isArray(a) ? a : []);
     return {
         name: String(tab.metadata?.name ?? '') || `Plan ${i + 1}`,
         targets: list(req.production).filter((p) => p?.item && p.type === 'perMinute' && num(p.amount) > 0)
@@ -56,6 +64,40 @@ function planOf(tab, i) {
         otherTargets: list(req.production).filter((p) => p?.item && p.type !== 'perMinute').length,
         inputs: list(req.input).filter((p) => p?.item && num(p.amount) > 0).map((p) => ({item: String(p.item), perMin: num(p.amount)})),
         alternates: list(req.allowedAlternateRecipes).map(String),
+    };
+}
+
+// A subplan only feeds its parent plan, so just the plans themselves are listed, out of every folder.
+function folderPlans(folder) {
+    return [...list(folder?.plans).map(nodePlan), ...list(folder?.children).flatMap(folderPlans)];
+}
+
+function nodePlan(node) {
+    let data;
+    try {
+        data = JSON.parse(node.data);
+    } catch {
+        return null;
+    }
+    if (!data || typeof data !== 'object') return null;
+    const targets = [];
+    let otherTargets = 0;
+    for (const r of list(data.requests)) {
+        const item = String(r?.itemClassName ?? '');
+        if (!item) continue;
+        // "maximise" keeps an ignored rate; the rate the tools reached is stored beside the plan once calculated.
+        const perMin = num(r.mode === 'maximise' ? data.metadata?.achievedMaximums?.[item] : r.ratePerMinute);
+        // "__power_target" (MW) and "__sink_points_target" are not items.
+        if (item.startsWith('__') || (r.mode === 'maximise' && perMin <= 0)) otherTargets++;
+        else if (perMin > 0) targets.push({item, perMin});
+    }
+    return {
+        name: String(node.name ?? ''),
+        targets,
+        otherTargets,
+        inputs: list(data.inputs).filter((p) => p?.itemClassName && !p.infinite && num(p.amount) > 0)
+            .map((p) => ({item: String(p.itemClassName), perMin: num(p.amount)})),
+        alternates: list(data.settings?.enabledRecipes).map(String).filter((c) => c.includes('Alternate')),
     };
 }
 
