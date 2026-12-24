@@ -1,0 +1,145 @@
+name: Installer
+
+# Builds the Windows installer. Nothing is published:
+# - push to a1-test that changes the packaging: a test installer as a build artifact
+# - run by hand (the button appears once this file is on the default branch): the same
+# - a v* tag: the release installer, attached to a draft release that you publish yourself
+on:
+  workflow_dispatch:
+  push:
+    branches: [ a1-test ]
+    tags: [ 'v*' ]
+    paths:
+      - .github/workflows/release.yml
+      - build/satiscope.iss
+      - scripts/build-installer.js
+      - scripts/build-extractor.js
+      - tools/building-export/**
+      - package.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Windows minutes count double on a private repo.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # electron-builder downloads its own Electron.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # A tag must match package.json. Any other build gets +dev.<sha> (docs/versioning.md), which the updater ignores.
+      - name: Version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+              exit 1
+            fi
+          else
+            version="$version+dev.${GITHUB_SHA::7}"
+            VERSION="$version" node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json'));p.version=process.env.VERSION;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - run: npm ci
+      - run: npm run app:installer
+
+      - name: Check that no game files or local data are packaged
+        run: |
+          app=dist/win-unpacked/resources
+          bad=$(find "$app" \( -path '*/public/assets' -o -path '*/public/models' \
+            -o -iname '*.pak' -o -iname '*.utoc' -o -iname '*.ucas' -o -iname '*.uasset' -o -iname '*.sav' \
+            -o -iname '*.glb' -o -iname 'world-map*' \) -print)
+          if [[ -n "$bad" ]]; then
+            echo "::error::Files that must not ship:"
+            echo "$bad"
+            exit 1
+          fi
+
+      # Install it on the runner and ask the installed companion for its status.
+      - name: Try the installer
+        shell: pwsh
+        run: |
+          $setup = (Get-Item dist\Satiscope-Setup-*.exe).FullName
+          $dir = "$env:RUNNER_TEMP\satiscope"
+          $p = Start-Process $setup -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/nosetup=1','/TASKS=""',"/DIR=$dir"
+          if ($p.ExitCode -ne 0) { throw "Setup stopped with code $($p.ExitCode)" }
+          if (-not (Test-Path "$dir\resources\extractor\BuildingExport.exe")) { throw 'The model extractor is missing' }
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          $c = Start-Process "$dir\Satiscope.exe" -PassThru -ArgumentList "`"$dir\resources\app\src\index.js`"",'--headless','--port','8193'
+          try {
+            foreach ($i in 1..30) {
+              Start-Sleep 1
+              try { Invoke-RestMethod http://127.0.0.1:8193/api/status | Out-Null; $ok = $true; break } catch { }
+            }
+            if (-not $ok) { throw 'The installed companion did not answer' }
+          } finally {
+            Stop-Process -Id $c.Id -Force -ErrorAction SilentlyContinue
+          }
+
+      # Code signing goes here (SignPath Foundation: upload the unsigned exe, submit it with
+      # signpath/github-action-submit-signing-request, put the signed exe back in dist/).
+      # It has to run before the checksum, because the updater checks the exe against it.
+
+      - name: Checksum
+        run: |
+          cd dist
+          for f in Satiscope-Setup-*.exe; do sha256sum "$f" > "$f.sha256"; done
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Satiscope-Setup-${{ steps.version.outputs.version }}
+          path: |
+            dist/Satiscope-Setup-*.exe
+            dist/Satiscope-Setup-*.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  draft:
+    # Draft releases are invisible to the updater until you publish them.
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Satiscope-Setup-${{ needs.build.outputs.version }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          pre=""
+          [[ "$VERSION" == *-* ]] && pre="--prerelease"
+          gh release create "$GITHUB_REF_NAME" Satiscope-Setup-* --repo "$GITHUB_REPOSITORY" --draft $pre \
+            --verify-tag --title "$VERSION" --notes ""
