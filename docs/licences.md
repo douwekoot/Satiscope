@@ -40,7 +40,7 @@ free fan tool. Not read: the terms inside the press kit download, and the game's
 | Repository and installer | None                                                                         | Fine                                              |
 | App on a user's PC     | Map and icons downloaded from the wiki, map, icons and models read from the game | Stays on the user's PC                            |
 | `site/` and `images/`  | No game art in the screenshots. The game is named.                             | Fine with the "not affiliated" line               |
-| Demo site              | Wiki map and icons, and 3D models if built on a PC that has them               | Publishes Coffee Stain's art. No permission found |
+| Demo site              | Wiki map and icons, and 3D models if built on a PC that has them               | Published with the art. No permission found |
 
 - The wiki says Coffee Stain holds the copyright on
   [its game images](https://satisfactory.wiki.gg/wiki/Template:Copyright_first-party) and relies on fair use for its
@@ -49,7 +49,7 @@ free fan tool. Not read: the terms inside the press kit download, and the game's
 - The community's modding documentation says extracted game assets
   [should not be redistributed without permission](https://docs.ficsit.app/satisfactory-modding/latest/Development/ExtractGameFiles.html).
   It is not Coffee Stain's statement.
-- Before the demo goes online, ask Coffee Stain at `support@coffeestain.se`, the address on the press page. Without a
-  yes, publish it without the map, icons and models.
+- Douwe decided on 2026-12-24 that the demo site is published as it is, with the map and icons. Coffee Stain may ask
+  for it to be taken down.
 - The "not affiliated with Coffee Stain Studios" line is in the README, on the website and on the Settings page of the
   app and the demo.
