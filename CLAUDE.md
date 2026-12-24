@@ -386,7 +386,9 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   Satiscope.exe as Node: merges settings into `USER_DIR/config.json`, FRM via Satisfactory Mod Manager
   (`smmanager://install?modID=FicsitRemoteMonitoring`; downloads SMM's setup only if missing, runs it only when
   checksum and SignPath signature match), FRM autostart (`FicsitRemoteMonitoring.uWS.Autostart` in the game's
-  GameUserSettings.ini, backed up, never while the game runs), firewall rule (UAC), world map. `src/deps.js` holds
+  GameUserSettings.ini, backed up, never while the game runs), firewall rule (UAC), world map.
+  `.github/workflows/release.yml` builds it on GitHub (test artifact, or a draft release on a `v*` tag;
+  `docs/versioning.md`). `src/deps.js` holds
   the detection (Steam/Epic installs, mods, SMM) and the ini edit (`test/deps.test.js`). Never read or print other
   entries of GameUserSettings.ini: it holds the FRM token.
 - Problem lists (Dashboard and Doctor): severity is order and grouping, not colour (one orange stays). `web/src/problemfold.js` (pure, `test/problemfold.test.js`) ranks (`rankProblems`: no power and derailed, stopped, then by loss `size`, set in `model.jsx`) and folds repeats (`foldRows`: each family from `famOfIssue`/`famOfDiagnosis` — belt limits, pipe limits, items not arriving, starved lines, items short — keeps its biggest `FOLD_SHOW` rows; the rest become one "N more …" row that opens in place, and the picked row's family is always open). Names wrap to two lines (`.clamp2`) instead of being cut. `buildModel` sets `stale`/`lastTime` while the game is off and a last known state is shown: `Banner` (App.jsx) dates it, the Dashboard pager says "as of", and `useForecast` returns nothing (no forecast wording about a dead game). Overview cells of a factory with a problem are 14 px and its header counts "n need attention". Map problem names try four spots and no power / derailed names win.

@@ -64,6 +64,15 @@ Example: stable `0.1.2` is current. `0.1.3-alpha.4` is ready for public beta, so
 - The build tag is SemVer build metadata. The updater ignores it, so a dev build never counts as a newer release.
 - The sidebar button never shows the build tag.
 
+## Release builds on GitHub
+
+`.github/workflows/release.yml` builds the installer on GitHub. It never publishes a release.
+
+- Push a `v<version>` tag that matches `package.json`. The workflow makes a draft release with the installer and its
+  `.sha256`. You write the notes and press Publish. The updater does not see drafts.
+- A push to `a1-test` that changes the packaging builds a `+dev.<sha>` test installer. It is kept 7 days as a build
+  artifact.
+
 ## Demo fake update
 
 - `--demo-update` offers the next alpha after the running version: `0.1.0-alpha.1` offers `0.1.0-alpha.2`, shown as

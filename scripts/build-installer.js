@@ -36,7 +36,7 @@ function run(cmd, args) {
 
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 if (!process.argv.includes('--skip-pack')) {
-    const r = spawnSync(npx, ['electron-builder', '--win', 'dir'], {cwd: root, stdio: 'inherit', shell: true});
+    const r = spawnSync(npx, ['electron-builder', '--win', 'dir', '--publish', 'never'], {cwd: root, stdio: 'inherit', shell: true});
     if (r.status !== 0) throw new Error('electron-builder failed');
 }
 run(findIscc(), [`/DAppVersion=${version}`, `/DAppVersionNumeric=${numeric(version)}`, path.join(root, 'build', 'satiscope.iss')]);
