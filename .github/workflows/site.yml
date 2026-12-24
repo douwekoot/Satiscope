@@ -1,10 +1,8 @@
 name: Website
 
 # Publishes site/ to GitHub Pages (satiscope.app).
+# Manual only until public launch, so nothing goes online by accident.
 on:
-  push:
-    branches: [ a1-test ]
-    paths: [ 'site/**', '.github/workflows/site.yml' ]
   workflow_dispatch:
 
 permissions:
