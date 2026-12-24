@@ -106,6 +106,7 @@ export async function deliver(batch, ctx) { await ctx.store.write('last.json', J
 `;
 
 test('host: a plugin runs in its own process, only after approval, with its permissions enforced', async () => {
+    let host;
     const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
     const calls = [];
     let saved = null;
@@ -115,7 +116,7 @@ test('host: a plugin runs in its own process, only after approval, with its perm
             core: {entry: 'main.js'},
             settings: [{key: 'word', label: 'Word', type: 'string', default: 'world'}],
         }, {'main.js': MAIN});
-        const host = new PluginHost({
+        host = new PluginHost({
             dir: root, block: {}, persist: (b) => {
                 saved = JSON.parse(JSON.stringify(b));
             }, gapMs: 0,
@@ -158,22 +159,25 @@ test('host: a plugin runs in its own process, only after approval, with its perm
 
         await host.update('echo', {enabled: false});
         assert.deepEqual(host.extraAlerts(), []);
-        await host.stop();
     } finally {
+        await host?.stop();
         await rm(root, {recursive: true, force: true});
     }
 });
 
 test('host: a plugin that throws or sends the wrong shape fails alone and can be restarted', async () => {
+    let host;
     const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
     try {
         await plugin(root, 'bad', {permissions: ['alerts:raise'], core: {entry: 'main.js'}}, {'main.js': 'export function rules() { return {not: "a list"}; }'});
         await plugin(root, 'broken', {permissions: [], core: {entry: 'main.js'}}, {'main.js': 'this is not javascript'});
         await plugin(root, 'fine', {permissions: ['tips:raise'], core: {entry: 'main.js'}}, {'main.js': 'export function tips() { return [{text: "ok"}]; }'});
-        const host = new PluginHost({dir: root, block: {}, gapMs: 0, retryMs: 1e9});
+        host = new PluginHost({dir: root, block: {}, gapMs: 0, retryMs: 1e9});
         await host.start();
         for (const id of ['bad', 'broken', 'fine']) await host.update(id, {granted: host.info().plugins.find((p) => p.id === id).permissions, enabled: true});
         await until(() => host.info().plugins.find((p) => p.id === 'broken').state === 'failed');
+        // A tick only reaches plugins that have loaded, and these two load on their own time.
+        await until(() => ['bad', 'fine'].every((id) => host.info().plugins.find((p) => p.id === id).state === 'running'));
         host.tick({});
         await until(() => host.info().plugins.find((p) => p.id === 'bad').state === 'failed');
         const bad = host.info().plugins.find((p) => p.id === 'bad');
@@ -182,30 +186,32 @@ test('host: a plugin that throws or sends the wrong shape fails alone and can be
         assert.equal(host.info().plugins.find((p) => p.id === 'fine').state, 'running');
         host.restart('bad');
         assert.equal(host.info().plugins.find((p) => p.id === 'bad').error, null);
-        await host.stop();
     } finally {
+        await host?.stop();
         await rm(root, {recursive: true, force: true});
     }
 });
 
 test('host: a call that takes too long marks the plugin failed', async () => {
+    let host;
     const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
     try {
         await plugin(root, 'slow', {permissions: ['alerts:raise'], core: {entry: 'main.js'}}, {'main.js': 'export function rules() { return new Promise(() => {}); }'});
-        const host = new PluginHost({dir: root, block: {}, gapMs: 0, callMs: 200});
+        host = new PluginHost({dir: root, block: {}, gapMs: 0, callMs: 200});
         await host.start();
         await host.update('slow', {granted: ['alerts:raise'], enabled: true});
         await until(() => host.info().plugins[0].state === 'running');
         host.tick({});
         await until(() => host.info().plugins[0].state === 'failed');
         assert.match(host.info().plugins[0].error, /took longer/);
-        await host.stop();
     } finally {
+        await host?.stop();
         await rm(root, {recursive: true, force: true});
     }
 });
 
 test('host: net permission lets only the approved host through, over https, without redirects', async () => {
+    let host;
     const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
     const seen = [];
     try {
@@ -219,7 +225,7 @@ test('host: net permission lets only the approved host through, over https, with
               return out;
             }`,
         });
-        const host = new PluginHost({
+        host = new PluginHost({
             dir: root, block: {}, gapMs: 0,
             fetchFn: async (url, init) => {
                 seen.push([url, init.redirect]);
@@ -237,8 +243,8 @@ test('host: net permission lets only the approved host through, over https, with
             'https://other.example.com/a refused: No permission for other.example.com',
         ]);
         assert.deepEqual(seen, [['https://hooks.example.com/a', 'manual']]);
-        await host.stop();
     } finally {
+        await host?.stop();
         await rm(root, {recursive: true, force: true});
     }
 });
@@ -277,17 +283,18 @@ test('host: the curated list gives the verified badge only for an unchanged, lis
 });
 
 test('host: a failing list request leaves every plugin uncurated and says why', async () => {
+    let host;
     const root = await mkdtemp(path.join(tmpdir(), 'sc-plugins-'));
     try {
         await plugin(root, 'p', {permissions: [], page: {title: 'P', entry: 'page/index.html'}}, {'page/index.html': 'x'});
-        const host = new PluginHost({dir: root, block: {checkList: true}, fetchFn: async () => new Response('no', {status: 404})});
+        host = new PluginHost({dir: root, block: {checkList: true}, fetchFn: async () => new Response('no', {status: 404})});
         await host.start();
         await host.listReady;
         const info = host.info();
         assert.match(info.listError, /404/);
         assert.equal(info.plugins[0].badge, 'uncurated');
-        await host.stop();
     } finally {
+        await host?.stop();
         await rm(root, {recursive: true, force: true});
     }
 });

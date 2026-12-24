@@ -2,6 +2,9 @@
 import {test, expect} from '@playwright/test';
 import {boxGlb} from './boxglb.js';
 
+// A page that keeps polling can still be in a route handler as it closes; that would fail a test that passed.
+test.afterEach(({page}) => page.unrouteAll({behavior: 'ignoreErrors'}));
+
 /* The layers sit on their own tab in the panel beside the map. */
 const openLayers = (page) => page.locator('.mapside-tabs .ant-segmented-item', {hasText: 'Layers'}).click();
 

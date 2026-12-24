@@ -2,6 +2,9 @@
 // without the host-only pages. The companion here is its own (port 8193, share listener 8194), since sharing is state.
 import {test, expect, request as pw} from '@playwright/test';
 
+// A page that keeps polling can still be in a route handler as it closes; that would fail a test that passed.
+test.afterEach(({page}) => page.unrouteAll({behavior: 'ignoreErrors'}));
+
 test.describe.configure({mode: 'serial'});
 
 const SHARE = 'http://127.0.0.1:8194';

@@ -1,6 +1,9 @@
 // The Server page on the made-up dedicated server of --demo (src/demoserver.js). No real server is ever asked anything.
 import {test, expect} from '@playwright/test';
 
+// A page that keeps polling can still be in a route handler as it closes; that would fail a test that passed.
+test.afterEach(({page}) => page.unrouteAll({behavior: 'ignoreErrors'}));
+
 test.describe.configure({mode: 'serial'}); // the connection is companion state
 
 const watch = (page) => {
@@ -112,5 +115,26 @@ test('a connection can be removed and set up again', async ({page}) => {
     await expect(page.getByText('Server connected')).toBeVisible();
     await expect(page.getByText('Coming up')).toBeVisible();
     await expect(rail.getByRole('menuitem', {name: 'Performance'})).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('the Admin tab asks before turning on Advanced Game Settings', async ({page}) => {
+    const errors = watch(page);
+    let sent = 0;
+    page.on('request', (r) => r.method() === 'POST' && r.url().includes('/api/server') && sent++);
+    await page.goto('/#/server?show=admin');
+    await expect(page.getByRole('button', {name: 'Rename'})).toBeDisabled();
+    const card = page.locator('.ant-card', {has: page.getByText('Advanced Game Settings', {exact: true})});
+    await card.getByRole('switch').first().click();
+    await card.getByRole('button', {name: 'Apply 1 change'}).click();
+    const state = await card.locator('.sub').first().innerText();
+    if (state === 'Off for this world') {
+        const ask = page.getByRole('dialog', {name: 'Turn on Advanced Game Settings?'});
+        await ask.getByRole('button', {name: 'Cancel'}).click();
+        await expect(ask).toBeHidden();
+        expect(sent).toBe(0);
+        await card.getByRole('button', {name: 'Cancel'}).click();
+    }
+    await expect(card.getByRole('button', {name: /^Apply/})).toHaveCount(0);
     expect(errors).toEqual([]);
 });
