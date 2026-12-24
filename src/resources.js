@@ -50,15 +50,17 @@ function tally({machines, extractors, generators, storages}) {
 
 export const GENERATORS = 'Generators';
 
-/* What turns into what right now: one line per recipe over the machines given, and one for all generators.
+/* What turns into what: one line per recipe over the machines given, and one for all generators. Right now, or with
+   `full` as if every machine and generator with a recipe or fuel ran at full speed.
    { name, in: [[item, perMin]], out: [[item, perMin]], sink? } with sink on the generators, which take items for power.
-   Same rates as tally, so the lines add up to its made and used. Recipes that stand still are left out. */
-function linesOf({machines, generators}) {
+   Same rates as tally, so the lines add up to its made and used (full: makeMax and useMax, without extractors, which
+   make no line). Without `full`, recipes that stand still are left out. */
+function linesOf({machines, generators}, full = false) {
     const by = new Map();
     const sum = (map, name, n) => n && map.set(name, (map.get(name) ?? 0) + n);
     const line = (key, name) => by.get(key) ?? by.set(key, {name, in: new Map(), out: new Map()}).get(key);
     for (const m of machines) {
-        const factor = pace(m);
+        const factor = full ? 1 : pace(m);
         const [ins, outs] = [arr(m.rates?.in), arr(m.rates?.out)];
         if (!factor || !outs.length) continue;
         const l = line(JSON.stringify([m.recipe, ins.map((x) => x[0]), outs.map((x) => x[0])]), m.recipe ?? outs[0][0]);
@@ -66,8 +68,12 @@ function linesOf({machines, generators}) {
         for (const [name, n] of outs) sum(l.out, name, num(n) * factor);
     }
     for (const g of generators) {
-        for (const [name, n] of arr(g.burn)) if (n) sum(line(GENERATORS, GENERATORS).in, name, num(n));
-        for (const [name, n] of arr(g.waste)) if (n) sum(line(GENERATORS, GENERATORS).out, name, num(n));
+        for (const [list, side] of [[g.burn, 'in'], [g.waste, 'out']]) {
+            for (const [name, now, max] of arr(list)) {
+                const n = num(full ? max : now);
+                if (n) sum(line(GENERATORS, GENERATORS)[side], name, n);
+            }
+        }
     }
     const list = (map) => [...map].map(([name, n]) => [name, Math.round(n * 100) / 100]);
     return [...by].map(([key, l]) => ({name: l.name, in: list(l.in), out: list(l.out), ...(key === GENERATORS ? {sink: true} : {})}));
@@ -99,7 +105,7 @@ const rows = (map) => [...map.entries()].map(([name, v]) => ({
 
 /**
  * Every item's flow and stock for the world, each area and each floor of an area, and which recipes move it.
- * @returns {{items: Row[], lines: Line[], areas: [{id, name, role, hub, items: Row[], lines: Line[], floors: [{id, number, name, items: Row[]}]}]}}
+ * @returns {{items: Row[], lines: Line[], fullLines: Line[], areas: [{id, name, role, hub, items: Row[], lines: Line[], fullLines: Line[], floors: [{id, number, name, items: Row[]}]}]}}
  *   Line: see linesOf
  *   Row: { name, raw, made, used, net, makeMax, useMax, netMax (per min), stock (items in containers) }
  */
@@ -110,7 +116,8 @@ export function resourcesOf(live = {}, areas = []) {
     const scope = (ids) => Object.fromEntries(kinds.map(([k, byId]) => [k, ids.map((id) => byId.get(id)).filter(Boolean)]));
     return {
         items: rows(withTable(tally(all), table)),
-        lines: arr(live.lines).length ? live.lines : linesOf(all), // live.lines: only --demo (src/demolines.js)
+        lines: arr(live.lines).length ? live.lines : linesOf(all), // live.lines, live.fullLines: only --demo (src/demolines.js)
+        fullLines: arr(live.lines).length ? arr(live.fullLines) : linesOf(all, true),
         // 'game': world flows are the game's item table; 'machines': summed from machines, extractors and generators.
         worldFrom: table.length ? 'game' : 'machines',
         areas: arr(areas).map((a) => {
@@ -122,6 +129,7 @@ export function resourcesOf(live = {}, areas = []) {
                 hub: !!a.hub,
                 items: rows(tally(here)),
                 lines: linesOf(here),
+                fullLines: linesOf(here, true),
                 floors: arr(a.levels).map((l) => ({id: l.id, number: l.number, name: l.name, items: rows(tally(scope(arr(l.ids))))})),
             };
         }),

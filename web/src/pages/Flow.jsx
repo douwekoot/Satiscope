@@ -1,8 +1,8 @@
-// Flow: what the factory moves per minute now, from raw items to finished ones (GET /api/resources: items and recipe
-// lines, for the world or one area). Opened from Overview. A ribbon is as wide as what it carries; an item's left side is
+// Flow: what the factory moves per minute, now or with every machine at full speed, from raw items to finished ones
+// (GET /api/resources: items and recipe lines, for the world or one area). Opened from Overview. A ribbon is as wide as what it carries; an item's left side is
 // what goes in, its right side what comes out. Picking an item colours the part of every ribbon that ends up in it.
 import {useCallback, useEffect, useMemo, useState} from 'react';
-import {AutoComplete, Button, Card, Empty, Flex, Grid, Input, Select, Switch} from 'antd';
+import {AutoComplete, Button, Card, Empty, Flex, Grid, Input, Select, Segmented, Switch} from 'antd';
 import {ArrowLeftOutlined, EnvironmentOutlined, SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {Mark, fmt} from '../common.jsx';
@@ -63,24 +63,30 @@ export default function Flow({go}) {
     const narrow = !Grid.useBreakpoint().md;
     const [water, setWater] = useStore('sc-flow-water', false);
     const [scope, setScope] = useStore('sc-flow-area', undefined);
+    const [full, setFull] = useStore('sc-flow-full', false);
     const [picked, setPick] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show')?.replace(/^item:/, '') ?? null);
     const [q, setQ] = useState('');
     const book = useBook(live);
 
     const area = book ? book.areas.find((a) => a.id === scope) ?? null : null;
     const src = area ?? book;
-    const rows = useMemo(() => new Map((src?.items ?? []).map((i) => [i.name, i])), [src]);
-    const shorts = useMemo(() => new Map((book?.items ?? []).filter(needsAttn).map((i) => [i.name, i.used - i.made])), [book]);
+    // At full speed an item's made and used are what every machine with a recipe would make and take.
+    const atPace = useCallback((items = []) => (full ? items.map((i) => ({...i, made: i.makeMax, used: i.useMax})) : items), [full]);
+    const srcItems = useMemo(() => atPace(src?.items), [src, atPace]);
+    const worldItems = useMemo(() => atPace(book ? book.items : []), [book, atPace]);
+    const srcLines = (full ? src?.fullLines : src?.lines) ?? [];
+    const rows = useMemo(() => new Map(srcItems.map((i) => [i.name, i])), [srcItems]);
+    const shorts = useMemo(() => new Map(worldItems.filter(needsAttn).map((i) => [i.name, i.used - i.made])), [worldItems]);
     const graph = useMemo(() => {
         if (!src) return null;
-        const items = src.items.filter((i) => i.made > 0 || i.used > 0);
-        return water ? graphOf(items, src.lines) : graphOf(items.filter((i) => i.name !== WATER), without(src.lines, WATER));
-    }, [src, water]);
+        const items = srcItems.filter((i) => i.made > 0 || i.used > 0);
+        return water ? graphOf(items, srcLines) : graphOf(items.filter((i) => i.name !== WATER), without(srcLines, WATER));
+    }, [src, srcItems, water]);
     const gens = useMemo(() => {
         const ids = area && new Set((live?.areas ?? []).find((a) => a.id === area.id)?.levels?.flatMap((l) => l.ids) ?? []);
         const list = (live?.generators ?? []).filter((g) => !ids || ids.has(g.id));
-        return {ids: list.map((g) => g.id), running: list.filter((g) => g.state === 'producing').length, mw: list.reduce((s, g) => s + (g.capMw * g.load) / 100, 0)};
-    }, [live, area]);
+        return {ids: list.map((g) => g.id), running: list.filter((g) => g.state === 'producing').length, mw: list.reduce((s, g) => s + (full ? g.capMw : (g.capMw * g.load) / 100), 0)};
+    }, [live, area, full]);
     const info = useCallback((name) => {
         if (name === GEN) return {value: `${fmt(gens.mw)} MW`, short: null};
         const n = graph?.nodes.find((x) => x.name === name);
@@ -92,10 +98,10 @@ export default function Flow({go}) {
     const pick = useMemo(() => {
         if (!graph?.nodes.length) return null;
         if (graph.nodes.some((n) => n.name === picked)) return picked;
-        const lack = (n) => shorts.get(n.name) / (book.items.find((i) => i.name === n.name)?.used || 1);
+        const lack = (n) => shorts.get(n.name) / (worldItems.find((i) => i.name === n.name)?.used || 1);
         return ([...graph.nodes].filter((n) => shorts.has(n.name)).sort((a, b) => lack(b) - lack(a))[0]
             ?? [...graph.nodes].sort((a, b) => b.col - a.col || b.vOut - a.vOut)[0]).name;
-    }, [graph, picked, shorts, book]);
+    }, [graph, picked, shorts, worldItems]);
     const near = useMemo(() => (narrow && pick ? besides(graph, pick) : null), [narrow, graph, pick]);
     const nearInfo = useCallback((name) => (near?.amount.has(name) && name !== GEN ? {...info(name), value: n1(near.amount.get(name))} : info(name)), [near, info]);
     const trace = useMemo(() => (pick ? traceOf(graph, pick, {local: !!area}) : null), [graph, pick, area]);
@@ -110,6 +116,7 @@ export default function Flow({go}) {
         <div className="pgtools">
             <Flex gap={8} wrap align="center">
                 <Button icon={<ArrowLeftOutlined/>} onClick={() => go('overview')}>Overview</Button>
+                <Segmented aria-label="Rates" value={full} onChange={setFull} options={[{value: false, label: 'Now'}, {value: true, label: 'Full speed'}]}/>
                 <Select aria-label="Scope" value={area?.id ?? ''} onChange={(v) => setScope(v || undefined)} style={{width: 200}} disabled={!book}
                         options={[{value: '', label: 'Whole world'}, ...(book ? book.areas : []).map((a) => ({value: a.id, label: a.name}))]}/>
                 <AutoComplete value={q} onChange={setQ} onSelect={choose} disabled={!pick}
@@ -123,12 +130,15 @@ export default function Flow({go}) {
     const blank = (text) => <div className="pgfill flowpage">{tools}<Card size="small" className="flowcard" loading={!text}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text}/></Card></div>;
     if (book === null) return blank(null);
     if (!book) return blank('No factory data yet.');
-    if (!pick) return blank(area ? `Nothing moves in ${area.name} right now.` : 'Nothing moves right now.');
+    if (!pick) {
+        const where = area ? ` in ${area.name}` : '';
+        return blank(full ? `No machine${where} has a recipe.` : `Nothing moves${where} right now.`);
+    }
 
     const row = rows.get(pick);
     const node = graph.nodes.find((n) => n.name === pick);
     const gap = shorts.get(pick);
-    const diag = M.doctor.filter((d) => d.sev !== 'blocked' && (!area || d.area === area.id))
+    const diag = full ? undefined : M.doctor.filter((d) => d.sev !== 'blocked' && (!area || d.area === area.id))
         .find((d) => (pick === GEN ? ['fuel', 'water', 'waste'].includes(d.kind) : (d.where || '').startsWith(`${pick} line`)));
     const mark = (name) => (shorts.has(name) ? <Mark sev="orange" size={10} title="Short"/> : null);
     const line = (key) => (l) => ({a: l[key], v: `${n1(l.v)} ${RATE}`, mark: mark(l[key])});
@@ -140,7 +150,7 @@ export default function Flow({go}) {
     if (node.rest) to.push(plain('rest', area ? 'Not used here' : 'Not used by a machine', node.rest));
     const facts = pick === GEN ? [['Running', `${gens.running} of ${gens.ids.length}`], ['Production', `${fmt(gens.mw)} MW`]]
         : !row ? [['Used', `${n1(node.vUse)} ${RATE}`]] // a save that does not say how fast an extractor runs
-            : [['Made', `${n1(row.made)} ${RATE}`], ['Used', `${n1(row.used)} ${RATE}`], ['Full speed', `${n1(row.makeMax)} ${RATE}`], ...(row.stock ? [['In containers', fmt(row.stock)]] : [])];
+            : [['Made', `${n1(row.made)} ${RATE}`], ['Used', `${n1(row.used)} ${RATE}`], ...(full ? [] : [['Full speed', `${n1(row.makeMax)} ${RATE}`]]), ...(row.stock ? [['In containers', fmt(row.stock)]] : [])];
     const ids = pick === GEN ? gens.ids : [...(where?.makers ?? []), ...(where?.users ?? []), ...(where?.extractors ?? []).map((e) => ({...e, ids: [e.id]}))]
         .filter((g) => !area || g.area === area.id).flatMap((g) => g.ids);
     const some = (key) => graph.nodes.some((n) => n[key]);
@@ -148,7 +158,7 @@ export default function Flow({go}) {
     return (
         <div className="pgfill flowpage">
             {tools}
-            <Card size="small" className="flowcard" title={M.estimate ? 'Items per minute (estimate)' : 'Items per minute'} extra={(
+            <Card size="small" className="flowcard" title={full ? 'Items per minute at full speed' : M.estimate ? 'Items per minute (estimate)' : 'Items per minute'} extra={(
                 <span className="flowkey">
                     <span><i className="k-up"/>{pick}</span>
                     {graph.nodes.some((n) => shorts.has(n.name)) ? <span><i className="k-short"/>Short</span> : null}
@@ -156,8 +166,8 @@ export default function Flow({go}) {
                     {!narrow && area && some('gap') ? <span><i className="k-from"/>From elsewhere</span> : null}
                 </span>
             )}>
-                {near ? <FlowChart key={pick} graph={near.graph} info={nearInfo} pick={pick} onPick={setPick} stacked={250}/>
-                    : <FlowChart key={`${area?.id}|${water}`} graph={graph} info={info} pick={pick} onPick={setPick} local={!!area}/>}
+                {near ? <FlowChart key={`${full}|${pick}`} graph={near.graph} info={nearInfo} pick={pick} onPick={setPick} stacked={250}/>
+                    : <FlowChart key={`${area?.id}|${water}|${full}`} graph={graph} info={info} pick={pick} onPick={setPick} local={!!area}/>}
             </Card>
             <Card size="small" className="flowdetail" title={<><ItemIcon name={pick}/>{pick}</>} extra={(
                 <Flex gap={8} wrap>
