@@ -6,13 +6,14 @@ Satiscope shows your Satisfactory factory in a window beside the game. It runs o
 
 1. Download [Satiscope-Setup.exe](https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe) and run it.
 2. The installer isn't code-signed. If Windows SmartScreen appears, choose **More info**, then **Run anyway**.
-3. Keep the game setup boxes ticked. They install the Ficsit Remote Monitoring (FRM) mod, turn on its web server,
-   block its port from your network and download the world map.
-4. Close the game while the installer changes its settings.
+3. Choose how Satiscope opens and where it is installed.
+4. Keep the game boxes ticked. They install the Ficsit Remote Monitoring (FRM) mod, turn on its web server and block its
+   port from your network.
+5. Close the game while the installer changes its settings. The last screen lists anything that still has to be done.
 
 ## Start
 
-Load your world, then open Satiscope. With "Start automatically" ticked during install, it opens by itself when a
+Load your world, then open Satiscope. With "Start when you load a world in Satisfactory" ticked during install, it opens by itself when a
 world loads.
 
 The top left shows which world you are looking at. Click it to switch worlds.
@@ -70,6 +71,6 @@ To remove Satiscope, use **Installed apps** in Windows Settings. Your settings, 
 | Problem                         | Check                                                                            |
 |---------------------------------|----------------------------------------------------------------------------------|
 | No live data while you play     | A world is loaded, FRM is installed and its web server is on (port 8080).         |
-| No world map behind the markers | Run the installer again with the world map box ticked.                            |
+| No world map behind the markers | Run the installer again while you are online.                                     |
 | Power figures are missing       | The data comes from a save. Start the game.                                       |
 | No notifications                | Satiscope is running and its window is not in front.                              |

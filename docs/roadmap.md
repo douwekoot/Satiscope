@@ -70,7 +70,7 @@ Other:
 3. Revoke the old API key in git history, then make the repo public.
 4. Arrange free code signing and publish the first stable release.
 5. Put the website and demo site online (`docs/website.md`).
-6. After launch: Linux, Steam Deck, the Prometheus endpoint and the custom installer.
+6. After launch: Linux, Steam Deck, and the Prometheus endpoint.
 
 ## Roadmap rows
 
