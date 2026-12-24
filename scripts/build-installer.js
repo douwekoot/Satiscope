@@ -2,12 +2,23 @@
 // compiles build/satiscope.iss into dist/Satiscope-Setup-<version>.exe. Run through `npm run app:installer`.
 // ISCC is found through the ISCC env var, PATH, or the usual Inno Setup folders.
 import {spawnSync} from 'node:child_process';
-import {existsSync, readFileSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const {version} = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+
+// Signed release builds (.github/workflows/release.yml) stop twice to have files signed:
+//   --prepare-signing <dir>  pack the app and write the unsigned uninstaller into <dir>
+//   --signed <dir>           compile the installer from the packed app and the signed uninstaller in <dir>
+function dirAfter(flag) {
+    const i = process.argv.indexOf(flag);
+    return i < 0 ? null : path.resolve(root, process.argv[i + 1]);
+}
+
+const prepare = dirAfter('--prepare-signing');
+const signDir = prepare ?? dirAfter('--signed');
 
 // 0.1.0-alpha.1 -> numeric 0.1.0.1 for the exe's version resource (prerelease number as 4th part).
 function numeric(v) {
@@ -29,15 +40,23 @@ function findIscc() {
     throw new Error('Inno Setup (ISCC.exe) not found. Install it (winget install JRSoftware.InnoSetup) or set the ISCC environment variable.');
 }
 
-function run(cmd, args) {
-    const r = spawnSync(cmd, args, {cwd: root, stdio: 'inherit', shell: false});
-    if (r.status !== 0) throw new Error(`${path.basename(cmd)} failed (${r.status ?? r.error?.message})`);
-}
-
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-if (!process.argv.includes('--skip-pack')) {
-    const r = spawnSync(npx, ['electron-builder', '--win', 'dir', '--publish', 'never'], {cwd: root, stdio: 'inherit', shell: true});
+if (!process.argv.includes('--skip-pack') && !process.argv.includes('--signed')) {
+    // The exe carries the same numeric product version as the installer and the model extractor.
+    const r = spawnSync(npx, ['electron-builder', '--win', 'dir', '--publish', 'never',
+        `-c.extraMetadata.shortVersionWindows=${numeric(version)}`], {cwd: root, stdio: 'inherit', shell: true});
     if (r.status !== 0) throw new Error('electron-builder failed');
 }
-run(findIscc(), [`/DAppVersion=${version}`, `/DAppVersionNumeric=${numeric(version)}`, path.join(root, 'build', 'satiscope.iss')]);
-console.log(`\nInstaller: dist/Satiscope-Setup-${version}.exe`);
+
+const defines = [`/DAppVersion=${version}`, `/DAppVersionNumeric=${numeric(version)}`];
+if (signDir) defines.push(`/DSignDir=${signDir}`);
+const iscc = findIscc();
+const compiled = spawnSync(iscc, [...defines, path.join(root, 'build', 'satiscope.iss')], {cwd: root, stdio: 'inherit'});
+if (prepare) {
+    // Without a signing tool Inno writes the uninstaller to sign and stops with an error. That is the expected end here.
+    if (!existsSync(prepare) || !readdirSync(prepare).some((f) => f.endsWith('.e32'))) throw new Error('Inno Setup wrote no uninstaller to sign');
+    console.log(`\nUninstaller to sign is in ${path.relative(root, prepare)}. The error above is expected.`);
+} else {
+    if (compiled.status !== 0) throw new Error(`${path.basename(iscc)} failed (${compiled.status ?? compiled.error?.message})`);
+    console.log(`\nInstaller: dist/Satiscope-Setup-${version}.exe`);
+}

@@ -4,6 +4,9 @@ name: Installer
 # - push to a1-test that changes the packaging: a test installer as a build artifact
 # - run by hand (the button appears once this file is on the default branch): the same
 # - a v* tag: the release installer, attached to a draft release that you publish yourself
+#
+# A v* tag is signed once the repository variable SIGNPATH_ORGANIZATION_ID exists (docs/code-signing.md). Each release
+# then waits for two approvals in SignPath: first the app's files, then the installer.
 on:
   workflow_dispatch:
   push:
@@ -15,6 +18,8 @@ on:
       - scripts/build-installer.js
       - scripts/build-extractor.js
       - tools/building-export/**
+      - tools/oodle-shim/**
+      - tools/shared/**
       - package.json
 
 permissions:
@@ -28,10 +33,12 @@ jobs:
   build:
     # Windows minutes count double on a private repo.
     runs-on: windows-latest
-    timeout-minutes: 30
+    # A signed build also waits for the two approvals.
+    timeout-minutes: 90
     env:
       # electron-builder downloads its own Electron.
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      SIGN: ${{ startsWith(github.ref, 'refs/tags/') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     defaults:
       run:
         shell: bash
@@ -69,7 +76,81 @@ jobs:
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
 
       - run: npm ci
-      - run: npm run app:installer
+      - if: env.SIGN != 'true'
+        run: npm run app:installer
+
+      # Signed build: pack the app, have our own programs and the uninstaller signed, compile the installer from them,
+      # then have the installer signed.
+      - if: env.SIGN == 'true'
+        run: |
+          npm run app:installer -- --prepare-signing dist/sign/uninstaller
+          mkdir -p dist/sign/unsigned
+          cp dist/win-unpacked/Satiscope.exe dist/win-unpacked/resources/extractor/BuildingExport.exe dist/sign/uninstaller/*.e32 dist/sign/unsigned/
+      - if: env.SIGN == 'true'
+        id: app-files
+        uses: actions/upload-artifact@v6
+        with:
+          name: unsigned-app-files
+          path: dist/sign/unsigned
+          if-no-files-found: error
+          retention-days: 1
+      - if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: Satiscope
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: app-files
+          github-artifact-id: ${{ steps.app-files.outputs.artifact-id }}
+          output-artifact-directory: dist/sign/signed
+          wait-for-completion-timeout-in-seconds: 2400
+      - if: env.SIGN == 'true'
+        run: |
+          cp dist/sign/signed/Satiscope.exe dist/win-unpacked/
+          cp dist/sign/signed/BuildingExport.exe dist/win-unpacked/resources/extractor/
+          cp dist/sign/signed/*.e32 dist/sign/uninstaller/
+          node scripts/build-installer.js --signed dist/sign/uninstaller
+      - if: env.SIGN == 'true'
+        id: installer
+        uses: actions/upload-artifact@v6
+        with:
+          name: unsigned-installer
+          path: dist/Satiscope-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 1
+      - if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: Satiscope
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          output-artifact-directory: dist/sign/installer
+          wait-for-completion-timeout-in-seconds: 2400
+      - if: env.SIGN == 'true'
+        run: |
+          cp dist/sign/installer/Satiscope-Setup-*.exe dist/
+
+      - name: Check the signatures
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          $files = @((Get-Item dist\Satiscope-Setup-*.exe).FullName, 'dist\win-unpacked\Satiscope.exe', 'dist\win-unpacked\resources\extractor\BuildingExport.exe')
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f
+            if ($s.Status -ne 'Valid') { throw "$f is not signed: $($s.Status)" }
+          }
+
+      - name: Check the product name and version of our programs
+        shell: pwsh
+        run: |
+          $files = @((Get-Item dist\Satiscope-Setup-*.exe).FullName, 'dist\win-unpacked\Satiscope.exe', 'dist\win-unpacked\resources\extractor\BuildingExport.exe')
+          $info = $files | ForEach-Object { $v = (Get-Item $_).VersionInfo; "$($v.ProductName.Trim())|$($v.ProductVersion.Trim())" }
+          $info
+          if (($info | Select-Object -Unique).Count -ne 1 -or $info[0] -notlike 'Satiscope|*') { throw 'Product name or version differs' }
 
       - name: Check that no game files or local data are packaged
         run: |
@@ -139,10 +220,7 @@ jobs:
             foreach ($p in $mine + $others + $tunnel) { if ($p) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
           }
 
-      # Code signing goes here (SignPath Foundation: upload the unsigned exe, submit it with
-      # signpath/github-action-submit-signing-request, put the signed exe back in dist/).
-      # It has to run before the checksum, because the updater checks the exe against it.
-
+      # After signing, because the updater checks the exe against the checksum.
       - name: Checksum
         run: |
           cd dist

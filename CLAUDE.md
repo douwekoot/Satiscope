@@ -381,6 +381,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `/DSourceDir`, installed to a temp folder with `SATISCOPE_USER_DATA` (electron/main.cjs) set so the second instance
   has its own lock; start the app, companion and watcher, then run the newer setup with the updater's flags and no
   `ELECTRON_RUN_AS_NODE`.
+- Signing: `release.yml` signs `v*` tags through SignPath once the repo variable `SIGNPATH_ORGANIZATION_ID` exists (`build-installer.js --prepare-signing`, then `--signed`). Policy and artifact configurations: `docs/code-signing.md`. Launch order: `docs/launch.md`.
 - Installer (`npm run app:installer` = `scripts/build-installer.js`: electron-builder `--win dir`, then ISCC on
   `build/satiscope.iss`, version from package.json, e.g. 0.1.0-alpha.1): Inno Setup, per user, no admin; ticked tasks
   and the world/port page are remembered by Inno for the next install or update (silent: `/VERYSILENT`, `/World=`,
