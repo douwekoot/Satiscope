@@ -92,6 +92,8 @@ export const themeConfig = {
             headerSortHoverBg: C.raised,
             bodySortBg: 'transparent'
         },
+        // The picked tab's text is white (teal text on the surface was 3.4:1); the underline stays teal.
+        Tabs: {itemSelectedColor: C.text, itemHoverColor: C.text, itemActiveColor: C.text},
         // Switches and the pager are controls, not attention: light grey, never an orange fill.
         Switch: {colorPrimary: C.text2, colorPrimaryHover: C.text, handleBg: C.ink},
         Pagination: {colorPrimary: C.text, colorPrimaryHover: C.white, itemActiveBg: C.raised},
