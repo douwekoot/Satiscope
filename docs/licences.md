@@ -10,6 +10,7 @@ No library that ships conflicts with releasing Satiscope under MIT.
 |-------------------------------------------|----------------------------------------|-----------------------------------------------|
 | npm libraries, in the app and the web build | MIT, one MIT and Zlib                  | `THIRD-PARTY-NOTICES.txt`                     |
 | Roboto and Roboto Flex                    | SIL OFL 1.1                            | `THIRD-PARTY-NOTICES.txt`, `site/fonts/OFL.txt` |
+| Roboto and Roboto Flex in the installer (cut to Latin and renamed, `build/installer/fonts/`) | SIL OFL 1.1 | `THIRD-PARTY-NOTICES.txt` |
 | Archivo (old map page)                    | SIL OFL 1.1                            | `public/fonts/OFL.txt`                        |
 | Electron, Chromium, Node.js, FFmpeg       | MIT, BSD, LGPL 2.1 and others          | Added by electron-builder next to the exe     |
 | Model extractor (.NET)                    | MIT, Apache 2.0, BSD 2-Clause          | Written by `scripts/build-extractor.js`       |

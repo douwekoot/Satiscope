@@ -21,6 +21,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `docs/design-system.md`                            | **Read before any UI work in `web/`.** The design system rulebook: tokens, component rules, patterns, writing rules, do and don't, checklist. Also available as the `satiscope-design` skill.      |
 | `PRODUCT.md`                                       | Users, purpose, constraints and product principles (Impeccable product context).                                                                                                                   |
 | `docs/website.md` | The public website (`site/`, satiscope.app): what is done and the launch steps. |
+| `docs/installer.md` | The Windows installer: our own screens on Inno Setup, the game setup steps, how it is tested. Update with `build/installer/` and `scripts/setup.js`. |
 | `docs/video.md` | The launch video: how to film it again, add a scene, put it in the README. |
 | `docs/versioning.md`                               | Version numbers: SemVer stored form and short display form (`0.1-a2`, `0.1-b1`, `0.1`), when they go up, release tags, dev build tags, the demo fake update.                                       |
 | `docs/work-list-format.md`                         | The `.stsc` work list file format (export/import of the Work page, `web/src/workfile.js`). Update with it.                                                                                         |
@@ -66,7 +67,8 @@ npm run app                # desktop app: Electron window on the map, starts or 
 npm run app:once           # the same window without watching
 npm run app:icon           # redraw electron/icon.png + icon.ico
 npm run app:build          # portable exe in dist/ (electron-builder, config in package.json "build", asar off)
-npm run app:installer      # release installer dist/Satiscope-Setup-<version>.exe (Inno Setup, build/satiscope.iss)
+npm run app:installer      # release installer dist/Satiscope-Setup-<version>.exe (Inno Setup 6.7+, build/satiscope.iss)
+npm run app:installer-art  # redraw the installer's pictures (build/installer/img) with Playwright's Chromium
 npm run app:shortcuts      # Desktop + Start menu .lnk to dist/win-unpacked/Satiscope.exe (-- remove)
 npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 ```
@@ -249,7 +251,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `AppName`); the server looks every 10 s while FRM is unreachable (`status.game`) and `POST /api/game/launch` starts it
   (the banner's Play Satisfactory button, only when the game is not running at all).
 - Resource node images: `scripts/fetch-map.js` also downloads the game's item images from the wiki into `assets/res/`
-  (`public/assets/`, or `%APPDATA%/Satiscope/assets/res` through the installer's map task); `web/src/map/nodeicons.js`
+  (`public/assets/`, or `%APPDATA%/Satiscope/assets/res` through the installer); `web/src/map/nodeicons.js`
   loads them, and the canvas and key fall back to coloured discs without them.
 - Detail by zoom: `web/src/map/zoom.js` (pure, `test/zoom.test.js`) turns the model and scale into a plan (`planOf`:
   band overview / area / detail, hidden ids, counted badges grouped on a world-fixed grid that changes only at
@@ -391,7 +393,9 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - Installer (`npm run app:installer` = `scripts/build-installer.js`: electron-builder `--win dir`, then ISCC on
   `build/satiscope.iss`, version from package.json, e.g. 0.1.0-alpha.1): Inno Setup, per user, no admin; ticked tasks
   and the world/port page are remembered by Inno for the next install or update (silent: `/VERYSILENT`, `/World=`,
-  `/FrmPort=`, `/Port=`, `/relaunch=1` starts the app again), Startup shortcut `Satiscope.exe --watch`; it runs
+  `/FrmPort=`, `/Port=`, `/relaunch=1` starts the app again). The screens are our own (`build/installer/wizard.iss`, `docs/installer.md`): panels
+  over Inno's pages that copy each choice to Inno's controls, never built in a silent run; the world map is always
+  downloaded; another folder first uninstalls the old copy (`PrepareToInstall`). Startup shortcut `Satiscope.exe --watch`; it runs
   `scripts/setup.js` through
   Satiscope.exe as Node: merges settings into `USER_DIR/config.json`, FRM via Satisfactory Mod Manager
   (`smmanager://install?modID=FicsitRemoteMonitoring`; downloads SMM's setup only if missing, runs it only when

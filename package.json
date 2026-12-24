@@ -18,6 +18,7 @@
     "app:build": "electron-builder --win portable",
     "preapp:installer": "npm run web:build && npm run extractor:build",
     "app:installer": "node scripts/build-installer.js",
+    "app:installer-art": "node scripts/installer-art.js",
     "app:shortcuts": "node scripts/app-shortcuts.js",
     "watch": "node src/autostart.js",
     "autostart:install": "node scripts/autostart.js install",

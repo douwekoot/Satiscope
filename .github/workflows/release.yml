@@ -15,6 +15,9 @@ on:
     paths:
       - .github/workflows/release.yml
       - build/satiscope.iss
+      - build/installer/**
+      - scripts/setup.js
+      - scripts/try-installer.ps1
       - scripts/build-installer.js
       - scripts/build-extractor.js
       - tools/building-export/**
@@ -70,10 +73,19 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # The runner's own Inno Setup can be older than 6.7, which our screens need.
       - name: Inno Setup
         shell: pwsh
+        env:
+          INNO_VERSION: 6.7.2
+          INNO_SHA256: 9f27f8386e554eb093336a1ca5c2dcacb7dbf04ab020889491d7ac53c38a12ff
         run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          $exe = "$env:RUNNER_TEMP\innosetup.exe"
+          $tag = 'is-' + $env:INNO_VERSION.Replace('.', '_')
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_VERSION.exe" -OutFile $exe
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne $env:INNO_SHA256) { throw 'The Inno Setup download has another checksum' }
+          $p = Start-Process $exe -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/ALLUSERS',"/DIR=`"${env:ProgramFiles(x86)}\Inno Setup 6`""
+          if ($p.ExitCode -ne 0) { throw "Inno Setup stopped with code $($p.ExitCode)" }
 
       - run: npm ci
       - if: env.SIGN != 'true'
@@ -219,6 +231,19 @@ jobs:
           } finally {
             foreach ($p in $mine + $others + $tunnel) { if ($p) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
           }
+
+      - name: Click through the installer
+        shell: pwsh
+        timeout-minutes: 10
+        run: ./scripts/try-installer.ps1 -Setup (Get-Item dist\Satiscope-Setup-*.exe).FullName -Shots "$env:RUNNER_TEMP\shots"
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: installer-pictures
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 7
 
       # After signing, because the updater checks the exe against the checksum.
       - name: Checksum

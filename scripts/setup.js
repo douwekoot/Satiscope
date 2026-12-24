@@ -1,4 +1,4 @@
-// Setup step of the Windows installer (build/installer.nsh runs it through Satiscope.exe as Node after copying
+// Setup step of the Windows installer (build/satiscope.iss runs it through Satiscope.exe as Node after copying
 // the files). Also usable from source: node scripts/setup.js [options]
 //   --app 1|0          desktop app (map in its own window) or the default browser          -> "app"
 //   --world <name>     autostart only for this world; empty = any (or SATISCOPE_SETUP_WORLD) -> "world"
@@ -9,6 +9,8 @@
 //   --frm-push         no longer changes anything: push stays off until an FRM release fixes issue 337
 //   --map              download the world map image to %APPDATA%\Satiscope\assets
 //   --firewall         block the FRM port inbound (asks for administrator permission)
+//   --progress         also print a line per step for the installer's window: "@begin|<step>" when it starts and
+//                      "@ok|<step>|", "@todo|<step>|<title>|<detail>" or "@warn|<step>|<title>|<detail>" when it ends
 //   --config <file>    settings file to write (default %APPDATA%\Satiscope\config.json)
 // Only the keys given are changed; the rest of the settings file stays. A failed step is reported and the next
 // one still runs, so the installer never fails on an optional extra. Log: %APPDATA%\Satiscope\logs\setup.log.
@@ -46,6 +48,7 @@ const {values: opts} = parseArgs({
         'frm-push': {type: 'boolean', default: false},
         map: {type: 'boolean', default: false},
         firewall: {type: 'boolean', default: false},
+        progress: {type: 'boolean', default: false},
         config: {type: 'string'},
     },
 });
@@ -71,12 +74,24 @@ const portOf = (v, fallback) => {
     return Number.isInteger(n) && n > 0 && n < 65536 ? n : fallback;
 };
 
-async function step(name, fn) {
+// The installer's window shows these lines, so they are plain ASCII without "|". A step returns nothing when it went
+// well, todo() when the player has something left to do and warn() when its part is missing.
+const say = (...parts) => {
+    if (opts.progress) console.log(`@${parts.map((p) => String(p).replace(/[|\r\n]/g, ' ')).join('|')}`);
+};
+const todo = (title, detail) => ({kind: 'todo', title, detail});
+const warn = (title, detail) => ({kind: 'warn', title, detail});
+
+async function step(id, name, fn, failed) {
+    say('begin', id);
+    let result;
     try {
-        await fn();
+        result = await fn();
     } catch (e) {
         log(`${name}: ${e?.message ?? e}`);
+        result = failed;
     }
+    say(result?.kind ?? 'ok', id, result?.title ?? '', result?.detail ?? '');
 }
 
 // ---- settings ----
@@ -125,16 +140,28 @@ async function installSmm() {
     spawnSync(file, [], {stdio: 'ignore'});
 }
 
+const FRM_MISSING = warn('Ficsit Remote Monitoring isn\'t installed', 'Satisfactory Mod Manager wasn\'t installed. Run this installer again to add the mod.');
+
 async function ensureFrm() {
     const games = findGameDirs();
-    if (!games.length) return log('Satisfactory not found (Steam or Epic). Install FRM later with Satisfactory Mod Manager.');
-    if (games.some(frmInstalledIn)) return log('FRM mod: installed.');
+    if (!games.length) {
+        log('Satisfactory not found (Steam or Epic). Install FRM later with Satisfactory Mod Manager.');
+        return warn('Ficsit Remote Monitoring isn\'t installed', 'Satisfactory wasn\'t found on this PC. Install the game, then run this installer again.');
+    }
+    if (games.some(frmInstalledIn)) {
+        log('FRM mod: installed.');
+        return undefined;
+    }
     if (!smmInstalled()) await installSmm();
-    if (!smmInstalled()) return log('Satisfactory Mod Manager is not installed; install FRM with it later (https://smm.ficsit.app/).');
+    if (!smmInstalled()) {
+        log('Satisfactory Mod Manager is not installed; install FRM with it later (https://smm.ficsit.app/).');
+        return FRM_MISSING;
+    }
     // The Mod Manager asks to confirm, then installs FRM (and the mod loader) into the game's profile.
     // Not explorer.exe: when the smmanager:// handler is not registered yet, Explorer opens the Documents folder instead.
     spawn('rundll32.exe', ['url.dll,FileProtocolHandler', FRM_INSTALL_URI], {detached: true, stdio: 'ignore'}).unref();
     log('FRM mod: opened in Satisfactory Mod Manager. Click Install there.');
+    return todo('Click Install in Satisfactory Mod Manager', 'That adds Ficsit Remote Monitoring to the game.');
 }
 
 function gameRunning() {
@@ -155,14 +182,24 @@ let iniBackedUp = false;
 function frmSetting(label, edit, done, manual) {
     const local = process.env.LOCALAPPDATA;
     const ini = local && path.join(local, 'FactoryGame', 'Saved', 'Config', 'Windows', 'GameUserSettings.ini');
-    if (!ini || !existsSync(ini)) return log(`${label}: start the game once, then ${manual}`);
-    if (gameRunning()) return log(`${label}: not changed while the game runs (it would overwrite it). ${manual[0].toUpperCase()}${manual.slice(1)}`);
+    if (!ini || !existsSync(ini)) {
+        log(`${label}: start the game once, then ${manual}`);
+        return todo('Turn on FRM\'s web server', 'Start the game once, then turn it on in Options, Mods, Ficsit Remote Monitoring.');
+    }
+    if (gameRunning()) {
+        log(`${label}: not changed while the game runs (it would overwrite it). ${manual[0].toUpperCase()}${manual.slice(1)}`);
+        return todo('Turn on FRM\'s web server', 'The game is running, so turn it on there in Options, Mods, Ficsit Remote Monitoring.');
+    }
     const next = edit(readFileSync(ini, 'utf8'));
-    if (!next) return log(`${label}: already ${done}.`);
+    if (!next) {
+        log(`${label}: already ${done}.`);
+        return undefined;
+    }
     if (!iniBackedUp) copyFileSync(ini, `${ini}.satiscope-backup`);
     iniBackedUp = true;
     writeFileSync(ini, next);
     log(`${label}: ${done} (the game settings were backed up next to GameUserSettings.ini).`);
+    return undefined;
 }
 
 const frmAutostart = () => frmSetting('FRM autostart', withFrmAutostart, 'on',
@@ -190,9 +227,19 @@ function firewall() {
     log(`Firewall: "${name}" added.`);
 }
 
-await step('Settings', writeSettings);
-if (opts.frm) await step('FRM mod', ensureFrm);
-if (opts['frm-autostart']) await step('FRM autostart', frmAutostart);
+await step('settings', 'Settings', writeSettings,
+    warn('Your choices weren\'t saved', 'Satiscope uses its defaults. You can change them in Settings.'));
+if (opts.frm) await step('frm', 'FRM mod', ensureFrm, FRM_MISSING);
+if (opts['frm-autostart']) {
+    await step('web', 'FRM autostart', frmAutostart,
+        warn('FRM\'s web server isn\'t on', 'Turn it on in the game, in Options, Mods, Ficsit Remote Monitoring.'));
+}
 if (opts['frm-push']) log('FRM push cycle: left as it is, push waits for the FRM fix (issue 337).');
-if (opts.map) await step('World map', worldMap);
-if (opts.firewall) await step('Firewall', firewall);
+if (opts.map) {
+    await step('map', 'World map', worldMap,
+        warn('The world map wasn\'t downloaded', 'The map has a plain background until you run this installer again.'));
+}
+if (opts.firewall) {
+    await step('firewall', 'Firewall', firewall,
+        warn('FRM\'s port isn\'t blocked', 'Windows didn\'t get administrator permission. Run this installer again to block it.'));
+}

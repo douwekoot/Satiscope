@@ -1,9 +1,10 @@
-; Satiscope installer (Inno Setup 6 or 7). Build with `npm run app:installer` (scripts/build-installer.js passes
+; Satiscope installer (Inno Setup 6.7 or later). Build with `npm run app:installer` (scripts/build-installer.js passes
 ; AppVersion, AppVersionNumeric and SourceDir). The source is the unpacked Electron app in dist/win-unpacked.
 ; - Per user: no administrator rights, installs to %LOCALAPPDATA%\Programs\Satiscope.
-; - Tasks page: desktop app or browser, start with the game, shortcuts, the FRM mod (with Satisfactory Mod Manager
-;   if needed), FRM's web server autostart, firewall rule, world map. Inno remembers the ticked tasks for the next
-;   install or update. A second page asks for the world name and the two ports (remembered the same way).
+; - The screens are our own (build/installer/wizard.iss, docs/installer.md): desktop app or browser, start with the game,
+;   shortcuts and folder; the FRM mod (with Satisfactory Mod Manager if needed), FRM's web server autostart and the
+;   firewall rule; the world name and the two ports. Inno remembers the choices for the next install or update. The world
+;   map is always downloaded.
 ; - After the files are copied, scripts/setup.js runs through Satiscope.exe as Node and applies the choices.
 ; - Silent install or update (/VERYSILENT): no pages; the remembered choices apply. /World=, /FrmPort= and /Port=
 ;   override the remembered text fields.
@@ -57,7 +58,12 @@ OutputDir={#OutputDir}
 OutputBaseFilename={#OutputBase}
 Compression=lzma2
 SolidCompression=yes
-WizardStyle=modern
+WizardStyle=modern dark hidebevels
+; The uninstaller's corner picture; the installer covers it.
+WizardSmallImageFile=installer\img\logo.png
+; The first screen always shows the folder, also for an update.
+DisableDirPage=no
+DisableReadyPage=yes
 ; Setup stops Satiscope itself (StopSatiscope below). Restart Manager's forced close failed on hidden Electron processes in a
 ; silent update ("Some applications could not be shut down"), which cancelled the install and left no app running.
 CloseApplications=no
@@ -73,7 +79,6 @@ Name: "desktopicon"; Description: "Desktop shortcut"
 Name: "frm"; Description: "Install the Ficsit Remote Monitoring mod if it's missing (via Satisfactory Mod Manager)"; GroupDescription: "Game setup:"
 Name: "frmautostart"; Description: "Turn on FRM's web server when a world loads (FRM autostart)"; GroupDescription: "Game setup:"
 Name: "firewall"; Description: "Block FRM's port from your network (asks for administrator permission)"; GroupDescription: "Game setup:"
-Name: "map"; Description: "Download the world map background from the Satisfactory wiki"; GroupDescription: "Game setup:"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -227,11 +232,49 @@ end;
 var
   InstallDone: Boolean;
 
+function ValidPort(const S: String): Boolean;
+var
+  N: Integer;
+begin
+  N := StrToIntDef(S, 0);
+  Result := (N >= 1) and (N <= 65535);
+end;
+
+#include "installer\wizard.iss"
+
+[Code]
+{ Another folder than last time: take the old copy away first, or its files would stay behind for good. Your settings
+  and history live elsewhere, so they stay. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Old, Uninstaller: String;
+  I, ResultCode: Integer;
+begin
+  Result := '';
+  Old := InstalledAppDir;
+  if (Old = '') or (CompareText(Old, ExpandConstant('{app}')) = 0) then Exit;
+  if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppKey}_is1',
+    'UninstallString', Uninstaller) then Exit;
+  Uninstaller := RemoveQuotes(Uninstaller);
+  if not FileExists(Uninstaller) then Exit;
+  StopSatiscope;
+  Exec(Uninstaller, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  { It goes on from a copy of itself, and removes its own file last. }
+  for I := 1 to 120 do
+  begin
+    if not FileExists(Uninstaller) then Exit;
+    Sleep(500);
+  end;
+  PrepareError := 'The Satiscope in ' + Old + ' couldn''t be removed. Uninstall it in Windows Settings, or install in the same folder.';
+  Result := PrepareError;
+end;
+
 { An update that could not finish (cancelled, rolled back) must not leave you without the app: start what is installed. }
 procedure DeinitializeSetup;
 var
   ResultCode: Integer;
 begin
+  if not WizardSilent then LoadFonts(False);
   if Relaunch and (not InstallDone) and FileExists(ExpandConstant('{app}\Satiscope.exe')) then
     Exec(ExpandConstant('{app}\Satiscope.exe'), '--updated', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
@@ -247,32 +290,29 @@ begin
   TextPage.Values[0] := ParamOr('World', RememberedOr(KeyWorld, ''));
   TextPage.Values[1] := ParamOr('FrmPort', RememberedOr(KeyFrmPort, '8080'));
   TextPage.Values[2] := ParamOr('Port', RememberedOr(KeyPort, '8091'));
+  if not WizardSilent then BuildScreens;
 end;
 
-function ValidPort(const S: String): Boolean;
-var
-  N: Integer;
+procedure CurPageChanged(CurPageID: Integer);
 begin
-  N := StrToIntDef(S, 0);
-  Result := (N >= 1) and (N <= 65535);
+  if not WizardSilent then ShowScreenFor(CurPageID);
+end;
+
+{ Nothing has happened before the files are copied, so leaving needs no question. }
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  if CurPageID <> wpInstalling then Confirm := False;
+end;
+
+procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
+begin
+  if (not WizardSilent) and (MaxProgress > 0) then SetProgress(Round(FilesShare * (1.0 * CurProgress / MaxProgress)));
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if CurPageID = TextPage.ID then
-  begin
-    if (not ValidPort(TextPage.Values[1])) or (not ValidPort(TextPage.Values[2])) then
-    begin
-      MsgBox('Ports are numbers from 1 to 65535.', mbError, MB_OK);
-      Result := False;
-    end
-    else if TextPage.Values[1] = TextPage.Values[2] then
-    begin
-      MsgBox('The map port has to differ from FRM''s port.', mbError, MB_OK);
-      Result := False;
-    end;
-  end;
+  if (CurPageID = TextPage.ID) and not WizardSilent then Result := PortsFine;
 end;
 
 procedure RegisterPreviousData(PreviousDataKey: Integer);
@@ -285,11 +325,12 @@ end;
 function SetupArgs: String;
 begin
   if WizardIsTaskSelected('app') then Result := '--app 1' else Result := '--app 0';
-  Result := Result + ' --frm-port ' + TextPage.Values[1] + ' --port ' + TextPage.Values[2];
+  Result := Result + ' --frm-port ' + TextPage.Values[1] + ' --port ' + TextPage.Values[2] + ' --map --progress';
+  { An empty environment variable doesn't reach the script, so say here that the world was left empty. }
+  if TextPage.Values[0] = '' then Result := Result + ' --world ""';
   if WizardIsTaskSelected('frm') then Result := Result + ' --frm';
   if WizardIsTaskSelected('frmautostart') then Result := Result + ' --frm-autostart';
   if WizardIsTaskSelected('firewall') then Result := Result + ' --firewall';
-  if WizardIsTaskSelected('map') then Result := Result + ' --map';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -300,14 +341,18 @@ begin
   if CurStep = ssDone then InstallDone := True;
   if (CurStep = ssPostInstall) and (not SkipSetup) then
   begin
-    WizardForm.StatusLabel.Caption := 'Setting up Satiscope...';
+    if not WizardSilent then StartSetupSteps;
     { Satiscope.exe runs scripts/setup.js as plain Node; the world name goes through the environment, so quotes in
       it can't break the command line. The step reports its own failures and never fails the install. }
     SetEnvironmentVariableW('ELECTRON_RUN_AS_NODE', '1');
     SetEnvironmentVariableW('SATISCOPE_SETUP_WORLD', TextPage.Values[0]);
-    Exec(ExpandConstant('{app}\Satiscope.exe'),
-      '"' + ExpandConstant('{app}\resources\app\scripts\setup.js') + '" ' + SetupArgs,
-      ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    try
+      ExecAndLogOutput(ExpandConstant('{app}\Satiscope.exe'),
+        '"' + ExpandConstant('{app}\resources\app\scripts\setup.js') + '" ' + SetupArgs,
+        ExpandConstant('{app}'), SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode, @SetupLine);
+    except
+      Log(GetExceptionMessage);
+    end;
     SetEnvironmentVariableW('ELECTRON_RUN_AS_NODE', '');
     SetEnvironmentVariableW('SATISCOPE_SETUP_WORLD', '');
   end;
