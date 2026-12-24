@@ -667,8 +667,8 @@ button.fig:hover {
 }
 
 .mappage .mapwrap > .ant-alert {
-    border-width: 0 0 1px;
-    padding: 4px 24px;
+    border-width: 0;
+    padding: 6px 24px;
 }
 
 /* the warning on one line */
