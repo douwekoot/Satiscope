@@ -83,6 +83,18 @@ function storagePct(s) {
 const isDocked = (t) => !!t.Docking && t.Docking !== 'TDS_None';
 const isSelfDriving = (t) => /self/i.test(t.Status || '');
 
+// Very large factories: each earlier snapshot is read once, not once per machine asked about. Keyed by the list itself,
+// so a snapshot whose endpoint is dropped later (core.js quarantine) gets no stale answer.
+const seenIds = new WeakMap(); // list -> key -> Set of ids
+function idsIn(list, key, pred, idOf = (x) => x.ID) {
+    if (!Array.isArray(list)) return new Set();
+    let byKey = seenIds.get(list);
+    if (!byKey) seenIds.set(list, (byKey = new Map()));
+    let ids = byKey.get(key);
+    if (!ids) byKey.set(key, (ids = new Set(list.filter((x) => x && pred(x)).map(idOf))));
+    return ids;
+}
+
 // Consecutive snapshots ending at the latest where pred(snapshotData) contains the key.
 function streak(history, keyFn) {
     return (key) => {
@@ -105,11 +117,10 @@ export function analyze(history, opts = {}) {
     const trains = arr(data.getTrains).filter((t) => t && typeof t === 'object');
     const storage = arr(data.getStorageInv).filter((s) => s && typeof s === 'object');
 
-    const stateAt = (snap, id, state) =>
-        arr(snap?.data?.getFactory).some((m) => m && m.ID === id && machineState(m) === state);
-    const machinePolls = (state) => streak(hist, (snap, id) => stateAt(snap, id, state));
-    const trainPolls = (pred) =>
-        streak(hist, (snap, key) => arr(snap?.data?.getTrains).some((t) => t && trainKey(t) === key && pred(t)));
+    const machinePolls = (state) => streak(hist, (snap, id) =>
+        idsIn(snap?.data?.getFactory, state, (m) => machineState(m) === state).has(id));
+    const trainPolls = (name, pred) =>
+        streak(hist, (snap, key) => idsIn(snap?.data?.getTrains, name, pred, trainKey).has(key));
 
     const states = factory.map((m) => [m, machineState(m)]);
     const listOf = (state) => {
@@ -123,8 +134,8 @@ export function analyze(history, opts = {}) {
     const trainLabel = (t) => (t.TrainStation ? `${t.Name ?? 'Train'} to ${t.TrainStation}` : t.Name ?? 'Train');
     const derailedP = (t) => !!(t.Derailed || t.PendingDerail);
     const stuckP = (t) => Math.abs(num(t.ForwardSpeed)) <= trainStuckSpeed && !isDocked(t) && isSelfDriving(t);
-    const dp = trainPolls(derailedP);
-    const sp = trainPolls(stuckP);
+    const dp = trainPolls('derailed', derailedP);
+    const sp = trainPolls(`stuck ${trainStuckSpeed}`, stuckP);
 
     return {
         time: last?.time,
@@ -149,7 +160,7 @@ export function analyze(history, opts = {}) {
                 .map((s) => ({
                     ...s,
                     newlyFull: hist.slice(0, -1).some((snap) =>
-                        arr(snap?.data?.getStorageInv).some((x) => x && x.ID === s.id && storagePct(x) < storageFullPct)),
+                        idsIn(snap?.data?.getStorageInv, `notFull ${storageFullPct}`, (x) => storagePct(x) < storageFullPct).has(s.id)),
                 })),
         },
         trains: {

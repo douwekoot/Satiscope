@@ -18,9 +18,10 @@ import {FUEL} from './fuel.js';
 const arr = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const r1 = (n) => Math.round(n * 10) / 10;
+const NUMBER = new Intl.NumberFormat('en-US', {maximumFractionDigits: 1}); // toLocaleString builds one on every call
 const fmt = (n) => {
     const v = Math.abs(n) >= 100 ? Math.round(n) : r1(n);
-    return v.toLocaleString('en-US', {maximumFractionDigits: 1});
+    return NUMBER.format(v);
 };
 const pct = (n) => `${r1(n)}%`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

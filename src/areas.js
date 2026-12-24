@@ -155,23 +155,30 @@ export function applyEdits(groups, edits, linkCm = 15000) {
     return groups.filter((g) => g.length);
 }
 
-// Single-linkage clustering on a grid: O(n) buckets, neighbours checked in the 3x3 cells around.
+// Single-linkage clustering on a grid. A cell is so small that everything in it is within `link` of each other, so a
+// dense factory costs no pair tests inside a cell, and two cells already joined none between them.
 function cluster(points, link) {
     const parent = points.map((_, i) => i);
     const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    const size = link / 1.5; // diagonal 0.94 link; a link reaches at most two cells away
     const cells = new Map();
-    const key = (cx, cy) => `${cx},${cy}`;
     points.forEach((p, i) => {
-        const cx = Math.floor(p.x / link), cy = Math.floor(p.y / link);
-        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-            for (const j of cells.get(key(cx + dx, cy + dy)) || []) {
-                if (Math.hypot(p.x - points[j].x, p.y - points[j].y) < link) parent[find(i)] = find(j);
-            }
-        }
-        const k = key(cx, cy);
-        if (!cells.has(k)) cells.set(k, []);
-        cells.get(k).push(i);
+        const cx = Math.floor(p.x / size), cy = Math.floor(p.y / size);
+        const k = `${cx},${cy}`;
+        const cell = cells.get(k);
+        if (cell) {
+            parent[find(i)] = find(cell.ids[0]);
+            cell.ids.push(i);
+        } else cells.set(k, {cx, cy, ids: [i]});
     });
+    for (const {cx, cy, ids} of cells.values()) {
+        for (let dx = 0; dx <= 2; dx++) for (let dy = dx ? -2 : 1; dy <= 2; dy++) {
+            const other = cells.get(`${cx + dx},${cy + dy}`);
+            if (!other || find(ids[0]) === find(other.ids[0])) continue;
+            const near = ids.some((i) => other.ids.some((j) => Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y) < link));
+            if (near) parent[find(ids[0])] = find(other.ids[0]);
+        }
+    }
     const groups = new Map();
     points.forEach((p, i) => {
         const r = find(i);
