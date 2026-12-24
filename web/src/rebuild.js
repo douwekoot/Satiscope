@@ -125,6 +125,23 @@ export function layoutOf(lines) {
     return {floors, w: Math.max(0, ...floors.map((f) => f.w)), d: Math.max(0, ...floors.map((f) => f.d))};
 }
 
+/* The stacked floors in isometric view: `box` holds the drawing (x, y, width, height), `gap` is the height of a storey,
+   `unit` a text size that stays readable as the factory grows, `label(n)` where the name of the nth floor ends. */
+const COS = Math.cos(Math.PI / 6);
+export const iso = (x, y, z) => [(x - y) * COS, (x + y) / 2 - z];
+export function isoFrame({floors, w, d}) {
+    if (!floors.length) return null;
+    const tall = Math.max(8, ...floors.flatMap((f) => f.rows.map((r) => r.h)));
+    const gap = (w + d) * 0.28 + tall + 6;
+    const top = (floors.length - 1) * gap + tall;
+    const unit = Math.max(3.2, (w + d) * COS / 40);
+    const left = -d * COS - unit * 16;
+    return {
+        gap, unit, box: [left, -top - unit, w * COS - left + unit, (w + d) / 2 + top + unit * 3],
+        label: (n) => { const [x, y] = iso(0, d, n * gap); return [x - 3, y]; },
+    };
+}
+
 /* The factory as it stands: machine rectangles from their map positions (metres), and the ground they cover. */
 export function asBuiltPlan(machines) {
     const boxes = machines.map((m) => {

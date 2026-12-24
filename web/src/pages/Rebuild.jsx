@@ -1,7 +1,7 @@
 // Rebuild an area (#/rebuild?show=<area id>, opened from the area's card on the Map): your own machine counts, clocks and
 // floors, an automatic layout, a balance check and the comparison with the factory as built. No planner or solver: the
 // counts are yours. The plan is kept per world in sc-rebuild; nothing changes in the game.
-import {useEffect, useMemo, useState} from 'react';
+import {Suspense, lazy, useEffect, useMemo, useState} from 'react';
 import {App as AntApp, Button, Card, Empty, Flex, InputNumber, Modal, Segmented, Select, Table} from 'antd';
 import {CheckOutlined, DeleteOutlined, DownloadOutlined, LeftOutlined, PlusOutlined, WarningFilled} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
@@ -9,7 +9,9 @@ import {buildModel, plural} from '../model.jsx';
 import {Figs} from '../parts.jsx';
 import {useStore} from '../store.js';
 import {asBuiltPlan, balanceOf, exportOf, fixFor, keyOf, layoutOf, linesAsBuilt, machineCount, outputOf, perMin, powerOf, taskText, withFloors} from '../rebuild.js';
-import {BuiltView, IsoView, TopView} from '../rebuildview.jsx';
+import {BuiltView, TopView} from '../rebuildview.jsx';
+
+const Layout3D = lazy(() => import('../rebuild3d.jsx')); // three.js
 
 const num = (v) => Math.round(v * 10) / 10;
 const signed = (v) => (num(v) > 0 ? `+${num(v)}` : num(v) < 0 ? `−${-num(v)}` : '0');
@@ -169,7 +171,7 @@ export default function Rebuild({go}) {
                               <Segmented size="small" value={floorsShown} onChange={setFloor} options={['All', ...layout.floors.map((f) => f.floor)]}/>
                               <Segmented size="small" options={['3D', 'Top']} value={shape} onChange={setShape}/>
                           </Flex>}>
-                        {shape === '3D' ? <IsoView layout={layout} lines={lines} picked={picked} floor={floorsShown} onPick={setPicked}/>
+                        {shape === '3D' ? <Suspense fallback={null}><Layout3D layout={layout} lines={lines} picked={picked} floor={floorsShown} onPick={setPicked}/></Suspense>
                             : <TopView layout={layout} picked={picked} floor={floorsShown} onPick={setPicked}/>}
                     </Card>
                 </div>

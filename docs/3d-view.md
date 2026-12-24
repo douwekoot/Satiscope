@@ -5,6 +5,7 @@ The Map toolbar has a 2D/3D switch (`sc-map-3d`). 3D shows the Predicted speed p
 ## Code
 
 - `web/src/map/View3D.jsx`: three.js scene, one instanced mesh per building kind, picking, labels.
+- `web/src/map/models.js`: loads the game models and builds the fallback shapes. The Rebuild page's layout (`web/src/rebuild3d.jsx`) uses it too.
 - `web/src/map/buildings3d.js`: pure. Hand-built fallback shapes for 9 kinds, state colours, belt segments.
 - `/api/flow` carries `cls`, `z` (m) and `yaw` (rad) on machines, and `z` per point on belts.
 
@@ -31,6 +32,10 @@ Models are drawn mid grey with a light tint of the state colour. Below 1.2 px pe
 Exported models keep Unreal's axes, so their front is +X and they turn by minus the yaw. The hand-built shapes face +Z. To check the turn against the save, open the Map in 3D and run `__view3d.ports()` in the console. It lists, per building class, the mean angle of the belt ends that leave (`out`) and arrive (`in`) in the machine's own frame. `in` and `out` sit on opposite sides, so `opposite` is true. The angle depends on the machine: about 0 and 180 for a front output and a back input, and about -90 and +90 for the long machines (smelter, constructor, assembler), which take and give at their ends along Unreal's Y.
 
 The turn is proven by `test/buildings3d.test.js`: an off-centre point of a model, taken through the exporter's swap of y and z and placed with minus the yaw, lands where Unreal puts it, not mirrored and not half a turn off. What the test cannot show is whether the game's mesh itself is drawn on the side the belts use; that needs a look beside the game.
+
+## On the Rebuild page
+
+A planned machine has no turn of its own, so `planTurn` faces its output to the dashed line: the model's -Y end, or its front (+X) when the model only fits the plan on its side. This follows the angles above. It has not been seen on a real model.
 
 ## Not verified
 

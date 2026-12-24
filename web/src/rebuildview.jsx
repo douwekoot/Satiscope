@@ -1,10 +1,9 @@
-// Rebuild drawings, plain SVG: the floors stacked in isometric view, a floor seen from above, and the factory as built.
+// Rebuild drawings, plain SVG: a floor seen from above, the factory as built, and the floors stacked in isometric view for
+// when there is no WebGL (rebuild3d.jsx).
 // The picked line is teal; machines are grey.
-import {outputOf} from './rebuild.js';
+import {iso, isoFrame, outputOf} from './rebuild.js';
 import {C} from './theme.js';
 
-const COS = Math.cos(Math.PI / 6);
-const iso = (x, y, z) => [(x - y) * COS, (x + y) / 2 - z];
 const pts = (a) => a.map((p) => iso(...p).join(',')).join(' ');
 const GREY = {top: '#8a8a92', left: '#4a4a51', right: '#64646c'};
 const TEAL = {top: '#4fa3b8', left: C.teal, right: '#2d7486'};
@@ -23,19 +22,15 @@ function Box({x, y, z, w, d, h, top, left, right}) {
 
 export function IsoView({layout, lines, picked, floor, onPick}) {
     const {floors, w, d} = layout;
-    if (!floors.length) return null;
-    const tall = Math.max(8, ...floors.flatMap((f) => f.rows.map((r) => r.h)));
-    const gap = (w + d) * 0.28 + tall + 6;
-    const top = (floors.length - 1) * gap + tall;
-    const unit = Math.max(3.2, (w + d) * COS / 40); // text size that stays readable as the factory grows
-    const left = -d * COS - unit * 16;
-    const box = [left, -top - unit, w * COS - left + unit, (w + d) / 2 + top + unit * 3];
+    const frame = isoFrame(layout);
+    if (!frame) return null;
+    const {gap, unit, box} = frame;
     const byKey = new Map(lines.map((l) => [l.key, l]));
     return (
         <svg viewBox={box.join(' ')} width="100%" height="100%" role="img" aria-label={`The rebuild on ${floors.length} floors`}>
             {floors.map((f, n) => {
                 const z = n * gap;
-                const [tx, ty] = iso(0, d, z);
+                const [tx, ty] = frame.label(n);
                 return (
                     <g key={f.floor} opacity={floor !== 'All' && floor !== f.floor ? 0.18 : 1}>
                         <Box x={0} y={0} z={z - 1.5} w={w} d={d} h={1.5} top="#2c2c31" left="#1f1f22" right="#242428"/>
@@ -57,9 +52,9 @@ export function IsoView({layout, lines, picked, floor, onPick}) {
                             </g>
                         ))}
                         <g textAnchor="end" fontSize={unit}>
-                            <text x={tx - 3} y={ty - f.rows.length * unit * 1.3} fill={C.text}>Floor {f.floor}</text>
+                            <text x={tx} y={ty - f.rows.length * unit * 1.3} fill={C.text}>Floor {f.floor}</text>
                             {f.rows.map((r, i) => (
-                                <text key={r.key} x={tx - 3} y={ty - (f.rows.length - 1 - i) * unit * 1.3} fill={picked === r.key ? '#6fc3d9' : C.text3} fontSize={unit * 0.9}>
+                                <text key={r.key} x={tx} y={ty - (f.rows.length - 1 - i) * unit * 1.3} fill={picked === r.key ? '#6fc3d9' : C.text3} fontSize={unit * 0.9}>
                                     {r.count} × {outputOf(byKey.get(r.key))}
                                 </text>
                             ))}

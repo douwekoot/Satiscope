@@ -4,10 +4,11 @@
 // title   heading in the strip. Headings that are on the website are copied from it word for word.
 // page    where it starts: a page of the demo site (`#/doctor`), or a file under /site/.
 // cover   colour of the tiles that close it (teal unless it says orange); the next scene opens from the same tiles.
+// sharp   how many pixels the page draws per app pixel (2); more for a scene that goes closer.
 // ready   what must be on the page before filming.
 // prepare runs before filming (open a panel, close a menu); it is not in the video.
 // film    the scene. `s` is the camera operator in record.js: s.hold(ms), s.move(target, ms), s.click(target),
-//         s.drag(dx, dy, ms), s.wheel(steps, ms), s.replay(i), s.look(target | null, {zoom, ms, wait}). A target is a selector, a locator or {x, y} in app pixels.
+//         s.drag(dx, dy, ms), s.wheel(steps, ms), s.replay(i), s.sound(kind), s.look(target | null, {zoom, ms, wait}). A target is a selector, a locator or {x, y} in app pixels.
 
 // The website's own opening and closing sections, without the bits that only make sense on a page.
 const only = (id, css) => async (s) => {
@@ -71,6 +72,7 @@ export const scenes = [
             await s.hold(2600);
             await s.look({x: 1130, y: 470}, {zoom: 1.7, ms: 900});
             await s.click('button:has-text("Add to Work")', 1100);
+            s.sound('done');
             await s.hold(1500);
         },
     },
@@ -86,7 +88,7 @@ export const scenes = [
         },
     },
     {
-        name: 'Rebuild', title: 'Plan a rebuild', page: '#/rebuild?show=A1', ready: 'text=Layout',
+        name: 'Rebuild', title: 'Plan a rebuild', page: '#/rebuild?show=A1', ready: '.rb3d[data-models]', sharp: 3,
         film: async (s) => {
             await s.hold(900);
             await s.look({x: 697, y: 330}, {zoom: 1.45, ms: 1100});
@@ -94,8 +96,8 @@ export const scenes = [
             await s.hold(900);
             await s.look(null, {ms: 1000});
             await s.hold(1000);
-            await s.look({x: 1100, y: 440}, {zoom: 1.5, ms: 1000});
-            await s.hold(2000);
+            await s.look({x: 1130, y: 560}, {zoom: 2.25, ms: 1400});
+            await s.hold(2600);
         },
     },
     {

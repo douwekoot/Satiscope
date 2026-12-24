@@ -5,6 +5,7 @@
 //                       moved scene changes the strip of the others: film them all.
 //   --fps 60            frames per second (15 is enough for a quick look)
 //   --stills            save a few pictures per scene instead of filming
+//   --sound             make the music and sound effects again (sound.js) under the pictures already filmed
 // Needs ffmpeg on the PATH and Playwright's Chromium (PLAYWRIGHT_CHROMIUM: another one). Nothing is published.
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -17,6 +18,7 @@ import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {chromium} from '@playwright/test';
 import {scenes} from './scenes.js';
+import {BEAT, soundtrack} from './sound.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..', '..');
@@ -27,7 +29,7 @@ const VIEW = {width: 1920, height: 952}; // the app's part of the picture, above
 const APP = {width: 1440, height: 714}; // the app's window
 const CUT_MS = 420; // tiles closing or opening
 
-const {values: args} = parseArgs({options: {only: {type: 'string'}, fps: {type: 'string', default: '60'}, stills: {type: 'boolean', default: false}}});
+const {values: args} = parseArgs({options: {only: {type: 'string'}, fps: {type: 'string', default: '60'}, stills: {type: 'boolean', default: false}, sound: {type: 'boolean', default: false}}});
 const FPS = Number(args.fps);
 const STEP = 1000 / FPS;
 
@@ -86,6 +88,7 @@ class Operator {
         this.mouse = null;
         this.tweens = new Set();
         this.time = 0;
+        this.events = []; // what makes a sound: [ms, kind, length]
         this.owed = 0;
     }
 
@@ -118,9 +121,14 @@ class Operator {
         this.silent = false;
     }
 
+    sound(kind, ms) {
+        this.events.push([Math.round(this.time), kind, ms]);
+    }
+
     // Shows moment `i` of the recorded round of problems (scripts/build-demo-site.js): 0 all quiet, 1 a fuse trips,
     // 5 batteries drain, 13 a train derails, 17 storage full. Nothing else moves the round on.
     async replay(i) {
+        if (i === 1) this.sound('fuse');
         if (!this.full) await this.app.locator('body').evaluate((_, n) => { window.demoReplay.stop(); window.demoReplay.go(n); }, i);
     }
 
@@ -158,6 +166,7 @@ class Operator {
 
     async click(target, ms) {
         if (target) await this.move(target, ms);
+        this.sound('click');
         await this.page.mouse.down();
         await this.hold(70);
         await this.page.mouse.up();
@@ -172,6 +181,7 @@ class Operator {
 
     async wheel(steps, ms) {
         const n = Math.abs(steps);
+        this.sound('zoom', ms);
         for (let i = 0; i < n; i++) {
             await this.page.mouse.wheel(0, Math.sign(steps) * 40);
             await this.hold(ms / n);
@@ -200,7 +210,7 @@ async function film(browser, base, scene, index) {
     const names = scenes.filter((s) => s.strip !== false).map((s) => s.name);
     const context = await browser.newContext({viewport: {width: 1920, height: 1080}, locale: 'en-GB', timezoneId: 'Europe/Amsterdam', colorScheme: 'dark'});
     // The canvases draw at twice their size, so they stay sharp when the camera comes closer.
-    await context.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', {get: () => 2}));
+    await context.addInitScript((n) => Object.defineProperty(window, 'devicePixelRatio', {get: () => n}), scene.sharp ?? 2);
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -228,6 +238,7 @@ async function film(browser, base, scene, index) {
     await s.skip(600);
     await page.waitForTimeout(300);
     s.time = 0;
+    s.events = [];
 
     const file = path.join(OUT, `${scene.name}.mp4`);
     if (!args.stills) sink = ffmpeg(['-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', '-pix_fmt', 'yuv420p', '-g', String(FPS), file]);
@@ -246,13 +257,18 @@ async function film(browser, base, scene, index) {
         await wipe(true);
     }
     await scene.film(s);
-    if (index < scenes.length - 1) {
+    // Whole half bars, so the music can start a bar on every cut.
+    const last = index === scenes.length - 1, half = BEAT * 2;
+    const closing = last ? 0 : Math.round(CUT_MS / STEP) * STEP;
+    await s.hold(Math.ceil((s.time + closing) / half - 1e-3) * half - closing - s.time);
+    if (!last) {
         await tiles(index);
         await wipe(false);
     }
     if (sink) {
         sink.stdin.end();
         await sink.done;
+        await writeFile(path.join(OUT, `${scene.name}.json`), JSON.stringify({name: scene.name, ms: s.time, events: s.events}));
     }
     await context.close();
     if (errors.length) throw new Error(`${scene.name}: the page reported ${errors.join('; ')}`);
@@ -266,7 +282,7 @@ if (unknown?.length) throw new Error(`No scene named ${unknown.join(', ')}. Ther
 await mkdir(path.join(OUT, 'stills'), {recursive: true});
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}`;
-const todo = scenes.map((s, i) => [s, i]).filter(([s]) => !only || only.includes(s.name.toLowerCase()));
+const todo = args.sound ? [] : scenes.map((s, i) => [s, i]).filter(([s]) => !only || only.includes(s.name.toLowerCase()));
 try {
     // Filming keeps one core busy per scene, plus the encoder.
     await Promise.all(Array.from({length: Math.min(todo.length, Math.max(1, os.availableParallelism() - 1))}, async () => {
@@ -283,7 +299,9 @@ try {
 if (!args.stills) {
     const list = path.join(OUT, 'scenes.txt');
     await writeFile(list, scenes.map((s) => `file '${s.name}.mp4'\n`).join(''));
-    const video = path.join(OUT, 'satiscope.mp4');
-    await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', video]).done;
+    const silent = path.join(OUT, 'silent.mp4'), wav = path.join(OUT, 'sound.wav'), video = path.join(OUT, 'satiscope.mp4');
+    if (!args.sound) await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-pix_fmt', 'yuv420p', silent]).done;
+    await writeFile(wav, soundtrack(await Promise.all(scenes.map(async (s) => JSON.parse(await readFile(path.join(OUT, `${s.name}.json`), 'utf8'))))));
+    await ffmpeg(['-i', silent, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', video]).done;
     console.log(`${path.relative(ROOT, video)}: ${((await stat(video)).size / 1048576).toFixed(1)} MB`);
 }

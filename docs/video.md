@@ -1,6 +1,6 @@
 # Launch video
 
-About 50 seconds, 1920 x 1080, no sound, for the README. It shows the real app on the demo data. The opening, the closing and the
+About 55 seconds, 1920 x 1080, with music and sound effects, for the README. It shows the real app on the demo data. The opening, the closing and the
 headings come from the website (`site/index.html`), so film it again after the website changes.
 
 ## Filming
@@ -10,6 +10,7 @@ npm run demo:site                    # the app it films
 npm run video                        # all scenes, about 2.5 minutes, into dist/video/satiscope.mp4
 npm run video -- --only Map,Doctor   # some scenes again, joined with the others
 npm run video -- --stills --fps 12   # pictures only, about 20 seconds
+npm run video -- --sound             # the music and sound effects again under the same pictures
 ```
 
 It needs ffmpeg on the PATH and Playwright's Chromium. The result is not committed, because the Map scene shows the game's world map.
@@ -21,7 +22,19 @@ camera and mouse do. The names in the strip follow by themselves, so film all sc
 
 Headings that are on the website stay word for word the same. "Plan a rebuild" and "satiscope.app" are the only texts that are not on it.
 
+## Game models
+
+The Rebuild scene shows the machine models from your own game when they are in `%APPDATA%/Satiscope/assets/models` while `npm run demo:site`
+runs. Without them it shows the drawn shapes. On another machine, put the models in `<folder>/Satiscope/assets/models` and set `APPDATA` to
+that folder. The models are game art: never commit them.
+
+## Sound
+
+`scripts/video/sound.js` computes the music and effects, so no samples or licences are involved. Every scene is a whole number of half bars long,
+so the music starts a bar on each cut. `PARTS` says which instruments play in each scene. The effects follow what happens in the scene: clicks,
+zooming, the tripped fuse and the tiles.
+
 ## In the README
 
 GitHub plays a video in a README only when the file was uploaded through its editor. Edit `README.md` on github.com and drag the file into the
-text. The limit is 10 MB on a free account. If the file is larger, raise `-crf` in the last step of `scripts/video/record.js`.
+text. The limit is 10 MB on a free account. If the file is larger, raise `-crf` for `silent.mp4` in `scripts/video/record.js`.
