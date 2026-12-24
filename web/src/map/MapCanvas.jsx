@@ -1050,10 +1050,11 @@ const MapCanvas = forwardRef(function MapCanvas({
             const x1 = sx(WORLD.x0 + (WW * (i + 1)) / 8);
             const y0 = sy(WORLD.y0 + (WH * i) / 8);
             const y1 = sy(WORLD.y0 + (WH * (i + 1)) / 8);
-            const tx = Math.max(x0 + 6, 6);
+            const lx = Math.max(sx(WORLD.x0) + 6, 6);
+            // Kept clear of the row number: in the top-left corner the column letter would otherwise sit on it.
+            const tx = Math.max(x0 + 6, lx + 14);
             const ty = Math.max(sy(WORLD.y0) + 6, 6);
             if (x1 - tx > 18 && tx < w) ctx.fillText(COLS[i], tx, ty);
-            const lx = Math.max(sx(WORLD.x0) + 6, 6);
             const ly = Math.max(y0 + 6, 6);
             if (y1 - ly > 18 && ly < h) ctx.fillText(String(i + 1), lx, ly);
         }
