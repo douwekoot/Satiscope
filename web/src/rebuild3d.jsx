@@ -22,7 +22,7 @@ function createLayout(canvas) {
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 8000);
     scene.add(new THREE.AmbientLight('#ffffff', 1));
-    const sun = new THREE.DirectionalLight('#ffffff', 1.9);
+    const sun = new THREE.DirectionalLight('#ffffff', 3.8);
     sun.position.set(0.9, 1.3, 0.35);
     scene.add(sun);
     const used = []; // what this drawing made, freed before the next one
@@ -100,7 +100,7 @@ function createLayout(canvas) {
             layout.floors.forEach((f, n) => {
                 const z = n * gap;
                 const fade = floor !== 'All' && floor !== f.floor;
-                many(boxGeo, faded(THREE.MeshLambertMaterial, {color: '#2f2f35'}, fade), [at(0, z - 1.5, 0, w, 1.45, d)]);
+                many(boxGeo, faded(THREE.MeshLambertMaterial, {color: '#26262b'}, fade), [at(0, z - 1.5, 0, w, 1.45, d)]);
                 const points = [];
                 for (let x = 8; x < w; x += 8) points.push(x, z, 0, x, z, d);
                 for (let y = 8; y < d; y += 8) points.push(0, z, y, w, z, y);

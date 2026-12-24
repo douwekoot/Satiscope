@@ -25,6 +25,8 @@ From source, `npm run buildings:extract` still exports by hand; `-- --list` list
 
 ## Looks and speed
 
+The exported models have their triangles inside out (against their normals), so `faceOut` in `buildings3d.js` turns them around on loading.
+
 Models are drawn mid grey with a light tint of the state colour. Below 1.2 px per metre a model is drawn as its bounding box, and clicks always hit the box, never the triangles.
 
 ## Facing check
@@ -35,7 +37,7 @@ The turn is proven by `test/buildings3d.test.js`: an off-centre point of a model
 
 ## On the Rebuild page
 
-A planned machine has no turn of its own, so `planTurn` faces its output to the dashed line: the model's -Y end, or its front (+X) when the model only fits the plan on its side. This follows the angles above. It has not been seen on a real model.
+A planned machine has no turn of its own, so `planTurn` faces its output to the dashed line: the model's -Y end, or its front (+X) when the model only fits the plan on its side. This follows the angles above. Seen on the real models on 2026-12-24 (smelter, constructor, assembler). Whether the end at the dashed line is really the output needs a look beside the game.
 
 ## Not verified
 

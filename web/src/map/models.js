@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {SHAPES, classNamed} from './buildings3d.js';
+import {SHAPES, classNamed, faceOut} from './buildings3d.js';
 
 const ROLE = {body: '#5a5a62', trim: '#8a8a93', light: '#c4c4ca', void: '#0b0b0d', state: '#ffffff'};
 export const MODEL_BASE = '#8a867f'; // the game's machines are mid grey, not white
@@ -79,6 +79,7 @@ export function modelOf(cls) {
             });
             if (!parts.length) return null;
             const geo = mergeGeometries(parts);
+            faceOut(geo.attributes.position.array, geo.attributes.normal.array);
             geo.computeBoundingBox();
             const size = geo.boundingBox.getSize(new THREE.Vector3());
             if (Math.max(size.x, size.y, size.z) > 100) geo.scale(0.01, 0.01, 0.01); // exported in centimetres

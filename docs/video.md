@@ -26,7 +26,7 @@ Headings that are on the website stay word for word the same. "Plan a rebuild" a
 
 The Rebuild scene shows the machine models from your own game when they are in `%APPDATA%/Satiscope/assets/models` while `npm run demo:site`
 runs. Without them it shows the drawn shapes. On another machine, put the models in `<folder>/Satiscope/assets/models` and set `APPDATA` to
-that folder. The models are game art: never commit them.
+that folder. The models are game art: never commit them. The last film (2026-12-24) has them.
 
 ## Sound
 

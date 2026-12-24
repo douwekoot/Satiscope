@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SHAPES, beltSegments, classNamed, heightOf, kindOfBuilding, planTurn, turned, unitsOf} from '../web/src/map/buildings3d.js';
+import {SHAPES, beltSegments, classNamed, faceOut, heightOf, kindOfBuilding, planTurn, turned, unitsOf} from '../web/src/map/buildings3d.js';
 
 test('kindOfBuilding: the shape of each machine class', () => {
     const c = (cls) => kindOfBuilding(cls);
@@ -109,12 +109,23 @@ test('a belt end at an output port meets the model\'s port, and portSides reads 
 test('classNamed: the class of a building by its name in the game', () => {
     const all = ['Build_StorageContainerMk1_C', 'Build_SmelterMk1_C', 'Build_ConstructorMk1_C', 'Build_OilRefinery_C', 'Build_Packager_C', 'Build_HadronCollider_C', 'Build_QuantumEncoder_C'];
     assert.equal(classNamed('Smelter', all), 'Build_SmelterMk1_C');
+    assert.equal(classNamed('Constructor', all), 'Build_ConstructorMk1_C'); // also the name of something every object has
     assert.equal(classNamed('Refinery', all), 'Build_OilRefinery_C');
     assert.equal(classNamed('Packager', all), 'Build_Packager_C');
     assert.equal(classNamed('Particle Accelerator', all), 'Build_HadronCollider_C');
     assert.equal(classNamed('Quantum Encoder', all), 'Build_QuantumEncoder_C');
     assert.equal(classNamed('Assembler', all), null);
     assert.equal(classNamed('A mod machine', all), null);
+});
+
+test('faceOut: triangles that face against their normals are turned around, the others stay', () => {
+    const up = [0, 1, 0, 0, 1, 0, 0, 1, 0];
+    const wrong = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1]); // faces down
+    const right = [0, 0, 0, 0, 0, 1, 1, 0, 0];
+    assert.equal(faceOut(wrong, new Float32Array(up)), true);
+    assert.deepEqual([...wrong], right);
+    assert.equal(faceOut(wrong, new Float32Array(up)), false);
+    assert.deepEqual([...wrong], right);
 });
 
 test('planTurn: belts leave towards +z on a floor plan', () => {

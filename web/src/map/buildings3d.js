@@ -69,13 +69,33 @@ export function kindOfBuilding(cls, name = '') {
 }
 
 /* Buildings whose class is not their name in the game. */
-const CLASS_NAMES = {refinery: 'oilrefinery', particleaccelerator: 'hadroncollider'};
+const CLASS_NAMES = new Map([['refinery', 'oilrefinery'], ['particleaccelerator', 'hadroncollider']]);
 
 /** The class out of `classes` (Build_SmelterMk1_C) of a building known by its name in the game (Smelter), or null. */
 export function classNamed(name, classes) {
     const plain = String(name).toLowerCase().replace(/[^a-z0-9]/g, '');
-    const want = CLASS_NAMES[plain] ?? plain;
+    const want = CLASS_NAMES.get(plain) ?? plain;
     return classes.find((c) => c.replace(/^Build_|(Mk1)?_C$/g, '').toLowerCase() === want) ?? null;
+}
+
+/**
+ * Turns the triangles of a model around, in place, when they face against its normals: the exported models have them inside
+ * out, so only the unlit far side of a machine was drawn. Both are plain lists, three corners of x, y, z per triangle.
+ */
+export function faceOut(position, normal) {
+    let sum = 0;
+    for (let i = 0; i < position.length; i += 9) {
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = position.subarray(i, i + 9);
+        const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+        sum += Math.sign((uy * vz - uz * vy) * normal[i] + (uz * vx - ux * vz) * normal[i + 1] + (ux * vy - uy * vx) * normal[i + 2]);
+    }
+    if (sum >= 0) return false;
+    for (const list of [position, normal]) {
+        for (let i = 0; i < list.length; i += 9) {
+            for (let k = 3; k < 6; k++) [list[i + k], list[i + k + 3]] = [list[i + k + 3], list[i + k]];
+        }
+    }
+    return true;
 }
 
 /**

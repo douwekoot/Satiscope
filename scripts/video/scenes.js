@@ -96,7 +96,7 @@ export const scenes = [
             await s.hold(900);
             await s.look(null, {ms: 1000});
             await s.hold(1000);
-            await s.look({x: 1130, y: 560}, {zoom: 2.25, ms: 1400});
+            await s.look({x: 1100, y: 535}, {zoom: 2.6, ms: 1400});
             await s.hold(2600);
         },
     },
