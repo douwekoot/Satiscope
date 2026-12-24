@@ -41,6 +41,7 @@ export class Poller extends EventEmitter {
                     fetchFn = fetchEndpoint,
                     socket = null,
                     staleMs = 15000,
+                    compact = null, // (snapshot) -> drops what nothing reads once a newer one exists
                 } = {}) {
         super();
         Object.assign(this, {
@@ -53,7 +54,8 @@ export class Poller extends EventEmitter {
             backoffMaxMs,
             fetchFn,
             socket,
-            staleMs
+            staleMs,
+            compact
         });
         this.feed = 'poll'; // 'push' while the socket delivers
         this.pushedAt = {}; // endpoint -> last time the socket delivered it
@@ -225,6 +227,7 @@ export class Poller extends EventEmitter {
         if (tooClose) h[h.length - 1] = snapshot;
         else h.push(snapshot);
         if (h.length > this.historySize) h.shift();
+        if (h.length > 1) this.compact?.(h.at(-2));
         try {
             this.emit('snapshot', snapshot, this.history);
         } catch (err) {

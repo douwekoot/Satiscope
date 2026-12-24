@@ -84,7 +84,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   change: `uWS.PushCycle` in GameUserSettings.ini (default 5 s, read each cycle; setup `--frm-push` is now a no-op and the installer task `frmpush` is gone,
   `withFrmPushCycle` in deps.js stays unused until a fixed FRM is released). HTTP polling runs only while pushes
   stop for `staleMs` (15 s). Endpoints FRM does not push (measured: `getSessionInfo`) are fetched at `interval` and
-  merged (`#topUp`, logged once). History keeps about `interval` between pushed snapshots (the newest replaces the
+  merged (`#topUp`, logged once). Older snapshots keep only what `analyze` reads (`compactSnapshot` in analysis.js: add a field there when analysis starts reading it). History keeps about `interval` between pushed snapshots (the newest replaces the
   last) so analysis streaks and tip poll thresholds keep their meaning; pages get every push. Status `feed`.
   `src/frmgate.js` `FrmGate` (set as `source.gate` by core.js whenever the socket exists): FRM crashed in uWS
   `AsyncSocket::cork()` answering an HTTP request while its push loop ran (game log 2026-12-07; an earlier crash was in

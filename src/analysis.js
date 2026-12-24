@@ -83,6 +83,23 @@ function storagePct(s) {
 const isDocked = (t) => !!t.Docking && t.Docking !== 'TDS_None';
 const isSelfDriving = (t) => /self/i.test(t.Status || '');
 
+/**
+ * What analyze() reads from a snapshot that is no longer the newest one. The poller keeps ten, and whole FRM answers for a
+ * very large factory are hundreds of MB. A field machineState or the streaks start to read must be added here.
+ */
+export function compactSnapshot(snap) {
+    const {getFactory, getStorageInv, getTrains} = snap.data ?? {};
+    const data = {getStorageInv, getTrains};
+    if (getFactory !== undefined) {
+        data.getFactory = arr(getFactory).map((m) => m && {
+            ID: m.ID, IsPaused: m.IsPaused, IsProducing: m.IsProducing, IsConfigured: m.IsConfigured, Productivity: m.Productivity,
+            PowerInfo: m.PowerInfo && {CircuitID: m.PowerInfo.CircuitID, CircuitGroupID: m.PowerInfo.CircuitGroupID},
+            OutputInventory: arr(m.OutputInventory).map((i) => i && {Amount: i.Amount, MaxAmount: i.MaxAmount}),
+        });
+    }
+    snap.data = data;
+}
+
 // Very large factories: each earlier snapshot is read once, not once per machine asked about. Keyed by the list itself,
 // so a snapshot whose endpoint is dropped later (core.js quarantine) gets no stale answer.
 const seenIds = new WeakMap(); // list -> key -> Set of ids

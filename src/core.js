@@ -11,7 +11,7 @@ import {fetchEndpoint} from './frm.js';
 import {FRM_INSTALL_URI, findGameDirs, smmInstalled} from './deps.js';
 import {FrmSource} from './source.js';
 import {blameEndpoint} from './blame.js';
-import {analyze, formatSummary, healthOf} from './analysis.js';
+import {analyze, compactSnapshot, formatSummary, healthOf} from './analysis.js';
 import {TipEngine} from './tips.js';
 import {CompanionServer} from './server.js';
 import {loadSaveLayers, loadWireNets} from './save.js';
@@ -307,7 +307,7 @@ export async function startCore(o = {}) {
     const socket = push && !demo && !once && !o.fetchFn
         ? new FrmSocket({host, endpoints: FAST_ENDPOINTS, accept: (e, json) => source.accept(e, json)})
         : null;
-    const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn: source.fetch, socket});
+    const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn: source.fetch, socket, compact: compactSnapshot});
     // FRM's HTTP and push sides crash it when they work at once: requests go one at a time, in the gap after a push burst.
     if (socket) source.gate = new FrmGate({socket, staleMs: poller.staleMs});
     poller.on('feed', (feed) => {
