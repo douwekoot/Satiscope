@@ -2130,6 +2130,10 @@ button.sw:hover {
     padding-inline: 0 !important;
 }
 
+.ant-table-measure-row {
+    visibility: hidden;
+}
+
 .vh {
     position: absolute;
     width: 1px;

@@ -123,7 +123,7 @@ export default function Period({kind, sessions}) {
                     {res.days.map((d) => (
                         <Flex key={d.t} align="center" gap={12}>
                             <span style={{width: 110, flex: 'none'}}>{day(d.t)}</span>
-                            <Progress percent={(d.activeMs / most) * 100} showInfo={false} strokeColor="var(--line)" size="small" style={{flex: 1, margin: 0}}/>
+                            <Progress aria-hidden="true" percent={(d.activeMs / most) * 100} showInfo={false} strokeColor="var(--line)" size="small" style={{flex: 1, margin: 0}}/>
                             <span className="num" style={{width: 80, flex: 'none', textAlign: 'right'}}>{dur(d.activeMs)}</span>
                         </Flex>
                     ))}

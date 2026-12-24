@@ -96,7 +96,7 @@ export default function OverviewCards({M, rows, saved, go, onAll, onOpen, menuOf
                 {(n) => (short.length ? short.slice(0, n).map((i) => (
                     <button type="button" className="linerow resrow" key={i.name} onClick={() => go('resources', `item:${i.name}`)}>
                         <span className="linerow-a">{i.name}</span>
-                        <Progress percent={(i.made / i.used) * 100} showInfo={false} size="small" strokeColor={i.used - i.made >= 1 && i.made / i.used < 0.95 ? C.orange : C.text3} railColor={C.border}/>
+                        <Progress aria-hidden="true" percent={(i.made / i.used) * 100} showInfo={false} size="small" strokeColor={i.used - i.made >= 1 && i.made / i.used < 0.95 ? C.orange : C.text3} railColor={C.border}/>
                         <span className="num sub">{fmt(i.made, 1)} of {fmt(i.used, 1)} /min</span>
                         <span className="num linerow-v">−{fmt(i.used - i.made, 1)} /min</span>
                     </button>

@@ -56,7 +56,7 @@ function SaveTable({s, ask}) {
                         ),
                     },
                     {
-                        title: '',
+                        title: <span className="vh">Actions</span>,
                         width: 140,
                         align: 'right',
                         render: (_, r) => (

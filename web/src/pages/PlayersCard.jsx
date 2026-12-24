@@ -31,7 +31,7 @@ export default function PlayersCard({go}) {
                        {title: 'Today', key: 'today', align: 'right', className: 'num', render: (p) => duration(p.todayMs)},
                        {title: 'All time', key: 'total', align: 'right', className: 'num', render: (p) => duration(p.totalMs)},
                        {title: 'Last seen', key: 'seen', render: (p) => (p.online ? 'Now' : when(p.lastSeen))},
-                       {title: '', key: 'map', align: 'right', render: (p) => (p.online
+                       {title: <span className="vh">Map</span>, key: 'map', align: 'right', render: (p) => (p.online
                            ? <Button size="small" onClick={() => go('map', `player:${p.name}`)}>Show on map</Button> : null)},
                    ]}/>
             <div className="sub" style={{marginTop: 8}}>Play time counts while Satiscope is running.</div>

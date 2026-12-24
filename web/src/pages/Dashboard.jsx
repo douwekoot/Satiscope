@@ -455,7 +455,7 @@ function DetailPanel({M, s, go, curKey, onAct, narrow}) {
                                width: narrow ? undefined : '34%',
                                render: (_, t) => <Flex align="center" gap={8}><Progress
                                    percent={(t.producing / t.n) * 100} strokeColor={C.text2} showInfo={false}
-                                   role="meter" aria-valuetext={`${t.producing} of ${t.n}`}
+                                   role="meter" aria-label="Producing" aria-valuetext={`${t.producing} of ${t.n}`}
                                    size="small" style={{flex: 1, margin: 0}}/><span className="num" style={{
                                    minWidth: 44,
                                    textAlign: 'right'

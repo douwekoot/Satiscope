@@ -64,7 +64,7 @@ function Uptime({s}) {
                 row('Outages', (x) => x.outages),
                 row('Longest outage', (x) => durationOf(x.longestMin)),
             ]} columns={[
-                {title: '', dataIndex: 'label'},
+                {title: <span className="vh">Figure</span>, dataIndex: 'label'},
                 {title: '24 hours', dataIndex: 'day', align: 'right', className: 'num'},
                 {title: '7 days', dataIndex: 'week', align: 'right', className: 'num'},
             ]}/>
@@ -83,7 +83,7 @@ function Players({s}) {
                 row('Most at once', (x) => x.peak ?? '—'),
                 row('Time with someone on', (x) => durationOf(x.busyMin)),
             ]} columns={[
-                {title: '', dataIndex: 'label'},
+                {title: <span className="vh">Figure</span>, dataIndex: 'label'},
                 {title: '24 hours', dataIndex: 'day', align: 'right', className: 'num'},
                 {title: '7 days', dataIndex: 'week', align: 'right', className: 'num'},
             ]}/>

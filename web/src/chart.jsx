@@ -103,11 +103,12 @@ export function TimeChart({
                               events = [],
                               hover,
                               onHover,
-                              label,
+                              label: given,
                               emptyText,
                               labels = true
                           }) {
     const [ref, W] = useWidth();
+    const label = given ?? `${series.map((s) => s.label).join(', ')} over time`;
     const noData = !t.length || !series.some((s) => s.values.some((v) => v != null));
     const padL = unit.trim().length > 1 ? 68 : 48;
     const padR = labels && W > 480 ? 112 : 12;
@@ -205,7 +206,7 @@ export function TimeChart({
 
     const tipW = 200;
     return (
-        <div ref={ref} className="tchart" style={{height}} tabIndex={0} onKeyDown={key}
+        <div ref={ref} className="tchart" style={{height}} role="group" tabIndex={0} onKeyDown={key}
              onBlur={() => hover?.id === id && onHover?.(null)}
              aria-label={`${label}. Left and right arrows step through the values.`}>
             <svg className={svgClass} width={W} height={height} role="img" aria-label={label} onPointerMove={move}

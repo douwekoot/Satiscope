@@ -93,11 +93,11 @@ function WhereBlock({rows, go}) {
             <Table size="small" pagination={rows.length > 8 ? {pageSize: 8, size: 'small', showSizeChanger: false} : false}
                    rowKey="key" dataSource={rows} scroll={{x: 420}}
                    columns={[
-                       {title: '', dataIndex: 'kind', width: 64},
+                       {title: <span className="vh">Kind</span>, dataIndex: 'kind', width: 64},
                        {title: 'Area', dataIndex: 'area'},
                        {title: 'Where', dataIndex: 'what'},
                        {title: 'Amount', dataIndex: 'amount', align: 'right', render: (v) => num(v)},
-                       {title: '', key: 'go', width: 40, render: (_, r) => <Button type="text" size="small" aria-label="Show on map"
+                       {title: <span className="vh">Map</span>, key: 'go', width: 40, render: (_, r) => <Button type="text" size="small" aria-label="Show on map"
                                                                                      icon={<EnvironmentOutlined/>} onClick={() => show(r.ids)}/>},
                    ]}/>
         </Flex>

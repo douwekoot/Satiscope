@@ -125,7 +125,7 @@ export function PowerMeter({power, compact}) {
     const pct = p.cap > 0 ? Math.min(100, (p.used / p.cap) * 100) : 0;
     const peak = p.cap > 0 ? Math.min(100, (p.peak / p.cap) * 100) : 0; // beyond capacity the marker stops at the end of the track
     return (
-        <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={p.cap} aria-valuenow={p.used}
+        <div className="meter" role="meter" aria-label="Power" aria-valuemin={0} aria-valuemax={p.cap} aria-valuenow={p.used}
              aria-valuetext={`Consumption ${fmt(p.used)} MW of ${fmt(p.cap)} MW capacity, max consumption ${fmt(p.peak)} MW`}>
             <div className="track">
                 <div className="fill" style={{width: `${pct}%`}}/>
