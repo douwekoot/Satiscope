@@ -85,7 +85,8 @@ test('the service lists saves, reads one in a worker and refuses names outside t
     const backups = {root: await mkdtemp(path.join(tmpdir(), 'repair-backups-')), problem: () => null};
     const service = new SaveRepair({saveDir: dir, backups});
     assert.deepEqual((await service.list()).saves.map((s) => s.id), ['World.sav']);
-    assert.equal((await service.inspect('World.sav')).players.length, 2);
+    const both = await Promise.all([service.inspect('World.sav'), service.inspect('World.sav')]);
+    assert.deepEqual(both.map((i) => i.players.length), [2, 2]);
     await assert.rejects(service.inspect('../World.sav'), RepairRefused);
     const r = await service.move('World.sav', 'Char_Player_C_1');
     assert.equal(r.name, 'World (repaired)');

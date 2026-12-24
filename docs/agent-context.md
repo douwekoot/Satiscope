@@ -70,7 +70,7 @@ Full rules are in `DESIGN.md`, `docs/design-language.md` and `docs/design-system
 
 ## Multiplayer in brief
 
-Co-op in Satisfactory is peer to peer, so data exists only while the host plays. The host shares a read-only view through a separate share port (off by default), with one revocable invite link per friend, over a Cloudflare quick tunnel (polling, no SSE) or Tailscale. Friends can edit the shared Work board only when their invite allows it. Details: `docs/sharing.md`.
+Co-op in Satisfactory is peer to peer, so data exists only while the host plays. The host shares a read-only view through a separate share port (off by default), with one revocable invite link per friend, over a Cloudflare quick tunnel (polling, no SSE) or Tailscale. Anyone with the address can view; editing the shared Work board needs an invite that allows it, or the host's Editor switch. Details: `docs/sharing.md`.
 
 ## Parked, do not plan
 

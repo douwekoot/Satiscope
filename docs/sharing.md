@@ -2,6 +2,19 @@
 
 Friends open Satiscope in a browser and see the world you follow while you play.
 
+## Anyone with the address
+
+The bare address opens the factory too, without a friend link. The first visit shows a page that says some features need a friend link.
+
+- The host picks Viewer (default) or Editor in the Sharing card. Editor lets anyone with the address change the Work list, signed Guest.
+- Editor is never saved. It is Viewer again when sharing stops.
+- Switching to Editor copies the board file to `board-<hash>.json.before-editors` first.
+- Guests never get inventories or plugin data. They read at most a day of history, and have their own lower limits.
+- A Tailscale Funnel address is listed in public certificate logs, so strangers can find it.
+- Revoking a friend removes their name and access. They can still view with the address, and edit while it is Editor.
+
+Pins, drawings and network colours are not shared. They stay in each visitor's browser, and view-only visitors cannot add them.
+
 ## What friends see
 
 - The app pages for the followed world, read only: map, overview, doctor, power, transport, storage and work.
@@ -67,11 +80,11 @@ ZeroTier's free plan allows 10 devices, so it is not recommended.
 3. Choose how many days the link is valid, from 1 to 30. The default is 7.
 4. Send the link. It must be opened within 24 hours.
 
-The link is shown once. Copy new link replaces it, and the old link stops working.
+Copy link gives the same link again and opens it for another 24 hours. Make new link replaces it, and the old link stops working.
 
 ## Revoking a friend
 
-Revoke removes the friend's link and ends their open sessions.
+Revoke removes the friend's link and ends their open sessions. Reloading then shows what anyone with the address sees.
 
 ## Sessions
 
@@ -98,4 +111,4 @@ Sharing turns itself off after 4 hours by default. Set the hours to 0 to keep it
 - Sharing is off at every start.
 - Friends read only the world you follow.
 - The FRM token never leaves your PC.
-- Invite links are stored as hashes.
+- Invite links are stored as hashes, and encrypted for your Windows user so they can be copied again.

@@ -14,9 +14,9 @@
     "app": "node scripts/dev-app.js",
     "app:once": "electron .",
     "app:icon": "node scripts/app-icon.js",
-    "preapp:build": "npm run web:build",
+    "preapp:build": "npm run web:build && npm run extractor:build",
     "app:build": "electron-builder --win portable",
-    "preapp:installer": "npm run web:build",
+    "preapp:installer": "npm run web:build && npm run extractor:build",
     "app:installer": "node scripts/build-installer.js",
     "app:shortcuts": "node scripts/app-shortcuts.js",
     "watch": "node src/autostart.js",
@@ -35,6 +35,7 @@
     "map:fetch": "node scripts/fetch-map.js",
     "map:extract": "node scripts/extract-map.js",
     "buildings:extract": "node scripts/extract-buildings.js",
+    "extractor:build": "node scripts/build-extractor.js",
     "model:extract": "node scripts/model-extract.js",
     "flow:check": "node scripts/flow-check.js",
     "flow:suggest": "node scripts/flow-suggest.js"
@@ -68,6 +69,12 @@
       "output": "dist"
     },
     "asar": false,
+    "extraResources": [
+      {
+        "from": "build/extractor",
+        "to": "extractor"
+      }
+    ],
     "files": [
       "electron/**",
       "src/**",

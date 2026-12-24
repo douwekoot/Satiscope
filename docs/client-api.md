@@ -26,20 +26,23 @@ Routes on the share port:
 
 - Open to anyone with the link: `GET /join` (the redeem page), `GET /share/join.js`, and `POST /share/redeem` (JSON `{t}` from the link's fragment; same origin; sets the cookie).
 - `POST /share/redeem` answers `{ok, name, scope}`, or `403` for a link that is unknown, expired or not opened in time.
-- `GET /share/me`: `{name, scope, world, shared}`.
+- `GET /share/me`: `{name, scope, world, shared}`, plus `general: true` without a friend session.
+- Without a session cookie every friend route answers as a guest (name Guest, scope from the host's choice). A cookie that no longer matches gets `401`, and loading `/` drops it.
 - Read from the followed world, same paths as the main port: `/api/status`, `/api/live`, `/api/static`, `/api/doctor`, `/api/alerts`, `/api/tips`, `/api/forecast`, `/api/resources`, `/api/history`, `/api/history/info`, `/api/events` (SSE; `only=` takes `live,status,static,alerts,tips,board`; not through a Cloudflare quick tunnel). They differ from the main port in places: `/api/status` adds `shared: true`, has no `world`, empties `sources` and `summary`, sets `game` to null and gives `save` as `{time, world}` only; `/api/resources` has no `where` and takes at most 10 `need` and 10 `rate` with names up to 80 characters; `/api/history` covers the last hour when `from` is left out, needs `from` before `to`, and answers an unknown metric with `400`.
 - Board: `GET /api/board` for every friend; `POST /api/board` with board access only (`403` otherwise).
 - App files: `/`, `/app`, `/app/assets/*`, `/ink.js`, `/fonts/*.woff2`, `/assets/*.jpg`, `/assets/res/*.png`.
 
-Anything else is `404`. A wrong `Host` gets `421`, and a missing cookie gets `401`.
+Anything else is `404`. A wrong `Host` gets `421`. A cookie that no longer matches gets `401`; no cookie means a guest.
 
-Limits: 20 requests per second per session with a burst of 40 (`429`), and separately for the app's files (page, scripts, fonts, small images) 10 per second with a burst of 80, and for the world map images 1 per 5 seconds with a burst of 6; `/api/static` also allows 1 new copy per 10 s with a burst of 3 per session; 150 requests in flight (`503 Busy`); redeem at 10 tries per minute per IP and 120 in all (`429`); 3 devices per link, the oldest is dropped; 3 event streams per session and 100 in all; 20 invites at most; history at 4 new queries per 10 s for all friends, ranges up to 31 days, at most 1000 points; board bodies up to 256 KiB.
+Limits: 20 requests per second per session with a burst of 40 (`429`), and separately for the app's files (page, scripts, fonts, small images) 10 per second with a burst of 80, and for the world map images 1 per 5 seconds with a burst of 6; `/api/static` also allows 1 new copy per 10 s with a burst of 3 per session; 150 requests in flight (`503 Busy`); redeem at 10 tries per minute per IP and 120 in all (`429`); 3 devices per link, the oldest is dropped; 3 event streams per session and 100 in all; 20 invites at most; history at 4 new queries per 10 s for all friends (2 for all guests), ranges up to 31 days (1 day for guests), at most 1000 points; board bodies up to 256 KiB. Guests also share 75 requests in flight, 30 event streams, 1 board write per 5 s with a burst of 10, and a shared bucket per class.
 
-Host routes on the main port: `GET /api/share` returns `{on, port, address, addressFromTunnel, offAt, options, tunnel, discord, invites}`. The POST routes take same-Origin JSON only.
+Host routes on the main port: `GET /api/share` returns `{guestAccess, on, port, address, addressFromTunnel, offAt, options, tunnel, discord, invites}`. The POST routes take same-Origin JSON only.
 
 - `POST /api/share/start` and `POST /api/share/stop`.
 - `POST /api/share/address`: `{url}` sets the address (https, or http on a loopback name); `{url: null}` clears it.
-- `POST /api/share/invite`: `{name, scope: read|board, days}` returns `{id, link, info}`. The link is shown once.
+- `POST /api/share/invite`: `{name, scope: read|board, days}` returns `{id, link, info}`.
+- `POST /api/share/link`: `{id}` returns the current link again and opens it for 24 h; `renewed: true` when an old invite needed a new one.
+- `POST /api/share/guests`: `{access: read|board}` sets what anyone with the address may do, until sharing stops.
 - `POST /api/share/rotate`: `{id}` returns a new link; the old one stops working.
 - `POST /api/share/revoke`: `{id}`.
 - `POST /api/share/options`: any of `showInventory`, `autoOffHours` (0 to 72), `expiryDays` (1 to 30), `port`. `cloudflared` names a program to run, so it is set in the settings file only and `400` here.
@@ -345,6 +348,7 @@ Every item's flow and stock, from the live layers (no extra FRM request). `503` 
 
 - No query: `{items, lines, worldFrom, areas}`. `items` is the world, `areas[]` is `{id, name, role, hub, items, lines, floors: [{id, number, name, items}]}`.
   `lines` is what turns into what right now, one per recipe: `{name, in: [[item, perMin]], out: [[item, perMin]]}`. Recipes that stand still are left out. All generators together are one line named `Generators` with `sink: true`: `in` is what they burn, `out` the nuclear waste.
+  `fullLines` (world and each area) is the same with every machine and generator at full speed, stopped recipes included.
   A world row's flows (`items`) come from the game's item table when FRM or the save gives one (`worldFrom: 'game'`: generators' fuel and water count); areas and floors sum machines, extractors and generators. `net` is `made - used` and `netMax` is `makeMax - useMax`, each on its own basis. A row is `{name, raw, made, used, net, makeMax, useMax, netMax, stock}`: `made`/`used`/`net` per minute at the current
   productivity (idle and blocked machines count 0), `makeMax`/`useMax`/`netMax` per minute at full speed (what a line asks
   for when nothing starves it), `stock` the items in containers. Extractors count as makers of their resource.

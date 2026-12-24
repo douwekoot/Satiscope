@@ -32,3 +32,11 @@ export const DEMO_LINES = [
     R([['Versatile Framework', 5]], [['Modular Frame', 2.5], ['Steel Beam', 30]]),
     {name: 'Generators', sink: true, out: [], in: [['Coal', 960], ['Water', 2880], ['Fuel', 480]]},
 ];
+
+// The same lines at full speed: each recipe scaled to the full speed of its first product in the item table
+// (getProdStats). The generators stay as they are.
+export function demoFullLines(table = []) {
+    const factor = new Map(table.map((p) => [p.Name, p.CurrentProd > 0 ? p.MaxProd / p.CurrentProd : 1]));
+    const scale = (list, k) => list.map(([name, n]) => [name, Math.round(n * k * 100) / 100]);
+    return DEMO_LINES.map((l) => (l.sink ? l : {...l, out: scale(l.out, factor.get(l.name) ?? 1), in: scale(l.in, factor.get(l.name) ?? 1)}));
+}

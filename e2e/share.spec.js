@@ -33,7 +33,7 @@ test('a friend opens the link and sees the app without Settings or Server', asyn
     const refused = [];
     page.on('response', (r) => r.status() === 429 && refused.push(new URL(r.url()).pathname));
     await page.goto(link);
-    await expect(page.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
     await expect(page.getByText('Live', {exact: true})).toHaveCount(0);
     await expect(page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Settings'})).toHaveCount(0);
     await expect(page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Multiplayer'})).toHaveCount(0);
@@ -62,7 +62,7 @@ test('the board is one list: a friend with the board scope and the host see each
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     await page.goto(link);
-    await expect(page.getByText(/edit Work/)).toBeVisible({timeout: 15000});
+    await expect(page.getByText('You can edit Work')).toBeVisible({timeout: 15000});
     const task = {key: 'e2e-1', text: 'Pour the pad'};
     const w = await page.evaluate(async (t) => {
         const r = await fetch('/api/board', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({set: {'sc-work-user': {rev: 0, value: [t]}}})});
@@ -75,7 +75,7 @@ test('the board is one list: a friend with the board scope and the host see each
     const ro = await browser.newContext();
     const rp = await ro.newPage();
     await rp.goto(await invite('Read', 'read'));
-    await expect(rp.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
+    await expect(rp.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
     const status = await rp.evaluate(async () => (await fetch('/api/board', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({set: {'sc-work-user': {rev: 1, value: []}}})})).status);
     expect(status).toBe(403);
     await ro.close();
@@ -88,7 +88,7 @@ test('revoking ends a friend at once', async ({browser}) => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     await page.goto(created.link);
-    await expect(page.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
     expect(await code(page, '/api/status')).toBe(200);
     expect((await host('/api/share/revoke', {id: created.id})).ok()).toBeTruthy();
     expect(await code(page, '/api/status')).toBe(401);
@@ -100,7 +100,7 @@ test('a friend whose link was revoked sees This link no longer works, without Tr
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     await page.goto(created.link);
-    await expect(page.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
     expect((await host('/api/share/revoke', {id: created.id})).ok()).toBeTruthy();
     await expect(page.getByRole('heading', {name: 'This link no longer works', level: 1})).toBeVisible({timeout: 15000});
     await expect(page.getByText('Ask the host for a new link.')).toBeVisible();
@@ -118,7 +118,7 @@ test('a view-only friend sees Work without edit controls; a board friend keeps t
     const roCtx = await browser.newContext();
     const ro = await roCtx.newPage();
     await ro.goto(await invite('Viewer', 'read'));
-    await expect(ro.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
+    await expect(ro.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
 
     await ro.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Work'}).click();
     await expect(ro.getByRole('heading', {name: 'Work', exact: true, level: 1})).toBeVisible();
@@ -169,7 +169,7 @@ test('a view-only friend sees Work without edit controls; a board friend keeps t
     const rwCtx = await browser.newContext();
     const rw = await rwCtx.newPage();
     await rw.goto(await invite('Editor', 'board'));
-    await expect(rw.getByText(/edit Work/)).toBeVisible({timeout: 15000});
+    await expect(rw.getByText('You can edit Work')).toBeVisible({timeout: 15000});
     await rw.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Work'}).click();
     await expect(rw.getByRole('heading', {name: 'Work', exact: true, level: 1})).toBeVisible();
     await expect(rw.getByLabel('Add a task')).toBeVisible();
@@ -371,12 +371,33 @@ test('Multiplayer tab shows downloading progress, failed error text, self-instal
     expect(errors).toEqual([]);
 });
 
+test('the address alone opens the factory read-only, and the host can make it editable', async ({browser}) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(SHARE);
+    await expect(page.getByText('Some features only work with a friend link')).toBeVisible({timeout: 15000});
+    await page.getByRole('button', {name: 'View factory'}).click();
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toContainText('View only');
+    await page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Map'}).click();
+    await expect(page.getByRole('heading', {name: 'Map', exact: true, level: 1})).toBeVisible();
+    await expect(page.locator('button', {hasText: /^Pin$/})).toHaveCount(0);
+    expect((await host('/api/share/guests', {access: 'board'})).ok()).toBeTruthy();
+    await page.reload();
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toContainText('You can edit Work', {timeout: 15000});
+    await expect(page.locator('button', {hasText: /^Pin$/})).toBeVisible();
+    expect((await host('/api/share/guests', {access: 'read'})).ok()).toBeTruthy();
+    expect(errors).toEqual([]);
+    await ctx.close();
+});
+
 // Last: it turns sharing off, so no test after it can use the share port.
 test('a friend sees Sharing stopped with Try again when the host turns sharing off', async ({browser}) => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     await page.goto(await invite('Stopped', 'read'));
-    await expect(page.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
     expect((await host('/api/share/stop', {})).ok()).toBeTruthy();
     await expect(page.getByRole('heading', {name: 'Sharing stopped', level: 1})).toBeVisible({timeout: 15000});
     await expect(page.getByText('World', {exact: true})).toBeVisible();
@@ -385,6 +406,6 @@ test('a friend sees Sharing stopped with Try again when the host turns sharing o
     await expect(page.getByRole('heading', {name: 'Sharing stopped', level: 1})).toBeVisible();
     // Sharing is on again: the page comes back without a click.
     expect((await host('/api/share/start', {})).ok()).toBeTruthy();
-    await expect(page.getByText(/shared by the host/i)).toBeVisible({timeout: 15000});
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
     await ctx.close();
 });

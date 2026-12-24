@@ -40,7 +40,7 @@ import {
 import {C, themeConfig} from './theme.js';
 import {ServerHead, TABS as SERVER_TABS, useServerTab} from './server/shared.jsx';
 import {CompanionProvider, useCompanion, useRestartCountdown} from './companion.jsx';
-import GuestBar from './guestbar.jsx';
+import GuestNote from './guestbar.jsx';
 import {NoSaves, noWorlds, postWorld, StatusLine, WorldsModal, WorldSwitcher} from './worlds.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import {useDoctorLifecycle} from './doctorstate.jsx';
@@ -496,7 +496,6 @@ function Shell() {
                 </Flex>
             </Flex>
             <UpdatedNotice/>
-            {guest ? <GuestBar/> : null}
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
                     {empty && page !== 'settings' && page !== 'server' && page !== 'mp' ? <NoSaves/>
@@ -519,7 +518,7 @@ function Shell() {
                 <Drawer open={navOpen} onClose={() => setNavOpen(false)} placement="left" width={240} title={<Brand/>}
                         closable={{'aria-label': 'Close pages'}}
                         styles={{body: {padding: 4, display: 'flex', flexDirection: 'column'}}}><WorldSwitcher
-                    onWorlds={openWorlds} onPick={() => setNavOpen(false)}/>{menu}<PlayGame/><RailFoot
+                    onWorlds={openWorlds} onPick={() => setNavOpen(false)}/>{menu}<PlayGame/><GuestNote/><RailFoot
                     page={page} go={go} onPick={() => setNavOpen(false)}/></Drawer>
                 {content}
             </Layout>
@@ -531,7 +530,7 @@ function Shell() {
                               trigger={<SiderTrigger collapsed={collapsed}/>}>
                     <Brand collapsed={collapsed}/>
                     <WorldSwitcher collapsed={collapsed} onWorlds={openWorlds}/>
-                    <div className="railbody">{menu}<PlayGame collapsed={collapsed}/><RailFoot page={page} go={go} collapsed={collapsed}/></div>
+                    <div className="railbody">{menu}<PlayGame collapsed={collapsed}/><GuestNote collapsed={collapsed}/><RailFoot page={page} go={go} collapsed={collapsed}/></div>
                 </Layout.Sider>
                 <Layout>{content}</Layout>
             </Layout>

@@ -116,6 +116,16 @@ export class BoardStore {
         }
     }
 
+    /** Keeps a copy of a world's board file as it is now, as board-<hash>.json.before-editors. */
+    backup(world) {
+        if (!this.#dir) return;
+        const file = path.join(this.#dir, fileName(worldName(world)));
+        try {
+            copyFileSync(file, `${file}.before-editors`);
+        } catch { /* no board yet */
+        }
+    }
+
     read(world) {
         const name = worldName(world);
         const keys = this.#board(name);

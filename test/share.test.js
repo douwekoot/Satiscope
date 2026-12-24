@@ -46,7 +46,7 @@ async function make({share = {}, board = null, health = {world: 'World A'}} = {}
     srv.share.setAddress(ORIGIN);
     const gate = srv.share;
     const friend = async ({scope = 'read', name = 'Kim'} = {}) => {
-        const inv = gate.createInvite({name, scope});
+        const inv = await gate.createInvite({name, scope});
         const tok = inv.link.split('#t=')[1];
         const r = await rq(gate.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN}, body: {t: tok}});
         assert.equal(r.status, 200, r.body);
@@ -70,17 +70,53 @@ test('share: off until started, loopback only, Host pinned to the address', asyn
     assert.equal(fresh.share.info().on, false);
 });
 
-test('share: nothing but the join page works without the cookie', async (t) => {
+test('share: the address alone reads the followed world and writes nothing', async (t) => {
+    const board = new BoardStore();
+    const {srv, gate} = await make({board});
+    t.after(() => srv.close());
+    for (const p of ['/api/status', '/api/static', '/api/board']) assert.equal((await rq(gate.port, {path: p})).status, 200, p);
+    const me = JSON.parse((await rq(gate.port, {path: '/share/me'})).body);
+    assert.deepEqual([me.name, me.scope, me.general], ['Guest', 'read', true]);
+    for (const p of ['/api/settings', '/api/share', '/api/backups']) assert.equal((await rq(gate.port, {path: p})).status, 404, p);
+    const write = (headers = {}) => rq(gate.port, {method: 'POST', path: '/api/board', headers: {...J, Origin: ORIGIN, ...headers}, body: {set: {'sc-work-user': {rev: 0, value: [{key: 'g'}]}}}});
+    assert.equal((await write()).status, 403, 'Viewer');
+    gate.setGuestAccess('board');
+    assert.equal((await write({Origin: 'https://evil.example'})).status, 403, 'other Origin');
+    assert.equal((await write()).status, 200, 'Editor');
+    await gate.stop();
+    assert.equal(gate.info().guestAccess, 'read', 'Editor ends with sharing');
+});
+
+test('share: a cookie that stopped matching gets 401 on calls, and loading the page drops it', async (t) => {
     const {srv, gate} = await make();
     t.after(() => srv.close());
-    for (const p of ['/', '/api/live', '/api/status', '/api/static', '/api/events', '/share/me']) {
-        const r = await rq(gate.port, {path: p});
-        assert.equal(r.status, 401, p);
-    }
-    const join = await rq(gate.port, {path: '/join'});
-    assert.match(join.headers['content-security-policy'], /default-src 'none'/);
-    assert.equal((await rq(gate.port, {path: '/share/join.js'})).status, 200);
-    assert.equal((await rq(gate.port, {path: '/api/live', headers: {Cookie: '__Host-sc_share=AAAAAAAAAAAAAAAAAAAAAAAA'}})).status, 401);
+    const headers = {Cookie: '__Host-sc_share=AAAAAAAAAAAAAAAAAAAAAAAA'};
+    assert.equal((await rq(gate.port, {path: '/api/live', headers})).status, 401);
+    const page = await rq(gate.port, {path: '/', headers});
+    assert.match(page.headers['set-cookie'][0], /^__Host-sc_share=; .*Max-Age=0$/);
+});
+
+test('share: the host can copy a link again, which opens it for another 24 h', async (t) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'share-'));
+    const file = path.join(dir, 'share.json');
+    const protect = async (x) => `enc:${Buffer.from(x).toString('base64')}`;
+    const unprotect = async (x) => Buffer.from(x.slice(4), 'base64').toString();
+    const {srv, gate, clock} = await make({share: {file, protect, unprotect}});
+    t.after(() => srv.close());
+    const {id, link} = await gate.createInvite({name: 'Kim'});
+    assert.ok(!readFileSync(file, 'utf8').includes(link.split('#t=')[1]), 'the token is not on disk in clear');
+    clock.t += 25 * 3600000;
+    gate.tokens.clear(); // as after a restart
+    assert.deepEqual(await gate.link(id), {id, link});
+    const r = await rq(gate.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN}, body: {t: link.split('#t=')[1]}});
+    assert.equal(r.status, 200);
+    delete gate.invites.get(id).tokenEnc; // an invite made before links were kept
+    gate.tokens.clear();
+    const renewed = await gate.link(id);
+    assert.equal(renewed.renewed, true);
+    assert.notEqual(renewed.link, link);
+    clock.t += 30 * 86400000;
+    await assert.rejects(gate.link(id), /expired/);
 });
 
 test('share: invite is redeemed once into a Secure HttpOnly cookie, the token is stored hashed', async (t) => {
@@ -105,7 +141,7 @@ test('share: invite is redeemed once into a Secure HttpOnly cookie, the token is
 test('share: redeem needs JSON, a matching Origin and a good token, and says the same for every failure', async (t) => {
     const {srv, gate, clock} = await make();
     t.after(() => srv.close());
-    const {link} = gate.createInvite({name: 'Mara'});
+    const {link} = await gate.createInvite({name: 'Mara'});
     const tok = link.split('#t=')[1];
     const go = (o) => rq(gate.port, {method: 'POST', path: '/share/redeem', ...o});
     assert.equal((await go({headers: J, body: {t: tok}})).status, 403, 'no Origin');
@@ -123,7 +159,7 @@ test('share: a renewed link works again, an expired invite stops its session', a
     const {srv, gate, clock, friend} = await make();
     t.after(() => srv.close());
     const f = await friend();
-    const again = gate.rotate(f.inv.id).link.split('#t=')[1];
+    const again = (await gate.rotate(f.inv.id)).link.split('#t=')[1];
     const old = await rq(gate.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN}, body: {t: f.tok}});
     assert.equal(old.status, 403, 'the old link no longer works');
     const ok = await rq(gate.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN}, body: {t: again}});
@@ -136,7 +172,7 @@ test('share: a renewed link works again, an expired invite stops its session', a
 test('share: at most 3 sessions per invite, the oldest is dropped', async (t) => {
     const {srv, gate} = await make();
     t.after(() => srv.close());
-    const {link} = gate.createInvite({name: 'Kim'});
+    const {link} = await gate.createInvite({name: 'Kim'});
     const tok = link.split('#t=')[1];
     const cookies = [];
     for (let i = 0; i < 4; i++) {
@@ -153,10 +189,10 @@ test('share: guessing is limited per address', async (t) => {
     t.after(() => srv.close());
     let last;
     for (let i = 0; i < 12; i++) {
-        last = await rq(gate.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN, 'CF-Connecting-IP': '203.0.113.9'}, body: {t: `guess${i}`}});
+        last = await rq(gate.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN, 'X-Forwarded-For': '203.0.113.9'}, body: {t: `guess${i}`}});
     }
     assert.equal(last.status, 429);
-    const other = await rq(gate.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN, 'CF-Connecting-IP': '203.0.113.10'}, body: {t: 'x'}});
+    const other = await rq(gate.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN, 'X-Forwarded-For': '203.0.113.10'}, body: {t: 'x'}});
     assert.equal(other.status, 403, 'another address is not blocked');
 });
 
@@ -424,7 +460,7 @@ test('board: the host and a friend with the board scope share one board and see 
     assert.equal((await rq(srv.port, {method: 'POST', path: '/api/board', host: `127.0.0.1:${srv.port}`, headers: J, body: {set: {}}})).status, 403);
     const w1 = await hostPost({set: {'sc-work-user': {rev: 0, value: [{key: 'a', text: 'Build smelters'}]}}});
     assert.equal(w1.status, 200);
-    const inv = srv.share.createInvite({name: 'Kim', scope: 'board'});
+    const inv = await srv.share.createInvite({name: 'Kim', scope: 'board'});
     const tok = inv.link.split('#t=')[1];
     const red = await rq(srv.share.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN}, body: {t: tok}});
     const cookie = red.headers['set-cookie'][0].split(';')[0];

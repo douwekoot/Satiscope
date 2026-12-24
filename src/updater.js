@@ -9,7 +9,7 @@
 // anywhere but api.github.com and the asset download that GitHub redirects to (fetch drops it on the redirect).
 // SATISCOPE_UPDATE_TOKEN in the environment overrides the stored token.
 import {createHash} from 'node:crypto';
-import {execFileSync, spawn} from 'node:child_process';
+import {execFile, execFileSync, spawn} from 'node:child_process';
 import {
     existsSync,
     mkdirSync,
@@ -93,6 +93,16 @@ const UNPROTECT = "Add-Type -AssemblyName System.Security; $b=[Convert]::FromBas
 /** Text protected for the current Windows user (also used for the dedicated server token, src/dedicated.js). */
 export const dpapiProtect = (text) => PS(PROTECT, Buffer.from(text, 'utf8').toString('base64'));
 export const dpapiUnprotect = (blob) => Buffer.from(PS(UNPROTECT, blob), 'base64').toString('utf8');
+
+const psAsync = (script, input) => new Promise((resolve, reject) => {
+    const child = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
+        {encoding: 'utf8', windowsHide: true, timeout: 20000}, (err, out) => (err ? reject(new Error('Could not protect or read the data')) : resolve(out.trim())));
+    child.stdin.on('error', () => {});
+    child.stdin.end(input);
+});
+/** The same, without blocking the companion (invite links, src/share.js). */
+export const dpapiProtectAsync = (text) => psAsync(PROTECT, Buffer.from(text, 'utf8').toString('base64'));
+export const dpapiUnprotectAsync = async (blob) => Buffer.from(await psAsync(UNPROTECT, blob), 'base64').toString('utf8');
 
 /** Default token store: DPAPI-protected file. Methods: get() -> string|null, set(token|null), has(). */
 export function dpapiTokenStore(file = USER_DIR && path.join(USER_DIR, 'update-token.dat')) {
