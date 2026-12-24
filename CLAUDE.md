@@ -176,7 +176,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `RecipeBook`: recipe rates, item and building names, stack sizes, generator burn, read at runtime from the installed
   game's `CommunityResources/Docs/en-US.json` (UTF-16, found via `deps.js` `findGameDirs`; nothing committed), plus
   rates learned from live FRM data (`learn`, `learnLayers`: modded recipes, and each extractor's 100% rate by id, since
-  a save has no node purity). `save.js` `readNewestSave` parses once per file and mtime for layers, wires and facts.
+  a save has no node purity). `save.js` `readNewestSave` parses once per file and mtime for layers, wires and facts, in a worker (`saveworker.js`) so the server never stalls.
 - Factory simulator (tried on five saves of one real world, see below; shown as the Map's Predicted speed layer, next item): predicts belt and machine speeds from a
   save alone. `src/flowgraph.js` `flowGraph(objects, book)` builds the connected model from the game's own connection
   records (`mConnectedComponent` on `FGFactoryConnectionComponent` / `FGPipeConnection*`), never from distances: nodes, belt

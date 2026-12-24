@@ -2,6 +2,7 @@
 // Uses @etothepii/satisfactory-file-parser (optional dependency, loaded on demand).
 import {readdir, stat, readFile} from 'node:fs/promises';
 import path from 'node:path';
+import {Worker} from 'node:worker_threads';
 import {flattenHeights, flattenPath} from './geometry.js';
 import {saveFacts} from './savefacts.js';
 
@@ -216,6 +217,32 @@ export function layersFromObjects(objects) {
     return {static: st, live};
 }
 
+/** Reads and parses one save file. Takes seconds for a large factory: the companion runs it in src/saveworker.js. */
+export async function parseSave(file, time) {
+    const {Parser} = await import('@etothepii/satisfactory-file-parser');
+    const buf = await readFile(file);
+    const save = Parser.ParseSave(path.basename(file, '.sav'), new Uint8Array(buf).buffer);
+    const levels = Array.isArray(save.levels) ? save.levels : Object.values(save.levels || {});
+    const objects = levels.flatMap((l) => l?.objects || []);
+    return {
+        file, time,
+        header: {sessionName: save.header?.sessionName ?? null, saveName: save.header?.saveName ?? null},
+        ...layersFromObjects(objects),
+        wires: wireNetsFromObjects(objects),
+        facts: saveFacts(objects),
+    };
+}
+
+// Off the server's thread: parsing here would stall every page and the polling for as long as it takes.
+function parseInWorker(file, time) {
+    return new Promise((resolve, reject) => {
+        const worker = new Worker(new URL('./saveworker.js', import.meta.url), {workerData: {file, time}});
+        worker.once('message', (m) => (m.error ? reject(new Error(m.error)) : resolve(m.value)));
+        worker.once('error', reject);
+        worker.once('exit', (code) => reject(new Error(`reading the save stopped (${code})`))); // no-op after an answer
+    });
+}
+
 /**
  * Parse the newest readable save once and keep what the companion needs from it: map layers, power wiring, the
  * factory facts (src/savefacts.js) and the header. Cached by file and mtime, so the map layers, the wiring and the save
@@ -223,34 +250,25 @@ export function layersFromObjects(objects) {
  * from another game version, shouldn't blank the map.
  * Returns { file, time, header, static, live, wires, facts }. Throws a helpful error if the parser isn't installed.
  */
-const parsed = new Map(); // file|mtime -> value, the last few: switching worlds goes back and forth
+const parsed = new Map(); // file|mtime -> promise of the value, the last few: switching worlds goes back and forth
 export async function readNewestSave({dir, prefix = '', files = null} = {}) {
-    let Parser;
     try {
-        ({Parser} = await import('@etothepii/satisfactory-file-parser'));
+        import.meta.resolve('@etothepii/satisfactory-file-parser');
     } catch {
         throw new Error('save fallback needs: npm install @etothepii/satisfactory-file-parser');
     }
     const errors = [];
     for (const {file, time} of (files ?? await saveFiles(dir, prefix)).slice(0, 3)) {
         const key = `${file}|${time}`;
-        if (parsed.has(key)) return parsed.get(key);
-        try {
-            const buf = await readFile(file);
-            const save = Parser.ParseSave(path.basename(file, '.sav'), new Uint8Array(buf).buffer);
-            const levels = Array.isArray(save.levels) ? save.levels : Object.values(save.levels || {});
-            const objects = levels.flatMap((l) => l?.objects || []);
-            const value = {
-                file, time,
-                header: {sessionName: save.header?.sessionName ?? null, saveName: save.header?.saveName ?? null},
-                ...layersFromObjects(objects),
-                wires: wireNetsFromObjects(objects),
-                facts: saveFacts(objects),
-            };
-            parsed.set(key, value);
+        let job = parsed.get(key);
+        if (!job) {
+            parsed.set(key, job = parseInWorker(file, time));
             if (parsed.size > 3) parsed.delete(parsed.keys().next().value);
-            return value;
+        }
+        try {
+            return await job;
         } catch (e) {
+            if (parsed.get(key) === job) parsed.delete(key);
             errors.push(`${path.basename(file)}: ${e?.message ?? e}`);
         }
     }
