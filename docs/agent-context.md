@@ -8,6 +8,7 @@ Solo, then Multiplayer, then Server, then public launch. The repo goes public sh
 
 ## Working rules
 
+- All development happens in the cloud. Douwe fetches and pulls `a1-test` when he wants to test locally. Antigravity is the exception: it keeps working on Douwe's PC.
 - All work goes on the `a1-test` branch. No feature branches or worktrees. In a cloud session that cannot push there, push the `claude/` branch the environment requires and say which commit needs merging.
 - Every commit message names the model that did the work, for example `Co-Authored-By: Gemini <model name>`.
 - Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity continues on a Claude model (Sonnet 5.5 unless the task needs more). Paid overages stay off.
