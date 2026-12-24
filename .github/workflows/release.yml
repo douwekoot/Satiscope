@@ -10,7 +10,7 @@ name: Installer
 on:
   workflow_dispatch:
   push:
-    branches: [ a1-test ]
+    branches: [ a1-test, claude/project-thread-i42wv3 ]
     tags: [ 'v*' ]
     paths:
       - .github/workflows/release.yml
