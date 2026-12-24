@@ -13,7 +13,7 @@ In order:
 
 1. Make the repo public (see the launch items in `docs/roadmap.md`). Until then, Pages needs GitHub Pro.
 2. Check Coffee Stain's fan content rules: the screenshots show game map art.
-3. In `site/index.html`: remove `data-prelaunch` from `<html>`, retake the screenshots, update the version and date.
+3. In `site/index.html`: retake the screenshots, update the version and date, and check the GitHub links.
 4. Get `site/` and `.github/workflows/site.yml` onto `dev`, the default branch.
 5. Repo Settings > Pages: set Source to GitHub Actions.
 6. Actions > Website > Run workflow.
