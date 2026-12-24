@@ -37,9 +37,10 @@ free fan tool. Not read: the terms inside the press kit download, and the game's
 
 | Where                  | Game art                                                                       | Position                                          |
 |------------------------|--------------------------------------------------------------------------------|---------------------------------------------------|
-| Repository and installer | None                                                                         | Fine                                              |
+| Repository and installer | None, except the world map inside one website screenshot                     | Same as `site/` below                             |
 | App on a user's PC     | Map and icons downloaded from the wiki, map, icons and models read from the game | Stays on the user's PC                            |
-| `site/` and `images/`  | No game art in the screenshots. The game is named.                             | Fine with the "not affiliated" line               |
+| `site/`                  | The Map screenshot shows the wiki's world map. The game is named.              | Published with the art. No permission found       |
+| `images/`                | No game art in the screenshots.                                                | Fine                                              |
 | Demo site              | Wiki map and icons, and 3D models if built on a PC that has them               | Published with the art. No permission found |
 
 - The wiki says Coffee Stain holds the copyright on
@@ -49,6 +50,7 @@ free fan tool. Not read: the terms inside the press kit download, and the game's
 - The community's modding documentation says extracted game assets
   [should not be redistributed without permission](https://docs.ficsit.app/satisfactory-modding/latest/Development/ExtractGameFiles.html).
   It is not Coffee Stain's statement.
+- Douwe asked on 2026-12-24 for the world map in the website's Map screenshot.
 - Douwe decided on 2026-12-24 that the demo site is published as it is, with the map and icons. Coffee Stain may ask
   for it to be taken down.
 - The "not affiliated with Coffee Stain Studios" line is in the README, on the website and on the Settings page of the

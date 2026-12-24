@@ -199,11 +199,13 @@ export function createDemoWorlds({fx = loadFixtures(), now = Date.now()} = {}) {
     };
 }
 
-/**
- * A plausible past for the graphs under --demo: `days` of one sample per `everyMin`, ending now. Power follows a
- * daily curve, the battery drains and refills, machines and trains wobble around the recorded counts, and a short
- * fuse trip and derailment give the graphs something to show. Deterministic (no randomness).
- */
+/** What the demo factory built and removed: [hours ago, machines, factory, first fixture machine]. */
+const DEMO_BUILDS = [
+    [66, 4, 'Iron Ingot factory', 0], [55, 3, 'Concrete factory', 20], [49, 4, 'Iron Ingot factory', 4], [47, -2, 'Machines'],
+    [34, 3, 'Concrete factory', 23], [23, 6, 'Copper Ingot factory', 12], [9, 3, 'Copper Ingot factory', 18], [2.5, 5, 'Iron Ingot factory', 8],
+];
+const DEMO_OUTAGE = {hoursAgo: 29, mins: 100}; // one long power cut, so the machine graph has a deep dip
+
 /** Made-up events and train visits for the Timeline and Transport analytics. Coal Depot gets slower over the days. */
 function seedDemoLog(store, {days, now, fx}) {
     const ids = (list, from, n) => list.slice(from, from + n).map((x) => x.ID); // real ids, so Show on map finds them
@@ -212,10 +214,13 @@ function seedDemoLog(store, {days, now, fx}) {
     const ev = (hoursAgo, kind, name, {delta = null, mins = 0, on = []} = {}) => ({t: now - hoursAgo * H, end: now - hoursAgo * H + mins * 60000, kind, name, delta, ids: on});
     store.log({
         events: [
-            ev(1.5, 'fuse', 'Circuit 3', {mins: 2, on: ids(fx.getFactory, 0, 5)}), ev(2.5, 'built', 'Iron Ingot factory', {delta: 12, on: ids(fx.getFactory, 0, 12)}),
+            ev(1.5, 'fuse', 'Circuit 3', {mins: 2, on: ids(fx.getFactory, 0, 5)}),
             ev(3, 'full', 'Iron Storage', {mins: 14, on: ids(fx.getStorageInv, 0, 1)}),
-            ev(22, 'derailed', 'Coal 2', {mins: 6, on: trainId === undefined ? [] : [trainId]}), ev(23, 'built', 'Copper Ingot factory', {delta: 8, on: ids(fx.getFactory, 12, 8)}),
-            ev(47, 'removed', 'Machines', {delta: -2}), ev(49, 'built', 'Iron Ingot factory', {delta: 6, on: ids(fx.getFactory, 0, 6)}),
+            ev(22, 'derailed', 'Coal 2', {mins: 6, on: trainId === undefined ? [] : [trainId]}),
+            ev(DEMO_OUTAGE.hoursAgo, 'fuse', 'Circuit 1', {mins: DEMO_OUTAGE.mins, on: ids(fx.getFactory, 0, 20)}),
+            ...DEMO_BUILDS.map(([hoursAgo, delta, name, from]) => (delta > 0
+                ? ev(hoursAgo, 'built', name, {delta, on: ids(fx.getFactory, from, delta)})
+                : ev(hoursAgo, 'removed', name, {delta}))),
         ].filter((e) => e.t > now - days * 86400000),
     });
     const routes = [
@@ -239,6 +244,12 @@ function seedDemoLog(store, {days, now, fx}) {
     store.log({visits: visits.sort((a, b) => a.t - b.t)});
 }
 
+/**
+ * A plausible past for the graphs under --demo: `days` of one sample per `everyMin`, ending now. Power follows a
+ * daily curve, the battery drains and refills, the factory grows
+ * to the recorded machine count, trains wobble around theirs, and a power cut, a short
+ * fuse trip and derailment give the graphs something to show. Deterministic (no randomness).
+ */
 export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0, now = Date.now(), fx = loadFixtures()} = {}) {
     const factories = fx.getFactory.length || 40;
     const trains = fx.getTrains.length || 3;
@@ -252,6 +263,9 @@ export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0,
     const rampAt = (u) => Math.max(0, (u - (now - 5400000)) / 5400000) * 0.12; // a new build lifts use over the last 90 min, so the forecast has a trend
     const maxShape = (u) => 1 + 0.1 * wave(u, 53) + rampAt(u);
     const first = Math.floor((now - days * 86400000) / 60000) * 60000;
+    // Machines standing at `t`: today's count less everything built since.
+    const standing = (t) => factories - DEMO_BUILDS.reduce((a, [hoursAgo, delta]) => (now - hoursAgo * 3600000 > t ? a + delta : a), 0);
+    const atStart = standing(first);
     store.db.exec('BEGIN');
     for (let t = first; t <= now; t += everyMin * 60000) {
         const minute = Math.floor(t / 60000);
@@ -259,6 +273,8 @@ export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0,
         const dayAt = (u) => (wave(u, 1440, -Math.PI / 2) + 1) / 2; // 0 at night, 1 in the afternoon
         const day = dayAt(t);
         const tripped = old && minute % 2900 < 4;
+        const cut = t >= now - DEMO_OUTAGE.hoursAgo * 3600000 && t < now - DEMO_OUTAGE.hoursAgo * 3600000 + DEMO_OUTAGE.mins * 60000;
+        const total = standing(t);
         const derailed = old && minute % 4100 < 3 ? 1 : 0;
         const stuck = minute % 997 < 2 ? 1 : 0;
         const topIdx = Math.floor(t / 3600000) % items.length;
@@ -269,13 +285,13 @@ export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0,
             powerCapacityMW: cap,
             powerMaxMW: r2(Math.min(cap, Math.max(used, (liveMax * maxShape(t)) / maxShape(now)))),
             batteryPct: r2(Math.min(100, Math.max(5, 55 + 40 * wave(t, 1440, Math.PI / 3)))),
-            fuseTripped: tripped ? 1 : 0,
-            machinesTotal: factories,
-            machinesProducing: Math.round(factories * (0.62 + 0.18 * day + 0.04 * wave(t, 23))),
+            fuseTripped: tripped || cut ? 1 : 0,
+            machinesTotal: total,
+            machinesProducing: Math.round(total * (cut ? 0.1 : 0.66 + 0.14 * day + 0.04 * wave(t, 190))),
             machinesPaused: 0,
-            machinesBlocked: Math.round(factories * 0.08 * (1 + wave(t, 53))),
-            machinesIdle: Math.round(factories * 0.05 * (1 + wave(t, 71))),
-            machinesUnpowered: tripped ? Math.round(factories / 3) : 0,
+            machinesBlocked: Math.round(total * 0.08 * (1 + wave(t, 53))),
+            machinesIdle: Math.round(total * 0.05 * (1 + wave(t, 71))),
+            machinesUnpowered: cut ? Math.round(total * 0.9) : tripped ? Math.round(total / 3) : 0,
             generatorsTotal: fx.getGenerators.length - (t < now - 86400000 ? 3 : 0),
             storageFull: Math.round(2 + 2 * (1 + wave(t, 600)) + day),
             storageTotal: fx.getStorageInv.length,
@@ -299,7 +315,7 @@ export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0,
     for (let d = earlierDays; d > days; d--) {
         const end = now - d * 86400000;
         const level = 1 - d * 0.02;
-        const made = Math.round(factories * level);
+        const made = Math.round(atStart * level);
         for (let t = end - (2 + (d % 3)) * 3600000; t <= end; t += everyMin * 60000) {
             store.insertRow(t, {
                 powerUsedMW: r2(liveUsed * level), powerCapacityMW: r2(cap * (d > 7 ? 0.85 : 1)), powerMaxMW: r2(liveMax * level),
