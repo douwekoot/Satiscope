@@ -1,0 +1,846 @@
+[Files]
+; The installer's own screens (docs/installer.md). Inno Setup keeps doing the work: its pages are still there under a
+; panel per screen, and the buttons here press Inno's own buttons. A silent install or update builds none of this.
+;   Inno page        screen
+;   wpSelectDir      how Satiscope opens, shortcuts, install folder
+;   wpSelectTasks    FRM, its web server and its port
+;   TextPage         world and ports
+;   wpInstalling     progress (files, then the steps of scripts/setup.js)
+;   wpFinished       done, with what is left to do or missing
+;   wpPreparing      Installing, or the reason when Setup can't start
+; Sizes are in pixels at 100% and go through Px. Colours are BGR ($BBGGRR) copies of web/src/theme.js.
+
+Source: "installer\img\*.png"; Flags: dontcopy
+Source: "installer\fonts\*.ttf"; Flags: dontcopy
+
+[Code]
+const
+  clGround = $1C1A1A;
+  clSurface = $232020;
+  clLine = $706B6B;
+  clBorder = $343030;
+  clText = $F5F5F5;
+  clText2 = $D4D4D4;
+  clText3 = $A3A3A3;
+  clInk = $1D1D1D;
+  clOrange = $006FFF;
+  clTealLit = $A38E3A;
+
+  FontText = 'Satiscope Text';
+  FontMedium = 'Satiscope Medium';
+  FontTitle = 'Satiscope Title';
+
+  WindowW = 1000;
+  WindowH = 588;
+  MarginX = 40;
+  ColumnW = 424;
+  FooterY = 519;
+
+  { Share of the progress bar for copying the files; the setup steps share the rest. }
+  FilesShare = 70;
+
+  EM_SETCUEBANNER = $1501;
+
+type
+  TTick = record
+    Task: String;
+    Caption: String;
+    Ticked: Boolean;
+    Box: TBitmapButton;
+    Text: TNewStaticText;
+  end;
+  TStep = record
+    Id: String;
+    Icon: TBitmapImage;
+    Text: TNewStaticText;
+  end;
+  TNote = record
+    Kind: String;
+    Title: String;
+    Detail: String;
+  end;
+
+var
+  Zoom: Extended;
+  Screens: array of TPanel;
+  ScreenOpen, ScreenGame, ScreenWorld, ScreenInstall, ScreenDone, ScreenError: TPanel;
+  FirstControl: array of TWinControl;
+  Ticks: array of TTick;
+  Steps: array of TStep;
+  Notes: array of TNote;
+  OwnWindow, OwnBrowser: TBitmapButton;
+  OwnWindowText, OwnBrowserText: TNewStaticText;
+  InWindow: Boolean;
+  ArtOpen, ArtGame: TBitmapImage;
+  FolderEdit, WorldEdit, FrmPortEdit, PortEdit: TNewEdit;
+  FrmPortBorder, PortBorder: TPanel;
+  FrmPortError, PortError: TNewStaticText;
+  FrmPortIcon, PortIcon: TBitmapImage;
+  ProgressFill: TPanel;
+  ProgressText, ErrorText: TNewStaticText;
+  PrepareError: String;
+  CancelBox: TBitmapButton;
+  CancelText: TNewStaticText;
+  InnoNext: TNotifyEvent;
+
+function AddFontResourceExW(Name: String; Flags: Cardinal; Reserved: Integer): Integer;
+  external 'AddFontResourceExW@gdi32.dll stdcall setuponly';
+function RemoveFontResourceExW(Name: String; Flags: Cardinal; Reserved: Integer): Integer;
+  external 'RemoveFontResourceExW@gdi32.dll stdcall setuponly delayload';
+function GetSystemMetrics(Index: Integer): Integer;
+  external 'GetSystemMetrics@user32.dll stdcall setuponly';
+function GetDC(Wnd: HWND): Integer;
+  external 'GetDC@user32.dll stdcall setuponly';
+function ReleaseDC(Wnd: HWND; DC: Integer): Integer;
+  external 'ReleaseDC@user32.dll stdcall setuponly';
+function GetDeviceCaps(DC, Index: Integer): Integer;
+  external 'GetDeviceCaps@gdi32.dll stdcall setuponly';
+function SendCueBanner(Wnd: HWND; Msg: Cardinal; WParam: Integer; LParam: String): Integer;
+  external 'SendMessageW@user32.dll stdcall setuponly';
+function DwmSetWindowAttribute(Wnd: HWND; Attribute: Integer; var Value: Integer; Size: Integer): Integer;
+  external 'DwmSetWindowAttribute@dwmapi.dll stdcall setuponly delayload';
+
+function Px(N: Integer): Integer;
+begin
+  Result := Round(N * Zoom);
+end;
+
+{ The size follows the Windows display scale, and is smaller when the screen can't hold the window at that scale. }
+procedure SetZoom;
+var
+  DC: Integer;
+  Fit: Extended;
+begin
+  DC := GetDC(0);
+  Zoom := GetDeviceCaps(DC, 88) / 96;
+  ReleaseDC(0, DC);
+  Fit := (GetSystemMetrics(16) - 16) / WindowW;
+  if Fit < Zoom then Zoom := Fit;
+  Fit := (GetSystemMetrics(17) - 16) / WindowH;
+  if Fit < Zoom then Zoom := Fit;
+  if Zoom < 0.5 then Zoom := 0.5;
+end;
+
+function Curly(S: String): String;
+begin
+  StringChangeEx(S, #39, #$2019, True);
+  Result := S;
+end;
+
+procedure LoadImage(const Image: TBitmapImage; const Name: String);
+begin
+  Image.PngImage.LoadFromFile(ExpandConstant('{tmp}\') + Name + '.png');
+end;
+
+procedure LoadBox(const Box: TBitmapButton; const Name: String);
+begin
+  Box.PngImage.LoadFromFile(ExpandConstant('{tmp}\') + Name + '.png');
+end;
+
+{ ---- building blocks ---- }
+
+function AddPanel(const Parent: TWinControl; X, Y, W, H, Color: Integer): TPanel;
+begin
+  Result := TPanel.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.StyleElements := [];
+  Result.ParentBackground := False;
+  Result.BevelOuter := bvNone;
+  Result.Color := Color;
+  Result.SetBounds(X, Y, W, H);
+end;
+
+function AddText(const Parent: TWinControl; const S, Font: String; X, Y, W, Size, Color: Integer): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.StyleElements := [];
+  Result.ShowAccelChar := False;
+  Result.Font.Name := Font;
+  Result.Font.Height := -Px(Size);
+  Result.Font.Color := Color;
+  Result.Color := clGround;
+  Result.Left := Px(X);
+  Result.Top := Px(Y);
+  if W > 0 then
+  begin
+    Result.AutoSize := False;
+    Result.WordWrap := True;
+    Result.Width := Px(W);
+  end;
+  Result.Caption := Curly(S);
+  if W > 0 then Result.AdjustHeight;
+end;
+
+function AddImage(const Parent: TWinControl; const Name: String; X, Y, W, H: Integer): TBitmapImage;
+begin
+  Result := TBitmapImage.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.Stretch := True;
+  Result.SetBounds(Px(X), Px(Y), Px(W), Px(H));
+  LoadImage(Result, Name);
+end;
+
+{ A tick or radio button: TBitmapButton works with the keyboard and keeps 2 px around the picture for the focus mark. }
+function AddBox(const Parent: TWinControl; const Name, Caption: String; X, Y: Integer; const OnClick: TNotifyEvent): TBitmapButton;
+begin
+  Result := TBitmapButton.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.StyleElements := [];
+  Result.Stretch := True;
+  Result.SetBounds(Px(X) - 2, Px(Y) - 2, Px(16) + 4, Px(16) + 4);
+  Result.Caption := Curly(Caption);
+  Result.OnClick := OnClick;
+  LoadBox(Result, Name);
+end;
+
+procedure SolidBitmap(const Box: TBitmapButton; Color, Border: Integer);
+var
+  B: TBitmap;
+begin
+  B := TBitmap.Create;
+  try
+    B.Width := Box.Width - 4;
+    B.Height := Box.Height - 4;
+    B.Canvas.Brush.Color := Color;
+    B.Canvas.Pen.Color := Border;
+    B.Canvas.Rectangle(0, 0, B.Width, B.Height);
+    Box.Bitmap := B;
+  finally
+    B.Free;
+  end;
+end;
+
+{ A flat button, X is its right edge. The text is a control of its own on top, so it takes the click too. }
+function AddButton(const Parent: TWinControl; const Caption: String; Right, Y, W, H: Integer; Primary: Boolean;
+  const OnClick: TNotifyEvent; var Text: TNewStaticText): TBitmapButton;
+var
+  Fill, Border, Ink: Integer;
+  Face: String;
+begin
+  if Primary then
+  begin
+    Fill := clText;
+    Border := clText;
+    Ink := clInk;
+    Face := FontMedium;
+  end
+  else
+  begin
+    Fill := clGround;
+    Border := clLine;
+    Ink := clText;
+    Face := FontText;
+  end;
+  Result := TBitmapButton.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.StyleElements := [];
+  Result.SetBounds(Px(Right) - Px(W) - 2, Px(Y) - 2, Px(W) + 4, Px(H) + 4);
+  Result.Caption := Caption;
+  Result.OnClick := OnClick;
+  SolidBitmap(Result, Fill, Border);
+  Text := AddText(Parent, Caption, Face, 0, 0, 0, 14, Ink);
+  Text.Color := Fill;
+  Text.Left := Result.Left + (Result.Width - Text.Width) div 2;
+  Text.Top := Result.Top + (Result.Height - Text.Height) div 2;
+  Text.OnClick := OnClick;
+  Text.BringToFront;
+end;
+
+function AddEdit(const Parent: TWinControl; const Value: String; X, Y, W, Size: Integer; var Border: TPanel): TNewEdit;
+var
+  Inner: TPanel;
+begin
+  Border := AddPanel(Parent, Px(X), Px(Y), Px(W), Px(32), clLine);
+  Inner := AddPanel(Border, 1, 1, Px(W) - 2, Px(32) - 2, clGround);
+  Result := TNewEdit.Create(WizardForm);
+  Result.Parent := Inner;
+  Result.StyleElements := [];
+  Result.BorderStyle := bsNone;
+  Result.AutoSize := False;
+  Result.Font.Name := FontText;
+  Result.Font.Height := -Px(Size);
+  Result.Font.Color := clText;
+  Result.Color := clGround;
+  Result.SetBounds(Px(10), (Inner.Height - Px(Size + 5)) div 2, Inner.Width - Px(20), Px(Size + 5));
+  Result.Text := Value;
+end;
+
+function AddScreen(const Title, Art: String): TPanel;
+var
+  N: Integer;
+begin
+  Result := AddPanel(WizardForm, 0, 0, WizardForm.ClientWidth, WizardForm.ClientHeight, clGround);
+  Result.Visible := False;
+  AddText(Result, Title, FontTitle, MarginX, 28, ColumnW, 25, clText);
+  if Art <> '' then AddImage(Result, Art, 484, 56, 488, 440);
+  N := GetArrayLength(Screens);
+  SetArrayLength(Screens, N + 1);
+  SetArrayLength(FirstControl, N + 1);
+  Screens[N] := Result;
+end;
+
+{ ---- choices ---- }
+
+function TickOf(const Task: String): Integer;
+var
+  I: Integer;
+begin
+  Result := -1;
+  for I := 0 to GetArrayLength(Ticks) - 1 do
+    if Ticks[I].Task = Task then Result := I;
+end;
+
+function Ticked(const Task: String): Boolean;
+begin
+  Result := Ticks[TickOf(Task)].Ticked;
+end;
+
+{ What was ticked in the last install. Inno fills its own task list only on the next page, so read what it saved. }
+function WasTicked(const Task: String): Boolean;
+var
+  S: String;
+begin
+  Result := True;
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppKey}_is1',
+    'Inno Setup: Deselected Tasks', S) then
+    Result := Pos(',' + Task + ',', ',' + S + ',') = 0;
+end;
+
+{ Screen readers read the caption of a box, so the state is in it. }
+procedure ShowTick(I: Integer);
+begin
+  if Ticks[I].Ticked then
+  begin
+    LoadBox(Ticks[I].Box, 'check-on');
+    Ticks[I].Box.Caption := Curly(Ticks[I].Caption) + ', on';
+  end
+  else
+  begin
+    LoadBox(Ticks[I].Box, 'check-off');
+    Ticks[I].Box.Caption := Curly(Ticks[I].Caption) + ', off';
+  end;
+end;
+
+procedure ShowOwn;
+begin
+  if InWindow then
+  begin
+    LoadBox(OwnWindow, 'radio-on');
+    LoadBox(OwnBrowser, 'radio-off');
+    LoadImage(ArtOpen, 'open-window');
+    OwnWindow.Caption := OwnWindowText.Caption + ', selected';
+    OwnBrowser.Caption := OwnBrowserText.Caption + ', not selected';
+  end
+  else
+  begin
+    LoadBox(OwnWindow, 'radio-off');
+    LoadBox(OwnBrowser, 'radio-on');
+    LoadImage(ArtOpen, 'open-browser');
+    OwnWindow.Caption := OwnWindowText.Caption + ', not selected';
+    OwnBrowser.Caption := OwnBrowserText.Caption + ', selected';
+  end;
+end;
+
+procedure TickClick(Sender: TObject);
+var
+  I: Integer;
+begin
+  for I := 0 to GetArrayLength(Ticks) - 1 do
+    if (Sender = Ticks[I].Box) or (Sender = Ticks[I].Text) then
+    begin
+      Ticks[I].Ticked := not Ticks[I].Ticked;
+      ShowTick(I);
+      if Ticks[I].Task = 'frm' then
+      begin
+        if Ticks[I].Ticked then LoadImage(ArtGame, 'game-frm') else LoadImage(ArtGame, 'game');
+      end;
+    end;
+end;
+
+procedure OwnClick(Sender: TObject);
+begin
+  InWindow := (Sender = OwnWindow) or (Sender = OwnWindowText);
+  ShowOwn;
+end;
+
+{ Returns the y below it. }
+function AddTick(const Parent: TWinControl; const Task, Caption, Detail: String; Y: Integer): Integer;
+var
+  N: Integer;
+  T: TNewStaticText;
+begin
+  N := GetArrayLength(Ticks);
+  SetArrayLength(Ticks, N + 1);
+  Ticks[N].Task := Task;
+  Ticks[N].Caption := Caption;
+  Ticks[N].Ticked := WasTicked(Task);
+  Ticks[N].Box := AddBox(Parent, 'check-on', Caption, MarginX, Y + 1, @TickClick);
+  Ticks[N].Text := AddText(Parent, Caption, FontMedium, MarginX + 28, Y, 0, 14, clText);
+  Ticks[N].Text.OnClick := @TickClick;
+  ShowTick(N);
+  Result := Y + 34;
+  if Detail <> '' then
+  begin
+    T := AddText(Parent, Detail, FontText, MarginX + 28, Y + 20, ColumnW - 28, 13, clText3);
+    Result := Y + 20 + Round(T.Height / Zoom) + 14;
+  end;
+end;
+
+{ ---- buttons ---- }
+
+procedure SyncToInno;
+var
+  I: Integer;
+  S: String;
+begin
+  WizardForm.DirEdit.Text := FolderEdit.Text;
+  TextPage.Values[0] := WorldEdit.Text;
+  TextPage.Values[1] := Trim(FrmPortEdit.Text);
+  TextPage.Values[2] := Trim(PortEdit.Text);
+  if WizardForm.CurPageID = wpSelectTasks then
+  begin
+    if InWindow then S := 'app' else S := '!app';
+    for I := 0 to GetArrayLength(Ticks) - 1 do
+      if Ticks[I].Ticked then S := S + ',' + Ticks[I].Task else S := S + ',!' + Ticks[I].Task;
+    WizardSelectTasks(S);
+  end;
+end;
+
+procedure ShowPortError(const Text: TNewStaticText; const Icon: TBitmapImage; const Border: TPanel; const Error: String);
+begin
+  Text.Caption := Curly(Error);
+  Text.Visible := Error <> '';
+  Icon.Visible := Error <> '';
+  if Error <> '' then Border.Color := clOrange else Border.Color := clLine;
+end;
+
+function PortsFine: Boolean;
+var
+  Frm, Own: String;
+begin
+  Frm := '';
+  Own := '';
+  if not ValidPort(TextPage.Values[1]) then Frm := 'Use a number from 1 to 65535.';
+  if not ValidPort(TextPage.Values[2]) then Own := 'Use a number from 1 to 65535.'
+  else if StrToInt(TextPage.Values[2]) = StrToIntDef(TextPage.Values[1], 0) then Own := 'FRM already uses this port.';
+  ShowPortError(FrmPortError, FrmPortIcon, FrmPortBorder, Frm);
+  ShowPortError(PortError, PortIcon, PortBorder, Own);
+  Result := (Frm = '') and (Own = '');
+end;
+
+procedure NextClick(Sender: TObject);
+begin
+  SyncToInno;
+  InnoNext(WizardForm.NextButton);
+  FolderEdit.Text := WizardForm.DirEdit.Text;
+end;
+
+procedure BackClick(Sender: TObject);
+begin
+  WizardForm.BackButton.OnClick(WizardForm.BackButton);
+end;
+
+procedure CancelClick(Sender: TObject);
+begin
+  WizardForm.CancelButton.OnClick(WizardForm.CancelButton);
+end;
+
+{ The finished page: Inno opens Satiscope when its own (hidden) tick is on. }
+procedure OpenClick(Sender: TObject);
+begin
+  if WizardForm.RunList.Items.Count > 0 then WizardForm.RunList.Checked[0] := True;
+  InnoNext(WizardForm.NextButton);
+end;
+
+procedure CloseClick(Sender: TObject);
+begin
+  if WizardForm.RunList.Items.Count > 0 then WizardForm.RunList.Checked[0] := False;
+  InnoNext(WizardForm.NextButton);
+end;
+
+{ Enter presses Inno's default button. It must do what the button with the focus says. }
+procedure EnterPressed(Sender: TObject);
+var
+  I: Integer;
+  Focus: TWinControl;
+begin
+  Focus := WizardForm.ActiveControl;
+  if (Focus <> nil) and (Focus is TBitmapButton) then
+  begin
+    for I := 0 to GetArrayLength(Ticks) - 1 do
+      if Focus = Ticks[I].Box then Focus := nil;
+    if (Focus <> nil) and (Focus <> OwnWindow) and (Focus <> OwnBrowser) then
+    begin
+      TBitmapButton(Focus).OnClick(Focus);
+      Exit;
+    end;
+  end;
+  if WizardForm.CurPageID = wpFinished then OpenClick(Sender) else NextClick(Sender);
+end;
+
+procedure BrowseClick(Sender: TObject);
+begin
+  WizardForm.DirEdit.Text := FolderEdit.Text;
+  WizardForm.DirBrowseButton.OnClick(WizardForm.DirBrowseButton);
+  FolderEdit.Text := WizardForm.DirEdit.Text;
+end;
+
+function AddFooter(const Parent: TWinControl; const Main, Second: String; const OnMain, OnSecond: TNotifyEvent): TBitmapButton;
+var
+  Text: TNewStaticText;
+  W: Integer;
+begin
+  W := 72;
+  if Length(Main) > 10 then W := 138;
+  if Second <> '' then AddButton(Parent, Second, WindowW - MarginX - W - 10, FooterY, 74, 34, False, OnSecond, Text);
+  Result := AddButton(Parent, Main, WindowW - MarginX, FooterY, W, 34, True, OnMain, Text);
+end;
+
+{ ---- screens ---- }
+
+procedure BuildOpen;
+var
+  Y: Integer;
+  Border: TPanel;
+  Text: TNewStaticText;
+begin
+  ScreenOpen := AddScreen('Choose how Satiscope opens', '');
+  ArtOpen := AddImage(ScreenOpen, 'open-window', 484, 56, 488, 440);
+  InWindow := WasTicked('app');
+  OwnWindow := AddBox(ScreenOpen, 'radio-on', '', MarginX, 91, @OwnClick);
+  OwnWindowText := AddText(ScreenOpen, 'In its own window', FontMedium, MarginX + 28, 90, 0, 14, clText);
+  OwnWindowText.OnClick := @OwnClick;
+  OwnBrowser := AddBox(ScreenOpen, 'radio-off', '', MarginX, 125, @OwnClick);
+  OwnBrowserText := AddText(ScreenOpen, 'In your web browser', FontMedium, MarginX + 28, 124, 0, 14, clText);
+  OwnBrowserText.OnClick := @OwnClick;
+  ShowOwn;
+  AddPanel(ScreenOpen, Px(MarginX), Px(157), Px(ColumnW), 1, clBorder);
+  Y := AddTick(ScreenOpen, 'autostart', 'Start when you load a world in Satisfactory', '', 171);
+  Y := AddTick(ScreenOpen, 'startmenu', 'Start menu shortcut', '', Y);
+  Y := AddTick(ScreenOpen, 'desktopicon', 'Desktop shortcut', '', Y);
+  AddPanel(ScreenOpen, Px(MarginX), Px(Y), Px(ColumnW), 1, clBorder);
+  AddText(ScreenOpen, 'Install folder', FontMedium, MarginX, Y + 15, 0, 14, clText);
+  FolderEdit := AddEdit(ScreenOpen, WizardForm.DirEdit.Text, MarginX, Y + 39, ColumnW - 90, 13, Border);
+  AddButton(ScreenOpen, 'Browse' + #$2026, MarginX + ColumnW, Y + 39, 82, 32, False, @BrowseClick, Text);
+  FirstControl[0] := AddFooter(ScreenOpen, 'Next', '', @NextClick, nil);
+end;
+
+procedure BuildGame;
+var
+  Y: Integer;
+begin
+  ScreenGame := AddScreen('Connect Satiscope to the game', '');
+  ArtGame := AddImage(ScreenGame, 'game-frm', 484, 56, 488, 440);
+  Y := AddTick(ScreenGame, 'frm', 'Install Ficsit Remote Monitoring (FRM)',
+    'This mod sends the game''s data to Satiscope. It''s added through Satisfactory Mod Manager.', 90);
+  if not Ticked('frm') then LoadImage(ArtGame, 'game');
+  Y := AddTick(ScreenGame, 'frmautostart', 'Turn on FRM''s web server when a world loads', '', Y);
+  Y := AddTick(ScreenGame, 'firewall', 'Block FRM''s port from your network', 'Windows asks for administrator permission.', Y);
+  FirstControl[1] := AddFooter(ScreenGame, 'Next', 'Back', @NextClick, @BackClick);
+end;
+
+procedure BuildWorld;
+var
+  Border: TPanel;
+begin
+  ScreenWorld := AddScreen('Choose your world', 'world');
+  AddText(ScreenWorld, 'Start only with this world', FontMedium, MarginX, 90, 0, 14, clText);
+  WorldEdit := AddEdit(ScreenWorld, TextPage.Values[0], MarginX, 114, ColumnW, 14, Border);
+  SendCueBanner(WorldEdit.Handle, EM_SETCUEBANNER, 1, 'Any world');
+  AddText(ScreenWorld, 'Leave this empty to start with any world.', FontText, MarginX, 151, 0, 13, clText3);
+  AddPanel(ScreenWorld, Px(MarginX), Px(185), Px(ColumnW), 1, clBorder);
+  AddText(ScreenWorld, 'FRM port', FontMedium, MarginX, 201, 0, 14, clText);
+  FrmPortEdit := AddEdit(ScreenWorld, TextPage.Values[1], MarginX, 225, 206, 14, FrmPortBorder);
+  AddText(ScreenWorld, 'Satiscope port', FontMedium, MarginX + 218, 201, 0, 14, clText);
+  PortEdit := AddEdit(ScreenWorld, TextPage.Values[2], MarginX + 218, 225, 206, 14, PortBorder);
+  FrmPortIcon := AddImage(ScreenWorld, 'state-warn', MarginX, 263, 14, 14);
+  FrmPortError := AddText(ScreenWorld, '', FontText, MarginX + 20, 262, 186, 13, clText);
+  FrmPortError.Height := Px(18);
+  PortIcon := AddImage(ScreenWorld, 'state-warn', MarginX + 218, 263, 14, 14);
+  PortError := AddText(ScreenWorld, '', FontText, MarginX + 238, 262, 186, 13, clText);
+  PortError.Height := Px(18);
+  ShowPortError(FrmPortError, FrmPortIcon, FrmPortBorder, '');
+  ShowPortError(PortError, PortIcon, PortBorder, '');
+  FirstControl[2] := AddFooter(ScreenWorld, 'Install', 'Back', @NextClick, @BackClick);
+end;
+
+procedure AddStep(const Id, Caption: String);
+var
+  N, Y: Integer;
+begin
+  N := GetArrayLength(Steps);
+  SetArrayLength(Steps, N + 1);
+  Y := 126 + N * 31;
+  Steps[N].Id := Id;
+  Steps[N].Icon := AddImage(ScreenInstall, 'state-wait', MarginX, Y + 1, 16, 16);
+  Steps[N].Text := AddText(ScreenInstall, Caption, FontText, MarginX + 28, Y, 0, 14, clText3);
+end;
+
+procedure SetProgress(Percent: Integer);
+begin
+  ProgressFill.Width := (Px(ColumnW - 48) * Percent) div 100;
+  ProgressText.Caption := IntToStr(Percent) + '%';
+end;
+
+procedure MarkStep(I: Integer; const State: String);
+begin
+  LoadImage(Steps[I].Icon, 'state-' + State);
+  if State = 'now' then
+  begin
+    Steps[I].Text.Font.Name := FontMedium;
+    Steps[I].Text.Font.Color := clText;
+  end
+  else
+  begin
+    Steps[I].Text.Font.Name := FontText;
+    Steps[I].Text.Font.Color := clText2;
+  end;
+end;
+
+{ Built when the installation starts, from the choices. }
+procedure BuildInstall;
+begin
+  SetArrayLength(Steps, 0);
+  ScreenInstall := AddScreen('Installing Satiscope', 'installing');
+  ProgressFill := AddPanel(ScreenInstall, Px(MarginX), Px(94), Px(ColumnW - 48), Px(8), clBorder);
+  ProgressFill := AddPanel(ProgressFill, 0, 0, 0, Px(8), clTealLit);
+  ProgressText := AddText(ScreenInstall, '0%', FontText, MarginX + ColumnW - 36, 89, 0, 14, clText2);
+  AddStep('files', 'Copy files');
+  if not SkipSetup then
+  begin
+    AddStep('settings', 'Save your choices');
+    if Ticked('frm') then AddStep('frm', 'Install Ficsit Remote Monitoring');
+    if Ticked('frmautostart') then AddStep('web', 'Turn on FRM''s web server');
+    AddStep('map', 'Download the world map and icons');
+    if Ticked('firewall') then AddStep('firewall', 'Block FRM''s port');
+  end;
+  MarkStep(0, 'now');
+  SetProgress(0);
+  CancelBox := AddButton(ScreenInstall, 'Cancel', WindowW - MarginX, FooterY, 84, 34, False, @CancelClick, CancelText);
+  FirstControl[GetArrayLength(Screens) - 1] := CancelBox;
+end;
+
+function CountWord(N: Integer): String;
+begin
+  case N of
+    1: Result := 'one part is';
+    2: Result := 'two parts are';
+    3: Result := 'three parts are';
+    4: Result := 'four parts are';
+  else
+    Result := IntToStr(N) + ' parts are';
+  end;
+end;
+
+procedure BuildDone;
+var
+  I, Missing, Y, H: Integer;
+  Title, Lead: String;
+  Border, Inner: TPanel;
+  T: TNewStaticText;
+begin
+  Missing := 0;
+  for I := 0 to GetArrayLength(Notes) - 1 do
+    if Notes[I].Kind = 'warn' then Missing := Missing + 1;
+  Title := 'Satiscope is installed';
+  if Missing > 0 then Title := 'Satiscope is installed,'#13#10'but ' + CountWord(Missing) + ' missing';
+  ScreenDone := AddScreen(Title, 'done');
+  Y := 82;
+  if Missing > 0 then Y := 118;
+  if Ticked('autostart') then Lead := 'Load your world in the game, and Satiscope opens with it.'
+  else Lead := 'Load your world in the game, then open Satiscope.';
+  AddText(ScreenDone, Lead, FontText, MarginX, Y, ColumnW, 14, clText2);
+  Y := Y + 32;
+  for I := 0 to GetArrayLength(Notes) - 1 do
+  begin
+    Border := AddPanel(ScreenDone, Px(MarginX), Px(Y), Px(ColumnW), Px(60), clLine);
+    Inner := AddPanel(Border, 1, 1, Border.Width - 2, Border.Height - 2, clGround);
+    AddImage(Inner, 'state-' + Notes[I].Kind, 14, 13, 16, 16);
+    AddText(Inner, Notes[I].Title, FontMedium, 42, 11, 0, 14, clText);
+    T := AddText(Inner, Notes[I].Detail, FontText, 42, 31, ColumnW - 58, 13, clText2);
+    H := T.Top + T.Height + Px(11);
+    Inner.Height := H;
+    Border.Height := H + 2;
+    Y := Y + Round(Border.Height / Zoom) + 10;
+  end;
+  FirstControl[GetArrayLength(Screens) - 1] := AddFooter(ScreenDone, 'Open Satiscope', 'Close', @OpenClick, @CloseClick);
+end;
+
+procedure NoRestartClick(Sender: TObject);
+begin
+  WizardForm.PreparingNoRadio.Checked := True;
+  InnoNext(WizardForm.NextButton);
+end;
+
+{ Setup stopped before it changed anything. It is Inno's own check when Windows still has to restart after an earlier
+  installation, else the text from PrepareToInstall. }
+procedure BuildError;
+var
+  Message: String;
+begin
+  Message := PrepareError;
+  if WizardForm.PreparingYesRadio.Visible then
+    Message := 'Windows has to restart to finish an earlier installation. Restart the PC, then run this installer again.';
+  if ScreenError = nil then
+  begin
+    ScreenError := AddScreen('Satiscope can''t be installed yet', 'open-window');
+    ErrorText := AddText(ScreenError, '', FontText, MarginX, 82, ColumnW, 14, clText2);
+    FirstControl[GetArrayLength(Screens) - 1] := AddFooter(ScreenError, 'Back', '', @BackClick, nil);
+    if WizardForm.PreparingYesRadio.Visible then
+      FirstControl[GetArrayLength(Screens) - 1] := AddFooter(ScreenError, 'Close', '', @NoRestartClick, nil);
+  end;
+  ErrorText.Caption := Curly(Message);
+  ErrorText.AdjustHeight;
+end;
+
+procedure ShowScreen(const Screen: TPanel);
+var
+  I: Integer;
+begin
+  Screen.Visible := True;
+  Screen.BringToFront;
+  for I := 0 to GetArrayLength(Screens) - 1 do
+  begin
+    if Screens[I] = Screen then
+    begin
+      if (FirstControl[I] <> nil) and FirstControl[I].Visible then WizardForm.ActiveControl := FirstControl[I];
+    end
+    else Screens[I].Visible := False;
+  end;
+end;
+
+procedure ColourTitleBar;
+var
+  Colour: Integer;
+begin
+  { Windows 11; Windows 10 keeps its own dark title bar. }
+  Colour := clSurface;
+  try
+    DwmSetWindowAttribute(WizardForm.Handle, 35, Colour, 4);
+  except
+  end;
+end;
+
+procedure LoadFonts(Load: Boolean);
+var
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  Names := ['text.ttf', 'medium.ttf', 'title.ttf'];
+  for I := 0 to GetArrayLength(Names) - 1 do
+    if Load then AddFontResourceExW(ExpandConstant('{tmp}\') + Names[I], 16, 0)
+    else RemoveFontResourceExW(ExpandConstant('{tmp}\') + Names[I], 16, 0);
+end;
+
+{ Inno's own controls lie under the screens. Tab must not stop on them. }
+procedure SkipInnoControls;
+var
+  I: Integer;
+begin
+  WizardForm.NextButton.TabStop := False;
+  WizardForm.BackButton.TabStop := False;
+  WizardForm.CancelButton.TabStop := False;
+  WizardForm.DirEdit.TabStop := False;
+  WizardForm.DirBrowseButton.TabStop := False;
+  WizardForm.TasksList.TabStop := False;
+  WizardForm.RunList.TabStop := False;
+  for I := 0 to 2 do TextPage.Edits[I].TabStop := False;
+end;
+
+procedure BuildScreens;
+begin
+  ExtractTemporaryFiles('*.png');
+  ExtractTemporaryFiles('*.ttf');
+  LoadFonts(True);
+  SetZoom;
+  WizardForm.Caption := 'Satiscope Setup';
+  WizardForm.Color := clGround;
+  WizardForm.ClientWidth := Px(WindowW);
+  WizardForm.ClientHeight := Px(WindowH);
+  WizardForm.Position := poScreenCenter;
+  SkipInnoControls;
+  InnoNext := WizardForm.NextButton.OnClick;
+  WizardForm.NextButton.OnClick := @EnterPressed;
+  BuildOpen;
+  BuildGame;
+  BuildWorld;
+  ColourTitleBar;
+end;
+
+procedure ShowScreenFor(PageID: Integer);
+begin
+  case PageID of
+    wpSelectDir: ShowScreen(ScreenOpen);
+    wpSelectTasks: ShowScreen(ScreenGame);
+    wpInstalling:
+      begin
+        CancelBox.Visible := True;
+        CancelText.Visible := True;
+        ShowScreen(ScreenInstall);
+      end;
+    wpFinished:
+      begin
+        BuildDone;
+        ShowScreen(ScreenDone);
+      end;
+    wpPreparing:
+      begin
+        { Inno shows this page twice: while PrepareToInstall runs, and again when it can't go on. }
+        if WizardForm.PreparingLabel.Visible then
+        begin
+          BuildError;
+          ShowScreen(ScreenError);
+        end
+        else
+        begin
+          BuildInstall;
+          CancelBox.Visible := False;
+          CancelText.Visible := False;
+          ShowScreen(ScreenInstall);
+        end;
+      end;
+  else
+    if PageID = TextPage.ID then ShowScreen(ScreenWorld);
+  end;
+end;
+
+{ ---- the steps of scripts/setup.js ---- }
+
+procedure StartSetupSteps;
+begin
+  MarkStep(0, 'ok');
+  SetProgress(FilesShare);
+  CancelBox.Visible := False;
+  CancelText.Visible := False;
+end;
+
+{ One line of setup.js: "@begin|<step>" or "@<ok, todo or warn>|<step>|<title>|<detail>"; the rest is log text. }
+procedure SetupLine(const S: String; const Error, FirstLine: Boolean);
+var
+  Parts: TArrayOfString;
+  I, N: Integer;
+begin
+  Log(S);
+  if Error or WizardSilent or (Copy(S, 1, 1) <> '@') then Exit;
+  Parts := StringSplit(Copy(S, 2, Length(S)), ['|'], stAll);
+  if GetArrayLength(Parts) < 2 then Exit;
+  for I := 1 to GetArrayLength(Steps) - 1 do
+    if Steps[I].Id = Parts[1] then
+    begin
+      if Parts[0] = 'begin' then MarkStep(I, 'now')
+      else
+      begin
+        MarkStep(I, Parts[0]);
+        SetProgress(FilesShare + ((100 - FilesShare) * I) div (GetArrayLength(Steps) - 1));
+      end;
+    end;
+  if ((Parts[0] = 'todo') or (Parts[0] = 'warn')) and (GetArrayLength(Parts) > 3) then
+  begin
+    N := GetArrayLength(Notes);
+    SetArrayLength(Notes, N + 1);
+    Notes[N].Kind := Parts[0];
+    Notes[N].Title := Parts[2];
+    Notes[N].Detail := Parts[3];
+  end;
+end;
