@@ -205,14 +205,17 @@ export function createDemoWorlds({fx = loadFixtures(), now = Date.now()} = {}) {
  * fuse trip and derailment give the graphs something to show. Deterministic (no randomness).
  */
 /** Made-up events and train visits for the Timeline and Transport analytics. Coal Depot gets slower over the days. */
-function seedDemoLog(store, {days, now}) {
+function seedDemoLog(store, {days, now, fx}) {
+    const ids = (list, from, n) => list.slice(from, from + n).map((x) => x.ID); // real ids, so Show on map finds them
+    const trainId = fx.getTrains.find((t) => t.Name === 'Coal 2')?.ID ?? fx.getTrains[0]?.ID;
     const H = 3600000;
-    const ev = (hoursAgo, kind, name, {delta = null, mins = 0} = {}) => ({t: now - hoursAgo * H, end: now - hoursAgo * H + mins * 60000, kind, name, delta, ids: []});
+    const ev = (hoursAgo, kind, name, {delta = null, mins = 0, on = []} = {}) => ({t: now - hoursAgo * H, end: now - hoursAgo * H + mins * 60000, kind, name, delta, ids: on});
     store.log({
         events: [
-            ev(1.5, 'fuse', 'Circuit 3', {mins: 2}), ev(2.5, 'built', 'Iron Ingot factory', {delta: 12}), ev(3, 'full', 'Iron Storage', {mins: 14}),
-            ev(22, 'derailed', 'Coal 2', {mins: 6}), ev(23, 'built', 'Copper Ingot factory', {delta: 8}), ev(47, 'removed', 'Machines', {delta: -2}),
-            ev(49, 'built', 'Iron Ingot factory', {delta: 6}),
+            ev(1.5, 'fuse', 'Circuit 3', {mins: 2, on: ids(fx.getFactory, 0, 5)}), ev(2.5, 'built', 'Iron Ingot factory', {delta: 12, on: ids(fx.getFactory, 0, 12)}),
+            ev(3, 'full', 'Iron Storage', {mins: 14, on: ids(fx.getStorageInv, 0, 1)}),
+            ev(22, 'derailed', 'Coal 2', {mins: 6, on: trainId === undefined ? [] : [trainId]}), ev(23, 'built', 'Copper Ingot factory', {delta: 8, on: ids(fx.getFactory, 12, 8)}),
+            ev(47, 'removed', 'Machines', {delta: -2}), ev(49, 'built', 'Iron Ingot factory', {delta: 6, on: ids(fx.getFactory, 0, 6)}),
         ].filter((e) => e.t > now - days * 86400000),
     });
     const routes = [
@@ -273,6 +276,7 @@ export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0,
             machinesBlocked: Math.round(factories * 0.08 * (1 + wave(t, 53))),
             machinesIdle: Math.round(factories * 0.05 * (1 + wave(t, 71))),
             machinesUnpowered: tripped ? Math.round(factories / 3) : 0,
+            generatorsTotal: fx.getGenerators.length - (t < now - 86400000 ? 3 : 0),
             storageFull: Math.round(2 + 2 * (1 + wave(t, 600)) + day),
             storageTotal: fx.getStorageInv.length,
             trainsMoving: Math.max(0, trains - derailed - stuck),
@@ -300,14 +304,14 @@ export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0,
             store.insertRow(t, {
                 powerUsedMW: r2(liveUsed * level), powerCapacityMW: r2(cap * (d > 7 ? 0.85 : 1)), powerMaxMW: r2(liveMax * level),
                 batteryPct: 60, fuseTripped: 0, machinesTotal: made, machinesProducing: Math.round(made * 0.7),
-                machinesPaused: 0, machinesBlocked: 2, machinesIdle: 2, machinesUnpowered: 0, storageFull: 3,
+                machinesPaused: 0, generatorsTotal: Math.round(fx.getGenerators.length * level) - 3, machinesBlocked: 2, machinesIdle: 2, machinesUnpowered: 0, storageFull: 3,
                 storageTotal: fx.getStorageInv.length, trainsMoving: trains, trainsTotal: trains, trainsDerailed: 0, trainsStuck: 0,
                 topItem: null, topItemNetPerMin: null,
             });
             if (Math.floor(t / 60000) % 5 === 0) store.insertItems(t, itemsAt(t, level));
         }
     }
-    seedDemoLog(store, {days, now});
+    seedDemoLog(store, {days, now, fx});
     store.db.exec('COMMIT');
     return store;
 }

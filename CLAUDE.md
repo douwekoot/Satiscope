@@ -316,7 +316,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `GET /api/history/items` (Resources item chart, `web/src/itemhistory.jsx`) and `recap()` (`GET /api/history/recap`;
   Recap tabs While away and Week, `web/src/recapperiod.jsx`; "away" starts at `sc-recap-seen`, `recapseen.js`). Config key `history`; changed through `POST /api/settings` (`cleanHistorySettings`). If `node:sqlite` fails to load
   the companion runs without history.
-- `src/eventlog.js` `EventWatch` (fed by core.js after `updateSnapshot`): building, fuse, derail and full-storage events and train station visits, stored in two more history tables. Never measures across a gap or a pause. Web: `pages/Timeline.jsx` (from Overview), `analytics.jsx` + pure `trainstats.js` (Transport > Analytics). Host only.
+- `src/eventlog.js` `EventWatch` (fed by core.js after `updateSnapshot`): building, fuse, derail and full-storage events and train station visits, stored in two more history tables. Never measures across a gap or a pause. Web: `pages/Timeline.jsx` (from Overview; periods Last session, 7 days, All = everything the history keeps), `analytics.jsx` + pure `trainstats.js` (Transport > Analytics). Host only.
 - `src/forecast.js`: rule-based power forecast, `forecastOf` (least-squares trend of `powerUsedMW` over `windowMin` of
   history + live battery flow from the Summary: level ok/watch/warn, minutes to the limit, battery time left). Served at
   `GET /api/forecast`; config key `forecast` (`windowMin`, `watchMinutes`, `warnMinutes`), changed through

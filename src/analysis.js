@@ -168,6 +168,7 @@ export function analyze(history, opts = {}) {
             idle: listOf('idle'),
             unpowered: listOf('unpowered'),
         },
+        generators: Array.isArray(data.getGenerators) ? data.getGenerators.length : null,
         storage: {
             total: storage.length,
             // newlyFull: below the threshold in some earlier snapshot, so it filled up recently.

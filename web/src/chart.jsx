@@ -22,6 +22,7 @@ const niceMax = (v) => {
 const H = 3600e3;
 const timeLabel = (t, span) => {
     const d = new Date(t);
+    if (span > 240 * H) return d.toLocaleDateString([], {day: 'numeric', month: 'short'});
     return span > 36 * H ? d.toLocaleDateString([], {
         weekday: 'short',
         day: 'numeric'
@@ -158,7 +159,8 @@ export function TimeChart({
 
     // y grid: 4 steps (or explicit yTicks); x ticks every 15 min, 4 h or a day
     const ys = yTicks || [0, 1, 2, 3, 4].map((k) => lo + ((hi - lo) * k) / 4);
-    const tick = span <= 2 * H ? 15 * 60e3 : span <= 36 * H ? 4 * H : 24 * H;
+    const days = Math.max(1, Math.ceil(span / (24 * H) / Math.max(1, Math.floor(pw / 64)))); // whole days per label, so long periods do not overlap
+    const tick = span <= 2 * H ? 15 * 60e3 : span <= 36 * H ? 4 * H : days * 24 * H;
     const off = new Date().getTimezoneOffset() * 60e3; // ticks on local hours and midnights
     const xs = [];
     for (let x = Math.ceil((from - off) / tick) * tick + off; x <= to; x += tick) xs.push(x);

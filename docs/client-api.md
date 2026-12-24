@@ -300,6 +300,7 @@ Metrics:
 | `batteryPct`                                                                                                   | Battery charge, weighted by capacity; null without batteries.                                                                     |
 | `fuseTripped`                                                                                                  | 1 when any circuit's fuse is tripped.                                                                                             |
 | `machinesTotal`, `machinesProducing`, `machinesPaused`, `machinesBlocked`, `machinesIdle`, `machinesUnpowered` | Machine counts by state (`blocked` = output backed up).                                                                           |
+| `generatorsTotal`                                                                                              | Generators (power plants). Null in samples saved before it existed.                                                               |
 | `storageFull`, `storageTotal`                                                                                  | Storages at or above 95 % full, and all storages. `storageTotal` is null in samples saved before it existed.                      |
 | `trainsMoving`, `trainsTotal`, `trainsDerailed`, `trainsStuck`                                                 | Train counts. `trainsTotal` is null in samples saved before it existed.                                                           |
 | `topItem`, `topItemNetPerMin`                                                                                  | The item with the largest net production (positive) or shortfall (negative) per minute.                                           |
@@ -325,7 +326,7 @@ available on the share port. `400` for a bad range, `503` without a history stor
 ### `GET /api/history/sessions?limit&gap`
 
 Play sessions of the shown world, newest first: runs of samples with no gap longer than `gap` seconds (default 600,
-at least 2.5 sample intervals, and under 60 is a `400`; time paused or with the game off is not recorded). `limit` is 1 to 100 (default 10).
+at least 2.5 sample intervals, and under 60 is a `400`; time paused or with the game off is not recorded). `limit` is 1 to 1000 (default 10).
 Not available on the share port. `503` without a history store, `400` for a bad value.
 
 ```json

@@ -35,7 +35,11 @@ export class EventWatch {
         if (paused || !live) return out;
         if (!errors.getFactory && !errors.getGenerators && !errors.getExtractor) this.#built(time, live, out);
         const bad = new Map();
-        if (!errors.getPower) for (const c of health?.power?.circuits ?? []) if (c.fuse) bad.set(`fuse:${c.id}`, {kind: 'fuse', name: `Circuit ${c.id}`, ids: []});
+        if (!errors.getPower) for (const c of health?.power?.circuits ?? []) if (c.fuse) {
+            const on = c.circuits?.length ? c.circuits : [c.id];
+            const ids = [...(live.machines ?? []), ...(live.generators ?? []), ...(live.extractors ?? [])].filter((m) => on.includes(m.circuit)).map((m) => m.id);
+            bad.set(`fuse:${c.id}`, {kind: 'fuse', name: `Circuit ${c.id}`, ids});
+        }
         if (!errors.getTrains) for (const t of live.trains ?? []) if (t.derailed) bad.set(`derailed:${t.id}`, {kind: 'derailed', name: t.name, ids: [t.id]});
         if (!errors.getStorageInv) {
             const full = new Set(health?.storageFullIds ?? []);

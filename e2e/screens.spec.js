@@ -18,12 +18,18 @@ test('Timeline lists what changed, filters to problems and shows an event on the
     await expect(page.getByText('Machines over time', {exact: true})).toBeVisible();
     await expect(page.getByText(/^Fuse tripped on /).first()).toBeVisible();
     await expect(page.getByText(/machines in Iron Ingot factory/).first()).toBeVisible();
+    await expect(page.getByText('Power plants', {exact: true})).toBeVisible();
+    await expect(page.locator('.tlfigs em').first()).toBeVisible(); // the change over the period, also below 1500 px
+    await page.getByRole('radiogroup', {name: 'Period'}).getByText('All', {exact: true}).click();
+    await expect(page.getByText(/machines in Iron Ingot factory/).first()).toBeVisible();
     await page.getByRole('radiogroup', {name: 'Show'}).getByText('Problems').click();
     await expect(page.getByText(/machines in Iron Ingot factory/)).toHaveCount(0);
     await expect(page.getByText(/^Fuse tripped on /).first()).toBeVisible();
     await page.reload();
     await expect(page.getByText(/machines in Iron Ingot factory/)).toHaveCount(0); // the filter is remembered
-    await page.getByRole('button', {name: 'Overview'}).click();
+    await page.getByRole('row', {name: /Fuse tripped/}).first().getByRole('button', {name: 'Show on map'}).click();
+    await expect(page.getByText(/^Showing \d+ places?\./)).toBeVisible();
+    await page.goto('/#/overview');
     await expect(page.getByRole('heading', {name: 'Overview', level: 1})).toBeVisible();
     expect(errors).toEqual([]);
 });

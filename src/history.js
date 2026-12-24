@@ -22,6 +22,7 @@ export const METRICS = {
     machinesBlocked: 'avg',
     machinesIdle: 'avg',
     machinesUnpowered: 'avg',
+    generatorsTotal: 'avg',
     storageFull: 'avg',
     storageTotal: 'avg',
     trainsMoving: 'avg',
@@ -82,6 +83,7 @@ export function metricsOf(summary) {
         machinesBlocked: m ? num(m.blocked) : null,
         machinesIdle: m ? m.idle.length : null,
         machinesUnpowered: m ? m.unpowered.length : null,
+        generatorsTotal: summary?.generators ?? null,
         storageFull: summary?.storage ? summary.storage.full.length : null,
         storageTotal: summary?.storage ? num(summary.storage.total) : null,
         trainsMoving: t ? num(t.moving) : null,
@@ -256,7 +258,7 @@ export class HistoryStore {
     events({from, to, world} = {}) {
         const [a, b] = this.#range(from, to, 7);
         const [sql, values] = this.#logWhere(world);
-        const rows = this.db.prepare(`SELECT t, end, kind, name, delta, ids FROM events WHERE t >= ? AND t <= ?${sql} ORDER BY t DESC LIMIT 1000`).all(a, b, ...values);
+        const rows = this.db.prepare(`SELECT t, end, kind, name, delta, ids FROM events WHERE t >= ? AND t <= ?${sql} ORDER BY t DESC LIMIT 10000`).all(a, b, ...values);
         return {from: a, to: b, events: rows.map((r) => ({...r, ids: JSON.parse(r.ids ?? '[]')}))};
     }
 
@@ -518,7 +520,7 @@ export class HistoryStore {
     sessions({world, limit = 10, gapSeconds = SESSION_GAP, now = this.now()} = {}) {
         limit = Number(limit);
         gapSeconds = Number(gapSeconds);
-        if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('limit must be 1 to 100');
+        if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new RangeError('limit must be 1 to 1000');
         if (!Number.isFinite(gapSeconds) || gapSeconds < 60) throw new RangeError('gap must be at least 60 seconds');
         const sample = this.opts.sampleSeconds * 1000;
         const gap = Math.max(gapSeconds * 1000, sample * 2.5);

@@ -829,6 +829,11 @@ button.fig:hover {
     .fig-v em {
         display: none;
     }
+
+    /* Timeline: the change over the period is the point of the figure. */
+    .tlfigs .fig-v em {
+        display: inline;
+    }
 }
 
 @media (max-width: 1099px) {

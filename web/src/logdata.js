@@ -22,6 +22,8 @@ export function useLog(range, load) {
                 const to = Date.now();
                 let from = to - Number(range) * DAY;
                 if (range === 'session') from = (await read('/api/history/sessions?limit=1')).sessions[0]?.startT ?? to - DAY;
+                // All: from the first sample of this world that is still kept (Settings > History).
+                if (range === 'all') from = (await read('/api/history/sessions?limit=1000')).sessions.at(-1)?.startT ?? to - DAY;
                 const data = await load(from, to, read);
                 if (live) setGot({data, error: null});
             } catch (e) {
