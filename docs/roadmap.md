@@ -104,7 +104,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Server settings | Partly: name and advanced settings have no screen |
 | Uptime alerts | Done |
 | Release pipeline and auto-update | Partly: installer and updater only |
-| Project website | Partly: design chosen, not live |
+| Project website | Ready in `site/`, domain registered; goes live at launch (`docs/website.md`) |
 | Public demo site | Not started |
 | Launch README and screenshots | Partly: screenshots in the README |
 | Languages | Not started |
