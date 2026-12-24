@@ -83,7 +83,7 @@ export default function Plans() {
                 <Card key={`${p.file}:${p.name}`} size="small" title={p.name}
                       extra={<span className="sub num">{p.met} of {p.targets.length} targets met</span>}>
                     <Table size="small" pagination={false} rowKey="item" columns={columns} dataSource={p.targets}/>
-                    {p.otherTargets ? <div className="sub" style={{marginTop: 8}}>{p.otherTargets} target{p.otherTargets > 1 ? 's' : ''} without a fixed rate not compared.</div> : null}
+                    {p.otherTargets ? <div className="sub" style={{marginTop: 8}}>{p.otherTargets} target{p.otherTargets > 1 ? 's' : ''} without a per-minute item rate not compared.</div> : null}
                     {canEdit && p.targets.some((t) => t.gap > 0) ? (
                         <Button style={{marginTop: 12}} onClick={() => addGaps(p)}
                                 disabled={p.targets.filter((t) => t.gap > 0).every((t) => tasks.some((x) => x.key === key(p, t)))}>Add gaps to Work</Button>
