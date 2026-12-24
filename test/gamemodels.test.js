@@ -57,6 +57,13 @@ test('a failure keeps the old models and is not retried until something changes'
     assert.equal(s.runs(), 2);
 });
 
+test('a failed library download is tried again', {skip}, async () => {
+    const s = setup('exit 3');
+    assert.equal(await s.run(), 'offline');
+    assert.equal(await s.run(), 'offline');
+    assert.equal(s.runs(), 2);
+});
+
 test('an extractor that hangs is stopped and counts as failed', {skip}, async () => {
     const s = setup(`exec sleep 30; ${OK}`);
     const began = Date.now();

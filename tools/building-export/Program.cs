@@ -24,6 +24,8 @@ string dump = ArgOf("--dump");
 // The same buildings src/flowgraph.js treats as machines, extractors, generators and storage.
 var wanted = new Regex(ArgOf("--only") ?? "^Build_(Smelter|Foundry|Constructor|Assembler|Manufacturer|OilRefinery|Packager|Blender|HadronCollider|QuantumEncoder|Converter|Miner|OilPump|WaterPump|FrackingExtractor|Generator(?!GeoThermal)|Storage(Container|Integrated|Player)|CentralStorage|IndustrialTank|PipeStorageTank|ResourceSink)", RegexOptions.IgnoreCase);
 
+if (!OodleNative.TryLoad()) return 3; // src/gamemodels.js tries again later
+
 var provider = new DefaultFileProvider(args[0], SearchOption.TopDirectoryOnly, false, new VersionContainer(EGame.GAME_UE5_6));
 provider.Initialize();
 provider.SubmitKey(new CUE4Parse.UE4.Objects.Core.Misc.FGuid(), new FAesKey(new byte[32])); // the game is not encrypted

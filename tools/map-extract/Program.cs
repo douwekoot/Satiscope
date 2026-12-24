@@ -9,6 +9,7 @@ using CUE4Parse_Conversion.Textures;
 using SkiaSharp;
 
 if (args.Length < 2) { Console.Error.WriteLine("Usage: map-extract <Paks folder> <output.jpg>"); return 2; }
+if (!OodleNative.TryLoad()) return 3;
 var provider = new DefaultFileProvider(args[0], SearchOption.TopDirectoryOnly, false, new VersionContainer(EGame.GAME_UE5_6));
 provider.Initialize();
 provider.SubmitKey(new CUE4Parse.UE4.Objects.Core.Misc.FGuid(), new FAesKey(new byte[32])); // the game is not encrypted

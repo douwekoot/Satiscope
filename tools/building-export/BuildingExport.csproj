@@ -13,6 +13,10 @@
     <!-- Left out of the build: CUE4Parse only needs it for landscapes and TGA images, which this tool does not export. It
          pins a version with known vulnerabilities, and the fixed ones ask for a Six Labors licence key to build. -->
     <PackageReference Include="SixLabors.ImageSharp" Version="[3.1.12]" ExcludeAssets="all" />
+    <!-- Left out of the build: a copy of Epic's Oodle source. See tools/oodle-shim. -->
+    <PackageReference Include="OodleSharp" Version="[0.0.1]" ExcludeAssets="all" />
+    <ProjectReference Include="../oodle-shim/OodleShim.csproj" />
+    <Compile Include="../shared/OodleNative.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- ImageSharp's warnings, since it is left out. A new one still shows. -->

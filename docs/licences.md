@@ -18,14 +18,17 @@ No library that ships conflicts with releasing Satiscope under MIT.
 - ImageSharp (Six Labors Split License) does not ship. The model extractor leaves it out, because it is not needed and
   the versions without known vulnerabilities ask for a licence key to build.
 - `tools/map-extract` is not shipped.
+- OodleSharp does not ship. CUE4Parse depends on it and it is published as MIT, but it carries the internal names of
+  Epic's Oodle source, such as `newLZ_decode_chunk_phase1` in `newlz.cpp`. `tools/oodle-shim` takes its place.
+- No Oodle code ships. On first use the extractor downloads a build of Epic's library from
+  [OodleUE](https://github.com/WorkingRobot/OodleUE) onto the user's PC and loads only that exact file
+  (`tools/shared/OodleNative.cs`). OodleUE is unofficial and says that using its files accepts the Unreal Engine EULA.
+  Douwe chose this on 2026-12-24.
 - No npm or NuGet dependency is GPL. Whether any source was copied from a GPL tool can't be checked by machine.
 - Run `node scripts/third-party-notices.js` after adding or updating a library.
 
 Open:
 
-- The extractor contains [OodleSharp](https://github.com/NotOfficer/OodleSharp), published as MIT and described as a
-  C# port of the Oodle compression library. Oodle itself is a commercial product. The package does not say how the port
-  was made, so its MIT label may not hold.
 - `web/error.gif` is a frame from GTA V. It ships in the app and is in the repository, and MIT does not cover it.
 
 ## Game art
