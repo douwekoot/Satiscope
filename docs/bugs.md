@@ -4,6 +4,8 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 
+- 2026-12-24 | Installer | Uninstalling left a running Satiscope and its watcher behind | fixed in the 2026-12-24 review
+- 2026-12-24 | 3D map | A model extractor that hung was never stopped | fixed in the 2026-12-24 review
 - 2026-12-24 | Dedicated server | Deleting an old save on the server could also lose the copy on this PC, because rotation removed it first | fixed in the 2026-12-24 review
 - 2026-12-24 | Map | Renaming an area you drew crashed the Map page | fixed in the 2026-12-24 review
 - 2026-12-24 | Map | Trains read from a save were marked as stopped instead of parked | fixed in the 2026-12-24 review

@@ -13,7 +13,7 @@ The Map toolbar has a 2D/3D switch (`sc-map-3d`). 3D shows the Predicted speed p
 The game's own models are never in the repo or the installer. They are taken from the user's own game.
 
 - The installer ships `tools/building-export` as one self-contained exe in `resources/extractor`, with `THIRD-PARTY-LICENSES.txt`. `scripts/build-extractor.js` (`npm run extractor:build`, needs the .NET 10 SDK) publishes it into `build/extractor`; `app:installer` and `app:build` run it first. It is about 100 MB installed and adds about 31 MB to the installer.
-- `src/gamemodels.js` runs it, from the companion and from the autostart watcher: 30 s after start, then every minute it checks. It runs only while the game is closed, at below-normal priority, and is stopped if the game starts. The result is swapped into `%APPDATA%/Satiscope/assets/models` when complete.
+- `src/gamemodels.js` runs it, from the companion and from the autostart watcher: 30 s after start, then every minute it checks. It runs only while the game is closed, at below-normal priority, and is stopped if the game starts or after 20 minutes (then it counts as failed). The result is swapped into `%APPDATA%/Satiscope/assets/models` when complete.
 - `models/source.json` records the Paks files (names, sizes, times) and Satiscope's version. A change extracts again. A failure is recorded in `assets/models-failed.json` and not retried until one of those changes.
 - With no game found, no extractor or a failed run, the view uses the fallback shapes.
 - When the models are due while the game runs, a detached waiter process is started. It outlives the app, extracts once the game closes, and ends. So a Satiscope that is only open while playing gets the models too.

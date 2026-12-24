@@ -57,6 +57,16 @@ test('a failure keeps the old models and is not retried until something changes'
     assert.equal(s.runs(), 2);
 });
 
+test('an extractor that hangs is stopped and counts as failed', {skip}, async () => {
+    const s = setup(`exec sleep 30; ${OK}`);
+    const began = Date.now();
+    assert.equal(await s.run({maxMs: 100}), 'failed');
+    assert.ok(Date.now() - began < 5000);
+    assert.ok(!existsSync(path.join(s.root, 'assets', 'models.lock')));
+    assert.equal(await s.run({maxMs: 100}), 'current');
+    assert.equal(s.runs(), 1);
+});
+
 test('one extractor at a time, and none without a game or an extractor', {skip}, async () => {
     const s = setup(OK);
     mkdirSync(path.join(s.root, 'assets'));

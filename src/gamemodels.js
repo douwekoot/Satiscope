@@ -19,6 +19,7 @@ const EXE = 'BuildingExport.exe';
 const EXE_DIRS = [path.join(ROOT, '..', 'extractor'), path.join(ROOT, 'build', 'extractor')];
 const STAMP = 'source.json';
 const STALE_LOCK_MS = 30 * 60 * 1000;
+const MAX_RUN_MS = 20 * 60 * 1000; // a longer run has hung; below STALE_LOCK_MS, so no second one starts beside it
 
 export const findExtractor = () => EXE_DIRS.map((d) => path.join(d, EXE)).find(existsSync) ?? null;
 const paksOf = (gameDir) => path.join(gameDir, 'FactoryGame', 'Content', 'Paks');
@@ -67,8 +68,8 @@ async function takeLock(file) {
     return false;
 }
 
-/** Runs the extractor at low priority; stops it if the game starts meanwhile. Resolves 'ok', 'failed' or 'stopped'. */
-function runExtractor({exe, paks, out, lock, isGameRunning, checkMs}) {
+/** Runs the extractor at low priority; stops it if the game starts meanwhile or it takes too long. Resolves 'ok', 'failed' or 'stopped'. */
+function runExtractor({exe, paks, out, lock, isGameRunning, checkMs, maxMs}) {
     return new Promise((resolve) => {
         const child = spawn(exe, [paks, out], {stdio: 'ignore', windowsHide: true});
         // The lock names the extractor itself: it outlives a companion that was ended, and no second one may start.
@@ -87,8 +88,10 @@ function runExtractor({exe, paks, out, lock, isGameRunning, checkMs}) {
                 child.kill();
             }
         }, checkMs);
+        const limit = setTimeout(kill, maxMs); // counts as failed
         const done = (result) => {
             clearInterval(timer);
+            clearTimeout(limit);
             process.removeListener('exit', kill);
             resolve(result);
         };
@@ -119,6 +122,7 @@ export async function updateModels({
                                        version = readJson(path.join(ROOT, 'package.json'))?.version,
                                        isGameRunning = () => gameRunning(true), // unknown counts as running
                                        checkMs = 5000,
+                                       maxMs = MAX_RUN_MS,
                                        log = () => {
                                        },
                                    } = {}) {
@@ -141,7 +145,7 @@ export async function updateModels({
         if (current()) return 'current';
         await rm(fresh, {recursive: true, force: true});
         log('Getting the machine models from your game for the 3D map.');
-        let result = await runExtractor({exe, paks, out: fresh, lock, isGameRunning, checkMs});
+        let result = await runExtractor({exe, paks, out: fresh, lock, isGameRunning, checkMs, maxMs});
         if (result === 'ok' && !existsSync(path.join(fresh, 'index.json'))) result = 'failed';
         if (result === 'ok') {
             await writeFile(path.join(fresh, STAMP), JSON.stringify({signature: sig}));

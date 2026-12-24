@@ -153,31 +153,60 @@ begin
   end;
 end;
 
-{ Stops every Satiscope.exe that runs from the installed folder: the app window, the companion, the autostart watcher
+{ A folder as a single-quoted PowerShell string. PowerShell also ends one at the typographic quotes. }
+function PsQuoted(const S: String): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 1 to Length(S) do
+  begin
+    Result := Result + S[I];
+    if (S[I] = #39) or (S[I] = #$2018) or (S[I] = #$2019) or (S[I] = #$201A) or (S[I] = #$201B) then
+      Result := Result + S[I];
+  end;
+  Result := #39 + Result + #39;
+end;
+
+{ Stops every Satiscope.exe that runs from the given folder: the app window, the companion, the autostart watcher
   and Electron's helper processes. Ending the app from the taskbar leaves the watcher and companion running, and an
   update over running files then keeps the old version alive. It repeats until none is left (something may start
-  another one), and does not use /T, which would also kill this Setup when the companion started it. }
-procedure StopSatiscope;
+  another one), and does not use /T, which would also kill this Setup when the companion started it. A tunnel the
+  companion started goes too, since a stopped companion cannot close it. The folder is compared as plain text and the
+  names are fixed, so nothing else can match, least of all the game. }
+procedure StopSatiscopeIn(const Dir: String);
 var
-  Dir: String;
   ResultCode, I: Integer;
 begin
-  Dir := InstalledAppDir;
   if Dir = '' then Exit;
-  StringChangeEx(Dir, '''', '''''', True);
   for I := 1 to 10 do
   begin
     { Setup is a 32-bit program: the plain system folder gives the 32-bit PowerShell, which cannot read the path of a 64-bit
       process (Get-Process .Path comes back empty), so nothing matched and nothing was stopped. The sysnative folder
       is the 64-bit one. }
     Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
-      '-NoProfile -NonInteractive -Command "$n = 0; Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq ''Satiscope.exe'' -or $_.Name -eq ''BuildingExport.exe'') -and $_.ExecutablePath -like ''' + Dir + '\*'' } | ' +
-      'ForEach-Object { $n++; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; exit $n"',
+      '-NoProfile -NonInteractive -Command "$dir = ' + PsQuoted(AddBackslash(Dir)) + '; $all = @(Get-CimInstance Win32_Process); ' +
+      '$mine = @($all | Where-Object { ($_.Name -eq ''Satiscope.exe'' -or $_.Name -eq ''BuildingExport.exe'') -and $_.ExecutablePath -and ' +
+      '$_.ExecutablePath.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) }); ' +
+      '$ids = @($mine | ForEach-Object { $_.ProcessId }); ' +
+      '$tunnels = @($all | Where-Object { $_.Name -eq ''cloudflared.exe'' -and $ids -contains $_.ParentProcessId }); ' +
+      '@($mine) + @($tunnels) | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; exit $mine.Count"',
       '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     if ResultCode = 0 then Break;
     Sleep(400);
   end;
-  WaitForExeUnlocked(InstalledAppDir + '\Satiscope.exe');
+  WaitForExeUnlocked(AddBackslash(Dir) + 'Satiscope.exe');
+end;
+
+procedure StopSatiscope;
+begin
+  StopSatiscopeIn(InstalledAppDir);
+end;
+
+{ Uninstalling: a running app or watcher would keep its files in place and start again. After the confirmation. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then StopSatiscopeIn(ExpandConstant('{app}'));
 end;
 
 function InitializeSetup: Boolean;

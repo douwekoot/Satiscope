@@ -217,7 +217,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   machines by id, `causeGroups`, the way from a machine to its cause), `flowdraw.js` (canvas), `flow.jsx` (`useFlow`, switch,
   key, Causes tab, card parts). `flow` in `sc-map-layers`, off by default; `MapCanvas` takes `flow` and `flowWay`, skips the
   live machine and belt marks while it is on and writes `data-flow` (`off`, `on`, `way`) on its wrapper for the browser tests.
-- 3D Map view (`web/src/map/View3D.jsx`, `buildings3d.js`, `docs/3d-view.md`): the 2D/3D switch in the Map toolbar; machines and belts at real heights from `/api/flow` (`cls`, `z`, `yaw`); local game models from `/assets/models/` (never committed or shipped), hand-built shapes as fallback. `src/gamemodels.js` extracts them on the user's PC with the bundled exe (`npm run extractor:build` into `build/extractor`, `extraResources`), only while the game is closed, again after a game or Satiscope update.
+- 3D Map view (`web/src/map/View3D.jsx`, `buildings3d.js`, `docs/3d-view.md`): the 2D/3D switch in the Map toolbar; machines and belts at real heights from `/api/flow` (`cls`, `z`, `yaw`); local game models from `/assets/models/` (never committed or shipped), hand-built shapes as fallback. `src/gamemodels.js` extracts them on the user's PC with the bundled exe (`npm run extractor:build` into `build/extractor`, `extraResources`), only while the game is closed, again after a game or Satiscope update; stopped after 20 minutes.
 - `src/saverepair.js` (+ `scripts/repair-save.js`): small repairs on a copy of a save; so far only moving a player to
   the HUB. Every run first requires an unchanged rewrite to give a byte-identical body, then that only the 12 position
   bytes differ. Source never written. Tested only on a made-up save (`test/saverepair.test.js`). Screen: Settings > Save
@@ -375,7 +375,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   CIM `ExecutablePath`; the 32-bit one cannot read 64-bit process paths and stopped nothing, Restart Manager's close
   then failed, Setup cancelled and rolled back and no app came back. `CloseApplications=no` (Setup stops Satiscope
   itself, in a loop), the updater no longer passes `/CLOSEAPPLICATIONS`, and `DeinitializeSetup` restarts the installed
-  app if a `/relaunch=1` update aborts. Test it for real with two installers built with a different `/DAppGuid` and
+  app if a `/relaunch=1` update aborts. The uninstaller uses the same stop step (fixed names, folder compared as plain text); the release workflow uninstalls a running copy and checks that look-alikes keep running. Test it for real with two installers built with a different `/DAppGuid` and
   `/DSourceDir`, installed to a temp folder with `SATISCOPE_USER_DATA` (electron/main.cjs) set so the second instance
   has its own lock; start the app, companion and watcher, then run the newer setup with the updater's flags and no
   `ELECTRON_RUN_AS_NODE`.
