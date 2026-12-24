@@ -16,7 +16,7 @@ The game's own models are never in the repo or the installer. They are taken fro
 - `src/gamemodels.js` runs it, from the companion and from the autostart watcher: 30 s after start, then every minute it checks. It runs only while the game is closed, at below-normal priority, and is stopped if the game starts. The result is swapped into `%APPDATA%/Satiscope/assets/models` when complete.
 - `models/source.json` records the Paks files (names, sizes, times) and Satiscope's version. A change extracts again. A failure is recorded in `assets/models-failed.json` and not retried until one of those changes.
 - With no game found, no extractor or a failed run, the view uses the fallback shapes.
-- Without autostart, a Satiscope that is only open while the game runs never extracts.
+- When the models are due while the game runs, a detached waiter process is started. It outlives the app, extracts once the game closes, and ends. So a Satiscope that is only open while playing gets the models too.
 
 From source, `npm run buildings:extract` still exports by hand; `-- --list` lists buildings and `-- --dump Build_ConstructorMk1` diagnoses one.
 

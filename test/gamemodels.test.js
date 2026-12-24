@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {updateModels} from '../src/gamemodels.js';
+import {updateModels, waitForModels} from '../src/gamemodels.js';
 
 // A shell script stands in for the extractor, so these run everywhere but Windows.
 const skip = process.platform === 'win32';
@@ -64,4 +64,19 @@ test('one extractor at a time, and none without a game or an extractor', {skip},
     assert.equal(await s.run(), 'busy');
     assert.equal(await s.run({gameDir: path.join(s.root, 'nowhere')}), 'unavailable');
     assert.equal(await s.run({exe: null}), 'unavailable');
+});
+
+test('the waiter stays until the game closes, and only one waits', async () => {
+    const assets = path.join(mkdtempSync(path.join(os.tmpdir(), 'models-')), 'assets');
+    const results = ['game-running', 'stopped', 'ok'];
+    let second;
+    const first = await waitForModels({
+        assets, everyMs: 5, update: async () => {
+            second ??= await waitForModels({assets, update: async () => 'ok'});
+            return results.shift();
+        },
+    });
+    assert.equal(first, 'ok');
+    assert.equal(second, 'busy');
+    assert.ok(!existsSync(path.join(assets, 'models-wait.lock')));
 });

@@ -5,7 +5,7 @@
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
-import {cp, mkdir, rename, rm, writeFile} from 'node:fs/promises';
+import {cp, mkdir, rename, rm, utimes, writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -159,15 +159,57 @@ export async function updateModels({
     }
 }
 
+/**
+ * The waiter: a process of its own that stays until the game closes and then extracts, so someone who only has
+ * Satiscope open while playing gets the models too. One at a time; ends as soon as there is nothing left to wait for.
+ */
+export async function waitForModels({
+                                        assets = USER_DIR && path.join(USER_DIR, 'assets'),
+                                        everyMs = 60 * 1000,
+                                        update = () => updateModels(),
+                                    } = {}) {
+    if (!assets) return 'unavailable';
+    await mkdir(assets, {recursive: true});
+    const lock = path.join(assets, 'models-wait.lock');
+    if (!(await takeLock(lock))) return 'busy';
+    try {
+        for (; ;) {
+            const result = await update();
+            if (!['game-running', 'stopped', 'busy'].includes(result)) return result;
+            await utimes(lock, new Date(), new Date()).catch(() => {
+            }); // a long play session must not make the lock look stale
+            await new Promise((r) => setTimeout(r, everyMs));
+        }
+    } finally {
+        await rm(lock, {force: true});
+    }
+}
+
+/** Starts the waiter detached, so closing Satiscope leaves it waiting. */
+function startWaiter() {
+    spawn(process.execPath, [fileURLToPath(import.meta.url), '--wait'], {
+        cwd: os.tmpdir(), // not the install folder, which an update replaces
+        env: {...process.env, ELECTRON_RUN_AS_NODE: '1'},
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+    }).on('error', () => {
+    }).unref();
+}
+
 /** Looks now and then while this process runs: soon after start, then every `everyMs`. Windows only. */
 export function watchModels({log, delayMs = 30 * 1000, everyMs = 60 * 1000} = {}) {
     if (process.platform !== 'win32') return () => {
     };
     let timer;
     let stopped = false;
+    let waiting = false;
     const tick = async () => {
         try {
-            await updateModels({log});
+            if ((await updateModels({log})) === 'game-running' && !waiting) {
+                startWaiter();
+                waiting = true;
+            }
         } catch (e) {
             log?.(`Machine models: ${e.message}`);
         }
@@ -178,4 +220,8 @@ export function watchModels({log, delayMs = 30 * 1000, everyMs = 60 * 1000} = {}
         stopped = true;
         clearTimeout(timer);
     };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--wait')) {
+    await waitForModels();
 }
