@@ -1,6 +1,6 @@
 // The Containers view of the Resources page: one row per factory, one tile per container, filled as far as the container is.
 // Empty and unchanged come from the server's StorageWatch (live.storage[].use); full is the shared rule the Dashboard counts by.
-import {useMemo, useState} from 'react';
+import {memo, useMemo, useRef, useState} from 'react';
 import {Button, Card, Empty, Flex, Input, Segmented, Table, Tooltip} from 'antd';
 import {AimOutlined, SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
@@ -22,12 +22,27 @@ const parse = (c) => {
     return m ? {item: m[1], n: +m[2]} : {item: String(c), n: 0};
 };
 
+/* A large save has thousands of these, each with its tooltip: one only renders again when something on it changes. */
+const Tile = memo(function Tile({id, label, st, fill, on, hit, act}) {
+    return (
+        <Tooltip title={label}>
+            <button type="button" className={`t-${st}${on ? ' on' : ''}${hit ? '' : ' dim'}`} style={{'--f': `${fill}%`}}
+                    aria-label={`${label}, ${TILE[st].toLowerCase()}`} aria-pressed={on}
+                    disabled={!hit} onClick={() => act.current.pick(id)}
+                    onContextMenu={withContext([{key: 'map', icon: <AimOutlined/>, label: 'Show on map'}], () => act.current.show(id))}/>
+        </Tooltip>
+    );
+});
+
 export default function Containers({go}) {
     const {live, status} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const [id, setId] = useState(null);
     const [filter, setFilter] = useStore('sc-st-filter', 'all');
     const [q, setQ] = useState('');
+    const act = useRef({}); // the tiles' actions, the same object every time so an unchanged tile does not render again
+    act.current.pick = setId;
+    act.current.show = (x) => go('map', `store:${x}`);
     const all = useMemo(() => M.storage.map((s) => ({
         ...s, st: stateOf(s), key: s.area || 'none', items: s.contents.map(parse).sort((a, b) => b.n - a.n), fill: s.slots ? Math.round((s.used / s.slots) * 100) : 0,
     })), [M]);
@@ -63,12 +78,8 @@ export default function Containers({go}) {
                                    title: 'Containers', key: 'c', render: (_, r) => (
                                        <span className="tiles tiles-big">
                                            {r.list.map((x) => (
-                                               <Tooltip key={x.id} title={`${nameOf(x)}, ${x.used} of ${x.slots} slots`}>
-                                                   <button type="button" className={`t-${x.st}${x.id === s?.id ? ' on' : ''}${hit(x) ? '' : ' dim'}`} style={{'--f': `${x.fill}%`}}
-                                                           aria-label={`${nameOf(x)}, ${x.used} of ${x.slots} slots, ${TILE[x.st].toLowerCase()}`} aria-pressed={x.id === s?.id}
-                                                           disabled={!hit(x)} onClick={() => setId(x.id)}
-                                                           onContextMenu={withContext([{key: 'map', icon: <AimOutlined/>, label: 'Show on map'}], () => go('map', `store:${x.id}`))}/>
-                                               </Tooltip>
+                                               <Tile key={x.id} id={x.id} label={`${nameOf(x)}, ${x.used} of ${x.slots} slots`} st={x.st} fill={x.fill}
+                                                     on={x.id === s?.id} hit={hit(x)} act={act}/>
                                            ))}
                                        </span>
                                    ),
