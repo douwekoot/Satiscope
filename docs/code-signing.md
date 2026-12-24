@@ -15,8 +15,19 @@ SignPath Foundation asks for these:
 - Multi-factor authentication on GitHub and SignPath.
 - A "verifiable reputation". A project that was just made public may be refused.
 
-The fallback, Azure Artifact Signing, takes individual developers only from the United States and Canada
-([quickstart](https://learn.microsoft.com/azure/artifact-signing/quickstart)).
+## If SignPath refuses
+
+Checked on 2026-12-24.
+
+| Option | Cost | Catch |
+|---|---|---|
+| [Certum Open Source, cloud](https://shop.certum.eu/open-source-code-signing-on-simplysign.html) | €49 | Shows "Open Source Developer" and your legal name. Valid 460 days at most. Signing needs a phone app, so the workflow would need changing. |
+| [Microsoft Store, MSIX](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | Free | Store installs only. Needs a new package format. The website's `.exe` stays unsigned. |
+| Other OV or EV certificates | $150 a year or more | No better with SmartScreen than Certum. |
+
+Azure Artifact Signing takes individual developers only from the United States and Canada.
+A newly signed program can still show a SmartScreen warning until it has built reputation
+([Microsoft](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)).
 
 ## Text for the README
 
