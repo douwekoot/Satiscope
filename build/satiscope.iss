@@ -171,7 +171,7 @@ begin
       process (Get-Process .Path comes back empty), so nothing matched and nothing was stopped. The sysnative folder
       is the 64-bit one. }
     Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
-      '-NoProfile -NonInteractive -Command "$n = 0; Get-CimInstance Win32_Process | Where-Object { $_.Name -eq ''Satiscope.exe'' -and $_.ExecutablePath -like ''' + Dir + '\*'' } | ' +
+      '-NoProfile -NonInteractive -Command "$n = 0; Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq ''Satiscope.exe'' -or $_.Name -eq ''BuildingExport.exe'') -and $_.ExecutablePath -like ''' + Dir + '\*'' } | ' +
       'ForEach-Object { $n++; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; exit $n"',
       '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     if ResultCode = 0 then Break;

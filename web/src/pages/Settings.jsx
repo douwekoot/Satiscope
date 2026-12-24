@@ -518,7 +518,7 @@ function RepairSection() {
             {info && !info.error && !info.hub ? <Typography.Paragraph type="secondary">This save has no HUB to move a player to.</Typography.Paragraph> : null}
             <Table size="small" className="settable" rowKey="id" loading={!!save && !info} dataSource={rows}
                    pagination={false}
-                   locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No players in this save"/>}}
+                   locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={info ? 'No players in this save' : 'Reading the save. A large one takes a while.'}/>}}
                    columns={[
                        {title: 'Player', dataIndex: 'label'},
                        {title: 'Distance from HUB', dataIndex: 'away', render: (v) => <span className="num">{v === null ? '' : metres(v)}</span>},

@@ -91,7 +91,7 @@ test('resources: runs on the recorded fixtures and ignores bad input', () => {
     const b = resourcesOf(l, areasOf(l, {circuits: d.getPower}));
     assert.ok(b.items.length > 0);
     assert.ok(b.items.some((i) => i.stock > 0));
-    assert.deepEqual(resourcesOf({}, []), {items: [], lines: [], worldFrom: 'machines', areas: []});
+    assert.deepEqual(resourcesOf({}, []), {items: [], lines: [], fullLines: [], worldFrom: 'machines', areas: []});
     assert.equal(checkNeeds(b, {area: 'nope'}, [{name: 'x'}, null]).ok, true);
 });
 
@@ -193,6 +193,17 @@ test('resources: recipe lines add up to made and used, per area too, with what g
     assert.deepEqual([coal.used, coal.useMax], [120, 120]);
     const w = whereItem(l, areasOf(l, {circuits: d.getPower}), 'Coal');
     assert.ok(w.users.some((u) => u.building === 'Coal-Powered Generator' && u.count === 8 && u.perMin === 120 && u.ids.length === 8));
+});
+
+test('resources: full-speed lines keep stopped machines and add up to makeMax and useMax', () => {
+    const book = resourcesOf(live);
+    const plate = (lines) => lines.find((l) => l.out[0]?.[0] === 'Iron Ingot').out[0][1];
+    assert.equal(plate(book.lines), 30); // one of the two smelters is idle
+    assert.equal(plate(book.fullLines), 60);
+    for (const i of book.items.filter((x) => !x.raw)) {
+        const made = book.fullLines.reduce((s, l) => s + (l.out.find(([n]) => n === i.name)?.[1] ?? 0), 0);
+        assert.equal(made, i.makeMax, i.name);
+    }
 });
 
 test('resources: the made-up demo lines add up to the recorded item table', () => {

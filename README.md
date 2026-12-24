@@ -79,6 +79,8 @@ Compatible with any world and any mod list with FRM installed. Not affiliated wi
 
 ### Installer (recommended)
 
+Satiscope takes the machine models for the 3D map from your own game, in the background while the game is closed.
+
 Download `Satiscope-Setup-<version>.exe` from [Releases](https://github.com/douwekoot/Satiscope/releases) and run it. Windows SmartScreen may warn because the installer isn't code-signed (*More info → Run anyway*).
 
 Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub for updates automatically (while the repo is private, add a read-only GitHub token in **Settings → Updates**).
@@ -109,7 +111,7 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 
 * **Dashboard & Simple mode** — Pinned favourites, active problems with *Mark fixed* and *Snooze*, and a stripped **Simple** view sized for a second monitor.
 * **Overview** — Factories, problems, power, transport, resources and work on one screen, with every factory one click away.
-* **Flow** — What the factory moves per minute, from raw items to finished ones, for the whole world or one factory. Pick an item to see what goes into it (Overview > Flow).
+* **Flow** — What the factory moves per minute, now or with every machine at full speed, from raw items to finished ones, for the whole world or one factory. Pick an item to see what goes into it (Overview > Flow).
 * **Doctor** — Rule-based root-cause diagnosis for stalled or slow lines, with exact clock and rate fixes and *Add to Work*.
 * **Improvements, Timeline and train analytics** — Suggested changes ranked by gain (Doctor), what changed while you played (Overview), and waits and round trips per train route (Transport).
 * **Map** — Interactive world map with zoom-based detail, search, layers, filters, collectibles (slugs, spheres, sloops, drop pods), custom pins, coloured networks, floor views, and a **Predicted speed** layer that simulates your newest save and shows what holds each machine back.
@@ -139,7 +141,7 @@ Satiscope can share the world you follow with friends in co-op. Turn it on in Se
 | `npm test` | Run unit tests (`node --test`, no game needed) |
 | `npm run test:e2e` | Run Playwright browser tests (`npx playwright install chromium` once) |
 | `npm run app:build` | Build portable `.exe` in `dist/` |
-| `npm run app:installer` | Build Windows installer in `dist/` (requires Inno Setup) |
+| `npm run app:installer` | Build Windows installer in `dist/` (requires Inno Setup and the .NET 10 SDK) |
 | `npm run autostart:install` | Install/start Windows logon watcher (`autostart:uninstall` to remove) |
 
 Common CLI flags: `--port <n>`, `--host <url>`, `--interval <s>`, `--push` (live WebSocket, off by default), `--no-push`, `--headless`, `--config <file>`, `--save-dir <dir>`. See [`companion.config.example.json`](companion.config.example.json) for all config keys and [`docs/client-api.md`](docs/client-api.md) for the local HTTP API.

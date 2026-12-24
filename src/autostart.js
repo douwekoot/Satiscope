@@ -16,6 +16,7 @@ import path from 'node:path';
 import {fetchEndpoint, DEFAULT_HOST} from './frm.js';
 import {loadConfig, USER_DIR} from './config.js';
 import {loadedWorld} from './watchsession.js';
+import {watchModels} from './gamemodels.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Installed app (Satiscope.exe --watch runs this file through Electron as Node): the install folder may not be
@@ -210,3 +211,4 @@ process.on('SIGTERM', () => {
 });
 log(`watcher started (${opts.session ? `world "${opts.session}"` : 'any world'}, every ${checkMs / 1000} s)`);
 loop();
+watchModels({log}); // the 3D map's machine models, while the game is closed

@@ -2,7 +2,7 @@
 // every machine. A second view of the same map page (MapPage.jsx switches between this and MapCanvas); a machine is
 // picked the same way and opens the same card.
 //
-// Buildings: the models you exported from your own game (npm run buildings:extract, served from
+// Buildings: the models taken from your own game (src/gamemodels.js, served from
 // %APPDATA%/Satiscope/assets/models) when there are any, else shapes drawn from boxes and cylinders (buildings3d.js).
 // One instanced mesh per building kind keeps a big factory smooth.
 import {forwardRef, useEffect, useImperativeHandle, useRef} from 'react';
@@ -68,7 +68,11 @@ let modelIndex = null;
 const modelCache = new Map();
 const loader = new GLTFLoader();
 const modelsReady = () => {
-    modelIndex ??= fetch('/assets/models/index.json').then((r) => (r.ok ? r.json() : {models: {}})).then((j) => j.models ?? {}, () => ({}));
+    modelIndex ??= fetch('/assets/models/index.json').then((r) => (r.ok ? r.json() : {models: {}})).then((j) => j.models ?? {}, () => ({}))
+        .then((models) => {
+            if (!Object.keys(models).length) modelIndex = null; // not extracted yet: ask again next time
+            return models;
+        });
     return modelIndex;
 };
 /** One merged geometry for a class (all meshes of the exported scene, in place), or null when there is none. */
@@ -95,7 +99,10 @@ function modelOf(cls) {
             if (Math.max(size.x, size.y, size.z) > 100) geo.scale(0.01, 0.01, 0.01); // exported in centimetres
             geo.computeBoundingBox();
             return geo;
-        }).catch(() => null));
+        }).catch(() => null).then((geo) => {
+            if (!geo) modelCache.delete(cls); // may appear later
+            return geo;
+        }));
     }
     return modelCache.get(cls);
 }

@@ -39,6 +39,7 @@ import {gameRunning} from './game.js';
 import {Updater, DemoUpdater} from './updater.js';
 import {loadRecipeBook} from './recipes.js';
 import {IconStore} from './icons.js';
+import {watchModels} from './gamemodels.js';
 import {VehicleWatch, vehicleSummary} from './vehicles.js';
 import {SinkWatch} from './sink.js';
 import {PluginHost, localGet} from './plugins/host.js';
@@ -134,6 +135,7 @@ export async function startCore(o = {}) {
     const updater = once || !serve ? null : demo ? (demoUpdate ? new DemoUpdater(o.updates) : null) : new Updater(o.updates, {log: (m) => log(m)});
 
     let server = null;
+    let stopModels = null;
     let plugins = null;
     if (serve && !once) {
         // Recipe rates and names from the installed game's docs file, for the pages shown from a save (src/recipes.js).
@@ -292,6 +294,7 @@ export async function startCore(o = {}) {
         await plugins.start().catch((e) => log(`Plugins unavailable (${e.message}); continuing without them.`));
         if (demoMenu) server.setGameRunning(true);
         updater?.start();
+        if (!demo) stopModels = watchModels({log});
         server.startGameWatch();
         server.loadCached(); // the last known state, until the game answers
         server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
@@ -362,7 +365,7 @@ export async function startCore(o = {}) {
     const vehicleWatch = new VehicleWatch();
     const playerWatch = new PlayerWatch({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'players')});
     const sinkWatch = new SinkWatch();
-    const demoLines = demo ? (await import('./demolines.js')).DEMO_LINES : null;
+    const demoLines = demo ? await import('./demolines.js') : null;
     const onSnapshot = (snap, hist) => {
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
         const name = [].concat(snap.data.getSessionInfo ?? [])[0]?.SessionName?.trim() || null;
@@ -379,7 +382,10 @@ export async function startCore(o = {}) {
         const summary = analyze(hist);
         const pausedNow = !![].concat(snap.data.getSessionInfo ?? [])[0]?.IsPaused;
         const extra = {vehicles: vehicleWatch.update(snap.data, snap.time, {paused: pausedNow}), sink: sinkWatch.update(snap.data, snap.time, {paused: pausedNow}), plugins: plugins?.problems()};
-        if (demoLines) extra.lines = demoLines;
+        if (demoLines) {
+            extra.lines = demoLines.DEMO_LINES;
+            extra.fullLines = demoLines.demoFullLines(snap.data.getProdStats);
+        }
         summary.vehicles = vehicleSummary(extra.vehicles);
         const text = formatSummary(summary);
         retries = 0;
@@ -447,6 +453,7 @@ export async function startCore(o = {}) {
             } catch { /* nothing to lose but a minute */
             }
             updater?.stop();
+            stopModels?.();
             await plugins?.stop();
             await server?.close();
             history?.close();

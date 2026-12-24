@@ -39,3 +39,4 @@ tools/map-extract/obj/
 .provenmap/
 tools/building-export/bin/
 tools/building-export/obj/
+build/extractor/
