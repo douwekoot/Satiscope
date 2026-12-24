@@ -306,7 +306,7 @@ end;
 
 procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
 begin
-  if (not WizardSilent) and (MaxProgress > 0) then SetProgress(Round(FilesShare * (CurProgress / MaxProgress)));
+  if (not WizardSilent) and (MaxProgress > 0) then SetProgress(Round(FilesShare * (1.0 * CurProgress / MaxProgress)));
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;

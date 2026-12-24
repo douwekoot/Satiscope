@@ -106,17 +106,18 @@ begin
 end;
 
 { The size follows the Windows display scale, and is smaller when the screen can't hold the window at that scale. }
+{ In Inno's Pascal a whole number divided by a whole number gives a whole number, hence the 96.0 and 1.0. }
 procedure SetZoom;
 var
   DC: Integer;
   Fit: Extended;
 begin
   DC := GetDC(0);
-  Zoom := GetDeviceCaps(DC, 88) / 96;
+  Zoom := GetDeviceCaps(DC, 88) / 96.0;
   ReleaseDC(0, DC);
-  Fit := (GetSystemMetrics(16) - 16) / WindowW;
+  Fit := (GetSystemMetrics(16) - 16) / (1.0 * WindowW);
   if Fit < Zoom then Zoom := Fit;
-  Fit := (GetSystemMetrics(17) - 16) / WindowH;
+  Fit := (GetSystemMetrics(17) - 16) / (1.0 * WindowH);
   if Fit < Zoom then Zoom := Fit;
   if Zoom < 0.5 then Zoom := 0.5;
 end;

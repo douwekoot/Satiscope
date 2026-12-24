@@ -11,6 +11,8 @@ public static class Win {
   public struct Rect { public int Left, Top, Right, Bottom; }
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, IntPtr extra);
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out Rect r, int size);
 }
 '@
@@ -45,20 +47,30 @@ function Shot($name, $w) {
   $g.Dispose(); $bmp.Dispose()
 }
 
+# What a screen reader finds on this screen.
+function List {
+  Visible | ForEach-Object { Write-Host "$($_.Current.ControlType.ProgrammaticName -replace '^ControlType.') '$($_.Current.Name)' $($_.Current.ClassName) focus=$($_.Current.IsKeyboardFocusable)" }
+}
+
 function WaitText($text, $seconds) {
   foreach ($i in 1..($seconds * 4)) {
     if (Visible | Where-Object { $_.Current.Name -like $text }) { return }
     Start-Sleep -Milliseconds 250
   }
   Shot 'stuck' $null
-  Visible | ForEach-Object { Write-Host "$($_.Current.ControlType.ProgrammaticName) '$($_.Current.Name)'" }
+  List
   throw "'$text' did not appear"
 }
 
+# Clicks with the mouse, on what stands under that name on the screen.
 function Press($name) {
-  $b = Visible | Where-Object { $_.Current.Name -eq $name -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' } | Select-Object -First 1
-  if (-not $b) { Shot 'stuck' $null; throw "No button '$name'" }
-  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  $b = Visible | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+  if (-not $b) { Shot 'stuck' $null; List; throw "No button '$name'" }
+  $r = $b.Current.BoundingRectangle
+  [Win]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+  Start-Sleep -Milliseconds 150
+  [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+  [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
 }
 
 $p = Start-Process $Setup -PassThru -ArgumentList '/NORESTART', "/LOG=$Shots\setup.log"
@@ -67,6 +79,7 @@ $win = Window
 WaitText 'Choose how Satiscope opens' 20
 Start-Sleep 1
 Shot '1-opens' $win
+List
 Press 'Next'
 WaitText 'Connect Satiscope to the game' 10
 Start-Sleep 1
@@ -86,6 +99,7 @@ foreach ($i in 1..600) {
 WaitText 'Satiscope is installed*' 5
 Start-Sleep 1
 Shot '5-done' $win
+List
 Press 'Close'
 if (-not $p.WaitForExit(30000)) { Shot 'stuck' $null; throw 'The installer did not close' }
 if ($p.ExitCode -ne 0) { throw "Setup stopped with code $($p.ExitCode)" }
