@@ -6,17 +6,20 @@ import {
     Alert,
     App as AntApp,
     Button,
+    Checkbox,
     Empty,
     Flex,
     Grid,
     Input,
     InputNumber,
     Menu,
+    Modal,
     Slider,
     Popconfirm,
     Segmented,
     Select,
     Skeleton,
+    Space,
     Switch,
     Table,
     Tag,
@@ -451,6 +454,8 @@ function RepairSection() {
     const [save, setSave] = useState(null);
     const [info, setInfo] = useState(null); // { hub, players } of the picked save, or { error }
     const [busy, setBusy] = useState(false);
+    const [removing, setRemoving] = useState(null); // the player of the open removal dialog
+    const [understood, setUnderstood] = useState(false);
     const gameRunning = status?.mode !== 'demo' && !!(status?.online || status?.game?.running);
 
     const read = async (url) => {
@@ -504,6 +509,24 @@ function RepairSection() {
         },
     });
 
+    const remove = async () => {
+        setBusy(true);
+        try {
+            const d = await post('/api/repair', {save, player: removing.id, action: 'remove'});
+            message.success(`Saved as ${d.name}`);
+        } catch (e) {
+            message.error(e.message);
+        } finally {
+            setBusy(false);
+            setRemoving(null);
+        }
+    };
+
+    const carries = (items) => {
+        if (!items?.total) return 'Nothing';
+        return `${items.total.toLocaleString('en-US')} (${items.top.map((i) => i.name).join(', ')})`;
+    };
+
     if (!list) return <Skeleton active/>;
     return (
         <Section title="Save repair">
@@ -523,13 +546,32 @@ function RepairSection() {
                        {title: 'Player', dataIndex: 'label'},
                        {title: 'Distance from HUB', dataIndex: 'away', render: (v) => <span className="num">{v === null ? '' : metres(v)}</span>},
                        {title: 'Height vs HUB', dataIndex: 'up', render: (v) => <span className="num">{v === null ? '' : `${v > 0 ? '+' : ''}${metres(v)}`}</span>},
+                       {title: 'Items carried', dataIndex: 'items', render: carries},
                        {
                            title: '', key: 'actions', align: 'right',
-                           render: (_, p) => <Button size="small" disabled={busy || gameRunning || !info?.hub || !!list.problem}
-                                                     onClick={() => confirm(p)}>Move to HUB</Button>
+                           render: (_, p) => <Space>
+                               <Button size="small" disabled={busy || gameRunning || !info?.hub || !!list.problem}
+                                       onClick={() => confirm(p)}>Move to HUB</Button>
+                               <Button size="small" disabled={busy || gameRunning || rows.length < 2 || !!list.problem}
+                                       onClick={() => {
+                                           setUnderstood(false);
+                                           setRemoving(p);
+                                       }}>Remove</Button>
+                           </Space>
                        },
                    ]}/>
             <Typography.Paragraph type="secondary">Repairs go into a new save and your original stays as it is.</Typography.Paragraph>
+            <Modal title={`Remove ${removing?.label}?`} open={!!removing} centered okText="Write repaired save"
+                   okButtonProps={{disabled: !understood || gameRunning}} cancelButtonProps={{type: 'text'}}
+                   confirmLoading={busy} onOk={remove} onCancel={() => busy || setRemoving(null)}>
+                <Typography.Paragraph>
+                    Satiscope writes "{name} (repaired)" without this player and puts a copy of the original in your backups.
+                    The save does not show player names, so check the position and items first.
+                </Typography.Paragraph>
+                <Checkbox checked={understood} onChange={(e) => setUnderstood(e.target.checked)}>
+                    Delete this player's character and everything they carry
+                </Checkbox>
+            </Modal>
         </Section>
     );
 }

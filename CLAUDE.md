@@ -220,9 +220,11 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   key, Causes tab, card parts). `flow` in `sc-map-layers`, off by default; `MapCanvas` takes `flow` and `flowWay`, skips the
   live machine and belt marks while it is on and writes `data-flow` (`off`, `on`, `way`) on its wrapper for the browser tests.
 - 3D Map view (`web/src/map/View3D.jsx`, `buildings3d.js`, `docs/3d-view.md`): the 2D/3D switch in the Map toolbar; machines and belts at real heights from `/api/flow` (`cls`, `z`, `yaw`); local game models from `/assets/models/` (never committed or shipped), hand-built shapes as fallback. `src/gamemodels.js` extracts them on the user's PC with the bundled exe (`npm run extractor:build` into `build/extractor`, `extraResources`), only while the game is closed, again after a game or Satiscope update; stopped after 20 minutes.
-- `src/saverepair.js` (+ `scripts/repair-save.js`): small repairs on a copy of a save; so far only moving a player to
-  the HUB. Every run first requires an unchanged rewrite to give a byte-identical body, then that only the 12 position
-  bytes differ. Source never written. Tested only on a made-up save (`test/saverepair.test.js`). Screen: Settings > Save
+- `src/saverepair.js` (+ `scripts/repair-save.js`): small repairs on a copy of a save; moving a player to the
+  HUB and removing a player (character, its components, the `BP_PlayerState_C` whose `mOwnedPawn` is it). Every run first
+  requires an unchanged rewrite to give a byte-identical body; a move may then differ only in the 12 position bytes; a
+  removal is refused if a removed name is left anywhere in the body, and never removes the only player. Source never
+  written. The player state link is assumed, not seen in a real co-op save. Tested only on a made-up save (`test/saverepair.test.js`). Screen: Settings > Save
   repair, `GET`/`POST /api/repair` (`src/repairservice.js`, worker `src/saverepairworker.js`; `DemoSaveRepair` under `--demo`).
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`

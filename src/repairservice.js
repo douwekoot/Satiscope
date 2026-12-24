@@ -1,4 +1,5 @@
-// Save repair behind GET and POST /api/repair: which saves there are, who is in one, and moving a player to the HUB.
+// Save repair behind GET and POST /api/repair: which saves there are, who is in one, moving a player to the HUB and
+// removing a player.
 // A save is named by its path inside the save folder and only ever looked up in the folder's own list.
 import path from 'node:path';
 import {Worker} from 'node:worker_threads';
@@ -54,14 +55,23 @@ export class SaveRepair {
     }
 
     move(id, playerId) {
+        return this.#repair('move', id, playerId);
+    }
+
+    remove(id, playerId) {
+        return this.#repair('remove', id, playerId);
+    }
+
+    #repair(job, id, playerId) {
         return this.#one(async () => {
             const why = this.backups ? this.backups.problem() : 'No backups in this companion';
             if (why) throw new RepairRefused(why);
             const srcFile = await this.#file(id);
-            const r = await inWorker('move', {
+            const r = await inWorker(job, {
                 srcFile, playerId, outDir: path.dirname(srcFile), backupDir: path.join(this.backups.root, 'before-repair')
             });
-            return {name: path.basename(r.file, '.sav'), to: r.to};
+            const name = path.basename(r.file, '.sav');
+            return job === 'move' ? {name, to: r.to} : {name};
         });
     }
 }
@@ -73,10 +83,20 @@ export class DemoSaveRepair {
     }
 
     async inspect() {
-        return {hub: {x: 0, y: 0, z: 20}, players: [{id: 'demo-1', x: 1900, y: 980, z: -900}, {id: 'demo-2', x: 30, y: 18, z: 24}]};
+        return {
+            hub: {x: 0, y: 0, z: 20},
+            players: [
+                {id: 'demo-1', x: 1900, y: 980, z: -900, items: {total: 214, top: [{name: 'Iron Plate', n: 120}, {name: 'Wire', n: 94}]}},
+                {id: 'demo-2', x: 30, y: 18, z: 24, items: {total: 0, top: []}}
+            ]
+        };
     }
 
     async move() {
         return {name: 'Demo world (repaired)', to: {x: 0, y: 0, z: 25}};
+    }
+
+    async remove() {
+        return {name: 'Demo world (repaired)'};
     }
 }

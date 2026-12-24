@@ -121,7 +121,7 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
   * **Live factory:** with FRM's web server running on the server, switch on the live reading in the server settings and pick the server's world. Allow port 8080 on the server only from your PC.
   * **Starting a stopped server:** Satiscope can run `docker start` or `systemctl start` on the host over SSH with your own key. Log in once by hand first. Docker rights amount to root, so use a dedicated key limited to that command (`restrict,command="docker start <name>"` in `authorized_keys`). For systemd the user needs passwordless `sudo` for that one command.
 * **Overlay & Alerts** — Always-on-top minimap overlay (`Ctrl+Alt+M`) and Windows notifications for tripped fuses, low batteries, derailed trains, full storage, or a player joining or leaving.
-* **Worlds & Backups** — Automatic world following and switching, local save backups with in-app **Restore**, moving a stuck player to the HUB in a copy of a save (Settings > Save repair), and local history.
+* **Worlds & Backups** — Automatic world following and switching, local save backups with in-app **Restore**, moving a stuck player to the HUB or removing a ghost player in a copy of a save (Settings > Save repair), and local history.
 * **Security** — Binds to `127.0.0.1` only, uses read-only FRM endpoints without touching the FRM auth token, and runs Electron in a sandboxed window.
 
 ## Sharing with friends
