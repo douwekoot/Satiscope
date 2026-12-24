@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SHAPES, beltSegments, heightOf, kindOfBuilding, unitsOf} from '../web/src/map/buildings3d.js';
+import {SHAPES, beltSegments, classNamed, heightOf, kindOfBuilding, planTurn, turned, unitsOf} from '../web/src/map/buildings3d.js';
 
 test('kindOfBuilding: the shape of each machine class', () => {
     const c = (cls) => kindOfBuilding(cls);
@@ -104,4 +104,23 @@ test('a belt end at an output port meets the model\'s port, and portSides reads 
     assert.equal(r.out.deg, 90);
     assert.equal(r.in.deg, -90);
     assert.equal(r.opposite, true);
+});
+
+test('classNamed: the class of a building by its name in the game', () => {
+    const all = ['Build_StorageContainerMk1_C', 'Build_SmelterMk1_C', 'Build_ConstructorMk1_C', 'Build_OilRefinery_C', 'Build_Packager_C', 'Build_HadronCollider_C', 'Build_QuantumEncoder_C'];
+    assert.equal(classNamed('Smelter', all), 'Build_SmelterMk1_C');
+    assert.equal(classNamed('Refinery', all), 'Build_OilRefinery_C');
+    assert.equal(classNamed('Packager', all), 'Build_Packager_C');
+    assert.equal(classNamed('Particle Accelerator', all), 'Build_HadronCollider_C');
+    assert.equal(classNamed('Quantum Encoder', all), 'Build_QuantumEncoder_C');
+    assert.equal(classNamed('Assembler', all), null);
+    assert.equal(classNamed('A mod machine', all), null);
+});
+
+test('planTurn: belts leave towards +z on a floor plan', () => {
+    const near = (p, q) => p.forEach((v, i) => assert.ok(Math.abs(v - q[i]) < 1e-9, `${p} is ${q}`));
+    // A long machine (6 by 9 m) gives at the -Y end of the game, -z in the scene.
+    near(turned([0, 0, -4.5], planTurn([6, 9], [6, 9])), [0, 0, 4.5]);
+    // One that lies the other way gives at its front, +X.
+    near(turned([10, 0, 0], planTurn([20, 10], [10, 20])), [0, 0, 10]);
 });

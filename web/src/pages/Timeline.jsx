@@ -32,7 +32,7 @@ function textOf(e) {
         case 'fuse':
             return [`Fuse tripped on ${e.name.toLowerCase()}`, lasted];
         case 'derailed':
-            return [`Train ${e.name} derailed`, lasted];
+            return [`${/^train\b/i.test(e.name) ? '' : 'Train '}${e.name} derailed`, lasted]; // unnamed trains are called Train
         case 'full':
             return [`${e.name} full`, lasted];
         default:

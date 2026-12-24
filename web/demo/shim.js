@@ -52,9 +52,9 @@ const ready = realFetch(new URL('demo-data.json', document.baseURI)).then((r) =>
     const data = {...shift(rest, d.capturedAt, Date.now() - d.capturedAt), frames};
     world = data.followed;
     show(data, frame(data, 0));
-    setInterval(() => {
+    const go = (i) => {
         const before = new Set(data.frames[index].alerts.map((a) => `${a.key}|${a.time}`));
-        index = (index + 1) % data.frames.length;
+        index = i % data.frames.length;
         const f = frame(data, index);
         show(data, f);
         const fresh = f.alerts.filter((a) => !before.has(`${a.key}|${a.time}`));
@@ -63,7 +63,9 @@ const ready = realFetch(new URL('demo-data.json', document.baseURI)).then((r) =>
         emit('status', f.status);
         emit('live', f.live);
         if (fresh.length) emit('alerts', fresh);
-    }, FRAME_MS);
+    };
+    const timer = setInterval(() => go(index + 1), FRAME_MS);
+    window.demoReplay = {go, stop: () => clearInterval(timer)}; // scripts/video films with the replay in its own hand
     return data;
 });
 

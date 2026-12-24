@@ -68,6 +68,23 @@ export function kindOfBuilding(cls, name = '') {
     return tests.find(([, re]) => re.test(s))?.[0] ?? 'Generic';
 }
 
+/* Buildings whose class is not their name in the game. */
+const CLASS_NAMES = {refinery: 'oilrefinery', particleaccelerator: 'hadroncollider'};
+
+/** The class out of `classes` (Build_SmelterMk1_C) of a building known by its name in the game (Smelter), or null. */
+export function classNamed(name, classes) {
+    const plain = String(name).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const want = CLASS_NAMES[plain] ?? plain;
+    return classes.find((c) => c.replace(/^Build_|(Mk1)?_C$/g, '').toLowerCase() === want) ?? null;
+}
+
+/**
+ * Turn of a machine whose belts leave towards +z, on a ground plan where it takes `w` by `d` metres (d along the belts), for a
+ * model of `sx` by `sz` metres. Most models are long along Unreal's Y and give at -Y (docs/3d-view.md); one that fits the
+ * plan only on its side gives at its front, +X.
+ */
+export const planTurn = ([sx, sz], [w, d]) => (Math.abs(sx - w) + Math.abs(sz - d) <= Math.abs(sx - d) + Math.abs(sz - w) ? Math.PI : -Math.PI / 2);
+
 /** The tallest point of a shape in metres. */
 export const heightOf = (kind) => Math.max(...SHAPES[kind].filter((p) => p[1] !== 'void').map((p) => p[3] + (p[0] === 'b' || p[0] === 'c' ? p[6] : p[0] === 'cx' || p[0] === 'cz' ? p[5] * 2 : 0)));
 

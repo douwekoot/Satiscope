@@ -9,26 +9,27 @@ In order. Each step marked **Douwe** needs the owner. Nothing here has been done
 3. **Douwe:** decide whether the old branches are deleted. Every branch becomes public with the repository.
 4. **Douwe:** finish testing on Windows.
 5. Claude: merge `a1-test` into `dev`, the default branch.
-6. Claude: check the screenshots in `site/index.html`.
+6. Claude: check the screenshots in `site/index.html`, then film the video again ([`video.md`](video.md)).
 
 ## Going public
 
 7. **Douwe:** turn on multi-factor authentication on GitHub, if it is off.
 8. **Douwe:** make the repository public (Settings > General > Change visibility).
 9. **Douwe:** publish the website, demo and docs site ([`website.md`](website.md)). Claude can run the workflow. The website's
-   Download buttons give a 404 until the first full release (step 14) is published.
+   Download buttons give a 404 until the first full release (step 15) is published.
+10. **Douwe:** add the video to the README ([`video.md`](video.md)). Only a person can upload it.
 
 ## Signing
 
-10. Claude: add the code signing policy to the README ([`code-signing.md`](code-signing.md)).
-11. **Douwe:** send the SignPath application and wait for the answer.
-12. **Douwe:** create the SignPath project, token and variable. Claude can guide this.
+11. Claude: add the code signing policy to the README ([`code-signing.md`](code-signing.md)).
+12. **Douwe:** send the SignPath application and wait for the answer.
+13. **Douwe:** create the SignPath project, token and variable. Claude can guide this.
 
 ## First stable release
 
-13. Claude: set the version and push the `v*` tag.
-14. **Douwe:** approve both signing requests, check the installer and publish the draft release.
-15. **Douwe:** announce it.
+14. Claude: set the version and push the `v*` tag.
+15. **Douwe:** approve both signing requests, check the installer and publish the draft release.
+16. **Douwe:** announce it.
 
 ## What was checked (2026-12-24)
 

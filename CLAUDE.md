@@ -22,6 +22,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `PRODUCT.md`                                       | Users, purpose, constraints and product principles (Impeccable product context).                                                                                                                   |
 | `docs/website.md` | The public website (`site/`, satiscope.app): what is done and the launch steps. |
 | `docs/installer.md` | The Windows installer: our own screens on Inno Setup, the game setup steps, how it is tested. Update with `build/installer/` and `scripts/setup.js`. |
+| `docs/video.md` | The launch video: how to film it again, add a scene, put it in the README. |
 | `docs/versioning.md`                               | Version numbers: SemVer stored form and short display form (`0.1-a2`, `0.1-b1`, `0.1`), when they go up, release tags, dev build tags, the demo fake update.                                       |
 | `docs/work-list-format.md`                         | The `.stsc` work list file format (export/import of the Work page, `web/src/workfile.js`). Update with it.                                                                                         |
 | `docs/plugins.md` | The plugin system: manifest, permissions, safety, API, pages, curated list. Update with `src/plugins/`. |
@@ -51,6 +52,7 @@ npm run dev                # web:watch plus the companion (scripts/dev.js): edit
 npm run testing            # dev:demo plus --demo-update (a made-up newer release shows the rail update button); for the testing branch
 npm run map:bench          # times dragging, zooming and polls of the Map page on a made-up big factory (--machines, --zoom, --profile, --shots; build first)
 npm run demo:site          # public demo as static files in dist/demo-site (app + web/demo/shim.js: replays a recorded round of --demo-alerts and answers the buttons in the browser); not published anywhere. Fetches the game art into the built site only. A new app /api call or game image path needs a look there
+npm run video              # films the launch video from dist/demo-site into dist/video (docs/video.md); scenes in scripts/video/scenes.js, music and sound effects computed in sound.js; run demo:site first; -- --sound redoes only the sound
 npm run docs:site          # docs.satiscope.app as static files in dist/docs-site, from docs/user-guide.md and docs/sharing.md
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
@@ -211,7 +213,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   bounded by `budgetMs` (`complete: false` when cut short), so run it in a worker and only on request. `solveFlow` takes
   `from` (continue from an earlier result) and `quick` for the trials. `src/flowadvice.js` holds the wording. Promised gains
   are checked against the item-by-item simulation (`test/flowsuggest.test.js`), not yet against a real rebuild.
-- Rebuild page (`#/rebuild?show=<area id>`, from the area card on the Map, host only): `web/src/rebuild.js` (pure, `test/rebuild.test.js`) makes an area's lines from `live.factories` (per building and recipe, rates back to 100%), balances them, and lays floors out automatically; `rebuildview.jsx` draws isometric, top and as-built views in SVG. Plans per world in `sc-rebuild`. `GET /api/recipes` (game docs) feeds Add line. No planner or solver: the counts are the user's. Export is in the `rebuild.json` shape of `src/model.js`.
+- Rebuild page (`#/rebuild?show=<area id>`, from the area card on the Map, host only): `web/src/rebuild.js` (pure, `test/rebuild.test.js`) makes an area's lines from `live.factories` (per building and recipe, rates back to 100%), balances them, and lays floors out automatically; `rebuild3d.jsx` (three.js) draws the stacked floors with the same buildings as the 3D Map (`map/models.js`: your own game models, else drawn shapes; `classNamed` finds a model by building name, `planTurn` faces its output), `rebuildview.jsx` the top and as-built views in SVG and the isometric one without WebGL. Plans per world in `sc-rebuild`. `GET /api/recipes` (game docs) feeds Add line. No planner or solver: the counts are the user's. Export is in the `rebuild.json` shape of `src/model.js`.
 - Save on/off settings: the save parser (4.1.2) reads every on/off property of current saves as false. Read them with `isOn`
   (`src/savefacts.js`), which looks at the flag, never with `.value` directly.
 - Predicted speed layer (the simulator on the Map): `src/flowview.js` (pure) `flowView(objects, book)` turns the prediction
@@ -223,7 +225,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   machines by id, `causeGroups`, the way from a machine to its cause), `flowdraw.js` (canvas), `flow.jsx` (`useFlow`, switch,
   key, Causes tab, card parts). `flow` in `sc-map-layers`, off by default; `MapCanvas` takes `flow` and `flowWay`, skips the
   live machine and belt marks while it is on and writes `data-flow` (`off`, `on`, `way`) on its wrapper for the browser tests.
-- 3D Map view (`web/src/map/View3D.jsx`, `buildings3d.js`, `docs/3d-view.md`): the 2D/3D switch in the Map toolbar; machines and belts at real heights from `/api/flow` (`cls`, `z`, `yaw`); local game models from `/assets/models/` (never committed or shipped), hand-built shapes as fallback. `src/gamemodels.js` extracts them on the user's PC with the bundled exe (`npm run extractor:build` into `build/extractor`, `extraResources`), only while the game is closed, again after a game or Satiscope update; stopped after 20 minutes.
+- 3D Map view (`web/src/map/View3D.jsx`, `models.js`, `buildings3d.js`, `docs/3d-view.md`): the 2D/3D switch in the Map toolbar; machines and belts at real heights from `/api/flow` (`cls`, `z`, `yaw`); local game models from `/assets/models/` (never committed or shipped), hand-built shapes as fallback. `src/gamemodels.js` extracts them on the user's PC with the bundled exe (`npm run extractor:build` into `build/extractor`, `extraResources`), only while the game is closed, again after a game or Satiscope update; stopped after 20 minutes.
 - `src/saverepair.js` (+ `scripts/repair-save.js`): small repairs on a copy of a save; moving a player to the
   HUB and removing a player (character, its components, the `BP_PlayerState_C` whose `mOwnedPawn` is it). Every run first
   requires an unchanged rewrite to give a byte-identical body; a move may then differ only in the 12 position bytes; a

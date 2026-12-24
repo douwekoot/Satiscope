@@ -79,7 +79,7 @@ Compatible with any world and any mod list with FRM installed. Not affiliated wi
 
 ### Installer (recommended)
 
-Satiscope takes the machine models for the 3D map from your own game, in the background while the game is closed. The first time, it downloads the Oodle library that reads the game's files from [OodleUE](https://github.com/WorkingRobot/OodleUE).
+Satiscope takes the machine models for the 3D map and the Rebuild page from your own game, in the background while the game is closed. The first time, it downloads the Oodle library that reads the game's files from [OodleUE](https://github.com/WorkingRobot/OodleUE).
 
 Download `Satiscope-Setup-<version>.exe` from [Releases](https://github.com/douwekoot/Satiscope/releases) and run it. Windows SmartScreen may warn because the installer isn't code-signed (*More info → Run anyway*).
 
