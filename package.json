@@ -27,6 +27,7 @@
     "test:e2e": "playwright test",
     "web:build": "vite build --config web/vite.config.js",
     "demo:site": "node scripts/build-demo-site.js",
+    "docs:site": "node scripts/build-docs-site.js",
     "dev": "node scripts/dev.js",
     "dev:demo": "node scripts/dev.js --demo",
     "testing": "node scripts/dev.js --demo --demo-update",
@@ -58,6 +59,7 @@
     "dayjs": "^1.11.23",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
+    "marked": "^18.4.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "vite": "^8.4.0"

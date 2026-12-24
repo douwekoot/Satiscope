@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Satiscope</title>
 <meta name="description" content="Satiscope is a companion app for Satisfactory.">
+<link rel="canonical" href="https://satiscope.app/">
+<meta name="theme-color" content="#ff6f00">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://satiscope.app/">
+<meta property="og:site_name" content="Satiscope">
+<meta property="og:title" content="Keep track of your factory">
+<meta property="og:description" content="Satiscope is a companion app for Satisfactory.">
+<meta property="og:image" content="https://satiscope.app/img/link-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Satiscope, keep track of your factory">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -41,13 +53,13 @@ h1,h2.big{font-weight:640;font-stretch:125%;font-variation-settings:"wdth" 125;l
 h1{font-size:clamp(35px,5vw,72px);}
 .sentence{font-size:19px;line-height:1.4;margin-top:16px}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
-[data-c=orange]>.tiles{background:#ff6f00}[data-c=teal]>.tiles{background:#1f5b69}
+[data-c=orange]>.tiles{background:#ff6f00}[data-c=teal]>.tiles{background:#1f5b69}[data-c=purple]>.tiles{background:#4a3a66}
 .stage .btn{background:var(--ink);color:var(--text)}.stage .btn:hover{background:#000}
 .stage .btn.s{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}.stage .btn.s:hover{background:var(--ink);color:var(--text)}
 .stage :focus-visible{outline-color:var(--ink)}
-.how p.m{max-width:none;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 32px}
-#see{padding-top:0;min-height:0;overflow:clip}h2.big{text-wrap:balance}
-#see{color:#f5f5f5}
+.how.bare{height:50px}
+#see,#together{padding-top:0;min-height:0;overflow:clip}h2.big{text-wrap:balance}
+#see,#together{color:#f5f5f5}
 .see{position:relative;z-index:1;padding-top:160px}
 .see header{padding:0 var(--g)}.see header p{font-size:18px;line-height:1.5;margin:16px 0 0;max-width:36em;color:#d9e6e9;text-wrap:balance}
 .rows{margin-top:80px;border-top:1px solid var(--rule);padding:0 var(--g);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
@@ -60,6 +72,10 @@ h1{font-size:clamp(35px,5vw,72px);}
 .shot h3{font-weight:640;font-stretch:112%;font-variation-settings:"wdth" 112;font-size:clamp(22px,1.8vw,28px);line-height:1.22;letter-spacing:-.02em;text-wrap:balance}
 .shot figcaption p{margin-top:12px;font-size:16px;line-height:1.5;color:#d9e6e9;text-wrap:pretty}
 .shot img{display:block;width:100%;height:auto;background:var(--ground)}
+.half{padding:40px;display:flex;flex-direction:column;gap:32px}.halves{margin-top:64px;padding:0 var(--g);border-top:1px solid var(--rule);display:grid;grid-template-columns:1fr 1fr}.half{border-left:1px solid var(--rule)}.half:last-child{border-right:1px solid var(--rule)}
+.half h3{font-weight:640;font-stretch:112%;font-variation-settings:"wdth" 112;font-size:clamp(22px,1.8vw,28px);line-height:1.22;letter-spacing:-.02em}
+.half p{margin-top:12px;max-width:34em;color:#ded8ea;text-wrap:pretty}.half picture{margin-top:auto}.half img{display:block;width:100%;height:auto;background:var(--ground)}
+#together .see{padding-top:120px}#together .how{margin-top:0}
 .part{border-top:1px solid var(--border);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);padding:0 var(--g)}.part:first-child{margin-top:80px}.part:last-child{margin-bottom:80px;border-bottom:1px solid var(--border)}
 .part>h2{padding:40px 24px 40px 0}.part>:last-child{border:solid var(--border);border-width:0 1px;padding:40px}
 .part h2.big{font-size:26px;line-height:1.12;text-wrap:balance}
@@ -76,12 +92,13 @@ body{--g:20px}.bar{height:52px;padding:0}.bar>.logo{padding-left:14px}.stage{pad
 #top{min-height:clamp(540px,88svh,720px)}.copy{padding:28px var(--g) 0}h1{font-size:10vw}.sentence,.see header p,#get .sentence{font-size:17px;margin-top:12px}.row{margin-top:18px}.btn{min-height:48px}
 .how{padding:16px 20px;font-size:16px}
 .see{padding-top:64px}.see header{text-align:left}.see header p{margin-left:0}.rows{margin-top:36px;padding:0;grid-template-columns:minmax(0,1fr)}.main{border-width:0;padding:0}.shot,.shot:nth-child(even){grid-template-columns:minmax(0,1fr)}.shot:nth-child(even) figcaption{order:0}.shot{padding:32px var(--g);gap:16px}.shot:last-child{border:0}.shot figcaption p{margin-top:6px}
+.halves{margin-top:36px;padding:0;grid-template-columns:minmax(0,1fr)}.half,.half:last-child{border-width:0;padding:32px var(--g);gap:16px}.half+.half{border-top:1px solid var(--rule)}.half p{margin-top:6px}#together .see{padding-top:64px}
 .part{grid-template-columns:minmax(0,1fr);padding:40px var(--g)}.part:first-child{margin-top:0;border-top:0}.part:last-child{margin-bottom:0}.part>h2{padding:0 0 18px}.part>:last-child{border:0;padding:0}.part dl div{grid-template-columns:minmax(0,1fr)}
 #get .copy{padding-top:48px;display:block}#get .copy .row{margin-top:18px}.end .foot{padding:28px 20px 32px}.end nav{margin:0}}
 </style></head><body>
-<header class="bar"><a class="logo" href="#top" aria-label="Satiscope"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#ff6f00" d="M0 0h16v16H0z"/><path fill="#f5f5f5" d="M6 1h6v1h-6zM5 2h8v1h-8zM4 3h10v1h-10zM4 4h10v1h-10zM4 5h4v1h-4zM10 5h3v1h-3zM4 6h4v1h-4zM10 6h3v1h-3zM4 7h3v1h-3zM10 7h2v1h-2zM4 8h2v1h-2zM10 8h1v1h-1z"/><path fill="#1d1d1d" d="M2 3h2v1h-2zM2 4h2v1h-2zM2 5h2v1h-2zM8 5h2v1h-2zM13 5h2v1h-2zM2 6h2v1h-2zM8 6h2v1h-2zM13 6h2v1h-2zM2 7h2v1h-2zM7 7h3v1h-3zM12 7h3v1h-3zM2 8h2v1h-2zM6 8h4v1h-4zM11 8h4v1h-4zM1 9h14v1h-14zM1 10h14v1h-14zM1 11h2v1h-2zM5 11h2v1h-2zM9 11h2v1h-2zM13 11h2v1h-2zM1 12h2v1h-2zM5 12h2v1h-2zM9 12h2v1h-2zM13 12h2v1h-2zM1 13h14v1h-14z"/><path fill="#ffd9b8" d="M3 11h2v1h-2zM7 11h2v1h-2zM11 11h2v1h-2zM3 12h2v1h-2zM7 12h2v1h-2zM11 12h2v1h-2z"/></svg><span>Satiscope</span></a><nav aria-label="Project"><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope#readme">Readme</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a></header>
+<header class="bar"><a class="logo" href="#top" aria-label="Satiscope"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#ff6f00" d="M0 0h16v16H0z"/><path fill="#f5f5f5" d="M6 1h6v1h-6zM5 2h8v1h-8zM4 3h10v1h-10zM4 4h10v1h-10zM4 5h4v1h-4zM10 5h3v1h-3zM4 6h4v1h-4zM10 6h3v1h-3zM4 7h3v1h-3zM10 7h2v1h-2zM4 8h2v1h-2zM10 8h1v1h-1z"/><path fill="#1d1d1d" d="M2 3h2v1h-2zM2 4h2v1h-2zM2 5h2v1h-2zM8 5h2v1h-2zM13 5h2v1h-2zM2 6h2v1h-2zM8 6h2v1h-2zM13 6h2v1h-2zM2 7h2v1h-2zM7 7h3v1h-3zM12 7h3v1h-3zM2 8h2v1h-2zM6 8h4v1h-4zM11 8h4v1h-4zM1 9h14v1h-14zM1 10h14v1h-14zM1 11h2v1h-2zM5 11h2v1h-2zM9 11h2v1h-2zM13 11h2v1h-2zM1 12h2v1h-2zM5 12h2v1h-2zM9 12h2v1h-2zM13 12h2v1h-2zM1 13h14v1h-14z"/><path fill="#ffd9b8" d="M3 11h2v1h-2zM7 11h2v1h-2zM11 11h2v1h-2zM3 12h2v1h-2zM7 12h2v1h-2zM11 12h2v1h-2z"/></svg><span>Satiscope</span></a><nav aria-label="Project"><a href="https://docs.satiscope.app">Docs</a><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a></header>
 <main>
-<section class="stage" id="top" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h1>Keep track<br>of your factory</h1><p class="sentence">Satiscope is a companion app for Satisfactory.</p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a><a class="btn s" href="https://github.com/douwekoot/Satiscope">Source</a></div></div><svg class="scene" aria-hidden="true"></svg><div class="how"><p class="m"><span>0.1-a2 · 10 Dec 2026</span><span>Windows · MIT licence</span></p></div></section>
+<section class="stage" id="top" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h1>Keep track<br>of your factory</h1><p class="sentence">Satiscope is a companion app for Satisfactory.</p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a><a class="btn s" href="https://satiscope.app/demo/">Try the demo</a><a class="btn s" href="https://github.com/douwekoot/Satiscope">Source</a></div></div><svg class="scene" aria-hidden="true"></svg><div class="how bare"></div></section>
 <section class="stage" id="see" data-c="teal" aria-labelledby="about-heading"><div class="tiles" aria-hidden="true"></div><div class="see"><header>
    <h2 class="big" id="about-heading" >See what your factory needs</h2>
    <p>Keep Satiscope on a second monitor while you play. It puts problems at the top, shows where they are and says what to change.</p>
@@ -106,6 +123,18 @@ body{--g:20px}.bar{height:52px;padding:0}.bar>.logo{padding-left:14px}.stage{pad
     <h3>See what happened</h3>
     <p>Fuse trips, derailed trains, full storage and new machines, with the time and the place.</p>
    </figcaption><picture><source media="(max-width:760px)" srcset="img/timeline-small.webp" width="1120" height="1700"><img loading="lazy" decoding="async" src="img/timeline.webp" width="1664" height="1020" alt="The Timeline page with machines over time and a list of events"></picture></figure></div></div>
+</div></section>
+<section class="stage" id="together" data-c="purple" aria-labelledby="together-heading"><div class="tiles" aria-hidden="true"></div><div class="see"><header>
+   <h2 class="big" id="together-heading">Co-op and dedicated servers</h2>
+  </header>
+<div class="halves"><figure class="half" id="multiplayer"><figcaption>
+    <h3>Multiplayer</h3>
+    <p>Friends open your factory in their browser through a link. You choose who can only look and who can edit the work list.</p>
+   </figcaption><picture><source media="(max-width:760px)" srcset="img/multiplayer-small.webp" width="1120" height="1360"><img loading="lazy" decoding="async" src="img/multiplayer.webp" width="1664" height="1020" alt="The Multiplayer page: sharing is on, with two friends, their access and when their links expire"></picture></figure>
+<figure class="half" id="server"><figcaption>
+    <h3>Server</h3>
+    <p>Follow uptime, tick rate and players on a dedicated server. Save, load and restart it from the app, and keep backups on your PC.</p>
+   </figcaption><picture><source media="(max-width:760px)" srcset="img/server-small.webp" width="1120" height="1360"><img loading="lazy" decoding="async" src="img/server.webp" width="1664" height="1020" alt="The Server page: a running server with two of four players, its tick rate, uptime and mods"></picture></figure></div>
 </div><div class="how"><p>Screens show the built-in demo data. The world map image is downloaded to your PC.</p></div></section>
 <div><section class="part">   <h2 class="big">Also in the app</h2>
    <dl>
@@ -117,23 +146,21 @@ body{--g:20px}.bar{height:52px;padding:0}.bar>.logo{padding-left:14px}.stage{pad
     <div><dt>Save backups</dt><dd>Rotating copies of your three most recently played worlds.</dd></div>
     <div><dt>Game closed</dt><dd>The map is built from your newest save.</dd></div>
    </dl></section>
-<section class="part">   <h2 class="big">Local and read-only</h2>
-   <div><p class="text">Satiscope reads live data from the <a class="link" href="https://ficsit.app/mod/FicsitRemoteMonitoring">Ficsit Remote Monitoring</a> mod on your own PC and never controls the game. It runs on 127.0.0.1, and its advice comes from fixed rules, with no AI.</p></div></section>
 <section class="part">   <h2 class="big">Requirements</h2>
    <dl>
     <div><dt>Platform</dt><dd>Windows 10 or 11, as an installer or a portable build.</dd></div>
     <div><dt>Game</dt><dd>Satisfactory 1.0 or later, any world and mod list.</dd></div>
-    <div><dt>Mod</dt><dd>Ficsit Remote Monitoring. The installer can set it up through Satisfactory Mod Manager.</dd></div>
+    <div><dt>Mod</dt><dd><a class="link" href="https://ficsit.app/mod/FicsitRemoteMonitoring">Ficsit Remote Monitoring</a>. The installer can set it up through Satisfactory Mod Manager.</dd></div>
     <div><dt>Firewall</dt><dd>The mod listens on all network interfaces. The installer can add a Windows Firewall rule that blocks port 8080 inbound.</dd></div>
     <div><dt>From source</dt><dd>Node.js 22.13 or later. <code>npm start</code> runs it, <code>npm run demo</code> tries it without the game.</dd></div>
    </dl></section>
 </div>
-<section class="stage" id="get" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h2 class="big">Download Satiscope</h2><p class="sentence">Version 0.1-a2, an alpha release from 10 Dec 2026. The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm.</p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a><a class="btn s" href="https://github.com/douwekoot/Satiscope">Source</a></div></div><svg class="scene" aria-hidden="true"></svg></section>
+<section class="stage" id="get" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h2 class="big">Download Satiscope</h2><p class="sentence">The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm.</p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a><a class="btn s" href="https://github.com/douwekoot/Satiscope">Source</a></div></div><svg class="scene" aria-hidden="true"></svg></section>
 </main>
-<footer class="end"><div class="tiles" id="endtiles" aria-hidden="true"></div><div class="foot"><span>Free and open source under the MIT licence. A hobby project, not affiliated with Coffee Stain Studios.</span><nav aria-label="Project links"><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope#readme">Readme</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav></div></footer>
+<footer class="end"><div class="tiles" id="endtiles" aria-hidden="true"></div><div class="foot"><span>Free and open source under the MIT licence. A hobby project, not affiliated with Coffee Stain Studios.</span><nav aria-label="Project links"><a href="https://docs.satiscope.app">Docs</a><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav></div></footer>
 <script>{
 const stages=[...document.querySelectorAll('.stage')],still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const PAL={orange:['#ff6f00','#ff6f00','#ff6f00','#ff7c14','#f76a00','#ff8a2b'],teal:['#1f5b69','#1f5b69','#1f5b69','#24636f','#1b5361','#2b6d7b']};
+const PAL={orange:['#ff6f00','#ff6f00','#ff6f00','#ff7c14','#f76a00','#ff8a2b'],purple:['#4a3a66','#4a3a66','#4a3a66','#524170','#443460','#5a487b'],teal:['#1f5b69','#1f5b69','#1f5b69','#24636f','#1b5361','#2b6d7b']};
 const h=(i,j,s)=>{const n=Math.sin(i*12.9+j*78.2+s*37.7)*43758.5;return n-Math.floor(n)};
 const mob=()=>innerWidth<=760;let TS;
 function tiles(){const n=mob()?6:Math.round(document.documentElement.clientWidth/64);TS=document.documentElement.clientWidth/n;stages.forEach((s,k)=>{const t=s.firstElementChild,m=Math.ceil(s.offsetHeight/TS)+1;t.style.setProperty('--n',n);let o='';for(let j=0;j<m;j++)for(let i=0;i<n;i++){/* bright tiles keep to the right edge, clear of the text */const q=h(i,j,k);o+=`<i style="--a:${PAL[s.dataset.c][Math.floor((i>n*.6?q:q*.72)*6)]}"></i>`}t.innerHTML=o});

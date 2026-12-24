@@ -9,13 +9,14 @@ In order. Each step marked **Douwe** needs the owner. Nothing here has been done
 3. **Douwe:** decide whether the old branches are deleted. Every branch becomes public with the repository.
 4. **Douwe:** finish testing on Windows.
 5. Claude: merge `a1-test` into `dev`, the default branch.
-6. Claude: update the version, date and screenshots in `site/index.html`.
+6. Claude: check the screenshots in `site/index.html`.
 
 ## Going public
 
 7. **Douwe:** turn on multi-factor authentication on GitHub, if it is off.
 8. **Douwe:** make the repository public (Settings > General > Change visibility).
-9. **Douwe:** publish the website and demo ([`website.md`](website.md)). Claude can run the workflow.
+9. **Douwe:** publish the website, demo and docs site ([`website.md`](website.md)). Claude can run the workflow. The website's
+   Download buttons give a 404 until the first full release (step 14) is published.
 
 ## Signing
 
