@@ -23,7 +23,7 @@ if (run.status !== 0) process.exit(run.status ?? 1);
 const assets = JSON.parse(readFileSync(path.join(project, 'obj', 'project.assets.json'), 'utf8'));
 const folders = Object.keys(assets.packageFolders);
 const libraries = Object.entries(assets.libraries).filter(([, v]) => v.type === 'package')
-    .filter(([name]) => !name.startsWith('SixLabors.ImageSharp/')) // left out of the exe (BuildingExport.csproj)
+    .filter(([name]) => !/^(SixLabors\.ImageSharp|OodleSharp)\//.test(name)) // left out of the exe (BuildingExport.csproj)
     .map(([name, v]) => [name, v.path]);
 const dotnet = Object.values(assets.project.frameworks)[0].downloadDependencies
     ?.find((d) => d.name === 'Microsoft.NETCore.App.Runtime.win-x64');

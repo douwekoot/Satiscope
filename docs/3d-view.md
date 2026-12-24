@@ -12,6 +12,8 @@ The Map toolbar has a 2D/3D switch (`sc-map-3d`). 3D shows the Predicted speed p
 
 The game's own models are never in the repo or the installer. They are taken from the user's own game.
 
+- The game's files are Oodle compressed. The extractor downloads the library on first use (about 5 MB, pinned version and hash) and keeps `%APPDATA%/Satiscope/oodle/oodle-data-shared.dll`. If the download fails it exits with code 3 and the app tries again an hour later. See `docs/licences.md`.
+
 - The installer ships `tools/building-export` as one self-contained exe in `resources/extractor`, with `THIRD-PARTY-LICENSES.txt`. `scripts/build-extractor.js` (`npm run extractor:build`, needs the .NET 10 SDK) publishes it into `build/extractor`; `app:installer` and `app:build` run it first. It is about 100 MB installed and adds about 31 MB to the installer.
 - `src/gamemodels.js` runs it, from the companion and from the autostart watcher: 30 s after start, then every minute it checks. It runs only while the game is closed, at below-normal priority, and is stopped if the game starts or after 20 minutes (then it counts as failed). The result is swapped into `%APPDATA%/Satiscope/assets/models` when complete.
 - `models/source.json` records the Paks files (names, sizes, times) and Satiscope's version. A change extracts again. A failure is recorded in `assets/models-failed.json` and not retried until one of those changes.

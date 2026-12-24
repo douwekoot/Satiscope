@@ -39,4 +39,6 @@ tools/map-extract/obj/
 .provenmap/
 tools/building-export/bin/
 tools/building-export/obj/
+tools/oodle-shim/bin/
+tools/oodle-shim/obj/
 build/extractor/

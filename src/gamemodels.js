@@ -19,6 +19,8 @@ const EXE = 'BuildingExport.exe';
 const EXE_DIRS = [path.join(ROOT, '..', 'extractor'), path.join(ROOT, 'build', 'extractor')];
 const STAMP = 'source.json';
 const STALE_LOCK_MS = 30 * 60 * 1000;
+const NO_LIBRARY = 3; // the extractor's exit code when it could not download Oodle (tools/shared/OodleNative.cs)
+const RETRY_MS = 60 * 60 * 1000;
 const MAX_RUN_MS = 20 * 60 * 1000; // a longer run has hung; below STALE_LOCK_MS, so no second one starts beside it
 
 export const findExtractor = () => EXE_DIRS.map((d) => path.join(d, EXE)).find(existsSync) ?? null;
@@ -68,7 +70,7 @@ async function takeLock(file) {
     return false;
 }
 
-/** Runs the extractor at low priority; stops it if the game starts meanwhile or it takes too long. Resolves 'ok', 'failed' or 'stopped'. */
+/** Runs the extractor at low priority; stops it if the game starts meanwhile or it takes too long. Resolves 'ok', 'failed', 'stopped' or 'offline'. */
 function runExtractor({exe, paks, out, lock, isGameRunning, checkMs, maxMs}) {
     return new Promise((resolve) => {
         const child = spawn(exe, [paks, out], {stdio: 'ignore', windowsHide: true});
@@ -96,7 +98,7 @@ function runExtractor({exe, paks, out, lock, isGameRunning, checkMs, maxMs}) {
             resolve(result);
         };
         child.on('error', () => done('failed'));
-        child.on('exit', (code) => done(stopped ? 'stopped' : code === 0 ? 'ok' : 'failed'));
+        child.on('exit', (code) => done(stopped ? 'stopped' : code === 0 ? 'ok' : code === NO_LIBRARY ? 'offline' : 'failed'));
     });
 }
 
@@ -113,7 +115,7 @@ async function swapIn(fresh, dir) {
 
 /**
  * Extracts the models when they are missing or out of date. Returns what happened: 'unavailable' (no extractor or
- * game), 'current', 'busy', 'game-running', 'ok', 'failed' (not tried again until the signature changes) or 'stopped'.
+ * game), 'current', 'busy', 'game-running', 'ok', 'failed' (not tried again until the signature changes), 'stopped' or 'offline' (no download; tried again).
  */
 export async function updateModels({
                                        exe = findExtractor(),
@@ -152,6 +154,8 @@ export async function updateModels({
             await swapIn(fresh, dir);
             await rm(failedFile, {force: true});
             log('Machine models ready.');
+        } else if (result === 'offline') {
+            log('Could not download the library that reads the game files. Satiscope tries again later.');
         } else if (result === 'failed') {
             await writeFile(failedFile, JSON.stringify({signature: sig}));
             log('Could not get the machine models; the 3D map draws its own shapes.');
@@ -209,15 +213,18 @@ export function watchModels({log, delayMs = 30 * 1000, everyMs = 60 * 1000} = {}
     let stopped = false;
     let waiting = false;
     const tick = async () => {
+        let next = everyMs;
         try {
-            if ((await updateModels({log})) === 'game-running' && !waiting) {
+            const result = await updateModels({log});
+            if (result === 'offline') next = RETRY_MS;
+            if (result === 'game-running' && !waiting) {
                 startWaiter();
                 waiting = true;
             }
         } catch (e) {
             log?.(`Machine models: ${e.message}`);
         }
-        if (!stopped) timer = setTimeout(tick, everyMs).unref();
+        if (!stopped) timer = setTimeout(tick, next).unref();
     };
     timer = setTimeout(tick, delayMs).unref();
     return () => {
