@@ -1,6 +1,5 @@
-// Draws the desktop app icon (electron/icon.png + electron/icon.ico) in the app's design language:
-// raised grey ground, white mark. The mark is a timetable roundel: a white ring crossed by a rule, with an
-// orange tick for the one attention colour. Keep in step with web/logo.svg and Logo in web/src/App.jsx.
+// Draws the Satiscope logo, Sunrise: a white sun behind a dark factory on flat orange, in 16 x 16 pixels.
+// Writes the desktop icon (electron/icon.png, electron/icon.ico), web/logo.svg (app, favicon).
 // No game art. Pure Node (zlib), no dependencies.
 // Usage: node scripts/app-icon.js
 import {deflateSync} from 'node:zlib';
@@ -8,49 +7,91 @@ import {writeFileSync, mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 
-const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'electron');
-const GROUND = [0x28, 0x28, 0x2c]; // raised #28282c
-const WHITE = [0xf5, 0xf5, 0xf5]; // text #f5f5f5
-const ORANGE = [0xff, 0x6f, 0x00]; // orange #ff6f00
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.join(ROOT, 'electron');
+const COLOURS = {
+    '.': '#ff6f00', // orange ground
+    W: '#f5f5f5', // sun
+    '#': '#1d1d1d', // factory
+    P: '#ffd9b8', // lit windows
+};
 
-// Shape in unit coordinates (0..1). Returns the colour at a point, or null for transparent.
-function shade(x, y) {
-    const r = 0.2; // ground corner radius
-    const cx = Math.min(Math.max(x, r), 1 - r), cy = Math.min(Math.max(y, r), 1 - r);
-    if (Math.hypot(x - cx, y - cy) > r) return null;
-    const d = Math.hypot(x - 0.5, y - 0.5);
-    if (d > 0.27 && d < 0.355) return WHITE; // ring
-    if (Math.abs(y - 0.5) < 0.045 && x > 0.12 && x < 0.88) return WHITE; // rule through it
-    if (Math.abs(x - 0.5) < 0.045 && y > 0.6 && y < 0.72) return ORANGE; // orange tick below the rule
-    return GROUND;
-}
+// One character is one pixel. The orange margin keeps the dark factory off the edge, so the tile stays whole on a dark bar.
+const LOGO = `
+................
+......WWWWWW....
+.....WWWWWWWW...
+..##WWWWWWWWWW..
+..##WWWWWWWWWW..
+..##WWWW##WWW##.
+..##WWWW##WWW##.
+..##WWW###WW###.
+..##WW####W####.
+.##############.
+.##############.
+.##PP##PP##PP##.
+.##PP##PP##PP##.
+.##############.
+................
+................`.trim().split('\n');
 
-function render(size, ss = 4) {
-    const px = Buffer.alloc(size * size * 4);
+// The same logo for 24 px, the Windows taskbar at 100%: 16 pixels do not divide into 24, so it has its own drawing.
+const LOGO_24 = `
+........................
+........................
+.........WWWWWWWW.......
+.......WWWWWWWWWWWW.....
+......WWWWWWWWWWWWWW....
+...###WWWWWWWWWWWWWW....
+...###WWWWWWWWWWWWWWW...
+...###WWWWWWWWWWWWWWW...
+...###WWWWWWW###WWW###..
+...###WWWWWWW###WWW###..
+...###WWWWWWW###WWW###..
+...###WWWWWW####WW####..
+...###WWWWW#####W#####..
+...###WWWWW#####W#####..
+..####################..
+..####################..
+..##PPPP##PPPP##PPPP##..
+..##PPPP##PPPP##PPPP##..
+..##PPPP##PPPP##PPPP##..
+..####################..
+..####################..
+........................
+........................
+........................`.trim().split('\n');
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+// Whole multiples of the drawing only, so every pixel stays square and sharp.
+function render(size) {
+    const rows = size % LOGO.length === 0 ? LOGO : LOGO_24;
+    const scale = size / rows.length;
+    if (!Number.isInteger(scale)) throw new Error(`No drawing fits ${size} px`);
+    const px = Buffer.alloc(size * size * 4, 255);
     for (let j = 0; j < size; j++) {
         for (let i = 0; i < size; i++) {
-            let r = 0, g = 0, b = 0, a = 0;
-            for (let v = 0; v < ss; v++) {
-                for (let u = 0; u < ss; u++) {
-                    const c = shade((i + (u + 0.5) / ss) / size, (j + (v + 0.5) / ss) / size);
-                    if (c) {
-                        r += c[0];
-                        g += c[1];
-                        b += c[2];
-                        a++;
-                    }
-                }
-            }
-            const o = (j * size + i) * 4;
-            if (a) {
-                px[o] = r / a;
-                px[o + 1] = g / a;
-                px[o + 2] = b / a;
-                px[o + 3] = (255 * a) / (ss * ss);
-            }
+            const c = rows[Math.floor(j / scale)][Math.floor(i / scale)];
+            px.set(rgb(COLOURS[c]), (j * size + i) * 4);
         }
     }
     return png(size, px);
+}
+
+// One path per colour, one bar per run of pixels in a row.
+function svg(rows) {
+    const n = rows.length;
+    const paths = Object.entries(COLOURS).filter(([c]) => c !== '.').map(([c, fill]) => {
+        const d = rows.flatMap((row, y) => [...row.matchAll(new RegExp(`${c}+`, 'g'))]
+            .map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`)).join('');
+        return `    <path fill="${fill}" d="${d}"/>`;
+    });
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges">
+    <path fill="${COLOURS['.']}" d="M0 0h${n}v${n}H0z"/>
+${paths.join('\n')}
+</svg>
+`;
 }
 
 const CRC = new Int32Array(256).map((_, n) => {
@@ -111,4 +152,5 @@ const sizes = [16, 24, 32, 48, 64, 128, 256];
 const images = sizes.map((size) => ({size, data: render(size)}));
 writeFileSync(path.join(OUT, 'icon.png'), images.at(-1).data);
 writeFileSync(path.join(OUT, 'icon.ico'), ico(images));
-console.log(`Wrote electron/icon.png and electron/icon.ico (${sizes.join(', ')} px)`);
+writeFileSync(path.join(ROOT, 'web', 'logo.svg'), svg(LOGO));
+console.log(`Wrote electron/icon.png, electron/icon.ico (${sizes.join(', ')} px) and web/logo.svg`);

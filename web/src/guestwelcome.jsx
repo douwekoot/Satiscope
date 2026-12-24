@@ -12,7 +12,7 @@ export default function GuestWelcome({world, scope, onOpen}) {
                 padding: 24, display: 'flex', flexDirection: 'column', gap: 16,
             }}>
                 <div style={{display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600, color: C.text}}>
-                    <img src={logoUrl} width="24" height="24" alt=""/>
+                    <img src={logoUrl} width="32" height="32" alt=""/>
                     <span>Satiscope</span>
                 </div>
                 <h1 id="guest-welcome" style={{margin: 0, fontSize: 20, fontWeight: 600, lineHeight: 1.3, color: C.text}}>{world || 'Shared factory'}</h1>

@@ -50,6 +50,7 @@ import ErrorBoundary from './ErrorBoundary.jsx';
 import {useStore} from './store.js';
 import {markSeen} from './recapseen.js';
 import AppContextMenu from './contextmenu.jsx';
+import logoUrl from '../logo.svg';
 import './styles.css';
 import './pages.css';
 
@@ -153,16 +154,9 @@ function useHashPage() {
     }];
 }
 
-// The Satiscope logo: the app icon's timetable roundel (scripts/app-icon.js). Raised grey ground, white ring and rule, orange tick.
-function Logo({size = 24}) {
-    return (
-        <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="Satiscope logo">
-            <rect width="100" height="100" rx="20" fill="#28282c"/>
-            <circle cx="50" cy="50" r="31.25" fill="none" stroke="#f5f5f5" strokeWidth="8.5"/>
-            <rect x="12" y="45.5" width="76" height="9" fill="#f5f5f5"/>
-            <rect x="45.5" y="60" width="9" height="12" fill="#ff6f00"/>
-        </svg>
-    );
+// The Satiscope logo, a 16 x 16 pixel drawing from scripts/app-icon.js. Show it at 16, 32 or 48 px so its pixels stay sharp.
+function Logo({size = 32}) {
+    return <img src={logoUrl} width={size} height={size} alt="Satiscope logo"/>;
 }
 
 /* The rail's collapse control: an icon and a word on a bar at the foot of the rail, so it is seen. */

@@ -23,7 +23,7 @@ export default function GuestEnded({kind, world, updatedAt, onRetry, retrying}) 
                 padding: 24, display: 'flex', flexDirection: 'column', gap: 16,
             }}>
                 <div style={{display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600, color: C.text}}>
-                    <img src={logoUrl} width="24" height="24" alt=""/>
+                    <img src={logoUrl} width="32" height="32" alt=""/>
                     <span>Satiscope</span>
                 </div>
                 <div style={{display: 'flex', alignItems: 'center', gap: 10}}>
