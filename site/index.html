@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-prelaunch><head><meta charset="utf-8"><title>Satiscope</title>
+<html lang="en"><head><meta charset="utf-8"><title>Satiscope</title>
 <meta name="description" content="Satiscope is a companion app for Satisfactory.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -21,7 +21,7 @@ a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
 .stage{--fg:var(--ink);position:relative;min-height:clamp(660px,84vh,800px);padding:49px 0 0;overflow:hidden;display:flex;flex-direction:column;color:var(--fg)}
 .tiles{position:absolute;inset:0;z-index:0;display:grid;grid-template-columns:repeat(var(--n),1fr);align-content:start}
 .tiles i{aspect-ratio:1;background:var(--a)}
-.copy{position:relative;z-index:1;padding:clamp(48px,11vh,120px) var(--g) 0}#top .copy{text-align:center}#top .row{justify-content:center}
+.copy{position:relative;z-index:1;padding:clamp(48px,11vh,120px) var(--g) 0}
 .scene{overflow:visible;position:relative;z-index:1;margin-top:auto;display:block;width:100%}
 .how{position:relative;z-index:1;background:var(--ground);color:var(--t2);padding:14px var(--g);font-size:15px}
 .how p{text-wrap:pretty}.how b{color:var(--text);font-weight:600}
@@ -49,7 +49,7 @@ h1{font-size:clamp(35px,5vw,72px);}
 #see{padding-top:0;min-height:0;overflow:clip}h2.big{text-wrap:balance}
 #see{color:#f5f5f5}
 .see{position:relative;z-index:1;padding-top:160px}
-.see header{text-align:center;padding:0 var(--g)}.see header p{font-size:18px;line-height:1.5;margin:16px auto 0;max-width:36em;color:#d9e6e9;text-wrap:balance}
+.see header{padding:0 var(--g)}.see header p{font-size:18px;line-height:1.5;margin:16px 0 0;max-width:36em;color:#d9e6e9;text-wrap:balance}
 .rows{margin-top:80px;border-top:1px solid var(--rule);padding:0 var(--g);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
 .toc{position:sticky;top:89px;align-self:start;margin:40px 0;width:228px;max-width:calc(100% - 24px);border:1px solid var(--rule);background:#1f5b69}
 .toc a{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 16px;text-decoration:none;color:#d9e6e9}.toc a+a{border-top:1px solid var(--rule)}.toc a:hover,.toc a[aria-current]{color:#f5f5f5}
@@ -78,12 +78,10 @@ body{--g:20px}.bar{height:52px;padding:0}.bar>.logo{padding-left:14px}.stage{pad
 .see{padding-top:64px}.see header{text-align:left}.see header p{margin-left:0}.rows{margin-top:36px;padding:0;grid-template-columns:minmax(0,1fr)}.main{border-width:0;padding:0}.shot,.shot:nth-child(even){grid-template-columns:minmax(0,1fr)}.shot:nth-child(even) figcaption{order:0}.shot{padding:32px var(--g);gap:16px}.shot:last-child{border:0}.shot figcaption p{margin-top:6px}
 .part{grid-template-columns:minmax(0,1fr);padding:40px var(--g)}.part:first-child{margin-top:0;border-top:0}.part:last-child{margin-bottom:0}.part>h2{padding:0 0 18px}.part>:last-child{border:0;padding:0}.part dl div{grid-template-columns:minmax(0,1fr)}
 #get .copy{padding-top:48px;display:block}#get .copy .row{margin-top:18px}.end .foot{padding:28px 20px 32px}.end nav{margin:0}}
-/* Before public launch the repo is private: remove data-prelaunch on <html> at launch */
-[data-prelaunch] .gh{display:none!important}html:not([data-prelaunch]) .pre{display:none}
 </style></head><body>
-<header class="bar"><a class="logo" href="#top" aria-label="Satiscope"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="#28282c"/><circle cx="50" cy="50" r="31.25" fill="none" stroke="#f5f5f5" stroke-width="8.5"/><rect x="12" y="45.5" width="76" height="9" fill="#f5f5f5"/><rect x="45.5" y="60" width="9" height="12" fill="#ff6f00"/></svg><span>Satiscope</span></a><nav class="gh" aria-label="Project"><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope#readme">Readme</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl gh" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a></header>
+<header class="bar"><a class="logo" href="#top" aria-label="Satiscope"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="#28282c"/><circle cx="50" cy="50" r="31.25" fill="none" stroke="#f5f5f5" stroke-width="8.5"/><rect x="12" y="45.5" width="76" height="9" fill="#f5f5f5"/><rect x="45.5" y="60" width="9" height="12" fill="#ff6f00"/></svg><span>Satiscope</span></a><nav aria-label="Project"><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope#readme">Readme</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a></header>
 <main>
-<section class="stage" id="top" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h1>Keep track<br>of your factory</h1><p class="sentence">Satiscope is a companion app for Satisfactory.</p><div class="row gh"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a><a class="btn s" href="https://github.com/douwekoot/Satiscope">Source</a></div></div><svg class="scene" aria-hidden="true"></svg><div class="how"><p class="m"><span>0.1-a2 · 10 Dec 2026</span><span>Windows · MIT licence</span></p></div></section>
+<section class="stage" id="top" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h1>Keep track<br>of your factory</h1><p class="sentence">Satiscope is a companion app for Satisfactory.</p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a><a class="btn s" href="https://github.com/douwekoot/Satiscope">Source</a></div></div><svg class="scene" aria-hidden="true"></svg><div class="how"><p class="m"><span>0.1-a2 · 10 Dec 2026</span><span>Windows · MIT licence</span></p></div></section>
 <section class="stage" id="see" data-c="teal" aria-labelledby="about-heading"><div class="tiles" aria-hidden="true"></div><div class="see"><header>
    <h2 class="big" id="about-heading" >See what your factory needs</h2>
    <p>Keep Satiscope on a second monitor while you play. It puts problems at the top, shows where they are and says what to change.</p>
@@ -95,15 +93,15 @@ body{--g:20px}.bar{height:52px;padding:0}.bar>.logo{padding-left:14px}.stage{pad
 <figure class="shot" id="map"><figcaption>
     <h3>The whole factory on one map</h3>
     <p>Areas, machines, trains, belts, pipes and power lines, with your own pins and drawings. The numbers count problems.</p>
-   </figcaption><picture><source media="(max-width:760px)" srcset="img/map-small.webp" width="1120" height="981"><img src="img/map.webp" width="1664" height="1017" alt="The Satiscope map with factory areas, rail lines between stations, a stopped train and the map key"></picture></figure>
+   </figcaption><picture><source media="(max-width:760px)" srcset="img/map-small.webp" width="1120" height="981"><img loading="lazy" decoding="async" src="img/map.webp" width="1664" height="1017" alt="The Satiscope map with factory areas, rail lines between stations, a stopped train and the map key"></picture></figure>
 <figure class="shot" id="doctor"><figcaption>
     <h3>Doctor gives the numbers</h3>
     <p>It traces a starved or backed-up line to its cause and works out the rate to add or the clock to set.</p>
-   </figcaption><picture><source media="(max-width:760px)" srcset="img/doctor-small.webp" width="1120" height="1705"><img src="img/doctor.webp" width="1664" height="1017" alt="The Doctor page: four diagnoses, with three Smelters starved of Copper Ore selected, the rate that arrives, the rate needed and the fixes"></picture></figure>
+   </figcaption><picture><source media="(max-width:760px)" srcset="img/doctor-small.webp" width="1120" height="1705"><img loading="lazy" decoding="async" src="img/doctor.webp" width="1664" height="1017" alt="The Doctor page: four diagnoses, with three Smelters starved of Copper Ore selected, the rate that arrives, the rate needed and the fixes"></picture></figure>
 <figure class="shot" id="power"><figcaption>
     <h3>Power before the fuse blows</h3>
     <p>Consumption, capacity and batteries over time, with a forecast of when you reach the limit.</p>
-   </figcaption><picture><source media="(max-width:760px)" srcset="img/power-small.webp" width="1120" height="1465"><img src="img/power.webp" width="1664" height="1017" alt="The Power page: Consumption 3,194 MW of 12,324 MW Capacity, a graph over time and batteries at 79 percent"></picture></figure></div></div>
+   </figcaption><picture><source media="(max-width:760px)" srcset="img/power-small.webp" width="1120" height="1465"><img loading="lazy" decoding="async" src="img/power.webp" width="1664" height="1017" alt="The Power page: Consumption 3,194 MW of 12,324 MW Capacity, a graph over time and batteries at 79 percent"></picture></figure></div></div>
 </div><div class="how"><p>Screens show the built-in demo data. With your own game the map also has the world map image, downloaded to your PC.</p></div></section>
 <div><section class="part">   <h2 class="big">Also in the app</h2>
    <dl>
@@ -125,9 +123,9 @@ body{--g:20px}.bar{height:52px;padding:0}.bar>.logo{padding-left:14px}.stage{pad
     <div><dt>From source</dt><dd>Node.js 22.13 or later. <code>npm start</code> runs it, <code>npm run demo</code> tries it without the game.</dd></div>
    </dl></section>
 </div>
-<section class="stage" id="get" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h2 class="big gh">Download Satiscope</h2><h2 class="big pre">Not public yet</h2><p class="sentence pre">Satiscope is in alpha testing. The download will be here at public launch.</p><p class="sentence gh">Version 0.1-a2, an alpha release from 10 Dec 2026. The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm.</p><div class="row gh"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a><a class="btn s" href="https://github.com/douwekoot/Satiscope">Source</a></div></div><svg class="scene" aria-hidden="true"></svg></section>
+<section class="stage" id="get" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h2 class="big">Download Satiscope</h2><p class="sentence">Version 0.1-a2, an alpha release from 10 Dec 2026. The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm.</p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a><a class="btn s" href="https://github.com/douwekoot/Satiscope">Source</a></div></div><svg class="scene" aria-hidden="true"></svg></section>
 </main>
-<footer class="end"><div class="tiles" id="endtiles" aria-hidden="true"></div><div class="foot"><span>Free and open source under the MIT licence. A hobby project, not affiliated with Coffee Stain Studios.</span><nav class="gh" aria-label="Project links"><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope#readme">Readme</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav></div></footer>
+<footer class="end"><div class="tiles" id="endtiles" aria-hidden="true"></div><div class="foot"><span>Free and open source under the MIT licence. A hobby project, not affiliated with Coffee Stain Studios.</span><nav aria-label="Project links"><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope#readme">Readme</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav></div></footer>
 <script>{
 const stages=[...document.querySelectorAll('.stage')],still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const PAL={orange:['#ff6f00','#ff6f00','#ff6f00','#ff7c14','#f76a00','#ff8a2b'],teal:['#1f5b69','#1f5b69','#1f5b69','#24636f','#1b5361','#2b6d7b']};
