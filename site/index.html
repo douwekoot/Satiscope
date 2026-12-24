@@ -16,7 +16,7 @@ a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
 :focus-visible{outline:3px solid var(--text);outline-offset:3px}
 .bar{position:fixed;z-index:5;left:0;right:0;top:0;height:49px;border-bottom:1px solid var(--border);display:flex;align-items:stretch;background:var(--ground);color:var(--text);font-size:15px}
 .bar>a,.bar>div{display:flex;align-items:center;padding:0 18px;text-decoration:none}
-.logo{gap:10px;font-weight:600;font-size:16px}.logo svg{width:26px;height:26px}
+.logo{gap:10px;font-weight:600;font-size:16px}.logo svg{width:32px;height:32px}
 .bar .dl{background:var(--text);color:var(--ink);font-weight:600}.bar .dl:hover{background:#fff}
 .stage{--fg:var(--ink);position:relative;min-height:clamp(660px,84vh,800px);padding:49px 0 0;overflow:hidden;display:flex;flex-direction:column;color:var(--fg)}
 .tiles{position:absolute;inset:0;z-index:0;display:grid;grid-template-columns:repeat(var(--n),1fr);align-content:start}
@@ -79,33 +79,38 @@ body{--g:20px}.bar{height:52px;padding:0}.bar>.logo{padding-left:14px}.stage{pad
 .part{grid-template-columns:minmax(0,1fr);padding:40px var(--g)}.part:first-child{margin-top:0;border-top:0}.part:last-child{margin-bottom:0}.part>h2{padding:0 0 18px}.part>:last-child{border:0;padding:0}.part dl div{grid-template-columns:minmax(0,1fr)}
 #get .copy{padding-top:48px;display:block}#get .copy .row{margin-top:18px}.end .foot{padding:28px 20px 32px}.end nav{margin:0}}
 </style></head><body>
-<header class="bar"><a class="logo" href="#top" aria-label="Satiscope"><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="#28282c"/><circle cx="50" cy="50" r="31.25" fill="none" stroke="#f5f5f5" stroke-width="8.5"/><rect x="12" y="45.5" width="76" height="9" fill="#f5f5f5"/><rect x="45.5" y="60" width="9" height="12" fill="#ff6f00"/></svg><span>Satiscope</span></a><nav aria-label="Project"><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope#readme">Readme</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a></header>
+<header class="bar"><a class="logo" href="#top" aria-label="Satiscope"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#ff6f00" d="M0 0h16v16H0z"/><path fill="#f5f5f5" d="M6 1h6v1h-6zM5 2h8v1h-8zM4 3h10v1h-10zM4 4h10v1h-10zM4 5h4v1h-4zM10 5h3v1h-3zM4 6h4v1h-4zM10 6h3v1h-3zM4 7h3v1h-3zM10 7h2v1h-2zM4 8h2v1h-2zM10 8h1v1h-1z"/><path fill="#1d1d1d" d="M2 3h2v1h-2zM2 4h2v1h-2zM2 5h2v1h-2zM8 5h2v1h-2zM13 5h2v1h-2zM2 6h2v1h-2zM8 6h2v1h-2zM13 6h2v1h-2zM2 7h2v1h-2zM7 7h3v1h-3zM12 7h3v1h-3zM2 8h2v1h-2zM6 8h4v1h-4zM11 8h4v1h-4zM1 9h14v1h-14zM1 10h14v1h-14zM1 11h2v1h-2zM5 11h2v1h-2zM9 11h2v1h-2zM13 11h2v1h-2zM1 12h2v1h-2zM5 12h2v1h-2zM9 12h2v1h-2zM13 12h2v1h-2zM1 13h14v1h-14z"/><path fill="#ffd9b8" d="M3 11h2v1h-2zM7 11h2v1h-2zM11 11h2v1h-2zM3 12h2v1h-2zM7 12h2v1h-2zM11 12h2v1h-2z"/></svg><span>Satiscope</span></a><nav aria-label="Project"><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope#readme">Readme</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a></header>
 <main>
 <section class="stage" id="top" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h1>Keep track<br>of your factory</h1><p class="sentence">Satiscope is a companion app for Satisfactory.</p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest">Download</a><a class="btn s" href="https://github.com/douwekoot/Satiscope">Source</a></div></div><svg class="scene" aria-hidden="true"></svg><div class="how"><p class="m"><span>0.1-a2 · 10 Dec 2026</span><span>Windows · MIT licence</span></p></div></section>
 <section class="stage" id="see" data-c="teal" aria-labelledby="about-heading"><div class="tiles" aria-hidden="true"></div><div class="see"><header>
    <h2 class="big" id="about-heading" >See what your factory needs</h2>
    <p>Keep Satiscope on a second monitor while you play. It puts problems at the top, shows where they are and says what to change.</p>
   </header>
-<div class="rows"><nav class="toc" id="toc" aria-label="Pages of the app"><a href="#dashboard">Dashboard</a><a href="#map">Map</a><a href="#doctor">Doctor</a><a href="#power">Power</a></nav><div class="main"><figure class="shot" id="dashboard"><figcaption>
+<div class="rows"><nav class="toc" id="toc" aria-label="Pages of the app"><a href="#dashboard">Dashboard</a><a href="#map">Map</a><a href="#doctor">Doctor</a><a href="#flow">Flow</a><a href="#timeline">Timeline</a></nav><div class="main"><figure class="shot" id="dashboard"><figcaption>
     <h3>Problems come first</h3>
     <p>No power, stopped trains and short supply are listed on one page, each with the machine and the place.</p>
-   </figcaption><picture><source media="(max-width:760px)" srcset="img/dashboard-small.webp" width="1120" height="1687"><img src="img/dashboard.webp" width="1664" height="1017" alt="The Satiscope dashboard: a list of ten problems, with two machines without power selected and shown on a small map"></picture></figure>
+   </figcaption><picture><source media="(max-width:760px)" srcset="img/dashboard-small.webp" width="1120" height="1700"><img src="img/dashboard.webp" width="1664" height="1020" alt="The Satiscope dashboard: a list of ten problems, with two machines without power selected and shown on a small map"></picture></figure>
 <figure class="shot" id="map"><figcaption>
     <h3>The whole factory on one map</h3>
     <p>Areas, machines, trains, belts, pipes and power lines, with your own pins and drawings. The numbers count problems.</p>
-   </figcaption><picture><source media="(max-width:760px)" srcset="img/map-small.webp" width="1120" height="981"><img loading="lazy" decoding="async" src="img/map.webp" width="1664" height="1017" alt="The Satiscope map with factory areas, rail lines between stations, a stopped train and the map key"></picture></figure>
+   </figcaption><picture><source media="(max-width:760px)" srcset="img/map-small.webp" width="1120" height="1040"><img loading="lazy" decoding="async" src="img/map.webp" width="1664" height="1020" alt="The Satiscope map with factory areas, rail lines between stations, a stopped train and the map key"></picture></figure>
 <figure class="shot" id="doctor"><figcaption>
     <h3>Doctor gives the numbers</h3>
     <p>It traces a starved or backed-up line to its cause and works out the rate to add or the clock to set.</p>
-   </figcaption><picture><source media="(max-width:760px)" srcset="img/doctor-small.webp" width="1120" height="1705"><img loading="lazy" decoding="async" src="img/doctor.webp" width="1664" height="1017" alt="The Doctor page: four diagnoses, with three Smelters starved of Copper Ore selected, the rate that arrives, the rate needed and the fixes"></picture></figure>
-<figure class="shot" id="power"><figcaption>
-    <h3>Power before the fuse blows</h3>
-    <p>Consumption, capacity and batteries over time, with a forecast of when you reach the limit.</p>
-   </figcaption><picture><source media="(max-width:760px)" srcset="img/power-small.webp" width="1120" height="1465"><img loading="lazy" decoding="async" src="img/power.webp" width="1664" height="1017" alt="The Power page: Consumption 3,194 MW of 12,324 MW Capacity, a graph over time and batteries at 79 percent"></picture></figure></div></div>
+   </figcaption><picture><source media="(max-width:760px)" srcset="img/doctor-small.webp" width="1120" height="1700"><img loading="lazy" decoding="async" src="img/doctor.webp" width="1664" height="1020" alt="The Doctor page: four diagnoses, with three Smelters starved of Copper Ore selected, the rate that arrives, the rate needed and the fixes"></picture></figure>
+<figure class="shot" id="flow"><figcaption>
+    <h3>Follow every item</h3>
+    <p>Rates from ore to end product, for the whole world or one factory. Pick an item to see what holds it back.</p>
+   </figcaption><picture><source media="(max-width:760px)" srcset="img/flow-small.webp" width="1120" height="1700"><img loading="lazy" decoding="async" src="img/flow.webp" width="1664" height="1020" alt="The Flow page, a diagram of items from ore to end product with Copper Ingot picked"></picture></figure>
+<figure class="shot" id="timeline"><figcaption>
+    <h3>See what happened</h3>
+    <p>Fuse trips, derailed trains, full storage and new machines, with the time and the place.</p>
+   </figcaption><picture><source media="(max-width:760px)" srcset="img/timeline-small.webp" width="1120" height="1700"><img loading="lazy" decoding="async" src="img/timeline.webp" width="1664" height="1020" alt="The Timeline page with machines over time and a list of events"></picture></figure></div></div>
 </div><div class="how"><p>Screens show the built-in demo data. With your own game the map also has the world map image, downloaded to your PC.</p></div></section>
 <div><section class="part">   <h2 class="big">Also in the app</h2>
    <dl>
     <div><dt>Trains and storage</dt><dd>Every train and container, with item balances per world, area and floor.</dd></div>
+    <div><dt>Power</dt><dd>Consumption, capacity and batteries over time, with a forecast of when you reach the limit.</dd></div>
     <div><dt>Work list</dt><dd>Your tasks by phase or project, linked to places on the map.</dd></div>
     <div><dt>Alerts</dt><dd>Windows notifications for blown fuses, empty batteries, derailed trains and full storage.</dd></div>
     <div><dt>Minimap overlay</dt><dd>An optional small map on top of the game, centred on you.</dd></div>
