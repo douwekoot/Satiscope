@@ -1527,10 +1527,6 @@ export default function MapPage({go}) {
             {flowOn ? null : <Flex align="center" gap={8}><span className="keycount" aria-hidden="true">3</span>Number of problems in an
                 area</Flex>}
             <Divider style={{margin: '2px 0'}}/>
-            <div className="ktitle">Reading the map</div>
-            <div className="sub">A number on a marker counts the machines merged into it at this zoom.</div>
-            <div className="sub">Letters and numbers along the edges name the grid squares: columns A to H, rows 1 to 8.</div>
-            <Divider style={{margin: '2px 0'}}/>
             <div className="ktitle">Lines</div>
             <Flex align="center" gap={8}><KeyMark sev="pipe"/>Pipeline</Flex><Flex align="center" gap={8}><KeyMark
             sev="tube"/>Hypertube</Flex>
