@@ -106,7 +106,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Release pipeline and auto-update | Partly: installer and updater only |
 | Project website | Partly: design chosen, not live |
 | Public demo site | Not started |
-| Launch README and screenshots | Not started |
+| Launch README and screenshots | Partly: screenshots in the README |
 | Languages | Not started |
 | Prometheus endpoint | After launch |
 
