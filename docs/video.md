@@ -10,7 +10,7 @@ npm run demo:site                    # the app it films
 npm run video                        # all scenes, about 2.5 minutes, into dist/video/satiscope.mp4
 npm run video -- --only Map,Doctor   # some scenes again, joined with the others
 npm run video -- --stills --fps 12   # pictures only, about 20 seconds
-npm run video -- --sound             # the music and sound effects again under the same pictures
+npm run video -- --sound             # only the music and sound effects, under the same pictures
 ```
 
 It needs ffmpeg on the PATH and Playwright's Chromium. The result is not committed, because the Map scene shows the game's world map.
@@ -30,9 +30,14 @@ that folder. The models are game art: never commit them.
 
 ## Sound
 
-`scripts/video/sound.js` computes the music and effects, so no samples or licences are involved. Every scene is a whole number of half bars long,
-so the music starts a bar on each cut. `PARTS` says which instruments play in each scene. The effects follow what happens in the scene: clicks,
-zooming, the tripped fuse and the tiles.
+The music is Scaling Up by Ruskerdax, in `scripts/video/music/`. It is
+[CC0](https://opengameart.org/content/scaling-up), so it may be used and committed. The musician asks for a credit and to be told where the
+track appears: put "Music: Scaling Up by Ruskerdax" under the video in the README.
+
+`scripts/video/sound.js` puts the track under the picture, so its new part starts on the first cut. Every scene is a whole number of half
+bars long, so each cut falls on a beat. For another track, change `TRACK` and `BEAT` there and film all scenes again. The effects are computed
+in the same file and follow what happens in the scene: clicks, zooming, the tripped fuse, the tiles and the train. `EFFECTS` sets how loud
+they are.
 
 ## In the README
 

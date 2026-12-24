@@ -5,7 +5,7 @@
 //                       moved scene changes the strip of the others: film them all.
 //   --fps 60            frames per second (15 is enough for a quick look)
 //   --stills            save a few pictures per scene instead of filming
-//   --sound             make the music and sound effects again (sound.js) under the pictures already filmed
+//   --sound             put the music and sound effects (sound.js) under the pictures already filmed again
 // Needs ffmpeg on the PATH and Playwright's Chromium (PLAYWRIGHT_CHROMIUM: another one). Nothing is published.
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -18,7 +18,7 @@ import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {chromium} from '@playwright/test';
 import {scenes} from './scenes.js';
-import {BEAT, soundtrack} from './sound.js';
+import {BEAT, RATE, TRACK, soundtrack} from './sound.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..', '..');
@@ -257,10 +257,10 @@ async function film(browser, base, scene, index) {
         await wipe(true);
     }
     await scene.film(s);
-    // Whole half bars, so the music can start a bar on every cut.
+    // Whole half bars, to the nearest frame, so every cut falls on a beat of the music.
     const last = index === scenes.length - 1, half = BEAT * 2;
     const closing = last ? 0 : Math.round(CUT_MS / STEP) * STEP;
-    await s.hold(Math.ceil((s.time + closing) / half - 1e-3) * half - closing - s.time);
+    await s.hold(Math.round(Math.ceil((s.time + closing) / half - 1e-3) * half / STEP) * STEP - closing - s.time);
     if (!last) {
         await tiles(index);
         await wipe(false);
@@ -301,7 +301,11 @@ if (!args.stills) {
     await writeFile(list, scenes.map((s) => `file '${s.name}.mp4'\n`).join(''));
     const silent = path.join(OUT, 'silent.mp4'), wav = path.join(OUT, 'sound.wav'), video = path.join(OUT, 'satiscope.mp4');
     if (!args.sound) await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-pix_fmt', 'yuv420p', silent]).done;
-    await writeFile(wav, soundtrack(await Promise.all(scenes.map(async (s) => JSON.parse(await readFile(path.join(OUT, `${s.name}.json`), 'utf8'))))));
+    const music = path.join(OUT, 'music.f32');
+    await ffmpeg(['-i', path.join(HERE, TRACK.file), '-f', 'f32le', '-ac', '2', '-ar', String(RATE), music]).done;
+    const raw = await readFile(music);
+    const cuts = await Promise.all(scenes.map(async (s) => JSON.parse(await readFile(path.join(OUT, `${s.name}.json`), 'utf8'))));
+    await writeFile(wav, soundtrack(cuts, new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4)));
     await ffmpeg(['-i', silent, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', video]).done;
     console.log(`${path.relative(ROOT, video)}: ${((await stat(video)).size / 1048576).toFixed(1)} MB`);
 }
