@@ -50,6 +50,7 @@ npm run demo:site          # public demo as static files in dist/demo-site (app 
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run buildings:extract  # real building models from the installed game's Paks into %APPDATA%/Satiscope/assets/models (.NET 10 SDK; docs/3d-view.md)
+npm run extractor:build    # publish tools/building-export as a self-contained exe into build/extractor (.NET 10 SDK); app:installer runs it
 npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
 npm run flow:check         # factory simulator against the newest save: predicted machine speeds next to the ones the save measured (reads files only; --save, --state, --docs, --why <id>, --json)
 npm run flow:suggest       # rebuild suggestions for the newest save, ranked by predicted gain (reads files only; --save, --state, --docs, --top, --seconds, --json)
@@ -215,7 +216,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   machines by id, `causeGroups`, the way from a machine to its cause), `flowdraw.js` (canvas), `flow.jsx` (`useFlow`, switch,
   key, Causes tab, card parts). `flow` in `sc-map-layers`, off by default; `MapCanvas` takes `flow` and `flowWay`, skips the
   live machine and belt marks while it is on and writes `data-flow` (`off`, `on`, `way`) on its wrapper for the browser tests.
-- 3D Map view (`web/src/map/View3D.jsx`, `buildings3d.js`, `docs/3d-view.md`): the 2D/3D switch in the Map toolbar; machines and belts at real heights from `/api/flow` (`cls`, `z`, `yaw`); local game models from `/assets/models/` (never committed), hand-built shapes as fallback.
+- 3D Map view (`web/src/map/View3D.jsx`, `buildings3d.js`, `docs/3d-view.md`): the 2D/3D switch in the Map toolbar; machines and belts at real heights from `/api/flow` (`cls`, `z`, `yaw`); local game models from `/assets/models/` (never committed or shipped), hand-built shapes as fallback. `src/gamemodels.js` extracts them on the user's PC with the bundled exe (`npm run extractor:build` into `build/extractor`, `extraResources`), only while the game is closed, again after a game or Satiscope update.
 - `src/saverepair.js` (+ `scripts/repair-save.js`): small repairs on a copy of a save; so far only moving a player to
   the HUB. Every run first requires an unchanged rewrite to give a byte-identical body, then that only the 12 position
   bytes differ. Source never written. Tested only on a made-up save (`test/saverepair.test.js`). Screen: Settings > Save

@@ -10,9 +10,15 @@ The Map toolbar has a 2D/3D switch (`sc-map-3d`). 3D shows the Predicted speed p
 
 ## Game models
 
-The game's own models are never in the repo. `npm run buildings:extract` (needs the .NET 10 SDK) reads the installed game's Paks with `tools/building-export` and writes `.glb` files and `index.json` to `%APPDATA%/Satiscope/assets/models`. The companion serves them at `/assets/models/`. Without them the view uses the fallback shapes.
+The game's own models are never in the repo or the installer. They are taken from the user's own game.
 
-Use `-- --list` to list buildings and `-- --dump Build_ConstructorMk1` to diagnose one.
+- The installer ships `tools/building-export` as one self-contained exe in `resources/extractor`, with `THIRD-PARTY-LICENSES.txt`. `scripts/build-extractor.js` (`npm run extractor:build`, needs the .NET 10 SDK) publishes it into `build/extractor`; `app:installer` and `app:build` run it first. It is about 100 MB installed and adds about 31 MB to the installer.
+- `src/gamemodels.js` runs it, from the companion and from the autostart watcher: 30 s after start, then every minute it checks. It runs only while the game is closed, at below-normal priority, and is stopped if the game starts. The result is swapped into `%APPDATA%/Satiscope/assets/models` when complete.
+- `models/source.json` records the Paks files (names, sizes, times) and Satiscope's version. A change extracts again. A failure is recorded in `assets/models-failed.json` and not retried until one of those changes.
+- With no game found, no extractor or a failed run, the view uses the fallback shapes.
+- Without autostart, a Satiscope that is only open while the game runs never extracts.
+
+From source, `npm run buildings:extract` still exports by hand; `-- --list` lists buildings and `-- --dump Build_ConstructorMk1` diagnoses one.
 
 ## Looks and speed
 
@@ -26,4 +32,4 @@ The turn is proven by `test/buildings3d.test.js`: an off-centre point of a model
 
 ## Not verified
 
-The exporter has not run against real game files. Whether the models face the way `ports()` says belts leave. The sign of the yaw turn has only been reasoned out, not seen on a real model.
+The shipped exe and the background run have not run on Windows against the real game. Whether the models face the way `ports()` says belts leave. The sign of the yaw turn has only been reasoned out, not seen on a real model.

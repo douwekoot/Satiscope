@@ -1,6 +1,7 @@
 // Exports the machine models of the installed game (smelters, constructors, miners, generators, storage ...) as glTF
 // binaries, one per building class, plus index.json. Local use only: the models are game art (Coffee Stain Studios),
-// stay in your own Satiscope folder and are never committed or shipped.
+// stay in your own Satiscope folder and are never committed or shipped. The app ships this program as an exe
+// (scripts/build-extractor.js) and runs it in the background (src/gamemodels.js).
 // Usage: dotnet run --project tools/building-export -- <Paks folder> <output folder> [--list] [--dump <Build_Name>] [--only <regex>]
 using System.Text.Json;
 using System.Text.RegularExpressions;

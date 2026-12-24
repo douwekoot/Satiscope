@@ -39,6 +39,7 @@ import {gameRunning} from './game.js';
 import {Updater, DemoUpdater} from './updater.js';
 import {loadRecipeBook} from './recipes.js';
 import {IconStore} from './icons.js';
+import {watchModels} from './gamemodels.js';
 import {VehicleWatch, vehicleSummary} from './vehicles.js';
 import {SinkWatch} from './sink.js';
 import {PluginHost, localGet} from './plugins/host.js';
@@ -134,6 +135,7 @@ export async function startCore(o = {}) {
     const updater = once || !serve ? null : demo ? (demoUpdate ? new DemoUpdater(o.updates) : null) : new Updater(o.updates, {log: (m) => log(m)});
 
     let server = null;
+    let stopModels = null;
     let plugins = null;
     if (serve && !once) {
         // Recipe rates and names from the installed game's docs file, for the pages shown from a save (src/recipes.js).
@@ -292,6 +294,7 @@ export async function startCore(o = {}) {
         await plugins.start().catch((e) => log(`Plugins unavailable (${e.message}); continuing without them.`));
         if (demoMenu) server.setGameRunning(true);
         updater?.start();
+        if (!demo) stopModels = watchModels({log});
         server.startGameWatch();
         server.loadCached(); // the last known state, until the game answers
         server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
@@ -450,6 +453,7 @@ export async function startCore(o = {}) {
             } catch { /* nothing to lose but a minute */
             }
             updater?.stop();
+            stopModels?.();
             await plugins?.stop();
             await server?.close();
             history?.close();
