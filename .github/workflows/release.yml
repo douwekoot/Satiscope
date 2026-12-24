@@ -254,5 +254,7 @@ jobs:
         run: |
           pre=""
           [[ "$VERSION" == *-* ]] && pre="--prerelease"
-          gh release create "$GITHUB_REF_NAME" Satiscope-Setup-* --repo "$GITHUB_REPOSITORY" --draft $pre \
+          # The same file under a fixed name, for the website's download button (releases/latest/download/...).
+          cp "Satiscope-Setup-$VERSION.exe" Satiscope-Setup.exe
+          gh release create "$GITHUB_REF_NAME" Satiscope-Setup-* Satiscope-Setup.exe --repo "$GITHUB_REPOSITORY" --draft $pre \
             --verify-tag --title "$VERSION" --notes ""

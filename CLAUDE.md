@@ -52,6 +52,7 @@ npm run testing            # dev:demo plus --demo-update (a made-up newer releas
 npm run map:bench          # times dragging, zooming and polls of the Map page on a made-up big factory (--machines, --zoom, --profile, --shots; build first)
 npm run demo:site          # public demo as static files in dist/demo-site (app + web/demo/shim.js: replays a recorded round of --demo-alerts and answers the buttons in the browser); not published anywhere. Fetches the game art into the built site only. A new app /api call or game image path needs a look there
 npm run video              # films the launch video from dist/demo-site into dist/video (docs/video.md); scenes in scripts/video/scenes.js; run demo:site first
+npm run docs:site          # docs.satiscope.app as static files in dist/docs-site, from docs/user-guide.md and docs/sharing.md
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run buildings:extract  # real building models from the installed game's Paks into %APPDATA%/Satiscope/assets/models (.NET 10 SDK; docs/3d-view.md)
@@ -405,7 +406,8 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - `site/`: the public website (satiscope.app), one static page with self-hosted fonts, published to GitHub Pages by
   `.github/workflows/site.yml`, run by hand only (not before public launch). The design is the "Keep track of your factory" artifact
   (`claude.ai/artifact/Vh2u1nRxoJZHEYw1AaVuDz`): take its current version as the source. Its GitHub links only work once
-  the repo is public; retake the screenshots and update the version at launch.
+  the repo is public. No version number on the page: the Download buttons open `releases/latest/download/Satiscope-Setup.exe`, a fixed-name copy that `release.yml` adds.
+- `docs-site/` + `scripts/build-docs-site.js` (`npm run docs:site`): docs.satiscope.app, built from `docs/user-guide.md` and `docs/sharing.md`, so those two files are public pages. Hosting: `docs/website.md`.
 - `web/`: the new app, React 18 + Ant Design 6 + Vite (`web/vite.config.js`, output `public/app/`, served at `/` and
   `/app`; `/map` is the old map page, and `/` falls back to it until the app is built). Hash routing (`#/dashboard`,
   `#/map?show=<alert>`). `companion.jsx` is the data provider (`/api/live`, `/api/alerts`, SSE `/api/events`, lazy
