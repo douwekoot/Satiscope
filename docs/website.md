@@ -35,46 +35,13 @@ In order:
 
 ## Docs site at launch
 
-GitHub Pages allows one custom domain per repository, so the docs need a second, small public repository.
+GitHub Pages allows one custom domain per repository, so the docs have a second, small public repository.
 
-1. Create the public repository `douwekoot/satiscope-docs` with the workflow below as `.github/workflows/docs.yml`.
-2. Its Settings > Pages: set Source to GitHub Actions. Run the workflow.
-3. Set Custom domain to `docs.satiscope.app`. Then add a `CNAME` on `docs` to `douwekoot.github.io` at Name.com.
-4. Tick Enforce HTTPS once the certificate is ready.
+The repository [`douwekoot/satiscope-docs`](https://github.com/douwekoot/satiscope-docs) exists and is public since 2026-12-24.
+It holds a readme, the licence and `.github/workflows/docs.yml`, which checks out this repository and runs `npm run docs:site`.
+The workflow runs only by hand and fails until this repository is public.
 
-The workflow reads the docs from the public Satiscope repository every night, so nobody has to copy them.
-
-```yaml
-name: Docs
-on:
-  workflow_dispatch:
-  schedule:
-    - cron: '17 3 * * *'
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          repository: douwekoot/Satiscope
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - run: npm ci --ignore-scripts
-      - run: npm run docs:site
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist/docs-site
-      - id: deploy
-        uses: actions/deploy-pages@v4
-```
+1. In satiscope-docs, Settings > Pages: set Source to GitHub Actions. Run the Docs workflow.
+2. Set Custom domain to `docs.satiscope.app`. Then add a `CNAME` on `docs` to `douwekoot.github.io` at Name.com.
+3. Tick Enforce HTTPS once the certificate is ready.
+4. Add a nightly run to the workflow (`schedule`, cron `17 3 * * *`), so changed docs go online by themselves.
