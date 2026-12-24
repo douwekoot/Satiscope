@@ -51,4 +51,5 @@ free fan tool. Not read: the terms inside the press kit download, and the game's
   It is not Coffee Stain's statement.
 - Before the demo goes online, ask Coffee Stain at `support@coffeestain.se`, the address on the press page. Without a
   yes, publish it without the map, icons and models.
-- The app and the demo site have no "not affiliated with Coffee Stain Studios" line. The README and the website do.
+- The "not affiliated with Coffee Stain Studios" line is in the README, on the website and on the Settings page of the
+  app and the demo.

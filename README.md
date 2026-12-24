@@ -193,7 +193,7 @@ Project Link: [https://github.com/douwekoot/Satiscope](https://github.com/douwek
 * [@etothepii/satisfactory-file-parser](https://www.npmjs.com/package/@etothepii/satisfactory-file-parser)
 * [Ant Design](https://ant.design/) & [three.js](https://threejs.org/)
 * [Satisfactory Wiki](https://satisfactory.wiki.gg/) (world map image)
-* [Roboto](https://fonts.google.com/specimen/Roboto) (Apache 2.0)
+* [Roboto](https://fonts.google.com/specimen/Roboto) (SIL OFL 1.1)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
