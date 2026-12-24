@@ -114,7 +114,7 @@ export async function movePlayerToHub({srcFile, playerId, outDir, backupDir = ou
     return {file, backup, from, to: metres(target)};
 }
 
-/** The players and HUB of a save file, after the same rewrite check a repair makes. */
+/** The players and HUB of a save file. Only reads it: the slow rewrite check is left to the repair itself. */
 export async function inspectSave(srcFile) {
-    return playersOf((await loadChecked(srcFile)).save);
+    return playersOf((await parse(path.basename(srcFile, '.sav'), await readFile(srcFile))).save);
 }

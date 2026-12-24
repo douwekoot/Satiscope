@@ -22,7 +22,7 @@ export class SaveRepair {
     constructor({saveDir = defaultSaveDir(), backups = null} = {}) {
         this.saveDir = saveDir ? path.resolve(saveDir) : null;
         this.backups = backups; // SaveBackups: the original is copied into its folder before a repair
-        this.busy = false;
+        this.queue = Promise.resolve();
     }
 
     async #files() {
@@ -36,14 +36,11 @@ export class SaveRepair {
         return {saves, problem: this.backups?.problem() ?? null};
     }
 
-    async #one(job) {
-        if (this.busy) throw new RepairRefused('Another save is still being read');
-        this.busy = true;
-        try {
-            return await job();
-        } finally {
-            this.busy = false;
-        }
+    // One job at a time: picking another save while one is read waits for it instead of failing.
+    #one(job) {
+        const done = this.queue.then(job);
+        this.queue = done.catch(() => {});
+        return done;
     }
 
     async #file(id) {
