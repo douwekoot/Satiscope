@@ -6,6 +6,7 @@ import {message} from 'antd';
 import {setWorldScope, storeKey} from './worldscope.js';
 import {configureBoard, loadBoard, noteBoard} from './boardstore.js';
 import GuestEnded from './guestended.jsx';
+import GuestWelcome from './guestwelcome.jsx';
 
 const Ctx = createContext(null);
 export const useCompanion = () => useContext(Ctx);
@@ -33,7 +34,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Asks the host's share whether it still answers: null = yes, 'rejected' = a 401 (link revoked, expired or replaced), 'stopped' = no answer.
 const probeShare = () => fetch('/api/status', {cache: 'no-store', signal: AbortSignal.timeout(8000)}).then((r) => (r.status === 401 ? 'rejected' : r.ok || r.status === 429 ? null : 'stopped')).catch(() => 'stopped');
 
-// A friend's link: { name, scope, world }; null on the host's own page (404). A dropped request must not make a friend's
+// A shared page, by invite link or ({ general: true }) by the address alone: { name, scope, world }; null on the host's own page (404). A dropped request must not make a friend's
 // page act as the host's, so it is asked again.
 async function whoAmI() {
     for (let i = 0; i < 5; i++) {
@@ -189,6 +190,28 @@ export function CompanionProvider({children}) {
         };
     }, []);
 
+    // The host can switch what anyone with the address may do while the page is open. A failed ask changes nothing.
+    useEffect(() => {
+        if (!me) return undefined;
+        const id = setInterval(() => fetch('/share/me').then((r) => (r.ok ? r.json() : null)).then((d) => {
+            if (!d || (d.scope === me.scope && !!d.general === !!me.general)) return;
+            guestRef.current = d;
+            configureBoard({guest: d});
+            setMe(d);
+        }).catch(() => {
+        }), 30000);
+        return () => clearInterval(id);
+    }, [me]);
+
+    const [welcomed, setWelcomed] = useState(() => !!localStorage.getItem('sc-guest-seen'));
+    const welcome = useCallback(() => {
+        try {
+            localStorage.setItem('sc-guest-seen', '1');
+        } catch { /* it then shows again next time */
+        }
+        setWelcomed(true);
+    }, []);
+
     // Polling for a friend whose link has no live stream: status and live every 3 s (the server answers 304 when nothing changed).
     useEffect(() => {
         if (!polling) return undefined;
@@ -253,7 +276,7 @@ export function CompanionProvider({children}) {
         [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server, me, polling, plugins],
     );
     // Nothing renders before the first status: until it names the world, a page could write into the wrong one's stores.
-    return <Ctx.Provider value={value}>{(status || unreachable) && me !== undefined && (boardReady || unreachable) ? (ended ? <GuestEnded kind={ended} world={status?.health?.world} updatedAt={updatedAt} onRetry={retry} retrying={retrying}/> : children) : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;
+    return <Ctx.Provider value={value}>{(status || unreachable) && me !== undefined && (boardReady || unreachable) ? (ended ? <GuestEnded kind={ended} world={status?.health?.world} updatedAt={updatedAt} onRetry={retry} retrying={retrying}/> : me?.general && !welcomed ? <GuestWelcome world={status?.health?.world} scope={me.scope} onOpen={welcome}/> : children) : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;
 }
 
 // The static layers (belts, rails, power lines, about 1 MB): loaded on first use and again when the companion reloads them.

@@ -5,6 +5,7 @@ import {useState} from 'react';
 import {Button, Flex, Input, List, Modal, Popconfirm, Select, Space, Typography} from 'antd';
 import {DeleteOutlined, EditOutlined} from '@ant-design/icons';
 import {useStore} from '../store.js';
+import {canWriteBoard} from '../boardstore.js';
 
 export const NO_CAT = 'none';
 export const areaKey = (areaId) => `a:${areaId}`;
@@ -60,7 +61,7 @@ export function useCategories(world) {
 }
 
 /** The category select on an area's card, with "New category…" that asks for a name in place. */
-export function CategoryPick({areaKey: key, C}) {
+function CategoryPickEditor({areaKey: key, C}) {
     const [adding, setAdding] = useState(false);
     const [name, setName] = useState('');
     const cur = C.catOf(key);
@@ -156,4 +157,9 @@ export function ManageCategories({open, onClose, C, message}) {
             </Space.Compact>
         </Modal>
     );
+}
+
+/** Nothing to change on a view-only link. */
+export function CategoryPick(props) {
+    return canWriteBoard() ? <CategoryPickEditor {...props}/> : null;
 }

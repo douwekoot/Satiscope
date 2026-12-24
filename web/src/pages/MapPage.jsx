@@ -642,7 +642,7 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, t
             {s.zoom || s.box || s.doctor ? <Flex gap={8} wrap style={{marginTop: 12}}>
                 {s.zoom ? <Button size="small" icon={<ZoomInOutlined/>} onClick={() => onZoom(o)}>Zoom in</Button> : null}
                 {s.box ? <Button size="small" icon={<ZoomInOutlined/>} onClick={() => onZoom(o, s.box)}>Zoom to area</Button> : null}
-                {s.box ? <Button size="small" onClick={onIcon}>Change icon</Button> : null}
+                {s.box && canWriteBoard() ? <Button size="small" onClick={onIcon}>Change icon</Button> : null}
                 {s.doctor ? <Button size="small" icon={<MedicineBoxOutlined/>} onClick={() => go('doctor', s.doctor)}>Open
                     in Doctor</Button> : null}
             </Flex> : null}
@@ -1191,7 +1191,8 @@ export default function MapPage({go}) {
         icon: layers.includes(v) ? <EyeInvisibleOutlined/> : <EyeOutlined/>,
         label: `${layers.includes(v) ? 'Hide' : 'Show'} ${l.toLowerCase()}`
     }], () => toggleLayer(v));
-    const pinCtx = withContext([
+    const canEdit = canWriteBoard(); // false on a view-only link: nothing that adds or changes pins, drawings or networks
+    const pinCtx = !canEdit ? undefined : withContext([
         {key: 'add', icon: <PushpinOutlined/>, label: placing ? 'Stop placing' : 'Add a pin'},
         {type: 'divider'},
         {key: 'export', label: 'Export pins', icon: <DownloadOutlined/>, disabled: !pins.length},
@@ -1475,9 +1476,9 @@ export default function MapPage({go}) {
                 <span className="allnone"><Button size="small" type="text"
                                                   onClick={() => CATS.setHidden([])}>All</Button><span
                     aria-hidden="true">|</span><Button size="small" type="text"
-                                                       onClick={() => CATS.setHidden([NO_CAT, ...CATS.cats.map((c) => c.id)])}>None</Button><span
+                                                       onClick={() => CATS.setHidden([NO_CAT, ...CATS.cats.map((c) => c.id)])}>None</Button>{canWriteBoard() ? <><span
                     aria-hidden="true">|</span><Button size="small" type="text"
-                                                       onClick={() => setManageCats(true)}>Manage</Button></span></Flex>
+                                                       onClick={() => setManageCats(true)}>Manage</Button></> : null}</span></Flex>
                 <Flex vertical
                       gap={4}>{[...CATS.cats.map((c) => [c.id, c.name, CATS.count(c.id)]), [NO_CAT, 'Uncategorised', M.areas.length + pins.filter((p) => p.box && !p.shape).length - Object.keys(CATS.of).filter((k) => CATS.catOf(k)).length]].map(([id, label, n]) => (
                     <Checkbox key={id} checked={!CATS.hiddenList.includes(id)}
@@ -1486,21 +1487,21 @@ export default function MapPage({go}) {
                 ))}</Flex></div>
             <div><Flex justify="space-between" align="center" style={{marginBottom: 6}}>
                 <div className="ktitle">Networks</div>
-                <span className="allnone"><Button size="small" type="text"
+                <span className="allnone">{canWriteBoard() ? <><Button size="small" type="text"
                                                   onClick={() => setNewNet(true)}>New</Button><span
-                    aria-hidden="true">|</span><Button size="small" type="text"
+                    aria-hidden="true">|</span></> : null}<Button size="small" type="text"
                                                        onClick={() => N.setHidden([])}>All</Button><span
                     aria-hidden="true">|</span><Button size="small" type="text"
-                                                       onClick={() => N.setHidden(N.nets.map((n) => n.id))}>None</Button><span
+                                                       onClick={() => N.setHidden(N.nets.map((n) => n.id))}>None</Button>{canWriteBoard() ? <><span
                     aria-hidden="true">|</span><Button size="small" type="text"
-                                                       onClick={() => setManageNets(true)}>Manage</Button></span></Flex>
+                                                       onClick={() => setManageNets(true)}>Manage</Button></> : null}</span></Flex>
                 {N.nets.length ? <Flex vertical gap={4}>{N.nets.map((n) => (
                         <Checkbox key={n.id} checked={!N.hidden.includes(n.id)}
                                   onChange={() => N.setHidden(N.hidden.includes(n.id) ? N.hidden.filter((h) => h !== n.id) : [...N.hidden, n.id])}>
                             <span className="linedot"
                                   style={{background: n.color}}/>{n.name || `${NET_LAYERS[n.layer]} network`}
                         </Checkbox>))}</Flex> :
-                    <div className="sub" style={{marginLeft: 0}}>Click a line on the map to colour its network.</div>}
+                    <div className="sub" style={{marginLeft: 0}}>{canWriteBoard() ? 'Click a line on the map to colour its network.' : 'No coloured networks.'}</div>}
             </div>
             <div>
                 <div className="ktitle" style={{marginBottom: 2}}>Filters</div>
@@ -1564,7 +1565,7 @@ export default function MapPage({go}) {
                        aria-label="Find an area, machine, train, station or pin"
                        placeholder="Find an area, machine, train, station or pin" allowClear/>
             </AutoComplete>
-            <Tooltip
+            {canEdit ? <><Tooltip
                 title={placing ? 'Click the map to place the pin (Esc to cancel)' : 'Add a pin: click the button, then the map'}>
                 <Button icon={<PushpinOutlined/>} aria-pressed={!!placing} type={placing ? 'primary' : 'default'}
                         onContextMenu={pinCtx}
@@ -1572,7 +1573,7 @@ export default function MapPage({go}) {
             </Tooltip>
             <Dropdown menu={pinMenu} trigger={['click']} placement="bottomLeft">
                 <Button icon={<Tabler name="shape" size={14}/>} onContextMenu={pinCtx}>Draw / Area <DownOutlined style={{fontSize: 10}}/></Button>
-            </Dropdown>
+            </Dropdown></> : null}
             <input ref={fileIn} type="file" accept="application/json,.json" hidden onChange={(e) => {
                 importPins(e.target.files?.[0]);
                 e.target.value = '';
@@ -1680,7 +1681,7 @@ export default function MapPage({go}) {
                                    onEdit={(e) => {
                                        setPicked(null);
                                        setEdit(e);
-                                   }}/> : picked.kind === 'area' ? <>{M.areaById[picked.areaId] ?
+                                   }}/> : picked.kind === 'area' ? <>{M.areaById[picked.areaId] && !guest ?
                          <AreaEditBlock key={picked.areaId} area={M.areaById[picked.areaId]} message={msg}
                                         onSaved={(anchor) => setAreaAnchor(anchor)}
                                         onDrawBox={(anchor, name) => {
@@ -1727,7 +1728,7 @@ export default function MapPage({go}) {
                         </div>
                     ) : (
                     <Dropdown trigger={['contextMenu']} menu={{
-                        items: [{key: 'pin', label: 'Add pin here', icon: <PushpinOutlined/>}],
+                        items: canEdit ? [{key: 'pin', label: 'Add pin here', icon: <PushpinOutlined/>}] : [],
                         onClick: () => ctxAt.current && startPin(...ctxAt.current)
                     }}>
                         <div className="bigmapwrap">

@@ -1,22 +1,31 @@
-// The strip a friend sees under the page title: whose factory it is, what the link allows, and how the data arrives.
-import {Flex, Tag} from 'antd';
+// Rail block on a shared page: whose factory it is, what you may do, and how the data arrives. Collapsed rail: the icon,
+// with the same text in a tooltip.
+import {Tooltip} from 'antd';
+import {ShareAltOutlined} from '@ant-design/icons';
 import {useCompanion} from './companion.jsx';
 import {C} from './theme.js';
 
-export default function GuestBar() {
+export default function GuestNote({collapsed}) {
     const c = useCompanion();
     if (!c.guest) return null;
     const world = c.status?.health?.world;
-    const can = c.guest.scope === 'board' ? 'view the factory and edit Work' : 'view the factory';
-    const state = c.polling
-        ? {label: 'Updates every 3 s', glyph: <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5l4.5 9h-9z" fill="none" stroke="currentColor" strokeWidth="1.4"/></svg>}
-        : !c.connected
-            ? {label: 'Connecting', glyph: <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>}
-            : null;
+    const lines = [
+        c.guest.scope === 'board' ? 'You can edit Work' : 'View only',
+        c.polling ? 'Updates every 3 s' : !c.connected ? 'Connecting' : null,
+    ].filter(Boolean);
+    const title = world || 'Shared factory';
     return (
-        <Flex align="center" gap={12} wrap style={{background: C.raised, border: `1px solid ${C.border}`, borderRadius: 4, padding: '6px 12px', margin: '0 0 12px', color: C.text2}}>
-            <span style={{flex: 1, minWidth: 0}}>{world ? `${world}, shared by the host. ` : 'Shared by the host. '}You can {can}.</span>
-            {state ? <Tag icon={state.glyph} bordered style={{display: 'inline-flex', alignItems: 'center', gap: 6, margin: 0}}>{state.label}</Tag> : null}
-        </Flex>
+        <Tooltip title={collapsed ? [title, ...lines].join(', ') : null} placement="right">
+            <div className="guestnote" role="note" aria-label="Shared with you" tabIndex={collapsed ? 0 : undefined}
+                 style={{display: 'flex', gap: 10, alignItems: 'flex-start', justifyContent: collapsed ? 'center' : 'flex-start', padding: collapsed ? '10px 0' : '10px 16px', borderTop: `1px solid ${C.border}`, color: C.text2, fontSize: 12}}>
+                <ShareAltOutlined aria-hidden="true" style={{fontSize: 14, marginTop: 2}}/>
+                {collapsed ? null : (
+                    <div style={{minWidth: 0}}>
+                        <div style={{color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{title}</div>
+                        {lines.map((l) => <div key={l}>{l}</div>)}
+                    </div>
+                )}
+            </div>
+        </Tooltip>
     );
 }

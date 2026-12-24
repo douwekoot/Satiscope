@@ -662,8 +662,17 @@ if (!app.requestSingleInstanceLock()) {
     app.whenReady().then(async () => {
         Menu.setApplicationMenu(null);
         fixDevShortcut();
-        // The map needs no camera, microphone, notifications or the like.
-        session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+        // The map needs no camera, microphone, notifications or the like. The one exception is writing to the clipboard
+        // (the Copy buttons), for the app's own page only: not for frames inside it, such as plugin pages.
+        const copying = (permission, url, mainFrame) => {
+            try {
+                return permission === 'clipboard-sanitized-write' && mainFrame === true && new URL(url).origin === `http://127.0.0.1:${PORT}`;
+            } catch {
+                return false;
+            }
+        };
+        session.defaultSession.setPermissionRequestHandler((_wc, perm, cb, details) => cb(copying(perm, details?.requestingUrl, details?.isMainFrame)));
+        session.defaultSession.setPermissionCheckHandler((_wc, perm, origin, details) => copying(perm, details?.requestingUrl || origin, details?.isMainFrame));
         if (!USE_WINDOW) return browserMode();
         // Started by hand: build the (hidden) window while the companion starts, so the map loads the moment it answers.
         // Attached: no window until the companion is there, since it may take minutes.

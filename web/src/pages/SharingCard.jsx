@@ -132,7 +132,7 @@ function AddFriend({expiryDays, onClose, onMade, copy}) {
                         <Button icon={<CopyOutlined/>} onClick={() => copy(link, 'Link copied')}>Copy</Button>
                     </Flex>
                     <Typography.Paragraph type="secondary" style={{marginTop: 8}}>
-                        Copy it now. It is not shown again.
+                        It must be opened within 24 hours. You can copy it again from the list.
                     </Typography.Paragraph>
                     <Flex justify="flex-end" style={{marginTop: 20}}>
                         <Button onClick={onClose}>Done</Button>
@@ -245,10 +245,12 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
     const running = t.state === 'running';
     const o = info.options || {};
 
-    const newLink = (inv) => post('/api/share/rotate', {id: inv.id})
+    // "Copy link" gives the same link again; "Make new link" replaces it and the old one stops working.
+    const getLink = (inv, what) => post(`/api/share/${what}`, {id: inv.id})
         .then((d) => {
             apply(d);
-            return copy(d.link, 'Link copied');
+            return copy(d.link, what === 'rotate' ? 'New link copied. The old one no longer works.'
+                : d.renewed ? 'A new link was copied. The earlier one no longer works.' : 'Link copied');
         })
         .catch((e) => message.error(e.message || NO_ANSWER));
 
@@ -336,6 +338,13 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
                 {on && !running ? <AddressRow address={info.address} save={(url) => act('/api/share/address', {url: url?.trim() || null}, 'Address saved')}/> : null}
                 {on ? (
                     <>
+                        <Row label="Anyone with the address" hint={info.guestAccess === 'board'
+                            ? 'They can change the Work list, signed Guest. Back to Viewer when sharing stops.'
+                            : 'They see your factory and player positions. Friend links add their own name and access.'}>
+                            <Segmented aria-label="Anyone with the address" value={info.guestAccess ?? 'read'}
+                                       options={[{label: 'Viewer', value: 'read'}, {label: 'Editor', value: 'board'}]}
+                                       onChange={(access) => act('/api/share/guests', {access})}/>
+                        </Row>
                         <Flex justify="space-between" align="center" style={{marginTop: 16, marginBottom: 8}}>
                             <Typography.Text strong>Friends</Typography.Text>
                             <Button type="primary" onClick={() => setAddOpen(true)}>Add friend</Button>
@@ -359,21 +368,24 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
                                        title: '',
                                        key: 'actions',
                                        align: 'right',
-                                       width: 44,
-                                       render: (_, i) => (
+                                       width: 140,
+                                       render: (_, i) => (<Flex gap={4} justify="flex-end">
+                                           <Button size="small" icon={<CopyOutlined/>} disabled={i.expired} onClick={() => getLink(i, 'link')}
+                                                   aria-label={`Copy link for ${i.name}`}>Copy link</Button>
                                            <Dropdown trigger={['click']} placement="bottomRight" menu={{
                                                items: [
-                                                   {key: 'copy', label: 'Copy new link'},
+                                                   {key: 'rotate', label: 'Make new link'},
                                                    {key: 'revoke', label: 'Revoke', danger: true},
                                                ],
                                                onClick: ({key}) => {
-                                                   if (key === 'copy') newLink(i);
-                                                   else act('/api/share/revoke', {id: i.id}, `${i.name} revoked`);
+                                                   if (key === 'rotate') getLink(i, 'rotate');
+                                                   else act('/api/share/revoke', {id: i.id}, info.guestAccess === 'board'
+                                                       ? `${i.name} revoked. Anyone with the address can still edit Work.` : `${i.name} revoked`);
                                                },
                                            }}>
                                                <Button type="text" size="small" icon={<EllipsisOutlined/>} aria-label={`Actions for ${i.name}`}/>
                                            </Dropdown>
-                                       ),
+                                       </Flex>),
                                    },
                                ]}/>
                         {addOpen ? (

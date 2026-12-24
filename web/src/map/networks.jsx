@@ -10,6 +10,7 @@ import {DeleteOutlined, EditOutlined} from '@ant-design/icons';
 import {useStore} from '../store.js';
 import {DRAW_COLORS} from './draw.jsx';
 import {NET_LAYERS, isReservedNetColor, networkOf, optOf, safeNetColor} from './netcore.js';
+import {canWriteBoard} from '../boardstore.js';
 
 export {NET_LAYERS, isReservedNetColor, linesInBox, networkOf, optOf, resolveNetworks, safeNetColor} from './netcore.js';
 
@@ -67,7 +68,7 @@ function Swatches({value, onChange}) {
 }
 
 /** The Network block under a selected line: size, name, colour, the "Through ..." switches, Save, Edit lines by hand. */
-export function NetworkBlock({S, line, ctx, N, resolved, onEdit}) {
+function NetworkBlockEditor({S, line, ctx, N, resolved, onEdit}) {
     const layer = line.layer;
     const mine = resolved.find((n) => n.lines.some((l) => l.id === line.id));
     // Draft switches: nothing changes in the saved network until Save changes.
@@ -250,4 +251,9 @@ export function ManageNetworks({open, onClose, N, message, flyTo, resolved = []}
             <Space/>
         </Modal>
     );
+}
+
+/** Nothing to change on a view-only link. */
+export function NetworkBlock(props) {
+    return canWriteBoard() ? <NetworkBlockEditor {...props}/> : null;
 }

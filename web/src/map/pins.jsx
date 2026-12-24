@@ -9,6 +9,7 @@ import {C} from '../theme.js';
 import {fmt} from '../common.jsx';
 import {cellOf} from './MapCanvas.jsx';
 import {tablerPaths} from '../tabler.jsx';
+import {canWriteBoard} from '../boardstore.js';
 
 export const PIN_KINDS = ['Note', 'To build', 'Resource', 'Danger', 'Base'];
 const SHAPE_IDS = ['rect', 'ellipse', 'line', 'arrow', 'text']; // map drawings (map/draw.jsx) are pins with a `shape`
@@ -346,7 +347,7 @@ export function PinInfo({pin, onClose, onEdit, onMove, onDelete, tasks}) {
                   {key: 'delete', icon: <DeleteOutlined/>, label: 'Delete', danger: true},
                   {type: 'divider'},
                   {key: 'close', icon: <CloseOutlined/>, label: 'Close details'},
-              ], (key) => ({edit: onEdit, move: onMove, delete: onDelete, close: onClose})[key]?.())}
+              ].filter((i) => canWriteBoard() || i.key === 'close'), (key) => ({edit: onEdit, move: onMove, delete: onDelete, close: onClose})[key]?.())}
               extra={<Button size="small" type="text" aria-label="Close details" icon={<CloseOutlined/>}
                              onClick={onClose}/>}>
             <div className="dlead">
@@ -371,13 +372,13 @@ export function PinInfo({pin, onClose, onEdit, onMove, onDelete, tasks}) {
                 </div>
             </div>
             {tasks}
-            <Flex gap={8} wrap style={{marginTop: 12}}>
+            {canWriteBoard() ? <Flex gap={8} wrap style={{marginTop: 12}}>
                 <Button size="small" icon={<EditOutlined/>} onClick={onEdit}>Edit</Button>
                 {movable ? <Button size="small" icon={<AimOutlined/>} onClick={onMove}>Move</Button> : null}
                 <Popconfirm title="Delete this pin?" okText="Delete" cancelText="Keep" onConfirm={onDelete}>
                     <Button size="small" icon={<DeleteOutlined/>}>Delete</Button>
                 </Popconfirm>
-            </Flex>
+            </Flex> : null}
         </Card>
     );
 }
