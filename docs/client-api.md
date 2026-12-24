@@ -32,9 +32,9 @@ Routes on the share port:
 - Board: `GET /api/board` for every friend; `POST /api/board` with board access only (`403` otherwise).
 - App files: `/`, `/app`, `/app/assets/*`, `/ink.js`, `/fonts/*.woff2`, `/assets/*.jpg`, `/assets/res/*.png`.
 
-Anything else is `404`. A wrong `Host` gets `421`, and a missing cookie gets `401`.
+Anything else is `404`. A wrong `Host` gets `421`. A cookie that no longer matches gets `401`; no cookie means a guest.
 
-Limits: 20 requests per second per session with a burst of 40 (`429`), and separately for the app's files (page, scripts, fonts, small images) 10 per second with a burst of 80, and for the world map images 1 per 5 seconds with a burst of 6; `/api/static` also allows 1 new copy per 10 s with a burst of 3 per session; 150 requests in flight (`503 Busy`); redeem at 10 tries per minute per IP and 120 in all (`429`); 3 devices per link, the oldest is dropped; 3 event streams per session and 100 in all; 20 invites at most; history at 4 new queries per 10 s for all friends, ranges up to 31 days, at most 1000 points; board bodies up to 256 KiB.
+Limits: 20 requests per second per session with a burst of 40 (`429`), and separately for the app's files (page, scripts, fonts, small images) 10 per second with a burst of 80, and for the world map images 1 per 5 seconds with a burst of 6; `/api/static` also allows 1 new copy per 10 s with a burst of 3 per session; 150 requests in flight (`503 Busy`); redeem at 10 tries per minute per IP and 120 in all (`429`); 3 devices per link, the oldest is dropped; 3 event streams per session and 100 in all; 20 invites at most; history at 4 new queries per 10 s for all friends (2 for all guests), ranges up to 31 days (1 day for guests), at most 1000 points; board bodies up to 256 KiB. Guests also share 75 requests in flight, 30 event streams, 1 board write per 5 s with a burst of 10, and a shared bucket per class.
 
 Host routes on the main port: `GET /api/share` returns `{guestAccess, on, port, address, addressFromTunnel, offAt, options, tunnel, discord, invites}`. The POST routes take same-Origin JSON only.
 
