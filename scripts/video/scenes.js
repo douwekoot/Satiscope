@@ -116,7 +116,10 @@ export const scenes = [
             await only('get', `#get .copy{display:block;padding-top:120px}#get h2{font-size:72px}#get .sentence{font-size:26px;margin-top:22px}
                 #get .scene{margin-top:auto}#get .how{display:block!important}`)(s);
             await s.app.locator('#get').evaluate((get) => {
-                get.querySelector('.sentence').textContent = 'satiscope.app';
+                // The address stands out like the website's dark button.
+                const link = get.querySelector('.sentence');
+                link.textContent = 'satiscope.app';
+                link.style.cssText = 'width:max-content;margin-top:32px;padding:16px 28px;background:var(--ink);color:var(--text);font-size:34px;font-weight:600;line-height:1.2';
                 const foot = Object.assign(document.createElement('div'), {className: 'how'});
                 foot.innerHTML = `<p>${document.querySelector('.foot span').textContent}</p>`;
                 get.append(foot);

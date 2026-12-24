@@ -474,7 +474,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   `sc-pins-<world>` (world name from `/api/status` health, else `default`; id, x, y in metres, title, note, kind,
   created), drawn on top by `drawPins` and hit-tested first; no server write. The old map page stays at `/map` until it
   is retired. Tokens in `theme.js` follow `docs/design-language.md`. The logo (`Logo` in `App.jsx`, favicon
-  `web/logo.svg`) is the app icon from `scripts/app-icon.js`, which writes the svg: change it there and run `npm run app:icon`. Show it at 16, 32 or 48 px. react, antd, icons and the
+  `web/logo.svg`) is the app icon from `scripts/app-icon.js`, which writes the svg: change it there and run `npm run app:icon`. Show it at 16, 32 or 48 px, or at 24 px (sidebar) with its own drawing `web/logo-24.svg`. react, antd, icons and the
   font are devDependencies because the bundle contains them. Alerts while the window is not focused are Ant
   notifications (`App.jsx`); in-app feedback is an Ant message, max 3. On All tasks the rule-based suggestions show
   until "Show suggested" is switched off (`sc-work-show-suggested`, on by default; the Suggested and project views

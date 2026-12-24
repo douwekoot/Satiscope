@@ -1,5 +1,5 @@
 // Draws the Satiscope logo, Sunrise: a white sun behind a dark factory on flat orange, in 16 x 16 pixels.
-// Writes the desktop icon (electron/icon.png, electron/icon.ico), web/logo.svg (app, favicon).
+// Writes the desktop icon (electron/icon.png, electron/icon.ico), web/logo.svg (app, favicon) and web/logo-24.svg (sidebar).
 // No game art. Pure Node (zlib), no dependencies.
 // Usage: node scripts/app-icon.js
 import {deflateSync} from 'node:zlib';
@@ -35,7 +35,7 @@ const LOGO = `
 ................
 ................`.trim().split('\n');
 
-// The same logo for 24 px, the Windows taskbar at 100%: 16 pixels do not divide into 24, so it has its own drawing.
+// The same logo for 24 px, the app's sidebar and the Windows taskbar at 100%: 16 pixels do not divide into 24, so it has its own drawing.
 const LOGO_24 = `
 ........................
 ........................
@@ -153,4 +153,5 @@ const images = sizes.map((size) => ({size, data: render(size)}));
 writeFileSync(path.join(OUT, 'icon.png'), images.at(-1).data);
 writeFileSync(path.join(OUT, 'icon.ico'), ico(images));
 writeFileSync(path.join(ROOT, 'web', 'logo.svg'), svg(LOGO));
-console.log(`Wrote electron/icon.png, electron/icon.ico (${sizes.join(', ')} px) and web/logo.svg`);
+writeFileSync(path.join(ROOT, 'web', 'logo-24.svg'), svg(LOGO_24));
+console.log(`Wrote electron/icon.png, electron/icon.ico (${sizes.join(', ')} px), web/logo.svg and web/logo-24.svg`);

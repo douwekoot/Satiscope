@@ -51,6 +51,7 @@ import {useStore} from './store.js';
 import {markSeen} from './recapseen.js';
 import AppContextMenu from './contextmenu.jsx';
 import logoUrl from '../logo.svg';
+import logo24Url from '../logo-24.svg'; // its own drawing: 16 pixels do not divide into 24
 import './styles.css';
 import './pages.css';
 
@@ -157,9 +158,9 @@ function useHashPage() {
     }];
 }
 
-// The Satiscope logo, a 16 x 16 pixel drawing from scripts/app-icon.js. Show it at 16, 32 or 48 px so its pixels stay sharp.
+// The Satiscope logo from scripts/app-icon.js. Show it at 16, 32 or 48 px, or at 24 px with its own drawing, so its pixels stay sharp.
 function Logo({size = 32}) {
-    return <img src={logoUrl} width={size} height={size} alt="Satiscope logo"/>;
+    return <img src={size === 24 ? logo24Url : logoUrl} width={size} height={size} alt="Satiscope logo"/>;
 }
 
 /* The rail's collapse control: an icon and a word on a bar at the foot of the rail, so it is seen. */
@@ -178,7 +179,7 @@ function SiderTrigger({collapsed}) {
 function Brand({collapsed}) {
     return (
         <div className="brand">
-            <Logo/>
+            <Logo size={24}/>
             {collapsed ? null : <span>Satiscope</span>}
         </div>
     );
