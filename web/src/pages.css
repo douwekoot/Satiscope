@@ -658,7 +658,7 @@ button.fig:hover {
 }
 
 .mapbar {
-    padding: 0 24px;
+    padding: 8px 24px 0;
 }
 
 .content.mappage .mapstage {
