@@ -5,7 +5,7 @@
 // Storage: with a dir, one file per world, board-<first 16 hex of sha256(world)>.json, so the world name never becomes
 // part of a path. Memory only when dir is null.
 import {createHash} from 'node:crypto';
-import {copyFileSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync} from 'node:fs';
+import {copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 
 export const BOARD_KEYS = ['sc-work-done', 'sc-work-extra', 'sc-work-projects', 'sc-work-user', 'sc-work-phases'];
@@ -124,6 +124,20 @@ export class BoardStore {
             copyFileSync(file, `${file}.before-editors`);
         } catch { /* no board yet */
         }
+    }
+
+    /** Delete a world's board, with the copies made of its file. */
+    forget(world) {
+        const name = worldName(world);
+        this.#worlds.delete(name);
+        if (!this.#dir) return;
+        const file = fileName(name);
+        let all = [];
+        try {
+            all = readdirSync(this.#dir);
+        } catch { /* no boards yet */
+        }
+        for (const f of all) if (f === file || f.startsWith(`${file}.`)) rmSync(path.join(this.#dir, f), {force: true});
     }
 
     read(world) {

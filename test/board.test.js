@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, readdirSync} from 'node:fs';
+import {mkdtempSync, readdirSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {BoardStore, BOARD_KEYS} from '../src/board.js';
@@ -178,4 +178,18 @@ test('memory mode works without a folder', () => {
     const s = new BoardStore({dir: null});
     assert.equal(put(s, 'w', {'sc-work-phases': {rev: 0, value: {p: 1}}}).status, 200);
     assert.deepEqual(s.read('w').keys, {'sc-work-phases': {rev: 1, value: {p: 1}}});
+});
+
+test('a deleted world loses its board and the copies of it, another world keeps its own', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'sc-forget-'));
+    const b = new BoardStore({dir});
+    const set = {'sc-work-user': {rev: 0, value: [{key: 'a'}]}};
+    b.write('A', {set}, {name: 'Host'});
+    b.write('B', {set}, {name: 'Host'});
+    b.backup('A');
+    b.forget('A');
+    assert.equal(readdirSync(dir).length, 1);
+    assert.equal(b.read('A').rev, 0);
+    assert.equal(new BoardStore({dir}).read('B').rev, 1);
+    rmSync(dir, {recursive: true, force: true});
 });

@@ -440,6 +440,23 @@ test('a pin added on the map persists after a reload and the search finds it by 
     expect(errors).toEqual([]);
 });
 
+test('renaming an area you drew keeps it an area', async ({page}) => {
+    await withMapImage(page);
+    const errors = await openApp(page, '#/map');
+    await page.evaluate((k) => localStorage.setItem(k, JSON.stringify([{id: 'a1', x: 0, y: 0, title: 'Steel', kind: 'Area', box: [-100, -100, 100, 100], created: 1}])), PINS_KEY);
+    await page.reload();
+    await page.getByPlaceholder(/Find an area/).fill('Steel');
+    await page.getByText('Steel (area pin)').click();
+    await page.locator('.mapinfo').getByRole('button', {name: 'Edit'}).first().click();
+    const dlg = page.getByRole('dialog', {name: 'Edit pin'});
+    await dlg.getByLabel('Name').fill('Steel works');
+    await dlg.getByRole('button', {name: 'Save'}).click();
+    await expect(page.locator('.mapinfo')).toContainText('Steel works');
+    expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k))[0].kind, PINS_KEY)).toBe('Area');
+    await page.evaluate((k) => localStorage.removeItem(k), PINS_KEY);
+    expect(errors).toEqual([]);
+});
+
 test('Escape leaves pin mode without adding a pin', async ({page}) => {
     await withMapImage(page);
     await openApp(page, '#/map');

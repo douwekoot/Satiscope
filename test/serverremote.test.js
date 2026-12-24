@@ -100,3 +100,14 @@ test('picking the server world shows its live FRM data beside the followed world
     assert.equal(bundle.live.factories.length, 1);
     assert.equal(bundle.live.factories[0].mw, 4);
 });
+
+test('a feed that stops answering is left alone after two silent requests', async () => {
+    let asked = 0;
+    const feed = new ServerFeed({fetchFn: async (e) => {
+        asked++;
+        if (e === 'getSessionInfo') return [{SessionName: 'S'}];
+        throw Object.assign(new Error('no answer'), {kind: 'timeout'});
+    }});
+    assert.equal(await feed.poll('192.0.2.1'), false);
+    assert.equal(asked, 3);
+});

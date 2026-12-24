@@ -137,6 +137,7 @@ export async function startCore(o = {}) {
     let server = null;
     let stopModels = null;
     let plugins = null;
+    const playerWatch = new PlayerWatch({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'players')});
     if (serve && !once) {
         // Recipe rates and names from the installed game's docs file, for the pages shown from a save (src/recipes.js).
         const recipes = demo ? null : await loadRecipeBook().catch(() => null);
@@ -242,6 +243,7 @@ export async function startCore(o = {}) {
             cloudflared,
             plugins,
             dedicated,
+            players: playerWatch,
             board: demo && !demoBoard ? null : new BoardStore({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'boards')}), // --demo: Work stays in the browser, as the other tests expect
             share: {
                 discord: new DiscordHook({file: demo || !USER_DIR ? null : path.join(USER_DIR, 'share-discord.dat')}),
@@ -363,7 +365,6 @@ export async function startCore(o = {}) {
     const eventWatch = new EventWatch();
     let eventWorld = null;
     const vehicleWatch = new VehicleWatch();
-    const playerWatch = new PlayerWatch({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'players')});
     const sinkWatch = new SinkWatch();
     const demoLines = demo ? await import('./demolines.js') : null;
     const onSnapshot = (snap, hist) => {

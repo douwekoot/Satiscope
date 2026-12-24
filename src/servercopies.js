@@ -1,7 +1,9 @@
 // Copies of the dedicated server's saves on this PC: <root>/<session>-<hash>/<YYYYMMDD-HHMMSS>-<save>.sav, the time
 // being the save's own, which the copy keeps as its mtime. Only files of that pattern are ever rotated or listed.
+// An empty <copy>.keep beside a copy marks one that was made by hand or before a delete on the server: it is never
+// rotated and does not count.
 import {createHash} from 'node:crypto';
-import {mkdir, readdir, rm, stat, utimes} from 'node:fs/promises';
+import {mkdir, readdir, rm, stat, utimes, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {readSaveHeader} from './saveheader.js';
 
@@ -68,10 +70,17 @@ export class DiskCopies {
         return true;
     }
 
+    /** Keep the copy of this save for good: rotation leaves it alone. */
+    async mark({session, name, time}) {
+        if (!this.root) return;
+        await writeFile(path.join(this.root, folderOf(session), `${copyName(name, time)}.keep`), '');
+    }
+
     async rotate(session, keep) {
         if (!this.root) return;
         const dir = path.join(this.root, folderOf(session));
-        const files = (await readdir(dir).catch(() => [])).filter((f) => COPY.test(f)).sort().reverse();
+        const all = await readdir(dir).catch(() => []);
+        const files = all.filter((f) => COPY.test(f) && !all.includes(`${f}.keep`)).sort().reverse();
         for (const f of files.slice(keep)) await rm(path.join(dir, f), {force: true});
     }
 }
@@ -98,8 +107,13 @@ export class MemoryCopies {
         return true;
     }
 
+    async mark({session, name, time}) {
+        const c = this.items.find((x) => x.id === `${folderOf(session)}/${copyName(name, time)}`);
+        if (c) c.keep = true;
+    }
+
     async rotate(session, keep) {
-        const mine = (await this.list()).filter((c) => c.session === session).slice(keep);
+        const mine = (await this.list()).filter((c) => c.session === session && !c.keep).slice(keep);
         this.items = this.items.filter((c) => !mine.includes(c));
     }
 }

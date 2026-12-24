@@ -4,7 +4,7 @@
 // 1. writing the parsed save back unchanged must give the same uncompressed body, byte for byte, else nothing is written;
 // 2. the repaired body must differ from the original only in the 12 bytes of one position, and read back as that position.
 // The source is only read. The repaired save is a new file, never an overwrite, and the original is copied first.
-import {readFile, writeFile, copyFile, mkdir, stat} from 'node:fs/promises';
+import {readFile, writeFile, copyFile, mkdir, stat, link, rename, rm} from 'node:fs/promises';
 import path from 'node:path';
 
 const PLAYER = /\.Char_Player_C$/;
@@ -80,6 +80,22 @@ async function freeName(dir, base) {
     }
 }
 
+// The save appears under its own name only once it is complete: the game and Satiscope read every .sav in that folder.
+async function writeWhole(file, bytes) {
+    const tmp = `${file}.tmp`;
+    try {
+        await writeFile(tmp, bytes);
+        try {
+            await link(tmp, file); // unlike a rename, this never replaces a file
+        } catch (e) {
+            if (e.code === 'EEXIST' || await stat(file).catch(() => null)) throw e;
+            await rename(tmp, file); // a drive without hard links
+        }
+    } finally {
+        await rm(tmp, {force: true});
+    }
+}
+
 /**
  * Write a copy of `srcFile` in which the player `playerId` stands on the HUB. Returns `{file, backup, from, to}`
  * (metres) or throws, having written nothing.
@@ -110,7 +126,7 @@ export async function movePlayerToHub({srcFile, playerId, outDir, backupDir = ou
     const backup = path.join(backupDir, `${name} (before repair ${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}).sav`);
     await copyFile(srcFile, backup);
     const file = await freeName(outDir, name);
-    await writeFile(file, out.bytes, {flag: 'wx'});
+    await writeWhole(file, out.bytes);
     return {file, backup, from, to: metres(target)};
 }
 

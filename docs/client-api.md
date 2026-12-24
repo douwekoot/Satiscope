@@ -131,7 +131,7 @@ Writes (same guard as `POST /api/settings`), each answering the new `status.worl
 |---------------------------|-------------------------------------|--------------------------------------------------------------------------------------------------------|
 | `POST /api/worlds/view`   | `{ world }`                         | Show a world; `null` follows the game.                                                                 |
 | `POST /api/worlds/edit`   | `{ world, label?, hidden? }`        | Your name for it (empty = the save's), or hide it from switchers.                                      |
-| `POST /api/worlds/delete` | `{ world }`                         | Delete its history, last state and area and floor names. Refused for the played world. Saves are kept. |
+| `POST /api/worlds/delete` | `{ world }`                         | Delete its history, last state, Work board, play times and area and floor names. Refused for the played world. Saves are kept. |
 | `POST /api/worlds/folder` | `{ dir }`                           | Use another save folder; refused when it holds no world saves.                                         |
 
 ## Plugins
@@ -194,7 +194,7 @@ including load and restart.
 | `restart`         | `{ when: "now" \| "empty", players?, confirm: true }` | Saves, then shuts the server down; needs `autoRestart`          |
 | `cancel-restart`  | `{}`                                              | Drops a planned restart                                              |
 | `autoload`        | `{ key }`                                         | That save's world loads when the server starts                       |
-| `keep`            | `{ key }`                                         | Copies a server save to this PC                                      |
+| `keep`            | `{ key }`                                         | Copies a server save to this PC; that copy is never rotated out      |
 | `backup`          | `{}`                                              | Copies the newest save of the running world now                      |
 | `folder`          | `{}`                                              | Opens the folder with the copies (Windows)                           |
 | `frm-install`     | `{}`                                              | Opens Satisfactory Mod Manager on the FRM mod (Windows)              |

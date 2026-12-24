@@ -199,7 +199,7 @@ export function cleanPin(p) {
         y,
         title,
         note: typeof p.note === 'string' ? p.note.slice(0, 4000) : '',
-        kind: shape ? 'Drawing' : KINDS_ALL.includes(p.kind) ? p.kind : 'Note',
+        kind: shape ? 'Drawing' : p.box ? 'Area' : KINDS_ALL.includes(p.kind) ? p.kind : 'Note',
         ...(shape ? {
             shape,
             color: typeof p.color === 'string' ? p.color.slice(0, 9) : undefined,
@@ -285,7 +285,7 @@ export function PinForm({pin, editing, onSave, onCancel}) {
     const save = () => form.validateFields().then((v) => onSave({
         title: v.title.trim(),
         note: v.note || '',
-        kind: v.kind
+        ...(v.kind ? {kind: v.kind} : {}) // an area has no Kind field
     })).catch(() => {
     });
     return (

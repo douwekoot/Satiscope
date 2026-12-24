@@ -562,3 +562,57 @@ test('board: a friend cannot write an edit from another world over this one', as
     assert.equal(board.read('World B').rev, 0);
     assert.equal((await post('World A')).status, 200);
 });
+
+test('share: plugin alerts and tips stay from guests, the dedicated server from everyone', async (t) => {
+    const {srv, gate, friend} = await make();
+    t.after(() => srv.close());
+    srv.addAlerts([
+        {key: 'fuse:1', kind: 'fuse', title: 'Fuse blew'},
+        {key: 'plugin:x:1', kind: 'plugin:x', plugin: 'x', title: 'From a plugin'},
+        {key: 'server-off', kind: 'serverOff', server: true, title: 'Server away'},
+    ]);
+    srv.addTips([{topic: 'fuse:1', text: 'Core tip'}, {topic: 'plugin:x:1', text: 'Plugin tip'}]);
+    const titles = (r) => JSON.parse(r.body).map((a) => a.title ?? a.text);
+    const f = await friend();
+    const guest = (p) => rq(gate.port, {path: p});
+    assert.deepEqual(titles(await guest('/api/alerts')), ['Fuse blew']);
+    assert.deepEqual(titles(await guest('/api/tips')), ['Core tip']);
+    assert.deepEqual(titles(await f.get('/api/alerts')), ['Fuse blew', 'From a plugin']);
+    assert.deepEqual(titles(await f.get('/api/tips')), ['Core tip', 'Plugin tip']);
+});
+
+test('share: events are filtered the same way, and a reader that stops reading is cut off', async (t) => {
+    const {srv, gate} = await make();
+    t.after(() => srv.close());
+    const sent = [];
+    const stream = (guest, writableLength = 0) => {
+        const s = {guest, only: new Set(['alerts']), sent: {}, res: {writableLength, write: (x) => sent.push([guest, x]), destroy: () => sent.push('destroyed'), end: () => {}}};
+        gate.streams.add(s);
+        return s;
+    };
+    stream(true);
+    stream(false);
+    srv.addAlerts([{key: 'plugin:x:1', kind: 'plugin:x', plugin: 'x', title: 'From a plugin'}]);
+    srv.addAlerts([{key: 'server-off', kind: 'serverOff', server: true, title: 'Server away'}]);
+    assert.deepEqual(sent.map((x) => x[0]), [false]);
+    sent.length = 0;
+    const slow = stream(true, 9 * 1024 * 1024);
+    srv.addAlerts([{key: 'fuse:1', kind: 'fuse', title: 'Fuse blew'}]);
+    assert.equal(sent.filter((x) => x === 'destroyed').length, 1);
+    assert.equal(gate.streams.has(slow), false);
+    gate.streams.clear();
+});
+
+test('share: the board of a world friends do not follow stays unmentioned', async (t) => {
+    const board = new BoardStore();
+    const srv = new CompanionServer({port: 0, fetchFn: async () => [], board, share: {opts: {port: 0}, board}});
+    srv.port = (await srv.listen()).port;
+    t.after(() => srv.close());
+    srv.updateSnapshot(makeSnapshot(), 'text', {world: 'World A'});
+    const seen = [];
+    srv.share.onEvent = (e, d) => e === 'board' && seen.push(d.world);
+    const write = (world) => rq(srv.port, {method: 'POST', path: '/api/board', host: `127.0.0.1:${srv.port}`, headers: {Origin: `http://127.0.0.1:${srv.port}`, ...J}, body: {world, set: {'sc-work-user': {rev: 0, value: []}}}});
+    assert.equal((await write('Private world')).status, 200);
+    assert.equal((await write('World A')).status, 200);
+    assert.deepEqual(seen, ['World A']);
+});

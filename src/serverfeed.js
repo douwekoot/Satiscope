@@ -10,6 +10,7 @@ const STATIC = ['getBelts', 'getPipes', 'getTrainRails', 'getHypertube', 'getCab
 const STATIC_MS = 60000;
 const FRESH_MS = 60000;
 const HISTORY = 10;
+const MAX_SILENT = 2;
 
 export class ServerFeed {
     constructor({fetchFn = fetchEndpoint, now = Date.now} = {}) {
@@ -38,11 +39,14 @@ export class ServerFeed {
         const started = this.now();
         const data = {};
         const errors = {};
-        const get = async (e) => {
+        let silent = 0; // requests in a row without an answer
+        const get = async (e, into = data) => {
             try {
-                data[e] = await source.fetch(e, {timeoutMs});
+                into[e] = await source.fetch(e, {timeoutMs});
+                silent = 0;
             } catch (err) {
-                errors[e] = err.message;
+                if (into === data) errors[e] = err.message;
+                silent = err.kind === 'timeout' || err.kind === 'offline' ? silent + 1 : 0;
             }
         };
         // Ask one thing first: a server that does not answer is not asked seventeen more times.
@@ -52,8 +56,10 @@ export class ServerFeed {
             this.latest = null;
             return false;
         }
-        for (const e of FAST_ENDPOINTS) if (e !== 'getSessionInfo') await get(e);
-        if (source !== this.source) return false;
+        for (const e of FAST_ENDPOINTS) {
+            if (e !== 'getSessionInfo') await get(e);
+            if (source !== this.source || silent >= MAX_SILENT) return false; // it hangs: waiting out every request would hold up the server watch
+        }
         if (!data.getFactory) return false;
         const time = this.now();
         this.history = [...this.history, {time, durationMs: time - started, data, errors}].slice(-HISTORY);
@@ -61,15 +67,15 @@ export class ServerFeed {
         if (!this.static || time - this.staticAt >= STATIC_MS) {
             const layers = {};
             for (const e of STATIC) {
-                try {
-                    layers[e] = await source.fetch(e, {timeoutMs});
-                } catch { /* that layer stays empty */
-                }
+                await get(e, layers); // a layer without an answer stays empty
+                if (silent >= MAX_SILENT) break;
             }
             if (source !== this.source) return false;
-            const next = staticLayers(layers);
-            changed = JSON.stringify(next) !== JSON.stringify(this.static);
-            this.static = next;
+            if (silent < MAX_SILENT || !this.static) { // cut short: the layers from before are better than half of them
+                const next = staticLayers(layers);
+                changed = JSON.stringify(next) !== JSON.stringify(this.static);
+                this.static = next;
+            }
             this.staticAt = time;
         }
         this.latest = {live: true, session, time, data, history: this.history, static: this.static, staticChanged: changed};

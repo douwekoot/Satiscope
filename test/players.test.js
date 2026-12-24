@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync} from 'node:fs';
+import {mkdtempSync, readdirSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {PlayerWatch, playerAlert} from '../src/players.js';
@@ -44,4 +44,22 @@ test('records are kept per world across restarts', () => {
 
 test('a join reads as an alert', () => {
     assert.equal(playerAlert({type: 'join', name: 'Ann', time: 1}).title, 'Ann joined the game');
+});
+
+test('a failed player request changes nobody, and a deleted world is forgotten', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'sc-players-'));
+    const w = new PlayerWatch({dir});
+    w.update('a', on('Ann'), 1000);
+    for (let t = 11000; t <= 51000; t += 10000) {
+        const r = w.update('a', undefined, t);
+        assert.deepEqual(r.events, []);
+        assert.equal(r.stats.Ann.since, 1000);
+    }
+    assert.deepEqual(w.update('a', on('Ann'), 60000).events, []);
+    w.save(60000);
+    w.forget('a');
+    w.save(61000);
+    assert.deepEqual(readdirSync(dir), []);
+    assert.deepEqual(w.update('b', [], 62000).stats, {});
+    rmSync(dir, {recursive: true, force: true});
 });

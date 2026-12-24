@@ -122,6 +122,7 @@ export class CompanionServer {
                     recipes = null, // RecipeBook (src/recipes.js): rates for pages shown from a save; learns from live data
                     worlds = null, // { store: WorldStore, list(dir), build?(name) } (src/worlds.js); null = no world switching
                     saveDir = null, // the save folder, for listing worlds; loadSave gets { files } for one world
+                    players = null, // PlayerWatch (src/players.js), so a deleted world's play times go too
                     dedicated = null, // ServerWatch (src/serverwatch.js): the Server page and /api/server
                     board = null, // BoardStore (src/board.js): the Work data on the host, GET/POST /api/board
                     share = null, // { file, opts, saveOptions, tunnel, board }: sharing with friends (src/share.js); null = not available
@@ -130,6 +131,7 @@ export class CompanionServer {
                 } = {}) {
         this.plugins = plugins;
         this.repair = repair;
+        this.players = players;
         this.cloudflared = cloudflared;
         this.flow = flow;
         this.suggest = suggest;
@@ -1038,7 +1040,11 @@ export class CompanionServer {
         // The page names the world its edit was made in: another one may be shown by the time it arrives.
         const world = typeof b.world === 'string' && b.world ? b.world : shown;
         const r = this.board.write(world, b, {name: 'Host'});
-        if (r.status === 200) this.broadcast('board', boardEvent(world, r.body));
+        if (r.status === 200) {
+            const event = boardEvent(world, r.body);
+            this.#toClients('board', event);
+            if (world === (this.health?.world || 'default')) this.share?.onEvent('board', event); // friends only follow this one
+        }
         return json(res, r.body, r.status);
     }
 

@@ -273,9 +273,9 @@ export class HistoryStore {
         if (!world) return 0;
         const [logSql, logValues] = this.#logWhere(world);
         for (const table of ['events', 'visits']) this.db.prepare(`DELETE FROM ${table} WHERE 1${logSql}`).run(...logValues);
+        if (!this.worlds) return 0; // the other tables have no world yet, so this would delete every world's rows
         const [itemSql, itemValues] = this.#whereItems(world);
         this.db.prepare(`DELETE FROM item_samples WHERE 1${itemSql}`).run(...itemValues);
-        if (!this.worlds) return 0;
         const [sql, values] = this.#where(world);
         return Number(this.db.prepare(`DELETE FROM samples WHERE 1${sql}`).run(...values).changes);
     }

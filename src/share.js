@@ -106,6 +106,12 @@ const JOIN_JS = `(function(){var t=new URLSearchParams(location.hash.slice(1)).g
 const MAP_IMAGE = /^\/assets\/[\w-]+\.jpg$/;
 const ASSET = /^\/(?:app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg|gif)|ink\.js|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png)$/;
 
+const MAX_BACKLOG = 8 * 1024 * 1024; // bytes one event stream may leave unread
+
+/** Alerts and tips as the share port may show them: nothing about the dedicated server, and no plugin data for guests. */
+const visible = (event, list, guest) => (event !== 'alerts' && event !== 'tips' ? list
+    : list.filter((x) => !x.server && !(guest && String(x.topic ?? x.key ?? '').startsWith('plugin:'))));
+
 export class ShareGate {
     /**
      * @param host the CompanionServer (its followed state: live, static, alerts, feed, health, online, save, cached,
@@ -586,10 +592,10 @@ export class ShareGate {
                 if (!h.static) return fixed(res, 503, 'Not ready');
                 return this.#cached(req, res, 'static', 10000, () => h.static, h.static, s.hash);
             case '/api/alerts':
-                return jsonReply(res, h.alerts);
+                return jsonReply(res, visible('alerts', h.alerts, s.guest));
             case '/api/tips': {
                 const since = Number(url.searchParams.get('since')) || 0;
-                return jsonReply(res, h.feed.filter((t) => t.id > since));
+                return jsonReply(res, visible('tips', h.feed, s.guest).filter((t) => t.id > since));
             }
             case '/api/forecast':
                 return this.#forecast(req, res);
@@ -724,7 +730,7 @@ export class ShareGate {
 
     #forecast(req, res) {
         const h = this.host;
-        if (!h.history) return fixed(res, 503, 'History is not available');
+        if (!h.history || (h.worlds && !h.health)) return fixed(res, 503, 'History is not available'); // no world known: never all of them
         return this.#cached(req, res, 'forecast', 30000, () => {
             const now = this.now();
             const data = h.history.query({from: now - h.forecastOpts.windowMin * 60000, to: now, world: h.worlds ? h.health?.world : undefined});
@@ -762,7 +768,7 @@ export class ShareGate {
     // and the same query is answered from a cache. At most 4 new queries per 10 s for all friends together.
     #history(res, url, guest = false) {
         const h = this.host;
-        if (!h.history) return fixed(res, 503, 'History is not available');
+        if (!h.history || (h.worlds && !h.health)) return fixed(res, 503, 'History is not available');
         const q = url.searchParams;
         const t = this.now();
         const time = (k, d) => {
@@ -822,7 +828,7 @@ export class ShareGate {
         this.streams.add(stream);
         req.on('close', () => this.streams.delete(stream));
         if (only.has('status')) this.#send(stream, 'status', JSON.stringify(this.#statusOf()), 'status');
-        if (only.has('tips')) this.#send(stream, 'tips', JSON.stringify(this.host.feed));
+        if (only.has('tips')) this.#send(stream, 'tips', JSON.stringify(visible('tips', this.host.feed, stream.guest)));
     }
 
     #send(stream, event, text, mark) {
@@ -831,7 +837,17 @@ export class ShareGate {
             if (stream.sent[mark] === tag) return;
             stream.sent[mark] = tag;
         }
-        stream.res.write(`event: ${event}\ndata: ${text}\n\n`);
+        this.#write(stream, `event: ${event}\ndata: ${text}\n\n`);
+    }
+
+    // A reader that stopped reading is cut off: what it does not take would pile up in the companion's memory.
+    #write(stream, text) {
+        if (stream.res.writableLength > MAX_BACKLOG) {
+            this.streams.delete(stream);
+            stream.res.destroy();
+            return;
+        }
+        stream.res.write(text);
     }
 
     #closeStream(s) {
@@ -840,7 +856,7 @@ export class ShareGate {
     }
 
     #beat() {
-        for (const s of this.streams) s.res.write(': ping\n\n');
+        for (const s of this.streams) this.#write(s, ': ping\n\n');
     }
 
     // Live and status come from the followed state every 2 s, whatever the main server broadcasts.
@@ -862,7 +878,17 @@ export class ShareGate {
     /** From the main server's broadcast: only events that come from the followed world and hold nothing private. */
     onEvent(event, data) {
         if (!this.streams.size || !['alerts', 'tips', 'static', 'board'].includes(event)) return;
-        const text = JSON.stringify(data);
-        for (const s of this.streams) if (s.only.has(event)) this.#send(s, event, text);
+        const texts = new Map(); // guest or friend -> the text, or null when nothing is left for them
+        const textFor = (guest) => {
+            if (!texts.has(guest)) {
+                const seen = visible(event, data, guest);
+                texts.set(guest, Array.isArray(seen) && !seen.length ? null : JSON.stringify(seen));
+            }
+            return texts.get(guest);
+        };
+        for (const s of this.streams) {
+            const text = s.only.has(event) && textFor(s.guest);
+            if (text) this.#send(s, event, text);
+        }
     }
 }

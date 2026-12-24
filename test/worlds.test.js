@@ -113,3 +113,12 @@ test('a nameless last-state does not hide the world when a per-world state exist
     assert.equal(srv.status().world.shown, 'Main');
     assert.equal(srv.status().last.world, 'Main');
 });
+
+test('without a world column, deleting a world leaves the item history alone', () => {
+    const h = new HistoryStore();
+    h.db.prepare('INSERT INTO item_samples (item, t, world, made, used) VALUES (?, ?, ?, ?, ?)').run('Wire', 1000, 'Other', 1, 1);
+    h.worlds = false;
+    h.deleteWorld('New');
+    assert.equal(h.db.prepare('SELECT COUNT(*) AS n FROM item_samples').get().n, 1);
+    h.close();
+});

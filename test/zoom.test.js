@@ -146,3 +146,8 @@ test('placeClear finds the nearest spot that every obstacle leaves free, as chec
         assert.ok(Math.abs(away(got) - want) < 1e-6, `round ${round}: ${away(got)} instead of ${want}`);
     }
 });
+
+test('a train from a save is parked, not stopped', () => {
+    const m = {...model(), trains: [{id: 't1', name: 'Train 1', speed: 0, docked: false, saved: true, xy: [0, 0]}, {id: 't2', name: 'Train 2', speed: 0, docked: false, xy: [9, 9]}]};
+    assert.deepEqual(mapProblems(m, DETAIL0.problems).filter((p) => p.type === 'stopped').map((p) => p.ids[0]), ['t2']);
+});

@@ -193,7 +193,7 @@ export function DrawForm({pin, editing, onSave, onCancel}) {
         dash: v.dash === 'dashed',
         fill: v.fill === 'light',
         size: v.size || 'm',
-        note: ''
+        note: pin.note || ''
     })).catch(() => {
     });
     const name = SHAPE_NAMES[pin.shape] || 'Drawing';

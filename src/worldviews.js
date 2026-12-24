@@ -294,6 +294,8 @@ export class WorldViews {
         s.history?.deleteWorld(name);
         if (s.cacheFile) await deleteWorldState(s.cacheFile, name);
         s.areaIds.forget(name);
+        s.board?.forget(name);
+        s.players?.forget(name);
         for (const key of ['areaEdits', 'floorNames']) {
             if (!s[key][name]) continue;
             const next = {...s[key]};

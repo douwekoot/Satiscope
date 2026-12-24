@@ -1,6 +1,6 @@
 // The Server page: your dedicated server through its HTTPS API (src/serverwatch.js). The status strip stays above the
 // active tab pane (selected in the rail; sub-page section bars are parked for individual tabs like Status later).
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Alert, Button, Card, Flex, Skeleton, Tooltip} from 'antd';
 import {SettingOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
@@ -35,7 +35,15 @@ function Problem({s, ask, reconnect, openSettings}) {
     const act = useAct();
     const [snoozed, setSnoozed] = useState(() => sessionStorage.getItem('sc-server-snooze'));
     const key = ['blocked', 'off', 'slow'].includes(s.reach) ? s.reach : s.notice ? 'notice' : null;
-    if (!key || (key !== 'blocked' && snoozed === key)) return null;
+    // A snooze is for this outage only: the next one has another start.
+    const outage = `${key}:${key === 'notice' ? s.notice : key === 'off' ? s.lastAnswer : ''}`;
+    const fine = s.reach === 'ok' && !s.notice;
+    useEffect(() => {
+        if (!fine) return;
+        sessionStorage.removeItem('sc-server-snooze');
+        setSnoozed(null);
+    }, [fine]);
+    if (!key || (key !== 'blocked' && snoozed === outage)) return null;
     const rule = {
         off: s.start ? 'Start the server. If it stays unreachable, check that the server box is on.' : 'Check that the server box is on and the Satisfactory container is running.',
         slow: 'Restart the server when the tick rate stays below 10 /s.',
@@ -53,8 +61,8 @@ function Problem({s, ask, reconnect, openSettings}) {
                 <Flex gap={8}>
                     {key === 'blocked' ? <Button size="small" onClick={reconnect}>Connect again</Button> : (
                         <Button size="small" onClick={() => {
-                            sessionStorage.setItem('sc-server-snooze', key);
-                            setSnoozed(key);
+                            sessionStorage.setItem('sc-server-snooze', outage);
+                            setSnoozed(outage);
                         }}>Snooze</Button>
                     )}
                     {key === 'off' && s.canStart ? <Button size="small" type="primary" onClick={() => ask('start')}>Start server…</Button> : null}

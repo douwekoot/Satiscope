@@ -62,6 +62,7 @@ test('moves one player into a copy and leaves everything else alone', async () =
     assert.deepEqual(r.to, {x: 1000, y: 2000, z: 35});
     assert.deepEqual(await readFile(file), original);
     assert.deepEqual(await readFile(r.backup), original);
+    assert.ok(!(await readdir(dir)).some((f) => f.endsWith('.tmp')));
     const before = await read(file), after = await read(r.file);
     const [hub, moved, other] = after.levels.Persistent_Level.objects;
     assert.deepEqual(moved.transform.translation, {x: 100000, y: 200000, z: 3500});

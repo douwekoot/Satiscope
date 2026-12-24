@@ -10,7 +10,7 @@ const READ = {
     '/api/status': 'read:status', '/api/alerts': 'read:status', '/api/tips': 'read:status',
     '/api/live': 'read:live', '/api/doctor': 'read:live', '/api/forecast': 'read:live', '/api/resources': 'read:live',
     '/api/static': 'read:static',
-    '/api/history': 'read:history', '/api/history/info': 'read:history',
+    '/api/history': 'read:history', '/api/history/info': 'read:history', '/api/history/items': 'read:history',
 };
 
 function needOf(path) {

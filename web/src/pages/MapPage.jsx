@@ -332,8 +332,8 @@ function infoOf(o, M, S) {
         };
     }
     if (o.kind === 'train') {
-        const st = o.derailed ? 'derailed' : o.speed > 0 ? 'moving' : o.docked ? 'docked' : 'stopped';
-        const sev = {derailed: 'derailed', stopped: 'hatch', docked: 'docked', moving: 'producing'}[st];
+        const st = o.derailed ? 'derailed' : o.saved ? 'saved' : o.speed > 0 ? 'moving' : o.docked ? 'docked' : 'stopped';
+        const sev = {derailed: 'derailed', stopped: 'hatch', docked: 'docked', saved: 'docked', moving: 'producing'}[st];
         return {
             sev,
             mark: st === 'stopped' ? '§' : st === 'derailed' ? '‡' : null,
@@ -343,8 +343,8 @@ function infoOf(o, M, S) {
             items: [{
                 key: 's',
                 label: 'State',
-                children: {derailed: 'Derailed', stopped: 'Stopped', docked: 'Docked', moving: 'Moving'}[st]
-            }, {key: 'v', label: 'Speed', children: `${Math.round(o.speed)} km/h`}, {
+                children: {derailed: 'Derailed', stopped: 'Stopped', docked: 'Docked', saved: 'Parked', moving: 'Moving'}[st]
+            }, ...(o.saved ? [] : [{key: 'v', label: 'Speed', children: `${Math.round(o.speed)} km/h`}]), {
                 key: 't',
                 label: headingLabel(o),
                 children: o.to || 'Unknown'

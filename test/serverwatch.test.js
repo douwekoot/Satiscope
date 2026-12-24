@@ -224,3 +224,36 @@ test('delete save needs confirm, keeps a copy and refuses the newest save of the
     assert.ok(!api.world.saves.some((s) => s.saveName === old.name));
     assert.ok((await watch.d.copies.list()).some((c) => c.name === old.name));
 });
+
+test('deleting an old save keeps its copy, however many newer copies there are', async () => {
+    const {watch, api, step} = setup({config: {backup: {enabled: false, keep: 1}}});
+    await step();
+    const old = watch.sessions.find((s) => s.name === 'Before coal power');
+    await watch.d.copies.add({session: old.session, name: 'newer', time: old.time + 86400000});
+    await watch.deleteSave({key: `s:${old.session}|${old.name}`, confirm: true});
+    assert.ok(!api.world.saves.some((s) => s.saveName === old.name));
+    assert.deepEqual((await watch.d.copies.list()).map((c) => c.name), ['newer', old.name]);
+});
+
+test('a save whose copy is gone stays on the server', async () => {
+    const {watch, api, step} = setup();
+    await step();
+    const old = watch.sessions.find((s) => s.name === 'Before coal power');
+    watch.d.copies.list = async () => [];
+    await assert.rejects(watch.deleteSave({key: `s:${old.session}|${old.name}`, confirm: true}), /nothing was deleted/);
+    assert.ok(api.world.saves.some((s) => s.saveName === old.name));
+});
+
+test('marked copies on disk are not rotated and do not count', async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'sc-keep-'));
+    const c = new DiskCopies(root);
+    const base = Date.UTC(2026, 0, 1);
+    const save = (name, day) => ({session: 'S', name, time: base + day * 86400000});
+    const put = (s) => c.add(s, async (f) => writeFileSync(f, 'x'));
+    await put(save('old', 0));
+    await c.mark(save('old', 0));
+    for (let i = 1; i <= 4; i++) await put(save(`n${i}`, i));
+    await c.rotate('S', 2);
+    assert.deepEqual((await c.list()).map((x) => x.name), ['n4', 'n3', 'old']);
+    rmSync(root, {recursive: true, force: true});
+});

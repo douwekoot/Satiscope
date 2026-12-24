@@ -4,6 +4,7 @@
 import {C} from './theme.js';
 import {fmt} from './common.jsx';
 import {lossSize, rankProblems} from './problemfold.js';
+import {isStopped} from './map/zoom.js';
 
 const m = (cm) => Math.round(cm) / 100;
 
@@ -173,7 +174,7 @@ export function buildModel(live, status) {
         storageFull: fullIds ? health.storageFull ?? fullIds.size : storage.filter((s) => s.full).length,
         trains: trains.length,
         moving: trains.filter((t) => t.speed > 0).length,
-        stuck: trains.filter((t) => !t.speed && !t.docked && !t.derailed).length,
+        stuck: trains.filter(isStopped).length,
     };
     const machinesOf = (areaId, state) => machines.filter((x) => x.area === areaId && (!state || x.state === state));
     // Everything in an area that has no power: machines and extractors. The No power list row and its detail both use it.
@@ -295,7 +296,7 @@ export function buildModel(live, status) {
             train: t,
             rule: RULES.derailed,
         })),
-        ...trains.filter((t) => !t.derailed && !t.speed && !t.docked).map((t) => ({
+        ...trains.filter(isStopped).map((t) => ({
             key: 'train-' + t.id,
             sev: 'hatch',
             mark: '§',

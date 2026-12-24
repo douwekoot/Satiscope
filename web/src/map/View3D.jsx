@@ -205,6 +205,28 @@ function createEngine(host, canvas, labels, handlers) {
         S.meshes.push(m);
         return m;
     };
+    // One material each for as long as the view is open: the scene is rebuilt on every poll, and three.js never frees a
+    // material or geometry by itself.
+    const vertexMat = new THREE.MeshBasicMaterial({vertexColors: true});
+    const modelMat = new THREE.MeshLambertMaterial({color: MODEL_BASE}); // the game's machines are mid grey, not white
+    const plainMat = new THREE.MeshBasicMaterial({color: '#ffffff'});
+    const beltMat = new THREE.LineBasicMaterial({vertexColors: true});
+    const ringMat = new THREE.MeshBasicMaterial({color: C.tealLit, side: THREE.DoubleSide, depthTest: false});
+    const edgeMat = new THREE.LineBasicMaterial({color: C.line});
+    const floorMat = new THREE.MeshBasicMaterial({color: '#5a5a63', transparent: true, opacity: 0.16, depthWrite: false});
+    const boxes = new Map(); // a model's geometry -> its box and its plate
+    const boxesOf = (own) => {
+        if (!boxes.has(own)) {
+            const size = own.boundingBox.getSize(new THREE.Vector3());
+            const mid = own.boundingBox.getCenter(new THREE.Vector3());
+            boxes.set(own, {
+                size,
+                box: new THREE.BoxGeometry(size.x, size.y, size.z).translate(mid.x, mid.y, mid.z),
+                plate: new THREE.BoxGeometry(Math.max(6, size.x), 0.4, Math.max(6, size.z)).translate(0, 0.2, 0),
+            });
+        }
+        return boxes.get(own);
+    };
     const gaugeGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
     const ringGeo = new THREE.RingGeometry(5.6, 6.6, 40).rotateX(-Math.PI / 2);
     const planeGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -223,33 +245,25 @@ function createEngine(host, canvas, labels, handlers) {
         }
         clearMeshes();
         S.groups = [];
-        const bodyShape = new THREE.MeshBasicMaterial({vertexColors: true});
-        const stateShape = new THREE.MeshBasicMaterial({vertexColors: true});
-        const bodyModel = new THREE.MeshLambertMaterial({color: MODEL_BASE}); // the game's machines are mid grey, not white
         for (const g of groups.values()) {
             const shape = g.own ? null : shapeOf(g.kind);
             const n = g.units.length;
-            const body = instanced(g.own ?? shape.body, g.own ? bodyModel : bodyShape, n);
+            const body = instanced(g.own ?? shape.body, g.own ? modelMat : vertexMat, n);
             let plate;
             let reach;
             let proxy = null;
             if (g.own) {
-                const b = g.own.boundingBox;
-                const bs = b.getSize(new THREE.Vector3());
-                const bc = b.getCenter(new THREE.Vector3());
-                const boxGeo = new THREE.BoxGeometry(bs.x, bs.y, bs.z).translate(bc.x, bc.y, bc.z);
-                proxy = instanced(boxGeo, bodyModel, n);
+                const b = boxesOf(g.own);
+                proxy = instanced(b.box, modelMat, n);
                 body.visible = camera.zoom >= LOD_ZOOM;
                 proxy.visible = !body.visible;
-                const sz = g.own.boundingBox.getSize(new THREE.Vector3());
-                const plateGeo = new THREE.BoxGeometry(Math.max(6, sz.x), 0.4, Math.max(6, sz.z)).translate(0, 0.2, 0);
-                plate = instanced(plateGeo, new THREE.MeshBasicMaterial({color: '#ffffff'}), n);
-                reach = Math.min(12, sz.y);
+                plate = instanced(b.plate, plainMat, n);
+                reach = Math.min(12, b.size.y);
             } else {
-                plate = instanced(shape.state, stateShape, n);
+                plate = instanced(shape.state, vertexMat, n);
                 reach = Math.min(shape.gauge, 8);
             }
-            const gauge = instanced(gaugeGeo, new THREE.MeshBasicMaterial({color: '#ffffff'}), n);
+            const gauge = instanced(gaugeGeo, plainMat, n);
             g.units.forEach((u, i) => {
                 spot(u.x, u.y, u.z);
                 Q.setFromAxisAngle(UP, turnOf(u, !!g.own));
@@ -331,7 +345,7 @@ function createEngine(host, canvas, labels, handlers) {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        S.beltLines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({vertexColors: true}));
+        S.beltLines = new THREE.LineSegments(geo, beltMat);
         S.beltLines.frustumCulled = false;
         scene.add(S.beltLines);
     }
@@ -345,7 +359,7 @@ function createEngine(host, canvas, labels, handlers) {
         const ids = new Set([...(S.props.ringIds ?? []), ...(S.props.selId != null ? [S.props.selId] : [])]);
         const at = S.units.filter((u) => ids.has(u.id)).slice(0, 300);
         if (!at.length) return;
-        const m = new THREE.InstancedMesh(ringGeo, new THREE.MeshBasicMaterial({color: C.tealLit, side: THREE.DoubleSide, depthTest: false}), at.length);
+        const m = new THREE.InstancedMesh(ringGeo, ringMat, at.length);
         at.forEach((u, i) => m.setMatrixAt(i, M4.setPosition(spot(u.x, u.y, u.z + 0.2))));
         m.renderOrder = 10;
         m.frustumCulled = false;
@@ -357,19 +371,18 @@ function createEngine(host, canvas, labels, handlers) {
     function paintAreas() {
         if (S.flat) {
             scene.remove(S.flat);
-            S.flat.traverse((o) => o.geometry?.dispose?.());
+            S.flat.traverse((o) => { if (o.geometry !== planeGeo) o.geometry?.dispose(); });
         }
         const grp = new THREE.Group();
-        const edge = new THREE.LineBasicMaterial({color: C.line});
         for (const a of S.areas) {
             const [x0, y0, x1, y1] = a.box;
             const zs = S.units.filter((u) => u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1).map((u) => u.z);
             const z0 = zs.length ? Math.min(...zs) - 0.3 : 0;
-            const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector3(x, z0, y))), edge);
+            const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector3(x, z0, y))), edgeMat);
             grp.add(loop);
             const levels = a.levels?.length > 1 ? a.levels : [];
             for (const l of levels) {
-                const p = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({color: '#5a5a63', transparent: true, opacity: 0.16, depthWrite: false}));
+                const p = new THREE.Mesh(planeGeo, floorMat);
                 p.scale.set(x1 - x0, 1, y1 - y0);
                 p.position.set((x0 + x1) / 2, l.z0 - 0.2, (y0 + y1) / 2);
                 grp.add(p);
@@ -463,7 +476,13 @@ function createEngine(host, canvas, labels, handlers) {
             ro.disconnect();
             cancelAnimationFrame(frame);
             clearTimeout(viewTimer);
+            S.built++; // a build still waiting for its models stops
             clearMeshes();
+            S.beltLines?.geometry.dispose();
+            S.rings?.dispose();
+            S.flat?.traverse((o) => o.geometry?.dispose());
+            for (const b of boxes.values()) { b.box.dispose(); b.plate.dispose(); }
+            for (const x of [vertexMat, modelMat, plainMat, beltMat, ringMat, edgeMat, floorMat, gaugeGeo, ringGeo]) x.dispose();
             controls.dispose();
             renderer.dispose();
         },

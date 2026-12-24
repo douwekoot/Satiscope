@@ -23,7 +23,7 @@ import {
     drawLineProblem,
     drawProblemBadge
 } from './markers.js';
-import {bandOf, planOf, textStays} from './zoom.js';
+import {bandOf, isStopped, planOf, textStays} from './zoom.js';
 import {COLLECT_FILTER0, collectFilterCount, collectShown, drawCollectible, prepCollect} from './collect.jsx';
 import {drawAreaIcon, iconFor} from './areaicons.js';
 import {flowDetail, flowPlan} from './flowcore.js';
@@ -879,7 +879,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
 }
 
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
-    ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || (!t.speed && !t.docked)).map((t) => t.id)]);
+    ...M.issues.filter((i) => i.key.startsWith('fuse-')).flatMap((i) => i.machines.map((m) => m.id)), ...M.trains.filter((t) => t.derailed || isStopped(t)).map((t) => t.id)]);
 
 const MapCanvas = forwardRef(function MapCanvas({
                                                     M,
@@ -968,6 +968,7 @@ const MapCanvas = forwardRef(function MapCanvas({
     };
     // left, right, bottom: px of the map covered by the detail card or the zoom buttons; the points are fitted beside them.
     const flyTo = (pts, padM = 40, {left = 0, right = 0, bottom = 0} = {}) => {
+        if (!pts.length) return;
         const xs = pts.map((p) => p[0]);
         const ys = pts.map((p) => p[1]);
         // Fit the targets' box plus padding, but never tighter than 150 x 100 m, so a single target keeps its belts and neighbours around it.
@@ -1422,7 +1423,7 @@ const MapCanvas = forwardRef(function MapCanvas({
             else if (hov.kind === 'node') ring(x, y, (PURITY_R[hov.purity] || 4) + 5);
             else if (hov.kind === 'collect') ring(x, y, 11);
             else {
-                const isProb = hov.state === 'unpowered' || hov.derailed || (hov.kind === 'train' && !hov.speed && !hov.docked);
+                const isProb = hov.state === 'unpowered' || hov.derailed || (hov.kind === 'train' && isStopped(hov));
                 ring(x, y, isProb ? 14 : 10);
             }
         }

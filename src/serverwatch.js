@@ -806,8 +806,10 @@ export class ServerWatch {
         return this.#lock('delete', async (api) => {
             const save = this.#serverSave(key);
             if (this.newest()?.name === save.name && save.session === this.state?.session) throw new OpError('That is the newest save of the loaded world. Save again first or delete an older one.');
-            const have = (await this.d.copies.list()).some((c) => c.session === save.session && c.id.split('/')[1] === copyName(save.name, save.time));
-            if (!have && !(await this.#copy(api, save)) ) throw new OpError('The save could not be copied to this PC, so nothing was deleted', 502);
+            await this.#copy(api, save, {keep: true});
+            // Looked up after rotation: only a copy that is still there allows the delete.
+            const have = (await this.d.copies.list()).some((c) => c.id === `${folderOf(save.session)}/${copyName(save.name, save.time)}`);
+            if (!have) throw new OpError('The save could not be copied to this PC, so nothing was deleted', 502);
             await api.call('DeleteSaveFile', {SaveName: save.name});
             this.sessions = parseSessions(await api.call('EnumerateSessions'), this.now());
             this.log(`Deleted ${save.name} on the server (copy kept on this PC)`);
@@ -830,7 +832,7 @@ export class ServerWatch {
         if (confirm !== true) throw new OpError('This needs to be confirmed', 400);
         if (!this.api || this.tokenInvalid || this.certChanged) this.#usable();
         if (!this.config.start) throw new OpError('Set up starting the server in the settings first');
-        if (this.op) throw new OpError('Another server action is still running');
+        if (this.op || this.away) throw new OpError('Another server action is still running');
         if (this.reach() === 'ok' || this.reach() === 'slow') throw new OpError('The server is already running');
         this.op = {kind: 'start', since: this.now()};
         this.#emit();
@@ -853,8 +855,9 @@ export class ServerWatch {
     }
 
     // --- backups ---
-    async #copy(api, save) {
+    async #copy(api, save, {keep = false} = {}) {
         const made = await this.d.copies.add(save, (file) => api.download(save.name, file));
+        if (keep) await this.d.copies.mark(save); // before the rotation, which would take an old save's copy first
         if (made) {
             await this.d.copies.rotate(save.session, this.config.backup.keep);
             const c = (await this.d.copies.list()).find((x) => x.session === save.session);
@@ -864,7 +867,7 @@ export class ServerWatch {
     }
 
     keep({key} = {}) {
-        return this.#lock('backup', async (api) => ({made: await this.#copy(api, this.#serverSave(key))}));
+        return this.#lock('backup', async (api) => ({made: await this.#copy(api, this.#serverSave(key), {keep: true})}));
     }
 
     backupNow() {

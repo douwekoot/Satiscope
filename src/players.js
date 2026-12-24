@@ -2,7 +2,7 @@
 // join and leave events. FRM has no play time of its own, so only time while the companion runs counts.
 // Memory only when dir is null, else one file per world (the world name never becomes part of a path).
 import {createHash} from 'node:crypto';
-import {mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 
 const MAX_GAP_MS = 60000; // a longer hole between two polls (FRM away, PC asleep) is not counted
@@ -58,9 +58,11 @@ export class PlayerWatch {
     /**
      * `list` is FRM getPlayer. Returns {stats: {name: {todayMs, totalMs, since, lastSeen}}, events: [{type, name, time}]}.
      * The first look at a world, or the first after a long hole, only takes stock: nobody "joins" then.
+     * Without a list (the request failed) nobody left either: everything stays as it was.
      */
     update(world, list, now = Date.now(), {paused = false} = {}) {
         const w = typeof world === 'string' && world ? world : 'default';
+        if (!Array.isArray(list)) return {stats: this.#stats(w, now), events: []};
         if (this.#world !== null && this.#world !== w) this.save(now);
         const fresh = this.#world !== w || now - this.#last > MAX_GAP_MS;
         const gap = fresh || paused ? 0 : Math.max(0, now - this.#last);
@@ -69,8 +71,7 @@ export class PlayerWatch {
         this.#last = now;
 
         const records = this.#records(w);
-        const online = new Set((Array.isArray(list) ? list : [])
-            .filter((p) => p?.Online && typeof p.Name === 'string' && p.Name).map((p) => p.Name));
+        const online = new Set(list.filter((p) => p?.Online && typeof p.Name === 'string' && p.Name).map((p) => p.Name));
         const events = [];
         for (const name of online) {
             if (!Object.hasOwn(records, name)) {
@@ -105,16 +106,31 @@ export class PlayerWatch {
             } catch { /* a full or locked disk must not stop the poll */
             }
         }
+        return {stats: this.#stats(w, now), events};
+    }
+
+    #stats(world, now) {
+        const live = world === this.#world && now - this.#last <= MAX_GAP_MS ? this.#live : new Map();
         const stats = {};
-        for (const [name, r] of Object.entries(records)) {
+        for (const [name, r] of Object.entries(this.#records(world))) {
             stats[name] = {
                 todayMs: r.day === dayOf(now) ? r.todayMs : 0,
                 totalMs: r.totalMs,
-                since: this.#live.get(name)?.since ?? null,
+                since: live.get(name)?.since ?? null,
                 lastSeen: r.lastSeen,
             };
         }
-        return {stats, events};
+        return stats;
+    }
+
+    /** Delete what is kept about a world's players. */
+    forget(world) {
+        this.#worlds.delete(world);
+        if (this.#world === world) {
+            this.#world = null;
+            this.#live.clear();
+        }
+        if (this.#dir) rmSync(this.#file(world), {force: true});
     }
 }
 

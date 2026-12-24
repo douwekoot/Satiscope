@@ -134,7 +134,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
 - Dedicated server (Server page): `src/dedicated.js` is the HTTPS API client (certificate pinned by SHA-256, each
   request its own TLS connection checked before anything is written; token with address and fingerprint DPAPI-protected
   in `USER_DIR/server-token.dat`, never logged or returned). `src/serverwatch.js` `ServerWatch` polls it, keeps history
-  (`server-history.json`), activity, alerts (kinds `server*`), backups (`src/servercopies.js`, `server-backups/`) and
+  (`server-history.json`), activity, alerts (kinds `server*`), backups (`src/servercopies.js`, `server-backups/`; a `<copy>.keep` file marks copies rotation never takes, made before a delete on the server or by Copy to this PC) and
   does the changing actions. Rules, don't weaken: one action at a time; load, restart and upload-and-load need
   `confirm` and the unchanged player count; a save is verified in the server's list before Shutdown or load; Restart
   needs `autoRestart` (the user states the server comes back); a 401/403 or another certificate stops all calls; upload

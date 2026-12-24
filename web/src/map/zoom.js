@@ -194,6 +194,9 @@ export function placeClear(pt, obstacles) {
  * container) and are drawn with that object's own mark; the others are a line of machines (a doctor root cause, or the
  * backed-up lines of one area). `red` is no power or derailed.
  */
+/** A train that stands still outside a station. One read from a save is only parked: a save has no speed. */
+export const isStopped = (t) => !t.derailed && !t.saved && !t.speed && !t.docked;
+
 export function mapProblems(M, types) {
     const out = [];
     const unit = (type, ref, o, extra) => out.push({
@@ -206,7 +209,7 @@ export function mapProblems(M, types) {
     for (const t of M.trains) {
         if (t.derailed) {
             if (types.derail) unit('derail', 'train', t, {red: true, title: 'Train derailed', where: t.name});
-        } else if (types.stopped && !t.speed && !t.docked) unit('stopped', 'train', t, {title: 'Train stopped', where: t.name});
+        } else if (types.stopped && isStopped(t)) unit('stopped', 'train', t, {title: 'Train stopped', where: t.name});
     }
     if (types.full) for (const s of M.storage) if (s.full) unit('full', 'storage', s, {title: 'Storage full', where: s.name || 'Storage'});
     const backed = new Map(); // area id -> diagnoses

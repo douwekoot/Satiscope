@@ -9,7 +9,7 @@ The bare address opens the factory too, without a friend link. The first visit s
 - The host picks Viewer (default) or Editor in the Sharing card. Editor lets anyone with the address change the Work list, signed Guest.
 - Editor is never saved. It is Viewer again when sharing stops.
 - Switching to Editor copies the board file to `board-<hash>.json.before-editors` first.
-- Guests never get inventories or plugin data. They read at most a day of history, and have their own lower limits.
+- Guests never get inventories or plugin data, including plugin alerts and tips. They read at most a day of history, and have their own lower limits.
 - A Tailscale Funnel address is listed in public certificate logs, so strangers can find it.
 - Revoking a friend removes their name and access. They can still view with the address, and edit while it is Editor.
 
@@ -20,7 +20,7 @@ Pins, drawings and network colours are not shared. They stay in each visitor's b
 - The app pages for the followed world, read only: map, overview, doctor, power, transport, storage and work.
 - The position of every player.
 - Inventories are hidden by default. Show them in Settings.
-- Nothing about settings, backups, the server page or the game's controls.
+- Nothing about settings, backups, the server page, the dedicated server's alerts or the game's controls.
 - The factory only updates while your game runs. Co-op is peer to peer, so the data comes from your PC.
 
 ## Players and tasks

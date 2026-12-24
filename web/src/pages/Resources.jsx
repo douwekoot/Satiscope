@@ -116,7 +116,7 @@ function StateCell({r}) {
 export default function Resources({go}) {
     const narrow = !Grid.useBreakpoint().lg;
     const canEdit = canWriteBoard();
-    const {live, status} = useCompanion();
+    const {live, status, guest} = useCompanion();
     const fullIds = new Set(status?.health?.storageFullIds || []);
     const book = useBook();
     const [plansOpen, setPlansOpen] = useState(false);
@@ -291,7 +291,7 @@ export default function Resources({go}) {
                 {k: 'c', label: 'Containers full', value: (live?.storage || []).filter((x) => fullIds.has(x.id)).length, of: ` / ${(live?.storage || []).length}`},
             ]} extra={<Segmented aria-label="View" value={plansOpen ? 'plans' : view}
                                  onChange={(v) => { setPlansOpen(v === 'plans'); go(v === 'containers' ? 'storage' : 'resources'); }}
-                                 options={[{value: 'items', label: 'Items'}, {value: 'containers', label: 'Containers'}, {value: 'plans', label: 'Plans'}]}/>}/>
+                                 options={[{value: 'items', label: 'Items'}, {value: 'containers', label: 'Containers'}, ...(guest ? [] : [{value: 'plans', label: 'Plans'}])]}/>}/>
             {plansOpen ? <Plans/> : view === 'containers' ? <Containers go={go}/> : (
                 <div className="pgsplit">
                     <Split id="resources" cls="pgtwo" bp={1100} init={58} min={30}>

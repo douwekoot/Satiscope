@@ -4,6 +4,20 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 
+- 2026-12-24 | Dedicated server | Deleting an old save on the server could also lose the copy on this PC, because rotation removed it first | fixed in the 2026-12-24 review
+- 2026-12-24 | Map | Renaming an area you drew crashed the Map page | fixed in the 2026-12-24 review
+- 2026-12-24 | Map | Trains read from a save were marked as stopped instead of parked | fixed in the 2026-12-24 review
+- 2026-12-24 | Map | Show on map with no trains moved the map to nowhere | fixed in the 2026-12-24 review
+- 2026-12-24 | 3D map | Every poll left materials and shapes in graphics memory | fixed in the 2026-12-24 review
+- 2026-12-24 | Sharing | A visitor that opened the event stream and stopped reading filled the companion's memory | fixed in the 2026-12-24 review
+- 2026-12-24 | Sharing | Visitors without a friend link got plugin alerts and tips, and friends got the dedicated server's alerts | fixed in the 2026-12-24 review
+- 2026-12-24 | Sharing | Editing the Work board of another world told friends that world's name | fixed in the 2026-12-24 review
+- 2026-12-24 | Multiplayer | A failed player request raised false left and joined alerts | fixed in the 2026-12-24 review
+- 2026-12-24 | Dedicated server | Live data from a server that hangs held up its status for minutes | fixed in the 2026-12-24 review
+- 2026-12-24 | Dedicated server | Snooze on the Server page also hid later outages | fixed in the 2026-12-24 review
+- 2026-12-24 | Worlds | Deleting a world's data kept its Work tasks and play times | fixed in the 2026-12-24 review
+- 2026-12-24 | History | Deleting a world could delete the item history of every world, if the history copy had failed | fixed in the 2026-12-24 review
+- 2026-12-24 | Save repair | A repair cut short could leave a half-written save in the game's folder | fixed in the 2026-12-24 review
 - 2026-12-22 | Resources | A container counted as full at about one full stack (demo: 17 instead of 13) | fixed with the 2026-12-22 redesign
 - 2026-12-22 | Overview | The window of a factory without power said "No problems in this factory" | fixed with the 2026-12-22 redesign
 - 2026-12-22 | Doctor | By factory showed a factory without power as idle | fixed with the 2026-12-22 redesign
