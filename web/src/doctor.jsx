@@ -2,7 +2,7 @@
 // its full detail (What to do, needed vs arrives, fixes, chain, machines) and a compact list for a factory window.
 // The diagnoses come from the companion (live.doctor, src/doctor.js); this file only shows them.
 import {useEffect, useMemo, useState} from 'react';
-import {Button, Checkbox, Collapse, Dropdown, Flex, Progress, Space, Table, Tag, Timeline, Tooltip} from 'antd';
+import {Button, Checkbox, Collapse, Dropdown, Flex, Grid, Progress, Space, Table, Tag, Timeline, Tooltip} from 'antd';
 import {
     AimOutlined,
     CheckCircleFilled,
@@ -87,6 +87,7 @@ export function Coverage({d}) {
                 aria-label={`${a} ${fmt(d.got, 1)} of ${fmt(d.need, 1)} ${d.unit}`}
             >
                 <Progress
+                    aria-hidden="true"
                     percent={p}
                     showInfo={false}
                     size="small"
@@ -111,6 +112,8 @@ export function Coverage({d}) {
 export function Fixes({d}) {
     const [done, setDone] = useStore('sc-work-done', {});
     const canEdit = canWriteBoard();
+    // Beside the list in a small window there is no room for a fourth column: the button goes under the fix.
+    const narrow = !Grid.useBreakpoint().xl;
     const tick = (i) => {
         const k = fixKey(d.key, i);
         const n = {...done};
@@ -143,7 +146,7 @@ export function Fixes({d}) {
                 pagination={false}
                 rowKey="i"
                 dataSource={rows}
-                scroll={{x: 480}}
+                scroll={narrow ? undefined : {x: 480}}
                 rowClassName={(r) => `dfix${r.done ? ' taskdone' : ''}`}
                 columns={[
                     {
@@ -158,13 +161,14 @@ export function Fixes({d}) {
                                         {r.what}
                                     </div>
                                     <div className="sub">{r.eff}</div>
+                                    {canEdit && narrow ? <div style={{marginTop: 4}}><WorkToggle d={d} i={r.i} what={r.what}/></div> : null}
                                 </div>
                             </Flex>
                         ),
                     },
-                    {title: 'Now', key: 'n', align: 'right', width: 88, render: (_, r) => val(r.now)},
-                    {title: 'Target', key: 't', align: 'right', width: 92, render: (_, r) => val(r.target)},
-                    ...(canEdit ? [{
+                    {title: 'Now', key: 'n', align: 'right', width: narrow ? 72 : 88, render: (_, r) => val(r.now)},
+                    {title: 'Target', key: 't', align: 'right', width: narrow ? 72 : 92, render: (_, r) => val(r.target)},
+                    ...(canEdit && !narrow ? [{
                         title: <span className="vh">Work</span>,
                         key: 'w',
                         align: 'right',
@@ -240,6 +244,7 @@ export function Machines({d}) {
             render: (_, m) => (m.slotMax ? (
                 <Flex align="center" gap={8}>
                     <Progress
+                        aria-label="Slots used"
                         percent={Math.round((m.slot / m.slotMax) * 100)}
                         showInfo={false}
                         size="small"

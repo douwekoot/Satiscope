@@ -38,6 +38,11 @@
     gap: 0 !important;
 }
 
+.content > .pagehead > .ant-flex:last-child,
+.content > .pagehead > .ant-flex:last-child > .ant-flex {
+    min-width: 0;
+}
+
 .pagehead .status {
     padding: 0 16px;
 }
@@ -647,7 +652,7 @@ button.fig:hover {
     font-weight: 500;
 }
 
-:is(.linerow, .facgrid button, .fig, .tiles-big > button):focus-visible {
+:is(.linerow, .facgrid button, .fig, .tiles-big > button, .taskrow):focus-visible {
     outline: 2px solid var(--text);
     outline-offset: -2px;
 }
