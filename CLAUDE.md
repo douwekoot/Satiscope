@@ -208,6 +208,7 @@ npm run autostart:install  # / autostart:uninstall, Startup-folder launcher
   bounded by `budgetMs` (`complete: false` when cut short), so run it in a worker and only on request. `solveFlow` takes
   `from` (continue from an earlier result) and `quick` for the trials. `src/flowadvice.js` holds the wording. Promised gains
   are checked against the item-by-item simulation (`test/flowsuggest.test.js`), not yet against a real rebuild.
+- Rebuild page (`#/rebuild?show=<area id>`, from the area card on the Map, host only): `web/src/rebuild.js` (pure, `test/rebuild.test.js`) makes an area's lines from `live.factories` (per building and recipe, rates back to 100%), balances them, and lays floors out automatically; `rebuildview.jsx` draws isometric, top and as-built views in SVG. Plans per world in `sc-rebuild`. `GET /api/recipes` (game docs) feeds Add line. No planner or solver: the counts are the user's. Export is in the `rebuild.json` shape of `src/model.js`.
 - Save on/off settings: the save parser (4.1.2) reads every on/off property of current saves as false. Read them with `isOn`
   (`src/savefacts.js`), which looks at the flag, never with `.value` directly.
 - Predicted speed layer (the simulator on the Map): `src/flowview.js` (pure) `flowView(objects, book)` turns the prediction

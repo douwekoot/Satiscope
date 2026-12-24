@@ -361,6 +361,11 @@ Every item's flow and stock, from the live layers (no extra FRM request). `503` 
   item); `buildFirst` lists the short items, raw ones first. The same functions (`resourcesOf`, `checkNeeds` in
   `src/resources.js`) are meant for the factory planner and the Work list.
 
+### `GET /api/recipes`
+
+`{ recipes: [{recipe, building, mw, in: [[item, perMin]], out: [[item, perMin]]}] }`, rates at 100%, for every recipe a
+building makes. From the installed game's docs file; empty without it. The Rebuild page's Add line. Not on the share port.
+
 ### `GET /api/suggest`
 
 Rebuild suggestions for the newest save of the shown world (`src/flowsuggest.js`), worked out on request on a worker

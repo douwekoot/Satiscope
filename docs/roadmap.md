@@ -48,7 +48,6 @@ In progress:
 - Overlapping A and 1 labels on the map grid.
 - Licence check of the OodleSharp library in the model extractor.
 - Removing ghost players from a save. It needs a real co-op save to test.
-- Designing and comparing a rebuild in 3D.
 - Launch preparation.
 
 To test (27/28 December):
@@ -103,7 +102,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Player marker with follow mode | Done |
 | Factory doctor | Done |
 | Live planner | Done as link and plan import, import fix untested |
-| Rebuild architect | Partly: suggestions built, 3D design in progress |
+| Rebuild architect | Done: Rebuild page and Doctor suggestions, untried |
 | Recaps | Done |
 | Switch reset from the map | Scrapped (2026-12-23) |
 | Small save repairs | Partly: move to HUB built, ghost player removal in progress |

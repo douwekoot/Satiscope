@@ -46,6 +46,8 @@ export class RecipeBook {
                     const per = ([cls, n]) => [cls, (n * 60) / s];
                     this.recipes.set(c.ClassName, {
                         name: c.mDisplayName,
+                        // The building it is made in; hand recipes (workbench, workshop) have none.
+                        madeIn: (String(c.mProducedIn ?? '').match(/Build_\w+?_C(?=\W|$)/g) ?? []).find((b) => !/Workshop|WorkBench|BuildGun/i.test(b)) ?? null,
                         out: parseItemList(c.mProduct).map(per),
                         in: parseItemList(c.mIngredients).map(per),
                     });
@@ -74,6 +76,18 @@ export class RecipeBook {
             this.learned.set(m.Recipe, {out: rates(m.production, 'MaxProd'), in: rates(m.ingredients, 'MaxConsumed')});
         }
         return this;
+    }
+
+    /** Every recipe a building makes, rates at 100%: the Rebuild page's Add line. */
+    machineRecipes() {
+        const out = [];
+        for (const [cls, r] of this.recipes) {
+            const building = this.buildings.get(r.madeIn);
+            if (!building) continue;
+            const {name, in: inp, out: made} = this.rates(cls);
+            out.push({recipe: name, building: building.name, mw: building.mw || null, in: inp, out: made});
+        }
+        return out;
     }
 
     stackSize(cls) {

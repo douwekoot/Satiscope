@@ -1122,3 +1122,84 @@ button.fig:hover {
         gap: 16px;
     }
 }
+
+/* Rebuild (pages/Rebuild.jsx): lines and balance beside the layout; one column below 1100 px. */
+.rbsplit {
+    display: grid;
+    grid-template-columns: minmax(440px, 520px) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.rbleft {
+    min-width: 0;
+}
+
+.rblayout {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.rbsplit > .rblayout {
+    position: sticky;
+    top: 12px;
+    height: calc(var(--vh) - 210px);
+    min-height: 460px;
+}
+
+.rblayout > .ant-card-body {
+    flex: 1;
+    min-height: 0;
+}
+
+.rbcompare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.rbcompare > .rblayout {
+    height: 440px;
+}
+
+.rbfloors {
+    display: flex;
+    gap: 8px;
+    height: 100%;
+    overflow: auto;
+}
+
+.rbfloors > div {
+    flex: 1;
+    min-width: 120px;
+    display: flex;
+    flex-direction: column;
+}
+
+.rbfloors svg {
+    flex: 1;
+    min-height: 0;
+}
+
+.rbwarn {
+    color: var(--orange);
+}
+
+@media (max-width: 1099px) {
+    .rbsplit, .rbcompare {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rbsplit > .rblayout {
+        position: static;
+        height: 460px;
+    }
+}
+
+/* The as-built figure under each one is the comparison, so it stays at every width. */
+.rebuild .figs .fig-v em {
+    display: block;
+    margin-left: 0;
+    line-height: 16px;
+}

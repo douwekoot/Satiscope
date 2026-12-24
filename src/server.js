@@ -1188,6 +1188,7 @@ export class CompanionServer {
         if (p === '/api/resources') return this.#getResources(url, res);
         if (p === '/api/flow') return this.#getFlow(url, res);
         if (p === '/api/suggest') return this.#getSuggest(url, res);
+        if (p === '/api/recipes') return json(res, {recipes: this.recipes.machineRecipes()});
         if (p === '/api/history/events') return this.#getLog(url, res, 'events');
         if (p === '/api/history/trains') return this.#getLog(url, res, 'visits');
         if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, {error: 'History is not available'}, 503);

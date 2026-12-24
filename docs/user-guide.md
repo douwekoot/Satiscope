@@ -36,6 +36,8 @@ and no alerts.
 | Multiplayer  | Share your world with friends and see who is online.                  |
 | Server       | Watch and manage a dedicated server.                                  |
 
+Press **Rebuild** on an area's card on the Map to plan it again. You set the counts, and nothing changes in the game.
+
 **Simple** on the Dashboard gives a smaller view for a second screen.
 
 ## Alerts and overlay

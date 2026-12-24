@@ -67,6 +67,7 @@ const Sink = lazy(() => import('./pages/Sink.jsx'));
 const Flow = lazy(() => import('./pages/Flow.jsx'));
 const Multiplayer = lazy(() => import('./pages/Multiplayer.jsx'));
 const Server = lazy(() => import('./pages/Server.jsx'));
+const Rebuild = lazy(() => import('./pages/Rebuild.jsx'));
 const SessionRecap = lazy(() => import('./recap.jsx'));
 const Timeline = lazy(() => import('./pages/Timeline.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
@@ -100,6 +101,7 @@ const TITLES = {
     resources: 'Resources',
     sink: 'AWESOME Sink',
     flow: 'Flow', // opened from Overview
+    rebuild: 'Rebuild', // opened from an area on the Map
     mp: 'Multiplayer',
     server: 'Server',
     plugin: 'Plugin', // a plugin's own page: #/plugin?show=<id>, titled with the plugin's page title
@@ -120,6 +122,7 @@ const PAGES = {
     resources: Resources,
     sink: Sink,
     flow: Flow,
+    rebuild: Rebuild,
     mp: Multiplayer,
     server: Server,
     plugin: PluginPage,
@@ -404,7 +407,7 @@ function Shell() {
     const openId = page === 'plugin' ? pluginIdOfHash() : null;
     const menu = useMemo(() => (
         <Menu key={shut ? 'shut' : 'open'} mode="inline"
-              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page === 'storage' ? 'resources' : page === 'timeline' || page === 'flow' ? 'overview' : page]}
+              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page === 'storage' ? 'resources' : page === 'timeline' || page === 'flow' ? 'overview' : page === 'rebuild' ? 'map' : page]}
               openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={(guest ? nav : [
                   ...NAV.slice(0, NAV.findIndex((n) => n.type === 'divider')),
                   ...pluginPages.map((x) => ({key: `plugin/${x.id}`, icon: <Tabler name={hasTabler(x.page.icon) ? x.page.icon : 'puzzle'} size={14}/>, label: x.page.title})),

@@ -616,7 +616,7 @@ function ProblemsBlock({list, onPick}) {
     );
 }
 
-function MapInfo({o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, tasks, floors, onZoom, onProblem, onIcon, flow, flowCause}) {
+function MapInfo({guest, o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, tasks, floors, onZoom, onProblem, onIcon, flow, flowCause}) {
     const s = infoOf(o, M, S);
     if (!s) return null;
     if (flowCause) s.rule = null; // the simulator's cause says what to do
@@ -643,6 +643,7 @@ function MapInfo({o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, t
                 {s.zoom ? <Button size="small" icon={<ZoomInOutlined/>} onClick={() => onZoom(o)}>Zoom in</Button> : null}
                 {s.box ? <Button size="small" icon={<ZoomInOutlined/>} onClick={() => onZoom(o, s.box)}>Zoom to area</Button> : null}
                 {s.box && canWriteBoard() ? <Button size="small" onClick={onIcon}>Change icon</Button> : null}
+                {o.kind === 'area' && !guest ? <Button size="small" onClick={() => go('rebuild', o.areaId)}>Rebuild</Button> : null}
                 {s.doctor ? <Button size="small" icon={<MedicineBoxOutlined/>} onClick={() => go('doctor', s.doctor)}>Open
                     in Doctor</Button> : null}
             </Flex> : null}
@@ -1665,7 +1666,7 @@ export default function MapPage({go}) {
     ) : picked?.kind === 'flowcause' ? (flow.F ?
         <FlowCauseCard key={picked.id} F={flow.F} M={M} group={picked.group} cell={cellOf(...picked.xy)} onPick={pickUnit} onClose={() => setPicked(null)}/> : null
     ) : picked && picked.kind !== 'pin' ?
-        <MapInfo o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onOnlyCollect={onlyCollect}
+        <MapInfo guest={guest} o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onOnlyCollect={onlyCollect}
                  onNext={nextCollect} onZoom={zoomOn}
                  onProblem={showProblem} onIcon={() => setIconArea(M.areaById[picked.areaId])}
                  floors={picked.kind === 'area' ? <FloorsPanel areas={[M.areaById[picked.areaId] || {}]} onError={msg.error}
