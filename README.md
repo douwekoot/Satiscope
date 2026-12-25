@@ -113,23 +113,23 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 
 ## Features
 
-* **Dashboard & Simple mode** — Up to 12 pinned figures, active problems with *Mark fixed* and *Snooze*, and a stripped **Simple** view.
-* **Overview** — Factories, problems, power, transport, resources and work on one screen, with every factory one click away.
-* **Flow** — What the factory moves per minute, now or with every machine at full speed, from raw items to finished ones, for the whole world or one factory. Pick an item to see what goes into it (Overview > Flow).
-* **Doctor** — Rule-based root-cause diagnosis for stalled or slow lines, with exact clock and rate fixes and *Add to Work*.
-* **Rebuild** — On an area's card on the Map, set machines, clocks and floors, see an automatic layout and what runs short, and compare it with the factory as built.
-* **Improvements, Timeline and transport analytics** — Suggested changes ranked by gain (Doctor), what changed while you played (Overview), and waits and round trips per train, vehicle and drone route (Transport).
-* **Map** — Interactive world map with zoom-based detail, search, layers, filters, collectibles (slugs, spheres, sloops, drop pods), custom pins, coloured networks, floor views, and a **Predicted speed** layer that simulates your newest save and shows what holds each machine back.
-* **Work** — Area-based factory tasks and elevator floor stacks. Optional local 3D models (`npm run model:extract`) open at `/model?f=<name>`.
-* **Power, Transport & Resources** — Live history charts, made and used per item, a recap of sessions and weeks, power forecast, trains, trucks and drones, resource usage, and container inventory.
+* **Dashboard** — When an issue appears, the app notifies you and provides actionable fixes.
+* **Overview** — Your whole factory on one screen.
+* **Doctor** — Traces a starved or backed-up line to its cause and works out the rate to add or the clock to set.
+* **Map** — Areas, machines, trains, belts, pipes, power lines and customizable networks with your own pins and drawings.
+* **Flow** — Rates from ore to end product, for the whole world or a specific factory.
+* **Timeline** — Fuse trips, derailed trains, full storage and new machines, with the time and the place.
+* **Rebuild** — Plan new machines, clocks and floors for an area and see what runs short.
+* **Power** — Consumption, capacity and batteries over time, with a forecast of when you reach the limit.
+* **Transport & Resources** — Every vehicle and container, with item balances per world, area and floor.
+* **Work list** — Your tasks by phase or project, linked to places on the map.
 * **AWESOME Sink** — Points and the time to the next coupon.
-* **Server** — Monitor and control a Satisfactory dedicated server: status, uptime, players, mods, performance, saves, factory overview and admin.
-  * **Live factory:** with FRM's web server running on the server, switch on the live reading in the server settings and pick the server's world. Allow port 8080 on the server only from your PC.
-  * **Starting a stopped server:** Satiscope can run `docker start` or `systemctl start` on the host over SSH with your own key. Log in once by hand first. Docker rights amount to root, so use a dedicated key limited to that command (`restrict,command="docker start <name>"` in `authorized_keys`). For systemd the user needs passwordless `sudo` for that one command.
-* **Overlay & Alerts** — Always-on-top minimap overlay (`Ctrl+Alt+M`) and Windows notifications for tripped fuses, low batteries, derailed trains, full storage, or a player joining or leaving.
-* **Worlds & Backups** — Automatic world following and switching, local save backups with in-app **Restore**, moving a stuck player to the HUB or removing a ghost player in a copy of a save (Settings > Save repair), and local history.
-* **Plugins** — Add problems, alerts, tips or pages with folders you turn on in Settings ([`docs/plugins.md`](docs/plugins.md)).
-* **Security** — Binds to `127.0.0.1` only, uses read-only FRM endpoints without touching the FRM auth token, and runs Electron in a sandboxed window.
+* **Server** — Follow and control a [dedicated server](docs/server.md), with backups on your PC.
+* **Alerts** — Get notified for blown fuses, empty batteries, derailed trains, full storage and players joining or leaving.
+* **Minimap overlay** — An optional small map on top of the game, centred on you (`Ctrl+Alt+M`).
+* **Saves** — Rotating backups of your three most recently played worlds, with restore and player repair.
+* **Plugins** — Add your own problems, alerts, tips or pages ([`docs/plugins.md`](docs/plugins.md)).
+* **Security** — Runs locally, and never touches the FRM auth token.
 
 ## Sharing with friends
 
