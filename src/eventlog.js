@@ -1,10 +1,25 @@
 // What happened in the factory, worked out from one poll to the next: machines built and removed, tripped fuses,
-// derailed trains, full storage (the Timeline page) and each train's visits to its stations (Transport > Analytics).
+// derailed trains, full storage (the Timeline page) and each train's, vehicle's and drone's visits to its stops
+// (Transport > Analytics).
 // Pure: it keeps state between polls and returns what to store (src/history.js). Times are only as fine as the polls.
 const GAP_MS = 60000; // (or 2.5 polls, set by core.js) longer without a poll: the game was off or paused, so nothing may be measured across it
 const SETTLE_MS = 5 * 60000; // building goes machine by machine: one event once nothing changed for this long
 const LONG_MS = 60 * 60000; // ... or after this long anyway
 const FULL_MS = 2 * 60000; // storage that is full this long
+
+// Everything that drives between stops, in the shape of a train. Vehicle and drone ids carry their kind, which is how
+// analytics tells them apart. A drone only shows flying or at a port, so it has no waiting time of its own.
+function movers(live, errors) {
+    const trains = errors.getTrains ? [] : live.trains ?? [];
+    const others = (live.vehicles ?? []).filter((v) => !(v.type === 'Drone' ? errors.getDrone : errors.getVehicles)).map((v) => {
+        const drone = v.type === 'Drone';
+        return {
+            id: `${drone ? 'drone' : 'vehicle'}:${v.id}`, name: v.name, route: v.stops, to: v.nextName, manual: !v.auto,
+            docked: drone ? !v.flying : v.docking, speed: drone ? Number(v.flying) : v.speed,
+        };
+    });
+    return [...trains, ...others];
+}
 
 export class EventWatch {
     constructor({gapMs = GAP_MS} = {}) {
@@ -65,7 +80,7 @@ export class EventWatch {
             event.end = time;
             out.ended.push(event);
         }
-        if (!errors.getTrains) this.#visits(time, live.trains ?? [], out);
+        this.#visits(time, movers(live, errors), out);
         return out;
     }
 
