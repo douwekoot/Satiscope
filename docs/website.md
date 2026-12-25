@@ -13,6 +13,9 @@ user guide and the pages linked from it. Nothing goes online before public launc
 Done (2026-12-24): domain registered at Name.com through the GitHub Student Developer Pack, added and verified in the
 GitHub account's Pages settings.
 
+Done (2026-12-25): DNS records at Name.com. Four `A` records on `satiscope.app`, and a `CNAME` to `douwekoot.github.io`
+on `www` and on `docs`.
+
 The free year ends in December 2027. Renewal is about $27 a year.
 
 ## At launch
@@ -23,14 +26,11 @@ In order:
 2. Check the game art points in [`licences.md`](licences.md), for the demo site above all.
 3. In `site/index.html`: retake the screenshots if the app changed, check the links, and remove the SmartScreen line if the
    installer is signed. Publish a full release first, for the Download buttons.
-4. Get `site/` and `.github/workflows/site.yml` onto `dev`, the default branch. The workflow builds the demo itself.
+4. Check that `site/` and `.github/workflows/site.yml` are on `main`, the default branch. The workflow builds the demo itself.
 5. Repo Settings > Pages: set Source to GitHub Actions.
 6. Actions > Website > Run workflow.
-7. Repo Settings > Pages: set Custom domain to `satiscope.app` and save. Do this before step 8.
-8. At Name.com, DNS records for `satiscope.app` (remove the default parking records):
-   - four `A` records on the bare domain: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
-   - `CNAME` on `www` to `douwekoot.github.io`
-9. When the certificate is ready (up to 24 hours), tick Enforce HTTPS. GitHub issues and renews it; no bought
+7. Repo Settings > Pages: set Custom domain to `satiscope.app` and save.
+8. When the certificate is ready (up to 24 hours), tick Enforce HTTPS. GitHub issues and renews it; no bought
    certificate is needed.
 
 ## Docs site at launch
@@ -42,6 +42,6 @@ It holds a readme, the licence and `.github/workflows/docs.yml`, which checks ou
 The workflow runs only by hand and fails until this repository is public.
 
 1. In satiscope-docs, Settings > Pages: set Source to GitHub Actions. Run the Docs workflow.
-2. Set Custom domain to `docs.satiscope.app`. Then add a `CNAME` on `docs` to `douwekoot.github.io` at Name.com.
+2. Set Custom domain to `docs.satiscope.app`.
 3. Tick Enforce HTTPS once the certificate is ready.
 4. Add a nightly run to the workflow (`schedule`, cron `17 3 * * *`), so changed docs go online by themselves.

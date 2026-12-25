@@ -1,35 +1,37 @@
 # Public launch
 
-In order. Each step marked **Douwe** needs the owner. Nothing here has been done.
+In order. Each step marked **Douwe** needs the owner. Version 1.0.0 and its release notes
+([`release-notes/1.0.0.md`](release-notes/1.0.0.md)) are ready.
 
-## Before going public
+## Branches
 
-1. **Douwe:** revoke the ProvenMap key. It is still in git history. With the key revoked, history stays as it is.
-2. **Douwe:** choose what to do about the personal email addresses on some commits.
-3. **Douwe:** decide whether the old branches are deleted. Every branch becomes public with the repository.
-4. **Douwe:** finish testing on Windows.
-5. Claude: merge `a1-test` into `dev`, the default branch.
-6. Claude: check the screenshots in `site/index.html`, then film the video again ([`video.md`](video.md)).
+Waits for Douwe's go. `main` holds releases and is the default branch. Daily work moves to `dev`.
+
+1. **Douwe:** make the last edits, then say go.
+2. Claude: fresh backup of all branches and tags, checked by restoring it.
+3. Claude: make `main` from `a1-test`, with the personal email addresses and the `.provenmap` folder taken out of history.
+4. Claude: restart `dev` as one commit that `main` contains, and delete every other branch.
+5. Claude: point the plugin list (`src/plugins/host.js`) and the docs site links at `main`, and update the agent docs.
+6. **Douwe:** decide what to do about old commits that pull requests keep reachable. Only a new repository or GitHub
+   Support removes them.
+7. **Douwe:** revoke the ProvenMap key.
 
 ## Going public
 
-7. **Douwe:** turn on multi-factor authentication on GitHub, if it is off.
-8. **Douwe:** make the repository public (Settings > General > Change visibility).
-9. **Douwe:** publish the website, demo and docs site ([`website.md`](website.md)). Claude can run the workflow. The website's
-   Download buttons give a 404 until the first full release (step 15) is published.
-10. **Douwe:** add the video to the README ([`video.md`](video.md)). Only a person can upload it.
+8. Claude: retake the screenshots in `site/` and `images/`, film the video ([`video.md`](video.md)) and build the
+   installer.
+9. **Douwe:** test on Windows.
+10. **Douwe:** turn on multi-factor authentication on GitHub and make the repository public.
+11. Claude: push the `v1.0.0` tag. **Douwe:** check the installer and publish the draft release. It is not signed.
+12. **Douwe:** publish the website, demo and docs site ([`website.md`](website.md)). DNS is set. The
+    Download buttons need the release from step 11.
+13. **Douwe:** upload the video to YouTube and Ko-fi. Claude adds the link to the README.
+14. **Douwe:** announce it.
 
 ## Signing
 
-11. Claude: add the code signing policy to the README ([`code-signing.md`](code-signing.md)).
-12. **Douwe:** send the SignPath application and wait for the answer.
-13. **Douwe:** create the SignPath project, token and variable. Claude can guide this.
-
-## First stable release
-
-14. Claude: set the version and push the `v*` tag.
-15. **Douwe:** approve both signing requests, check the installer and publish the draft release.
-16. **Douwe:** announce it.
+15. Claude: add the code signing policy to the README ([`code-signing.md`](code-signing.md)).
+16. **Douwe:** send the SignPath application, then create the project, token and variable. The next release is signed.
 
 ## What was checked (2026-12-24)
 

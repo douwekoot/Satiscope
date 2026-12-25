@@ -2,9 +2,9 @@ name: Tests
 
 on:
   pull_request:
-    branches: [ dev, a1-test ]
+    branches: [ main, dev, a1-test ]
   push:
-    branches: [ a1-test ]
+    branches: [ main, dev, a1-test ]
   workflow_dispatch:
 
 permissions:

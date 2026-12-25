@@ -1,6 +1,6 @@
 # Launch video
 
-About 55 seconds, 1920 x 1080, with music and sound effects, for the README. It shows the real app on the demo data. The opening, the closing and the
+About 55 seconds, 1920 x 1080, with music and sound effects, for YouTube and Ko-fi. It shows the real app on the demo data. The opening, the closing and the
 headings come from the website (`site/index.html`), so film it again after the website changes.
 
 ## Filming
@@ -32,14 +32,14 @@ that folder. The models are game art: never commit them. The last film (2026-12-
 
 The music is Scaling Up by Ruskerdax, in `scripts/video/music/`. It is
 [CC0](https://opengameart.org/content/scaling-up), so it may be used and committed. The musician asks for a credit and to be told where the
-track appears: put "Music: Scaling Up by Ruskerdax" under the video in the README.
+track appears: put "Music: Scaling Up by Ruskerdax" under the video.
 
 `scripts/video/sound.js` puts the track under the picture, so its new part starts on the first cut. Every scene is a whole number of half
 bars long, so each cut falls on a beat. For another track, change `TRACK` and `BEAT` there and film all scenes again. The effects are computed
 in the same file and follow what happens in the scene: clicks, zooming, the tripped fuse, the tiles and the train. `EFFECTS` sets how loud
 they are.
 
-## In the README
+## Publishing
 
-GitHub plays a video in a README only when the file was uploaded through its editor. Edit `README.md` on github.com and drag the file into the
-text. The limit is 10 MB on a free account. If the file is larger, raise `-crf` for `silent.mp4` in `scripts/video/record.js`.
+Douwe uploads the file to YouTube and Ko-fi, with "Music: Scaling Up by Ruskerdax" in the description. The README then
+links to the YouTube video.
