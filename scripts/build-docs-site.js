@@ -1,5 +1,6 @@
 // `npm run docs:site`: docs.satiscope.app as static files in dist/docs-site, made from the Markdown in docs/ with
 // docs-site/template.html. Fonts and icon come from site/, so the docs and the website stay alike.
+import {createHash} from 'node:crypto';
 import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -67,6 +68,8 @@ async function build() {
     const read = (...p) => readFile(path.join(ROOT, ...p), 'utf8');
     const template = await read('docs-site', 'template.html');
     const logo = (await read('site', 'favicon.svg')).trim().replace('<svg ', '<svg aria-hidden="true" ');
+    // The stylesheet's address changes with its contents, so a saved copy never meets a newer page.
+    const css = createHash('sha256').update(await read('docs-site', 'docs.css')).digest('hex').slice(0, 8);
     await rm(OUT, {recursive: true, force: true});
     await mkdir(OUT, {recursive: true});
     const pages = await Promise.all(PAGES.map(async (p) => ({...p, ...render(await read('docs', p.source))})));
@@ -76,7 +79,7 @@ async function build() {
             const heads = here ? `<ul>${p.heads.map((x) => `<li><a href="#${x.id}">${escape(x.text)}</a></li>`).join('')}</ul>` : '';
             return `<a href="${p.path || './'}"${here ? ' aria-current="page"' : ''}>${escape(p.title)}</a>${heads}`;
         }).join('\n');
-        const values = {...page, title: escape(page.title), description: escape(page.description), body: page.html, logo, nav, tiles: tiles()};
+        const values = {...page, title: escape(page.title), description: escape(page.description), body: page.html, logo, nav, css, tiles: tiles()};
         await writeFile(path.join(OUT, page.file), template.replace(/\{\{(\w+)\}\}/g, (_, k) => values[k]));
     }
     await cp(path.join(ROOT, 'docs-site', 'docs.css'), path.join(OUT, 'docs.css'));
