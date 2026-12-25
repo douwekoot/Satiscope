@@ -54,7 +54,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - Merges, releases, deletes and new public artifacts need Douwe's typed OK.
 - Alpha 3 is released only once Multiplayer is done. (2026-12-12)
 - cloudflared installs with one click from a built-in system plugin. Without it, the Multiplayer tab says the plugin is not installed and offers the button. (2026-12-13)
-- Signing: make the repo public shortly before the first stable release and use SignPath Foundation. Fallback is Azure Artifact Signing. Alphas stay unsigned on GitHub. (2026-12-12)
+- Signing: make the repo public shortly before the first stable release and use SignPath Foundation. Fallback is a Certum open source certificate, since Azure is not usable. Alphas stay unsigned on GitHub. (2026-12-12)
 - The installer has its own screens on top of Inno Setup. The world map and icons are always downloaded, without an option. (2026-12-24)
 - The live planner is a link to Satisfactory Tools, not built in Satiscope. (2026-12-14)
 - Plans made in Satisfactory Tools can be imported from its `.sft` export and compared with what the factory makes (plan versus reality). Satiscope has no planner or solver of its own. (2026-12-23)

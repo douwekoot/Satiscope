@@ -1,8 +1,8 @@
 # Roadmap
 
-Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-24 against a1-test.
+Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-25 against dev, after the 1.0.0 release.
 
-Order: Step 0, Solo, Multiplayer, Server, public launch.
+Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done.
 
 ## Done
 
@@ -33,28 +33,31 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Server screens for mods, uptime, players and admin, the live factory from the server, and starting it over SSH.
 - Save repair: move a stuck player to the HUB, in a copy of the save.
 - Machine models on the 3D map, extracted from your own game in the background.
-- Public demo site build and website (`site/`), both waiting for launch.
-- Windows installer built on GitHub Actions (nothing published).
+- Windows installer with its own screens, built on GitHub Actions.
 - Licence and game art check, third-party notices, user guide and README screenshots.
 - Review of everything new with 18 fixes, faster large factories, keyboard, contrast and narrow window fixes.
 - Sunrise logo.
 - Testing on 2026-12-24: 10 of 14 main tests and the dedicated server passed. The failures are fixed.
 - Released: 0.1-a2.
+- Map grid labels kept apart, ghost player removal (experimental), and OodleSharp removed from the model extractor.
+- Whole-app audit on 2026-12-25 with its fixes.
+- Testing on 2026-12-25: everything passed except save repair, whose write bug is now fixed.
+- Repository public, ProvenMap key revoked, personal email addresses out of branch and tag history.
+- Released: 1.0.0 on 2026-12-25, not code-signed.
+- Online: satiscope.app with the demo, docs.satiscope.app and the launch video.
+- Code signing policy page, and the SignPath application sent.
 
 ## Open
 
-In progress:
+Waiting on others:
 
-- Overlapping A and 1 labels on the map grid.
-- Licence check of the OodleSharp library in the model extractor.
-- Removing ghost players from a save. It needs a real co-op save to test.
-- Launch preparation.
+- SignPath's answer on code signing. If refused: a Certum open source certificate.
+- The ficsit.app Tools page listing ([smr-frontend pull request 262](https://github.com/satisfactorymodding/smr-frontend/pull/262)).
 
-To test (27/28 December):
+Unproven:
 
-- Save repair on a real save, `.sft` plan import, sharing links, Flow's Now / Full speed switch, map margins.
-- Automatic machine models with the game closed, a big save, Timeline's new parts, the taskbar icon.
-- Co-op features are left to users at launch.
+- Loading a repaired save in the game. Save repair is experimental until then.
+- Co-op features are left to users.
 
 Other:
 
@@ -65,12 +68,12 @@ Other:
 
 ## Next
 
-1. Finish the work in progress.
-2. Test on 27/28 December and fix what fails.
-3. Revoke the old API key in git history, then make the repo public.
-4. Arrange free code signing and publish the first stable release.
-5. Put the website and demo site online (`docs/website.md`).
-6. After launch: Linux, Steam Deck, and the Prometheus endpoint.
+1. Announce the release (Douwe).
+2. Fix what players report.
+3. Set up SignPath once approved, so the next release is signed.
+4. Load a repaired save in the game.
+5. Linux and Steam Deck.
+6. Prometheus endpoint.
 
 ## Roadmap rows
 
@@ -83,7 +86,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | CI on pull requests to dev | Done |
 | Demo mode | Done |
 | Browser tests on demo data | Done |
-| Windows notifications | Done, real alerts untried |
+| Windows notifications | Done |
 | Persistent history | Done |
 | Charts over time | Done |
 | Battery and power forecast | Done, untried |
@@ -101,15 +104,15 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Map pins, notes and object search | Done |
 | Player marker with follow mode | Done |
 | Factory doctor | Done |
-| Live planner | Done as link and plan import, import fix untested |
+| Live planner | Done as link and plan import |
 | Rebuild architect | Done: Rebuild page and Doctor suggestions, untried |
 | Recaps | Done |
 | Switch reset from the map | Scrapped (2026-12-23) |
-| Small save repairs | Partly: move to HUB built, ghost player removal in progress |
-| Measured-flow Sankey | Done as Overview > Flow, new switch untested |
+| Small save repairs | Done, experimental: loading a repaired save untried |
+| Measured-flow Sankey | Done as Overview > Flow |
 | Phone view | Not started, parked |
 | Linux and Steam Deck | After launch |
-| Shared live map | Done, new sharing links untested |
+| Shared live map | Done, co-op untried |
 | Shared task board | Done, co-op untried |
 | Per-player stats | Done, co-op untried |
 | Discord alerts | Done, webhook untried |
@@ -120,16 +123,15 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Server mods | Done |
 | Server settings | Done |
 | Uptime alerts | Done |
-| Release pipeline and auto-update | Partly: build on GitHub; signing and publishing left |
-| Project website | Ready, goes live at launch |
-| Public demo site | Ready, goes live at launch |
-| Launch README and screenshots | Partly: screenshots done |
+| Release pipeline and auto-update | Done, signing waits on SignPath |
+| Project website | Done, live |
+| Public demo site | Done, live |
+| Launch README and screenshots | Done, with video |
 | Languages | Parked: English only |
 | Prometheus endpoint | After launch |
 
 ## Parked
 
-- Alpha 3: released only once Multiplayer is done.
 - Phone view and in-game pins.
 - Languages other than English.
 - Live push, faster polling and a live minimap: blocked on FRM issue 337.

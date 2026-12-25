@@ -81,10 +81,8 @@ Co-op in Satisfactory is peer to peer, so data exists only while the host plays.
 
 ## Parked, do not plan
 
-- Alpha 3 (released only once Multiplayer is done).
 - In-game map pins and an own SML mod.
 - Faster FRM polling, WebSocket push and a live minimap, until the FRM crash fix (issue 337) is released.
 - A relay or offline sync for Multiplayer.
-- Putting the website online (until public launch).
 - Second-monitor layouts and pop-out windows.
 - Phone UI.
