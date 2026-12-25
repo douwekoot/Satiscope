@@ -380,6 +380,42 @@ button.fig:hover {
     max-width: 46%;
 }
 
+/* Pixel motion in whole steps (2 px), so it stays cheap beside the running game. Reduced motion stops it (styles.css). */
+.sband-on .sb-ore {
+    animation: sb-ore 1.6s steps(13) infinite;
+}
+
+.sband-on .sb-drill {
+    animation: sb-drill 1.6s steps(2, jump-none) infinite alternate;
+}
+
+.sband-on .sb-smoke {
+    animation: sb-smoke 1.6s steps(5) infinite;
+}
+
+@keyframes sb-ore {
+    to {
+        transform: translateX(26px);
+    }
+}
+
+@keyframes sb-drill {
+    to {
+        transform: translateY(4px);
+    }
+}
+
+@keyframes sb-smoke {
+    from {
+        transform: translateY(6px);
+        opacity: 0.7;
+    }
+    to {
+        transform: translateY(-4px);
+        opacity: 0;
+    }
+}
+
 .sband h2 {
     margin: 0;
     line-height: 26px;
