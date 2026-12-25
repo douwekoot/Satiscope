@@ -2309,10 +2309,6 @@ button.sw:hover {
 .sv-avail i.none { height: 2px; background: var(--border); }
 .sv-avail.sv-key { display: inline-flex; width: 10px; height: 12px; margin-right: 8px; vertical-align: -1px; }
 
-/* Graphs stay small: no wider than a reading column, and the height follows. */
-.sv-chartwrap { width: 100%; max-width: 640px; }
-.sv-chart { display: block; width: 100%; max-width: 640px; height: auto; }
-
 .sv-connect { max-width: 520px; }
 .sv-howto { margin: 0 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .sv-fp { overflow-wrap: anywhere; }

@@ -44,27 +44,24 @@ function Chart({data, range, hover, setHover}) {
     const ticks = useMemo(() => tickScale(points), [points]);
     const label = RANGES.find((r) => r.value === range)?.label ?? range;
     return (
-        <div className="sv-chartwrap">
-            <TimeChart
-                id="sv-perf"
-                svgClass="sv-chart"
-                label={`Tick rate and connected players over ${label}`}
-                t={t}
-                series={series}
-                from={data.from}
-                to={data.to}
-                gapMs={gapMs}
-                height={150}
-                yMin={0}
-                yMax={ticks.at(-1)}
-                yTicks={ticks}
-                refLine={{value: slowAt, label: `Slow below ${slowAt} /s`}}
-                unit=" /s"
-                digits={1}
-                hover={hover}
-                onHover={setHover}
-            />
-        </div>
+        <TimeChart
+            id="sv-perf"
+            label={`Tick rate and connected players over ${label}`}
+            t={t}
+            series={series}
+            from={data.from}
+            to={data.to}
+            gapMs={gapMs}
+            height={150}
+            yMin={0}
+            yMax={ticks.at(-1)}
+            yTicks={ticks}
+            refLine={{value: slowAt, label: `Slow below ${slowAt} /s`}}
+            unit=" /s"
+            digits={1}
+            hover={hover}
+            onHover={setHover}
+        />
     );
 }
 

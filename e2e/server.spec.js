@@ -23,9 +23,11 @@ test('the tabs sit under Server in the rail and above the page', async ({page}) 
     await rail.getByRole('menuitem', {name: 'Performance'}).click();
     await expect(page.getByRole('heading', {name: 'Performance', exact: true, level: 2})).toBeVisible();
     await expect(page.getByText('Server load by week')).toBeVisible();
-    // graphs stay small
-    const box = await page.locator('svg.sv-chart').boundingBox();
+    // the graph is low and as wide as its card
+    const box = await page.locator('.tchart svg').boundingBox();
     expect(box.height).toBeLessThanOrEqual(160);
+    const card = await page.locator('.ant-card', {has: page.locator('.tchart')}).boundingBox();
+    expect(box.width).toBeGreaterThan(card.width - 40);
     await rail.getByRole('menuitem', {name: 'Saves'}).click();
     await expect(page.getByText('Before coal power').first()).toBeVisible();
     await expect(page.locator('[aria-label="Server section"]')).toHaveCount(0);

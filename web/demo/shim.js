@@ -2,6 +2,7 @@
 // browser from demo-data.json, recorded from `--demo` at build time. Imported before the app, only in that build.
 import {checkNeeds, resourcesOf, whereItem} from '../../src/resources.js';
 import {cleanPlans, comparePlans, sftData, sftPlans} from '../../src/sftplan.js';
+import {querySeries} from './series.js';
 
 const OFF = 'Not available in the online demo';
 const realFetch = window.fetch.bind(window);
@@ -71,45 +72,6 @@ const ready = realFetch(new URL('demo-data.json', document.baseURI)).then((r) =>
 });
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json'}});
-
-// The same bucketing as HistoryStore.query, over the recorded one-minute samples.
-function history(data, q) {
-    const raw = data.series;
-    const now = Date.now();
-    const to = Number(q.get('to')) || Date.parse(q.get('to') ?? '') || now;
-    const from = Number(q.get('from')) || Date.parse(q.get('from') ?? '') || to - DAY;
-    const names = q.get('metrics')?.split(',') ?? Object.keys(raw.series);
-    const step = Math.max(Math.round(Number(q.get('step')) || 0) || 60, Math.ceil((to - from) / 1000 / 2000));
-    const size = step * 1000;
-    const buckets = new Map();
-    const end = raw.t[raw.t.length - 1];
-    const add = (t, i) => {
-        if (t < from || t > to) return;
-        const k = Math.floor(t / size);
-        if (!buckets.has(k)) buckets.set(k, []);
-        buckets.get(k).push(i);
-    };
-    raw.t.forEach(add);
-    // Time spent on the page since it loaded: the demo factory has not changed.
-    for (let t = end + 60000; t <= Math.min(now, to); t += 60000) add(t, raw.t.length - 1);
-    const t = [];
-    const series = Object.fromEntries(names.map((n) => [n, []]));
-    const net = raw.series.topItemNetPerMin;
-    for (const [k, list] of buckets) {
-        t.push(k * size);
-        const top = list.filter((i) => net[i] !== null).reduce((a, i) => (a === null || Math.abs(net[i]) > Math.abs(net[a]) ? i : a), null);
-        for (const n of names) {
-            const col = raw.series[n] ?? [];
-            if (data.metrics[n] === 'top') {
-                series[n].push(top === null ? null : col[top]);
-                continue;
-            }
-            const vals = list.map((i) => col[i]).filter((v) => v !== null && v !== undefined);
-            series[n].push(!vals.length ? null : data.metrics[n] === 'max' ? Math.max(...vals) : Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100);
-        }
-    }
-    return {from, to, stepSeconds: step, t, series};
-}
 
 function resources(live, q) {
     if (q.get('where')) return json(whereItem(live, live.areas, q.get('where')));
@@ -267,7 +229,7 @@ async function answer(url, init) {
     if (method !== 'GET') return act(data, p, init.body ? JSON.parse(init.body) : {});
     if (p === '/api/alerts') return json(alerts);
     const shown = data.worlds[world];
-    if (p === '/api/history') return json(history(data, url.searchParams));
+    if (p === '/api/history') return json(querySeries(data, url.searchParams));
     if (p === '/api/resources') return resources(shown.live, url.searchParams);
     if (p === '/api/server/history') return json(data.serverHistory[url.searchParams.get('range') ?? '24h'] ?? data.serverHistory['24h']);
     if (p === '/api/history/items') {

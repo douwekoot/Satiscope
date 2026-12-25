@@ -97,7 +97,6 @@ export function TimeChart({
                               yMax,
                               yTicks,
                               refLine,
-                              svgClass,
                               symmetric,
                               unit = '',
                               digits = 1,
@@ -210,7 +209,7 @@ export function TimeChart({
         <div ref={ref} className="tchart" style={{height}} role="group" tabIndex={0} onKeyDown={key}
              onBlur={() => hover?.id === id && onHover?.(null)}
              aria-label={`${label}. Left and right arrows step through the values.`}>
-            <svg className={svgClass} width={W} height={height} role="img" aria-label={label} onPointerMove={move}
+            <svg width={W} height={height} role="img" aria-label={label} onPointerMove={move}
                  onPointerLeave={() => onHover?.(null)}>
                 {ys.map((v) => (
                     <g key={v}>

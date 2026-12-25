@@ -21,6 +21,7 @@ const temp = await mkdtemp(path.join(os.tmpdir(), 'demo-site-'));
 process.env.APPDATA = temp;
 const {startCore} = await import('../src/core.js');
 const {METRICS} = await import('../src/history.js');
+const {recordSeries} = await import('../web/demo/series.js');
 const {build} = await import('vite');
 const {fetchResourceIcons, fetchWorldMap, RESOURCE_ICONS} = await import('./fetch-map.js');
 
@@ -111,7 +112,7 @@ try {
     }
     const serverHistory = {};
     for (const range of ['3h', '24h', '7d']) serverHistory[range] = await get(`/api/server/history?range=${range}`);
-    const series = await get(`/api/history?from=${to - 3 * 86400000}&to=${to}&step=60`);
+    const series = await recordSeries((a, b, step) => get(`/api/history?from=${a}&to=${b}&step=${step}`), common['history/info'].oldest, to);
 
     const overview = await get('/api/worlds');
     common.worlds = overview;
