@@ -10,7 +10,9 @@
 //   --map              download the world map image to %APPDATA%\Satiscope\assets
 //   --firewall         block the FRM port inbound (asks for administrator permission)
 //   --progress         also print a line per step for the installer's window: "@begin|<step>" when it starts and
-//                      "@ok|<step>|", "@todo|<step>|<title>|<detail>" or "@warn|<step>|<title>|<detail>" when it ends
+//                      "@ok|<step>|", "@todo|<step>|<title>|<detail>" or "@warn|<step>|<title>|<detail>" when it ends.
+//                      When FRM waits in the Mod Manager, its "@todo" line goes on with the link that opens it there and
+//                      the folders the mod can land in, so the installer sees when it is added
 //   --config <file>    settings file to write (default %APPDATA%\Satiscope\config.json)
 // Only the keys given are changed; the rest of the settings file stays. A failed step is reported and the next
 // one still runs, so the installer never fails on an optional extra. Log: %APPDATA%\Satiscope\logs\setup.log.
@@ -32,7 +34,7 @@ import {pipeline} from 'node:stream/promises';
 import path from 'node:path';
 import {USER_DIR} from '../src/config.js';
 import {
-    findGameDirs, frmInstalledIn, smmInstalled, withFrmAutostart,
+    findGameDirs, frmFolder, frmInstalledIn, smmInstalled, withFrmAutostart,
     FRM_INSTALL_URI, SMM_RELEASE_API, SMM_SETUP_ASSET, SMM_SIGNER,
 } from '../src/deps.js';
 import {fetchWorldMap, fetchResourceIcons} from './fetch-map.js';
@@ -79,7 +81,7 @@ const portOf = (v, fallback) => {
 const say = (...parts) => {
     if (opts.progress) console.log(`@${parts.map((p) => String(p).replace(/[|\r\n]/g, ' ')).join('|')}`);
 };
-const todo = (title, detail) => ({kind: 'todo', title, detail});
+const todo = (title, detail, more = []) => ({kind: 'todo', title, detail, more});
 const warn = (title, detail) => ({kind: 'warn', title, detail});
 
 async function step(id, name, fn, failed) {
@@ -91,7 +93,7 @@ async function step(id, name, fn, failed) {
         log(`${name}: ${e?.message ?? e}`);
         result = failed;
     }
-    say(result?.kind ?? 'ok', id, result?.title ?? '', result?.detail ?? '');
+    say(result?.kind ?? 'ok', id, result?.title ?? '', result?.detail ?? '', ...(result?.more ?? []));
 }
 
 // ---- settings ----
@@ -174,7 +176,8 @@ async function ensureFrm() {
     // Not explorer.exe: when the smmanager:// handler is not registered yet, Explorer opens the Documents folder instead.
     spawn('rundll32.exe', ['url.dll,FileProtocolHandler', FRM_INSTALL_URI], {detached: true, stdio: 'ignore'}).unref();
     log('FRM mod: opened in Satisfactory Mod Manager. Click Install there.');
-    return todo('Click Install in Satisfactory Mod Manager', 'That adds Ficsit Remote Monitoring to the game.');
+    return todo('Click Install in Satisfactory Mod Manager', 'That adds Ficsit Remote Monitoring to the game.',
+        [FRM_INSTALL_URI, ...games.map(frmFolder)]);
 }
 
 function gameRunning() {

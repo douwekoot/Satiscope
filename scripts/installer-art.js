@@ -73,6 +73,12 @@ class Drawing {
         this.#flat([x, y, z], '.866 .5 -.866 .5', svg);
     }
 
+    // A circle with a bar through it: this part is left out.
+    off(at) {
+        const [x, y] = this.point(...at).map(n);
+        this.out += `<g transform="translate(${x} ${y})" fill="none" stroke="#f5f5f5" stroke-width="7"><circle r="25"/><path d="M-17.5 -17.5L17.5 17.5"/></g>`;
+    }
+
     arrow(from, to) {
         const p = this.point(...from), q = this.point(...to);
         const angle = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI;
@@ -80,8 +86,8 @@ class Drawing {
         this.out += `<path transform="translate(${n(p[0])} ${n(p[1])}) rotate(${n(angle)})" d="M0 -9H${n(l - 26)}V-22L${n(l)} 0L${n(l - 26)} 22V9H0Z" fill="#f5f5f5"/>`;
     }
 
-    svg(width, height) {
-        const [x0, y0, x1, y1] = this.box2d;
+    svg(width, height, box = this.box2d) {
+        const [x0, y0, x1, y1] = box;
         return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${n(x0 - 6)} ${n(y0 - 6)} ${n(x1 - x0 + 12)} ${n(y1 - y0 + 12)}">${this.out}</svg>`;
     }
 }
@@ -97,18 +103,25 @@ const screen = (d, x, y, w, h, picture, fill = DARK) => {
     const pw = (w - 0.2) * 40, ph = (h - 0.2) * 40;
     d.left(x + 0.1, y + 0.24, 0.45 + h - 0.1, `<svg width="${pw}" height="${ph}" viewBox="0 0 ${pw} ${ph}">${rect(0, 0, 400, 300, '#1a1a1c')}${picture}</svg>`);
 };
-const pioneer = (d, x, y, z) => {
-    d.box(x + 0.05, y + 0.05, z, 0.22, 0.26, 0.45, DARK);
-    d.box(x + 0.4, y + 0.05, z, 0.22, 0.26, 0.45, DARK);
-    d.box(x, y, z + 0.45, 0.68, 0.4, 0.62, LIGHT);
-    d.box(x + 0.08, y - 0.02, z + 1.07, 0.52, 0.46, 0.5);
-    d.left(x + 0.16, y + 0.44, z + 1.42, `<rect width="15" height="9" fill="#f5f5f5" stroke="${LINE}" stroke-width="2"/>`);
+// t runs from 0 to 1 and then starts again without a jump.
+const mapRoute = [[20, 74], [62, 74], [62, 36], [118, 36]];
+const onRoute = (at) => {
+    for (let i = 1; i < mapRoute.length; i++) {
+        const [[ax, ay], [bx, by]] = [mapRoute[i - 1], mapRoute[i]];
+        const l = Math.abs(bx - ax) + Math.abs(by - ay);
+        if (at <= l) return [ax + (bx - ax) * at / l, ay + (by - ay) * at / l];
+        at -= l;
+    }
+    return mapRoute.at(-1);
 };
-const mapPicture = [30, 60, 90, 120, 150].map((x) => rect(x, 0, 1, 200, '#303034') + rect(0, x - 8, 400, 1, '#303034')).join('')
-    + '<path d="M20 74H62V36H118" stroke="#a3a3a3" stroke-width="4" fill="none"/><circle cx="20" cy="74" r="7" fill="#e3c04d"/><circle cx="118" cy="36" r="7" fill="#8fa8c8"/><circle cx="62" cy="55" r="12" fill="none" stroke="#ff6f00" stroke-width="4"/>'
+const mapPicture = (t) => [30, 60, 90, 120, 150].map((x) => rect(x, 0, 1, 200, '#303034') + rect(0, x - 8, 400, 1, '#303034')).join('')
+    + '<path d="M20 74H62V36H118" stroke="#6b6b70" stroke-width="4" fill="none"/>'
+    + [0, 1, 2, 3].map((i) => onRoute((i + t) * 34)).map(([x, y]) => rect(n(x - 3.5), n(y - 3.5), 7, 7, '#f5f5f5')).join('')
+    + '<circle cx="20" cy="74" r="7" fill="#e3c04d"/><circle cx="118" cy="36" r="7" fill="#8fa8c8"/><circle cx="62" cy="55" r="12" fill="#1a1a1c" stroke="#ff6f00" stroke-width="4"/>'
     + rect(58, 51, 8, 8, '#f5f5f5');
-const gamePicture = rect(0, 0, 400, 300, '#6b6b70') + rect(0, 46, 400, 200, '#46464b') + rect(20, 26, 34, 40, '#d4d4d4') + rect(26, 8, 9, 20, '#a3a3a3')
-    + rect(62, 34, 34, 32, '#d4d4d4') + rect(69, 17, 9, 20, '#a3a3a3') + rect(0, 66, 400, 9, '#1a1a1c') + [8, 34, 60, 86, 112].map((x) => rect(x, 58, 9, 9, '#8fa8c8')).join('');
+const gamePicture = (t) => rect(0, 0, 400, 300, '#6b6b70') + rect(0, 46, 400, 200, '#46464b') + rect(20, 26, 34, 40, '#d4d4d4') + rect(26, 8, 9, 20, '#a3a3a3')
+    + rect(62, 34, 34, 32, '#d4d4d4') + rect(69, 17, 9, 20, '#a3a3a3') + rect(0, 66, 400, 9, '#1a1a1c')
+    + [-1, 0, 1, 2, 3, 4, 5, 6].map((i) => rect(n(8 + (i + t) * 26), 58, 9, 9, '#8fa8c8')).join('');
 
 function open(browser) {
     const d = new Drawing();
@@ -124,7 +137,6 @@ function open(browser) {
     d.path([[8.6, 3.9, 0.4], [10.9, 3.9, 0.4], [10.9, 1.6, 0.4]], 'fill="none"');
     d.path([[10.9, 3.9, 0.4], [10.9, 3.9, -1.9]], 'fill="none"');
     d.path([[10.9, 1.6, 0.4], [10.9, 1.6, -1.9]], 'fill="none"');
-    pioneer(d, 7.6, 4.7, -1.9);
     return d;
 }
 
@@ -145,51 +157,61 @@ function game(frm) {
         d.arrow([4.4, 1.5, 3.7], [4.4, 1.5, 1.2]);
         d.box(3.4, 0.9, 3.6, 2, 1.2, 0.8, NEW);
         d.left(3.5, 2.1, 4.2, label(33, 16, 'FRM', '#1d1d1d', 'middle'));
+    } else {
+        d.off([4.4, 1.5, 1.75]);
+        d.box(3.4, 0.9, 3.6, 2, 1.2, 0.8);
+        d.left(3.5, 2.1, 4.2, label(33, 16, 'FRM', '#a3a3a3', 'middle'));
     }
-    pioneer(d, 4.3, 4.2, 0);
     return d;
 }
 
-function world() {
+// t = 1: the three layers have become one.
+function world(t = 0) {
     const d = new Drawing();
-    for (const [z, fill] of [[0, DARK], [0.8, GREY], [2.3, NEW]]) {
+    const up = 2.3 - 1.4 * t;
+    for (const [z, fill] of [[0.9 * t, DARK], [0.8 + 0.1 * t, GREY], [up, NEW]]) {
         d.box(0, 0, z, 4.4, 3.6, 0.3, fill);
         d.top(0, 0, z + 0.3, `<path d="M14 96C46 84 40 52 74 50S116 76 168 40" stroke="${fill === NEW ? '#1d1d1d' : '#a3a3a3'}" stroke-width="3" fill="none"/>`);
     }
     for (const [x, y] of [[0.5, 0.35], [2.7, 0.5]]) {
-        d.box(x, y, 2.6, 0.8, 0.8, 0.6);
-        d.box(x + 0.1, y + 0.1, 3.2, 0.24, 0.24, 0.55, LIGHT);
+        d.box(x, y, up + 0.3, 0.8, 0.8, 0.6);
+        d.box(x + 0.1, y + 0.1, up + 0.9, 0.24, 0.24, 0.55, LIGHT);
     }
-    d.box(1.7, 2.2, 2.6, 1.5, 0.5, 0.2, DARK);
-    for (const x of [2, 2.6]) d.box(x, 2.3, 2.8, 0.26, 0.26, 0.24, ORE);
-    pioneer(d, 5.2, 3.9, 0);
+    d.box(1.7, 2.2, up + 0.3, 1.5, 0.5, 0.2, DARK);
+    for (const x of [2, 2.6]) d.box(x, 2.3, up + 0.5, 0.26, 0.26, 0.24, ORE);
     return d;
 }
 
-function installing() {
+// Boxes leave the machine on the right and go into the PC beside the desk. One turn moves them one place on.
+function installing(t = 0) {
     const d = new Drawing();
+    const PC = 6.4, MACHINE = 11, STEP = 1.7;
     table(d, 4.6, 3.6);
     screen(d, 0.5, 0.7, 3.4, 2.4, logo(36, 14, 58));
     d.box(1, 2.4, 0, 1.9, 0.7, 0.12, DARK);
-    d.box(5.4, 1.2, -1.9, 6, 1.3, 0.5, DARK);
-    for (let i = 0.4; i < 5.9; i += 0.5) d.path([[5.4 + i, 1.3, -1.4], [5.4 + i, 2.4, -1.4]], 'fill="none" stroke-opacity=".45"');
-    d.box(5.6, 1.4, -1.4, 0.95, 0.95, 0.95, NEW);
-    for (const x of [7.3, 9]) {
-        d.box(x, 1.4, -1.4, 0.95, 0.95, 0.95);
-        d.left(x, 2.35, -0.45, logo(8, 8, 22));
+    d.box(PC - 1.3, 0.9, -1.9, 1.3, 1.9, 2.1, NEW);
+    d.path([[PC, 1.2, -0.25], [PC, 2.5, -0.25], [PC, 2.5, -1.4], [PC, 1.2, -1.4]], 'fill="#1a1a1c"', 'Z');
+    d.box(PC, 1.2, -1.9, MACHINE - PC, 1.3, 0.5, DARK);
+    for (let x = PC + (1 - t) * STEP / 4; x < MACHINE; x += STEP / 4) d.path([[x, 1.3, -1.4], [x, 2.4, -1.4]], 'fill="none" stroke-opacity=".45"');
+    for (let i = -1; i < 3; i++) {
+        const x = PC + 0.5 + (i + 1 - t) * STEP, from = Math.max(x, PC), gone = from - x;
+        if (gone >= 0.95 || x > MACHINE) continue;
+        d.box(from, 1.4, -1.4, 0.95 - gone, 0.95, 0.95);
+        const cut = gone * 40;
+        d.left(from, 2.35, -0.45, `<svg width="${n(38 - cut)}" height="38" viewBox="${n(cut)} 0 ${n(38 - cut)} 38">${logo(8, 8, 22)}</svg>`);
     }
-    pioneer(d, 8.6, 3.7, -1.9);
+    d.box(MACHINE, 0.9, -1.9, 1.5, 1.9, 1.8);
+    d.box(MACHINE + 0.3, 1.2, -0.1, 0.35, 0.35, 0.6, LIGHT);
     return d;
 }
 
-function done() {
+function done(t = 0) {
     const d = new Drawing();
     table(d, 10.4, 4);
-    screen(d, 0.4, 0.9, 4.4, 2.9, gamePicture);
-    screen(d, 5.4, 0.9, 4.4, 2.9, mapPicture, NEW);
+    screen(d, 0.4, 0.9, 4.4, 2.9, gamePicture(t));
+    screen(d, 5.4, 0.9, 4.4, 2.9, mapPicture(t), NEW);
     d.box(1.4, 2.7, 0, 2.4, 0.8, 0.12, DARK);
     d.box(4.4, 2.8, 0, 0.4, 0.6, 0.14, DARK);
-    pioneer(d, 4.6, 5.2, -1.9);
     return d;
 }
 
@@ -201,6 +223,7 @@ const IMAGES = {
     'game-frm': [...ART, game(true).svg(...ART)],
     'game': [...ART, game(false).svg(...ART)],
     'world': [...ART, world().svg(...ART)],
+    'world-one': [...ART, world(1).svg(...ART, world().box2d)],
     'installing': [...ART, installing().svg(...ART)],
     'done': [...ART, done().svg(...ART)],
     'check-on': [16, 16, icon(16, '<path fill="#f5f5f5" d="M0 0h16v16H0z"/><path d="M4 8.2l2.8 2.8L12 5.4" fill="none" stroke="#1d1d1d" stroke-width="2"/>')],
@@ -217,15 +240,42 @@ const IMAGES = {
     'logo': [48, 48, icon(48, logoPaths.replaceAll('<path', '<path shape-rendering="crispEdges"'))],
 };
 
+// The moving parts: the frames of one piece of a drawing side by side, COLUMNS in a row. The piece is x, y, width and
+// height in the drawing, all multiples of 4, so it lands on whole pixels at every Windows display scale. The same
+// numbers are in build/installer/wizard.iss (LoadMotions).
+const COLUMNS = 6;
+const turn = (frames) => Array.from({length: frames}, (_, i) => i / frames);
+const MOTIONS = {
+    'move-merge': [world, [36, 8, 416, 424], turn(12).map((t) => ((t + 1 / 12) ** 2) * (3 - 2 * (t + 1 / 12)))],
+    'move-belt': [installing, [240, 244, 172, 132], turn(24)],
+    'move-game': [done, [120, 68, 136, 88], turn(24)],
+    'move-map': [done, [300, 164, 72, 44], turn(24)],
+};
 mkdirSync(OUT, {recursive: true});
 const font = readFileSync(path.join(ROOT, 'node_modules/@fontsource/roboto/files/roboto-latin-700-normal.woff2')).toString('base64');
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM} : {});
 const page = await browser.newPage({deviceScaleFactor: 2});
-for (const [name, [width, height, svg]] of Object.entries(IMAGES)) {
+const show = async (width, height, svg) => {
     await page.setViewportSize({width, height});
     await page.setContent(`<style>@font-face{font-family:R;font-weight:700;src:url(data:font/woff2;base64,${font})}body{margin:0;background:${GROUND};font-family:R}svg{display:block}</style>${svg}`);
     await page.evaluate(() => document.fonts.ready);
+};
+for (const [name, [width, height, svg]] of Object.entries(IMAGES)) {
+    await show(width, height, svg);
+    await page.screenshot({path: path.join(OUT, `${name}.png`)});
+}
+for (const [name, [draw, [x, y, width, height], times]] of Object.entries(MOTIONS)) {
+    // Every frame is taken at the same place, or the lines that stand still would shimmer.
+    const box = draw(0).box2d;
+    const frames = [];
+    for (const t of times) {
+        await show(...ART, draw(t).svg(...ART, box));
+        frames.push(await page.screenshot({clip: {x, y, width, height}}));
+    }
+    await show(width * COLUMNS, height * Math.ceil(frames.length / COLUMNS), `<div style="display:grid;grid-template-columns:repeat(${COLUMNS},${width}px)">${
+        frames.map((f) => `<img style="display:block" width="${width}" height="${height}" src="data:image/png;base64,${f.toString('base64')}">`).join('')}</div>`);
+    await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
     await page.screenshot({path: path.join(OUT, `${name}.png`)});
 }
 await browser.close();
-console.log(`Wrote ${Object.keys(IMAGES).length} images to build/installer/img`);
+console.log(`Wrote ${Object.keys(IMAGES).length + Object.keys(MOTIONS).length} images to build/installer/img`);

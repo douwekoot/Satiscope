@@ -42,6 +42,17 @@ const
   { Rows of the open world list that fit above the buttons. }
   WorldRowsMax = 10;
 
+  { The place of the drawing on every screen. }
+  ArtX = 484;
+  ArtY = 56;
+  { Milliseconds. }
+  SlideTime = 240;
+  MergeTime = 320;
+  TurnTime = 1300;
+  TickTime = 30;
+
+  ModManagerWindow = 'SatisfactoryModManager';
+
 type
   TTick = record
     Task: String;
@@ -59,6 +70,14 @@ type
     Kind: String;
     Title: String;
     Detail: String;
+    { Only for a mod that waits in the Mod Manager: the link that opens it there, and the folders it can land in. }
+    Link: String;
+    Folders: TArrayOfString;
+  end;
+  { A moving piece of a drawing: its frames in one picture, and its place in the drawing. }
+  TMotion = record
+    Frames: TBitmapImage;
+    X, Y, W, H, Count: Integer;
   end;
 
 var
@@ -88,6 +107,13 @@ var
   CancelBox: TBitmapButton;
   CancelText: TNewStaticText;
   InnoNext: TNotifyEvent;
+  { All screens stand on this strip. Sliding moves the strip, so the two screens move as one. }
+  Strip, Current: TPanel;
+  ArtWorld: TBitmapImage;
+  Moving: Boolean;
+  Merge, Belt, GameView, MapView: TMotion;
+  Timer: Longword;
+  LastLook, WatchStart, RaisedAt: Integer;
 
 function AddFontResourceExW(Name: String; Flags: Cardinal; Reserved: Integer): Integer;
   external 'AddFontResourceExW@gdi32.dll stdcall setuponly';
@@ -105,6 +131,29 @@ procedure CopyWide(Dest: String; const Source: AnsiString; Size: Cardinal);
   external 'RtlMoveMemory@kernel32.dll stdcall setuponly';
 function DwmSetWindowAttribute(Wnd: HWND; Attribute: Integer; var Value: Integer; Size: Integer): Integer;
   external 'DwmSetWindowAttribute@dwmapi.dll stdcall setuponly delayload';
+
+function SystemParametersInfoW(Action, Param: Cardinal; var Value: Integer; Flags: Cardinal): Integer;
+  external 'SystemParametersInfoW@user32.dll stdcall setuponly';
+function RedrawWindow(Wnd: HWND; Rect, Region: Integer; Flags: Cardinal): Integer;
+  external 'RedrawWindow@user32.dll stdcall setuponly';
+function SetStretchBltMode(DC, Mode: Integer): Integer;
+  external 'SetStretchBltMode@gdi32.dll stdcall setuponly';
+function StretchBlt(DC, X, Y, W, H, Source, SX, SY, SW, SH: Integer; Mode: Cardinal): Integer;
+  external 'StretchBlt@gdi32.dll stdcall setuponly';
+function SetTimer(Wnd: HWND; Id, Elapse, Callback: Longword): Longword;
+  external 'SetTimer@user32.dll stdcall setuponly';
+function KillTimer(Wnd: HWND; Id: Longword): Integer;
+  external 'KillTimer@user32.dll stdcall setuponly delayload';
+function GetTickCount: Integer;
+  external 'GetTickCount@kernel32.dll stdcall setuponly';
+function GetForegroundWindow: HWND;
+  external 'GetForegroundWindow@user32.dll stdcall setuponly';
+function SetForegroundWindow(Wnd: HWND): Integer;
+  external 'SetForegroundWindow@user32.dll stdcall setuponly';
+function GetAsyncKeyState(Key: Integer): SmallInt;
+  external 'GetAsyncKeyState@user32.dll stdcall setuponly';
+function SetWindowPos(Wnd: HWND; After, X, Y, W, H: Integer; Flags: Cardinal): Integer;
+  external 'SetWindowPos@user32.dll stdcall setuponly';
 
 function Px(N: Integer): Integer;
 begin
@@ -277,10 +326,10 @@ function AddScreen(const Title, Art: String): TPanel;
 var
   N: Integer;
 begin
-  Result := AddPanel(WizardForm, 0, 0, WizardForm.ClientWidth, WizardForm.ClientHeight, clGround);
+  Result := AddPanel(Strip, 0, 0, WizardForm.ClientWidth, WizardForm.ClientHeight, clGround);
   Result.Visible := False;
   AddText(Result, Title, FontTitle, MarginX, 28, ColumnW, 25, clText);
-  if Art <> '' then AddImage(Result, Art, 484, 56, 488, 440);
+  if Art <> '' then AddImage(Result, Art, ArtX, ArtY, 488, 440);
   N := GetArrayLength(Screens);
   SetArrayLength(Screens, N + 1);
   SetArrayLength(FirstControl, N + 1);
@@ -523,7 +572,7 @@ var
   Text: TNewStaticText;
 begin
   ScreenOpen := AddScreen('Choose how Satiscope opens', '');
-  ArtOpen := AddImage(ScreenOpen, 'open-window', 484, 56, 488, 440);
+  ArtOpen := AddImage(ScreenOpen, 'open-window', ArtX, ArtY, 488, 440);
   InWindow := WasTicked('app');
   OwnWindow := AddBox(ScreenOpen, 'radio-on', '', MarginX, 91, @OwnClick);
   OwnWindowText := AddText(ScreenOpen, 'In its own window', FontMedium, MarginX + 28, 90, 0, 14, clText);
@@ -548,7 +597,7 @@ var
   Y: Integer;
 begin
   ScreenGame := AddScreen('Connect Satiscope to the game', '');
-  ArtGame := AddImage(ScreenGame, 'game-frm', 484, 56, 488, 440);
+  ArtGame := AddImage(ScreenGame, 'game-frm', ArtX, ArtY, 488, 440);
   Y := AddTick(ScreenGame, 'frm', 'Install Ficsit Remote Monitoring (FRM)',
     'This mod sends the game''s data to Satiscope. It''s added through Satisfactory Mod Manager.', 90);
   if not Ticked('frm') then LoadImage(ArtGame, 'game');
@@ -798,13 +847,12 @@ end;
 procedure BuildWorld;
 var
   Arrow: TBitmapButton;
-  Art: TBitmapImage;
 begin
   FillWorlds(TextPage.Values[0]);
   ScreenWorld := AddScreen('Choose your world', '');
   ScreenWorld.OnClick := @OutsideClick;
-  Art := AddImage(ScreenWorld, 'world', 484, 56, 488, 440);
-  Art.OnClick := @OutsideClick;
+  ArtWorld := AddImage(ScreenWorld, 'world', ArtX, ArtY, 488, 440);
+  ArtWorld.OnClick := @OutsideClick;
   AddText(ScreenWorld, 'Start with', FontMedium, MarginX, 90, 0, 14, clText);
   WorldBox := AddChoice(ScreenWorld, Px(MarginX), Px(114), Px(ColumnW), Px(32), @WorldBoxClick);
   Arrow := AddBox(ScreenWorld, 'chevron', '', MarginX + ColumnW - 26, 122, @WorldBoxClick);
@@ -896,33 +944,81 @@ begin
   end;
 end;
 
+procedure ModManagerClick(Sender: TObject);
+var
+  I, ErrorCode: Integer;
+begin
+  for I := 0 to GetArrayLength(Notes) - 1 do
+    if Notes[I].Link <> '' then ShellExec('open', Notes[I].Link, '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+end;
+
+{ How to add FRM in the Mod Manager. Returns the height in the box. }
+function AddGuide(const Box: TPanel; Y: Integer): Integer;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+  T: TNewStaticText;
+begin
+  Lines := ['Go to Satisfactory Mod Manager.', 'Click Install in its "Install mod" window.', 'Wait until it''s done, then load your world in the game.'];
+  StringChangeEx(Lines[1], ' "', ' ' + #$201C, True);
+  StringChangeEx(Lines[1], '" ', #$201D + ' ', True);
+  for I := 0 to 2 do
+  begin
+    AddText(Box, IntToStr(I + 1), FontMedium, 42, Y, 0, 14, clText);
+    T := AddText(Box, Lines[I], FontText, 60, Y, ColumnW - 76, 14, clText2);
+    Y := Y + Round(T.Height / Zoom) + 7;
+  end;
+  AddButton(Box, 'Open Mod Manager', 42 + 154, Y + 5, 154, 32, False, @ModManagerClick, T);
+  Result := Px(Y + 5 + 32 + 14);
+end;
+
 procedure BuildDone;
 var
   I, Missing, Y, H: Integer;
-  Title, Lead: String;
+  Title, Lead, Icon: String;
   Border, Inner: TPanel;
   T: TNewStaticText;
+  Guide: Boolean;
 begin
   Missing := 0;
+  Guide := False;
   for I := 0 to GetArrayLength(Notes) - 1 do
-    if Notes[I].Kind = 'warn' then Missing := Missing + 1;
+  begin
+    if Notes[I].Link <> '' then Guide := True;
+    if (Notes[I].Kind = 'warn') or (Notes[I].Link <> '') then Missing := Missing + 1;
+  end;
   Title := 'Satiscope is installed';
-  if Missing > 0 then Title := 'Satiscope is installed,'#13#10'but ' + CountWord(Missing) + ' missing';
-  ScreenDone := AddScreen(Title, 'done');
+  if Guide and (Missing = 1) then Title := 'Satiscope is installed,'#13#10'but FRM isn''t yet'
+  else if Missing > 0 then Title := 'Satiscope is installed,'#13#10'but ' + CountWord(Missing) + ' missing';
+  ScreenDone := AddScreen(Curly(Title), 'done');
   Y := 82;
   if Missing > 0 then Y := 118;
-  if Ticked('autostart') then Lead := 'Load your world in the game, and Satiscope opens with it.'
-  else Lead := 'Load your world in the game, then open Satiscope.';
-  AddText(ScreenDone, Lead, FontText, MarginX, Y, ColumnW, 14, clText2);
-  Y := Y + 32;
+  { The guide ends with loading the world. }
+  if not Guide then
+  begin
+    if Ticked('autostart') then Lead := 'Load your world in the game, and Satiscope opens with it.'
+    else Lead := 'Load your world in the game, then open Satiscope.';
+    AddText(ScreenDone, Lead, FontText, MarginX, Y, ColumnW, 14, clText2);
+    Y := Y + 32;
+  end;
   for I := 0 to GetArrayLength(Notes) - 1 do
   begin
     Border := AddPanel(ScreenDone, Px(MarginX), Px(Y), Px(ColumnW), Px(60), clLine);
     Inner := AddPanel(Border, 1, 1, Border.Width - 2, Border.Height - 2, clGround);
-    AddImage(Inner, 'state-' + Notes[I].Kind, 14, 13, 16, 16);
-    AddText(Inner, Notes[I].Title, FontMedium, 42, 11, 0, 14, clText);
-    T := AddText(Inner, Notes[I].Detail, FontText, 42, 31, ColumnW - 58, 13, clText2);
-    H := T.Top + T.Height + Px(11);
+    Icon := Notes[I].Kind;
+    if Notes[I].Link <> '' then Icon := 'warn';
+    AddImage(Inner, 'state-' + Icon, 14, 13, 16, 16);
+    if Notes[I].Link <> '' then
+    begin
+      AddText(Inner, 'Ficsit Remote Monitoring (FRM) isn''t installed yet', FontMedium, 42, 11, 0, 14, clText);
+      H := AddGuide(Inner, 39);
+    end
+    else
+    begin
+      AddText(Inner, Notes[I].Title, FontMedium, 42, 11, 0, 14, clText);
+      T := AddText(Inner, Notes[I].Detail, FontText, 42, 31, ColumnW - 58, 13, clText2);
+      H := T.Top + T.Height + Px(11);
+    end;
     Inner.Height := H;
     Border.Height := H + 2;
     Y := Y + Round(Border.Height / Zoom) + 10;
@@ -957,20 +1053,206 @@ begin
   ErrorText.AdjustHeight;
 end;
 
-procedure ShowScreen(const Screen: TPanel);
+{ ---- movement ---- }
+
+procedure StopTimer;
+begin
+  if Timer <> 0 then KillTimer(0, Timer);
+  Timer := 0;
+end;
+
+{ The frames are drawn straight on the screen over the drawing, so nothing flickers. If Windows repaints the screen, the
+  drawing without movement shows until the next frame. scripts/installer-art.js makes the frames, six in a row and at
+  twice their size. }
+procedure LoadMotion(var Motion: TMotion; const Name: String; X, Y, W, H, Count: Integer);
+begin
+  Motion.Frames := TBitmapImage.Create(WizardForm);
+  LoadImage(Motion.Frames, Name);
+  Motion.X := X;
+  Motion.Y := Y;
+  Motion.W := W;
+  Motion.H := H;
+  Motion.Count := Count;
+end;
+
+procedure DrawFrame(const Screen: TPanel; const Motion: TMotion; Frame: Integer);
+var
+  DC, X, Y: Integer;
+begin
+  X := Px(ArtX + Motion.X);
+  Y := Px(ArtY + Motion.Y);
+  DC := GetDC(Screen.Handle);
+  SetStretchBltMode(DC, 4);
+  StretchBlt(DC, X, Y, Px(ArtX + Motion.X + Motion.W) - X, Px(ArtY + Motion.Y + Motion.H) - Y, Motion.Frames.Bitmap.Canvas.Handle,
+    (Frame mod 6) * Motion.W * 2, (Frame div 6) * Motion.H * 2, Motion.W * 2, Motion.H * 2, $00CC0020);
+  ReleaseDC(Screen.Handle, DC);
+end;
+
+{ The map layers become one. }
+procedure MergeLayers;
+var
+  Start, Past, Frame, Last: Integer;
+begin
+  { Paint first what Inno's page change left to paint, or it would come through the movement. }
+  RedrawWindow(WizardForm.Handle, 0, 0, $0180);
+  Start := GetTickCount;
+  Last := -1;
+  repeat
+    Past := GetTickCount - Start;
+    Frame := (Past * Merge.Count) div MergeTime;
+    if Frame >= Merge.Count then Frame := Merge.Count - 1;
+    if Frame <> Last then DrawFrame(ScreenWorld, Merge, Frame);
+    Last := Frame;
+    Sleep(5);
+  until Past >= MergeTime + 80;
+  LoadImage(ArtWorld, 'world-one');
+  RedrawWindow(WizardForm.Handle, 0, 0, $0180);
+end;
+
+{ Puts the new screen beside the old one and moves the strip. Quick at first and slow at the end. }
+procedure Slide(const Old, New: TPanel; Way: Integer);
+var
+  Start, Past, W: Integer;
+  Rest: Extended;
+begin
+  W := WizardForm.ClientWidth;
+  New.Left := Old.Left + Way * W;
+  New.Visible := True;
+  RedrawWindow(WizardForm.Handle, 0, 0, $0180);
+  Start := GetTickCount;
+  repeat
+    Past := GetTickCount - Start;
+    if Past > SlideTime then Past := SlideTime;
+    Rest := 1.0 - (1.0 * Past) / SlideTime;
+    Strip.Left := Way * Round(W * Rest * Rest * Rest) - New.Left;
+    RedrawWindow(WizardForm.Handle, 0, 0, $0180);
+    Sleep(5);
+  until Past >= SlideTime;
+end;
+
+function ScreenNumber(const Screen: TPanel): Integer;
 var
   I: Integer;
 begin
-  Screen.Visible := True;
-  Screen.BringToFront;
+  Result := -1;
   for I := 0 to GetArrayLength(Screens) - 1 do
+    if Screens[I] = Screen then Result := I;
+end;
+
+procedure ShowScreen(const Screen: TPanel);
+var
+  I: Integer;
+  Old: TPanel;
+begin
+  Old := Current;
+  if Old <> Screen then
   begin
-    if Screens[I] = Screen then
+    Current := Screen;
+    if Old = nil then Screen.Visible := True
+    else if Moving and not ((Old = ScreenDone) or (WizardForm.CurPageID = wpFinished) and (Old <> ScreenInstall)) then
     begin
-      if (FirstControl[I] <> nil) and FirstControl[I].Visible then WizardForm.ActiveControl := FirstControl[I];
+      if (Old = ScreenWorld) and (Screen = ScreenInstall) then MergeLayers;
+      if ScreenNumber(Screen) > ScreenNumber(Old) then Slide(Old, Screen, 1) else Slide(Old, Screen, -1);
     end
-    else Screens[I].Visible := False;
+    else
+    begin
+      Screen.Left := Old.Left;
+      Screen.Visible := True;
+      Screen.BringToFront;
+    end;
+    for I := 0 to GetArrayLength(Screens) - 1 do
+      if Screens[I] <> Screen then Screens[I].Visible := False;
+    if Old = ScreenWorld then LoadImage(ArtWorld, 'world');
   end;
+  I := ScreenNumber(Screen);
+  if (FirstControl[I] <> nil) and FirstControl[I].Visible then WizardForm.ActiveControl := FirstControl[I];
+end;
+
+{ The Mod Manager opens a few seconds after it is asked to, on top of the installer. The installer comes back to the
+  front, also when the Mod Manager pushes itself forward again while it loads. After a click, Tab or five seconds the
+  Mod Manager is free to be in front. }
+procedure WatchModManager(Now: Integer);
+var
+  Wnd: HWND;
+begin
+  if WatchStart = 0 then Exit;
+  { Asked on every look: the answer covers the time since the last one. }
+  if (GetAsyncKeyState(1) <> 0) or (GetAsyncKeyState(9) <> 0) then
+    if RaisedAt <> 0 then WatchStart := 0;
+  if (Now - WatchStart > 120000) or ((RaisedAt <> 0) and (Now - RaisedAt > 5000)) then WatchStart := 0;
+  if WatchStart = 0 then Exit;
+  Wnd := FindWindowByWindowName(ModManagerWindow);
+  if (Wnd = 0) or (GetForegroundWindow <> Wnd) then Exit;
+  { Topmost for a moment: Windows lets a program in the background do that, but it may refuse the focus. }
+  SetWindowPos(WizardForm.Handle, -1, 0, 0, 0, 0, $0013);
+  SetWindowPos(WizardForm.Handle, -2, 0, 0, 0, 0, $0013);
+  if RaisedAt <> 0 then Exit;
+  RaisedAt := Now;
+  SetForegroundWindow(WizardForm.Handle);
+  Log('Satisfactory Mod Manager opened; the installer goes back to the front.');
+end;
+
+{ The last screen changes when the Mod Manager has added the mod. }
+procedure LookForMod;
+var
+  I, J: Integer;
+begin
+  for I := 0 to GetArrayLength(Notes) - 1 do
+    if Notes[I].Link <> '' then
+      for J := 0 to GetArrayLength(Notes[I].Folders) - 1 do
+        if DirExists(Notes[I].Folders[J]) then
+        begin
+          Notes[I].Kind := 'ok';
+          Notes[I].Link := '';
+          Notes[I].Title := 'Ficsit Remote Monitoring is installed';
+          Notes[I].Detail := 'Satisfactory Mod Manager added it to the game.';
+          BuildDone;
+          ShowScreen(ScreenDone);
+          Exit;
+        end;
+end;
+
+procedure Tick(Wnd, Msg, Id, Time: Longword);
+var
+  Now, Frame: Integer;
+begin
+  try
+    Now := GetTickCount;
+    if Moving then
+    begin
+      Frame := ((Now and $FFFFFFF) mod TurnTime) * Belt.Count div TurnTime;
+      if (Current <> nil) and (Current = ScreenInstall) then DrawFrame(Current, Belt, Frame);
+      if (Current <> nil) and (Current = ScreenDone) then
+      begin
+        DrawFrame(Current, GameView, Frame);
+        DrawFrame(Current, MapView, Frame);
+      end;
+    end;
+    if Now - LastLook > 250 then
+    begin
+      LastLook := Now;
+      WatchModManager(Now);
+      if (Current <> nil) and (Current = ScreenDone) then LookForMod;
+    end;
+  except
+    Log(GetExceptionMessage);
+    StopTimer;
+  end;
+end;
+
+{ Nothing moves when animations are off in Windows. The numbers are those in scripts/installer-art.js. }
+procedure StartMovement;
+var
+  Animations: Integer;
+begin
+  Animations := 1;
+  SystemParametersInfoW($1042, 0, Animations, 0);
+  Moving := Animations <> 0;
+  LoadMotion(Merge, 'move-merge', 36, 8, 416, 424, 12);
+  LoadMotion(Belt, 'move-belt', 240, 244, 172, 132, 24);
+  LoadMotion(GameView, 'move-game', 120, 68, 136, 88, 24);
+  LoadMotion(MapView, 'move-map', 300, 164, 72, 44, 24);
+  Timer := SetTimer(0, 0, TickTime, CreateCallback(@Tick));
 end;
 
 procedure ColourTitleBar;
@@ -1025,10 +1307,12 @@ begin
   SkipInnoControls;
   InnoNext := WizardForm.NextButton.OnClick;
   WizardForm.NextButton.OnClick := @EnterPressed;
+  Strip := AddPanel(WizardForm, 0, 0, WizardForm.ClientWidth * 10, WizardForm.ClientHeight, clGround);
   BuildOpen;
   BuildGame;
   BuildWorld;
   ColourTitleBar;
+  StartMovement;
 end;
 
 procedure ShowScreenFor(PageID: Integer);
@@ -1105,5 +1389,12 @@ begin
     Notes[N].Kind := Parts[0];
     Notes[N].Title := Parts[2];
     Notes[N].Detail := Parts[3];
+    if GetArrayLength(Parts) > 5 then
+    begin
+      Notes[N].Link := Parts[4];
+      SetArrayLength(Notes[N].Folders, GetArrayLength(Parts) - 5);
+      for I := 5 to GetArrayLength(Parts) - 1 do Notes[N].Folders[I - 5] := Parts[I];
+      WatchStart := GetTickCount;
+    end;
   end;
 end;

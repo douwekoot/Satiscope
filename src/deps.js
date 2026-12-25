@@ -73,7 +73,8 @@ export function findGameDirs(env = process.env, steam = env === process.env ? st
     return [...dirs].filter((d) => existsSync(path.join(d, 'FactoryGame')));
 }
 
-export const frmInstalledIn = (gameDir) => existsSync(path.join(gameDir, 'FactoryGame', 'Mods', FRM_REF));
+export const frmFolder = (gameDir) => path.join(gameDir, 'FactoryGame', 'Mods', FRM_REF);
+export const frmInstalledIn = (gameDir) => existsSync(frmFolder(gameDir));
 
 /** True when Satisfactory Mod Manager has registered its smmanager:// links. */
 export function smmInstalled() {

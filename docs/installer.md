@@ -22,12 +22,26 @@ Build it with `npm run app:installer`. It needs Inno Setup 6.7 or later.
    saves on the PC, the one played last first. The installer only reads the start of each save. A world chosen earlier
    stays in the list when its saves are gone.
 4. **Installing Satiscope:** one line per step.
-5. **Satiscope is installed:** the parts that failed or that the player still has to do.
+5. **Satiscope is installed:** the parts that failed or that the player still has to do. When FRM still waits in Satisfactory
+   Mod Manager, the title says so and the screen shows how to install it there. The screen changes by itself once the mod
+   is in the game folder.
 
 If Setup can't start, a sixth screen says why.
 
 Our screens lie over Inno's own pages, and every choice is copied to Inno's controls. So the command line flags, the
 remembered choices and the updater work without the screens.
+
+## Movement
+
+- The screens slide. The map layers become one before the installation starts.
+- The conveyor belt and the two monitors move. Their frames are the `move-*.png` pictures. The place and size of each
+  piece is in both `scripts/installer-art.js` and `wizard.iss`.
+- Nothing moves when animation effects are off in Windows.
+
+## Satisfactory Mod Manager
+
+It opens on top of the installer. The installer sees its window by the title and goes back to the front once. After a
+click, Tab or five seconds it stops doing that.
 
 ## Game setup
 
@@ -36,7 +50,8 @@ remembered choices and the updater work without the screens.
 - `@begin|<step>`
 - `@ok|<step>||`
 - `@warn|<step>|<title>|<detail>` when a part is missing
-- `@todo|<step>|<title>|<detail>` when the player has to do something
+- `@todo|<step>|<title>|<detail>` when the player has to do something. For FRM in the Mod Manager it goes on with
+  `|<link>|<folder>...`: the link that opens the mod there, and the folders it can land in.
 
 A step that fails never stops the installation. The world map and icons are always downloaded to the player's PC. The
 installer holds no game art.
@@ -53,5 +68,6 @@ When the player picks another folder, Setup first uninstalls the old copy. Setti
 
 ## Test
 
-The release workflow installs silently, uninstalls, then clicks through every screen. The pictures are in the run's
+The release workflow installs silently, uninstalls, then clicks through every screen. A stand-in for the Mod Manager opens
+during that test, because the machine has no game. The pictures are in the run's
 `installer-pictures` artifact.

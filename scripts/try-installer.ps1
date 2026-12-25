@@ -13,6 +13,8 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, IntPtr extra);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(long point);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out Rect r, int size);
 }
 '@
@@ -90,6 +92,23 @@ $omega = [string][char]0x03A9 + ' world'
 FakeSave 'one' 'First world'
 FakeSave 'two' $omega
 
+# A game folder and a stand-in for Satisfactory Mod Manager: a window with its title that opens through its link.
+$game = "${env:ProgramFiles(x86)}\Steam\steamapps\common\Satisfactory"
+New-Item -ItemType Directory -Force "$game\FactoryGame" | Out-Null
+Set-Content "${env:ProgramFiles(x86)}\Steam\steamapps\appmanifest_526870.acf" '"AppState" { "installdir" "Satisfactory" }'
+$fake = "$env:TEMP\fake-mod-manager.ps1"
+Set-Content $fake @'
+Add-Type -AssemblyName System.Windows.Forms
+$f = New-Object System.Windows.Forms.Form
+$f.Text = 'SatisfactoryModManager'; $f.StartPosition = 'CenterScreen'; $f.Width = 700; $f.Height = 500
+$f.Add_Shown({ $f.TopMost = $true; $f.TopMost = $false; $f.Activate() })
+$f.ShowDialog()
+'@
+$key = 'HKCU:\Software\Classes\smmanager'
+New-Item "$key\shell\open\command" -Force | Out-Null
+Set-ItemProperty $key 'URL Protocol' ''
+Set-ItemProperty "$key\shell\open\command" '(default)' "powershell.exe -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$fake`" `"%1`""
+
 $p = Start-Process $Setup -PassThru -ArgumentList '/NORESTART', "/LOG=$Shots\setup.log"
 $win = Window
 [Win]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle) | Out-Null
@@ -121,8 +140,26 @@ foreach ($i in 1..600) {
 }
 WaitText 'Satiscope is installed*' 5
 Start-Sleep 1
+# The Mod Manager must have opened, behind the installer.
+$opened = $false
+foreach ($i in 1..60) {
+  $opened = [bool]($A::RootElement.FindAll($Tree::Children, $All) | Where-Object { $_.Current.Name -eq 'SatisfactoryModManager' })
+  if ($opened) { break }
+  Start-Sleep -Milliseconds 500
+}
+Start-Sleep 2
+Shot '5-desktop' $null
 Shot '5-done' $win
 List
+if (-not $opened) { throw 'The Mod Manager stand-in did not open' }
+$r = $win.Current.BoundingRectangle
+$point = ([long][int]($r.Y + $r.Height / 2) -shl 32) -bor [long][int]($r.X + $r.Width / 2)
+if ([Win]::GetAncestor([Win]::WindowFromPoint($point), 2) -ne [IntPtr]$win.Current.NativeWindowHandle) { throw 'The installer is not in front of the Mod Manager' }
+WaitText '*FRM*yet' 5
+New-Item -ItemType Directory -Force "$game\FactoryGame\Mods\FicsitRemoteMonitoring" | Out-Null
+WaitText 'Ficsit Remote Monitoring is installed' 10
+Start-Sleep 1
+Shot '6-mod-added' $win
 Press 'Close'
 if (-not $p.WaitForExit(30000)) { Shot 'stuck' $null; throw 'The installer did not close' }
 if ($p.ExitCode -ne 0) { throw "Setup stopped with code $($p.ExitCode)" }
