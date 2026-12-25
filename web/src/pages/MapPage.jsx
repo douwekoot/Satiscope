@@ -1593,7 +1593,7 @@ export default function MapPage({go}) {
             }} aria-label="Import pins file"/>
             <Flex className="mapbar-end" gap={8}>
                 <Flex gap={8}>
-                    <Tooltip title="Problems only fades everything that is fine">
+                    <Tooltip>
                         <span onContextMenu={withContext([{
                             key: 't',
                             icon: onlyProblems ? <EyeOutlined/> : <EyeInvisibleOutlined/>,

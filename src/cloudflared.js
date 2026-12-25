@@ -13,7 +13,7 @@ const DOWNLOAD_PREFIX = 'https://github.com/cloudflare/cloudflared/releases/down
 const MAX_BYTES = 150 * 1024 * 1024;
 const SIGNER = /(^|, )O="?Cloudflare, Inc\.?"?(,|$)/i;
 const NAME = 'Cloudflare Tunnel';
-const DESCRIPTION = 'Gives friends an address for your shared factory, using Cloudflare’s cloudflared program.';
+const DESCRIPTION = 'Gives friends an address for your shared game, using Cloudflare’s cloudflared program.';
 
 /** Authenticode status and signer of a file, as Windows sees it. */
 function signatureOf(file) {

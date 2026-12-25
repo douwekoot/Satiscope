@@ -985,8 +985,6 @@ export default function Settings() {
                       onClick={(e) => pick(e.key)}/>
                 <div className="setbody">
                     <View/>
-                    <Typography.Paragraph type="secondary" style={{margin: '16px 0 0'}}>Not affiliated with Coffee
-                        Stain Studios.</Typography.Paragraph>
                 </div>
             </div>
         </SettingsCtx.Provider>
