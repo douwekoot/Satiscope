@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SHAPES, beltSegments, classNamed, faceOut, heightOf, kindOfBuilding, planTurn, turned, unitsOf} from '../web/src/map/buildings3d.js';
+import {SHAPES, beltSegments, classNamed, faceOut, heightOf, kindOfBuilding, planTurn, turnSpeed, turned, unitsOf} from '../web/src/map/buildings3d.js';
 
 test('kindOfBuilding: the shape of each machine class', () => {
     const c = (cls) => kindOfBuilding(cls);
@@ -134,4 +134,10 @@ test('planTurn: belts leave towards +z on a floor plan', () => {
     near(turned([0, 0, -4.5], planTurn([6, 9], [6, 9])), [0, 0, 4.5]);
     // One that lies the other way gives at its front, +X.
     near(turned([10, 0, 0], planTurn([20, 10], [10, 20])), [0, 0, 10]);
+});
+
+test('a right-drag turns at full speed zoomed out and slower the closer you are, down to a floor', () => {
+    assert.equal(turnSpeed(0.1), 1);
+    assert.equal(turnSpeed(16), 0.5);
+    assert.equal(turnSpeed(1000), 0.35);
 });

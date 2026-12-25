@@ -9,7 +9,7 @@ import {forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef} fro
 import * as THREE from 'three';
 import {MapControls} from 'three/addons/controls/MapControls.js';
 import {C} from '../theme.js';
-import {STATE_COLOR, beltSegments, portSides, turnOf as turnFor, unitsOf} from './buildings3d.js';
+import {STATE_COLOR, beltSegments, portSides, turnOf as turnFor, turnSpeed, unitsOf} from './buildings3d.js';
 import {loadOf} from './flowcore.js';
 import {scaleFor} from './zoom.js';
 import {MODEL_BASE, modelOf, shapeOf} from './models.js';
@@ -36,12 +36,14 @@ function createEngine(host, canvas, labels, handlers) {
     const controls = new MapControls(camera, canvas);
     Object.assign(controls, {enableDamping: false, zoomToCursor: true, minZoom: 0.02, maxZoom: 60, maxPolarAngle: 1.45});
     controls.listenToKeyEvents(canvas);
+    let pivot = null; // {at, ndc} while the camera is turned: the point under the pointer, which stays there
 
     const S = {units: [], belts: [], areas: [], props: {}, meshes: [], pickable: [], rings: null, beltLines: null, flat: null, built: 0, size: [1, 1]};
     const V = new THREE.Vector3();
     const Q = new THREE.Quaternion();
     const M4 = new THREE.Matrix4();
     const UP = new THREE.Vector3(0, 1, 0);
+    const Q_UP = new THREE.Vector3();
     const K = new THREE.Color();
     const K2 = new THREE.Color();
     let frame = 0;
@@ -68,7 +70,17 @@ function createEngine(host, canvas, labels, handlers) {
         const near = camera.zoom >= LOD_ZOOM;
         for (const g of S.groups ?? []) if (g.proxy && g.body.visible !== near) { g.body.visible = near; g.proxy.visible = !near; }
     };
-    controls.addEventListener('change', () => { lod(); want(); });
+    const holdPivot = () => {
+        if (!pivot) return;
+        camera.updateMatrixWorld();
+        const now = V.copy(pivot.at).project(camera);
+        const shift = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar((now.x - pivot.ndc.x) * camera.right / camera.zoom)
+            .addScaledVector(Q_UP.setFromMatrixColumn(camera.matrixWorld, 1), (now.y - pivot.ndc.y) * camera.top / camera.zoom);
+        camera.position.add(shift);
+        controls.target.add(shift);
+        camera.updateMatrixWorld();
+    };
+    controls.addEventListener('change', () => { holdPivot(); lod(); want(); });
     let viewTimer = 0;
     controls.addEventListener('end', () => handlers.onView?.(view()));
     controls.addEventListener('change', () => {
@@ -331,21 +343,51 @@ function createEngine(host, canvas, labels, handlers) {
     // ---- picking: a click that did not drag
     const ray = new THREE.Raycaster();
     let down = null;
-    canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, e.button]; });
-    canvas.addEventListener('pointerup', (e) => {
-        if (!down || down[2] !== 0 || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+    /** The nearest shown unit under a pointer event: {u, point}, or null. Leaves the ray set. */
+    const hitAt = (e) => {
         const r = canvas.getBoundingClientRect();
-        ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+        const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        camera.updateMatrixWorld();
+        ray.setFromCamera(ndc, camera);
         let best = null;
         for (const m of S.pickable) {
             for (const hit of ray.intersectObject(m, false)) {
                 if (hit.instanceId == null) continue;
                 const u = m.userData.units[hit.instanceId];
                 if (S.props.floorIds && !S.props.floorIds.has(u.id)) continue;
-                if (!best || hit.distance < best.d) best = {d: hit.distance, u};
+                if (!best || hit.distance < best.d) best = {d: hit.distance, u, point: hit.point};
             }
         }
-        handlers.onPick?.(best ? best.u.unit.o : null);
+        return {ndc, best};
+    };
+    // Turning goes round what is under the pointer, not the middle of the view: the middle can sit far above or below the
+    // factory, and then a zoomed-in picture races off the screen.
+    const grab = (e) => {
+        const {ndc, best} = hitAt(e);
+        let at = best?.point;
+        // Nothing hit: the ground there, taken at the height of what stands around it.
+        for (let y = controls.target.y, i = 0; !best && i < 3; i++) {
+            at = ray.ray.intersectPlane(new THREE.Plane(UP, -y), new THREE.Vector3()) ?? at;
+            if (at) y = zOf(at.x, at.z);
+        }
+        if (!at) return;
+        // Move the target along the line of sight to that height; the picture stays the same.
+        const dir = camera.getWorldDirection(new THREE.Vector3());
+        const along = dir.multiplyScalar((at.y - controls.target.y) / dir.y);
+        controls.target.add(along);
+        camera.position.add(along);
+        pivot = {at: at.clone(), ndc};
+        controls.rotateSpeed = turnSpeed(camera.zoom);
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+        down = [e.clientX, e.clientY, e.button];
+        const mod = e.ctrlKey || e.metaKey || e.shiftKey;
+        if (e.pointerType !== 'touch' && (e.button === 2 ? !mod : e.button === 0 && mod)) grab(e);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, () => { pivot = null; });
+    canvas.addEventListener('pointerup', (e) => {
+        if (!down || down[2] !== 0 || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+        handlers.onPick?.(hitAt(e).best?.u.unit.o ?? null);
     });
 
     const resize = () => {
@@ -378,7 +420,7 @@ function createEngine(host, canvas, labels, handlers) {
             if (rebuild && S.groups?.length) build();
         },
         start(initial) {
-            if (initial?.scale) place(new THREE.Vector3(initial.cx, 0, initial.cy), initial.scale);
+            if (initial?.scale) place(new THREE.Vector3(initial.cx, zOf(initial.cx, initial.cy), initial.cy), initial.scale);
             else wholeMap();
         },
         /** The same call as the 2D map's: `padM` metres stay free around the points. */
