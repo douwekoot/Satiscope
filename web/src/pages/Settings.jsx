@@ -458,6 +458,7 @@ function RepairSection() {
     const [busy, setBusy] = useState(false);
     const [removing, setRemoving] = useState(null); // the player of the open removal dialog
     const [understood, setUnderstood] = useState(false);
+    const [failed, setFailed] = useState(null); // why the last repair wrote nothing; stays on screen
     const chosen = useRef(false); // you picked the save yourself
     const asked = useRef(0); // only the answer to the newest question about the list counts
     const gameRunning = status?.mode !== 'demo' && !!(status?.online || status?.game?.running);
@@ -507,12 +508,13 @@ function RepairSection() {
         centered: true,
         onOk: async () => {
             setBusy(true);
+        setFailed(null);
             try {
                 const d = await post('/api/repair', {save, player: p.id});
                 message.success(`Saved as ${d.name}`);
                 loadList(true); // the save you repaired stays picked
             } catch (e) {
-                message.error(e.message);
+                setFailed(e.message);
             } finally {
                 setBusy(false);
             }
@@ -521,12 +523,13 @@ function RepairSection() {
 
     const remove = async () => {
         setBusy(true);
+        setFailed(null);
         try {
             const d = await post('/api/repair', {save, player: removing.id, action: 'remove'});
             message.success(`Saved as ${d.name}`);
             loadList(true); // the save you repaired stays picked
         } catch (e) {
-            message.error(e.message);
+            setFailed(e.message);
         } finally {
             setBusy(false);
             setRemoving(null);
@@ -542,6 +545,7 @@ function RepairSection() {
     return (
         <Section title="Save repair">
             {gameRunning ? <Alert type="warning" showIcon title="Close Satisfactory to repair a save."/> : null}
+            {failed ? <Alert type="warning" showIcon closable={{onClose: () => setFailed(null)}} title="No save was written" description={`${failed}.`}/> : null}
             {list.problem ? <Typography.Paragraph type="secondary">{list.problem}.</Typography.Paragraph> : null}
             <Row label="Save" wide>
                 <Select aria-label="Save" style={{width: '100%'}} value={save} disabled={busy}

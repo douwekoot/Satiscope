@@ -106,3 +106,37 @@ test('after another save folder is chosen, repair lists the saves of that one', 
     await new WorldViews(server, {store: new WorldStore()}).folder(dir);
     assert.deepEqual((await repair.list()).saves.map((s) => s.name), ['World']);
 });
+
+test('takes equipment and per-player list entries with the player, and names the new save in its header', async () => {
+    const [inventory, state] = ghostParts();
+    const at = (name) => ({levelName: 'Persistent_Level', pathName: `Persistent_Level:PersistentLevel.${name}`});
+    const gun = entity('/Game/FactoryGame/Equipment/BuildGun/BP_BuildGun.BP_BuildGun_C', 'BuildGun', 0, 0, 0);
+    gun.parentObject = at('Char_Player_C_1');
+    const stats = entity('/Script/FactoryGame.FGStatisticsSubsystem', 'Statistics', 0, 0, 0, {
+        mPlayers: {type: 'ObjectArrayProperty', ueType: 'ArrayProperty', name: 'mPlayers', flags: 0,
+            propertyTagType: {name: 'ArrayProperty', children: [{name: 'ObjectProperty', children: []}]},
+            values: [at('BP_PlayerState_C_1'), at('Seat')]}
+    });
+    const {dir, file} = await madeUpSave([inventory, state, gun, stats]);
+    const r = await removePlayer({srcFile: file, playerId: 'Char_Player_C_1', outDir: dir});
+    assert.equal(r.removed, 4);
+    const after = await read(r.file);
+    assert.equal(after.header.saveName, 'World (repaired)');
+    const objects = after.levels.Persistent_Level.objects;
+    assert.deepEqual(objects.map((o) => o.instanceName.split('.').pop()), ['Hub', 'Char_Player_C_2', 'Statistics']);
+    assert.deepEqual(objects[2].properties.mPlayers.values, [at('Seat')]);
+});
+
+// FicsIt-Wiremod writes an empty string in a text as one zero byte; the parser on its own writes none.
+test('rewrites a text with a zero-byte empty string as it was', async () => {
+    const sign = entity('/Game/FactoryGame/Buildable/Factory/SignDigital/Build_Sign.Build_Sign_C', 'Sign', 0, 0, 0, {
+        mName: {type: 'TextProperty', ueType: 'TextProperty', name: 'mName', flags: 0,
+            propertyTagType: {name: 'TextProperty', children: []},
+            value: {flags: 0, historyType: 0, namespace: '', key: 'k', value: '', emptyTerminated: [0]}}
+    });
+    const {file} = await madeUpSave([sign]); // the first call of writeSave has patched the parser by now
+    await inspectSave(file);
+    const value = (await read(file)).levels.Persistent_Level.objects[3].properties.mName.value;
+    assert.deepEqual(value.emptyTerminated, [0]);
+    await movePlayerToHub({srcFile: file, playerId: 'Char_Player_C_1', outDir: path.dirname(file)}); // byte check passes
+});

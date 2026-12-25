@@ -20,8 +20,65 @@ const objectsOf = (save) => Object.values(save.levels || {}).flatMap((l) => l?.o
 const shortId = (o) => String(o.instanceName).replace(/^Persistent_Level:PersistentLevel\./, '');
 const metres = ({x, y, z}) => ({x: Math.round(x / 100), y: Math.round(y / 100), z: Math.round(z / 100)});
 
+// A text can hold an empty string two ways: no bytes, or one zero byte (FicsIt-Wiremod signs do the latter). The parser
+// reads both as '' and writes the first, so such a save never rewrites byte for byte. Note which strings had the zero
+// byte, by their place in the text, and write those back the same way.
+function keepEmptyStrings(TextProperty) {
+    const {ReadValue, SerializeValue} = TextProperty;
+    let reading = false, writing = false; // texts nest: only the outermost one counts its strings
+    TextProperty.ReadValue = (reader) => {
+        if (reading) return ReadValue(reader);
+        const terminated = [];
+        let n = 0;
+        reading = true;
+        reader.readString = function () {
+            const start = this.getBufferPosition();
+            const s = Object.getPrototypeOf(this).readString.call(this);
+            if (s === '' && this.getBufferPosition() - start === 5) terminated.push(n);
+            n++;
+            return s;
+        };
+        try {
+            const value = ReadValue(reader);
+            if (terminated.length) value.emptyTerminated = terminated;
+            return value;
+        } finally {
+            delete reader.readString;
+            reading = false;
+        }
+    };
+    TextProperty.SerializeValue = (writer, value) => {
+        if (writing || !value.emptyTerminated) return SerializeValue(writer, value);
+        let n = 0;
+        writing = true;
+        writer.writeString = function (s) {
+            if (s === '' && value.emptyTerminated.includes(n++)) {
+                this.writeInt32(1);
+                this.writeByte(0);
+                return;
+            }
+            if (s !== '') n++;
+            Object.getPrototypeOf(this).writeString.call(this, s);
+        };
+        try {
+            SerializeValue(writer, value);
+        } finally {
+            delete writer.writeString;
+            writing = false;
+        }
+    };
+    // The parser's own Serialize calls its SerializeValue directly, not through this object.
+    TextProperty.Serialize = (writer, property) => TextProperty.SerializeValue(writer, property.value);
+}
+
+let library;
+
 async function parser() {
-    return (await import('@etothepii/satisfactory-file-parser')).Parser;
+    library ??= import('@etothepii/satisfactory-file-parser').then((lib) => {
+        keepEmptyStrings(lib.TextProperty);
+        return lib.Parser;
+    });
+    return library;
 }
 
 async function parse(name, bytes) {
@@ -133,6 +190,8 @@ export async function movePlayerToHub({srcFile, playerId, outDir, backupDir = ou
     const target = {x, y, z: Math.fround(z + LIFT_CM)};
     player.transform.translation = target;
 
+    const file = await freeName(outDir, name);
+    save.header.saveName &&= path.basename(file, '.sav');
     const out = await writeSave(save);
     const diff = bodyDiff(body, out.body);
     if (diff.span > POSITION_BYTES) throw new Error('the repaired save differs in more than the player position, so it was not kept');
@@ -142,18 +201,48 @@ export async function movePlayerToHub({srcFile, playerId, outDir, backupDir = ou
         throw new Error('the repaired save does not read back with the new position, so it was not kept');
     }
 
-    return {...await keep({srcFile, name, bytes: out.bytes, outDir, backupDir}), from, to: metres(target)};
+    return {...await keep({srcFile, name, file, bytes: out.bytes, backupDir}), from, to: metres(target)};
 }
 
 // Copy the original aside, then write the repaired save under a new name.
-async function keep({srcFile, name, bytes, outDir, backupDir}) {
-    await mkdir(outDir, {recursive: true});
+async function keep({srcFile, name, file, bytes, backupDir}) {
+    await mkdir(path.dirname(file), {recursive: true});
     await mkdir(backupDir, {recursive: true});
     const backup = path.join(backupDir, `${name} (before repair ${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}).sav`);
     await copyFile(srcFile, backup);
-    const file = await freeName(outDir, name);
     await writeWhole(file, bytes);
     return {file, backup};
+}
+
+// Everything that belongs to the player: the character, its player state, the equipment attached to the character, and
+// the components of all of those, however deep.
+function belongings(objects, player) {
+    const owners = new Set([player.instanceName]);
+    for (const o of objects) {
+        if (PLAYER_STATE.test(o.typePath) && o.properties?.mOwnedPawn?.value?.pathName === player.instanceName) owners.add(o.instanceName);
+        if (o.parentObject?.pathName === player.instanceName) owners.add(o.instanceName);
+    }
+    for (let size = 0; size !== owners.size;) {
+        size = owners.size;
+        for (const o of objects) if (owners.has(o.parentEntityName)) owners.add(o.instanceName);
+    }
+    return new Set(objects.filter((o) => owners.has(o.instanceName)));
+}
+
+// The game keeps lists about players: who is in the game, what each one built, who opened the calendar. Take the removed
+// player out of every list and map that names them. Anything else that points to them stays, and refuses the removal.
+function unlist(value, names) {
+    if (!value || typeof value !== 'object' || ArrayBuffer.isView(value)) return;
+    if (Array.isArray(value)) {
+        if (typeof value[0] !== 'object') return;
+        const theirs = (v) => names.has(v?.pathName) || (Array.isArray(v) && names.has(v[0]?.pathName));
+        for (let i = value.length - 1; i >= 0; i--) {
+            if (theirs(value[i])) value.splice(i, 1);
+            else unlist(value[i], names);
+        }
+        return;
+    }
+    for (const v of Object.values(value)) unlist(v, names);
 }
 
 // The class of the first object that mentions `name`, for the refusal.
@@ -164,8 +253,8 @@ function holderOf(objects, name) {
 }
 
 /**
- * Write a copy of `srcFile` without the player `playerId`: their character, its inventories and their player state.
- * Refuses when anything that stays still points to one of those. Returns `{file, backup, removed}` or throws, having
+ * Write a copy of `srcFile` without the player `playerId`: their character, equipment, inventories and player state,
+ * and their entries in the game's per-player lists. Refuses when anything that stays still points to one of those. Returns `{file, backup, removed}` or throws, having
  * written nothing.
  */
 export async function removePlayer({srcFile, playerId, outDir, backupDir = outDir}) {
@@ -176,16 +265,16 @@ export async function removePlayer({srcFile, playerId, outDir, backupDir = outDi
     if (!player) throw new Error(`no player ${playerId} in this save`);
     if (players.length < 2) throw new Error('this is the only player in the save, so it cannot be removed');
 
-    const owners = new Set([player.instanceName]);
-    for (const o of objects) {
-        if (PLAYER_STATE.test(o.typePath) && o.properties?.mOwnedPawn?.value?.pathName === player.instanceName) owners.add(o.instanceName);
-    }
-    const gone = new Set(objects.filter((o) => owners.has(o.instanceName) || owners.has(o.parentEntityName)));
+    const gone = belongings(objects, player);
     for (const level of Object.values(save.levels)) {
         if (level?.objects) level.objects = level.objects.filter((o) => !gone.has(o));
     }
     const kept = objectsOf(save);
+    const names = new Set([...gone].map((o) => o.instanceName));
+    for (const o of kept) unlist(o, names);
 
+    const file = await freeName(outDir, name);
+    save.header.saveName &&= path.basename(file, '.sav');
     const out = await writeSave(save);
     // Names are written with a closing zero byte, so this also finds references in data the parser leaves as raw bytes.
     for (const o of gone) {
@@ -197,7 +286,7 @@ export async function removePlayer({srcFile, playerId, outDir, backupDir = outDi
     if (read.length !== kept.length || !read.every((o, i) => isDeepStrictEqual(o, kept[i]))) {
         throw new Error('the repaired save does not read back as expected, so it was not kept');
     }
-    return {...await keep({srcFile, name, bytes: out.bytes, outDir, backupDir}), removed: gone.size};
+    return {...await keep({srcFile, name, file, bytes: out.bytes, backupDir}), removed: gone.size};
 }
 
 /** The players and HUB of a save file. Only reads it: the slow rewrite check is left to the repair itself. */

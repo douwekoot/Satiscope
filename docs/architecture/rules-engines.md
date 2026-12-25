@@ -65,10 +65,13 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
 - Save on/off settings: the save parser (4.1.2) reads every on/off property of current saves as false. Read them with `isOn`
   (`src/savefacts.js`), which looks at the flag, never with `.value` directly.
 - `src/saverepair.js` (+ `scripts/repair-save.js`): small repairs on a copy of a save; moving a player to the
-  HUB and removing a player (character, its components, the `BP_PlayerState_C` whose `mOwnedPawn` is it). Every run first
-  requires an unchanged rewrite to give a byte-identical body; a move may then differ only in the 12 position bytes; a
-  removal is refused if a removed name is left anywhere in the body, and never removes the only player. Source never
-  written. The player state link is assumed, not seen in a real co-op save. Tested only on a made-up save (`test/saverepair.test.js`). Screen: Settings > Save
+  HUB and removing a player (character, equipment whose `parentObject` is it, the `BP_PlayerState_C` whose `mOwnedPawn`
+  is it, all their components, and their entries in per-player lists and maps). Every run first requires an unchanged
+  rewrite to give a byte-identical body; a move may then differ only in the 12 position bytes; a removal is refused if a
+  removed name is left anywhere in the body, and never removes the only player. Source never written. The new save's
+  header carries its own name. `keepEmptyStrings` patches the parser so a text's zero-byte empty string (FicsIt-Wiremod)
+  is written back as read. Run on one real modded save; no repaired save has been loaded in the game yet. Tests use
+  made-up saves (`test/saverepair.test.js`). Screen: Settings > Save
   repair, `GET`/`POST /api/repair` (`src/repairservice.js`, worker `src/saverepairworker.js`; `DemoSaveRepair` under `--demo`).
 - `src/model.js`: 3D models. `extractArea` turns save objects in an area box (plus live state and rates) into
   `public/models/<slug>/as-built.json`; `balance` checks a hand-made `rebuild.json` (lines × clock, declared

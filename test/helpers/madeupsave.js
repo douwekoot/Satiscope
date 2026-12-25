@@ -33,7 +33,7 @@ export async function madeUpSave(extra = []) {
     const save = {
         name: 'World',
         header: {
-            saveHeaderType: 13, saveVersion: 46, buildVersion: 372858, saveName: 'World', mapName: 'Persistent_Level',
+            saveHeaderType: 14, saveVersion: 46, buildVersion: 372858, saveName: 'World', mapName: 'Persistent_Level',
             mapOptions: '', sessionName: 'World', playDurationSeconds: 1, saveDateTime: '1700000000000',
             sessionVisibility: 0, fEditorObjectVersion: 40, rawModMetadataString: '', isModdedSave: 0,
             saveIdentifier: 'x', partitionEnabledFlag: true, consistencyHashBytes: {isValid: false, md5Hash: []},
