@@ -1,7 +1,7 @@
 // Entry point: poll FRM, print a summary plus rule-based tips per cycle.
 // Usage: npm start -- [--interval 30] [--host http://127.0.0.1:8080] [--history 10] [--once] [--no-push]
 // Map (steps 4-5):
-//   --port 8091        local web server on 127.0.0.1 (app at /, old map at /map, tip feed at /tips). --no-serve disables it.
+//   --port 8091        local web server on 127.0.0.1 (app at /, tip feed at /tips). --no-serve disables it.
 //   --open             open the map in the default browser.
 //   --save-dir <dir>   where to look for .sav files when the game isn't running (default: LOCALAPPDATA).
 // --demo: replay the recorded FRM data in test/fixtures (no game, any OS); no save fallback. See src/demo.js.
@@ -115,7 +115,7 @@ try {
     process.exit(1);
 }
 if (core.server) {
-    console.log(`App: http://127.0.0.1:${port}/   Old map: http://127.0.0.1:${port}/map   Tip feed: http://127.0.0.1:${port}/tips   API: http://127.0.0.1:${port}/api/status`);
+    console.log(`App: http://127.0.0.1:${port}/   Tip feed: http://127.0.0.1:${port}/tips   API: http://127.0.0.1:${port}/api/status`);
     if (opts.open && !opts.headless) spawn('cmd.exe', ['/c', 'start', '', `http://127.0.0.1:${port}/`], {
         windowsHide: true,
         detached: true,

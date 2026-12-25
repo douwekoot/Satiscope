@@ -1,5 +1,6 @@
 // World switching for the local server: which world is followed, which one you picked to look at, and the /api/worlds
 // routes. The server keeps polling and recording the played world; a picked world is a second, read-only state beside it.
+import path from 'node:path';
 import {saveSetting} from './config.js';
 import {deleteWorldState, loadLastState, loadWorldState} from './laststate.js';
 import {staticLayers} from './geometry.js';
@@ -264,6 +265,7 @@ export class WorldViews {
             return {
                 ...w,
                 from,
+                tasks: s.board?.taskCount(w.name) ?? null,
                 historyDays: s.history?.daysOf(w.name) ?? 0,
                 backups: backups.filter((b) => b.save === folder).length,
             };
@@ -314,6 +316,7 @@ export class WorldViews {
         if (!found.length) throw new Error('No world saves in that folder');
         s.saveDir = dir;
         if (s.backups) s.backups.saveDir = dir;
+        if (s.repair) s.repair.saveDir = path.resolve(dir);
         if (s.settingsFile) saveSetting(s.settingsFile, 'saveDir', dir);
         await this.refresh();
         await s.refreshStatic().catch(() => {

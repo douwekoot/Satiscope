@@ -70,3 +70,18 @@ test('the recipe list names the building, and leaves hand recipes out', () => {
     ]);
     assert.deepEqual(book.machineRecipes(), [{recipe: 'Iron Ingot', building: 'Smelter', mw: 4, in: [], out: [['Iron Ingot', 30]]}]);
 });
+
+test('water piped into a loop that also makes some is not short, and gets no endless fix', () => {
+    const solution = Array.from({length: 4}, () => machine('Refinery', 'Alumina Solution', 100, [['Bauxite', 120], ['Water', 180]], [['Alumina Solution', 120], ['Silica', 50]], 30));
+    const scrap = Array.from({length: 2}, () => machine('Refinery', 'Aluminum Scrap', 100, [['Alumina Solution', 240], ['Coal', 120]], [['Aluminum Scrap', 360], ['Water', 120]], 30));
+    const built = linesAsBuilt([...solution, ...scrap]);
+    const rows = balanceOf(built, built);
+    assert.deepEqual(rows.filter((r) => r.short), []);
+    assert.equal(rows.find((r) => r.item === 'Water').arrives, 480);
+    assert.deepEqual(balance(exportOf('Alu', built, built)).errors, []);
+    // Twice the solution needs more water than comes in now; more scrap would not solve that.
+    const more = built.map((l) => (l.recipe === 'Alumina Solution' ? {...l, count: 8} : l));
+    const water = balanceOf(more, built).find((r) => r.item === 'Water');
+    assert.deepEqual([water.short, water.missing], [true, 720]);
+    assert.equal(fixFor(more, [water]), null);
+});

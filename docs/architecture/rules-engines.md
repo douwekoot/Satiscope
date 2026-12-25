@@ -12,9 +12,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   JSON only, saved to
   the settings file in use, in memory only under `--demo`). `electron/notify.cjs` turns an alert batch into one
   toast; `electron/main.cjs` listens on `/api/events?only=alerts` and shows it with Electron's `Notification`
-  (window and tray mode, not while the map window has focus). A toast click opens `/#show=<alert JSON>`
-  (kind, title, body, target); `map.js` `readShow` opens the detail entry on the alert and rings its target
-  (`alertMarks`): the train or storage, or every machine and generator on the circuit, with the view fitted to them.
+  (window and tray mode, not while the map window has focus). A toast click opens `#/map?show=<alert JSON>`
+  (kind, title, body, target; `openTarget` in `electron/main.cjs`), and the Map page rings the target.
 - `src/areas.js`: groups machines into areas (150 m single-link clusters) and derives tasks per area and phase
   for the Work layer. Each task has a stable `key` and, for stock, local and starved tasks, `needs` (`[{name, perMin?}]`, shown as Needs in the Work task window); the map stores check-offs by it in `localStorage`. Floors are
   named after the Personnel Elevator stops (`getElevators`). World-specific plan options come from the config's
@@ -38,7 +37,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   runs (belts and lifts joined end to end, cap of the slowest), pipe networks, and `report` with everything assumed or not
   read. `src/flowsolve.js` `solveFlow(model, {horizonMin})` gives each belt's flow per item and each machine's rate with what
   limits it (full belts back up, splitters and mergers share evenly, a machine runs at its scarcest input or fullest output;
-  `horizonMin` lets container stock count for that long, default is the settled state); `whatIf` returns a changed copy.
+  `horizonMin` lets container stock, and what a hand-filled building holds, count for that long, default is the settled state); `whatIf` returns a changed copy.
   `src/flowcause.js` `causeOf` follows a slow machine along the belts to the first cause. The Doctor works from live rates
   per area and stays the source of advice; the simulator complements it. `src/flowscore.js` and `src/flowreport.js` compare a
   prediction with the productivity and belt items the same save holds (never fed to the solver) and with two simple guesses;
@@ -77,7 +76,6 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   optional and local (`public/models/` is gitignored; the repo ships none). The feature is early and due to grow.
   `public/model.html/js/css` is the three.js viewer at `/model?f=<slug>` (As built / Rebuild, required inputs,
   `notes.md`);
-  `&embed=1` is the narrow-sheet variant the Section view shows in an iframe.
 - `src/forecast.js`: rule-based power forecast, `forecastOf` (least-squares trend of `powerUsedMW` over `windowMin` of
   history + live battery flow from the Summary: level ok/watch/warn, minutes to the limit, battery time left). Served at
   `GET /api/forecast`; config key `forecast` (`windowMin`, `watchMinutes`, `warnMinutes`), changed through
@@ -91,10 +89,10 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
 - `src/vehicles.js` and `src/sink.js`: FRM `getVehicles`, `getDrone`, `getDroneStation`, `getTruckStation` and `getResourceSink` (in `FAST_ENDPOINTS`); `stationsOf` makes `live.dronePorts` and `live.truckStations`, and a drone's fuel comes from its home port. `VehicleWatch` (made in core.js) numbers vehicles per type, works out state (stuck after 150 s still on Autopilot, no fuel from `HasFuel`) and round trip (time between a vehicle's next stop returning to the first); `SinkWatch` gives points per minute and time to the next coupon from the points between polls. Both ride into the server as `live.vehicles` / `live.sink` through `updateSnapshot`'s `extra`; the summary's `vehicles` feeds two tip rules. Field names are from FRM's docs, not yet checked against real data. Web: `pages/Transport.jsx` lists trains, vehicles, ports and stations in one table (All / Trains / Vehicles / Ports and stations; words and stop list in `web/src/vehicles.jsx`; `#/trains?show=train-<id>` or `vehicle-<id>` picks a row), map layer `vehicles` (`#/map?show=vehicle-<id>`), page `pages/Sink.jsx`.
 - `src/doctor.js`: factory doctor, rule-based. `diagnose(data, areas)` groups `getFactory` machines into lines (area +
   building + recipe) and finds starved lines (`limit`: input at a belt/pipe tier rate, flagged `likely`; `supply`: world
-  makes too little; `delivery`: enough made, too little arrives), backed-up lines (`blocked`) and generators (`fuel`,
+  makes too little, or all of it is used while machines ask for more and no maker is backed up; `delivery`: enough made, too little arrives), backed-up lines (`blocked`) and generators (`fuel`,
   `water`, `waste`), each with a What to do sentence and fixes with exact numbers (clock for the same output, machines
-  that run, rate to add). Supply problems link to the slowed line that makes their input (`causedBy`, across areas) and
-  carry a `chain` from the first cause down. Lines that get >= 98% in total are `filling`, not problems. `Doctor` adds
-  first-seen times and shows a diagnosis after `persistMs` (2 min; 0 under `--demo`), held while paused. The server runs
+  that run, rate to add). Supply problems link to the slowed line that makes their input (`causedBy`, across areas; one cause per item, never in a circle) and
+  carry a `chain` from the first cause down, capped in length (`PATH_MAX`, `SLOWED_MAX`). Lines that get >= 98% in total are `filling`, not problems. `Doctor` adds
+  first-seen times and shows a diagnosis after `persistMs` (2 min; 0 under `--demo`), held while paused; `pendingKeys` are the ones still waiting. The server runs
   it on every poll: `live.doctor` and `GET /api/doctor`. Unlike tips and alerts, its sentences are built in the core
   (they need the numbers).

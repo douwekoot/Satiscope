@@ -84,7 +84,7 @@ const isDocked = (t) => !!t.Docking && t.Docking !== 'TDS_None';
 const isSelfDriving = (t) => /self/i.test(t.Status || '');
 
 /**
- * What analyze() reads from a snapshot that is no longer the newest one. The poller keeps ten, and whole FRM answers for a
+ * What analyze() reads from a snapshot that is no longer the newest one. The poller keeps ten or more, and whole FRM answers for a
  * very large factory are hundreds of MB. A field machineState or the streaks start to read must be added here.
  */
 export function compactSnapshot(snap) {

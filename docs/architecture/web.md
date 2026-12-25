@@ -61,9 +61,6 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
 - Map user areas are pins with a `box` (kind Area, drawn by two clicks from the Pin menu). The Area boxes layer outlines
   the factory areas; their names on the map are clickable.
 - Flow page (`#/flow?show=item:<name>`, from Overview; friends see it too): `resourcesOf` also gives `lines` for the world and each area (`linesOf`: per recipe what goes in and out now, stopped recipes left out, generators as one `sink` line) and `fullLines` (the same with every machine and generator at full speed, for the page's Now / Full speed switch, `sc-flow-full`; items then use `makeMax`/`useMax`, and Doctor text is hidden). `src/fuel.js` `burnOf` works out what a generator burns from its FuelInventory (FRM's `FuelResource` is only the form) and the game's rates; `live.generators[].burn/waste`; a save brings its own through `Burned`. Web: `web/src/flowlayout.js` (pure: `graphOf`, `layoutFlow`, `traceOf`), `flowchart.jsx` (SVG, hover), `pages/Flow.jsx`. The order of a column is searched once per scope and then kept (`order`), so polls never move an item; loops (`loop: true`) run back under the columns, and a mined item always stays on the left. World ribbons come from the machines and the amounts from the game's item table, so differences under 2% are ignored. `--demo`: `src/demolines.js` (`live.lines`), since the 40 recorded machines do not cover the recorded item table. Stores `sc-flow-area` (per world), `sc-flow-water`. Tests: `test/flowlayout.test.js` with a made-up late-game factory (`test/helpers/lategame.js`).
-- `public/section.js`: full-screen side view of a building's floors (toolbar Section) with a 3D models strip (factories
-  to rebuild, `/api/models`, embedded model page), loaded after
-  `map.js` and using its globals (data, focus, select, setFocus, STATE, T).
 - Problem lists (Dashboard and Doctor): severity is order and grouping, not colour (one orange stays). `web/src/problemfold.js` (pure, `test/problemfold.test.js`) ranks (`rankProblems`: no power and derailed, stopped, then by loss `size`, set in `model.jsx`) and folds repeats (`foldRows`: each family from `famOfIssue`/`famOfDiagnosis` — belt limits, pipe limits, items not arriving, starved lines, items short — keeps its biggest `FOLD_SHOW` rows; the rest become one "N more …" row that opens in place, and the picked row's family is always open). Names wrap to two lines (`.clamp2`) instead of being cut. `buildModel` sets `stale`/`lastTime` while the game is off and a last known state is shown: `Banner` (App.jsx) dates it, the Dashboard pager says "as of", and `useForecast` returns nothing (no forecast wording about a dead game). Overview cells of a factory with a problem are 14 px and its header counts "n need attention". Map problem names try four spots and no power / derailed names win.
 - Web build: every page except the Dashboard (and Simple mode) is a `React.lazy` chunk (`App.jsx`, Suspense fallback `.pageload`); antd and react are their own chunks (`manualChunks` in `web/vite.config.js`). Constants that Simple mode and `workdata.js` share with Map and Work (`LAYERS0`, `PHASE_LABEL`, `PHASE_ORDER`, `headOf`) live in `web/src/shared.js`, so those pages stay out of the main chunk; import them from there, not from the page files. Tests that open a page by hash should wait for its heading before clicking (e2e `Settings changes what the map marks`).
 - `site/`: the public website (satiscope.app), one static page with self-hosted fonts, published to GitHub Pages by
@@ -72,7 +69,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   the repo is public. No version number on the page: the Download buttons open `releases/latest/download/Satiscope-Setup.exe`, a fixed-name copy that `release.yml` adds.
 - `docs-site/` + `scripts/build-docs-site.js` (`npm run docs:site`): docs.satiscope.app, built from `docs/user-guide.md` and `docs/sharing.md`, so those two files are public pages. Hosting: `docs/website.md`.
 - `web/`: the new app, React 18 + Ant Design 6 + Vite (`web/vite.config.js`, output `public/app/`, served at `/` and
-  `/app`; `/map` is the old map page, and `/` falls back to it until the app is built). Hash routing (`#/dashboard`,
+  `/app`). Hash routing (`#/dashboard`,
   `#/map?show=<alert>`). `companion.jsx` is the data provider (`/api/live`, `/api/alerts`, SSE `/api/events`, lazy
   `/api/static`); `model.jsx` turns live data into the problem list and the detail selections (metres, y down), holds
   every "What to do" sentence (`RULES`) and the shared definitions every page uses (`needsAttn` for short items,
@@ -84,7 +81,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   Fix, `sc-work-user`), chain as a Timeline, machines; a map preview with the diagnosis' belts and pipes highlighted
   (`DiagMap`); Resolve/Snooze/Dismiss and the fix ticks live in `doctorstate.jsx` (shared `sc-hidden` as the
   Dashboard's, `sc-work-done` for fixes as `fix:<diagnosis>:<n>`, `sc-doc-snooze` set on Settings; `useDoctorLifecycle`
-  in the shell resolves a diagnosis when all its fixes are ticked; Add to Work tasks carry `doctor` and show a Doctor
+  in the shell resolves a diagnosis when all its fixes are ticked, and forgets ticks from before it came back (`doctorseen.js`, `sc-doc-seen`); Add to Work tasks carry `doctor` and show a Doctor
   tag on Work); `doctorKeyFor` gives Dashboard problems their Open in Doctor button; `#/doctor?show=<key>`; remembered
   `sc-doc-view/type/roots/filling`), Dashboard (with Simple mode: `pages/Simple.jsx`, toggled in the page head and
   remembered as `sc-simple`; App.jsx then drops the rail; the page is one window high with no scroll: the map
@@ -100,7 +97,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   them. A card tile, a row or the right-click menu opens the centred factory window, which lists its doctor
   diagnoses and opens from `#/overview?show=area:<id>`. Power switches are a table on Power), Transport, Power, Work, Resources (Items, and Containers at `#/storage`, `pages/Containers.jsx`: one tile per container with
   full/stale/empty from `StorageWatch`; Show on map sends `store:<id>`), Settings (`pages/Settings.jsx`:
-  History retention and Backups; alert options are still in the old map) and the Map tab. The rail order is Dashboard,
+  alerts, history retention and backups among its sections) and the Map tab. The rail order is Dashboard,
   Overview, Doctor, Map, Work, Power, Transport (the `trains` route), Resources, AWESOME Sink. `parts.jsx` holds the figure strip (`Figs`), the tiles (`Tiles`, `TileKey`) and the Dashboard's `StatusBand`; page layouts are in `pages.css` (one window high from 1100 px, `.pgfill`, `.pgsplit` with `Split cls="pgtwo"`). Power uses the game's words (Consumption, Max consumption, Capacity, Production), not
   Used/Peak/Headroom. Its Networks table (`networksOf` in `Power.jsx`, one per circuit with machine, generator and MW counts) is a multi-select that narrows Generators and Consumption by area; the grid figures and chart stay world-wide. There is no History page: the saved-history charts live on Power (`Figs`, `ForecastCard` only when it warns, then "Power over
   time" in the in-game power graph look: `PowerGraph`, plain game-coloured lines, live-value legend, battery gauge) . Data comes from `/api/history` (5 / 10 / 30 min, or Custom: a from-to RangePicker with Last 1 h / 24 h / 7 d kept in `sc-history-custom`,
@@ -109,9 +106,9 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   Dashboard favourite `forecast`. `history.jsx` holds `useHistory`, the shared range (`sc-history-range`, `RangePick`)
   and `HistoryGate` (loading, off, none, empty and few-samples states); `#/history` opens Power; the Dashboard forecast
   favourite opens Power. The Map tab (`pages/MapPage.jsx` + `map/`; Key and Layers in a panel docked beside the map,
-  `sc-map-panel`, `sc-map-tab`; below the detail band only areas of `LARGE_AREA` machines or power plants are named) is a new map, not the old page: `MapCanvas.jsx`
+  `sc-map-panel`, `sc-map-tab`; below the detail band only areas of `LARGE_AREA` machines or power plants are named) is drawn by `MapCanvas.jsx`, which
   draws the world image, grid, belts, rails, power lines, resource nodes (from `/api/static` `resourceNodes`) and
-  markers on one canvas in metres (world bounds as in `public/map.js`, an 8 x 8 grid A to H by 1 to 8), skips line
+  markers on one canvas in metres (`WORLD` bounds, an 8 x 8 grid A to H by 1 to 8), skips line
   points under 0.7 px apart, and hit-tests clicks by hand; `worldbg.js` loads `/assets/world-map.jpg` (never committed;
   `npm run map:fetch` or the installer) and, for the dark map, re-inks it in the `public/ink.js` worker. Layers are
   saved as `sc-map-layers`, the colour/dark choice as `sc-map-bg`. Show on map arrives as `#/map?show=<target>` (an
@@ -131,8 +128,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   `from`); Work's task window has View on map and Add pin on map (`#/map?show=newpin:<task key>` places the next pin and
   links it). Map pins (`map/pins.jsx`: store, glyphs, form, detail card, export/import) are per world in
   `sc-pins-<world>` (world name from `/api/status` health, else `default`; id, x, y in metres, title, note, kind,
-  created), drawn on top by `drawPins` and hit-tested first; no server write. The old map page stays at `/map` until it
-  is retired. Tokens in `theme.js` follow `docs/design-language.md`. The logo (`Logo` in `App.jsx`, favicon
+  created), drawn on top by `drawPins` and hit-tested first; no server write. Tokens in `theme.js` follow `docs/design-language.md`. The logo (`Logo` in `App.jsx`, favicon
   `web/logo.svg`) is the app icon from `scripts/app-icon.js`, which writes the svg: change it there and run `npm run app:icon`. Show it at 16, 32 or 48 px, or at 24 px (sidebar) with its own drawing `web/logo-24.svg`. react, antd, icons and the
   font are devDependencies because the bundle contains them. Alerts while the window is not focused are Ant
   notifications (`App.jsx`); in-app feedback is an Ant message, max 3. On All tasks the rule-based suggestions show
@@ -146,9 +142,9 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   phases are per project, rule tasks keep their rule phase otherwise, `own` = No phase). Dashboard hidden and snoozed
   problems and the Work page (projects, own tasks, phases, check-offs) live in localStorage (`sc-hidden`, `sc-work-*`,
   `sc-favs`, `sc-factories`, `sc-simple`). `e2e/app.spec.js` tests it on `--demo`.
-- `public/`: `map.html/js/css`, `ink.js` (worker: decodes and re-inks the world map off the main thread), `tips.html`,
-  shared `common.js` (reference marks, number formatting)
-  and `sheet.css`, self-hosted Archivo fonts (OFL; to be replaced by Roboto in the redesign).
+- `public/`: `ink.js` (worker: decodes and re-inks the world map off the main thread), `tips.html` and `model.html` with
+  `common.js` (reference marks, number formatting)
+  and `sheet.css`, self-hosted Archivo fonts (OFL).
 Map performance: line layers skip points under 0.7 px apart on screen (`MIN_STEP`), so a zoomed-out redraw
 costs ~7 ms instead of ~100 ms; clicks test a line's box before its segments. Keep new per-frame work in `draw()` cheap.
 The new app's `web/src/map/MapCanvas.jsx` keeps two pictures 40% larger than the window (`MARGIN`): the ground (world image)

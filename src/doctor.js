@@ -4,7 +4,8 @@
 // A line is every machine in one area with the same building and recipe. For each line:
 //   - starved: machines below 95% with an empty input slot. The line needs N /min of that input, M arrives.
 //       * belt or pipe limit (likely): M sits at a belt or pipe tier rate (FRM has no belt load, so it is a guess);
-//       * supply: the world makes less of the input than it uses (traced back to the line that causes it);
+//       * supply: the world makes less of the input than it uses, or all of it is used, machines ask for more and
+//         nothing that makes it is backed up (traced back to the line that causes it);
 //       * delivery: the world makes enough, but too little arrives here.
 //     When M is within 2% of N the machines are still filling up: not a problem, listed apart.
 //   - backed up: machines below 95% with a full output slot. Only part of the output is taken.
@@ -24,6 +25,7 @@ const fmt = (n) => {
     return NUMBER.format(v);
 };
 const pct = (n) => `${r1(n)}%`;
+const fullOut = (m) => arr(m.OutputInventory).filter((s) => s && num(s.MaxAmount) > 0 && num(s.Amount) >= num(s.MaxAmount) * 0.98).map((s) => s.Name);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const PLURAL = {Refinery: 'Refineries', Foundry: 'Foundries', 'Blender': 'Blenders'};
 const pluralOf = (name) => PLURAL[name] || `${name}s`;
@@ -46,6 +48,8 @@ const DEFAULT_FUEL = {
     'Fuel-Powered Generator': 'Fuel',
     'Nuclear Power Plant': 'Uranium Fuel Rod'
 };
+const PATH_MAX = 12; // lines from the first cause to a diagnosis that its chain lists
+const SLOWED_MAX = 20; // lines further down that a chain lists; the rest is a count
 const SEV_ORDER = {red: 0, orange: 1, blocked: 2};
 
 /** The belt or pipe tier a rate sits at (within tierPct), or null. */
@@ -104,6 +108,7 @@ export function diagnose(data = {}, areas = [], opts = {}) {
     const world = new Map(arr(data.getProdStats).filter((p) => p?.Name).map((p) => [p.Name, {
         made: num(p.CurrentProd),
         used: num(p.CurrentConsumed),
+        asked: num(p.MaxConsumed),
         fluid: p.Type && p.Type !== 'Solid'
     }]));
     const isFluid = (name) => !!world.get(name)?.fluid;
@@ -113,6 +118,18 @@ export function diagnose(data = {}, areas = [], opts = {}) {
 
     // ---------- Production lines ----------
     const prod = arr(data.getFactory).filter((m) => m && typeof m === 'object' && m.location && !isOff(m));
+    const backedUp = new Set([...prod, ...arr(data.getExtractor).filter((m) => m && typeof m === 'object')].flatMap(fullOut));
+    // Starved machines use only what they get, so in a steady shortage used equals made; the demand they ask for tells.
+    const worldShort = (item) => {
+        const w = world.get(item);
+        if (!w) return false;
+        return (w.used > 0 && w.made < (w.used * o.fillPct) / 100)
+            || (w.made <= w.used * 1.02 && w.used < (w.asked * o.fillPct) / 100 && !backedUp.has(item));
+    };
+    const madeText = (item) => {
+        const w = world.get(item);
+        return `Made ${fmt(w.made)}, used ${fmt(w.used)}${w.asked > w.used * 1.02 ? `, needed ${fmt(w.asked)}` : ''} ${unit(item)}`;
+    };
     const lines = groupBy(prod, (m) => {
         const a = areaAt(num(m.location.x), num(m.location.y));
         m._area = a;
@@ -124,7 +141,7 @@ export function diagnose(data = {}, areas = [], opts = {}) {
         const name = ms[0].Name;
         const recipe = ms[0].Recipe || name;
         const line = {
-            key: lkey.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase(),
+            key: lkey.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase(),
             area, name, recipe, ms,
             outputs: [...new Set(ms.flatMap((m) => arr(m.production).map((p) => p?.Name).filter(Boolean)))],
         };
@@ -146,7 +163,6 @@ export function diagnose(data = {}, areas = [], opts = {}) {
             const s = slotOf(m.InputInventory, i.Name);
             return !s || num(s.Amount) <= Math.max(0, (num(s.MaxAmount) * o.slotEmptyPct) / 100);
         }).map((i) => i.Name);
-        const fullOut = (m) => arr(m.OutputInventory).filter((s) => s && num(s.MaxAmount) > 0 && num(s.Amount) >= num(s.MaxAmount) * 0.98).map((s) => s.Name);
         const machineRows = (slotList, item) => ms.map((m, i) => {
             const s = slotOf(m[slotList], item);
             const p = Math.round(num(m.Productivity));
@@ -181,9 +197,7 @@ export function diagnose(data = {}, areas = [], opts = {}) {
                 const setClock = clockFor(got, 'MaxConsumed', 'ingredients', item);
                 const add = need - got;
                 const tier = tierOf(got, isFluid(item), o.tierPct);
-                const w = world.get(item);
-                const worldShort = w && w.used > 0 && w.made < (w.used * o.fillPct) / 100;
-                const kind = tier ? 'limit' : worldShort ? 'supply' : 'delivery';
+                const kind = tier ? 'limit' : worldShort(item) ? 'supply' : 'delivery';
                 const d = {
                     key: `${kind}-${line.key}`,
                     kind,
@@ -204,7 +218,8 @@ export function diagnose(data = {}, areas = [], opts = {}) {
                     facts: [['Machines', `${machines(ms.length, name)}, ${runs} running`], ['Clock', pct(clock)]],
                 };
                 const runsText = `${fmt(got)} ${u} of ${item} runs ${runs} of ${machines(ms.length, name)}.`;
-                const clockFix = [`Or set ${allOf(ms.length, name)} to ${pct(setClock)}.`, 'Same output as now, with a steady flow and no empty machines.', pct(clock), pct(setClock)];
+                // A line that gets (almost) nothing has no useful clock to match.
+                const clockFix = setClock < 1 ? [] : [[`Or set ${allOf(ms.length, name)} to ${pct(setClock)}.`, 'Same output as now, with a steady flow and no empty machines.', pct(clock), pct(setClock)]];
                 const arrival = [`${fmt(got)} ${u}`, `${fmt(need)} ${u}`];
                 if (kind === 'limit') {
                     const up = tier.next;
@@ -215,22 +230,22 @@ export function diagnose(data = {}, areas = [], opts = {}) {
                             up
                                 ? [`${tier.kind === 'belt' ? 'Upgrade the input belt' : 'Replace the input pipe'} to ${up.name} (${fmt(up.rate)} ${u}).`, `All ${machines(ms.length, name)} can run${lostOut >= 0.05 && main ? `: +${fmt(lostOut)} ${unit(main)} ${main}` : ''}.`, tier.name, up.name]
                                 : [`Add a second input ${tier.kind}.`, `Brings the missing ${fmt(add)} ${u}.`, ...arrival],
-                            clockFix,
+                            ...clockFix,
                         ],
                     });
                     d.facts.unshift([tier.kind === 'belt' ? 'Input belt' : 'Input pipe', `${tier.name}, ${fmt(tier.rate)} ${u}`]);
                 } else if (kind === 'supply') {
                     Object.assign(d, {
                         type: 'Supply', title: `Starved of ${item}`,
-                        rule: `${runsText} Add ${fmt(add)} ${u} ${item}, or set ${allOf(ms.length, name)} to ${pct(setClock)}.`,
-                        fixes: [[`Add ${fmt(add)} ${u} ${item}.`, `All ${machines(ms.length, name)} run.`, ...arrival], clockFix],
+                        rule: `${runsText} Add ${fmt(add)} ${u} ${item}${setClock < 1 ? '' : `, or set ${allOf(ms.length, name)} to ${pct(setClock)}`}.`,
+                        fixes: [[`Add ${fmt(add)} ${u} ${item}.`, `All ${machines(ms.length, name)} run.`, ...arrival], ...clockFix],
                     });
-                    d.facts.unshift([`${item} in the world`, `Made ${fmt(w.made)}, used ${fmt(w.used)} ${u}`]);
+                    d.facts.unshift([`${item} in the world`, madeText(item)]);
                 } else {
                     Object.assign(d, {
                         type: 'Transport', title: `${item} does not arrive`,
                         rule: `Enough ${item} is made, but only ${fmt(got)} of ${fmt(need)} ${u} arrives here. Check the belts and splitters into this line.`,
-                        fixes: [[`Bring ${fmt(add)} ${u} more ${item} to this line.`, `All ${machines(ms.length, name)} run.`, ...arrival], clockFix],
+                        fixes: [[`Bring ${fmt(add)} ${u} more ${item} to this line.`, `All ${machines(ms.length, name)} run.`, ...arrival], ...clockFix],
                     });
                 }
                 diagnoses.push(d);
@@ -423,22 +438,35 @@ export function diagnose(data = {}, areas = [], opts = {}) {
 
     // ---------- Root causes, across all factories ----------
     // A line starved of X points at a line that makes X and is itself slowed (starved or at a limit).
+    // One cause per item, never one that leads back to the item itself (lines that feed each other): so a path is at
+    // most as long as the list of items, and a loop keeps a line with its own fix.
     const byKey = new Map(diagnoses.map((d) => [d.key, d]));
-    const makers = (item) => diagnoses.filter((d) => d.line && d.kind !== 'blocked' && lineList.find((l) => l.key === d.line)?.outputs.includes(item));
+    const lineOf = new Map(lineList.map((l) => [l.key, l]));
+    const makers = new Map(); // item -> slowed lines that make it
+    for (const d of diagnoses) if (d.line && d.kind !== 'blocked') for (const item of lineOf.get(d.line)?.outputs ?? []) {
+        (makers.get(item) ?? makers.set(item, []).get(item)).push(d);
+    }
+    const causeOf = new Map(); // item -> the line that keeps it short, or null
+    const leadsTo = (d, item) => {
+        for (let cur = d; cur?.kind === 'supply'; cur = causeOf.get(cur.item)) if (cur.item === item) return true;
+        return false;
+    };
+    const slows = new Map(); // key -> diagnoses it causes
     for (const d of diagnoses) {
         if (d.kind !== 'supply') continue;
-        const up = makers(d.item).filter((x) => x.key !== d.key)[0];
-        if (up) d.causedBy = up.key;
-    }
-    const rootOf = (d) => {
-        const seen = new Set();
-        let cur = d;
-        while (cur.causedBy && byKey.has(cur.causedBy) && !seen.has(cur.key)) {
-            seen.add(cur.key);
-            cur = byKey.get(cur.causedBy);
+        if (!causeOf.has(d.item)) {
+            const all = makers.get(d.item) ?? [];
+            const back = new Map(all.map((x) => [x.kind === 'supply' ? x.item : null, x])); // one test per item is enough
+            for (const [item, x] of back) back.set(item, leadsTo(x, d.item));
+            const free = all.filter((x) => !back.get(x.kind === 'supply' ? x.item : null));
+            // With a loop around, a line that has no cause of its own is the safe pick.
+            causeOf.set(d.item, (free.length < all.length && free.find((x) => x.kind !== 'supply')) || free[0] || null);
         }
-        return cur;
-    };
+        const up = causeOf.get(d.item);
+        if (!up) continue;
+        d.causedBy = up.key;
+        (slows.get(up.key) ?? slows.set(up.key, []).get(up.key)).push(d);
+    }
     const stepOf = (d) => ({
         key: d.key,
         title: d.title + (d.kind === 'limit' ? `: ${d.item}` : ''),
@@ -447,13 +475,11 @@ export function diagnose(data = {}, areas = [], opts = {}) {
         mark: d.mark
     });
     const shortStep = (item) => {
-        const w = world.get(item);
-        return w && w.made < w.used ? {
-            title: `${item} short`,
-            where: `Made ${fmt(w.made)}, used ${fmt(w.used)} ${unit(item)}`,
-            sev: 'orange'
-        } : null;
+        return worldShort(item) ? {title: `${item} short`, where: madeText(item), sev: 'orange'} : null;
     };
+    const more = (n) => ({title: `${n} more slowed ${n === 1 ? 'line' : 'lines'}`, where: '', sev: 'orange'});
+    // The fault in words, for the lines it slows.
+    const faultOf = (d) => (d.kind === 'supply' ? `${d.item} shortage` : d.kind === 'delivery' ? `missing ${d.item}` : d.title.toLowerCase());
     for (const d of diagnoses) {
         const path = [];
         const seen = new Set();
@@ -461,9 +487,12 @@ export function diagnose(data = {}, areas = [], opts = {}) {
             seen.add(cur.key);
             path.unshift(cur);
         }
+        const root = path[0];
+        const skipped = path.length > PATH_MAX ? path.splice(1, path.length - PATH_MAX).length : 0;
         const chain = [];
         if (d.rootStep) chain.push({...d.rootStep, root: true});
         path.forEach((x, i) => {
+            if (i === 1 && skipped) chain.push(more(skipped));
             if (i > 0) {
                 const s = shortStep(x.item);
                 if (s) chain.push(s);
@@ -472,24 +501,27 @@ export function diagnose(data = {}, areas = [], opts = {}) {
         });
         // What it slows further down: lines starved of this line's output, and those they slow in turn.
         const down = [];
+        let slowed = 0;
         const walk = (cur, depth) => {
             if (depth > 4) return;
-            for (const x of diagnoses) if (x.causedBy === cur.key && !seen.has(x.key)) {
+            for (const x of slows.get(cur.key) ?? []) if (!seen.has(x.key)) {
                 seen.add(x.key);
-                const s = shortStep(x.item);
-                if (s) down.push(s);
-                down.push(stepOf(x));
+                if (++slowed <= SLOWED_MAX) {
+                    const s = shortStep(x.item);
+                    if (s) down.push(s);
+                    down.push(stepOf(x));
+                }
                 walk(x, depth + 1);
             }
         };
         walk(d, 0);
+        if (slowed > SLOWED_MAX) down.push(more(slowed - SLOWED_MAX));
         d.chain = [...chain, ...down];
         d.root = !d.causedBy;
         if (d.causedBy) {
-            const root = rootOf(d);
             d.rootKey = root.key;
-            d.rule = `Caused by the ${root.title.toLowerCase()} in ${root.areaName}. Fix that first; this line recovers by itself.`;
-            d.fixes = [[`Fix the ${root.title.toLowerCase()} in ${root.areaName}.`, `${d.item} rises to what this line needs.`]];
+            d.rule = `Caused by the ${faultOf(root)} in ${root.areaName}. Fix that first; this line recovers by itself.`;
+            d.fixes = [[`Fix the ${faultOf(root)} in ${root.areaName}.`, `${d.item} rises to what this line needs.`]];
         }
         delete d.rootStep;
     }
@@ -502,7 +534,7 @@ export class Doctor {
     constructor(opts = {}) {
         this.opts = {...DOCTOR_DEFAULTS, ...opts};
         this.firstSeen = new Map();
-        this.last = {checkedAt: null, paused: false, diagnoses: [], filling: [], pending: 0};
+        this.last = {checkedAt: null, paused: false, diagnoses: [], filling: [], pending: 0, pendingKeys: []};
     }
 
     /** New snapshot. Paused: keep the last result (data is frozen). */
@@ -529,8 +561,10 @@ export class Doctor {
             for (const s of d.chain) if (s.key && !keys.has(s.key)) delete s.key;
         }
         // Found but not yet old enough to show (backed up lines are not counted: the pages leave them out).
-        const pending = diagnoses.filter((d) => !keys.has(d.key) && d.sev !== 'blocked').length;
-        this.last = {checkedAt: now, paused: false, diagnoses: shown, filling, pending};
+        const waiting = diagnoses.filter((d) => !keys.has(d.key));
+        const pending = waiting.filter((d) => d.sev !== 'blocked').length;
+        // The keys of all of them: after a restart nothing is old enough yet, which does not mean it is over.
+        this.last = {checkedAt: now, paused: false, diagnoses: shown, filling, pending, pendingKeys: waiting.map((d) => d.key)};
         return this.last;
     }
 }

@@ -219,3 +219,65 @@ test('doctor: the recorded world gives diagnoses with complete fields', () => {
     }
     assert.equal(new Set(diagnoses.map((d) => d.key)).size, diagnoses.length);
 });
+
+test('doctor: a steady shortage is a supply problem, unless something that makes the item is backed up', () => {
+    // 30 made, 30 used, while the line asks for 45: it would use more if there were more.
+    const line = sheetLine(3, 2, 15);
+    const world = [{Name: 'Copper Ingot', CurrentProd: 30, CurrentConsumed: 30, MaxConsumed: 45, Type: 'Solid'}];
+    const [d] = diagnose({getFactory: line, getProdStats: world}, AREAS).diagnoses;
+    assert.equal(d.kind, 'supply');
+    assert.deepEqual(d.facts[0], ['Copper Ingot in the world', 'Made 30, used 30, needed 45 /min']);
+    // A smelter with a full output could make more: the belts are the problem.
+    const full = machine({x: 101000, name: 'Smelter', recipe: 'Copper Ingot', prod: 97, outs: [['Copper Ingot', 30, 30, 100, 100]]});
+    assert.equal(diagnose({getFactory: [...line, full], getProdStats: world}, AREAS).diagnoses[0].kind, 'delivery');
+    const miner = {ID: 'E1', Name: 'Miner', location: {x: 0, y: 0}, OutputInventory: [{Name: 'Copper Ingot', Amount: 100, MaxAmount: 100}]};
+    assert.equal(diagnose({getFactory: line, getExtractor: [miner], getProdStats: world}, AREAS).diagnoses[0].kind, 'delivery');
+});
+
+/** n starved machines of one recipe: `run` of them get their input. */
+const starvedLine = (recipe, from, to, x, run = 1, n = 2) => Array.from({length: n}, (_, i) => machine({
+    x: x + i * 10, name: 'Refinery', recipe, prod: i < run ? 100 : 0,
+    ins: [[from, 10, i < run ? 10 : 0, i < run ? 100 : 0]], outs: [[to, 10, i < run ? 10 : 0, 0]],
+}));
+
+test('doctor: lines that feed each other keep a root cause with its own fix', () => {
+    const loop = [...starvedLine('Scrap', 'Alumina', 'Water', 1000), ...starvedLine('Alumina', 'Water', 'Alumina', 2000)];
+    const short = stats(['Alumina', 10, 20], ['Water', 10, 20], ['Ore', 10, 20]);
+    const two = diagnose({getFactory: loop, getProdStats: short}, AREAS).diagnoses;
+    assert.deepEqual(two.map((d) => d.root), [true, false]);
+    assert.match(two[0].fixes[0][0], /^Add 10 /);
+    // A line outside the loop that makes the same item is the better cause for both.
+    const outside = starvedLine('Wet Ore', 'Ore', 'Water', 101000);
+    const three = diagnose({getFactory: [...loop, ...outside], getProdStats: short}, AREAS).diagnoses;
+    assert.deepEqual(three.filter((d) => d.root).map((d) => d.item), ['Ore']);
+});
+
+test('doctor: chains stay short however many lines are starved', () => {
+    const areas = Array.from({length: 60}, (_, a) => ({id: `A${a}`, name: `Factory ${a}`, box: [a * 100000, 0, a * 100000 + 50000, 5000]}));
+    const factory = areas.flatMap((_, a) => Array.from({length: 25}, (_, r) => starvedLine(`R${r}`, `Item ${r}`, `Item ${r + 1}`, a * 100000 + r * 100)).flat());
+    const {diagnoses} = diagnose({getFactory: factory, getProdStats: stats(...Array.from({length: 26}, (_, i) => [`Item ${i}`, 10, 20]))}, areas);
+    assert.equal(diagnoses.length, 1500);
+    assert.ok(Math.max(...diagnoses.map((d) => d.chain.length)) <= 70);
+    const last = diagnoses.find((d) => d.item === 'Item 24');
+    assert.equal(last.chain[0].root, true);
+    assert.equal(last.chain[1].title, '13 more slowed lines');
+    assert.match(diagnoses.find((d) => d.root && d.chain.length > 1).chain.at(-1).title, /^\d+ more slowed lines$/);
+});
+
+test('doctor: a line that gets nothing is not told to run at 0%', () => {
+    const [d] = diagnose({getFactory: sheetLine(3, 0), getProdStats: stats(['Copper Ingot', 0, 60])}, AREAS).diagnoses;
+    assert.equal(d.fixes.length, 1);
+    assert.doesNotMatch(JSON.stringify(d), /set all/);
+});
+
+test('doctor: lines with names outside A-Z keep their own keys', () => {
+    const ms = ['Проволока', 'Ротор'].flatMap((recipe) => sheetLine(2, 1).map((m) => ({...m, Name: 'Конструктор', Recipe: recipe})));
+    const {diagnoses} = diagnose({getFactory: ms, getProdStats: stats(['Copper Ingot', 500, 100])}, AREAS);
+    assert.equal(new Set(diagnoses.map((d) => d.key)).size, 2);
+});
+
+test('Doctor: names what it found but does not show yet', () => {
+    const doc = new Doctor({persistMs: 120000});
+    const r = doc.update({getFactory: sheetLine(4, 1), getProdStats: stats(['Copper Ingot', 20, 80])}, AREAS, {now: 0});
+    assert.deepEqual(r.pendingKeys, ['supply-a1-constructor-copper-sheet']);
+});

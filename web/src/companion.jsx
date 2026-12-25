@@ -3,7 +3,7 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {message} from 'antd';
 
-import {setWorldScope, storeKey} from './worldscope.js';
+import {setGuestScope, setWorldScope, storeKey} from './worldscope.js';
 import {configureBoard, loadBoard, noteBoard} from './boardstore.js';
 import GuestEnded from './guestended.jsx';
 import GuestWelcome from './guestwelcome.jsx';
@@ -44,6 +44,9 @@ async function whoAmI() {
     }
     return null;
 }
+
+// Which world the page's stores belong to. A friend's status names only the world the host plays.
+const scopeTo = (d) => (d.shared ? setGuestScope(d.health?.world ?? d.save?.world ?? d.last?.world) : setWorldScope(d.world));
 
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${url}: ${r.status}`))));
 
@@ -148,7 +151,7 @@ export function CompanionProvider({children}) {
             }
         });
         on('status', (d) => {
-            setWorldScope(d.world); // before anything renders for this world
+            scopeTo(d); // before anything renders for this world
             const shown = d.world?.shown ?? null;
             if (world.current !== shown) {
                 world.current = shown;
@@ -219,6 +222,7 @@ export function CompanionProvider({children}) {
         const tick = () => {
             n++;
             getJson('/api/status').then((d) => {
+                scopeTo(d);
                 setStatus(d);
                 startBoard(d);
             }).catch(() => {

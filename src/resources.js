@@ -193,7 +193,7 @@ export function whereItem(live = {}, areas = [], name = '') {
             const k = `${p.id}|${m.recipe}|${m.kind ?? ''}`;
             const g = by.get(k) ?? by.set(k, {area: p.id, areaName: p.name, recipe: m.recipe ?? '', building: m.kind ?? '', count: 0, perMin: 0, ids: []}).get(k);
             g.count += 1;
-            g.perMin = r1(g.perMin + num(n) * pace(m));
+            g.perMin += num(n) * pace(m);
             g.ids.push(m.id);
         }
         for (const x of arr(live.generators)) {
@@ -203,10 +203,10 @@ export function whereItem(live = {}, areas = [], name = '') {
             const k = `${p.id}||${x.kind}`;
             const g = by.get(k) ?? by.set(k, {area: p.id, areaName: p.name, recipe: '', building: x.kind ?? '', count: 0, perMin: 0, ids: []}).get(k);
             g.count += 1;
-            g.perMin = r1(g.perMin + num(n[1]));
+            g.perMin += num(n[1]);
             g.ids.push(x.id);
         }
-        return [...by.values()].sort((a, b) => b.perMin - a.perMin || b.count - a.count);
+        return [...by.values()].map((g) => ({...g, perMin: r1(g.perMin)})).sort((a, b) => b.perMin - a.perMin || b.count - a.count);
     };
     const extractors = arr(live.extractors).filter((e) => arr(e.outputs)[0] === name)
         .map((e) => ({id: e.id, area: place(e.id).id, areaName: place(e.id).name, perMin: r1(num(e.rate))}));

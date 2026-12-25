@@ -14,7 +14,7 @@ export const FUEL = {
     'Nuclear Power Plant': {'Uranium Fuel Rod': 0.2, 'Plutonium Fuel Rod': 0.1, 'Ficsonium Fuel Rod': 1},
 };
 // What a burned rod leaves behind, per rod.
-const WASTE = {'Uranium Fuel Rod': ['Uranium Waste', 50], 'Plutonium Fuel Rod': ['Plutonium Waste', 10]};
+export const WASTE = {'Uranium Fuel Rod': ['Uranium Waste', 50], 'Plutonium Fuel Rod': ['Plutonium Waste', 10]};
 
 // FRM sometimes returns nested arrays as JSON strings.
 const arr = (v) => {

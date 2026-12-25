@@ -5,7 +5,7 @@
 // Layout: <dir>/<save name>/<YYYYMMDD-HHMMSS>-<file>.sav, the time being the save's own (its mtime), and each
 // copy keeps that mtime. A save is copied again only when its file, mtime or size changed since its newest copy,
 // so restarts don't pile up duplicates and no state file is needed.
-import {copyFile, mkdir, readdir, rename, rm, stat, utimes} from 'node:fs/promises';
+import {copyFile, mkdir, readdir, rename, rm, stat, utimes, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {USER_DIR} from './config.js';
 import {defaultSaveDir, saveFiles} from './save.js';
@@ -18,6 +18,7 @@ export const BACKUP_DEFAULTS = {
     dir: null, // null = %APPDATA%\Satiscope\backups
 };
 const SESSIONS = 3; // the most recently played worlds that get copies
+const KEPT = 10; // copies made before a restore, per save, on top of `keep`
 const COPY = /^\d{8}-\d{6}-.+\.sav$/; // our own copies; nothing else in the backups folder is ever deleted
 
 /** Checks the backups block the settings panel posts. dir is not settable from the page. */
@@ -43,7 +44,8 @@ export function cleanBackupSettings(input) {
 /** Folder name for a save: the file's base name without the autosave slot, safe on Windows. */
 export function saveNameOf(file) {
     const base = path.basename(file, '.sav').replace(/_(autosave|continue)(_\d+)?$/i, '');
-    const safe = base.replace(/[^\w .-]+/g, '_').replace(/^[\s.]+|[\s.]+$/g, '').slice(0, 80);
+    // Letters of every script stay: two worlds in Chinese or Russian must not end up in one folder.
+    const safe = [...base.replace(/[^\p{L}\p{M}\p{N}_ .-]+/gu, '_').replace(/^[\s.]+|[\s.]+$/g, '')].slice(0, 80).join('');
     return safe || 'save';
 }
 
@@ -135,21 +137,28 @@ export class SaveBackups {
                 const s = await stat(file);
                 const folder = path.join(this.root, name);
                 const copies = await this.#copies(folder);
-                const last = copies[0];
                 const base = path.basename(file);
-                if (last && last.file.endsWith(`-${base}`) && last.size === s.size && Math.abs(last.mtimeMs - s.mtimeMs) < 1000) {
+                const same = copies.find((c) => c.file.endsWith(`-${base}`) && c.size === s.size && Math.abs(c.mtimeMs - s.mtimeMs) < 1000);
+                let newestCopy = same?.file;
+                if (same) {
                     unchanged++;
                 } else {
                     await mkdir(folder, {recursive: true});
                     const out = path.join(folder, `${stamp(s.mtimeMs)}-${base}`);
                     const tmp = `${out}.tmp`;
                     await copyFile(file, tmp);
+                    const after = await stat(file);
+                    if (after.size !== s.size || after.mtimeMs !== s.mtimeMs) {
+                        await rm(tmp, {force: true}); // the game is writing it: half a save is no backup, the next run takes it
+                        continue;
+                    }
                     await utimes(tmp, s.atime, s.mtime);
                     await rename(tmp, out);
+                    newestCopy = path.basename(out);
                     made.push({save: name, time: s.mtimeMs, size: s.size, file: path.basename(out)});
                     this.log(`Backed up ${base}`);
                 }
-                await this.#trim(folder);
+                await this.#trim(folder, newestCopy);
             }
             this.lastRun = {at: Date.now(), made: made.length, error: null};
         } catch (e) {
@@ -160,22 +169,35 @@ export class SaveBackups {
         return {made, unchanged};
     }
 
-    // Our copies in one folder, newest first (the name starts with the time).
+    // Our copies in one folder, newest first. An empty <copy>.keep beside one marks a save that a restore overwrote:
+    // `kept` is when that happened.
     async #copies(folder) {
         const out = [];
-        for (const e of await readdir(folder, {withFileTypes: true}).catch(() => [])) {
+        const all = await readdir(folder, {withFileTypes: true}).catch(() => []);
+        const names = new Set(all.map((e) => e.name));
+        for (const e of all) {
             if (!e.isFile() || !COPY.test(e.name)) continue;
             const s = await stat(path.join(folder, e.name));
-            out.push({file: e.name, size: s.size, mtimeMs: s.mtimeMs});
+            const kept = names.has(`${e.name}.keep`) ? (await stat(path.join(folder, `${e.name}.keep`))).mtimeMs : null;
+            out.push({file: e.name, size: s.size, mtimeMs: s.mtimeMs, kept});
         }
-        return out.sort((a, b) => (a.file < b.file ? 1 : a.file > b.file ? -1 : 0));
+        return out.sort((a, b) => b.mtimeMs - a.mtimeMs || (a.file < b.file ? 1 : -1));
     }
 
-    async #trim(folder) {
-        const extra = (await this.#copies(folder)).slice(this.opts.keep);
+    // `current`, the copy of the save as it is now, always stays. Copies dated in the future (the clock was wrong) go first.
+    async #trim(folder, current) {
+        const copies = await this.#copies(folder);
+        const soon = Date.now() + 60000;
+        const rank = (c) => (c.file === current ? 0 : c.mtimeMs <= soon ? 1 : 2);
+        const extra = [
+            ...copies.filter((c) => c.kept === null).sort((a, b) => rank(a) - rank(b)).slice(this.opts.keep),
+            ...copies.filter((c) => c.kept !== null).sort((a, b) => b.kept - a.kept).slice(KEPT),
+        ];
         for (const c of extra) {
             const p = path.join(folder, c.file);
-            if (inside(this.root, p)) await rm(p);
+            if (!inside(this.root, p)) continue;
+            await rm(p);
+            await rm(`${p}.keep`, {force: true});
         }
     }
 
@@ -263,6 +285,7 @@ export class SaveBackups {
                 backedUp = path.basename(out);
                 this.log(`Backed up ${origName} before restore`);
             }
+            await writeFile(`${out}.keep`, ''); // dated like the old save, it would soon be trimmed as an old copy
         }
 
         await mkdir(path.dirname(target), {recursive: true});

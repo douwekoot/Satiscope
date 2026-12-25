@@ -127,3 +127,30 @@ test('frmFromSave: generators burn fuel and water; raw items drop out while an e
     assert.equal(d.getGenerators[0].Name, 'Coal-Powered Generator');
     assert.deepEqual(liveLayers(d).generators[0].burn, [['Coal', 15, 15], ['Water', 45, 45]]);
 });
+
+test('frmFromSave: generators follow their clock, Somersloops raise the output only', async () => {
+    const {frmFromSave} = await import('../src/savesource.js');
+    const book = new RecipeBook();
+    book.items.set('Desc_Coal_C', {name: 'Coal', fluid: false, stack: 100, energy: 300, raw: true});
+    book.items.set('Desc_Ingot_C', {name: 'Ingot', fluid: false, stack: 100});
+    book.items.set('Desc_Plate_C', {name: 'Plate', fluid: false, stack: 100});
+    book.generators.set('Build_GeneratorCoal_C', {mw: 75, water: 0});
+    book.buildings.set('Build_GeneratorCoal_C', {name: 'Coal-Powered Generator', mw: 75});
+    book.recipes.set('Recipe_Plate_C', {name: 'Plate', out: [['Desc_Plate_C', 20]], in: [['Desc_Ingot_C', 30]]});
+    book.learned.set('Modded Thing', {out: [['Thing', 10]], in: []});
+    const base = {x: 0, y: 0, z: 0, clock: 1, boost: 1, productivity: 1, paused: false, input: [], output: []};
+    const d = frmFromSave({facts: {storage: [], switches: [], elevators: [], stations: [], machines: [
+        {...base, id: 'G', cls: 'Build_GeneratorCoal_C', kind: 'generator', clock: 2.5, fuel: 'Desc_Coal_C'},
+        {...base, id: 'C', cls: 'Build_ConstructorMk1_C', kind: 'factory', boost: 2, recipe: 'Recipe_Plate_C'},
+        {...base, id: 'M', cls: 'Build_ConstructorMk1_C', kind: 'factory', boost: 2, recipe: 'Recipe_ModdedThing_C'},
+    ]}}, book);
+    assert.equal(d.getGenerators[0].ProductionCapacity, 187.5);
+    assert.deepEqual(d.getGenerators[0].Burned, [['Coal', 37.5, 37.5]]);
+    assert.equal(d.getFactory[0].production[0].CurrentProd, 40);
+    assert.equal(d.getFactory[0].ingredients[0].CurrentConsumed, 30);
+    assert.equal(d.getFactory[1].production[0].MaxProd, 10); // learned from live data: the boost is in it
+    const smelter = structuredClone(OBJECTS);
+    smelter[0].properties.mCurrentProductionBoost = {value: 2};
+    assert.equal(saveFacts(smelter).machines[0].boost, 2);
+    assert.equal(saveFacts(OBJECTS).machines[0].boost, 1);
+});

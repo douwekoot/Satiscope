@@ -229,3 +229,9 @@ test('resources: sources of a short item are the largest three other areas, and 
     assert.equal(r.needs[1].have, 0, 'a world that is already short has nothing spare');
     assert.deepEqual(r.buildFirst, ['Iron Ore', 'Screw', 'Cable']);
 });
+
+test('whereItem rounds a group once, not after every machine', async () => {
+    const {whereItem} = await import('../src/resources.js');
+    const factories = Array.from({length: 100}, (_, i) => ({id: `q${i}`, kind: 'Constructor', recipe: 'Q', state: 'producing', productivity: 100, rates: {in: [], out: [['Q', 0.25]]}}));
+    assert.equal(whereItem({factories}, [], 'Q').makers[0].perMin, 25);
+});

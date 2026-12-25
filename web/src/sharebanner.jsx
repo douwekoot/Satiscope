@@ -1,4 +1,4 @@
-// Host banner: a thin strip under the title bar while sharing is on (Sharing card in Settings). Reads GET /api/share every 10 s.
+// Host banner: a thin strip under the page head while sharing is on (Sharing card in Settings). Reads GET /api/share every 10 s.
 import {useEffect, useState} from 'react';
 import {App as AntApp, Button} from 'antd';
 import {ShareAltOutlined} from '@ant-design/icons';
@@ -53,13 +53,14 @@ export default function ShareBanner() {
         .catch((e) => message.error(e.message || NO_ANSWER));
 
     return (
-        <div role="status" style={{
+        <div className="sharebanner" style={{
             display: 'flex', alignItems: 'center', gap: 12, padding: '4px 12px',
             background: C.raised, borderBottom: `1px solid ${C.border}`, color: C.text2,
         }}>
             <ShareAltOutlined aria-hidden="true"/>
             <span style={{flex: 1, minWidth: 0}}>
-                {text}{info.offAt ? ` Turns off in ${untilOff(info.offAt, now)}.` : ''}
+                {/* The countdown stays outside the live region, or screen readers would read it every minute. */}
+                <span role="status">{text}</span>{info.offAt ? ` Turns off in ${untilOff(info.offAt, now)}.` : ''}
             </span>
             <Button size="small" onClick={stop}>Stop sharing</Button>
         </div>

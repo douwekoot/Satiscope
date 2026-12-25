@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, readdirSync, rmSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {BoardStore, BOARD_KEYS} from '../src/board.js';
@@ -192,4 +192,35 @@ test('a deleted world loses its board and the copies of it, another world keeps 
     assert.equal(b.read('A').rev, 0);
     assert.equal(new BoardStore({dir}).read('B').rev, 1);
     rmSync(dir, {recursive: true, force: true});
+});
+
+test('a board file that cannot be read is not taken for an empty board', () => {
+    const dir = tmpDir();
+    const file = path.join(dir, hashName('w'));
+    put(new BoardStore({dir}), 'w', {'sc-work-user': {rev: 0, value: [{key: 'a'}, {key: 'b'}]}});
+    renameSync(file, `${file}.aside`);
+    mkdirSync(file); // reading it fails with another error than "not there", as a locked file does
+    const s = new BoardStore({dir});
+    assert.throws(() => s.read('w'));
+    assert.throws(() => put(s, 'w', {'sc-work-done': {rev: 0, value: {x: true}}}));
+    assert.equal(s.taskCount('w'), null);
+    rmSync(file, {recursive: true});
+    renameSync(`${file}.aside`, file);
+    assert.equal(s.read('w').keys['sc-work-user'].value.length, 2, 'read again once it can be');
+    assert.equal(s.taskCount('w'), 2);
+    assert.equal(s.taskCount('other'), null);
+    rmSync(dir, {recursive: true});
+});
+
+test('a broken board file is copied before it is replaced', () => {
+    for (const text of ['{"keys": {', 'null', '[]']) {
+        const dir = tmpDir();
+        writeFileSync(path.join(dir, hashName('w')), text);
+        const s = new BoardStore({dir});
+        assert.equal(s.read('w').rev, 0);
+        put(s, 'w', {'sc-work-done': {rev: 0, value: {x: true}}});
+        const copy = readdirSync(dir).find((f) => f.includes('.broken-'));
+        assert.equal(readFileSync(path.join(dir, copy), 'utf8'), text);
+        rmSync(dir, {recursive: true});
+    }
 });

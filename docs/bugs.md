@@ -4,6 +4,64 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 
+- 2026-12-25 | Core | After switching worlds through the main menu, alerts, tips and rates of the old world carried over | fixed in the 2026-12-25 audit
+- 2026-12-25 | Core | Closing the game during a poll emptied the map and the last known state | fixed in the 2026-12-25 audit
+- 2026-12-25 | Core | FRM could get two requests at once when a dedicated server runs at the same address | fixed in the 2026-12-25 audit
+- 2026-12-25 | Core | A hung game still showed as live for over 4 minutes | fixed in the 2026-12-25 audit (about 30 s, up to about 70 s while the map layers load)
+- 2026-12-25 | Core | One empty slot in a vehicle or station inventory stopped all updates | fixed in the 2026-12-25 audit
+- 2026-12-25 | Transport, Sink, Timeline | Paused time counted as standing still, lowered points per minute and repeated "storage full" | fixed in the 2026-12-25 audit
+- 2026-12-25 | Tips | The "train looks stuck" tip never appeared at the default interval | fixed in the 2026-12-25 audit
+- 2026-12-25 | Multiplayer, Timeline | With an interval of a minute or more, play time, joins and train visits were not recorded | fixed in the 2026-12-25 audit
+- 2026-12-25 | Core | With push on, a request could start in the middle of a push | fixed in the 2026-12-25 audit
+- 2026-12-25 | Backups | Worlds with names in Chinese, Russian and so on shared one backup folder, and only one was backed up | fixed in the 2026-12-25 audit
+- 2026-12-25 | Backups | The copy made before a restore was soon deleted as an old one | fixed in the 2026-12-25 audit (the last 10 are kept)
+- 2026-12-25 | History | After the PC clock had been ahead, nothing was recorded until that time had passed | fixed in the 2026-12-25 audit (part a)
+- 2026-12-25 | Pins to save (script) | The copy could lose modded buildings without a word | fixed in the 2026-12-25 audit (it refuses such a save)
+- 2026-12-25 | Save as source | Overclocked generators and Somersloop machines had wrong rates while the game was off | fixed in the 2026-12-25 audit
+- 2026-12-25 | Save repair | It kept the old folder after choosing another save folder | fixed in the 2026-12-25 audit
+- 2026-12-25 | Backups | Copies dated in the future pushed out each new copy | fixed in the 2026-12-25 audit
+- 2026-12-25 | Backups | A save copied while the game wrote it could be kept half finished | fixed in the 2026-12-25 audit
+- 2026-12-25 | History | Item history was written to disk one item at a time | fixed in the 2026-12-25 audit
+- 2026-12-25 | Timeline, Analytics | With a long history these pages made the companion stand still every 30 s | fixed in the 2026-12-25 audit in part: All still reads everything, now once instead of twice and every 5 min
+- 2026-12-25 | Transport > Analytics | On a busy rail network the figures covered fewer days than picked, without saying so | fixed in the 2026-12-25 audit (the page says from when they count)
+- 2026-12-25 | Work | Old tasks were hidden without a word when the shared board did not take them | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | Importing past 500 tasks said "Added", then the tasks vanished | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | One failed read of the board file could empty the whole board | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | The last edit before closing the page could be lost | fixed in the 2026-12-25 audit
+- 2026-12-25 | Plugins | The docs promised a plugin can never reach the network by itself | fixed in the 2026-12-25 audit: docs and code comment only, no hardening (every simple one is bypassed)
+- 2026-12-25 | Sharing | Friends kept old belts and rails while the host had no window open | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | One slow game request made all belts disappear | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | Undo also undid a friend's later edit to the same task | fixed in the 2026-12-25 audit
+- 2026-12-25 | Sharing | "Make new link" on an expired invite gave a dead link | fixed in the 2026-12-25 audit
+- 2026-12-25 | Sharing | A friend's open page kept getting live data after the invite expired | fixed in the 2026-12-25 audit
+- 2026-12-25 | Sharing | Changing any sharing option restarted the auto-off time | fixed in the 2026-12-25 audit
+- 2026-12-25 | Sharing | Starting a tunnel erased the address set by hand | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | A too large save looked like a lost connection and was retried for ever | fixed in the 2026-12-25 audit
+- 2026-12-25 | Worlds | The Worlds window said "No tasks" for tasks on the board | fixed in the 2026-12-25 audit
+- 2026-12-25 | Sharing | A friend's hidden problems carried over to the host's next world | fixed in the 2026-12-25 audit
+- 2026-12-25 | Doctor | In a steady shortage it said enough was made and sent you to the belts | fixed in the 2026-12-25 audit
+- 2026-12-25 | Rebuild | Water piped into an aluminium factory counted as short, and the fix button never ended | fixed in the 2026-12-25 audit
+- 2026-12-25 | Doctor | Thousands of starved lines froze the companion on every poll | fixed in the 2026-12-25 audit
+- 2026-12-25 | Doctor | Two lines that feed each other blamed each other and both were hidden | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | The battery bank task looked at the wrong circuit | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | "Short of" named parts that were not short | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | Importing your own exported list doubled the tasks in built-in phases | fixed in the 2026-12-25 audit
+- 2026-12-25 | Rebuild | Every visit to the 3D layout kept its graphics memory | fixed in the 2026-12-25 audit
+- 2026-12-25 | Rebuild | Removing the last line left it standing in the 3D layout | fixed in the 2026-12-25 audit
+- 2026-12-25 | Doctor | Advised to set machines to 0% | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | Running Biomass Burners hid idle generators | fixed in the 2026-12-25 audit
+- 2026-12-25 | Resources | The totals under Where is it were rounded wrong | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | The stock floor saw only 8 items per container | fixed in the 2026-12-25 audit
+- 2026-12-25 | Doctor | Lines with non-Latin names shared one key, so hiding one hid both | fixed in the 2026-12-25 audit
+- 2026-12-25 | 3D models | Extracting a very large area crashed | fixed in the 2026-12-25 audit
+- 2026-12-25 | Predicted speed | Took over a minute on a very large, mostly slow factory | fixed in the 2026-12-25 audit
+- 2026-12-25 | Improvements | Said nothing helps when the search ran out of time | fixed in the 2026-12-25 audit
+- 2026-12-25 | Predicted speed | A nuclear plant made no waste, so everything after it read 0% | fixed in the 2026-12-25 audit; Flow from a save still shows no waste
+- 2026-12-25 | Predicted speed | Resource Well Extractors always read as without power | fixed in the 2026-12-25 audit
+- 2026-12-25 | Predicted speed | Hand-fed burners and machines read 0% while running | fixed in the 2026-12-25 audit
+- 2026-12-25 | Predicted speed | One jammed belt halved a machine whose other belt was fine | fixed in the 2026-12-25 audit
+- 2026-12-25 | Doctor | A problem that came back was marked fixed at once by an old tick | fixed in the 2026-12-25 audit
+- 2026-12-25 | Doctor | A restart forgot every Mark fixed and unticked fix tasks | fixed in the 2026-12-25 audit
 - 2026-12-24 | Installer | Uninstalling left a running Satiscope and its watcher behind | fixed in the 2026-12-24 review
 - 2026-12-24 | 3D map | A model extractor that hung was never stopped | fixed in the 2026-12-24 review
 - 2026-12-24 | Dedicated server | Deleting an old save on the server could also lose the copy on this PC, because rotation removed it first | fixed in the 2026-12-24 review

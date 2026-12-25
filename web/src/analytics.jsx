@@ -8,8 +8,10 @@ import {useStore} from './store.js';
 import {change, clock, trainStats} from './trainstats.js';
 
 const load = async (from, to, read) => {
-    const {visits} = await read(`/api/history/trains?from=${from - (to - from)}&to=${to}`);
-    return trainStats(visits, from, to);
+    const {visits, truncated} = await read(`/api/history/trains?from=${from - (to - from)}&to=${to}`);
+    // Only the newest visits fit in one answer: on a busy network the figures start later than the period.
+    const since = truncated && visits[0].t > from ? visits[0].t : null;
+    return {...trainStats(visits, since ?? from, to), since};
 };
 const pct = (v) => `${Math.round(v * 100)}%`;
 
@@ -47,6 +49,7 @@ export default function Analytics() {
                 {k: 'slow', label: 'Longest wait', value: d.stops[0].stop, sub: clock(d.stops[0].wait)},
                 {k: 'trips', label: 'Station visits', value: d.trips},
             ]}/>
+            {d.since ? <div className="sub">Too many visits for the whole period. These figures start on {new Date(d.since).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}.</div> : null}
             {s ? <Card size="small"><DetailLead s={{
                 sev: 'orange',
                 rule: `${s.stop} is slowing the network. ${s.trains === 1 ? 'Its train waits' : `Its ${s.trains} trains wait`} ${clock(s.wait)} on average before they can dock${s.change > 10 ? `, up from ${clock(s.prev)}` : ''}. Add a platform there or move a train to another route.`,

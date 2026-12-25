@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 
-const MAX_GAP_MS = 60000; // a longer hole between two polls (FRM away, PC asleep) is not counted
+const MAX_GAP_MS = 60000; // (or 2.5 polls, set by core.js) a longer hole between two polls (FRM away, PC asleep) is not counted
 const LEAVE_MS = 30000; // gone this long before it counts as leaving, so a flap says nothing
 const SAVE_EVERY_MS = 60000;
 const MAX_PLAYERS = 64;
@@ -17,14 +17,16 @@ const dayOf = (t) => {
 
 export class PlayerWatch {
     #dir;
+    #gapMs;
     #worlds = new Map(); // world -> {name: {totalMs, todayMs, day, lastSeen}}
     #live = new Map(); // name -> {online, since, goneAt}, of the world being watched
     #world = null;
     #last = 0;
     #savedAt = 0;
 
-    constructor({dir = null} = {}) {
+    constructor({dir = null, gapMs = MAX_GAP_MS} = {}) {
         this.#dir = dir;
+        this.#gapMs = gapMs;
     }
 
     #file(world) {
@@ -64,7 +66,7 @@ export class PlayerWatch {
         const w = typeof world === 'string' && world ? world : 'default';
         if (!Array.isArray(list)) return {stats: this.#stats(w, now), events: []};
         if (this.#world !== null && this.#world !== w) this.save(now);
-        const fresh = this.#world !== w || now - this.#last > MAX_GAP_MS;
+        const fresh = this.#world !== w || now - this.#last > this.#gapMs;
         const gap = fresh || paused ? 0 : Math.max(0, now - this.#last);
         if (fresh) this.#live.clear();
         this.#world = w;
@@ -110,7 +112,7 @@ export class PlayerWatch {
     }
 
     #stats(world, now) {
-        const live = world === this.#world && now - this.#last <= MAX_GAP_MS ? this.#live : new Map();
+        const live = world === this.#world && now - this.#last <= this.#gapMs ? this.#live : new Map();
         const stats = {};
         for (const [name, r] of Object.entries(this.#records(world))) {
             stats[name] = {

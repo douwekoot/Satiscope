@@ -8,6 +8,7 @@ The bare address opens the factory too, without a friend link. The first visit s
 
 - The host picks Viewer (default) or Editor in the Sharing card. Editor lets anyone with the address change the Work list, signed Guest.
 - Editor is never saved. It is Viewer again when sharing stops.
+- The Work board holds up to 500 tasks and 100 projects. A longer list stays in your own browser and is not shared.
 - Switching to Editor copies the board file to `board-<hash>.json.before-editors` first.
 - Guests never get inventories or plugin data, including plugin alerts and tips. They read at most a day of history, and have their own lower limits.
 - A Tailscale Funnel address is listed in public certificate logs, so strangers can find it.
@@ -38,7 +39,7 @@ A Work task can be assigned to a player. Friends with View and edit Work can ass
 
 ## Turning it on
 
-Turn sharing on from the Multiplayer tab or Settings > Sharing. Sharing is off at every start, so turn it on again after a restart.
+Turn sharing on from the Multiplayer tab or Settings > Sharing. Sharing is off at every start, so turn it on again after a restart. While it is on, a strip at the top of the app says so and has a Stop sharing button.
 
 A tunnel carries friends' requests to the share port on your PC. Use one of these, in this order.
 
@@ -61,7 +62,7 @@ Use it for testing. It allows 200 requests in flight, and Satiscope answers `503
 
 Funnel gives a public address. It is free.
 
-It uses port 443, 8443 or 10000. Friends need no client. Set the address by hand.
+It uses port 443, 8443 or 10000. Friends need no client. Set the address by hand. A quick tunnel takes its place only while that tunnel runs.
 
 ### Tailscale sharing
 
@@ -103,7 +104,7 @@ Your own page does not change.
 
 ## Auto-off
 
-Sharing turns itself off after 4 hours by default. Set the hours to 0 to keep it on.
+Sharing turns itself off after 4 hours by default. Set the hours to 0 to keep it on. Only a change of the hours starts the time again.
 
 ## Security
 

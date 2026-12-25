@@ -9,11 +9,16 @@ import {AlertEngine} from './alerts.js';
 import {liveLayers} from './geometry.js';
 import {areasOf, phasesOf, stockList} from './areas.js';
 import {Doctor} from './doctor.js';
+import {VehicleWatch, stationsOf, vehicleSummary} from './vehicles.js';
+import {SinkWatch} from './sink.js';
 
 /** Run every processing step on one poll's data. Returns the error it throws, or null. */
 export function tryProcess(data, areaOpts = {}) {
     try {
         const summary = analyze([{time: Date.now(), data, errors: {}}]);
+        summary.vehicles = vehicleSummary(new VehicleWatch().update(data, Date.now()));
+        stationsOf(data);
+        new SinkWatch().update(data, Date.now());
         formatSummary(summary);
         healthOf(summary, {paused: false, world: null});
         new TipEngine().update(summary);

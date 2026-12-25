@@ -7,7 +7,7 @@ import path from 'node:path';
 import {FAST_ENDPOINTS, Poller} from './poller.js';
 import {FrmSocket} from './frmsocket.js';
 import {FrmGate} from './frmgate.js';
-import {fetchEndpoint} from './frm.js';
+import {fetchEndpoint, setGate} from './frm.js';
 import {FRM_INSTALL_URI, findGameDirs, smmInstalled} from './deps.js';
 import {FrmSource} from './source.js';
 import {blameEndpoint} from './blame.js';
@@ -88,10 +88,10 @@ export async function startCore(o = {}) {
 
     // Persistence thresholds are time-based so they don't depend on the interval:
     // a machine must be idle/unpowered for ~1 min, a train stopped for ~2 min (waiting at a signal is normal).
-    const tips = new TipEngine({
-        idlePolls: Math.max(2, Math.ceil(60 / intervalS)),
-        trainPolls: Math.max(3, Math.ceil(120 / intervalS)),
-    });
+    const idlePolls = Math.max(2, Math.ceil(60 / intervalS));
+    const trainPolls = Math.max(3, Math.ceil(120 / intervalS));
+    const tips = new TipEngine({idlePolls, trainPolls});
+    const gapMs = Math.max(60000, 2.5 * intervalS * 1000); // longer without a poll: nothing is measured across it
     // Demo alerts: every kind on, each scripted problem fires every loop.
     const alerts = new AlertEngine(demoAlerts
         ? {
@@ -137,7 +137,7 @@ export async function startCore(o = {}) {
     let server = null;
     let stopModels = null;
     let plugins = null;
-    const playerWatch = new PlayerWatch({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'players')});
+    const playerWatch = new PlayerWatch({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'players'), gapMs});
     if (serve && !once) {
         // Recipe rates and names from the installed game's docs file, for the pages shown from a save (src/recipes.js).
         const recipes = demo ? null : await loadRecipeBook().catch(() => null);
@@ -307,9 +307,9 @@ export async function startCore(o = {}) {
     const socket = push && !demo && !once && !o.fetchFn
         ? new FrmSocket({host, endpoints: FAST_ENDPOINTS, accept: (e, json) => source.accept(e, json)})
         : null;
-    const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Number(historySize) || 10, fetchFn: source.fetch, socket, compact: compactSnapshot});
+    const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Math.max(Number(historySize) || 10, idlePolls, trainPolls), fetchFn: source.fetch, socket, compact: compactSnapshot});
     // FRM's HTTP and push sides crash it when they work at once: requests go one at a time, in the gap after a push burst.
-    if (socket) source.gate = new FrmGate({socket, staleMs: poller.staleMs});
+    if (socket) setGate(host, new FrmGate({socket, staleMs: poller.staleMs}));
     poller.on('feed', (feed) => {
         log(`[${new Date().toLocaleTimeString()}] ${feed === 'push' ? 'Live: FRM pushes over its WebSocket' : `Polling FRM every ${intervalS} s`}`);
         server?.setFeed(feed);
@@ -324,6 +324,7 @@ export async function startCore(o = {}) {
     const ts = () => new Date().toLocaleTimeString();
 
     let playedWorld = null;
+    let lastWorld = null; // kept while FRM is away: the next world is usually loaded through the main menu
     poller.on('online', () => {
         source.releaseAll(); // FRM is back (maybe a restarted game): quarantined endpoints get a new chance
         log(`[${ts()}] Connected to ${demo ? 'the demo data' : `FRM at ${host}`}`);
@@ -362,15 +363,15 @@ export async function startCore(o = {}) {
         }
     });
 
-    const eventWatch = new EventWatch();
+    const eventWatch = new EventWatch({gapMs});
     let eventWorld = null;
-    const vehicleWatch = new VehicleWatch();
-    const sinkWatch = new SinkWatch();
+    const vehicleWatch = new VehicleWatch({gapMs});
+    const sinkWatch = new SinkWatch({gapMs});
     const demoLines = demo ? await import('./demolines.js') : null;
     const onSnapshot = (snap, hist) => {
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
         const name = [].concat(snap.data.getSessionInfo ?? [])[0]?.SessionName?.trim() || null;
-        if (name && playedWorld && name !== playedWorld) {
+        if (name && lastWorld && name !== lastWorld) {
             hist.splice(0, hist.length - 1);
             tips.reset();
             alerts.reset();
@@ -378,7 +379,7 @@ export async function startCore(o = {}) {
             vehicleWatch.reset();
             sinkWatch.reset();
         }
-        if (name) playedWorld = name;
+        if (name) playedWorld = lastWorld = name;
         const world = name ?? playedWorld;
         const summary = analyze(hist);
         const pausedNow = !![].concat(snap.data.getSessionInfo ?? [])[0]?.IsPaused;

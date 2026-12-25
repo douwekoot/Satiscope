@@ -126,7 +126,7 @@ export default function Rebuild({go}) {
             <Figs items={[
                 {k: 'bal', label: 'Balance', value: shorts.length
                     ? <span className="rbwarn"><WarningFilled/> {plural(shorts.length, 'item', 'items')} short</span> : <><CheckOutlined/> Holds</>,
-                    sub: shorts.length ? `${signed(shorts[0].net)}/min ${shorts[0].item}` : null},
+                    sub: shorts.length ? `${signed(-shorts[0].missing)}/min ${shorts[0].item}` : null},
                 ...(productItem ? [{k: 'out', label: productItem, value: `${made(lines)}/min`, sub: `as built ${made(built)}`}] : []),
                 {k: 'n', label: 'Machines', value: machineCount(lines), sub: `as built ${machineCount(built)}`},
                 {k: 'mw', label: 'Power at full use', value: mw == null ? 'Unknown' : `${Math.round(mw)} MW`, sub: mwBuilt == null ? null : `as built ${Math.round(mwBuilt)}`},
@@ -160,8 +160,8 @@ export default function Rebuild({go}) {
                                 {title: 'Item', dataIndex: 'item'},
                                 {title: 'Made', width: 64, align: 'right', render: (_, r) => <span className="num">{r.comesIn ? '' : num(r.made)}</span>},
                                 {title: 'Used', width: 64, align: 'right', render: (_, r) => <span className="num">{r.used ? num(r.used) : ''}</span>},
-                                {title: 'Left per min', width: 160, render: (_, r) => r.comesIn ? <span className="sub">{num(r.used)} comes in</span>
-                                    : r.short ? <span className="num rbwarn"><WarningFilled/> {signed(r.net)} short</span>
+                                {title: 'Left per min', width: 160, render: (_, r) => r.short ? <span className="num rbwarn"><WarningFilled/> {signed(-r.missing)} short</span>
+                                    : r.comesIn || r.arrives > 0.5 ? <span className="sub">{num(r.arrives)} comes in</span>
                                         : <span className="num">{signed(r.net)}{r.wanted ? <span className="sub">  as built {signed(r.wanted)}</span> : null}</span>},
                             ]}/>
                         </Card>
@@ -205,5 +205,5 @@ export default function Rebuild({go}) {
 
 function Left({row}) {
     if (!row) return <span className="num">0</span>;
-    return row.short ? <span className="num rbwarn"><WarningFilled/> {signed(row.net)}</span> : <span className="num">{signed(row.net)}</span>;
+    return row.short ? <span className="num rbwarn"><WarningFilled/> {signed(-row.missing)}</span> : <span className="num">{signed(row.net + row.arrives)}</span>;
 }

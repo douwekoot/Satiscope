@@ -78,7 +78,7 @@ test('start() with slow fetchFn never overlaps cycles; stop() halts', async () =
     await sleep(120);
     p.stop();
     assert.ok(calls > EPS.length, 'multiple cycles ran');
-    assert.equal(maxActive, EPS.length, 'only one cycle (3 endpoints) in flight');
+    assert.equal(maxActive, 1, 'one request in flight');
     await sleep(40);
     const after = calls;
     await sleep(60);
@@ -108,4 +108,43 @@ test('push: after a lost connection no snapshot carries the previous world', asy
     push();
     p.stop();
     assert.deepEqual(seen, ['One', 'Two']);
+});
+
+const err = (kind) => Object.assign(new Error(kind), {kind});
+
+test('two requests in a row without an answer end the cycle as offline, with nothing of it kept', async () => {
+    for (const kind of ['timeout', 'offline']) {
+        const asked = [];
+        const p = new Poller({host: 'x', endpoints: ['a', 'b', 'c', 'd', 'e'], fetchFn: async (e) => {
+            asked.push(e);
+            if (e !== 'a') throw err(kind);
+            return [];
+        }});
+        const events = [];
+        for (const n of ['offline', 'snapshot', 'online']) p.on(n, () => events.push(n));
+        await p.pollOnce();
+        assert.deepEqual(asked, ['a', 'b', 'c']);
+        assert.deepEqual(events, ['offline']);
+    }
+});
+
+test('a failed getFactory keeps its last answer for a while, never one of another world', async () => {
+    let world = 'One', fail = false;
+    const p = new Poller({host: 'x', intervalMs: 5, endpoints: ['getFactory', 'getPower', 'getSessionInfo'], fetchFn: async (e) => {
+        if (fail && e !== 'getSessionInfo') throw err(e === 'getFactory' ? 'timeout' : 'http');
+        return e === 'getSessionInfo' ? {SessionName: world} : [{world}];
+    }});
+    await p.pollOnce();
+    fail = true;
+    await p.pollOnce();
+    assert.deepEqual(p.latest.data.getFactory, [{world: 'One'}]);
+    assert.equal(p.latest.errors.getFactory, 'timeout');
+    assert.ok(!('getPower' in p.latest.data));
+    world = 'Two';
+    await p.pollOnce();
+    assert.ok(!('getFactory' in p.latest.data));
+    world = 'One';
+    p.kept.getFactory.time -= 61000;
+    await p.pollOnce();
+    assert.ok(!('getFactory' in p.latest.data));
 });

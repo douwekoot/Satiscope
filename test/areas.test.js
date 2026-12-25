@@ -267,3 +267,34 @@ test('areas: your edits rename an area and move exactly the machines inside your
     assert.ok(plates.edited);
     assert.equal(areas.reduce((n, a) => n + a.machines, 0), 6, 'no machine lost');
 });
+
+test('areas: the battery is found by the circuit id machines carry, not the group number', () => {
+    const line = (circuit) => ({factories: Array.from({length: 12}, (_, i) => m(i * 500, 0, {circuit, maxMw: 100}))});
+    const own = (circuits) => areasOf(line(7), {circuits})[0].tasks.some((t) => t.key === 'own-circuit');
+    assert.equal(own([{CircuitGroupID: 2, AssociatedCircuits: [7, 9], BatteryCapacity: 500}]), false);
+    assert.equal(own([{CircuitGroupID: 7, AssociatedCircuits: [3], BatteryCapacity: 500}]), true);
+    assert.equal(own([{CircuitGroupID: 7, BatteryCapacity: 500}]), false); // no list: the group number is all there is
+});
+
+test('areas: "Short of" names what starved machines use, not what backed-up ones hold', () => {
+    const starved = Array.from({length: 6}, (_, i) => m(i * 500, 0, {state: 'idle', productivity: 0}));
+    const full = Array.from({length: 10}, (_, i) => m(i * 500, 1000, {state: 'blocked', productivity: 0, inputs: ['Steel Ingot'], outputs: ['Steel Pipe']}));
+    const t = areasOf({factories: [...starved, ...full]})[0].tasks.find((x) => x.key === 'starved');
+    assert.match(t.text, /^Short of Iron Ingot: 6 of 16/);
+    assert.deepEqual(t.needs, [{name: 'Iron Ingot'}]);
+});
+
+test('areas: running Biomass Burners do not hide idle generators', () => {
+    const gen = (i, kind, state) => ({x: i * 500, y: 0, z: 0, kind, state, capMw: 30});
+    const generators = [...Array.from({length: 8}, (_, i) => gen(i, 'Coal-Powered Generator', 'idle')), ...Array.from({length: 10}, (_, i) => gen(i, 'Biomass Burner', 'producing'))];
+    assert.match(areasOf({generators})[0].tasks.find((t) => t.key === 'gens-idle').text, /^8 of 18 /);
+});
+
+test('areas: the stock floor sees every item of a full container', () => {
+    const w = world();
+    const elevators = [{Name: 'Elevator', location: {x: 0, y: 0, z: 0}, FloorStops: [{Name: 'Personal Storage', Height: 0}]}];
+    const names = [...Array.from({length: 8}, (_, i) => `Item ${i}`), 'Concrete'];
+    w.storage = [{id: 's', x: 0, y: 0, z: 0, stock: names.map((n) => [n, 10]), contents: names.slice(0, 8).map((n) => `${n} 10`)}];
+    const [hub] = areasOf(w, {elevators}, PLAN);
+    assert.ok(hub.floors.find((f) => f.name === 'Personal Storage').items.includes('Concrete'));
+});

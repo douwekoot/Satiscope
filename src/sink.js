@@ -3,12 +3,13 @@
 const arr = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
-export const SINK_DEFAULTS = {windowMin: 10, dropPct: 15};
+export const SINK_DEFAULTS = {windowMin: 10, dropPct: 15, gapMs: 60000};
 
 export class SinkWatch {
     constructor(opts = {}) {
         this.opts = {...SINK_DEFAULTS, ...opts};
         this.samples = []; // [time, totalPoints]
+        this.last = null; // time of the last poll
     }
 
     reset() {
@@ -21,6 +22,10 @@ export class SinkWatch {
         if (!s) return null;
         const total = num(s.TotalPoints);
         const keep = this.opts.windowMin * 60000;
+        const passed = this.last === null ? 0 : now - this.last;
+        this.last = now;
+        if (passed > this.opts.gapMs) this.samples = []; // game off or away: nothing is measured across it
+        else if (paused) this.samples = this.samples.map(([t, v]) => [t + passed, v]); // paused time does not count
         if (!paused) {
             const last = this.samples.at(-1);
             if (!last || total < last[1]) this.samples = []; // a new world or a reset

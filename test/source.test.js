@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {FrmSource, sanitize} from '../src/source.js';
-import {FrmError} from '../src/frm.js';
+import {networkInterfaces} from 'node:os';
+import {FrmError, fetchEndpoint} from '../src/frm.js';
 import {blameEndpoint, tryProcess} from '../src/blame.js';
 import {startCore} from '../src/core.js';
 import {loadFixtures} from './fixtures/load.js';
@@ -93,4 +94,67 @@ test('source: requests run one at a time, a failure does not block the next', as
     assert.equal(peak, 1);
     assert.deepEqual(order, ['a', 'bad', 'c', 'd']);
     assert.deepEqual(res.map((r) => r.status), ['fulfilled', 'rejected', 'fulfilled', 'fulfilled']);
+});
+
+test('frm: requests to one FRM never overlap, whatever address is used, and a failure frees the queue', async (t) => {
+    let active = 0, peak = 0;
+    t.mock.method(globalThis, 'fetch', async (url) => {
+        peak = Math.max(peak, ++active);
+        await new Promise((r) => setTimeout(r, 5));
+        active--;
+        if (url.endsWith('getPower')) throw new TypeError('fetch failed');
+        return Response.json([{SessionName: 'S'}]);
+    });
+    const own = Object.values(networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address ?? '127.0.0.2';
+    const source = new FrmSource({host: 'http://127.0.0.1:18081'});
+    const res = await Promise.allSettled([
+        source.fetch('getPower'), source.fetch('getFactory'),
+        new FrmSource({host: 'http://localhost:18081'}).fetch('getFactory'),
+        fetchEndpoint('getPower', {host: 'http://[::1]:18081'}),
+        fetchEndpoint('getSessionInfo', {host: `http://${own}:18081`, timeoutMs: 2500}),
+    ]);
+    assert.equal(peak, 1);
+    assert.deepEqual(res.map((r) => r.status), ['rejected', 'fulfilled', 'fulfilled', 'rejected', 'fulfilled']);
+    // Another PC's FRM is not held up.
+    await Promise.all([source.fetch('getFactory'), fetchEndpoint('getFactory', {host: 'http://10.255.0.9:18081'})]);
+    assert.equal(peak, 2);
+});
+
+test('blame: names a vehicle endpoint whose data breaks processing; an empty inventory slot breaks nothing', () => {
+    const data = loadFixtures();
+    data.getVehicles[0].Inventory = [null];
+    data.getVehicles[0].FuelInventory = [null];
+    data.getDroneStation[0].InputInventory = [null];
+    assert.equal(tryProcess(data), null);
+    const bad = {...data, getTruckStation: [{ID: 'x', Name: 'T', location: {get x() { throw new Error('boom'); }}}]};
+    assert.equal(blameEndpoint(bad).endpoint, 'getTruckStation');
+});
+
+test('core: another world loaded through the main menu starts alerts and trends over; trends reach the train tip', async (t) => {
+    let world = 'A';
+    const core = await startCore({
+        host: 'http://127.0.0.1:1', intervalS: 10, serve: false, demo: true, alerts: {},
+        fetchFn: async (e) => {
+            if (!world) throw new FrmError('refused', {endpoint: e, kind: 'offline'});
+            if (e === 'getSessionInfo') return {SessionName: world};
+            return e === 'getPower' ? [{CircuitGroupID: 1, PowerConsumed: 1, PowerCapacity: 2, FuseTriggered: true}] : [];
+        },
+    });
+    t.after(() => core.stop());
+    if (!core.poller.latest) await new Promise((r) => core.poller.once('snapshot', r));
+    assert.ok(core.poller.historySize >= 12, 'a stuck train needs 12 polls in a row');
+    let resets = 0;
+    const reset = core.alerts.reset.bind(core.alerts);
+    core.alerts.reset = () => (resets++, reset());
+    world = null;
+    await core.poller.pollOnce();
+    world = 'A';
+    await core.poller.pollOnce();
+    assert.equal(resets, 0, 'the same world again');
+    world = null;
+    await core.poller.pollOnce();
+    world = 'B';
+    await core.poller.pollOnce();
+    assert.equal(resets, 1);
+    assert.equal(core.poller.history.length, 1);
 });

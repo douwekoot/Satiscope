@@ -19,6 +19,7 @@ test('VehicleWatch: stuck after stuckSec, no fuel at once, round trip from the s
     let list = w.update(fx, 0);
     assert.equal(list.find((v) => v.name === 'Truck 3').state, 'nofuel');
     assert.equal(list.find((v) => v.name === 'Tractor 1').state, 'docked'); // not yet long enough
+    w.update(fx, 30000);
     list = w.update(fx, 61000);
     assert.equal(list.find((v) => v.name === 'Tractor 1').state, 'stuck');
     assert.equal(list.find((v) => v.name === 'Truck 2').state, 'docked');
@@ -70,4 +71,26 @@ test('a drone has no fuel when its home port is empty and it is not flying', () 
     delete data.getDroneStation;
     data.getDrone[1].CurrentFlyingMode = 'None';
     assert.equal(drone().hasFuel, true); // unknown port: not reported
+});
+
+test('paused time and time without polls are not standing still, nor part of the Sink rate', () => {
+    const fx = loadFixtures();
+    const w = new VehicleWatch({stuckSec: 60});
+    const tractor = (t, opts) => w.update(fx, t, opts).find((v) => v.name === 'Tractor 1');
+    tractor(0);
+    tractor(10000);
+    for (let t = 20000; t <= 320000; t += 10000) assert.equal(tractor(t, {paused: true}).state, 'docked');
+    assert.equal(tractor(330000).stuckSec, 20);
+    assert.equal(tractor(330000 + 3600000).stuckSec, 20); // game closed for an hour
+
+    const s = new SinkWatch();
+    const sink = (t, total, paused = false) => s.update({getResourceSink: [{TotalPoints: total, PointsToCoupon: 1000}]}, t, {paused});
+    let t = 0, total = 0;
+    for (; t <= 200000; t += 10000) sink(t, total += 1000);
+    for (; t <= 500000; t += 10000) sink(t, total, true);
+    let last;
+    for (; t <= 700000; t += 10000) last = sink(t, total += 1000);
+    assert.ok(Math.abs(last.perMin - 6000) < 300, `${last.perMin}`);
+    assert.equal(last.dropPct, null);
+    assert.equal(sink(t + 3600000, total + 9e6).perMin, null, 'nothing is measured across a closed game');
 });

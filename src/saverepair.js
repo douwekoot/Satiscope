@@ -83,12 +83,13 @@ export function playersOf(save) {
     };
 }
 
-async function loadChecked(srcFile) {
+/** Reads a save for changing a copy: every object read, and written back unchanged it gives the same body, else it throws. */
+export async function loadChecked(srcFile) {
     const name = path.basename(srcFile, '.sav');
     const {save, body} = await parse(name, await readFile(srcFile));
     const unchanged = await writeSave(save);
     if (bodyDiff(body, unchanged.body).count !== 0) {
-        throw new Error('this save cannot be rewritten without changing it, so it is not safe to repair');
+        throw new Error('this save cannot be rewritten without changing it, so it is not safe to change');
     }
     return {name, save, body};
 }

@@ -546,7 +546,7 @@ test('share: switching sharing off stops the tunnel, so the next start gets a fr
     await gate.stop();
     assert.equal(tun.info().state, 'stopped');
     await gate.start();
-    assert.equal(gate.info().address, null);
+    assert.equal(gate.info().address, ORIGIN, 'the address set by hand is back');
     await tun.start(gate.port);
     await until(() => tun.state === 'running');
     assert.equal(gate.info().address, 'https://a-b-c.trycloudflare.com');
@@ -615,4 +615,90 @@ test('share: the board of a world friends do not follow stays unmentioned', asyn
     assert.equal((await write('Private world')).status, 200);
     assert.equal((await write('World A')).status, 200);
     assert.deepEqual(seen, ['World A']);
+});
+
+test('share: an expired invite gets no new link', async (t) => {
+    const {srv, gate, clock, friend} = await make();
+    t.after(() => srv.close());
+    const f = await friend();
+    clock.t += 8 * 86400000;
+    await assert.rejects(gate.rotate(f.inv.id), /expired/);
+});
+
+test('share: a stream that is open ends when its invite expires, a guest\'s goes on', async (t) => {
+    t.mock.timers.enable({apis: ['setInterval']});
+    const {srv, clock, friend, gate} = await make();
+    t.after(() => srv.close());
+    const f = await friend();
+    const open = (headers) => new Promise((resolve) => http.get({host: '127.0.0.1', port: gate.port, path: '/api/events', headers: {Host: HOST, ...headers}}, (res) => {
+        res.resume();
+        res.on('error', () => {});
+        resolve(res);
+    }));
+    const kim = await open({Cookie: f.cookie});
+    const guest = await open({});
+    let ended = false;
+    guest.on('end', () => { ended = true; });
+    clock.t += 8 * 86400000;
+    const done = new Promise((resolve) => kim.on('end', resolve));
+    t.mock.timers.tick(20000);
+    await done;
+    assert.equal(ended, false);
+    guest.destroy();
+});
+
+test('share: only a new time restarts the auto-off timer', async (t) => {
+    const {srv, gate, clock} = await make();
+    t.after(() => srv.close());
+    const at = gate.offAt;
+    clock.t += 3 * 3600000;
+    gate.setOptions({showInventory: true});
+    assert.equal(gate.offAt, at);
+    gate.setOptions({autoOffHours: 5});
+    assert.equal(gate.offAt, clock.t + 5 * 3600000);
+});
+
+test('share: a tunnel does not erase the address set by hand', async (t) => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'share-')), 'share.json');
+    const tun = program("console.log('https://a-b-c.trycloudflare.com');setInterval(()=>{},1000)");
+    const {srv, gate} = await make({share: {tunnel: tun, file}});
+    t.after(() => srv.close());
+    const saved = () => JSON.parse(readFileSync(file, 'utf8')).address?.url;
+    await tun.start(gate.port);
+    await until(() => tun.state === 'running');
+    assert.equal(gate.info().address, 'https://a-b-c.trycloudflare.com');
+    await gate.createInvite({name: 'Kim'});
+    assert.equal(saved(), ORIGIN);
+    await tun.stop();
+    assert.equal(gate.info().address, ORIGIN);
+    gate.clearAddress();
+    assert.equal(gate.info().address, null);
+    assert.equal(saved(), undefined);
+});
+
+test('board: a request that is too large gets an answer on both ports', async (t) => {
+    const {srv, gate, friend} = await make({board: new BoardStore()});
+    t.after(() => srv.close());
+    srv.board = gate.board;
+    const f = await friend({scope: 'board'});
+    const body = JSON.stringify({set: {'sc-work-user': {rev: 0, value: ['x'.repeat(800000)]}}});
+    for (let i = 0; i < 5; i++) {
+        const host = `127.0.0.1:${srv.port}`;
+        assert.equal((await rq(srv.port, {method: 'POST', path: '/api/board', host, headers: {...J, Origin: `http://${host}`}, body})).status, 413);
+        assert.equal((await rq(gate.port, {method: 'POST', path: '/api/board', headers: {...J, Origin: ORIGIN, Cookie: f.cookie}, body})).status, 400);
+    }
+});
+
+test('share: friends get new map layers while no page of the host is open', async (t) => {
+    const {srv} = await make();
+    t.after(() => srv.close());
+    let loads = 0;
+    srv.fetchFn = async (e) => (e === 'getBelts' && loads++, []);
+    srv.staticTtlMs = 0;
+    srv.updateSnapshot(makeSnapshot(), '', {world: 'World A'});
+    await srv.staticLoading;
+    assert.equal(loads, 1);
+    await srv.share.stop();
+    srv.updateSnapshot(makeSnapshot(), '', {world: 'World A'});
+    assert.equal(srv.staticLoading, null);
 });

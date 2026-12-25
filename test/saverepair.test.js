@@ -95,3 +95,14 @@ test('counts what each player carries', () => {
     assert.deepEqual(playersOf({levels: {l: {objects}}}).players.map((p) => p.items),
         [{total: 55, top: [{name: 'Wire', n: 35}, {name: 'Iron Plate', n: 20}]}, {total: 0, top: []}]);
 });
+
+test('after another save folder is chosen, repair lists the saves of that one', async () => {
+    const {WorldViews} = await import('../src/worldviews.js');
+    const {WorldStore} = await import('../src/worlds.js');
+    const {dir} = await madeUpSave();
+    const old = await mkdtemp(path.join(tmpdir(), 'repair-old-'));
+    const repair = new SaveRepair({saveDir: old});
+    const server = {saveDir: old, repair, broadcast() {}, status() {}, refreshStatic: async () => {}};
+    await new WorldViews(server, {store: new WorldStore()}).folder(dir);
+    assert.deepEqual((await repair.list()).saves.map((s) => s.name), ['World']);
+});

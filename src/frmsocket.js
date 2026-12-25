@@ -30,7 +30,7 @@ export class FrmSocket extends EventEmitter {
                     host,
                     endpoints,
                     accept = sanitize, // (endpoint, json) -> data; throws to report the endpoint as failed
-                    burstMs = 400,
+                    burstMs = 1500, // a big factory can pause within a push, and a request must not start in that pause (src/frmgate.js)
                     backoffStartMs = 2000,
                     backoffMaxMs = 10000,
                     WebSocketImpl = globalThis.WebSocket,
@@ -51,6 +51,11 @@ export class FrmSocket extends EventEmitter {
     /** False when this Node has no WebSocket client: the poller just keeps polling. */
     get available() {
         return typeof this.WebSocketImpl === 'function';
+    }
+
+    /** A push is coming in. */
+    get receiving() {
+        return !!this.burst;
     }
 
     start() {

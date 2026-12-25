@@ -22,6 +22,7 @@ import path from 'node:path';
 import {resourcesOf, checkNeeds} from './resources.js';
 import {forecastOf} from './forecast.js';
 import {boardEvent} from './board.js';
+import {MAX_BODY_BYTES} from './boardlimits.js';
 import {dpapiProtectAsync, dpapiUnprotectAsync} from './updater.js';
 
 export const SHARE_DEFAULTS = {
@@ -35,6 +36,7 @@ export const SHARE_DEFAULTS = {
 const SCOPES = ['read', 'board'];
 const COOKIE = '__Host-sc_share';
 const DAY = 86400000;
+const EXPIRED = 'This invite has expired. Revoke it and add the friend again.';
 const OPEN_BY_MS = DAY; // an invite link must be opened within 24 h of being made (or renewed)
 const MAX_INVITES = 20;
 const MAX_SESSIONS = 3; // per invite; the oldest is dropped
@@ -44,7 +46,6 @@ const GUEST_INFLIGHT = 75; // guests (no invite link) never crowd out friends
 const GUEST_STREAMS = 30;
 const GUEST_RANGE = 86400000; // guests read at most a day of history
 const MAX_BUCKETS = 5000;
-const BOARD_MAX = 262144;
 const EVENTS = ['live', 'status', 'static', 'alerts', 'tips', 'board'];
 
 // Every route of the main server (src/server.js #handle) must be decided here. test/share.test.js reads the source
@@ -54,7 +55,7 @@ export const ROUTES = {
         '/api/history', '/api/history/info', '/api/events', '/api/board', '/app/assets'],
     deny: ['/api/history/sessions', '/api/history/events', '/api/history/trains', '/api/history/items', '/api/history/recap', '/api/settings', '/api/floors/name', '/api/backups', '/api/backups/now', '/api/backups/restore', '/api/repair', '/api/areas/edit', '/api/plans/import',
         '/api/alerts/test', '/api/game/launch', '/api/game/quit', '/api/stop', '/api/update', '/api/update/check', '/api/update/install', '/api/update/token', '/api/models',
-        '/api/refresh', '/api/flow', '/api/suggest', '/api/recipes', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/plugins', '/api/system/cloudflared', '/map', '/tips', '/model', '/app', '/'],
+        '/api/refresh', '/api/flow', '/api/suggest', '/api/recipes', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/plugins', '/api/system/cloudflared', '/tips', '/model', '/app', '/'],
 };
 
 /** Check and clean the options (POST /api/share/options, config key share). Throws RangeError on a bad value. */
@@ -144,6 +145,7 @@ export class ShareGate {
         this.port = null;
         this.offAt = null;
         this.address = null; // { url, host, tunnel }
+        this.manual = null; // the address set by hand: a tunnel's own one takes its place only while the tunnel runs
         this.invites = new Map();
         this.sessions = new Map(); // sha(session token) -> { inviteId, createdAt, lastSeen }
         this.streams = new Set();
@@ -157,7 +159,7 @@ export class ShareGate {
         this.#load();
         if (tunnel) {
             tunnel.on('url', (url) => this.setAddress(url, {tunnel: true}));
-            tunnel.on('stop', () => this.address?.tunnel && (this.address = null));
+            tunnel.on('stop', () => this.address?.tunnel && (this.address = this.manual));
         }
     }
 
@@ -168,7 +170,7 @@ export class ShareGate {
             const raw = JSON.parse(readFileSync(this.file, 'utf8'));
             for (const i of raw.invites || []) this.invites.set(i.id, i);
             for (const s of raw.sessions || []) this.sessions.set(s.hash, {inviteId: s.inviteId, createdAt: s.createdAt, lastSeen: 0});
-            if (raw.address?.url) this.address = {...raw.address, tunnel: false};
+            if (raw.address?.url) this.address = this.manual = {...raw.address, tunnel: false};
         } catch { /* no file yet, or unreadable: start empty */
         }
     }
@@ -180,7 +182,7 @@ export class ShareGate {
             const tmp = `${this.file}.tmp`;
             writeFileSync(tmp, JSON.stringify({
                 version: 1,
-                address: this.address && !this.address.tunnel ? {url: this.address.url, host: this.address.host} : null,
+                address: this.manual ? {url: this.manual.url, host: this.manual.host} : null,
                 invites: [...this.invites.values()],
                 sessions: [...this.sessions].map(([hash, s]) => ({hash, inviteId: s.inviteId, createdAt: s.createdAt})),
             }), {mode: 0o600});
@@ -227,12 +229,13 @@ export class ShareGate {
         if (!(u.protocol === 'https:' || (u.protocol === 'http:' && loop))) throw new RangeError('The address must start with https://');
         if (u.username || u.password) throw new RangeError('The address must not hold a name or password');
         this.address = {url: u.origin, host: u.host.toLowerCase(), tunnel};
+        if (!tunnel) this.manual = this.address;
         this.#save();
         return this.address.url;
     }
 
     clearAddress() {
-        this.address = null;
+        this.address = this.manual = null;
         this.#save();
     }
 
@@ -281,7 +284,7 @@ export class ShareGate {
     async link(id) {
         const inv = this.invites.get(id);
         if (!inv) throw new RangeError('Unknown invite');
-        if (this.now() > inv.expiresAt) throw new RangeError('This invite has expired. Revoke it and add the friend again.');
+        if (this.now() > inv.expiresAt) throw new RangeError(EXPIRED);
         if (!this.address) throw new RangeError('Start a tunnel or set an address first');
         let tok = this.tokens.get(id);
         if (!tok && inv.tokenEnc) {
@@ -301,6 +304,7 @@ export class ShareGate {
     async rotate(id) {
         const inv = this.invites.get(id);
         if (!inv) throw new RangeError('Unknown invite');
+        if (this.now() > inv.expiresAt) throw new RangeError(EXPIRED);
         const tok = token();
         inv.tokenHash = sha(tok);
         inv.openBy = this.now() + OPEN_BY_MS;
@@ -324,9 +328,10 @@ export class ShareGate {
 
     setOptions(patch) {
         const next = cleanShareSettings(patch, this.opts);
+        const rearm = next.autoOffHours !== this.opts.autoOffHours;
         this.opts = next;
         this.cache.clear(); // inventories may now show or hide
-        if (this.on) this.#armAutoOff();
+        if (this.on && rearm) this.#armAutoOff();
         this.saveOptions?.({...next});
         return {...next};
     }
@@ -372,7 +377,7 @@ export class ShareGate {
         const srv = this.http;
         this.http = null;
         this.port = null;
-        if (this.address?.tunnel) this.address = null;
+        if (this.address?.tunnel) this.address = this.manual;
         const closed = srv && new Promise((resolve) => {
             srv.close(() => resolve()); // first: the port must be free when sharing is switched on again
             srv.closeAllConnections?.();
@@ -504,9 +509,10 @@ export class ShareGate {
         const chunks = [];
         for await (const c of req) {
             n += c.length;
-            if (n > max) return null;
-            chunks.push(c);
+            if (n <= max) chunks.push(c);
+            else if (n > max * 4) break; // the rest is read and dropped up to here: an unread body cuts the connection before the answer
         }
+        if (n > max) return null;
         try {
             const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
             return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
@@ -665,7 +671,7 @@ export class ShareGate {
         if (s.invite.scope !== 'board') return fixed(res, 403, denied);
         if (s.guest && !this.#take('write:guests', 0.2, 10)) return fixed(res, 429, 'Too many changes. Wait a moment.');
         if (!/^application\/json\b/i.test(String(req.headers['content-type'] || '')) || !this.#sameOrigin(req)) return fixed(res, 403, 'Not allowed');
-        const b = await this.#readBody(req, BOARD_MAX);
+        const b = await this.#readBody(req, MAX_BODY_BYTES);
         if (!b) return fixed(res, 400, 'The board change could not be read');
         // Access is read again here: the host may have switched to Viewer, or revoked the link, while the body arrived.
         const now = s.guest ? this.guestAccess : this.sessions.has(s.hash) && this.invites.get(s.invite.id)?.scope;
@@ -856,7 +862,11 @@ export class ShareGate {
     }
 
     #beat() {
-        for (const s of this.streams) this.#write(s, ': ping\n\n');
+        for (const s of [...this.streams]) {
+            const inv = s.guest ? null : this.invites.get(s.inviteId);
+            if (!s.guest && (!inv || this.now() > inv.expiresAt)) this.#closeStream(s); // expired while it was open
+            else this.#write(s, ': ping\n\n');
+        }
     }
 
     // Live and status come from the followed state every 2 s, whatever the main server broadcasts.

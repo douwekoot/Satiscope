@@ -182,3 +182,20 @@ test('frmsocket: after one cycle, a cycle is complete when the endpoints FRM pus
     assert.equal(cycles.length, 2);
     s.stop();
 });
+
+test('frmsocket: a pause within a push does not end it', async () => {
+    const {Ws, made} = fakeWs();
+    const s = new FrmSocket({host: 'http://h:1', endpoints: ['a', 'b'], WebSocketImpl: Ws});
+    const cycles = [];
+    s.on('cycle', (c) => cycles.push(c));
+    s.start();
+    made[0].open();
+    made[0].push('a', [{n: 1}]);
+    await sleep(500);
+    assert.equal(cycles.length, 0);
+    assert.equal(s.receiving, true);
+    made[0].push('b', [{n: 1}]);
+    assert.equal(cycles.length, 1);
+    assert.equal(s.receiving, false);
+    s.stop();
+});

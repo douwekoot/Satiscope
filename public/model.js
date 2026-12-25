@@ -8,12 +8,6 @@ const $ = (id) => document.getElementById(id);
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const params = new URLSearchParams(location.search);
 const slug = (params.get('f') || '').replace(/[^\w-]/g, '');
-// embed=1: shown inside the map's Section view (an iframe). Narrower sheet, the back link opens the full page instead.
-const embed = params.get('embed') === '1';
-if (embed) {
-    document.documentElement.classList.add('embed');
-    Object.assign($('back'), {textContent: 'Full page', target: '_blank', rel: 'noopener'});
-}
 const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('en-US');
 const RAW = new Set(['Iron Ore', 'Copper Ore', 'Limestone', 'Coal', 'Caterium Ore', 'Raw Quartz', 'Sulfur', 'Bauxite', 'Uranium', 'SAM', 'Crude Oil', 'Water', 'Nitrogen Gas']);
 
@@ -294,8 +288,7 @@ function show(mode) {
     $('mcount').textContent = v.count;
     legend(v.legend);
     fit(v.group);
-    history.replaceState(null, '', `?f=${slug}${mode === 'rebuild' ? '&v=rebuild' : ''}${embed ? '&embed=1' : ''}`);
-    if (embed) $('back').href = `/model?f=${slug}${mode === 'rebuild' ? '&v=rebuild' : ''}`;
+    history.replaceState(null, '', `?f=${slug}${mode === 'rebuild' ? '&v=rebuild' : ''}`);
 }
 
 async function getJson(url) {

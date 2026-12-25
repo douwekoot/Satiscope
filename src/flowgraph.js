@@ -8,6 +8,7 @@
 
 import {stacksOf, productivityOf, isOn} from './savefacts.js';
 import {BELTS, PIPES} from './doctor.js';
+import {WASTE} from './fuel.js';
 
 const LEVEL = /^Persistent_Level:PersistentLevel\./;
 const short = (p) => String(p ?? '').replace(LEVEL, '');
@@ -151,6 +152,7 @@ function poweredBy(objects) {
  * @returns {
  *   nodes: [{ id, cls, kind, x, y, z, measured,           // measured: share of time producing in the save, or null
  *             in: [[item, perMin]], out: [[item, perMin]], off,   // machines, extractors, generators
+ *             held: [[item, n]],                       // what it holds of items no belt or pipe brings (filled by hand)
  *             grid,                                   // the circuit of an unpowered one, null without a wire
  *             rules, priorities, stock: [[item, n]], room: (item) => n, pool, idle, level, size }],  // level and size: tanks, m³
  *   edges: [{ id, from, to, fromPort, toPort, cap, belts, slowest, seen }],   // from or to is null on an open end
@@ -280,7 +282,9 @@ export function flowGraph(objects, book) {
             const clock = num(val(o, 'mCurrentPotential'), 1);
             const boost = num(val(o, 'mCurrentProductionBoost'), 1);
             let off = isOn(o, 'mIsProductionPaused') ? 'paused' : null;
-            if (!off && kind !== 'generator' && (powered ? !powered.has(id) : wired.get(id) === false)) off = 'unpowered';
+            // A Resource Well Extractor has no power connection (the pressurizer has it), unless this save gives it one.
+            const plugged = !/^Build_FrackingExtractor/i.test(cls) || wired.has(id) || (powered?.gridOf(id) ?? null) !== null;
+            if (!off && kind !== 'generator' && plugged && (powered ? !powered.has(id) : wired.get(id) === false)) off = 'unpowered';
             const node = add(o, id, cls, kind, {in: [], out: [], off, clock, boost, measured: productivityOf(o)});
             if (off === 'unpowered') node.grid = powered?.gridOf(id) ?? null;
             if (kind === 'machine') {
@@ -318,8 +322,18 @@ export function flowGraph(objects, book) {
                 const energy = book.items.get(fuel)?.energy;
                 if (g?.mw > 0 && energy > 0) {
                     node.in.push([fuel, amount(fuel, (g.mw * 60) / energy) * clock]);
+                    const waste = WASTE[book.items.get(fuel).name];
+                    if (waste) node.out.push([nameToCls.get(waste[0]) ?? waste[0], node.in[0][1] * waste[1]]);
                     if (g.water > 0) node.in.push(['Desc_Water_C', amount('Desc_Water_C', g.mw * 60 * g.water) * clock]);
                 } else node.off ??= 'no fuel known';
+            }
+            // Filled by hand: only for what no belt or pipe can bring, so a belt that brings too little still shows.
+            const joined = (pipe) => ports.some((c) => c.pipe === pipe && c.to && (pipe || c.dir === 'in' || /^Input/i.test(c.port)));
+            const byHand = node.in.filter(([i]) => !joined(Boolean(book.items.get(i)?.fluid))).map(([i]) => i);
+            if (byHand.length) {
+                const stacks = inv(o, kind === 'generator' ? 'mFuelInventory' : 'mInputInventory');
+                const held = byHand.map((i) => [i, amount(i, stacks.reduce((a, s) => a + (s.item === i ? s.n : 0), 0))]).filter(([, n]) => n > 0);
+                if (held.length) node.held = held;
             }
         }
     }

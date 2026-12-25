@@ -39,7 +39,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 ## Commands
 
 ```sh
-npm start                  # builds the new app, then poll + summary + tips, server on 127.0.0.1:8091 (app at /, old map at /map)
+npm start                  # builds the new app, then poll + summary + tips, server on 127.0.0.1:8091 (app at /)
 npm start -- --once        # one cycle, no server (quick live check)
 npm test                   # node --test, uses fixtures in test/fixtures (no game needed)
                            # CI: .github/workflows/test.yml runs it and test:e2e on PRs into dev (Linux, Node 24)
@@ -83,7 +83,7 @@ changing a module, read its entry in the matching file.**
 | `docs/architecture/core.md` | `src/`: frm, source, frmsocket, frmgate (FRM access), poller, config, worlds, backups, savesource, save, geometry, laststate, game, server, core, index, history, eventlog, icons, demo; `e2e/` |
 | `docs/architecture/rules-engines.md` | `src/`: analysis, tips, alerts, areas, areaids, levels, simulator, rebuild suggestions, saverepair, model (3D), forecast, resources, sftplan, vehicles, sink, doctor |
 | `docs/architecture/server-sharing-plugins.md` | dedicated server, players, sharing and tunnel, Work board, Discord, plugins |
-| `docs/architecture/web.md` | `web/` (React + Ant Design), the map and its layers, Rebuild, Flow and Predicted speed pages, `public/` (old map), `site/`, `docs-site/`, map performance |
+| `docs/architecture/web.md` | `web/` (React + Ant Design), the map and its layers, Rebuild, Flow and Predicted speed pages, `public/` (tips and 3D model pages), `site/`, `docs-site/`, map performance |
 | `docs/architecture/desktop.md` | `electron/`, minimap overlay, autostart watcher, updater, installer, signing |
 
 ## Rules (don't re-ask, don't break)
@@ -108,10 +108,10 @@ changing a module, read its entry in the matching file.**
 - UI design follows `DESIGN.md` and `docs/design-language.md`: Ant Design components only, dark only, Roboto with
   Roboto Flex titles, square corners, orange for attention (never button fills), teal for selection and running except in side menus, brand and title bar (grey and orange), red only for no power / derailed,
   states differ by shape too, exceptions carry reference marks († §) on sheet and map. No gradients, glows or
-  hero-plus-cards layouts. The shipped `public/` map still uses the older amber look until it is migrated.
+  hero-plus-cards layouts. The `/tips` and `/model` pages in `public/` still use the older amber look.
 - Icons: Ant Design Icons stay for every icon already in use; new icons come from Tabler Icons (`@tabler/icons-react`, a
   devDependency like the other bundled libraries). Never swap an existing icon for a Tabler one.
-- Git: work directly on `a1-test`; no feature branches or worktrees (Douwe, 2026-12-12). Commit only when asked. `.impeccable/` local state (mocks, review,
+- Git: work directly on `a1-test`; no feature branches or worktrees (Douwe, 2026-12-12). Commit and push to `a1-test` without asking once `npm test` and `npm run web:build` pass. Releases, merges into dev and anything public need Douwe's OK. `.impeccable/` local state (mocks, review,
   audit, questions, caches, `config.local.json`) is ignored by Impeccable's own `.gitignore` files.
 
 - **FRM access:** every FRM request goes through `source.fetch`, or it can crash the game. Never cancel a queued one.
@@ -121,7 +121,6 @@ changing a module, read its entry in the matching file.**
 - **Sharing, the cloudflared download and the plugin sandbox:** don't weaken their rules in `server-sharing-plugins.md`.
   Never give plugins a write endpoint.
 - **Secrets** (FRM, server and updater tokens) are never logged or returned by an endpoint.
-- **Tests reach old map globals** (`data`, `on`, `sx`, `pick`, `selected`), so renaming them breaks e2e.
 - **Map performance:** keep per-frame work in `draw()` cheap and React state out of pointer moves.
 - **New per-world `useStore` keys** go in `WORLD_KEYS` (`web/src/worldscope.js`).
 

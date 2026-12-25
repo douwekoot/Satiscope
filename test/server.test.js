@@ -1,6 +1,9 @@
+import {existsSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import {mkdtempSync, readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {CompanionServer, STATIC_ENDPOINTS} from '../src/server.js';
 import {staticLayers, liveLayers, flattenPath, parseMaybe} from '../src/geometry.js';
@@ -89,11 +92,6 @@ test('server: binds to 127.0.0.1, serves pages and APIs, rejects foreign Host', 
     assert.equal(addr.address, '127.0.0.1');
     srv.port = addr.port; // port 0 -> real port for the Host check
 
-    const page = await get(srv.port, '/');
-    assert.equal(page.status, 200);
-    assert.match(page.type, /text\/html/);
-    assert.equal((await get(srv.port, '/map')).status, 200); // the old map page
-    assert.equal((await get(srv.port, '/map.js')).status, 200);
     assert.equal((await get(srv.port, '/../package.json')).status, 404);
     const models = JSON.parse((await get(srv.port, '/api/models')).body);
     assert.ok(Array.isArray(models), 'models list (empty until you extract one)');
@@ -424,16 +422,13 @@ test('analysis: healthOf lists every item with its made and used rate', async ()
     assert.deepEqual(h.items, [{name: 'Fuel', made: 440, used: 480}, {name: 'Rod', made: 10, used: 2}]);
 });
 
-test('server: / is the new app (or the old map until it is built), /map is the old map, bundle paths stay flat', async (t) => {
+test('server: / is the new app, bundle paths stay flat', async (t) => {
     const srv = new CompanionServer({port: 0, frmHost: 'http://127.0.0.1:1', fetchFn: async () => []});
     const addr = await srv.listen();
     t.after(() => srv.close());
     srv.port = addr.port;
-    for (const p of ['/', '/map']) {
-        const r = await get(srv.port, p);
-        assert.equal(r.status, 200, p);
-        assert.match(r.type, /text\/html/, p);
-    }
+    const root = await get(srv.port, '/');
+    assert.equal(root.status, existsSync(new URL('../public/app/index.html', import.meta.url)) ? 200 : 404);
     for (const p of ['/app/assets/nothing.js', '/app/assets/../../src/server.js', '/app/assets/sub/x.js', '/app/x.js']) {
         assert.equal((await get(srv.port, p)).status, 404, p);
     }
@@ -569,4 +564,58 @@ test('server: tips are kept from pages while another world is viewed, and sent a
         req.on('error', reject);
     });
     assert.deepEqual(frames, [[], ['before', 'while away']]);
+});
+
+test('server: a poll without its machines is never kept as the last known state', async () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'half-')), 'last-state.json');
+    const s = new CompanionServer({cacheFile: file, fetchFn: async () => { throw new Error('down'); }});
+    const data = loadFixtures();
+    s.online = true;
+    s.updateSnapshot({time: Date.now(), data, errors: {}}, '', {world: 'W'});
+    const count = () => JSON.parse(readFileSync(file, 'utf8')).live.factories.length;
+    await new Promise((r) => setTimeout(r, 100));
+    const full = count();
+    assert.ok(full > 0);
+    s.updateSnapshot({time: Date.now(), data: {...data, getFactory: undefined}, errors: {getFactory: 'timed out'}}, '', {world: 'W'});
+    s.setOnline(false);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(count(), full);
+});
+
+test('server: map layers stop asking a FRM that does not answer', async () => {
+    let asked = 0;
+    const s = new CompanionServer({fetchFn: async () => { asked++; throw Object.assign(new Error('silent'), {kind: 'timeout'}); }});
+    await assert.rejects(s.getStatic(), /FRM unreachable/);
+    assert.equal(asked, 2);
+});
+
+test('server: a layer whose request failed keeps its last answer, until another world is played', async () => {
+    let bad = null;
+    let gate = null;
+    const srv = new CompanionServer({port: 0, fetchFn: async (e) => {
+        await gate;
+        if (e === bad) throw new Error('timeout');
+        return fakeStatic[e] || [];
+    }});
+    assert.equal((await srv.getPlayedStatic()).belts.length, 1);
+    bad = 'getBelts';
+    await srv.refreshStatic();
+    assert.equal(srv.static.belts.length, 1);
+    assert.equal(srv.static.rails.length, 1);
+    srv.worldChanged();
+    await srv.refreshStatic();
+    assert.equal(srv.static.belts.length, 0, 'nothing of the other world');
+    // a load that started in the previous world is not used
+    bad = null;
+    let go;
+    gate = new Promise((r) => { go = r; });
+    let asked = 0;
+    const real = srv.fetchFn;
+    srv.fetchFn = (e, o) => (e === 'getBelts' && asked++, real(e, o));
+    const load = srv.refreshStatic();
+    srv.worldChanged();
+    go();
+    await load;
+    assert.equal(srv.static.belts.length, 1);
+    assert.equal(srv.static.rails.length, 1);
 });

@@ -40,6 +40,8 @@ export function frmFromSave(save, book) {
         const base = {ID: m.id, Name: building(m.cls), ClassName: m.cls, location: loc(m)};
         if (m.kind === 'factory') {
             const r = m.recipe ? book.rates(m.recipe, m.clock) : null;
+            // Rates learned from live data were measured with the boost in them.
+            if (r && m.boost > 0 && book.recipes.has(m.recipe)) r.out = r.out.map(([n, v]) => [n, v * m.boost]);
             for (const [n, v] of r?.out ?? []) Object.assign(stat(n), {made: stat(n).made + v * prod, max: stat(n).max + v});
             for (const [n, v] of r?.in ?? []) Object.assign(stat(n), {used: stat(n).used + v * prod, maxUsed: stat(n).maxUsed + v});
             getFactory.push({
@@ -72,12 +74,12 @@ export function frmFromSave(save, book) {
             });
         } else {
             // Fuel and water a generator burns count as used, as FRM's item table counts them.
-            const burn = book.burn(m.cls, m.fuel);
+            const burn = book.burn(m.cls, m.fuel).map(([n, v]) => [n, v * m.clock]);
             for (const [n, v] of burn) Object.assign(stat(n), {used: stat(n).used + v * prod, maxUsed: stat(n).maxUsed + v});
             getGenerators.push({
                 ...base,
                 LoadPercentage: round(prod * 100, 1),
-                ProductionCapacity: book.buildings.get(m.cls)?.mw ?? 0,
+                ProductionCapacity: round((book.buildings.get(m.cls)?.mw ?? 0) * m.clock),
                 FuelResource: m.fuel ? book.itemName(m.fuel) ?? m.fuel : null,
                 Burned: burn.map(([n, v]) => [n, round(v * prod), round(v)]), // not a FRM field: FRM gives no fuel rate
                 IsPaused: m.paused,

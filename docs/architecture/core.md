@@ -6,7 +6,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
 - `src/source.js`: `FrmSource`, the one path to FRM (poller and server take `source.fetch` as their `fetchFn`; the demo
   fetch is wrapped too). Shape check per endpoint (a list of objects, `getSessionInfo` may be one object), health per
   endpoint (`status.sources`), quarantine. Every HTTP request runs one at a time (a queue in `fetch`, with or without
-  push); a request is never cancelled while it waits. `src/blame.js` `blameEndpoint`: when a poll's data makes processing throw
+  push; under it one queue per FRM address in `fetchEndpoint`, `src/frm.js`, which the server feed and the FRM probe share); a request is never cancelled while it waits. The poller asks one by one and counts FRM as away after 2 requests in a row without an answer. `src/blame.js` `blameEndpoint`: when a poll's data makes processing throw
   (the poller emits `process-error` instead of dying), core.js reruns the pure steps without each endpoint, quarantines
   the culprit for 10 min (or until FRM comes back) and processes the poll without it.
 - `src/poller.js`: polls endpoints, non-overlapping cycles, exponential backoff when offline, short history.
@@ -18,7 +18,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   stop for `staleMs` (15 s). Endpoints FRM does not push (measured: `getSessionInfo`) are fetched at `interval` and
   merged (`#topUp`, logged once). Older snapshots keep only what `analyze` reads (`compactSnapshot` in analysis.js: add a field there when analysis starts reading it). History keeps about `interval` between pushed snapshots (the newest replaces the
   last) so analysis streaks and tip poll thresholds keep their meaning; pages get every push. Status `feed`.
-  `src/frmgate.js` `FrmGate` (set as `source.gate` by core.js whenever the socket exists): FRM crashed in uWS
+  `src/frmgate.js` `FrmGate` (set with `setGate` of `src/frm.js` by core.js whenever the socket exists): FRM crashed in uWS
   `AsyncSocket::cork()` answering an HTTP request while its push loop ran (game log 2026-12-07; an earlier crash was in
   `PushUpdatedData`). While the socket is live every FRM HTTP request (poller top-up, `/api/static` layers) runs one at
   a time and only in the gap right after a push burst (`windowMs` 250); with no live socket nothing waits. Never add an
@@ -46,7 +46,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   `<dir>/<save name>/<YYYYMMDD-HHMMSS>-<file>.sav`
   (temp name, then rename; the copy keeps the save's mtime), at startup and every `intervalMin`, only when file, mtime
   or
-  size differ from the newest copy. Trims each folder to `keep`, deleting only its own copies, and refuses a backups
+  size differ from the newest copy. Trims each folder to `keep`, deleting only its own copies (a copy made before a restore has a `<copy>.keep` file and its own limit of 10), and refuses a backups
   folder inside the save folder. Only reads the game's save folder during backup; `restore()` (and `POST /api/backups/restore`, same guard as settings) refuses while the game runs, copies the current save into the backups folder before overwriting, and writes only a copy with the original name (never deleting in the save folder). Config key `backups`
   (`BACKUP_DEFAULTS`: enabled, intervalMin 30, keep 20, dir null = `USER_DIR/backups`); `enabled`, `intervalMin` and
   `keep`
@@ -103,5 +103,4 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   (session name "Demo world") and draws the static layers (belts, rails, power lines, poles) from the recorded
   positions. No save fallback. Imported only under `--demo`, since packaged builds leave out `test/`.
 - `e2e/` + `playwright.config.js`: browser tests on the demo data (map loads, layers toggle and persist, clicking a
-  machine selects it). They reach map.js globals (`data`, `on`, `sx`, `pick`, `selected`) through `page.evaluate`,
-  so renaming those breaks the tests. `PLAYWRIGHT_CHROMIUM` points them at a Chromium outside Playwright.
+  machine selects it). `PLAYWRIGHT_CHROMIUM` points them at a Chromium outside Playwright.
