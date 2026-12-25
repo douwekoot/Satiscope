@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {components, isReservedNetColor, networkOf, resolveNetworks, safeNetColor} from '../web/src/map/netcore.js';
+import {components, isReservedNetColor, networkOf, partSeeds, resolveNetworks, safeNetColor} from '../web/src/map/netcore.js';
 
 const line = (id, pts) => {
     const p = Float32Array.from(pts.flat());
@@ -137,4 +137,14 @@ test('networks: reserved orange and red are rejected and shifted to safe colours
     const S = world();
     const got = resolveNetworks(S, [{id: 'n1', name: 'Hot', color: '#ff6f00', layer: 'belts', seeds: ['a']}], {machines: [], switches: []});
     assert.equal(isReservedNetColor(got[0].color), false);
+});
+
+test('networks: the seeds of lines in several parts bring back every part', () => {
+    const many = Array.from({length: 10}, (_, i) => line(`m${i}`, [[i * 50, 0], [i * 50 + 50, 0]]));
+    const belts = [...many, line('far', [[500, 500], [600, 500]])];
+    const S = {belts, lineById: new Map(belts.map((l) => [l.id, l]))};
+    const seeds = partSeeds(S, 'belts', belts);
+    assert.equal(seeds.length, 7);
+    const [net] = resolveNetworks(S, [{id: 'n', layer: 'belts', color: '#fff', seeds}], {machines: [], switches: []});
+    assert.equal(net.lines.length, belts.length);
 });

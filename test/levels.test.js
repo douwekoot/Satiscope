@@ -52,6 +52,13 @@ test('floors: two separate elevators with different stops share one set of floor
     assert.deepEqual(f.map((x) => x.name), ['', 'A', 'D', 'B']);
 });
 
+test('a floor name stays with its own area: not on a neighbour at the same height', () => {
+    const at = (x) => [{id: 'm', layer: 'factories', x, y: 0, z: 1000, state: 'producing'}];
+    const names = [{x: 0, y: 0, z: 1000, name: 'Smelting'}];
+    assert.equal(floorLevels(at(10000), [], names)[0].name, 'Smelting', 'the centre moves while you build');
+    assert.equal(floorLevels(at(20000), [], names)[0].name, '');
+});
+
 test('floors: a saved name reaches 3 m up or down, not another building, and the nearer one wins', () => {
     const items = [m('a', 0, 0, 10), m('b', 0, 0, 10), m('c', 0, 0, 10)];
     const name = (x, z, text) => ({x, y: 0, z, name: text});

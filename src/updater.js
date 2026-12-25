@@ -84,6 +84,12 @@ export function compareVersions(a, b) {
     return 0;
 }
 
+// Alphas are for private testers and betas are public (docs/versioning.md): you get your own stage or a steadier one.
+const stageOf = (v) => {
+    const pre = parseVersion(v).pre[0];
+    return pre === undefined ? 2 : pre === 'beta' || pre === 'rc' ? 1 : 0;
+};
+
 // ---- token, encrypted for the current Windows user ----
 const PS = (script, input) => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
     {input, encoding: 'utf8', windowsHide: true, timeout: 20000}).trim();
@@ -235,6 +241,9 @@ export class Updater {
             const res = await this.fetchFn(`https://api.github.com/repos/${this.opts.repo}/releases?per_page=20`, {
                 headers: this.#headers('application/vnd.github+json'), signal: AbortSignal.timeout(20000),
             });
+            if (res.status === 429 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0')) {
+                throw new Error('GitHub is busy. Try again in an hour.');
+            }
             if (res.status === 404 || res.status === 401 || res.status === 403) {
                 const hint = this.tokens.has() ? 'The stored token cannot read this repo' : 'The repo is private: add a read-only token';
                 throw new Error(`GitHub answered ${res.status}. ${hint}.`);
@@ -247,6 +256,7 @@ export class Updater {
                 const version = String(r.tag_name ?? '').replace(/^v/, '');
                 const exe = (r.assets ?? []).find((a) => a.name === `Satiscope-Setup-${version}.exe`);
                 if (!exe || compareVersions(version, this.version) !== 1) continue;
+                if (stageOf(version) < stageOf(this.version)) continue;
                 if (best && compareVersions(version, best.version) !== 1) continue;
                 const sum = (r.assets ?? []).find((a) => a.name === `${exe.name}.sha256`);
                 best = {

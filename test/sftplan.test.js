@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {deflateSync} from 'node:zlib';
-import {parseSft, comparePlans, itemFromClass} from '../src/sftplan.js';
+import {cleanPlans, parseSft, comparePlans, itemFromClass} from '../src/sftplan.js';
 
 const tab = (name, production, input = []) => ({
     metadata: {name, icon: null, schemaVersion: 1, gameVersion: '0'},
@@ -63,4 +63,12 @@ test('sft: compares targets with the world', () => {
 
 test('sft: item name from class', () => {
     assert.equal(itemFromClass('Desc_IronPlateReinforced_C'), 'Iron Plate Reinforced');
+});
+
+test('sft: plans read once can be sent back without the file', () => {
+    const plans = parseSft(file([tab('Plates', [{item: 'Desc_IronPlate_C', type: 'perMinute', amount: 120}, {item: 'Desc_Cement_C', type: 'max', amount: 0}], [{item: 'Desc_OreIron_C', amount: 60}])]));
+    assert.deepEqual(cleanPlans(JSON.parse(JSON.stringify(plans))), plans);
+    assert.throws(() => cleanPlans('x'), /not a Satisfactory/);
+    assert.deepEqual(cleanPlans([null, {name: 'A', targets: [{item: 'X', perMin: 'no'}, null, {item: 'Y', perMin: 2}], inputs: 3}]),
+        [{name: 'A', targets: [{item: 'Y', perMin: 2}], otherTargets: 0, inputs: [], alternates: []}]);
 });

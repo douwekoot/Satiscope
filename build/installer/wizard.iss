@@ -39,7 +39,8 @@ const
   { Share of the progress bar for copying the files; the setup steps share the rest. }
   FilesShare = 70;
 
-  EM_SETCUEBANNER = $1501;
+  { Rows of the open world list that fit above the buttons. }
+  WorldRowsMax = 10;
 
 type
   TTick = record
@@ -72,7 +73,12 @@ var
   OwnWindowText, OwnBrowserText: TNewStaticText;
   InWindow: Boolean;
   ArtOpen, ArtGame: TBitmapImage;
-  FolderEdit, WorldEdit, FrmPortEdit, PortEdit: TNewEdit;
+  FolderEdit, FrmPortEdit, PortEdit: TNewEdit;
+  Worlds: TStringList;
+  WorldChosen, WorldPage: Integer;
+  WorldBox: TBitmapButton;
+  WorldMenu: TPanel;
+  WorldRows: array of TBitmapButton;
   FrmPortBorder, PortBorder: TPanel;
   FrmPortError, PortError: TNewStaticText;
   FrmPortIcon, PortIcon: TBitmapImage;
@@ -95,8 +101,8 @@ function ReleaseDC(Wnd: HWND; DC: Integer): Integer;
   external 'ReleaseDC@user32.dll stdcall setuponly';
 function GetDeviceCaps(DC, Index: Integer): Integer;
   external 'GetDeviceCaps@gdi32.dll stdcall setuponly';
-function SendCueBanner(Wnd: HWND; Msg: Cardinal; WParam: Integer; LParam: String): Integer;
-  external 'SendMessageW@user32.dll stdcall setuponly';
+procedure CopyWide(Dest: String; const Source: AnsiString; Size: Cardinal);
+  external 'RtlMoveMemory@kernel32.dll stdcall setuponly';
 function DwmSetWindowAttribute(Wnd: HWND; Attribute: Integer; var Value: Integer; Size: Integer): Integer;
   external 'DwmSetWindowAttribute@dwmapi.dll stdcall setuponly delayload';
 
@@ -396,7 +402,8 @@ var
   S: String;
 begin
   WizardForm.DirEdit.Text := FolderEdit.Text;
-  TextPage.Values[0] := WorldEdit.Text;
+  if WorldChosen > 0 then TextPage.Values[0] := Worlds[WorldChosen]
+  else TextPage.Values[0] := '';
   TextPage.Values[1] := Trim(FrmPortEdit.Text);
   TextPage.Values[2] := Trim(PortEdit.Text);
   if WizardForm.CurPageID = wpSelectTasks then
@@ -430,8 +437,16 @@ begin
   Result := (Frm = '') and (Own = '');
 end;
 
+procedure CloseWorlds;
+begin
+  if (WorldMenu = nil) or not WorldMenu.Visible then Exit;
+  WizardForm.ActiveControl := WorldBox;
+  WorldMenu.Visible := False;
+end;
+
 procedure NextClick(Sender: TObject);
 begin
+  CloseWorlds;
   SyncToInno;
   InnoNext(WizardForm.NextButton);
   FolderEdit.Text := WizardForm.DirEdit.Text;
@@ -439,6 +454,7 @@ end;
 
 procedure BackClick(Sender: TObject);
 begin
+  CloseWorlds;
   WizardForm.BackButton.OnClick(WizardForm.BackButton);
 end;
 
@@ -541,28 +557,271 @@ begin
   FirstControl[1] := AddFooter(ScreenGame, 'Next', 'Back', @NextClick, @BackClick);
 end;
 
+{ ---- the worlds on this PC ---- }
+
+function NumberAt(const Data: AnsiString; At: Integer): Integer;
+begin
+  Result := Ord(Data[At]) or (Ord(Data[At + 1]) shl 8) or (Ord(Data[At + 2]) shl 16) or (Ord(Data[At + 3]) shl 24);
+end;
+
+{ Reads one text of a save header and moves At past it: a length, then one byte per letter, or two when the length is
+  negative. Both end with a zero. }
+function TextAt(const Data: AnsiString; var At: Integer): String;
+var
+  I, N, Size: Integer;
+begin
+  Result := '';
+  if At + 3 > Length(Data) then RaiseException('short');
+  N := NumberAt(Data, At);
+  At := At + 4;
+  Size := 1;
+  if N < 0 then
+  begin
+    N := -N;
+    Size := 2;
+  end;
+  if (N < 0) or (N > Length(Data)) or (At + N * Size - 1 > Length(Data)) then RaiseException('short');
+  if (Size = 2) and (N > 1) then
+  begin
+    SetLength(Result, N - 1);
+    CopyWide(Result, Copy(Data, At, (N - 1) * 2), (N - 1) * 2);
+  end
+  else
+    for I := 0 to N - 2 do Result := Result + Chr(Ord(Data[At + I]));
+  At := At + N * Size;
+end;
+
+{ The world a save belongs to, as src/saveheader.js reads it. Empty when the file can't be read. }
+function WorldOf(const FileName: String): String;
+var
+  F: TFileStream;
+  Data: AnsiString;
+  At, Size, Kind: Integer;
+begin
+  Result := '';
+  try
+    F := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+    try
+      Size := F.Size;
+      if Size > 65536 then Size := 65536;
+      if Size < 16 then Exit;
+      SetLength(Data, Size);
+      F.ReadBuffer(Data, Size);
+    finally
+      F.Free;
+    end;
+    Kind := NumberAt(Data, 1);
+    if (Kind < 5) or (Kind > 100) then Exit;
+    At := 13;
+    if Kind >= 14 then TextAt(Data, At);
+    TextAt(Data, At);
+    TextAt(Data, At);
+    Result := TextAt(Data, At);
+  except
+    Log('Could not read the world of ' + ExtractFileName(FileName));
+    Result := '';
+  end;
+end;
+
+{ Adds the saves in a folder and the folders in it, each as its time and its path. }
+procedure FindSaves(const Dir: String; Deeper: Boolean; const Saves: TStringList);
+var
+  Found: TFindRec;
+begin
+  if not FindFirst(Dir + '\*', Found) then Exit;
+  try
+    repeat
+      if (Found.Name = '.') or (Found.Name = '..') then Continue;
+      if Found.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then
+      begin
+        if Deeper then FindSaves(Dir + '\' + Found.Name, False, Saves);
+      end
+      else if (CompareText(ExtractFileExt(Found.Name), '.sav') = 0) and (Pos('servermanager', Lowercase(Found.Name)) <> 1) then
+        Saves.Add(Format('%.8x%.8x', [Found.LastWriteTime.dwHighDateTime, Found.LastWriteTime.dwLowDateTime]) + Dir + '\' + Found.Name);
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
+{ "Any world", then the worlds on this PC, the one played last first. A world chosen earlier stays in the list when its
+  saves are gone. }
+procedure FillWorlds(const Chosen: String);
+var
+  Saves: TStringList;
+  I, J: Integer;
+  World: String;
+  Known: Boolean;
+begin
+  Worlds := TStringList.Create;
+  Worlds.Add('Any world');
+  Saves := TStringList.Create;
+  try
+    FindSaves(ExpandConstant('{localappdata}\FactoryGame\Saved\SaveGames'), True, Saves);
+    Saves.Sort;
+    for I := Saves.Count - 1 downto -1 do
+    begin
+      if I >= 0 then World := WorldOf(Copy(Saves[I], 17, Length(Saves[I]))) else World := Chosen;
+      Known := World = '';
+      for J := 1 to Worlds.Count - 1 do
+        if Worlds[J] = World then Known := True;
+      if not Known then Worlds.Add(World);
+    end;
+  finally
+    Saves.Free;
+  end;
+  WorldChosen := 0;
+  for J := 1 to Worlds.Count - 1 do
+    if Worlds[J] = Chosen then WorldChosen := J;
+end;
+
+{ A button as wide as the column with its text on the left: the closed list, and each world in the open one. The text is
+  part of the picture, because the arrow keys would stop on a text of its own. }
+function AddChoice(const Parent: TWinControl; X, Y, W, H: Integer; const OnClick: TNotifyEvent): TBitmapButton;
+begin
+  Result := TBitmapButton.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.StyleElements := [];
+  Result.SetBounds(X - 2, Y - 2, W + 4, H + 4);
+  Result.OnClick := OnClick;
+end;
+
+procedure DrawChoice(const Box: TBitmapButton; const Text: String; Fill, Border: Integer);
+var
+  C: TCanvas;
+  S: String;
+  Room: Integer;
+begin
+  SolidBitmap(Box, Fill, Border);
+  C := Box.Bitmap.Canvas;
+  C.Font.Name := FontText;
+  C.Font.Height := -Px(14);
+  C.Font.Color := clText;
+  C.Brush.Color := Fill;
+  S := Text;
+  Room := Box.Bitmap.Width - Px(46);
+  while (Length(S) > 1) and (C.TextWidth(S) > Room) do
+    S := Copy(Text, 1, Length(S) - 2) + #$2026;
+  C.TextOut(Px(10), (Box.Bitmap.Height - C.TextHeight(S)) div 2, S);
+end;
+
+procedure ShowWorld;
+begin
+  DrawChoice(WorldBox, Worlds[WorldChosen], clGround, clLine);
+  WorldBox.Caption := 'Start with: ' + Worlds[WorldChosen];
+end;
+
+{ Fills the open list. With more worlds than rows, the last row goes to the next ones and then back to the start. }
+procedure FillRows;
+var
+  I, N, Fill: Integer;
+  Name: String;
+begin
+  for I := 0 to GetArrayLength(WorldRows) - 1 do
+  begin
+    N := WorldPage + I;
+    Fill := clSurface;
+    Name := '';
+    if (I = WorldRowsMax - 1) and (Worlds.Count > WorldRowsMax) then Name := 'More worlds' + #$2026
+    else if N < Worlds.Count then
+    begin
+      Name := Worlds[N];
+      if N = WorldChosen then Fill := clBorder;
+    end;
+    WorldRows[I].Visible := Name <> '';
+    WorldRows[I].Caption := Name;
+    DrawChoice(WorldRows[I], Name, Fill, Fill);
+  end;
+end;
+
+procedure WorldBoxClick(Sender: TObject);
+begin
+  if WorldMenu.Visible then
+  begin
+    CloseWorlds;
+    Exit;
+  end;
+  WorldPage := 0;
+  if Worlds.Count > WorldRowsMax then WorldPage := (WorldChosen div (WorldRowsMax - 1)) * (WorldRowsMax - 1);
+  FillRows;
+  WorldMenu.Visible := True;
+  WorldMenu.BringToFront;
+  WizardForm.ActiveControl := WorldRows[WorldChosen - WorldPage];
+end;
+
+procedure WorldRowClick(Sender: TObject);
+var
+  I: Integer;
+begin
+  for I := 0 to GetArrayLength(WorldRows) - 1 do
+    if Sender = WorldRows[I] then
+    begin
+      if (I = WorldRowsMax - 1) and (Worlds.Count > WorldRowsMax) then
+      begin
+        WorldPage := WorldPage + WorldRowsMax - 1;
+        if WorldPage >= Worlds.Count then WorldPage := 0;
+        FillRows;
+        WizardForm.ActiveControl := WorldRows[0];
+        Exit;
+      end;
+      WorldChosen := WorldPage + I;
+      ShowWorld;
+      CloseWorlds;
+      Exit;
+    end;
+end;
+
+procedure OutsideClick(Sender: TObject);
+begin
+  CloseWorlds;
+end;
+
+procedure BuildWorldMenu;
+var
+  I, N, RowH: Integer;
+  Inner: TPanel;
+begin
+  N := Worlds.Count;
+  if N > WorldRowsMax then N := WorldRowsMax;
+  RowH := Px(32);
+  WorldMenu := AddPanel(ScreenWorld, Px(MarginX), Px(150), Px(ColumnW), N * RowH + 2, clLine);
+  WorldMenu.Visible := False;
+  Inner := AddPanel(WorldMenu, 1, 1, WorldMenu.Width - 2, WorldMenu.Height - 2, clSurface);
+  SetArrayLength(WorldRows, N);
+  for I := 0 to N - 1 do
+    WorldRows[I] := AddChoice(Inner, 2, 2 + I * RowH, Inner.Width - 4, RowH - 4, @WorldRowClick);
+end;
+
 procedure BuildWorld;
 var
-  Border: TPanel;
+  Arrow: TBitmapButton;
+  Art: TBitmapImage;
 begin
-  ScreenWorld := AddScreen('Choose your world', 'world');
-  AddText(ScreenWorld, 'Start only with this world', FontMedium, MarginX, 90, 0, 14, clText);
-  WorldEdit := AddEdit(ScreenWorld, TextPage.Values[0], MarginX, 114, ColumnW, 14, Border);
-  SendCueBanner(WorldEdit.Handle, EM_SETCUEBANNER, 1, 'Any world');
-  AddText(ScreenWorld, 'Leave this empty to start with any world.', FontText, MarginX, 151, 0, 13, clText3);
-  AddPanel(ScreenWorld, Px(MarginX), Px(185), Px(ColumnW), 1, clBorder);
-  AddText(ScreenWorld, 'FRM port', FontMedium, MarginX, 201, 0, 14, clText);
-  FrmPortEdit := AddEdit(ScreenWorld, TextPage.Values[1], MarginX, 225, 206, 14, FrmPortBorder);
-  AddText(ScreenWorld, 'Satiscope port', FontMedium, MarginX + 218, 201, 0, 14, clText);
-  PortEdit := AddEdit(ScreenWorld, TextPage.Values[2], MarginX + 218, 225, 206, 14, PortBorder);
-  FrmPortIcon := AddImage(ScreenWorld, 'state-warn', MarginX, 263, 14, 14);
-  FrmPortError := AddText(ScreenWorld, '', FontText, MarginX + 20, 262, 186, 13, clText);
+  FillWorlds(TextPage.Values[0]);
+  ScreenWorld := AddScreen('Choose your world', '');
+  ScreenWorld.OnClick := @OutsideClick;
+  Art := AddImage(ScreenWorld, 'world', 484, 56, 488, 440);
+  Art.OnClick := @OutsideClick;
+  AddText(ScreenWorld, 'Start with', FontMedium, MarginX, 90, 0, 14, clText);
+  WorldBox := AddChoice(ScreenWorld, Px(MarginX), Px(114), Px(ColumnW), Px(32), @WorldBoxClick);
+  Arrow := AddBox(ScreenWorld, 'chevron', '', MarginX + ColumnW - 26, 122, @WorldBoxClick);
+  Arrow.TabStop := False;
+  Arrow.BringToFront;
+  ShowWorld;
+  AddPanel(ScreenWorld, Px(MarginX), Px(162), Px(ColumnW), 1, clBorder);
+  AddText(ScreenWorld, 'FRM port', FontMedium, MarginX, 178, 0, 14, clText);
+  FrmPortEdit := AddEdit(ScreenWorld, TextPage.Values[1], MarginX, 202, 206, 14, FrmPortBorder);
+  AddText(ScreenWorld, 'Satiscope port', FontMedium, MarginX + 218, 178, 0, 14, clText);
+  PortEdit := AddEdit(ScreenWorld, TextPage.Values[2], MarginX + 218, 202, 206, 14, PortBorder);
+  FrmPortIcon := AddImage(ScreenWorld, 'state-warn', MarginX, 240, 14, 14);
+  FrmPortError := AddText(ScreenWorld, '', FontText, MarginX + 20, 239, 186, 13, clText);
   FrmPortError.Height := Px(18);
-  PortIcon := AddImage(ScreenWorld, 'state-warn', MarginX + 218, 263, 14, 14);
-  PortError := AddText(ScreenWorld, '', FontText, MarginX + 238, 262, 186, 13, clText);
+  PortIcon := AddImage(ScreenWorld, 'state-warn', MarginX + 218, 240, 14, 14);
+  PortError := AddText(ScreenWorld, '', FontText, MarginX + 238, 239, 186, 13, clText);
   PortError.Height := Px(18);
   ShowPortError(FrmPortError, FrmPortIcon, FrmPortBorder, '');
   ShowPortError(PortError, PortIcon, PortBorder, '');
+  BuildWorldMenu;
   FirstControl[2] := AddFooter(ScreenWorld, 'Install', 'Back', @NextClick, @BackClick);
 end;
 

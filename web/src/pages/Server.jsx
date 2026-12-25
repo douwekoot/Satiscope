@@ -48,7 +48,7 @@ function Problem({s, ask, reconnect, openSettings}) {
         off: s.start ? 'Start the server. If it stays unreachable, check that the server box is on.' : 'Check that the server box is on and the Satisfactory container is running.',
         slow: 'Restart the server when the tick rate stays below 10 /s.',
         blocked: `${s.problem ?? 'The stored connection cannot be used.'}`,
-        notice: `${s.notice} Check the container on the server box.`,
+        notice: `${s.notice} ${s.state?.running === false && s.reach === 'ok' ? 'Load a save.' : 'Check the container on the server box.'}`,
     }[key];
     return (
         <Card size="small">

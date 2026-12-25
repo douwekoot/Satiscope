@@ -39,6 +39,17 @@ export function parseSft(text) {
     return sftPlans(parsed);
 }
 
+/** Plans read earlier and sent back to compare again (the page keeps these, not the whole file), checked. */
+export function cleanPlans(input) {
+    if (!Array.isArray(input)) throw new Error(NOT_SFT);
+    const text = (v) => String(v ?? '').slice(0, 200);
+    const rates = (a) => list(a).filter((p) => p?.item && num(p.perMin) > 0).map((p) => ({item: text(p.item), perMin: num(p.perMin)}));
+    return input.filter((p) => p && typeof p === 'object').map((p) => ({
+        name: text(p.name), targets: rates(p.targets), otherTargets: Math.max(0, num(p.otherTargets)),
+        inputs: rates(p.inputs), alternates: list(p.alternates).map(text),
+    }));
+}
+
 /** The plans in a decoded export. */
 export function sftPlans(parsed) {
     if (parsed?.type === 'tabs' && Array.isArray(parsed.tabs)) return parsed.tabs.map(tabPlan).filter(Boolean);

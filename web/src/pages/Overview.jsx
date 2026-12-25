@@ -1,7 +1,7 @@
 // Overview: the whole save at a glance. It opens on six cards (OverviewCards.jsx); All factories lists every factory
 // (production areas, power plants, mining outposts and your own groups in localStorage sc-factories), sorted by state so
 // the ones that need attention come first. A factory opens its window from either view.
-import {useMemo, useState} from 'react';
+import {Suspense, lazy, useMemo, useState} from 'react';
 import {
     App as AntApp,
     Button,
@@ -41,6 +41,8 @@ import MiniMap from '../map/MiniMap.jsx';
 import OverviewCards from './OverviewCards.jsx';
 import {areaKey, useCategories} from '../map/cats.jsx';
 
+const SessionRecap = lazy(() => import('../recap.jsx'));
+
 const ST_TEXT = {red: 'No power', orange: 'Needs attention', blocked: 'Backed up', idle: 'Idle', producing: 'Producing'};
 const ST_RANK = {red: 0, orange: 1, blocked: 2, idle: 3, producing: 4};
 const PROBLEM_STATES = ['red', 'orange', 'blocked'];
@@ -57,11 +59,16 @@ function flowSums(as, key, onlyRaw) {
     })).sort((a, b) => b.perMin - a.perMin);
 }
 
-/* Smallest area box holding a point, used for generators (which carry no area id in the model). */
+/* Smallest area box holding a point, used for generators (which carry no area id in the model). Remembers each point:
+   every factory asks for every generator. */
 function areaBoxLookup(areas) {
     const inBox = (a, [x, y]) => a.box[0] - 2 <= x && x <= a.box[2] + 2 && a.box[1] - 2 <= y && y <= a.box[3] + 2;
     const size = (a) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]);
-    return (xy) => areas.filter((a) => inBox(a, xy)).sort((a, b) => size(a) - size(b))[0]?.id ?? null;
+    const found = new Map();
+    return (xy) => {
+        if (!found.has(xy)) found.set(xy, areas.filter((a) => inBox(a, xy)).sort((a, b) => size(a) - size(b))[0]?.id ?? null);
+        return found.get(xy);
+    };
 }
 
 function factoryStats(f, M, onlyIds = null, genAreaOf = null) {
@@ -562,7 +569,8 @@ const Legend = () => (
 );
 
 export default function Overview({go}) {
-    const {live, status} = useCompanion();
+    const {live, status, guest} = useCompanion();
+    const [recap, setRecap] = useState(false);
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const cats = useCategories(M.world);
     const {message, modal} = AntApp.useApp();
@@ -703,6 +711,17 @@ export default function Overview({go}) {
     );
     return (
         <div className={all ? 'stack' : 'pgfill'}>
+            {all ? null : (
+                <Flex className="pgtools pgright" gap={8}>
+                    <Button size="small" onClick={() => go('flow')}>Flow</Button>
+                    {guest ? null : (
+                        <>
+                            <Button size="small" onClick={() => go('timeline')}>Timeline</Button>
+                            <Button size="small" onClick={() => setRecap(true)}>Recap</Button>
+                        </>
+                    )}
+                </Flex>
+            )}
             {all ? listCard : <OverviewCards M={M} rows={rows} saved={saved} go={go} onAll={() => setAll(true)} onOpen={setOpen} menuOf={menuOf}/>}
             {shown ? (
                 <FactoryModal
@@ -717,6 +736,7 @@ export default function Overview({go}) {
                     onDelete={() => removeFactory(shown)}
                 />
             ) : null}
+            {recap ? <Suspense fallback={null}><SessionRecap open={recap} onClose={() => setRecap(false)}/></Suspense> : null}
             <NewFactory
                 open={adding}
                 M={M}

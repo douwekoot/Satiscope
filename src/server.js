@@ -7,8 +7,9 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fetchEndpoint} from './frm.js';
 import {staticLayers, liveLayers} from './geometry.js';
+import {sameFloor} from './levels.js';
 import {areasOf, stockList, phasesOf, StorageWatch} from './areas.js';
-import {parseSft, comparePlans} from './sftplan.js';
+import {cleanPlans, comparePlans, parseSft} from './sftplan.js';
 import {resourcesOf, checkNeeds, whereItem} from './resources.js';
 import {USER_DIR, saveSetting} from './config.js';
 import {ALERT_DEFAULTS, cleanAlertSettings} from './alerts.js';
@@ -722,7 +723,7 @@ export class CompanionServer {
         const name = typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '';
         const world = this.shown.health?.world || 'default';
         // The same floor (near in x, y and z) is replaced.
-        const list = (this.floorNames[world] || []).filter((n) => !(Math.hypot(n.x - x, n.y - y) <= 30000 && Math.abs(n.z - z) <= 300));
+        const list = (this.floorNames[world] || []).filter((n) => !sameFloor(n, {x, y, z}));
         if (name) list.push({x: Math.round(x), y: Math.round(y), z: Math.round(z), name});
         this.floorNames = {...this.floorNames, [world]: list};
         if (this.settingsFile) {
@@ -774,7 +775,10 @@ export class CompanionServer {
         let updates;
         try {
             if ('alerts' in body) alerts = cleanAlertSettings(body.alerts);
-            if ('history' in body) historyChange = cleanHistorySettings(body.history);
+            if ('history' in body) {
+                historyChange = cleanHistorySettings(body.history);
+                if (body.history.deleteStored !== undefined && (body.history.deleteStored !== true || historyChange.enabled !== false)) throw new Error('deleteStored must be true and needs enabled false');
+            }
             if ('forecast' in body) {
                 forecastChange = cleanForecastSettings(body.forecast);
                 const m = {...this.forecastOpts, ...forecastChange};
@@ -800,6 +804,7 @@ export class CompanionServer {
         }
         if (historyChange) {
             this.history.setOptions(historyChange);
+            if (body.history.deleteStored) this.history.clear();
             saves.push(['history', {...this.history.opts}]);
         }
         if (forecastChange) {
@@ -904,21 +909,22 @@ export class CompanionServer {
         }
     }
 
-    // POST /api/plans/import { text }: the text of a Satisfactory Tools .sft export. Reads nothing from disk and keeps
-    // nothing; answers { plans } with each target compared with what the world on show makes (src/sftplan.js).
+    // POST /api/plans/import { text }: the text of a Satisfactory Tools .sft export, or { plans }: the `source` of an
+    // earlier answer. Reads nothing from disk and keeps nothing; answers { plans, source } with each target compared
+    // with what the world on show makes (src/sftplan.js).
     async #postPlansImport(req, res) {
         if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
         const body = await this.#readJson(req, res, 2_100_000);
         if (!body) return;
         let plans;
         try {
-            plans = parseSft(body.text);
+            plans = body.plans === undefined ? parseSft(body.text) : cleanPlans(body.plans);
         } catch (e) {
             return json(res, {error: e.message}, 400);
         }
         const live = this.shown.live;
         const items = live?.factories ? resourcesOf(live, live.areas).items : [];
-        return json(res, {plans: comparePlans(plans, items, this.recipes), live: !!live?.factories});
+        return json(res, {plans: comparePlans(plans, items, this.recipes), source: plans, live: !!live?.factories});
     }
 
     // GET /api/forecast: rule-based power and battery outlook from the last windowMin of history plus the live Summary.

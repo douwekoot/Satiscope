@@ -10,18 +10,19 @@
 import {spawn, execFile} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {parseArgs} from 'node:util';
-import {appendFileSync, mkdirSync} from 'node:fs';
+import {appendFileSync, mkdirSync, renameSync, statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {fetchEndpoint, DEFAULT_HOST} from './frm.js';
 import {loadConfig, USER_DIR} from './config.js';
-import {loadedWorld} from './watchsession.js';
+import {loadedWorld, WindowRule} from './watchsession.js';
 import {watchModels} from './gamemodels.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Installed app (Satiscope.exe --watch runs this file through Electron as Node): the install folder may not be
 // writable, so logs go to the user folder.
 const PACKAGED = !!process.versions.electron;
+const LOG_MAX = 5e6; // companion.log above this starts a new file
 const GAME_EXE = /^FactoryGame.*-Win64-Shipping\.exe$/i;
 
 const {values: opts, positionals} = parseArgs({
@@ -76,6 +77,7 @@ let child = null;
 let appChild = null; // the map app this watcher opened; while it lives, never open a second one (a second Electron start only flashes the taskbar)
 let missStreak = 0;
 let lastState = '';
+const windowRule = new WindowRule();
 let failures = 0; // companion runs that ended in the first seconds (port taken, bad settings): back off instead of restarting every check
 let nextStartAt = 0;
 
@@ -84,9 +86,15 @@ const portOf = () => {
     return i >= 0 ? companionArgs[i + 1] : String(cfg.port);
 };
 
-function startCompanion() {
+function startCompanion(openWindow) {
     const out = path.join(logDir, 'companion.log');
-    const args = [path.join(ROOT, 'src', 'index.js'), '--host', opts.host, ...companionArgs];
+    try {
+        if (statSync(out).size > LOG_MAX) renameSync(out, path.join(logDir, 'companion.old.log'));
+    } catch { /* no log yet */
+    }
+    // --headless keeps each poll's summary out of the log; it would also switch off --open and refuse --no-serve.
+    const quiet = companionArgs.includes('--open') || companionArgs.includes('--no-serve') ? [] : ['--headless'];
+    const args = [path.join(ROOT, 'src', 'index.js'), '--host', opts.host, ...quiet, ...companionArgs];
     const startedAt = Date.now();
     child = spawn(process.execPath, args, {cwd: ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});
     const write = (d) => {
@@ -110,12 +118,12 @@ function startCompanion() {
         }
     });
     log(`started companion: ${companionArgs.join(' ')}`);
-    if (!opts['no-app']) openApp();
+    if (!opts['no-app'] && openWindow) openApp();
 }
 
-function maybeStart() {
+function maybeStart(openWindow) {
     if (Date.now() < nextStartAt) return;
-    startCompanion();
+    startCompanion(openWindow);
 }
 
 // How to start the map app: the installed Satiscope.exe itself, else the Electron binary from the electron
@@ -169,6 +177,7 @@ function state(s) {
 async function tick() {
     if (!(await gameRunning())) {
         missStreak = 0;
+        windowRule.reset();
         state('waiting for the game');
         return stopCompanion('game closed');
     }
@@ -177,10 +186,13 @@ async function tick() {
         missStreak = 0;
         state(`world ${session} loaded`);
         if (!child) {
-            if (companion) state(`world ${session} loaded, a companion already runs on port ${portOf()}: using it`);
-            else maybeStart();
+            if (companion) {
+                windowRule.seen(session);
+                state(`world ${session} loaded, a companion already runs on port ${portOf()}: using it`);
+            } else maybeStart(windowRule.opens(session));
         }
     } else if (session) {
+        windowRule.reset();
         state(`other world loaded (${session})`);
         stopCompanion(`world changed to ${session}`);
     } else {

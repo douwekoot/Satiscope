@@ -6,8 +6,11 @@
 
 export const MERGE_CM = 450;
 export const FEW_ITEMS = 3; // below this a floor is flagged `few` (stairs, a lone constructor), not dropped
-const MATCH_CM = 30000; // a saved floor name belongs to the floor whose centre is this near (xy) ...
+const MATCH_CM = 15000; // a saved floor name belongs to the floor whose centre is this near (xy; separate areas are further apart) ...
 const MATCH_Z_CM = 300; // ... and whose bottom is this near (z)
+
+/** Is `a` the same floor as `b`? Both { x, y, z } in cm, z the bottom. */
+export const sameFloor = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= MATCH_CM && Math.abs(a.z - b.z) <= MATCH_Z_CM;
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 
@@ -60,7 +63,7 @@ export function floorLevels(items, lifts = [], names = []) {
         const x = Math.round(l.reduce((a, m) => a + m.x, 0) / l.length), y = Math.round(l.reduce((a, m) => a + m.y, 0) / l.length);
         const z0 = Math.min(...zs);
         const mine = saved
-            .filter((n) => Math.abs(n.z - z0) <= MATCH_Z_CM && Math.hypot(n.x - x, n.y - y) <= MATCH_CM)
+            .filter((n) => sameFloor(n, {x, y, z: z0}))
             .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
         const machines = l.filter((m) => m.layer !== 'storage');
         return {

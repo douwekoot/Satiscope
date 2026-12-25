@@ -4,7 +4,7 @@
 // page share a crosshair: the parent holds { t, id } and every chart draws the line; the hovered one shows the tooltip.
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {C} from './theme.js';
-import {gapsOf} from './chartgaps.js';
+import {gapsOf, timeTicks} from './chartgaps.js';
 
 export const SERIES_STYLE = {
     solid: {dash: undefined, width: 2},
@@ -83,7 +83,7 @@ function useWidth() {
 /**
  * t: bucket times (ms); series: [{ key, label, values, color, line: solid|dashed|dotted, marker, step, unit, name(i) }];
  * from/to: x range; gapMs: a jump larger than this breaks the line; yMax/yMin fixed or derived; symmetric: centre on 0;
- * emptyText: shown when no series has a value (the frame is still drawn); events: [{ t, label }] drawn as red triangles on the baseline (fuse trips); hover: { t, id } shared; onHover(next).
+ * emptyText: shown when no series has a value (the frame is still drawn); events: [{ t, label }] drawn as red triangles on the baseline (no label: a fuse trip); hover: { t, id } shared; onHover(next).
  */
 export function TimeChart({
                               id,
@@ -129,6 +129,7 @@ export function TimeChart({
         return {lo: yMin, hi: yMax ?? niceMax(Math.max(1, ...all) * 1.1)};
     }, [series, symmetric, yMin, yMax]);
     const X = (x) => padL + ((x - from) / span) * pw;
+    const XP = (x) => Math.max(padL, X(x)); // the first bucket can begin before the range: its marks stand on the edge
     const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * ph;
 
     const paths = useMemo(() => series.map((s) => {
@@ -161,9 +162,7 @@ export function TimeChart({
     const ys = yTicks || [0, 1, 2, 3, 4].map((k) => lo + ((hi - lo) * k) / 4);
     const days = Math.max(1, Math.ceil(span / (24 * H) / Math.max(1, Math.floor(pw / 64)))); // whole days per label, so long periods do not overlap
     const tick = span <= 2 * H ? 15 * 60e3 : span <= 36 * H ? 4 * H : days * 24 * H;
-    const off = new Date().getTimezoneOffset() * 60e3; // ticks on local hours and midnights
-    const xs = [];
-    for (let x = Math.ceil((from - off) / tick) * tick + off; x <= to; x += tick) xs.push(x);
+    const xs = timeTicks(from, to, tick);
 
     // direct labels at the right end, nudged apart
     const ends = paths.filter((p) => p.last).map((p) => ({
@@ -186,7 +185,7 @@ export function TimeChart({
         if (Math.abs(t[n] - hover.t) <= gapMs) hi_ = n;
     }
     const own = hover?.id === id && hi_ >= 0;
-    const hx = hi_ >= 0 ? X(t[hi_]) : 0;
+    const hx = hi_ >= 0 ? XP(t[hi_]) : 0;
 
     const move = (e) => {
         const r = e.currentTarget.getBoundingClientRect();
@@ -254,16 +253,17 @@ export function TimeChart({
                         </g>
                     );
                 })}
-                {events.map((ev) => <Marker key={ev.t} kind="triangle" x={X(ev.t)} y={padT + ph - 6} color={C.red}
+                <defs><clipPath id={`plot-${id}`}><rect x={padL} y={0} width={pw} height={height}/></clipPath></defs>
+                {events.map((ev, i) => <Marker key={`${ev.t}-${i}`} kind="triangle" x={XP(ev.t)} y={padT + ph - 6} color={C.red}
                                             r={4}/>)}
                 {paths.map(({s, d, last}) => {
                     const st = SERIES_STYLE[s.line || 'solid'];
                     return (
                         <g key={s.key}>
-                            <path d={d} fill="none" stroke={s.color} strokeWidth={st.width} strokeDasharray={st.dash}
+                            <path d={d} clipPath={`url(#plot-${id})`} fill="none" stroke={s.color} strokeWidth={st.width} strokeDasharray={st.dash}
                                   strokeLinejoin="round"/>
                             {last && s.marker !== 'none' ?
-                                <Marker kind={s.marker} x={last.x} y={last.y} color={s.color}/> : null}
+                                <Marker kind={s.marker} x={Math.max(padL, last.x)} y={last.y} color={s.color}/> : null}
                         </g>
                     );
                 })}
@@ -294,8 +294,9 @@ export function TimeChart({
                             <b>{s.values[hi_] == null ? '–' : `${s.signed && s.values[hi_] > 0 ? '+' : ''}${nf(s.values[hi_], s.digits ?? digits)}${s.unit ?? ''}`}</b>
                         </div>
                     ))}
-                    {events.some((ev) => Math.abs(ev.t - t[hi_]) <= gapMs) ?
-                        <div className="ctiprow" style={{color: C.red}}><span>Fuse tripped †</span></div> : null}
+                    {[...new Set(events.filter((ev) => Math.abs(ev.t - t[hi_]) <= gapMs).map((ev) => ev.label ?? 'Fuse tripped †'))].map((l) => (
+                        <div key={l} className="ctiprow" style={{color: C.red}}><span>{l}</span></div>
+                    ))}
                 </div>
             ) : null}
         </div>

@@ -365,8 +365,10 @@ export default function Power({go}) {
         loadPct: g.n ? Math.round(g.loadSum / g.n) : 0,
     })).sort((a, b) => b.cap - a.cap);
 
-    const totalProdMW = gens.reduce((s, g) => s + g.mw, 0);
-    const gensOn = genList.filter((g) => g.state === 'producing').length;
+    const running = (l) => l.filter((g) => g.state === 'producing').length;
+    const gensOn = running(genList);
+    // The figures at the top are the whole grid's, whatever network is picked.
+    const totalProdMW = M.generators.reduce((s, g) => s + ((g.load || 0) / 100) * (g.cap || 0), 0);
 
     const unpoweredByArea = unpowered.filter(onNet).reduce((acc, u) => {
         if (u.area) acc[u.area] = (acc[u.area] || 0) + 1;
@@ -411,7 +413,7 @@ export default function Power({go}) {
             <Figs items={[
                 {k: 'u', label: 'Consumption', value: `${fmt(p.used)} MW`, sub: `${usePct}% of capacity`},
                 {k: 'm', label: 'Max consumption', value: `${fmt(p.peak)} MW`, sub: p.peak > p.cap ? <span style={{color: C.orange}}>{fmt(p.peak - p.cap)} MW above capacity</span> : null},
-                {k: 'p', label: 'Production', value: `${fmt(Math.round(totalProdMW))} MW`, sub: `${gensOn} of ${genList.length} generators`},
+                {k: 'p', label: 'Production', value: `${fmt(Math.round(totalProdMW))} MW`, sub: `${running(M.generators)} of ${M.generators.length} generators`},
                 {k: 'c', label: 'Capacity', value: `${fmt(p.cap)} MW`, sub: `${fmt(freeMW)} MW free`},
                 ...(fc?.power ? [{k: 'f', label: 'Limit in', value: limitText(fc.power)}] : []),
                 ...(fc?.battery && fc.battery.state !== 'none' ? [{k: 'b', label: 'Batteries', value: `${fmt(fc.battery.pct)}%`}] : []),

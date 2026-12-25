@@ -4,6 +4,7 @@ import {Button, Card, Empty, Flex, Segmented, Skeleton, Table} from 'antd';
 import {Legend, TimeChart} from '../chart.jsx';
 import {C} from '../theme.js';
 import {bytes, getServer, span} from './shared.jsx';
+import {tickScale} from './tickscale.js';
 
 const RANGES = [{label: '3 h', value: '3h'}, {label: '24 h', value: '24h'}, {label: '7 d', value: '7d'}];
 const REFRESH_MS = 30000;
@@ -40,6 +41,7 @@ function Chart({data, range, hover, setHover}) {
     ], [points]);
     const gapMs = Math.max(120000, ((data.to - data.from) / Math.max(1, points.length)) * 2.5);
     const slowAt = data.slowAt ?? 10;
+    const ticks = useMemo(() => tickScale(points), [points]);
     const label = RANGES.find((r) => r.value === range)?.label ?? range;
     return (
         <div className="sv-chartwrap">
@@ -54,8 +56,8 @@ function Chart({data, range, hover, setHover}) {
                 gapMs={gapMs}
                 height={150}
                 yMin={0}
-                yMax={30}
-                yTicks={[0, 10, 20, 30]}
+                yMax={ticks.at(-1)}
+                yTicks={ticks}
                 refLine={{value: slowAt, label: `Slow below ${slowAt} /s`}}
                 unit=" /s"
                 digits={1}

@@ -83,6 +83,12 @@ Name: "firewall"; Description: "Block FRM's port from your network (asks for adm
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
+[InstallDelete]
+; A shortcut you switched off this time goes away. Not in an update from inside the app, which asks nothing.
+Type: files; Name: "{userprograms}\Satiscope.lnk"; Tasks: not startmenu; Check: not Relaunch
+Type: files; Name: "{userdesktop}\Satiscope.lnk"; Tasks: not desktopicon; Check: not Relaunch
+Type: files; Name: "{userstartup}\Satiscope.lnk"; Tasks: not autostart; Check: not Relaunch
+
 [Icons]
 Name: "{userprograms}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: startmenu; IconFilename: "{app}\Satiscope.exe"; AppUserModelID: "local.satiscope"
 Name: "{userdesktop}\Satiscope"; Filename: "{app}\Satiscope.exe"; Tasks: desktopicon; IconFilename: "{app}\Satiscope.exe"; AppUserModelID: "local.satiscope"
@@ -302,6 +308,12 @@ end;
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
 begin
   if CurPageID <> wpInstalling then Confirm := False;
+  { Escape closes the open world list first. }
+  if (WorldMenu <> nil) and WorldMenu.Visible then
+  begin
+    CloseWorlds;
+    Cancel := False;
+  end;
 end;
 
 procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);

@@ -1,7 +1,7 @@
 // Settings: a section list on the left, one section's rows on the right. Options go through POST /api/settings and save
 // at once; each section has "Reset to recommended". The backups list comes from GET /api/backups, "Back up now" posts
 // /api/backups/now, "Restore" posts /api/backups/restore, save repair /api/repair, updates use /api/update/*. Doctor's snooze length is a browser setting (sc-doc-snooze).
-import {createContext, useCallback, useContext, useEffect, useState} from 'react';
+import {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {
     Alert,
     App as AntApp,
@@ -35,6 +35,7 @@ import {
 } from '@ant-design/icons';
 import {useCompanion, useRestartCountdown} from '../companion.jsx';
 import {useStore} from '../store.js';
+import {hotkeyOf} from '../shared.js';
 import {SNOOZE_DEFAULT, SNOOZE_OPTIONS} from '../doctorstate.jsx';
 import {withContext} from '../contextmenu.jsx';
 import {useMapDetail} from '../map/areaicon.jsx';
@@ -456,6 +457,8 @@ function RepairSection() {
     const [busy, setBusy] = useState(false);
     const [removing, setRemoving] = useState(null); // the player of the open removal dialog
     const [understood, setUnderstood] = useState(false);
+    const chosen = useRef(false); // you picked the save yourself
+    const asked = useRef(0); // only the answer to the newest question about the list counts
     const gameRunning = status?.mode !== 'demo' && !!(status?.online || status?.game?.running);
 
     const read = async (url) => {
@@ -465,12 +468,17 @@ function RepairSection() {
         return d;
     };
 
-    useEffect(() => {
+    const loadList = (keep) => {
+        const n = ++asked.current;
         read('/api/repair').then((d) => {
+            if (n !== asked.current) return;
             setList(d);
-            setSave(d.saves[0]?.id ?? null);
-        }).catch((e) => setList({saves: [], problem: e.message}));
-    }, []);
+            setSave((s) => ((keep || chosen.current) && d.saves.some((x) => x.id === s) ? s : d.saves[0]?.id ?? null));
+        }).catch((e) => n === asked.current && setList({saves: [], problem: e.message}));
+    };
+    // Again when the game closes, since it may just have written a save: the newest is picked unless you chose one.
+    useEffect(() => loadList(false), [gameRunning]);
+    const saveTime = list?.saves.find((s) => s.id === save)?.time; // the game may write the same file again
 
     useEffect(() => {
         if (!save) return undefined;
@@ -481,7 +489,7 @@ function RepairSection() {
         return () => {
             stale = true;
         };
-    }, [save]);
+    }, [save, saveTime]);
 
     const rows = (info?.players || []).map((p, i) => ({
         ...p, label: `Player ${i + 1}`,
@@ -501,6 +509,7 @@ function RepairSection() {
             try {
                 const d = await post('/api/repair', {save, player: p.id});
                 message.success(`Saved as ${d.name}`);
+                loadList(true); // the save you repaired stays picked
             } catch (e) {
                 message.error(e.message);
             } finally {
@@ -514,6 +523,7 @@ function RepairSection() {
         try {
             const d = await post('/api/repair', {save, player: removing.id, action: 'remove'});
             message.success(`Saved as ${d.name}`);
+            loadList(true); // the save you repaired stays picked
         } catch (e) {
             message.error(e.message);
         } finally {
@@ -533,7 +543,11 @@ function RepairSection() {
             {gameRunning ? <Alert type="warning" showIcon title="Close Satisfactory to repair a save."/> : null}
             {list.problem ? <Typography.Paragraph type="secondary">{list.problem}.</Typography.Paragraph> : null}
             <Row label="Save" wide>
-                <Select aria-label="Save" style={{width: '100%'}} value={save} onChange={setSave} disabled={busy}
+                <Select aria-label="Save" style={{width: '100%'}} value={save} disabled={busy}
+                        onChange={(id) => {
+                            chosen.current = true;
+                            setSave(id);
+                        }}
                         notFoundContent="No saves found"
                         options={list.saves.map((s) => ({value: s.id, label: `${s.name}, ${when(s.time)}`}))}/>
             </Row>
@@ -592,10 +606,10 @@ function HistorySection() {
                                                      })}/>}>
             <Row id="hist-on" label="Save history">
                 <Popconfirm title="Turn history off?"
-                            description="Deletes every stored sample for good."
+                            description="Deletes the stored history of every world for good."
                             okText="Turn off and delete" okButtonProps={{danger: true}} cancelText="Keep history"
                             disabled={!h.enabled}
-                            onConfirm={() => save({enabled: false, retentionDays: h.retentionDays})}>
+                            onConfirm={() => save({enabled: false, deleteStored: true})}>
                     <Switch id="hist-on" checked={h.enabled} onChange={h.enabled ? undefined : (enabled) => save({
                         enabled,
                         retentionDays: h.retentionDays
@@ -694,13 +708,6 @@ function MapSection() {
 
 /* Overlay: the small always-on-top minimap window (electron/main.cjs). The hotkey field records a key combination. */
 const OVERLAY_CORNERS = [{value: 'tl', label: 'Top left'}, {value: 'tr', label: 'Top right'}, {value: 'bl', label: 'Bottom left'}, {value: 'br', label: 'Bottom right'}];
-const KEY_NAMES = {' ': 'Space'};
-function hotkeyOf(e) {
-    const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
-    if (!/^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4]))$/.test(k)) return null;
-    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
-    return mods.length ? [...mods, KEY_NAMES[k] || k].join('+') : null;
-}
 
 function OverlaySlider({id, label, value, min, max, step, unit, onSave}) {
     const [v, setV] = useState(value);
@@ -727,7 +734,7 @@ function OverlaySection() {
     return (
         <Section title="Overlay"
                  reset={<ResetButton label="overlay" disabled={sameAs(o, {...d, enabled: o.enabled})}
-                                     onClick={() => save({...d, enabled: o.enabled})}/>}>
+                                     onClick={() => save({...d, enabled: undefined})}/>}>
             {inApp ? null : (
                 <Typography.Paragraph type="secondary">
                     The overlay is a window of the Satiscope desktop app. These settings apply when you use it.
@@ -923,7 +930,7 @@ const read = () => {
 
 export default function Settings() {
     const {message} = AntApp.useApp();
-    const {update} = useCompanion();
+    const {update, overlay} = useCompanion();
     const wide = Grid.useBreakpoint().md !== false;
     const [data, setData] = useState(null);
     const [err, setErr] = useState(null);
@@ -953,6 +960,9 @@ export default function Settings() {
     useEffect(() => {
         reload();
     }, [reload]);
+    useEffect(() => { // the overlay's hotkey changes its switch
+        if (overlay) setData((d) => d && {...d, overlay});
+    }, [overlay]);
 
     const sections = SECTIONS.filter((s) => s.key !== 'updates' || update);
     const [key, setKey] = useState(() => (SECTIONS.some((s) => s.key === read()) ? read() : 'alerts'));

@@ -5,6 +5,7 @@ import {message} from 'antd';
 
 import {setGuestScope, setWorldScope, storeKey} from './worldscope.js';
 import {configureBoard, loadBoard, noteBoard} from './boardstore.js';
+import {onStoreFail} from './store.js';
 import GuestEnded from './guestended.jsx';
 import GuestWelcome from './guestwelcome.jsx';
 
@@ -59,6 +60,7 @@ export function CompanionProvider({children}) {
     const [updatedAt, setUpdatedAt] = useState(null);
     const [staticAt, setStaticAt] = useState(0); // changes when the companion has reloaded the static layers
     const [refreshing, setRefreshing] = useState(false);
+    const [overlay, setOverlay] = useState(null); // the overlay options after a change (the hotkey, another window)
     const [update, setUpdate] = useState(null); // /api/update: { current, available, latest, error, busy, tokenSet, canInstall }; null when not offered
     const [unreachable, setUnreachable] = useState(false);
     const [ended, setEnded] = useState(null); // a friend's link whose host stopped answering: 'stopped' | 'rejected'
@@ -108,6 +110,7 @@ export function CompanionProvider({children}) {
     useEffect(() => {
         let closed = false;
         gone.current = false;
+        onStoreFail(message.error);
         meP.current = whoAmI().then((d) => {
             guestRef.current = d;
             configureBoard({guest: d, notify: message});
@@ -182,6 +185,7 @@ export function CompanionProvider({children}) {
             alertListeners.current.forEach((fn) => fn(d));
         });
         on('static', (d) => setStaticAt(d.at));
+        on('settings', (d) => d.overlay && setOverlay(d.overlay));
         on('update', (d) => setUpdate(d));
         on('server', (d) => setServer(d));
         on('plugins', (d) => setPlugins(d));
@@ -275,9 +279,9 @@ export function CompanionProvider({children}) {
     const value = useMemo(
         () => ({
             status, live: match, tips: away ? [] : tips, alerts: away ? [] : alerts, connected, updatedAt, staticAt,
-            refresh, refreshing, onAlerts, update, server, guest: me ?? null, polling, plugins,
+            refresh, refreshing, onAlerts, update, server, guest: me ?? null, polling, plugins, overlay,
         }),
-        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server, me, polling, plugins],
+        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server, me, polling, plugins, overlay],
     );
     // Nothing renders before the first status: until it names the world, a page could write into the wrong one's stores.
     return <Ctx.Provider value={value}>{(status || unreachable) && me !== undefined && (boardReady || unreachable) ? (ended ? <GuestEnded kind={ended} world={status?.health?.world} updatedAt={updatedAt} onRetry={retry} retrying={retrying}/> : me?.general && !welcomed ? <GuestWelcome world={status?.health?.world} scope={me.scope} onOpen={welcome}/> : children) : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;

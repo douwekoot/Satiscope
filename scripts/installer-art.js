@@ -207,6 +207,7 @@ const IMAGES = {
     'check-off': [16, 16, icon(16, '<path fill="none" stroke="#6b6b70" d="M.5.5h15v15H.5z"/>')],
     'radio-on': [16, 16, icon(16, '<circle cx="8" cy="8" r="8" fill="#f5f5f5"/><circle cx="8" cy="8" r="3" fill="#1d1d1d"/>')],
     'radio-off': [16, 16, icon(16, '<circle cx="8" cy="8" r="7.5" fill="none" stroke="#6b6b70"/>')],
+    chevron: [16, 16, icon(16, '<path d="M4 6l4 4 4-4" fill="none" stroke="#d4d4d4" stroke-width="1.5"/>')],
     'state-wait': [16, 16, icon(16, '<circle cx="8" cy="8" r="2" fill="#6b6b70"/>')],
     'state-now': [16, 16, icon(16, '<circle cx="8" cy="8" r="6" fill="none" stroke="#6b6b70" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#3a8ea3" stroke-width="2"/>')],
     'state-ok': [16, 16, icon(16, '<path d="M3 8.3l3.3 3.3L13 4.8" fill="none" stroke="#d4d4d4" stroke-width="2"/>')],

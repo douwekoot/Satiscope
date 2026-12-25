@@ -28,3 +28,25 @@ export function duration(ms) {
 }
 
 export const when = (t) => (t ? new Date(t).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '–');
+
+/* What a train is doing. One you drive by hand and left outside a station is parked, like one read from a save. */
+export const trainState = (t) => (t.derailed ? 'derailed' : t.saved ? 'saved' : t.speed > 0 ? 'moving' : t.docked ? 'docked' : t.manual ? 'saved' : 'stopped');
+
+/* Everything a container holds, one entry per item, most first. `stock` has one entry per stack. */
+export function itemsHeld(stock) {
+    const sum = new Map();
+    for (const [item, n] of stock || []) sum.set(item, (sum.get(item) ?? 0) + n);
+    return [...sum].map(([item, n]) => ({item, n})).sort((a, b) => b.n - a.n);
+}
+
+/* A page's own file could not be loaded: replaced by an update, or the companion is away. Only a reload gets it. */
+export const isLoadError = (e) => /dynamically imported module|importing a module script failed|unable to preload css/i.test(String(e?.message ?? e));
+
+/* A pressed key combination as "Ctrl+Alt+M", or null. The key's place on the keyboard (`code`) helps where Shift or
+   Alt makes it type another character. */
+export function hotkeyOf(e) {
+    const ok = (k) => /^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4]))$/.test(k);
+    const k = [e.key.length === 1 ? e.key.toUpperCase() : e.key, String(e.code ?? '').replace(/^(Key|Digit)/, '')].find(ok);
+    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
+    return k && mods.length ? [...mods, k].join('+') : null;
+}

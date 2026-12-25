@@ -194,8 +194,8 @@ export function placeClear(pt, obstacles) {
  * container) and are drawn with that object's own mark; the others are a line of machines (a doctor root cause, or the
  * backed-up lines of one area). `red` is no power or derailed.
  */
-/** A train that stands still outside a station. One read from a save is only parked: a save has no speed. */
-export const isStopped = (t) => !t.derailed && !t.saved && !t.speed && !t.docked;
+/** A train that stands still outside a station. One driven by hand or read from a save (no speed) is only parked. */
+export const isStopped = (t) => !t.derailed && !t.saved && !t.manual && !t.speed && !t.docked;
 
 export function mapProblems(M, types) {
     const out = [];
@@ -344,3 +344,15 @@ export function planOf(M, scale, d, {shown = () => true, keep = new Set(), iconA
 
     return {band, level, hidden, badges, icons, marks, diagIds};
 }
+
+/** The scale that fits points (metres) into a window with `padM` around them, never tighter than 150 x 100 m. The left, right and bottom px stay free. */
+export function scaleFor(pts, padM, {w, h}, {left = 0, right = 0, bottom = 0} = {}) {
+    const span = (i) => Math.max(...pts.map((p) => p[i])) - Math.min(...pts.map((p) => p[i])) + 2 * padM;
+    return Math.min((w - left - right) / Math.max(span(0), 150), (h - bottom) / Math.max(span(1), 100));
+}
+
+/** Does an area you drew show its name plate: not when it is wider than the box, unless the area is picked. Widths in px. */
+export const plateShown = (textW, boxW, {on, quiet}) => on || (!quiet && textW + 10 <= boxW);
+
+/** Degrees from one heading to another the shortest way round, -180 to 180, however often either went round. */
+export const turnBetween = (from, to) => ((((to - from + 180) % 360) + 360) % 360) - 180;

@@ -7,7 +7,7 @@ import {C} from './theme.js';
 import {Figs} from './parts.jsx';
 import {fmt} from './common.jsx';
 import {Legend, TimeChart} from './chart.jsx';
-import {S, getHistory} from './history.jsx';
+import {S, gapOf, getHistory} from './history.jsx';
 import Period from './recapperiod.jsx';
 
 /* Line colours of the in-game power graph, matching Power.jsx. */
@@ -43,7 +43,7 @@ function factsOf(s) {
     for (const ev of s.events || []) {
         const span = Math.max(1, Math.round((ev.to - ev.from) / 60000));
         if (ev.kind === 'fuseTripped') {
-            out.push({kind: 'red', text: `A fuse tripped at ${hm(ev.from)}${ev.to > ev.from ? ` and was restored after ${span} min` : ''}.`});
+            out.push({kind: 'red', text: `A fuse tripped at ${hm(ev.from)}${ev.to >= s.endT ? ' and was still out at the last sample' : ev.to > ev.from ? ` and was restored after ${span} min` : ''}.`});
         } else if (ev.kind === 'trainsDerailed') {
             out.push({kind: 'red', text: `${ev.max} train${ev.max > 1 ? 's' : ''} derailed around ${hm(ev.from)}.`});
         } else if (ev.kind === 'trainsStuck') {
@@ -120,6 +120,7 @@ function tableRowsOf(s) {
 export default function SessionRecap({open, onClose}) {
     const [state, setState] = useState('loading');
     const [sessions, setSessions] = useState([]);
+    const [info, setInfo] = useState(null); // /api/history/info: recording or not, seconds per sample
     const [selId, setSelId] = useState(null);
     const [chart, setChart] = useState(null);
     const [hover, setHover] = useState(null);
@@ -129,11 +130,12 @@ export default function SessionRecap({open, onClose}) {
         if (!open) return;
         let dead = false;
         setState('loading');
+        const about = fetch('/api/history/info').then((r) => (r.ok ? r.json() : null)).catch(() => null);
         fetch('/api/history/sessions?limit=5')
             .then(async (r) => {
                 if (dead) return;
-                if (r.status === 503) {
-                    setState('off');
+                if (r.status === 503) { // the database could not be opened
+                    setState('none');
                     return;
                 }
                 if (!r.ok) {
@@ -141,10 +143,13 @@ export default function SessionRecap({open, onClose}) {
                     return;
                 }
                 const d = await r.json();
+                const i = await about;
+                if (dead) return;
                 const list = d?.sessions || [];
+                setInfo(i);
                 setSessions(list);
                 setSelId(list[0]?.id ?? null);
-                setState('ok');
+                setState(!list.length && i?.active === false ? 'off' : 'ok');
             })
             .catch(() => !dead && setState('error'));
         return () => {
@@ -231,6 +236,7 @@ export default function SessionRecap({open, onClose}) {
                        options={[{value: 'session', label: 'Sessions'}, {value: 'away', label: 'While away'}, {value: 'week', label: 'Week'}]}/>
             {state === 'loading' ? <Skeleton active paragraph={{rows: 6}}/>
                 : state === 'off' ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="History is off in Settings."/>
+                : state === 'none' ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="History is not available on this PC."/>
                 : state === 'error' ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Could not load session history."/>
                 : !s ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No play sessions recorded yet."/>
                 : tab !== 'session' ? <Period kind={tab} sessions={sessions}/>
@@ -267,7 +273,7 @@ export default function SessionRecap({open, onClose}) {
                                     series={series}
                                     from={chart.from}
                                     to={chart.to}
-                                    gapMs={Math.max(chart.stepSeconds || 60, 60) * 2500}
+                                    gapMs={gapOf(chart, info)}
                                     unit=" MW"
                                     digits={0}
                                     height={150}

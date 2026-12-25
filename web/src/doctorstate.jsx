@@ -10,6 +10,7 @@ import {useEffect} from 'react';
 import {App as AntApp, Button} from 'antd';
 import dayjs from 'dayjs';
 import {useStore} from './store.js';
+import {undoHidden} from './hidden.js';
 import {doctorGone, followSeen, staleTicks} from './doctorseen.js';
 import {canWriteBoard} from './boardstore.js';
 import {useCompanion} from './companion.jsx';
@@ -30,14 +31,14 @@ export function useDoctorActions() {
     const [hid, setHid] = useStore('sc-hidden', {});
     const [snoozeMin] = useStore('sc-doc-snooze', SNOOZE_DEFAULT);
     const apply = (d, how, until, text) => {
-        const before = hid;
-        const k = hidKey(d.key);
-        setHid({...hid, [k]: {how, until: until?.label, at: until?.at}});
+        const next = {...hid, [hidKey(d.key)]: {how, until: until?.label, at: until?.at}};
+        const undo = undoHidden(hid, next, setHid);
+        setHid(next);
         const mk = `doc-${how}-${Date.now()}`;
         message[how === 'fixed' ? 'success' : 'info']({
             key: mk, duration: 6,
             content: <span><b>{HOW[how]}.</b> {text} <Button size="small" type="link" onClick={() => {
-                setHid(before);
+                undo();
                 message.destroy(mk);
             }}>Undo</Button></span>,
         });
