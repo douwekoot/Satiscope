@@ -78,18 +78,14 @@ Compatible with any world and any mod list with FRM installed. Not affiliated wi
 ### Prerequisites
 
 * Windows 10 or 11 with Satisfactory 1.0 or later
-* [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (the installer can set it up for you)
+* [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (included in installer)
 * From source only: [Node.js](https://nodejs.org/) 22.13 or later (24 recommended)
 
 ### Installer (recommended)
 
-Download `Satiscope-Setup-<version>.exe` from [Releases](https://github.com/douwekoot/Satiscope/releases) and run it. Windows SmartScreen may warn because the installer isn't code-signed (*More info → Run anyway*).
+Download `Satiscope-Setup-<version>.exe` from [Releases](https://github.com/douwekoot/Satiscope/releases).
 
-Satiscope takes the machine models for the 3D map and the Rebuild page from your own game, in the background while the game is closed. The first time, it downloads the Oodle library that reads the game's files from [OodleUE](https://github.com/WorkingRobot/OodleUE).
-
-Only your PC can reach Satiscope unless you turn on sharing, and it never uses or sends the FRM auth token.
-
-Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub for updates automatically. Animations stop while the window is not focused; change that in **Settings → Display**.
+Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub for updates automatically.
 
 ### From source
 
