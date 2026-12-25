@@ -1135,22 +1135,24 @@ test('Resources shows an item made and used over time', async ({page}) => {
     expect(errors).toEqual([]);
 });
 
-test('Overview opens Recap with figures and power chart from history', async ({page}) => {
+test('Overview switches between its pages; Recap has figures and power chart from history', async ({page}) => {
     const errors = await openApp(page, '#/overview');
     await expect(page.getByRole('heading', {name: 'Overview'})).toBeVisible();
-    await page.getByRole('button', {name: 'Recap'}).click();
-    const modal = page.locator('.ant-modal');
-    await expect(modal).toBeVisible();
-    await expect(modal.getByText('Active play')).toBeVisible();
-    await expect(modal.getByText('What changed')).toBeVisible();
-    await expect(modal.getByText('Power over the session')).toBeVisible();
-    await expect(modal.getByText('Session figures')).toBeVisible();
-    await modal.getByText('While away').click();
-    await expect(modal.getByText(/^Since /)).toBeVisible();
-    await modal.getByText('Week', {exact: true}).click();
-    await expect(modal.getByText('Played per day')).toBeVisible();
-    await modal.getByRole('button', {name: 'Close', exact: true}).last().click();
-    await expect(modal).toBeHidden();
+    const tabs = page.locator('.ovtabs');
+    for (const name of ['Flow', 'Timeline', 'Overview', 'Recap']) {
+        await tabs.getByText(name, {exact: true}).click();
+        await expect(page.getByRole('heading', {name, level: 1})).toBeVisible();
+        await expect(tabs.locator('.ant-segmented-item-selected')).toHaveText(name);
+    }
+    const recap = page.locator('.content');
+    await expect(recap.getByText('Active play')).toBeVisible();
+    await expect(recap.getByText('What changed')).toBeVisible();
+    await expect(recap.getByText('Power over the session')).toBeVisible();
+    await expect(recap.getByText('Session figures')).toBeVisible();
+    await recap.getByText('While away').click();
+    await expect(recap.getByText(/^Since /)).toBeVisible();
+    await recap.getByText('Week', {exact: true}).click();
+    await expect(recap.getByText('Played per day')).toBeVisible();
     expect(errors).toEqual([]);
 });
 
@@ -1206,8 +1208,9 @@ test('Multiplayer lists the players and shows the online one on the map', async 
 });
 
 test('Flow draws what the factory moves, follows the picked item and opens its machines on the map', async ({page}) => {
+    await page.setViewportSize({width: 1280, height: 800}); // the ribbon hovered below is inside the flow box
     const errors = await openApp(page, '#/overview');
-    await page.getByRole('button', {name: 'Flow', exact: true}).click();
+    await page.locator('.ovtabs').getByText('Flow', {exact: true}).click();
     await expect(page.getByRole('heading', {name: 'Flow'})).toBeVisible();
     const detail = page.locator('.flowdetail');
     await expect(detail.locator('.ant-card-head-title')).toHaveText('Copper Ingot'); // the item that is shortest

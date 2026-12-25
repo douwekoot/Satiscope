@@ -69,7 +69,7 @@
     background: var(--raised) !important;
 }
 
-.content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner) {
+.content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner, .ovtabs) {
     margin: 24px;
 }
 
@@ -102,26 +102,10 @@
     flex: none;
 }
 
-.pgright {
+/* The switch between Overview's four pages (ovtabs.jsx). */
+.ovtabs {
     justify-content: flex-end;
-    background: var(--surface); /* the track below is the page's own ground, so it needs a lighter band */
-}
-
-/* A toolbar's buttons as one joined track, like the Items / Containers / Plans switch. They stay buttons. */
-.btntrack {
-    display: flex;
-    gap: 2px;
-    padding: 2px;
-    background: var(--ground);
-}
-
-.btntrack .ant-btn {
-    height: 28px;
-    color: var(--text3);
-}
-
-.btntrack .ant-btn:hover, .btntrack .ant-btn:focus-visible {
-    color: var(--text) !important;
+    background: var(--surface);
 }
 
 :is(.pgfill, .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
@@ -344,11 +328,11 @@ button.fig:hover {
 }
 
 /* In a window the strip is narrow: the note goes under the figure. */
-.ant-modal .fig-v {
+.recappage .fig-v, .ant-modal .fig-v {
     white-space: normal;
 }
 
-.ant-modal .fig-v em {
+.recappage .fig-v em, .ant-modal .fig-v em {
     display: block;
     margin-left: 0;
     line-height: 18px;
@@ -891,7 +875,7 @@ button.fig:hover {
         line-height: 40px;
     }
 
-    .content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner) {
+    .content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner, .ovtabs) {
         margin: 12px;
     }
 
