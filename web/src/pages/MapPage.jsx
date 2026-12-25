@@ -1591,25 +1591,31 @@ export default function MapPage({go}) {
                 importPins(e.target.files?.[0]);
                 e.target.value = '';
             }} aria-label="Import pins file"/>
-            <Tooltip title="Problems only fades everything that is fine">
-                <span onContextMenu={withContext([{
-                    key: 't',
-                    icon: onlyProblems ? <EyeOutlined/> : <EyeInvisibleOutlined/>,
-                    label: onlyProblems ? 'Show everything' : 'Problems only'
-                }], () => setOnlyProblems(!onlyProblems))}>
-                    <Segmented id="only-problems" value={onlyProblems ? 'problems' : 'all'} aria-label="What the map shows"
-                               onChange={(v) => setOnlyProblems(v === 'problems')}
-                               options={[{value: 'all', label: 'All'}, {value: 'problems', label: 'Problems only'}]}/>
-                </span>
-            </Tooltip>
-            {guest ? null : <Segmented id="map-view" value={view3d ? '3d' : '2d'} aria-label="Map view"
-                                       onChange={(v) => setView3d(v === '3d')}
-                                       options={[{value: '2d', label: '2D'}, {value: '3d', label: '3D', disabled: !!(placing || edit)}]}/>}
-            <Button icon={showPanel ? <RightOutlined/> : <LeftOutlined/>} aria-expanded={showPanel}
-                    style={{marginInlineStart: 'auto'}} onClick={() => setPanelOpen(!showPanel)}
-                    onContextMenu={withContext([{key: 'reset', icon: <UndoOutlined/>, label: 'Reset layers'}],
-                        () => setLayers(LAYERS0))}>{showPanel ? 'Hide panel' : <>Key and layers{anyFilter ?
-                <Badge dot color={C.text} offset={[4, -8]}/> : null}</>}</Button>
+            <Flex className="mapbar-end" gap={8}>
+                <Flex gap={8}>
+                    <Tooltip title="Problems only fades everything that is fine">
+                        <span onContextMenu={withContext([{
+                            key: 't',
+                            icon: onlyProblems ? <EyeOutlined/> : <EyeInvisibleOutlined/>,
+                            label: onlyProblems ? 'Show everything' : 'Problems only'
+                        }], () => setOnlyProblems(!onlyProblems))}>
+                            <Segmented id="only-problems" value={onlyProblems ? 'problems' : 'all'} aria-label="What the map shows"
+                                       onChange={(v) => setOnlyProblems(v === 'problems')}
+                                       options={[{value: 'all', label: 'All'}, {value: 'problems', label: 'Problems only'}]}/>
+                        </span>
+                    </Tooltip>
+                    {guest ? null : <Segmented id="map-view" value={view3d ? '3d' : '2d'} aria-label="Map view"
+                                               onChange={(v) => setView3d(v === '3d')}
+                                               options={[{value: '2d', label: '2D'}, {value: '3d', label: '3D', disabled: !!(placing || edit)}]}/>}
+                </Flex>
+                <Flex className={showPanel ? 'mapbar-panel open' : 'mapbar-panel'} justify="flex-end">
+                    <Button icon={showPanel ? <RightOutlined/> : <LeftOutlined/>} aria-expanded={showPanel}
+                            onClick={() => setPanelOpen(!showPanel)}
+                            onContextMenu={withContext([{key: 'reset', icon: <UndoOutlined/>, label: 'Reset layers'}],
+                                () => setLayers(LAYERS0))}>{showPanel ? 'Hide panel' : <>Key and layers{anyFilter ?
+                        <Badge dot color={C.text} offset={[4, -8]}/> : null}</>}</Button>
+                </Flex>
+            </Flex>
         </Flex>
     );
     const sidePanel = showPanel ? (

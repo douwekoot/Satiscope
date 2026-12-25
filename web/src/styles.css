@@ -619,6 +619,17 @@ html.electron #root {
     min-height: 32px;
 }
 
+/* The view switches sit at the right, inside the map's edge; the panel button keeps to the side panel. */
+.mapbar-end {
+    margin-inline-start: auto;
+}
+
+@media (min-width: 961px) {
+    .mapbar-panel.open {
+        width: 281px; /* panel 300px less the bar's 24px padding, plus 5px so the switches line up with the zoom buttons */
+    }
+}
+
 .content.mappage {
     padding: 12px 8px 8px;
     gap: 10px;
