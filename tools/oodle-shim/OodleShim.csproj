@@ -1,0 +1,10 @@
+<!-- Takes the place of the OodleSharp package that CUE4Parse depends on. That package is a copy of Epic's Oodle
+     source under an MIT label, so it must not ship. CUE4Parse only needs the type to exist: tools/shared/OodleNative.cs
+     swaps in the real library before anything is decompressed. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>OodleSharp</AssemblyName>
+    <Version>0.0.1</Version>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,2661 @@
+[
+  {
+    "ID": "Build_SmelterMk1_C_2146958926",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72250.328125,
+      "y": 260126.6875,
+      "z": -2684.630126953125,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 30,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 30,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2146958577",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72250.328125,
+      "y": 260626.6875,
+      "z": -2684.630126953125,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 15.05882453918457,
+        "MaxProd": 30,
+        "ProdPercent": 50.1960817972819
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 15.05882453918457,
+        "MaxConsumed": 30,
+        "ConsPercent": 50.1960817972819
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 99,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 50.196083068847656,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_FoundryMk1_C_2147173890",
+    "Name": "Foundry",
+    "ClassName": "Build_FoundryMk1_C",
+    "location": {
+      "x": -89430.78125,
+      "y": 123576.203125,
+      "z": -3787.2919921875,
+      "rotation": 130.00000131878625,
+      "pitch": 0
+    },
+    "Recipe": "Steel Ingot",
+    "RecipeClassName": "Recipe_IngotSteel_C",
+    "production": [
+      {
+        "Name": "Steel Ingot",
+        "ClassName": "Desc_SteelIngot_C",
+        "Amount": 3,
+        "MaxAmount": 100,
+        "CurrentProd": 14.823530197143555,
+        "MaxProd": 45,
+        "ProdPercent": 32.941178215874565
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 3,
+        "MaxAmount": 100,
+        "CurrentConsumed": 14.823530197143555,
+        "MaxConsumed": 45,
+        "ConsPercent": 32.941178215874565
+      },
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 3,
+        "MaxAmount": 100,
+        "CurrentConsumed": 14.823530197143555,
+        "MaxConsumed": 45,
+        "ConsPercent": 32.941178215874565
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      },
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 3,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [],
+    "Productivity": 32.94117736816406,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 16,
+      "MaxPowerConsumed": 16
+    }
+  },
+  {
+    "ID": "Build_FoundryMk1_C_2145594423",
+    "Name": "Foundry",
+    "ClassName": "Build_FoundryMk1_C",
+    "location": {
+      "x": 209486.109375,
+      "y": 157324.609375,
+      "z": 8119.4931640625,
+      "rotation": 310.0000013187863,
+      "pitch": 0
+    },
+    "Recipe": "Steel Ingot",
+    "RecipeClassName": "Recipe_IngotSteel_C",
+    "production": [
+      {
+        "Name": "Steel Ingot",
+        "ClassName": "Desc_SteelIngot_C",
+        "Amount": 3,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 45,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 3,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 45,
+        "ConsPercent": 0
+      },
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 3,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 45,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [],
+    "OutputInventory": [],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": -1,
+      "CircuitID": -1,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
+  },
+  {
+    "ID": "Build_ConstructorMk1_C_2147437970",
+    "Name": "Constructor",
+    "ClassName": "Build_ConstructorMk1_C",
+    "location": {
+      "x": -57370.27734375,
+      "y": 270356.0625,
+      "z": -3849.1435546875,
+      "rotation": 170.00000263622633,
+      "pitch": 0
+    },
+    "Recipe": "Concrete",
+    "RecipeClassName": "Recipe_Concrete_C",
+    "production": [
+      {
+        "Name": "Concrete",
+        "ClassName": "Desc_Cement_C",
+        "Amount": 1,
+        "MaxAmount": 500,
+        "CurrentProd": 0,
+        "MaxProd": 15,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Limestone",
+        "ClassName": "Desc_Stone_C",
+        "Amount": 3,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 45,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Limestone",
+        "ClassName": "Desc_Stone_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Concrete",
+        "ClassName": "Desc_Cement_C",
+        "Amount": 500,
+        "MaxAmount": 500
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": -1,
+      "CircuitID": -1,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
+  },
+  {
+    "ID": "Build_ConstructorMk1_C_2146789913",
+    "Name": "Constructor",
+    "ClassName": "Build_ConstructorMk1_C",
+    "location": {
+      "x": -71150.328125,
+      "y": 259526.6875,
+      "z": -3684.625,
+      "rotation": 0,
+      "pitch": 0
+    },
+    "Recipe": "Iron Rod",
+    "RecipeClassName": "Recipe_IronRod_C",
+    "production": [
+      {
+        "Name": "Iron Rod",
+        "ClassName": "Desc_IronRod_C",
+        "Amount": 1,
+        "MaxAmount": 200,
+        "CurrentProd": 10,
+        "MaxProd": 15,
+        "ProdPercent": 66.66666666666666
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 10,
+        "MaxConsumed": 15,
+        "ConsPercent": 66.66666666666666
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Rod",
+        "ClassName": "Desc_IronRod_C",
+        "Amount": 199,
+        "MaxAmount": 200
+      }
+    ],
+    "Productivity": 66.66667175292969,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 4,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_OilRefinery_C_2147034852",
+    "Name": "Refinery",
+    "ClassName": "Build_OilRefinery_C",
+    "location": {
+      "x": -233648.265625,
+      "y": 84922.8828125,
+      "z": -1594.5926513671875,
+      "rotation": 19.99999953283185,
+      "pitch": 0
+    },
+    "Recipe": "Residual Rubber",
+    "RecipeClassName": "Recipe_ResidualRubber_C",
+    "production": [
+      {
+        "Name": "Rubber",
+        "ClassName": "Desc_Rubber_C",
+        "Amount": 2,
+        "MaxAmount": 200,
+        "CurrentProd": 15,
+        "MaxProd": 15,
+        "ProdPercent": 100
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Polymer Resin",
+        "ClassName": "Desc_PolymerResin_C",
+        "Amount": 4,
+        "MaxAmount": 200,
+        "CurrentConsumed": 30,
+        "MaxConsumed": 30,
+        "ConsPercent": 100
+      },
+      {
+        "Name": "Water",
+        "ClassName": "Desc_Water_C",
+        "Amount": 4,
+        "MaxAmount": 50,
+        "CurrentConsumed": 30,
+        "MaxConsumed": 30,
+        "ConsPercent": 100
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Polymer Resin",
+        "ClassName": "Desc_PolymerResin_C",
+        "Amount": 9,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Water",
+        "ClassName": "Desc_Water_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "OutputInventory": [],
+    "Productivity": 100,
+    "ManuSpeed": 75,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 20.509784698486328,
+      "MaxPowerConsumed": 20.509784698486328
+    }
+  },
+  {
+    "ID": "Build_OilRefinery_C_2146931613",
+    "Name": "Refinery",
+    "ClassName": "Build_OilRefinery_C",
+    "location": {
+      "x": -36049.52734375,
+      "y": 169104.53125,
+      "z": 16626.34765625,
+      "rotation": 270,
+      "pitch": 0
+    },
+    "Recipe": "Smokeless Powder",
+    "RecipeClassName": "Recipe_GunpowderMK2_C",
+    "production": [
+      {
+        "Name": "Smokeless Powder",
+        "ClassName": "Desc_GunpowderMK2_C",
+        "Amount": 2,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 20,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Black Powder",
+        "ClassName": "Desc_Gunpowder_C",
+        "Amount": 2,
+        "MaxAmount": 200,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 20,
+        "ConsPercent": 0
+      },
+      {
+        "Name": "Heavy Oil Residue",
+        "ClassName": "Desc_HeavyOilResidue_C",
+        "Amount": 1,
+        "MaxAmount": 50,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 10,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Black Powder",
+        "ClassName": "Desc_Gunpowder_C",
+        "Amount": 200,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Heavy Oil Residue",
+        "ClassName": "Desc_HeavyOilResidue_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Smokeless Powder",
+        "ClassName": "Desc_GunpowderMK2_C",
+        "Amount": 99,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 30
+    }
+  },
+  {
+    "ID": "Build_Packager_C_2144446666",
+    "Name": "Packager",
+    "ClassName": "Build_Packager_C",
+    "location": {
+      "x": -239800.734375,
+      "y": 74759.9140625,
+      "z": -1073.2208251953125,
+      "rotation": 49.999998681213754,
+      "pitch": 0
+    },
+    "Recipe": "Packaged Oil",
+    "RecipeClassName": "Recipe_PackagedCrudeOil_C",
+    "production": [
+      {
+        "Name": "Packaged Oil",
+        "ClassName": "Desc_PackagedOil_C",
+        "Amount": 2,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 30,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Crude Oil",
+        "ClassName": "Desc_LiquidOil_C",
+        "Amount": 2,
+        "MaxAmount": 50,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 30,
+        "ConsPercent": 0
+      },
+      {
+        "Name": "Empty Canister",
+        "ClassName": "Desc_FluidCanister_C",
+        "Amount": 2,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 30,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Crude Oil",
+        "ClassName": "Desc_LiquidOil_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      },
+      {
+        "Name": "Empty Canister",
+        "ClassName": "Desc_FluidCanister_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Packaged Oil",
+        "ClassName": "Desc_PackagedOil_C",
+        "Amount": 99,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 10
+    }
+  },
+  {
+    "ID": "Build_ManufacturerMk1_C_2142148505",
+    "Name": "Manufacturer",
+    "ClassName": "Build_ManufacturerMk1_C",
+    "location": {
+      "x": -43449.52734375,
+      "y": 166604.53125,
+      "z": 17026.34765625,
+      "rotation": 270,
+      "pitch": 0
+    },
+    "Recipe": "Modular Engine",
+    "RecipeClassName": "Recipe_SpaceElevatorPart_4_C",
+    "production": [
+      {
+        "Name": "Modular Engine",
+        "ClassName": "Desc_SpaceElevatorPart_4_C",
+        "Amount": 1,
+        "MaxAmount": 50,
+        "CurrentProd": 0,
+        "MaxProd": 2.5,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Motor",
+        "ClassName": "Desc_Motor_C",
+        "Amount": 2,
+        "MaxAmount": 50,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 5,
+        "ConsPercent": 0
+      },
+      {
+        "Name": "Rubber",
+        "ClassName": "Desc_Rubber_C",
+        "Amount": 15,
+        "MaxAmount": 200,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 37.5,
+        "ConsPercent": 0
+      },
+      {
+        "Name": "Smart Plating",
+        "ClassName": "Desc_SpaceElevatorPart_1_C",
+        "Amount": 2,
+        "MaxAmount": 50,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 5,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Motor",
+        "ClassName": "Desc_Motor_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      },
+      {
+        "Name": "Rubber",
+        "ClassName": "Desc_Rubber_C",
+        "Amount": 200,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Smart Plating",
+        "ClassName": "Desc_SpaceElevatorPart_1_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Modular Engine",
+        "ClassName": "Desc_SpaceElevatorPart_4_C",
+        "Amount": 50,
+        "MaxAmount": 50
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 250,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 184.67628479003906
+    }
+  },
+  {
+    "ID": "Build_ManufacturerMk1_C_2146874928",
+    "Name": "Manufacturer",
+    "ClassName": "Build_ManufacturerMk1_C",
+    "location": {
+      "x": -42949.52734375,
+      "y": 165404.53125,
+      "z": 19026.349609375,
+      "rotation": 0,
+      "pitch": 0
+    },
+    "Recipe": "Computer",
+    "RecipeClassName": "Recipe_Computer_C",
+    "production": [
+      {
+        "Name": "Computer",
+        "ClassName": "Desc_Computer_C",
+        "Amount": 1,
+        "MaxAmount": 50,
+        "CurrentProd": 0.06862745434045792,
+        "MaxProd": 2.5,
+        "ProdPercent": 2.7450981736183167
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Circuit Board",
+        "ClassName": "Desc_CircuitBoard_C",
+        "Amount": 4,
+        "MaxAmount": 200,
+        "CurrentConsumed": 0.27450981736183167,
+        "MaxConsumed": 10,
+        "ConsPercent": 2.7450981736183167
+      },
+      {
+        "Name": "Cable",
+        "ClassName": "Desc_Cable_C",
+        "Amount": 8,
+        "MaxAmount": 200,
+        "CurrentConsumed": 0.5490196347236633,
+        "MaxConsumed": 20,
+        "ConsPercent": 2.7450981736183167
+      },
+      {
+        "Name": "Plastic",
+        "ClassName": "Desc_Plastic_C",
+        "Amount": 16,
+        "MaxAmount": 200,
+        "CurrentConsumed": 1.0980392694473267,
+        "MaxConsumed": 40,
+        "ConsPercent": 2.7450981736183167
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Circuit Board",
+        "ClassName": "Desc_CircuitBoard_C",
+        "Amount": 200,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Cable",
+        "ClassName": "Desc_Cable_C",
+        "Amount": 200,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Plastic",
+        "ClassName": "Desc_Plastic_C",
+        "Amount": 5,
+        "MaxAmount": 200
+      }
+    ],
+    "OutputInventory": [],
+    "Productivity": 2.745098352432251,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 55
+    }
+  },
+  {
+    "ID": "Build_AssemblerMk1_C_2145118762",
+    "Name": "Assembler",
+    "ClassName": "Build_AssemblerMk1_C",
+    "location": {
+      "x": -68550.328125,
+      "y": 249926.6875,
+      "z": -3684.62939453125,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Rotor",
+    "RecipeClassName": "Recipe_Rotor_C",
+    "production": [
+      {
+        "Name": "Rotor",
+        "ClassName": "Desc_Rotor_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 4,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Rod",
+        "ClassName": "Desc_IronRod_C",
+        "Amount": 5,
+        "MaxAmount": 200,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 20,
+        "ConsPercent": 0
+      },
+      {
+        "Name": "Screws",
+        "ClassName": "Desc_IronScrew_C",
+        "Amount": 25,
+        "MaxAmount": 500,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 100,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Rod",
+        "ClassName": "Desc_IronRod_C",
+        "Amount": 200,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Screws",
+        "ClassName": "Desc_IronScrew_C",
+        "Amount": 500,
+        "MaxAmount": 500
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Rotor",
+        "ClassName": "Desc_Rotor_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 15
+    }
+  },
+  {
+    "ID": "Build_AssemblerMk1_C_2142341093",
+    "Name": "Assembler",
+    "ClassName": "Build_AssemblerMk1_C",
+    "location": {
+      "x": -52670.23046875,
+      "y": 234899.34375,
+      "z": -1238.8504638671875,
+      "rotation": 279.99999997095335,
+      "pitch": 0
+    },
+    "Recipe": "Rotor",
+    "RecipeClassName": "Recipe_Rotor_C",
+    "production": [
+      {
+        "Name": "Rotor",
+        "ClassName": "Desc_Rotor_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 1.2392157316207886,
+        "MaxProd": 4,
+        "ProdPercent": 30.980393290519714
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Rod",
+        "ClassName": "Desc_IronRod_C",
+        "Amount": 5,
+        "MaxAmount": 200,
+        "CurrentConsumed": 6.196078777313232,
+        "MaxConsumed": 20,
+        "ConsPercent": 30.98039388656616
+      },
+      {
+        "Name": "Screws",
+        "ClassName": "Desc_IronScrew_C",
+        "Amount": 25,
+        "MaxAmount": 500,
+        "CurrentConsumed": 30.980392456054688,
+        "MaxConsumed": 100,
+        "ConsPercent": 30.98039245605469
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Rod",
+        "ClassName": "Desc_IronRod_C",
+        "Amount": 200,
+        "MaxAmount": 200
+      },
+      {
+        "Name": "Screws",
+        "ClassName": "Desc_IronScrew_C",
+        "Amount": 29,
+        "MaxAmount": 500
+      }
+    ],
+    "OutputInventory": [],
+    "Productivity": 30.980392456054688,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 15,
+      "MaxPowerConsumed": 15
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2146923625",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72250.328125,
+      "y": 259626.6875,
+      "z": -2684.628662109375,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 10,
+        "MaxProd": 30,
+        "ProdPercent": 33.33333333333333
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 10,
+        "MaxConsumed": 30,
+        "ConsPercent": 33.33333333333333
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 33.333335876464844,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2146897065",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72250.328125,
+      "y": 261926.6875,
+      "z": -2684.63818359375,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Copper Ingot",
+    "RecipeClassName": "Recipe_IngotCopper_C",
+    "production": [
+      {
+        "Name": "Copper Ingot",
+        "ClassName": "Desc_CopperIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 8.352941513061523,
+        "MaxProd": 15,
+        "ProdPercent": 55.68627675374349
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Copper Ore",
+        "ClassName": "Desc_OreCopper_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 8.352941513061523,
+        "MaxConsumed": 15,
+        "ConsPercent": 55.68627675374349
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Copper Ore",
+        "ClassName": "Desc_OreCopper_C",
+        "Amount": 1,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [],
+    "Productivity": 55.686275482177734,
+    "ManuSpeed": 50,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 1.5999990701675415,
+      "MaxPowerConsumed": 1.5999990701675415
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2146941056",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72250.328125,
+      "y": 262426.6875,
+      "z": -2684.632568359375,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Copper Ingot",
+    "RecipeClassName": "Recipe_IngotCopper_C",
+    "production": [
+      {
+        "Name": "Copper Ingot",
+        "ClassName": "Desc_CopperIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 8.352941513061523,
+        "MaxProd": 30,
+        "ProdPercent": 27.843138376871746
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Copper Ore",
+        "ClassName": "Desc_OreCopper_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 8.352941513061523,
+        "MaxConsumed": 30,
+        "ConsPercent": 27.843138376871746
+      }
+    ],
+    "InputInventory": [],
+    "OutputInventory": [],
+    "Productivity": 27.843137741088867,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2144973316",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72150.328125,
+      "y": 255526.6875,
+      "z": -2684.63671875,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 30,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 30,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2144950296",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72150.328125,
+      "y": 254726.6875,
+      "z": -2684.625732421875,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 30,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 30,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2144949736",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72150.328125,
+      "y": 253926.6875,
+      "z": -2684.63818359375,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 30,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 30,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2144948879",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72150.328125,
+      "y": 253126.6875,
+      "z": -2684.63818359375,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 30,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 30,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2144948384",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72150.328125,
+      "y": 252326.6875,
+      "z": -2684.636474609375,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 30,
+        "MaxProd": 30,
+        "ProdPercent": 100
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 30,
+        "MaxConsumed": 30,
+        "ConsPercent": 100
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [],
+    "Productivity": 100,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 4,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2144947926",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72150.328125,
+      "y": 251526.6875,
+      "z": -2684.625732421875,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 30,
+        "MaxProd": 30,
+        "ProdPercent": 100
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 30,
+        "MaxConsumed": 30,
+        "ConsPercent": 100
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [],
+    "Productivity": 100,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 4,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2143832255",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -58204.4765625,
+      "y": 268169.125,
+      "z": -3903.572021484375,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 30,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 30,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [],
+    "OutputInventory": [],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": -1,
+      "CircuitID": -1,
+      "FuseTriggered": false,
+      "PowerConsumed": 0,
+      "MaxPowerConsumed": 0
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2142892290",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -53168.82421875,
+      "y": 231968.234375,
+      "z": -3638.857666015625,
+      "rotation": 99.99999997095335,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 4.470588207244873,
+        "MaxProd": 15,
+        "ProdPercent": 29.803921381632488
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 4.470588207244873,
+        "MaxConsumed": 15,
+        "ConsPercent": 29.803921381632488
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 29.803922653198242,
+    "ManuSpeed": 50,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 1.5999990701675415
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2142891861",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -52676.41796875,
+      "y": 232055.0625,
+      "z": -3638.857666015625,
+      "rotation": 99.99999997095335,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 4.470588207244873,
+        "MaxProd": 15,
+        "ProdPercent": 29.803921381632488
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 4.470588207244873,
+        "MaxConsumed": 15,
+        "ConsPercent": 29.803921381632488
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 99,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 29.803922653198242,
+    "ManuSpeed": 50,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 1.5999990701675415,
+      "MaxPowerConsumed": 1.5999990701675415
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2142891394",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -52184.015625,
+      "y": 232141.890625,
+      "z": -3638.857666015625,
+      "rotation": 99.99999997095335,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 4.482353210449219,
+        "MaxProd": 9,
+        "ProdPercent": 49.803924560546875
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 4.482353210449219,
+        "MaxConsumed": 9,
+        "ConsPercent": 49.803924560546875
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 49.803924560546875,
+    "ManuSpeed": 30.000001907348633,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 0.8144256472587585
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2142891040",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -51691.61328125,
+      "y": 232228.703125,
+      "z": -3638.857666015625,
+      "rotation": 99.99999997095335,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 4.482353210449219,
+        "MaxProd": 9,
+        "ProdPercent": 49.803924560546875
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 4.482353210449219,
+        "MaxConsumed": 9,
+        "ConsPercent": 49.803924560546875
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 49.803924560546875,
+    "ManuSpeed": 30.000001907348633,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 0.8144256472587585
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2142890631",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -51199.20703125,
+      "y": 232315.53125,
+      "z": -3638.857666015625,
+      "rotation": 99.99999997095335,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 4.411765098571777,
+        "MaxProd": 9,
+        "ProdPercent": 49.01961220635308
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 4.411765098571777,
+        "MaxConsumed": 9,
+        "ConsPercent": 49.01961220635308
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 99,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 49.01961135864258,
+    "ManuSpeed": 30.000001907348633,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.8144256472587585,
+      "MaxPowerConsumed": 0.8144256472587585
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2142886013",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -50706.8046875,
+      "y": 232402.359375,
+      "z": -3638.857666015625,
+      "rotation": 99.99999997095335,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 4.447059154510498,
+        "MaxProd": 9,
+        "ProdPercent": 49.411768383449974
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 4.447059154510498,
+        "MaxConsumed": 9,
+        "ConsPercent": 49.411768383449974
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 49.411766052246094,
+    "ManuSpeed": 30.000001907348633,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 0.8144256472587585
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2141810659",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -53384.7265625,
+      "y": 197152.421875,
+      "z": -2813.419677734375,
+      "rotation": 19.99999953283185,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 7.529412269592285,
+        "MaxProd": 30,
+        "ProdPercent": 25.09804089864095
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 7.529412269592285,
+        "MaxConsumed": 30,
+        "ConsPercent": 25.09804089864095
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 25.098041534423828,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 4,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2141810324",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -53658.34375,
+      "y": 197904.171875,
+      "z": -2813.412109375,
+      "rotation": 19.99999953283185,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 7.411765098571777,
+        "MaxProd": 30,
+        "ProdPercent": 24.705883661905926
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 7.411765098571777,
+        "MaxConsumed": 30,
+        "ConsPercent": 24.705883661905926
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 99,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 24.705883026123047,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2141809976",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -53931.9609375,
+      "y": 198655.921875,
+      "z": -2813.41845703125,
+      "rotation": 19.99999953283185,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 22.47058868408203,
+        "MaxProd": 30,
+        "ProdPercent": 74.90196228027344
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 22.47058868408203,
+        "MaxConsumed": 30,
+        "ConsPercent": 74.90196228027344
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 99,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 74.90196228027344,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 4,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2141809629",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -54205.578125,
+      "y": 199407.671875,
+      "z": -2813.421875,
+      "rotation": 19.99999953283185,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 22.352941513061523,
+        "MaxProd": 30,
+        "ProdPercent": 74.5098050435384
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 22.352941513061523,
+        "MaxConsumed": 30,
+        "ConsPercent": 74.5098050435384
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 98,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 74.50980377197266,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 4,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2147404590",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -51008.921875,
+      "y": 299609.5625,
+      "z": -2330.63427734375,
+      "rotation": 260.00000002904665,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 30,
+        "MaxProd": 30,
+        "ProdPercent": 100
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 30,
+        "MaxConsumed": 30,
+        "ConsPercent": 100
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [],
+    "Productivity": 100,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": true,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 4,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2147400610",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -50221.07421875,
+      "y": 299470.65625,
+      "z": -2330.64208984375,
+      "rotation": 260.00000002904665,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 14.823530197143555,
+        "MaxProd": 30,
+        "ProdPercent": 49.41176732381185
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 14.823530197143555,
+        "MaxConsumed": 30,
+        "ConsPercent": 49.41176732381185
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 2,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [],
+    "Productivity": 49.411766052246094,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2147400138",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -49433.23046875,
+      "y": 299331.75,
+      "z": -2330.64208984375,
+      "rotation": 260.00000002904665,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 7.411765098571777,
+        "MaxProd": 30,
+        "ProdPercent": 24.705883661905926
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 7.411765098571777,
+        "MaxConsumed": 30,
+        "ConsPercent": 24.705883661905926
+      }
+    ],
+    "InputInventory": [],
+    "OutputInventory": [],
+    "Productivity": 24.705883026123047,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2147399538",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -48645.3828125,
+      "y": 299192.8125,
+      "z": -2330.64208984375,
+      "rotation": 260.00000002904665,
+      "pitch": 0
+    },
+    "Recipe": "Iron Ingot",
+    "RecipeClassName": "Recipe_IngotIron_C",
+    "production": [
+      {
+        "Name": "Iron Ingot",
+        "ClassName": "Desc_IronIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 7.411765098571777,
+        "MaxProd": 30,
+        "ProdPercent": 24.705883661905926
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_OreIron_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 7.411765098571777,
+        "MaxConsumed": 30,
+        "ConsPercent": 24.705883661905926
+      }
+    ],
+    "InputInventory": [],
+    "OutputInventory": [],
+    "Productivity": 24.705883026123047,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2147340947",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -72250.296875,
+      "y": 261426.703125,
+      "z": -2684.627685546875,
+      "rotation": 180,
+      "pitch": 0
+    },
+    "Recipe": "Copper Ingot",
+    "RecipeClassName": "Recipe_IngotCopper_C",
+    "production": [
+      {
+        "Name": "Copper Ingot",
+        "ClassName": "Desc_CopperIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 8.352941513061523,
+        "MaxProd": 15,
+        "ProdPercent": 55.68627675374349
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Copper Ore",
+        "ClassName": "Desc_OreCopper_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 8.352941513061523,
+        "MaxConsumed": 15,
+        "ConsPercent": 55.68627675374349
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Copper Ore",
+        "ClassName": "Desc_OreCopper_C",
+        "Amount": 1,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [],
+    "Productivity": 55.686275482177734,
+    "ManuSpeed": 50,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 1.5999990701675415
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2147005996",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -71775.3125,
+      "y": 123529.8359375,
+      "z": 14201.1708984375,
+      "rotation": 160.0000004671681,
+      "pitch": 0
+    },
+    "Recipe": "Copper Ingot",
+    "RecipeClassName": "Recipe_IngotCopper_C",
+    "production": [
+      {
+        "Name": "Copper Ingot",
+        "ClassName": "Desc_CopperIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 30,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Copper Ore",
+        "ClassName": "Desc_OreCopper_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 30,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Copper Ore",
+        "ClassName": "Desc_OreCopper_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Copper Ingot",
+        "ClassName": "Desc_CopperIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  },
+  {
+    "ID": "Build_SmelterMk1_C_2147005995",
+    "Name": "Smelter",
+    "ClassName": "Build_SmelterMk1_C",
+    "location": {
+      "x": -71946.3203125,
+      "y": 123059.9921875,
+      "z": 14201.1708984375,
+      "rotation": 160.0000004671681,
+      "pitch": 0
+    },
+    "Recipe": "Copper Ingot",
+    "RecipeClassName": "Recipe_IngotCopper_C",
+    "production": [
+      {
+        "Name": "Copper Ingot",
+        "ClassName": "Desc_CopperIngot_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentProd": 0,
+        "MaxProd": 30,
+        "ProdPercent": 0
+      }
+    ],
+    "ingredients": [
+      {
+        "Name": "Copper Ore",
+        "ClassName": "Desc_OreCopper_C",
+        "Amount": 1,
+        "MaxAmount": 100,
+        "CurrentConsumed": 0,
+        "MaxConsumed": 30,
+        "ConsPercent": 0
+      }
+    ],
+    "InputInventory": [
+      {
+        "Name": "Copper Ore",
+        "ClassName": "Desc_OreCopper_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "OutputInventory": [
+      {
+        "Name": "Copper Ingot",
+        "ClassName": "Desc_CopperIngot_C",
+        "Amount": 100,
+        "MaxAmount": 100
+      }
+    ],
+    "Productivity": 0,
+    "ManuSpeed": 100,
+    "Somersloops": 0,
+    "PowerShards": 0,
+    "IsConfigured": true,
+    "IsProducing": false,
+    "IsPaused": false,
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 4
+    }
+  }
+]

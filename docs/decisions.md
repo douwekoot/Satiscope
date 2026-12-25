@@ -1,0 +1,67 @@
+# Decisions
+
+One line each, newest last within a topic. Douwe decided unless noted. Memory and the roadmap link here instead of repeating them.
+
+## Product
+
+- No AI in the product. Tips and advice are rule-based. (2026-11-28)
+- Satiscope is a free, open-source hobby project. Never sell it. (2026-11-30)
+- Licence is MIT. GPL-3.0 tools are reference only. (2026-11-28)
+- No bloat. Approved additions: save backups, map pins and notes, player marker with follow mode. Dropped: logistics ledger, co-op save handover, second-monitor layout and pop-out windows.
+- Plugins put what they find in the Dashboard's Problems list. There is no separate tips list. (2026-12-22)
+- Plugins come before public launch. v1 is core-side only, in a separate process, with a curated list and a warning badge for the rest. (2026-12-04)
+- Phone view may accept LAN connections. Control actions may store and use FRM's token. (2026-11-28)
+- It is a hobby project for sharing and iterating, not for winning users. Don't frame it as competing with other tools. (2026-12-04)
+- Audience: Douwe first, public later. Divisions: Solo, Multiplayer, Server, built in that order. (2026-11-28)
+- Stack: Electron and Node. Don't propose Tauri or a Rust rewrite unless installer size becomes a launch problem. (2026-11-28)
+- One headless Node core with an HTTP API. Electron, browser and phone are thin clients. (2026-11-28)
+- FRM resilience: one FRM adapter, the save as fallback, bugs reported upstream. No own companion mod. (2026-12-01)
+- Save writing: small repairs are allowed, dangerous operations need Douwe's explicit OK, and the save is always backed up first.
+- New user-facing options get the recommended value as default and a control in the app, not only in the config file. (2026-11-28)
+- The README stays short and user-facing and keeps its template headings. Developer detail goes to a wiki later. (2026-11-30)
+- Alerts: each problem fires once and reminds every 30 min. Batteries low fires under 10 min to empty. Storage full is off by default. (2026-11-28)
+- Factory Doctor: its own page, plus a part in each Overview factory window and the Dashboard list. Fixes give exact numbers. Belt and pipe limits are tagged Likely. Root causes are traced across factories. (2026-11-30)
+- Factory simulator: shown as a layer on the existing Map, not as a page of its own. (2026-12-22)
+
+## Design
+
+- Dark only, Ant Design, Tabler icons for new icons. (2026-12-03)
+- The app follows the website: square corners, wide Roboto Flex titles, teal for selection and running, an orange band on the Dashboard when something has stopped. Sidebars and nav bars keep their grey and orange selection. (2026-12-22)
+- Storage is a view inside Resources, Transport is one list, Overview opens on six cards with the factory list behind All. (2026-12-22)
+- The Dashboard band's pixel factory is animated and follows the state: it moves while machines produce, and stands still when paused or the game is off. (2026-12-25)
+- The logo is Sunrise: a white sun behind a dark factory on flat orange, in 16 x 16 pixels. It replaces the roundel. Show it at 16, 32 or 48 px so its pixels stay sharp. (2026-12-24)
+- New pages get a mock-up first. Changes to a ported mock-up are ported too unless Douwe says mock-up only. (2026-12-03)
+- Copy: no taglines, no AI-sounding text, one sentence per string. (2026-12-02)
+- Mock-ups approved for porting: host stopped sharing, drones and trucks on Transport, session recap. (2026-12-13)
+- In-app feedback is an Ant Message (max 3, Undo as a link). Ant Notification only for alerts while the app is not focused. (2026-11-28)
+- Exception to the orange rule: the rail Play button keeps its orange fill. (2026-12-01)
+- The power chart uses game colours: orange Consumption, cyan Max consumption, light grey Capacity. (2026-12-02)
+- Details open as centred windows, not drawers. Lists show one row per item, no group header rows. Long lists show about 6 with Show all. (2026-11-29)
+- Right-click menus: element actions only on elements, app-wide items only on the background. (2026-11-29)
+
+## Multiplayer
+
+- Co-op is peer to peer, so no relay and no offline sync. (2026-12-12)
+- The host shares a read-only view on a separate share port, off by default, one revocable link per friend. (2026-12-12)
+- Transport is a Cloudflare quick tunnel first (polling, no SSE), Tailscale as the stable option. (2026-12-12)
+- The Work page is the shared board, stored on the host. Friends edit only with the board scope. (2026-12-12)
+- Discord webhook is in v1, host side only. (2026-12-12)
+
+## Process
+
+- All work goes on `dev`. No feature branches or worktrees. (2026-12-12)
+- `main` is the default branch and only gets releases. (2026-12-25)
+- Merges, releases, deletes and new public artifacts need Douwe's typed OK.
+- Alpha 3 is released only once Multiplayer is done. (2026-12-12)
+- cloudflared installs with one click from a built-in system plugin. Without it, the Multiplayer tab says the plugin is not installed and offers the button. (2026-12-13)
+- Signing: make the repo public shortly before the first stable release and use SignPath Foundation. Fallback is Azure Artifact Signing. Alphas stay unsigned on GitHub. (2026-12-12)
+- The installer has its own screens on top of Inno Setup. The world map and icons are always downloaded, without an option. (2026-12-24)
+- The live planner is a link to Satisfactory Tools, not built in Satiscope. (2026-12-14)
+- Plans made in Satisfactory Tools can be imported from its `.sft` export and compared with what the factory makes (plan versus reality). Satiscope has no planner or solver of its own. (2026-12-23)
+- In-game pins and an own SML mod are parked. (2026-12-10)
+- Faster FRM polling and WebSocket push wait for the upstream crash fix (issue 337). (2026-12-12) Push is off by default in code, config and installer since the crash of 2026-12-22 (FRM 1.5.6, a client connecting at FRM start); the fix is merged upstream (PR 339) but not released. Turn it back on once a release has it.
+- Antigravity (Neon, Hydrogen) does UI, design and mock-ups. Claude does core, API, security, Multiplayer, data side, tests and merges. See `docs/agent-context.md`. (2026-12-13)
+- Sonnet reviews Antigravity's core changes. Douwe checks its UI diffs. Antigravity runs tests and build after its changes. (2026-12-13)
+- These docs are the source of truth for both Claude and Antigravity. Decisions made in chat go here in the same session. (2026-12-13)
+- Ask Douwe with one question per card, always with an Other option. Act on mock-up comments only after a clear go-ahead. When he lists bugs with "don't fix yet", collect them and wait. (2026-11-28 to 2026-12-02)
+- When a job finishes, name the next roadmap job with numbered steps.

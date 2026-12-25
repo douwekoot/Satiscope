@@ -1,0 +1,52 @@
+[
+  {
+    "ID": "Build_TruckStation_C_1",
+    "Name": "Iron Mine",
+    "ClassName": "Build_TruckStation_C",
+    "location": {
+      "x": 60000,
+      "y": 200000,
+      "z": 3000,
+      "rotation": 90
+    },
+    "LoadMode": "Idle",
+    "TransferRate": 0,
+    "MaxTransferRate": 2,
+    "StationStatus": "Producing",
+    "FuelRate": 0.05,
+    "Inventory": [
+      {
+        "Name": "Iron Ore",
+        "ClassName": "Desc_IronOre_C",
+        "Amount": 4200,
+        "MaxAmount": 100
+      }
+    ],
+    "FuelInventory": [
+      {
+        "Name": "Coal",
+        "ClassName": "Desc_Coal_C",
+        "Amount": 171,
+        "MaxAmount": 200
+      }
+    ]
+  },
+  {
+    "ID": "Build_TruckStation_C_2",
+    "Name": "Smelter",
+    "ClassName": "Build_TruckStation_C",
+    "location": {
+      "x": 90000,
+      "y": 215000,
+      "z": 3000,
+      "rotation": 90
+    },
+    "LoadMode": "Transferring",
+    "TransferRate": 1.5,
+    "MaxTransferRate": 2,
+    "StationStatus": "Producing",
+    "FuelRate": 0.05,
+    "Inventory": [],
+    "FuelInventory": []
+  }
+]
