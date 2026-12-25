@@ -2,6 +2,7 @@
 // problem list (ISSUES), and what each selection (a problem, a favourites figure) opens in the detail panel.
 // Coordinates are metres (the game sends centimetres), y down like the map.
 import {C} from './theme.js';
+import {namedTrains} from '../../src/trainnames.js';
 import {fmt} from './common.jsx';
 import {lossSize, rankProblems} from './problemfold.js';
 import {isStopped} from './map/zoom.js';
@@ -132,9 +133,10 @@ export function buildModel(live, status) {
         if (hit) x.area = hit.id;
     }
     const stations = (live?.stations || []).map((s) => ({name: s.name, xy: [m(s.x), m(s.y)]}));
-    const trains = (live?.trains || []).map((t, i) => ({
+    // Named here too: a last known state saved by an older version still says "Train".
+    const trains = namedTrains((live?.trains || []).map((t) => ({...t, ID: t.id, Name: t.name}))).map((t) => ({
         id: t.id,
-        name: t.name || `Train ${i + 1}`,
+        name: t.Name,
         to: t.to,
         speed: Math.abs(t.speed ?? 0), // negative in reverse
         docked: t.docked,

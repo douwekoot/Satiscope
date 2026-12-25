@@ -3,7 +3,9 @@
 import {useState} from 'react';
 import {Button, Card, Empty, Flex, Segmented, Skeleton, Table} from 'antd';
 import {AimOutlined, DatabaseOutlined, MinusOutlined, PlayCircleOutlined, ToolOutlined} from '@ant-design/icons';
+import {namedTrains} from '../../../src/trainnames.js';
 import {Legend, TimeChart} from '../chart.jsx';
+import {useCompanion} from '../companion.jsx';
 import {Mark} from '../common.jsx';
 import {S} from '../history.jsx';
 import {useLog} from '../logdata.js';
@@ -23,7 +25,8 @@ const mins = (ms) => {
     return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
 };
 
-function textOf(e) {
+// `names`: train id to what the list calls it now, since older events were recorded as "Train".
+function textOf(e, names) {
     const lasted = e.end == null ? 'Still going on.' : `For ${mins(e.end - e.t)}.`;
     switch (e.kind) {
         case 'built':
@@ -32,8 +35,10 @@ function textOf(e) {
             return [`${-e.delta} machines removed`, ''];
         case 'fuse':
             return [`Fuse tripped on ${e.name.toLowerCase()}`, lasted];
-        case 'derailed':
-            return [`${/^train\b/i.test(e.name) ? '' : 'Train '}${e.name} derailed`, lasted]; // unnamed trains are called Train
+        case 'derailed': {
+            const name = names.get(e.ids?.[0]) ?? e.name;
+            return [`${/^train\b/i.test(name) ? '' : 'Train '}${name} derailed`, lasted];
+        }
         case 'full':
             return [`${e.name} full`, lasted];
         default:
@@ -62,6 +67,8 @@ const dayOf = (t) => {
 };
 
 export default function Timeline({go}) {
+    const {live} = useCompanion();
+    const names = new Map(namedTrains((live?.trains || []).map((t) => ({ID: t.id, id: t.id, Name: t.name}))).map((t) => [t.id, t.Name]));
     const [stored, setRange] = useStore('sc-timeline-range', '7');
     const range = RANGES.some((r) => r.value === stored) ? stored : 'all'; // '30' from before
     const [shown, setShown] = useState(PAGE);
@@ -101,7 +108,7 @@ export default function Timeline({go}) {
             <Card size="small" title="Machines over time" extra={<Legend series={series}/>}>
                 <TimeChart id="timeline" t={d.hist.t} series={series} from={d.from} to={d.to} gapMs={d.hist.stepSeconds * 2500} labels={false}
                            digits={0} label="Machines over time" emptyText="Nothing recorded in this period"
-                           events={problems.filter((e) => e.kind !== 'full').map((e) => ({t: e.t, label: textOf(e)[0]}))}/>
+                           events={problems.filter((e) => e.kind !== 'full').map((e) => ({t: e.t, label: textOf(e, names)[0]}))}/>
             </Card>
             <Card size="small" title="Events" extra={<Segmented size="small" aria-label="Show" value={only} onChange={setOnly}
                                                                 options={[{value: 'all', label: 'All'}, {value: 'problems', label: 'Problems'}, {value: 'building', label: 'Building'}]}/>}>
@@ -116,7 +123,7 @@ export default function Timeline({go}) {
                                        if (typeof Icon === 'string') return <Mark sev={Icon}/>; // the app's own state mark
                                        return <Icon style={{color}} aria-hidden="true"/>;
                                    }},
-                                   {key: 'x', render: (_, e) => <>{textOf(e)[0]} <span className="sub">{textOf(e)[1]}</span></>},
+                                   {key: 'x', render: (_, e) => <>{textOf(e, names)[0]} <span className="sub">{textOf(e, names)[1]}</span></>},
                                    {key: 'm', width: 140, align: 'right', render: (_, e) => (e.ids?.length
                                        ? <Button size="small" icon={<AimOutlined/>} onClick={() => go('map', SHOW[e.kind] ? `${SHOW[e.kind]}${e.ids[0]}` : `ids:${e.ids.join(',')}`)}>Show on map</Button> : null)},
                                ]}/>

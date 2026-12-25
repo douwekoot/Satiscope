@@ -102,6 +102,12 @@
     flex: none;
 }
 
+/* Transport > Analytics is longer than the window: it grows and the page scrolls. */
+.content > .pgfill.anl {
+    flex: none;
+    height: auto;
+}
+
 /* The switch between Overview's four pages (ovtabs.jsx). */
 .ovtabs {
     justify-content: flex-end;

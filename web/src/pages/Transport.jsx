@@ -79,19 +79,15 @@ export default function Transport({go}) {
     // Analytics reads the recorded trips, so it also works with no train on the map now. Not on a friend's link.
     const views = guest ? null : <Segmented aria-label="Transport view" value={view} onChange={setView} options={[{value: 'list', label: 'List'}, {value: 'stats', label: 'Analytics'}]}/>;
     if (view === 'stats' && !guest) {
-        return (
-            <Flex vertical gap={12}>
-                <div className="pgtools">{views}</div>
-                <Analytics names={new Map([...M.trains.map((t) => [t.id, t.name]), ...M.vehicles.map((v) => [`${v.type === 'Drone' ? 'drone' : 'vehicle'}:${v.id}`, v.name])])}/>
-            </Flex>
-        );
+        const names = new Map([...M.trains.map((t) => [t.id, t.name]), ...M.vehicles.map((v) => [`${v.type === 'Drone' ? 'drone' : 'vehicle'}:${v.id}`, v.name])]);
+        return <Analytics views={views} names={names}/>;
     }
     if (!all.length) {
         return (
-            <Flex vertical gap={12}>
+            <div className="pgfill">
                 <div className="pgtools">{views}</div>
                 <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={M.offline ? 'Game not running' : 'No trains or vehicles'}/></Card>
-            </Flex>
+            </div>
         );
     }
 

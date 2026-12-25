@@ -1,5 +1,6 @@
 // Transport > Analytics: round trips per route, waits per stop and where each train's, vehicle's or drone's time goes.
 // A drone's data has no waiting time (only flying or at a port), so it gets the time at the port instead.
+import {namedTrains} from '../../src/trainnames.js';
 import {Card, Empty, Flex, Segmented, Skeleton, Table, Tooltip} from 'antd';
 import {C} from './theme.js';
 import {DetailLead} from './common.jsx';
@@ -39,25 +40,34 @@ const PARTS = [
 ];
 
 // `names`: train id to what the list calls it now, since older visits were recorded as "Train".
-export default function Analytics({names}) {
+export default function Analytics({names, views}) {
     const [range, setRange] = useStore('sc-transport-range', '7');
     const {data: d, error} = useLog(range, load);
     const [kind, setKind] = useStore('sc-transport-kind', 'trains');
     const {label, one, fix} = KINDS[kind] ?? KINDS.trains;
     const drones = kind === 'drones';
     const parts = drones ? [['travel', 'Flying', PARTS[0][2]], ['load', 'At port', PARTS[1][2]]] : PARTS;
-    const pick = (
-        <Flex gap={12} wrap>
-            <Segmented aria-label="Kind" value={kind} onChange={setKind} options={Object.entries(KINDS).map(([value, k]) => ({value, label: k.label}))}/>
-            <Segmented aria-label="Period" value={range} onChange={setRange} options={LOG_RANGES}/>
-        </Flex>
+    // Same bar as the list: the view switch on the left, what is shown on the right.
+    const wrap = (body) => (
+        <div className="pgfill anl">
+            <div className="pgtools">
+                {views}
+                <Flex gap={12} wrap>
+                    <Segmented aria-label="Kind" value={kind} onChange={setKind} options={Object.entries(KINDS).map(([value, k]) => ({value, label: k.label}))}/>
+                    <Segmented aria-label="Period" value={range} onChange={setRange} options={LOG_RANGES}/>
+                </Flex>
+            </div>
+            {body}
+        </div>
     );
-    const wrap = (body) => <>{pick}{body}</>;
     if (error) return wrap(<Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={error}/></Card>);
     if (!d) return wrap(<Card size="small"><Skeleton active/></Card>);
     const stats = d[KINDS[kind] ? kind : 'trains'];
     if (!stats.trips) return wrap(<Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`No ${one} trips recorded yet. They are recorded while the game runs.`}/></Card>);
     const s = drones ? null : stats.slow;
+    // Old visits of trains that are not in the list (removed since) were all recorded as "Train": number them apart.
+    const gone = new Map(namedTrains(stats.trains.filter((t) => !names.has(t.id) && t.name === 'Train').map((t) => ({ID: t.id, id: t.id})))
+        .map((t) => [t.id, `Old ${t.Name.toLowerCase()}`]));
     const tone = (stop) => (s && stop === s.stop ? C.orange : C.text3);
     const points = stats.waitingBefore == null ? null : Math.round((stats.waiting - stats.waitingBefore) * 100);
     return wrap(
@@ -103,7 +113,7 @@ export default function Analytics({names}) {
                     {stats.trains.map((t) => (
                         <Tooltip key={t.id} title={parts.map(([k, label]) => `${label} ${pct(t[k])}`).join(', ')}>
                             <Flex align="center" gap={12} tabIndex={0}>
-                                <span style={{width: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{names.get(t.id) ?? t.name}</span>
+                                <span style={{width: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{names.get(t.id) ?? gone.get(t.id) ?? t.name}</span>
                                 <Flex style={{flex: 1, height: 14}}>{parts.map(([k, , style]) => <div key={k} style={{width: `${t[k] * 100}%`, ...style}}/>)}</Flex>
                                 <span className="num sub" style={{width: 40, textAlign: 'right'}}>{pct(drones ? t.load : t.wait)}</span>
                             </Flex>
