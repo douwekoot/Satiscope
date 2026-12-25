@@ -170,7 +170,7 @@ export default function ForecastCard({lead}) {
 
 /* The Dashboard's forecast figure: the time to the limit in a short form ("14 h", "3 h 20", "45 min") and the batteries. */
 export function forecastFig(f) {
-    if (!f?.power) return {value: '–', sub: f === false ? 'not available' : null};
+    if (!f?.power) return {value: '—', sub: f === false ? 'not available' : null};
     const m = f.power.minutesToLimit;
     if (f.power.headroomMW <= 0) return {value: 'At limit'};
     const lim = f.power.paused ? 'Paused' : m == null ? 'No limit' : m < 60 ? `${Math.round(m)} min`

@@ -332,16 +332,17 @@ button.fig:hover {
     color: var(--text3);
 }
 
+/* A fitting bar never shrinks a cell below its name and value on one line, so what is measured is what shows. */
+.figs-fit .fig {
+    flex: 1 0 auto;
+}
+
+.figs-fit .fig-l {
+    white-space: nowrap;
+}
+
 .figs-measure {
     flex-wrap: nowrap;
-}
-
-.figs-measure .fig {
-    flex: 0 0 auto;
-}
-
-.figs-measure .fig-l {
-    white-space: nowrap;
 }
 
 /* No room for the names: icon and figure side by side. Names and notes stay readable for screen readers. */
@@ -368,6 +369,28 @@ button.fig:hover {
 
 .figs-icons .fig {
     position: relative;
+}
+
+.figs-tight {
+    padding-left: 0;
+}
+
+.figs-tight .fig {
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 7px;
+}
+
+.figs-tight .fig-v {
+    font-size: 16px;
+}
+
+.figs-tight .fig-total {
+    display: none;
+}
+
+.figs-tight .fig-x {
+    padding: 0 6px;
 }
 
 .favpick {
