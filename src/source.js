@@ -33,7 +33,6 @@ export class FrmSource {
     constructor({host, fetchFn = fetchEndpoint, quarantineMs = QUARANTINE_MS, now = Date.now} = {}) {
         Object.assign(this, {host, fetchFn, quarantineMs, now});
         this.health = new Map(); // endpoint -> { ok, kind, message, at, since, quarantinedUntil, reason }
-        this.gate = null; // FrmGate (src/frmgate.js), set by core.js while FRM's WebSocket push is in use
     }
 
     // FRM crashes when requests overlap, so every request waits for the one before it. A request is never cancelled
@@ -56,8 +55,7 @@ export class FrmSource {
             this.release(endpoint);
         }
         try {
-            const request = () => this.fetchFn(endpoint, {host, timeoutMs});
-            const data = sanitize(endpoint, await this.#inTurn(() => (this.gate ? this.gate.run(request) : request())));
+            const data = sanitize(endpoint, await this.#inTurn(() => this.fetchFn(endpoint, {host, timeoutMs})));
             this.#mark(endpoint, {ok: true});
             return data;
         } catch (e) {

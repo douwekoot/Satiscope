@@ -59,3 +59,16 @@ test('export then parse then merge round-trips', () => {
     assert.equal(b.state.userTasks.length, 4);
     assert.equal(b.state.userTasks.filter((u) => u.project === 'none').length, 1);
 });
+
+test('a task in a built-in phase comes back in it, so your own export adds nothing', () => {
+    const state = {...empty, projects: [{id: 'p', name: 'Copper', areas: []}], userTasks: [
+        {key: 'a', text: 'Upgrade the belt', phase: 'fix', project: 'none', area: null},
+        {key: 'b', text: 'Build it', phase: 'power', project: 'p', area: null},
+        {key: 'c', text: 'Tidy', phase: 'own', project: 'none', area: null}]};
+    const {data} = parseWork(JSON.stringify(exportWork(state)));
+    assert.deepEqual(mergeWork(state, data).added, {projects: 0, phases: 0, tasks: 0, skipped: 3});
+    assert.deepEqual(mergeWork(empty, data).state.userTasks.map((u) => u.phase).sort(), ['fix', 'own', 'power']);
+    // Another word there is no phase of ours.
+    const odd = parseWork(JSON.stringify({format: 'satiscope-work', version: 1, tasks: [{text: 'x', phase: 'moon'}]}));
+    assert.equal(mergeWork(empty, odd.data).state.userTasks[0].phase, 'own');
+});

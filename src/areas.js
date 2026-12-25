@@ -251,7 +251,8 @@ function floorCounts(list) {
         blocked: machines.filter((m) => m.state === 'blocked').length,
         ...storageCounts(storages),
         // Item names held in this floor's storage (stock floor check) and the parts its machines take in.
-        items: [...new Set(storages.flatMap((st) => arr(st.contents).map((c) => String(c).replace(/\s+[\d.,]+$/, ''))))],
+        // `contents` is display text, cut short; `stock` has every item.
+        items: [...new Set(storages.flatMap((st) => (st.stock ? arr(st.stock).map(([name]) => name) : arr(st.contents).map((c) => String(c).replace(/\s+[\d.,]+$/, '')))))],
         takes: flowsOf(machines).in,
         box: list.length ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] : null,
         ids: list.map((m) => m.id).filter(Boolean),
@@ -279,6 +280,8 @@ function floorsOf(machines, gapCm) {
     return floors.map((f) => ({heightM: Math.round(f.list[0].z / 100), ...floorCounts(f.list)}));
 }
 
+const isStarved = (m, o) => m.state === 'idle' || (m.state === 'producing' && Number.isFinite(m.productivity) && m.productivity < o.starvedPct);
+
 export const floorLabel = (f) => (f.name ? `Floor ${f.number} ${f.name} (${f.heightM} m)` : `Floor at ${f.heightM} m`);
 
 function nameOf(role, gens, prod, extr, makes, floors, hubName) {
@@ -305,7 +308,11 @@ export function areasOf(live = {}, ctx = {}, opts = {}) {
         x: num(s.location.x),
         y: num(s.location.y)
     }));
-    const circuits = new Map(arr(ctx.circuits).map((c) => [c.CircuitGroupID, c]));
+    // Machines carry circuit ids; a group lists the ones it joins.
+    const circuits = new Map(arr(ctx.circuits).flatMap((c) => {
+        const ids = arr(c.AssociatedCircuits).map(Number).filter(Number.isFinite);
+        return (ids.length ? ids : [c.CircuitGroupID]).map((id) => [id, c]);
+    }));
     const batteryOn = (id) => num(circuits.get(id)?.BatteryCapacity) > 0;
     const elevators = elevatorsOf(ctx.elevators);
     const storageAll = arr(live.storage).filter((st) => Number.isFinite(st.x) && Number.isFinite(st.y)).map((st) => ({
@@ -367,7 +374,7 @@ export function areasOf(live = {}, ctx = {}, opts = {}) {
             factories: prod.length,
             flows: flowsOf(prod),
             // Input check: idle machines plus producing ones that run below starvedPct of the time.
-            starved: prod.filter((m) => m.state === 'idle' || (m.state === 'producing' && Number.isFinite(m.productivity) && m.productivity < o.starvedPct)).length,
+            starved: prod.filter((m) => isStarved(m, o)).length,
             productivityPct: (() => {
                 const run = prod.filter((m) => ['producing', 'idle'].includes(m.state));
                 return run.length ? Math.round(run.reduce((a, m) => a + num(m.productivity), 0) / run.length) : null;
@@ -437,7 +444,7 @@ function tasksOf(a, {o, machineCircuitAreas, batteryOn, stockFloor, supplied, hu
 
     const old = Object.entries(a.genKinds).filter(([k]) => OLD_GENS.test(k));
     for (const [k, c] of old) add('power', `Retire ${plural(c, k)}: replace with the new generators.`, `retire:${k}`);
-    const idleGens = a.genIdle - old.reduce((s, [, c]) => s + c, 0);
+    const idleGens = a._gens.filter((g) => g.state !== 'producing' && !OLD_GENS.test(g.kind || '')).length;
     if (idleGens > 0) add('power', `${idleGens} of ${a.generators} generators not running: fuel them or take them down.`, 'gens-idle');
 
     if (a.role === 'power') {
@@ -482,8 +489,9 @@ function tasksOf(a, {o, machineCircuitAreas, batteryOn, stockFloor, supplied, hu
             }
         }
         if (a.factories && ((a.starved / a.factories) * 100 >= o.idlePct || (a.productivityPct ?? 100) < o.starvedPct)) {
-            const missing = top(tally(a._prod.filter((m) => m.state === 'idle' || num(m.productivity) < o.starvedPct), (m) => m.inputs), 2);
-            const needs = top(tally(a._prod.filter((m) => m.state === 'idle' || num(m.productivity) < o.starvedPct), (m) => m.inputs), 6).map((name) => ({name}));
+            const short = tally(a._prod.filter((m) => isStarved(m, o)), (m) => m.inputs);
+            const missing = top(short, 2);
+            const needs = top(short, 6).map((name) => ({name}));
             add('fix', `Short of ${missing.length ? missing.join(' and ') : 'input'}: ${a.starved} of ${a.factories} machines starved, ${a.productivityPct ?? 0}% productive on average${missing.length ? `. Supply more ${missing.join(', ')}` : ''}.`, 'starved', needs);
         }
         if (a.machines >= o.smallArea) {

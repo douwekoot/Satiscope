@@ -56,7 +56,8 @@ with or without their own link. [Sharing with friends](sharing.md) has the detai
 ## Backups
 
 Satiscope copies your newest saves every 30 minutes and keeps 20 copies per world. Restore one in
-**Settings > Backups** with the game closed. The current save is backed up first.
+**Settings > Backups** with the game closed. The current save is backed up first, and
+that copy stays when older ones are deleted (the last 10).
 
 ## Settings file
 

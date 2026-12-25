@@ -7,9 +7,10 @@
 // Rules: the source save is only read. Only markers in our own category (`PIN_CATEGORY`) are ever added, replaced or
 // removed, so markers you placed in the game stay untouched and running this again updates its own markers.
 // The pure part (`markersFromPins`, `applyMarkers`) takes a parsed save; `writePinsSave` does the file work.
-import {readFile, writeFile, copyFile, mkdir, stat} from 'node:fs/promises';
+import {writeFile, copyFile, mkdir, stat} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import path from 'node:path';
+import {loadChecked} from './saverepair.js';
 
 export const PIN_CATEGORY = 'Satiscope';
 const MAX_NAME = 60;
@@ -119,15 +120,13 @@ export async function writePinsSave({srcFile, pins, outDir, backupDir = outDir})
     const {Parser} = await import('@etothepii/satisfactory-file-parser');
     const {markers, skipped} = markersFromPins(pins);
     if (!markers.length) throw new Error('no pins to put on the in-game map (drawings and unnamed pins are skipped)');
-    const bytes = await readFile(srcFile);
-    const name = path.basename(srcFile, '.sav');
-    const save = Parser.ParseSave(name, new Uint8Array(bytes).buffer);
+    const {name, save} = await loadChecked(srcFile); // refuses a save with an object the parser cannot read: the copy would lose it
     const result = applyMarkers(save, markers);
     let head;
     const chunks = [];
     Parser.WriteSave(save, (h) => { head = h; }, (c) => { chunks.push(c); });
     const out = Buffer.concat([Buffer.from(head), ...chunks.map((c) => Buffer.from(c))]);
-    const check = Parser.ParseSave(name, new Uint8Array(out).buffer);
+    const check = Parser.ParseSave(name, new Uint8Array(out).buffer, {throwErrors: true});
     const mgr = objectsOf(check).find((o) => /\.MapManager$/.test(o.instanceName || ''));
     const ours = (mgr?.properties?.mMapMarkers?.values || []).filter((m) => categoryOf(m) === PIN_CATEGORY).length;
     if (ours !== markers.length) throw new Error(`the written copy holds ${ours} of ${markers.length} markers, so it was not kept`);

@@ -142,3 +142,14 @@ for (const slug of slugs) {
         assert.deepEqual(balance(d).errors, []);
     });
 }
+
+test('extractArea: a base with more pieces than a call takes arguments', () => {
+    const objects = Array.from({length: 130000}, (_, i) => ({
+        typePath: '/x/Build_ConstructorMk1.Build_ConstructorMk1_C', instanceName: `L.c${i}`,
+        transform: {translation: {x: 1000 + (i % 300) * 100, y: 1000 + Math.floor(i / 300) * 100, z: 0}, rotation: {x: 0, y: 0, z: 0, w: 1}}, properties: {},
+    }));
+    const out = extractArea(objects, {id: 'A1', name: 'Big', box: [0, 0, 100000, 100000]});
+    assert.equal(out.buildings.length, 130000);
+    assert.deepEqual(out.origin, {x: 1000, y: 1000, z: 0});
+    assert.equal(out.size[0], 299);
+});

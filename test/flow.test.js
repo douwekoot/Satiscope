@@ -335,3 +335,65 @@ test('checkFlow reports the score, the misses and what it assumed', () => {
     assert.ok(text.split('Largest misses')[1].includes(ids.get(missed)));
     assert.equal(score.rows.filter((r) => Math.abs(r.diff) > 0.01).length, 1);
 });
+
+test('a belt stuck on a foreign item does not take the share of the good belt', () => {
+    const m = factory([maker('S', {}, {ore: 60}), maker('J', {}, {ore: 30}), maker('X', {}, {junk: 30}), node('g', 'merger'), maker('A', {ore: 30}, {bar: 30}), node('K', 'sink')],
+        belts('S>A.1', 'J>g.1', 'X>g.2', 'g>A.2', 'A>K'));
+    assert.equal(rates(solveFlow(m)).A, 1);
+});
+
+/* A burner, a constructor, a nuclear plant with a waste belt, and a well extractor, as save objects. */
+const cls = (n) => ({value: {pathName: `/Game/X/${n}.${n}`}});
+const partOf = (w, id, more) => Object.assign(w.objects.find((o) => o.instanceName.endsWith(`.${id}`)).properties, more);
+
+test('flowGraph: what a hand-filled building holds counts for the time asked about, not beside a belt', () => {
+    const run = (belted) => {
+        const w = new SaveWriter();
+        const book = new RecipeBook();
+        book.items.set('Desc_Ingot_C', {name: 'Ingot', stack: 100}).set('Desc_Plate_C', {name: 'Plate', stack: 200});
+        book.recipes.set('Recipe_Plate_C', {name: 'Plate', in: [['Desc_Ingot_C', 30]], out: [['Desc_Plate_C', 20]]});
+        const c = w.building('Build_ConstructorMk1_C', {props: {mCurrentRecipe: cls('Recipe_Plate_C')}, ports: [{name: 'Input0', dir: 'INPUT'}, {name: 'Output0', dir: 'OUTPUT'}]});
+        partOf(w, c, {mInputInventory: w.inventory('c.inv', [['Desc_Ingot_C', 300]])});
+        const link = (from, to) => {
+            const t = w.belt(1);
+            if (from) w.join(from, `${t}.ConveyorAny0`);
+            w.join(`${t}.ConveyorAny1`, to);
+        };
+        link(`${c}.Output0`, `${w.building('Build_ResourceSink_C', {ports: [{name: 'Input0', dir: 'INPUT'}]})}.Input0`);
+        if (belted) link(null, `${c}.Input0`);
+        const m = flowGraph(w.objects, book);
+        return [5, Infinity].map((horizonMin) => solveFlow(m, {horizonMin}).makers.get(c).rate);
+    };
+    assert.deepEqual(run(false), [1, 0]);
+    assert.deepEqual(run(true), [0, 0]);
+});
+
+test('flowGraph: a nuclear plant puts out waste, a well extractor needs no power line', () => {
+    const w = new SaveWriter();
+    const book = new RecipeBook();
+    book.items.set('Desc_Rod_C', {name: 'Uranium Fuel Rod', stack: 50, energy: 750000}).set('Desc_Waste_C', {name: 'Uranium Waste', stack: 500}).set('Desc_Gas_C', {name: 'Nitrogen Gas', fluid: true});
+    book.generators.set('Build_GeneratorNuclear_C', {mw: 2500, water: 0});
+    book.extractors.set('Build_FrackingExtractor_C', {perMin: 60000});
+    const plant = w.building('Build_GeneratorNuclear_C', {props: {mCurrentFuelClass: cls('Desc_Rod_C')}, ports: [{name: 'Output1', dir: 'OUTPUT'}]});
+    const gas = {ports: [{name: 'PipeOutputFactory', type: 'FGPipeConnectionComponent', net: 7}]};
+    const well = w.building('Build_FrackingExtractor_C', {...gas, powered: null});
+    const cut = w.building('Build_FrackingExtractor_C', {...gas, powered: false}); // one with a power connection, on no circuit
+    w.part('net7', 'FGPipeNetwork', {mPipeNetworkID: {value: 7}, mFluidDescriptor: cls('Desc_Gas_C')});
+    w.part(`${plant}.powerInfo`, 'FGPowerInfoComponent', {mDynamicProductionCapacity: {value: 2500}});
+    w.circuit(1, [`${plant}.PowerInput`]);
+    const m = flowGraph(w.objects, book);
+    const at = (id) => m.nodes.find((n) => n.id === id);
+    assert.deepEqual(at(plant).out, [['Desc_Waste_C', 10]]);
+    assert.equal(at(well).off, null);
+    assert.equal(at(cut).off, 'unpowered');
+});
+
+test('causeOf keeps its lookups per result', () => {
+    const m = factory([maker('S', {}, {ore: 20}), maker('A', {ore: 30}, {bar: 30}), node('K', 'sink')], belts('S>A', 'A>K'));
+    const r = solveFlow(m);
+    let reads = 0;
+    const flows = r.flows;
+    const spied = {...r, get flows() { reads++; return flows; }};
+    assert.deepEqual([causeOf(m, spied, 'A'), causeOf(m, spied, 'A')].map((c) => c.root.kind), ['made', 'made']);
+    assert.equal(reads, 1);
+});

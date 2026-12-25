@@ -360,3 +360,32 @@ test('history: recap compares with the week before and with the session before',
     assert.equal(away.previous.metrics.machinesTotal.end, 14);
     assert.throws(() => h.recap({from: T0, to: T0}), RangeError);
 });
+
+test('history: a clock that was ahead does not stop recording once it is set right', () => {
+    const h = new HistoryStore({now: () => T0});
+    h.record(items(10), T0 + 360 * MIN);
+    for (let i = 0; i <= 10; i++) h.record(items(10), T0 + i * MIN);
+    assert.equal(h.info().samples, 11);
+    assert.equal(h.itemSeries({item: 'Iron Plate', from: T0 - MIN, to: T0 + 11 * MIN}).t.length, 3);
+    h.close();
+});
+
+test('history: sessions read back only as far as needed; visits say when there are more', () => {
+    const h = new HistoryStore({now: () => T0});
+    for (const start of [0, 60, 120]) for (let i = 0; i < 5; i++) h.insertRow(T0 + (start + i) * MIN, {machinesTotal: start});
+    assert.deepEqual(h.sessions({from: T0 + 62 * MIN}).sessions.map((s) => s.startT), [T0 + 120 * MIN, T0 + 60 * MIN]);
+    assert.deepEqual(h.sessions({limit: 1}).sessions.map((s) => [s.startT, s.sampleCount]), [[T0 + 120 * MIN, 5]]);
+    assert.throws(() => h.sessions({from: 'x'}), RangeError);
+    const visit = {train: '1', name: 'T', route: 'A', stop: 'A', travel: 1, wait: 1, load: 1};
+    const add = (n, t) => {
+        h.db.exec('BEGIN');
+        h.log({visits: Array.from({length: n}, (_, i) => ({...visit, t: t + i}))});
+        h.db.exec('COMMIT');
+    };
+    add(20000, T0 - DAY);
+    assert.equal(h.visits().truncated, false);
+    add(1, T0 - 2 * DAY);
+    const v = h.visits();
+    assert.deepEqual([v.truncated, v.visits.length, v.visits[0].t], [true, 20000, T0 - DAY]);
+    h.close();
+});

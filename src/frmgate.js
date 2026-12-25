@@ -19,6 +19,11 @@ export class FrmGate {
         this.tail = Promise.resolve();
     }
 
+    // True from the first message of a push until it is over (a push that follows another at once included).
+    get #receiving() {
+        return !!this.socket?.receiving;
+    }
+
     get pushing() {
         return !!this.socket?.connected && this.now() - this.#lastBurst() < this.staleMs;
     }
@@ -37,7 +42,7 @@ export class FrmGate {
     }
 
     async #quiet() {
-        while (this.pushing && this.now() - this.#lastBurst() > this.windowMs) await this.#nextBurst();
+        while (this.pushing && (this.#receiving || this.now() - this.#lastBurst() > this.windowMs)) await this.#nextBurst();
     }
 
     // Resolves when a push burst completes, the socket closes, or (never stuck) the socket would count as stale.

@@ -206,7 +206,7 @@ export function NoSaves() {
 }
 
 function dataText(w) {
-    const {tasks, pins} = worldCounts(w.name);
+    const {tasks, pins} = worldCounts(w.name, w.tasks);
     const parts = [
         w.historyDays ? `${w.historyDays} ${w.historyDays === 1 ? 'day' : 'days'} history` : null,
         tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : null,

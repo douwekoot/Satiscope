@@ -32,3 +32,19 @@ test('a single value comes back only if unchanged since', () => {
     assert.equal(revertChanges('all', 'p1', 'p1'), 'all');
     assert.equal(revertChanges('all', 'p1', 'p2'), 'p2');
 });
+
+test('what a friend changed on the same task since stays', () => {
+    const T = (key, x) => ({key, text: key, ...x});
+    assert.deepEqual(revertChanges([T('a')], [T('a', {phase: 'fix'})], [T('a', {phase: 'fix', text: 'theirs'})]), [T('a', {text: 'theirs'})]);
+    assert.deepEqual(revertChanges([T('a')], [T('a', {text: 'mine'})], [T('a', {text: 'theirs'})]), [T('a', {text: 'theirs'})]);
+    assert.deepEqual(revertChanges([T('a')], [T('a', {phase: 'fix'})], []), [], 'deleted by the friend');
+    assert.deepEqual(revertChanges({}, {a: {project: 'p'}}, {a: {who: 'Kim', project: 'p'}}), {a: {who: 'Kim'}});
+    assert.deepEqual(revertChanges([], [T('n')], [{text: 'n', key: 'n'}]), [], 'the order of the fields does not count');
+    assert.deepEqual(revertChanges([], [T('n')], [T('n', {text: 'theirs'})]), [T('n', {text: 'theirs'})]);
+});
+
+test('a deleted task comes back in its place', () => {
+    const l = (s) => [...s].map((key) => ({key}));
+    assert.deepEqual(revertChanges(l('abcd'), l('ad'), l('adf')), l('abcdf'));
+    assert.deepEqual(revertChanges(l('ab'), l('b'), l('b')), l('ab'));
+});

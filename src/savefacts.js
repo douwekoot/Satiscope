@@ -83,6 +83,7 @@ export function saveFacts(objects) {
                 id, cls, kind, ...at,
                 recipe: clsOf(val(o, 'mCurrentRecipe')?.pathName),
                 clock: fin(val(o, 'mCurrentPotential')) ?? 1,
+                boost: fin(val(o, 'mCurrentProductionBoost')) ?? 1, // Somersloops: more output from the same input
                 productivity: productivityOf(o),
                 producing: isOn(o, 'mIsProducing'),
                 paused: isOn(o, 'mIsProductionPaused'),

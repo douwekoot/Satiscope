@@ -92,13 +92,13 @@ Always refused, with no permission to grant it:
 ## Safety
 
 - Plugins are off until the user turns them on. Satiscope ships with none.
-- There is no network access without a `net:<host>` entry the user approved.
+- Satiscope gives a plugin no network access without a `net:<host>` entry the user approved. This holds for ordinary plugins. Code written to break out can still reach the network.
 - Each plugin with a `core` runs in its own child process, started with an environment that holds nothing from the companion's own.
 - The process talks to the core only over a message channel, and the core answers only what the plugin's permissions cover.
 - `ctx.fetch` goes through the core, which allows https only, the approved hosts only, no credentials in the URL, a 10 s limit, and does not follow redirects.
 - The process runs under Node's permission model (`--permission`): it reads only the plugin's folder, writes nowhere, and starts no other processes, threads or native code.
 - A plugin may import its own ES modules and these Node modules: `assert`, `buffer`, `crypto`, `events`, `path`, `punycode`, `querystring`, `string_decoder`, `timers`, `url`, `util`, `zlib`. Any other import fails, including `node:fs`, `node:net`, `node:http` and CommonJS files.
-- The plugin process has no global `fetch`, `WebSocket`, `EventSource` or `process`, so a plugin that skips `ctx` fails at once.
+- The plugin process has no global `fetch`, `WebSocket`, `EventSource` or `process`, so a plugin that skips `ctx` by mistake fails at once. Hostile code can get `process` back.
 - Nothing in `data/` can be imported or used as an entry, since the checksum leaves that folder out.
 - One plugin gets 128 MB of JavaScript memory, 16 open requests, 60 log lines a minute and the first 1 MB of a web answer.
 - A plugin that crashes, runs out of memory, hangs for more than 5 s (15 s for `deliver`) or returns the wrong shape is stopped on its own. The core and the other plugins keep running.

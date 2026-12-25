@@ -29,6 +29,13 @@ export const FAST_ENDPOINTS = [
     'getResourceSink', // AWESOME Sink points and coupons (src/sink.js)
 ];
 
+// Without one of these the factory looks empty, so a failed request keeps the last answer for a while.
+const KEEP = ['getFactory', 'getStorageInv', 'getTrains'];
+const KEEP_MS = 60000;
+const MAX_SILENT = 2; // requests in a row without an answer: FRM is gone or hangs, so the rest is not asked
+
+const worldOf = (session) => [].concat(session ?? [])[0]?.SessionName?.trim() || null;
+
 export class Poller extends EventEmitter {
     constructor({
                     host,
@@ -64,6 +71,7 @@ export class Poller extends EventEmitter {
         this.connection = 0; // counts lost connections: answers from before the last one are not used
         this.lostAt = 0;
         this.asked = false; // the top-up has run on this connection
+        this.kept = {}; // endpoint of KEEP -> {data, time, world}: its last answer
         this.history = []; // oldest first; each: { time, durationMs, data: {endpoint: json}, errors: {endpoint: msg} }
         this.online = null; // unknown until the first cycle
         this.backoffMs = backoffStartMs;
@@ -142,11 +150,9 @@ export class Poller extends EventEmitter {
         const due = missing.filter((e) => !(now - (this.pulled[e]?.time ?? 0) < this.intervalMs - 50));
         if (!due.length) return;
         const connection = this.connection;
-        const results = await Promise.allSettled(due.map((e) => this.fetchFn(e, {host: this.host, timeoutMs: this.timeoutMs})));
+        const {data} = await this.#ask(due);
         if (connection !== this.connection) return;
-        results.forEach((r, i) => {
-            if (r.status === 'fulfilled') this.pulled[due[i]] = {data: r.value, time: now};
-        });
+        for (const e of Object.keys(data)) this.pulled[e] = {data: data[e], time: now};
     }
 
     #onPush = (b) => {
@@ -183,24 +189,43 @@ export class Poller extends EventEmitter {
         }
     }
 
+    // Asks the endpoints one by one. `away`: the error that ended it early, because FRM did not answer MAX_SILENT times in a row.
+    async #ask(endpoints) {
+        const data = {};
+        const errors = {};
+        let silent = 0;
+        for (const e of endpoints) {
+            try {
+                data[e] = await this.fetchFn(e, {host: this.host, timeoutMs: this.timeoutMs});
+                silent = 0;
+            } catch (err) {
+                errors[e] = err;
+                silent = err?.kind === 'timeout' || err?.kind === 'offline' ? silent + 1 : 0;
+                if (silent >= MAX_SILENT) return {data, errors, away: err};
+            }
+        }
+        return {data, errors, away: null};
+    }
+
+    // One request failed: use its last answer, if that is recent and from the same world.
+    #fillIn(data, errors, now) {
+        const world = worldOf(data.getSessionInfo);
+        for (const e of KEEP) {
+            const k = this.kept[e];
+            if (e in data) this.kept[e] = {data: data[e], time: now, world};
+            else if (k && world && k.world === world && errors[e]?.kind !== 'quarantined' && now - k.time <= Math.max(KEEP_MS, 2.5 * this.intervalMs)) data[e] = k.data;
+        }
+    }
+
     /** Runs one cycle. Returns the delay before the next cycle. */
     async pollOnce() {
         const started = Date.now();
-        const results = await Promise.allSettled(
-            this.endpoints.map((e) => this.fetchFn(e, {host: this.host, timeoutMs: this.timeoutMs})),
-        );
+        const {data, errors, away} = await this.#ask(this.endpoints);
 
-        const data = {};
-        const errors = {};
-        results.forEach((r, i) => {
-            const e = this.endpoints[i];
-            if (r.status === 'fulfilled') data[e] = r.value;
-            else errors[e] = r.reason;
-        });
-
-        const allFailed = Object.keys(data).length === 0;
-        if (allFailed) {
-            const reason = Object.values(errors)[0];
+        // Answers from before FRM went away are half a factory: they are not used.
+        if (away || Object.keys(data).length === 0) {
+            const reason = away ?? Object.values(errors)[0];
+            this.kept = {};
             if (this.online !== false) this.emit('offline', reason);
             this.online = false;
             const delay = this.backoffMs;
@@ -208,6 +233,7 @@ export class Poller extends EventEmitter {
             this.backoffMs = Math.min(this.backoffMs * 2, this.backoffMaxMs);
             return delay;
         }
+        this.#fillIn(data, errors, started);
 
         this.#took({
             time: started,

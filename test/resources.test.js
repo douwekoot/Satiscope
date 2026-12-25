@@ -215,3 +215,9 @@ test('resources: the made-up demo lines add up to the recorded item table', () =
     }
     assert.equal(resourcesOf({items, lines: DEMO_LINES}).lines, DEMO_LINES);
 });
+
+test('whereItem rounds a group once, not after every machine', async () => {
+    const {whereItem} = await import('../src/resources.js');
+    const factories = Array.from({length: 100}, (_, i) => ({id: `q${i}`, kind: 'Constructor', recipe: 'Q', state: 'producing', productivity: 100, rates: {in: [], out: [['Q', 0.25]]}}));
+    assert.equal(whereItem({factories}, [], 'Q').makers[0].perMin, 25);
+});

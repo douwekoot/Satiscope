@@ -168,12 +168,13 @@ export function extractArea(objects, area, live = {}, {padCm = 1600} = {}) {
         raw.push(item);
     }
     // Origin: low corner of everything found (cm).
-    const all = [...raw.map((b) => b.t), ...lines.flatMap((l) => l.p)];
-    const origin = {
-        x: Math.min(...all.map((p) => p.x)),
-        y: Math.min(...all.map((p) => p.y)),
-        z: Math.min(...all.map((p) => p.z)),
+    // Loops, not Math.min(...list): a big base has more pieces than a call takes arguments.
+    const origin = {x: Infinity, y: Infinity, z: Infinity};
+    const lowest = (p) => {
+        for (const k of ['x', 'y', 'z']) origin[k] = Math.min(origin[k], p[k]);
     };
+    for (const b of raw) lowest(b.t);
+    for (const l of lines) l.p.forEach(lowest);
     const loc = (p) => [m1(p.x - origin.x), m1(p.y - origin.y), m1(p.z - origin.z)];
     const buildings = raw.map((b) => {
         const out = {t: b.cat, kind: b.kind, at: loc(b.t), yaw: b.yaw, size: b.size};
@@ -190,13 +191,18 @@ export function extractArea(objects, area, live = {}, {padCm = 1600} = {}) {
         }
         return out;
     });
-    const max = (i) => Math.max(0, ...buildings.map((b) => b.at[i] + (i === 2 ? b.size[2] : 0)), ...lines.flatMap((l) => l.p.map((p) => m1([p.x, p.y, p.z][i] - [origin.x, origin.y, origin.z][i]))));
+    const size = [0, 0, 0];
+    const grow = (at, h) => at.forEach((v, i) => {
+        size[i] = Math.max(size[i], v + (i === 2 ? h : 0));
+    });
+    for (const b of buildings) grow(b.at, b.size[2]);
+    for (const l of lines) for (const p of l.p) grow(loc(p), 0);
     return {
         areaId: area.id,
         name: area.name,
         slug: slugOf(area.name),
         origin: {x: Math.round(origin.x), y: Math.round(origin.y), z: Math.round(origin.z)},
-        size: [max(0), max(1), max(2)],
+        size,
         counts: countBy(buildings),
         buildings,
         lines: lines.map((l) => ({t: l.t, tier: l.tier, p: l.p.map(loc)})),

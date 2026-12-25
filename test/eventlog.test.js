@@ -82,3 +82,31 @@ test('the stop with long waits is named', () => {
     assert.equal(clock(130), '2:10');
     assert.equal(trainStats([visit('A', 20, 10), visit('B', 10, 20)], 0, 100).slow, null);
 });
+
+test('storage that stays full is one event, whatever pauses or gaps come between', () => {
+    const w = new EventWatch();
+    const all = {events: [], ended: []};
+    let t = 0;
+    const poll = (ids, opts = {}) => {
+        const r = w.update({time: (t += 30 * S), live: live(['a']), health: {storageFullIds: ids}, ...opts});
+        all.events.push(...r.events);
+        all.ended.push(...r.ended);
+    };
+    for (let i = 0; i < 6; i++) poll(['s1']);
+    poll(['s1'], {paused: true});
+    for (let i = 0; i < 6; i++) poll(['s1']);
+    t += 3600 * S;
+    for (let i = 0; i < 6; i++) poll(['s1']);
+    assert.deepEqual([all.events.length, all.ended.length], [1, 0]);
+    poll([]);
+    assert.equal(all.ended.length, 1);
+});
+
+test('train visits are measured with a poll a minute when the watch is told so', () => {
+    const w = new EventWatch({gapMs: 150 * S});
+    const visits = [];
+    let t = 0;
+    const poll = (to, docked) => visits.push(...w.update({time: (t += 61 * S), live: live(['a'], {trains: [{id: 1, name: 'T', to, speed: docked ? 0 : 20, docked, route: ['A', 'B']}]})}).visits);
+    for (const [to, docked] of [['A', false], ['B', true], ['B', false], ['A', true], ['A', false]]) poll(to, docked);
+    assert.deepEqual(visits.map((v) => v.stop), ['B']);
+});

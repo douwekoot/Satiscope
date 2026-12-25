@@ -6,14 +6,14 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const r = (n) => Math.round(num(n));
 
-export const VEHICLE_DEFAULTS = {stuckSec: 150, speedEps: 1, tripsKept: 3};
+export const VEHICLE_DEFAULTS = {stuckSec: 150, speedEps: 1, tripsKept: 3, gapMs: 60000};
 
 const TYPE = [[/Tractor/i, 'Tractor'], [/Truck/i, 'Truck'], [/Explorer/i, 'Explorer'], [/Cart|Golf/i, 'Factory Cart'], [/Drone/i, 'Drone']];
 const typeOf = (e) => TYPE.find(([re]) => re.test(`${e.ClassName ?? ''} ${e.Name ?? ''}`))?.[1] ?? String(e.Name ?? 'Vehicle');
 const stack = (i) => ({name: i.Name, amount: num(i.Amount), max: num(i.MaxAmount)});
 
 const named = (s) => (typeof s === 'string' && s && s !== 'None' ? s : '');
-const stacks = (list) => arr(list).map(stack).filter((i) => i.name && i.amount > 0);
+const stacks = (list) => arr(list).filter(Boolean).map(stack).filter((i) => i.name && i.amount > 0);
 const rate = (v) => Math.round(num(v) * 10) / 10;
 const place = (e) => ({id: e.ID, name: String(e.Name ?? ''), x: r(e.location.x), y: r(e.location.y)});
 const places = (list) => arr(list).filter((e) => e && typeof e === 'object' && e.ID && e.location);
@@ -60,7 +60,7 @@ export function vehiclesOf(data = {}) {
     for (const e of arr(data.getVehicles)) {
         if (!e || typeof e !== 'object' || !e.location || !e.ID) continue;
         const stops = arr(e.Route).map((s) => s?.Name).filter(Boolean);
-        const fuel = arr(e.FuelInventory).map(stack).filter((f) => f.name);
+        const fuel = arr(e.FuelInventory).filter(Boolean).map(stack).filter((f) => f.name);
         out.push({
             id: e.ID, type: typeOf(e), x: r(e.location.x), y: r(e.location.y),
             route: e.PathName && e.PathName !== 'None' ? String(e.PathName).replaceAll(' -> ', ' → ') : stops.join(' → '),
@@ -118,6 +118,12 @@ export class VehicleWatch {
         for (const id of this.mem.keys()) if (!ids.has(id)) this.mem.delete(id);
         for (const v of list) {
             const m = this.mem.get(v.id) ?? this.mem.set(v.id, {still: null, last: now, trips: [], lastTrip: null, key: null}).get(v.id);
+            // Paused, or no poll for a while (game off): that time is not standing still, nor part of a trip.
+            const gap = now - m.last > this.opts.gapMs;
+            if (paused || gap) {
+                if (m.still != null) m.still += now - m.last;
+                if (m.lastTrip != null) m.lastTrip = gap ? null : m.lastTrip + now - m.last;
+            }
             const moving = v.speed > this.opts.speedEps || v.flying;
             if (!paused) {
                 // A trip is the time between two starts of the same leg: the next stop (or drone destination) becoming the first one again.

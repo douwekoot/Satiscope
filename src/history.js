@@ -34,6 +34,7 @@ export const METRICS = {
 };
 const COLUMNS = Object.keys(METRICS);
 const MAX_POINTS = 2000;
+const MAX_VISITS = 20000;
 const EVENTS = ['fuseTripped', 'trainsDerailed', 'trainsStuck']; // counters whose times a session lists
 const SESSION_GAP = 600; // seconds without a sample that end a play session (paused and offline time is not recorded)
 // Per item: made and used per minute, averaged over the polls of each stretch (table item_samples). Coarser than the
@@ -262,12 +263,14 @@ export class HistoryStore {
         return {from: a, to: b, events: rows.map((r) => ({...r, ids: JSON.parse(r.ids ?? '[]')}))};
     }
 
-    /** Train station visits from..to, oldest first (the newest 20,000). Times in seconds. */
+    /** Train station visits from..to, oldest first. Times in seconds. `truncated`: only the newest 20,000 of them. */
     visits({from, to, world} = {}) {
         const [a, b] = this.#range(from, to, 7);
         const [sql, values] = this.#logWhere(world);
-        const rows = this.db.prepare(`SELECT t, train, name, route, stop, travel, wait, load FROM visits WHERE t >= ? AND t <= ?${sql} ORDER BY t DESC LIMIT 20000`).all(a, b, ...values);
-        return {from: a, to: b, visits: rows.reverse().map((r) => ({...r}))};
+        const rows = this.db.prepare(`SELECT t, train, name, route, stop, travel, wait, load FROM visits WHERE t >= ? AND t <= ?${sql} ORDER BY t DESC LIMIT ${MAX_VISITS + 1}`).all(a, b, ...values);
+        const truncated = rows.length > MAX_VISITS;
+        if (truncated) rows.length = MAX_VISITS;
+        return {from: a, to: b, truncated, visits: rows.reverse().map((r) => ({...r}))};
     }
 
     /** Delete one world's rows (the owner's include those without a world). */
@@ -314,6 +317,7 @@ export class HistoryStore {
     /** Store one sample of the Summary, at most once per sampleSeconds. Returns true when a row was written. */
     record(summary, time = this.now(), world = null) {
         if (!this.active || !summary) return false;
+        if (time < this.lastT) this.lastT = time; // the clock was ahead and has been set right: go on from now
         this.#recordItems(summary, time, world);
         if (time - this.lastT < this.opts.sampleSeconds * 1000) return false;
         this.insertRow(time, metricsOf(summary), world);
@@ -324,7 +328,7 @@ export class HistoryStore {
     // Called on every poll: sums each item and writes the averages every ITEM_SECONDS (at once after a break).
     #recordItems(summary, time, world) {
         let p = this.pending;
-        if (!p || p.world !== world || time - p.seen > SESSION_GAP * 1000) {
+        if (!p || p.world !== world || time < p.seen || time - p.seen > SESSION_GAP * 1000) {
             p = this.pending = {world, since: time - ITEM_SECONDS * 1000, seen: time, polls: 0, sums: new Map()};
         }
         p.seen = time;
@@ -338,7 +342,14 @@ export class HistoryStore {
             p.sums.set(name, sum);
         }
         if (time - p.since < ITEM_SECONDS * 1000) return;
-        this.insertItems(time, [...p.sums].map(([name, [made, used]]) => ({name, made: made / p.polls, used: used / p.polls})), world);
+        this.db.exec('BEGIN'); // one write to disk instead of one per item
+        try {
+            this.insertItems(time, [...p.sums].map(([name, [made, used]]) => ({name, made: made / p.polls, used: used / p.polls})), world);
+            this.db.exec('COMMIT');
+        } catch (e) {
+            this.db.exec('ROLLBACK');
+            throw e;
+        }
         this.pending = {world, since: time, seen: time, polls: 0, sums: new Map()};
     }
 
@@ -515,24 +526,28 @@ export class HistoryStore {
     /**
      * Play sessions, newest first: runs of samples with no gap longer than `gapSeconds` (at least 2.5 sample intervals).
      * Each has start/end/min/max/avg per numeric metric, the largest net item rate, and the stretches in which a fuse
-     * was tripped or a train derailed or stuck. `activeMs` counts sampled time only. Throws RangeError on bad input.
+     * was tripped or a train derailed or stuck. `activeMs` counts sampled time only. `from`: only sessions that ended at
+     * or after it. Throws RangeError on bad input.
      */
-    sessions({world, limit = 10, gapSeconds = SESSION_GAP, now = this.now()} = {}) {
+    sessions({world, limit = 10, gapSeconds = SESSION_GAP, from = 0, now = this.now()} = {}) {
         limit = Number(limit);
+        from = Number(from);
+        if (!Number.isFinite(from)) throw new RangeError('from must be a time');
         gapSeconds = Number(gapSeconds);
         if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new RangeError('limit must be 1 to 1000');
         if (!Number.isFinite(gapSeconds) || gapSeconds < 60) throw new RangeError('gap must be at least 60 seconds');
         const sample = this.opts.sampleSeconds * 1000;
         const gap = Math.max(gapSeconds * 1000, sample * 2.5);
         const [sql, values] = this.#where(world);
-        const rows = this.db.prepare(`SELECT * FROM samples WHERE 1${sql} ORDER BY t`).all(...values);
-        const runs = [];
-        for (const row of rows) {
+        const runs = []; // newest first, each oldest row last until it is turned below
+        // Newest row first, so a short list does not read the whole table.
+        for (const row of this.db.prepare(`SELECT * FROM samples WHERE 1${sql} ORDER BY t DESC`).iterate(...values)) {
             const run = runs.at(-1);
-            if (run && row.t - run.at(-1).t <= gap) run.push(row);
+            if (run && run.at(-1).t - row.t <= gap) run.push(row);
+            else if (runs.length === limit || row.t < from) break;
             else runs.push([row]);
         }
-        const sessions = runs.slice(-limit).reverse().map((run) => summarise(run, sample, gap, now));
+        const sessions = runs.map((run) => summarise(run.reverse(), sample, gap, now));
         return {gapSeconds: gap / 1000, sessions};
     }
 

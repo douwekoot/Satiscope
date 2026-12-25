@@ -37,6 +37,7 @@ import dayjs from 'dayjs';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {gameState, useCompanion} from '../companion.jsx';
+import {doctorGone} from '../doctorseen.js';
 import {buildModel, doctorKeyFor, goneFrom, keyOf, plural, selection, whereOf} from '../model.jsx';
 import {DetailLead, Mark, RefMark, Split, cropBox, fmt, seenAt} from '../common.jsx';
 import {famOfIssue, foldRows} from '../problemfold.js';
@@ -520,7 +521,7 @@ export default function Dashboard({go}) {
             let changed = false;
             const n = {...hid};
             for (const [k, v] of Object.entries(hid)) {
-                if ((v.how === 'snoozed' && v.at && v.at <= now) || (v.how === 'fixed' && goneFrom(k, M) && !M.doctor.some((d) => 'doc-' + d.key === k))) {
+                if ((v.how === 'snoozed' && v.at && v.at <= now) || (v.how === 'fixed' && (k.startsWith('doc-') ? doctorGone(live.doctor, k.slice(4)) : goneFrom(k, M)))) {
                     delete n[k];
                     changed = true;
                 }

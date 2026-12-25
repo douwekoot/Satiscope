@@ -52,6 +52,7 @@ import {markSeen} from './recapseen.js';
 import AppContextMenu from './contextmenu.jsx';
 import logoUrl from '../logo.svg';
 import logo24Url from '../logo-24.svg'; // its own drawing: 16 pixels do not divide into 24
+import {worldScope} from './worldscope.js';
 import './styles.css';
 import './pages.css';
 
@@ -377,7 +378,7 @@ function Shell() {
     const [worlds, setWorlds] = useState(false);
     const [recap, setRecap] = useState(false);
     const openWorlds = () => setWorlds(true);
-    const shownWorld = c.status?.world?.shown ?? ''; // pages start over when another world comes on screen
+    const shownWorld = c.status?.world?.shown ?? worldScope(); // pages start over when another world comes on screen
     // Remember when the app was last open, for the recap's While away.
     const known = !!c.status;
     useEffect(() => {

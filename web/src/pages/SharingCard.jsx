@@ -374,7 +374,7 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
                                                    aria-label={`Copy link for ${i.name}`}>Copy link</Button>
                                            <Dropdown trigger={['click']} placement="bottomRight" menu={{
                                                items: [
-                                                   {key: 'rotate', label: 'Make new link'},
+                                                   {key: 'rotate', label: 'Make new link', disabled: i.expired},
                                                    {key: 'revoke', label: 'Revoke', danger: true},
                                                ],
                                                onClick: ({key}) => {

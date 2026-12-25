@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fsp from 'node:fs/promises';
+import {syncBuiltinESMExports} from 'node:module';
 import {mkdtempSync, mkdirSync, writeFileSync, readdirSync, existsSync, utimesSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -30,6 +32,8 @@ test('backups: save names drop the autosave slot and stay safe as folder names',
     assert.equal(saveNameOf('/x/Base.sav'), 'Base');
     assert.equal(saveNameOf('/x/a<b>:c_continue.sav'), 'a_b_c');
     assert.equal(saveNameOf('/x/...sav'), 'save');
+    assert.equal(saveNameOf('/x/我的工厂_autosave_0.sav'), '我的工厂');
+    assert.equal(saveNameOf('/x/Завод Zoë!.sav'), 'Завод Zoë_');
 });
 
 test('backups: copies the newest save per world once, again only when mtime or size change', async () => {
@@ -295,4 +299,50 @@ test('server: POST /api/backups/restore enforces same-origin JSON, refuses while
     assert.ok(body.backedUp);
     assert.equal(readFileSync(target, 'utf8'), 'v1');
     assert.deepEqual(readdirSync(id), ['World_autosave_0.sav']);
+});
+
+test('backups: the save a restore overwrote is not trimmed as an old copy', async () => {
+    const {saves, root, write} = setup();
+    const b = new SaveBackups({saveDir: saves, dir: root, keep: 2});
+    write('World.sav', 'v1', T0);
+    const [first] = (await b.run()).made;
+    write('World.sav', 'v2, precious', T0 + 60);
+    const {backedUp} = await b.restore({save: 'World', file: first.file});
+    for (let i = 1; i < 6; i++) {
+        write('World_autosave_0.sav', `auto${i}`, T0 + i * 3600);
+        await b.run();
+    }
+    const left = (await b.list()).map((c) => c.file);
+    assert.ok(left.includes(backedUp));
+    assert.equal(left.length, 3, 'keep, plus the one from the restore');
+    assert.equal(readFileSync(path.join(root, 'World', backedUp), 'utf8'), 'v2, precious');
+});
+
+test('backups: copies dated in the future never push out the copy just made', async () => {
+    const {saves, root, write} = setup();
+    const b = new SaveBackups({saveDir: saves, dir: root, keep: 2});
+    const now = Math.floor(Date.now() / 1000);
+    for (const [i, t] of [now + 90000, now + 93600, now - 600, now - 300].entries()) {
+        write('World.sav', 'x'.repeat(i + 1), t);
+        const r = await b.run();
+        assert.equal(r.made.length, 1);
+        assert.ok(readdirSync(path.join(root, 'World')).includes(r.made[0].file));
+    }
+    assert.deepEqual((await b.list()).map((c) => c.size), [4, 3]);
+    assert.equal((await b.run()).unchanged, 1);
+});
+
+test('backups: a save the game is still writing is left for the next run', async (t) => {
+    const {saves, root, write} = setup();
+    const f = write('World.sav', 'half', T0);
+    const real = fsp.copyFile;
+    t.after(() => { fsp.copyFile = real; syncBuiltinESMExports(); });
+    fsp.copyFile = async (...a) => { await real(...a); writeFileSync(f, 'half and the rest'); };
+    syncBuiltinESMExports();
+    const b = new SaveBackups({saveDir: saves, dir: root});
+    assert.equal((await b.run()).made.length, 0);
+    assert.deepEqual(readdirSync(path.join(root, 'World')), []);
+    fsp.copyFile = real;
+    syncBuiltinESMExports();
+    assert.equal((await b.run()).made[0].size, 17);
 });

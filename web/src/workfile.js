@@ -2,12 +2,15 @@
 // Plain JSON, nested so nothing can dangle. Spec: docs/work-list-format.md. Pure functions, no React, tested in test/workfile.test.js.
 // Rule-based suggestions are never exported; they come from the live factory.
 
+import {PHASE_ORDER} from './shared.js';
+
 export const FORMAT = 'satiscope-work';
 export const VERSION = 1;
 export const EXTENSION = '.stsc';
 const MAX = {text: 500, name: 120, tasks: 5000, subtasks: 200, phases: 100, projects: 100};
 
 const norm = (s) => String(s).trim().toLowerCase();
+const BUILT_IN = PHASE_ORDER.filter((id) => id !== 'own'); // phases every list has; your own ones are nested by name
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
 /* Build the file's object from the stored Work state. */
@@ -15,7 +18,7 @@ export function exportWork({projects = [], phaseMap = {}, userTasks = [], extra 
     const task = (u) => {
         const subs = (extra[u.key]?.subs || []).map((s) => ({text: s.text, ...(s.done ? {done: true} : {})}));
         const who = extra[u.key]?.who;
-        return {text: u.text, ...(done[u.key] ? {done: true} : {}), ...(who ? {assignee: who} : {}), ...(subs.length ? {subtasks: subs} : {})};
+        return {text: u.text, ...(done[u.key] ? {done: true} : {}), ...(BUILT_IN.includes(u.phase) ? {phase: u.phase} : {}), ...(who ? {assignee: who} : {}), ...(subs.length ? {subtasks: subs} : {})};
     };
     const projectOf = (u) => extra[u.key]?.project ?? u.project ?? 'none';
     const out = {format: FORMAT, version: VERSION, projects: [], tasks: []};
@@ -123,7 +126,7 @@ export function parseWork(text) {
         }).filter(Boolean);
         const d = doneOf(t.done, at);
         const assignee = t.assignee == null ? null : str(t.assignee, `${at}.assignee`, MAX.name, '"assignee"');
-        return s ? {text: s, done: d, assignee, subtasks} : null;
+        return s ? {text: s, done: d, assignee, subtasks, ...(BUILT_IN.includes(t.phase) ? {phase: t.phase} : {})} : null;
     }).filter(Boolean);
 
     const data = {projects: [], tasks: tasks(raw.tasks, 'tasks')};
@@ -164,13 +167,14 @@ export function mergeWork(state, data, now = Date.now()) {
     const effProject = (u) => extra[u.key]?.project ?? u.project ?? 'none';
     const put = (list, projectId, phaseId) => {
         for (const t of list) {
-            const same = userTasks.some((u) => norm(u.text) === norm(t.text) && effProject(u) === projectId && (u.phase || 'own') === phaseId);
+            const phase = phaseId === 'own' ? t.phase ?? 'own' : phaseId;
+            const same = userTasks.some((u) => norm(u.text) === norm(t.text) && effProject(u) === projectId && (u.phase || 'own') === phase);
             if (same) {
                 added.skipped++;
                 continue;
             }
             const key = `u-${now}-${n++}`;
-            userTasks.push({key, text: t.text, phase: phaseId, project: projectId, area: null});
+            userTasks.push({key, text: t.text, phase, project: projectId, area: null});
             const x = {
                 ...(t.assignee ? {who: t.assignee} : {}),
                 ...(t.subtasks.length ? {subs: t.subtasks.map((s, i) => ({id: now + i + n * 1000, text: s.text, done: s.done}))} : {}),

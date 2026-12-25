@@ -10,6 +10,7 @@ import {useEffect} from 'react';
 import {App as AntApp, Button} from 'antd';
 import dayjs from 'dayjs';
 import {useStore} from './store.js';
+import {doctorGone, followSeen, staleTicks} from './doctorseen.js';
 import {canWriteBoard} from './boardstore.js';
 import {useCompanion} from './companion.jsx';
 
@@ -63,18 +64,23 @@ export function useDoctorLifecycle() {
     const [done, setDone] = useStore('sc-work-done', {});
     const [hid, setHid] = useStore('sc-hidden', {});
     const [auto, setAuto] = useStore('sc-doc-auto', {});
-    const sig = JSON.stringify([(doc?.diagnoses || []).map((d) => [d.key, d.fixes?.length]), done, hid, auto, !!doc?.paused, Math.floor(Date.now() / 60000)]);
+    const [seen, setSeen] = useStore('sc-doc-seen', null);
+    const sig = JSON.stringify([(doc?.diagnoses || []).map((d) => [d.key, d.fixes?.length]), doc?.pendingKeys, seen, done, hid, auto, !!doc?.paused, Math.floor(Date.now() / 60000)]);
     useEffect(() => {
         if (!doc) return;
         const list = doc.diagnoses || [];
+        // A diagnosis that comes back starts clean: ticks from before this time are forgotten.
+        const ns = followSeen(doc, seen);
+        const stale = staleTicks(ns, done);
+        const nd = {...done};
+        for (const f of stale) delete nd[f];
         const fixed = (d) => d.fixes?.length && (isEitherFix(d)
-            ? d.fixes.some((_, i) => done[fixKey(d.key, i)])
-            : d.fixes.every((_, i) => done[fixKey(d.key, i)]));
+            ? d.fixes.some((_, i) => nd[fixKey(d.key, i)])
+            : d.fixes.every((_, i) => nd[fixKey(d.key, i)]));
         let nh = hid;
-        let nd = done;
         let na = auto;
         let hidChanged = false;
-        let doneChanged = false;
+        let doneChanged = stale.length > 0;
         let autoChanged = false;
         const resolved = [];
         for (const d of list) {
@@ -92,15 +98,13 @@ export function useDoctorLifecycle() {
         }
         // A diagnosis that is gone (and the game running) is over: forget its ticks so it starts clean if it comes back.
         if (!doc.paused) {
-            const live = new Set(list.map((d) => d.key));
             for (const k of Object.keys(auto)) {
-                if (live.has(k)) continue;
+                if (!doctorGone(doc, k)) continue;
                 if (!autoChanged) {
                     na = {...na};
                     autoChanged = true;
                 }
                 delete na[k];
-                nd = {...nd};
                 for (const f of Object.keys(nd)) if (f.startsWith(`fix:${k}:`)) {
                     delete nd[f];
                     doneChanged = true;
@@ -108,10 +112,9 @@ export function useDoctorLifecycle() {
             }
         }
         // Resolved ends when the doctor stops reporting it; a snooze ends at its time.
-        const reported = new Set(list.map((d) => hidKey(d.key)));
         for (const [k, v] of Object.entries(nh)) {
             if (!k.startsWith('doc-')) continue;
-            if ((v.how === 'fixed' && !doc.paused && !reported.has(k)) || (v.how === 'snoozed' && v.at && v.at <= Date.now())) {
+            if ((v.how === 'fixed' && doctorGone(doc, k.slice(4))) || (v.how === 'snoozed' && v.at && v.at <= Date.now())) {
                 if (!hidChanged || nh === hid) {
                     nh = {...nh};
                     hidChanged = true;
@@ -122,6 +125,7 @@ export function useDoctorLifecycle() {
         if (doneChanged && canWriteBoard()) setDone(nd);
         if (hidChanged) setHid(nh);
         if (autoChanged) setAuto(na);
+        if (ns !== seen) setSeen(ns);
         resolved.forEach((d) => {
             const mk = `doc-auto-${d.key}`;
             message.success({

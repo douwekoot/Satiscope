@@ -11,7 +11,7 @@
 //   - smart splitters follow their rules, overflow only takes what the other outputs leave;
 //   - machines run at the rate of their scarcest ingredient or fullest output;
 //   - a container passes through what arrives. With `horizonMin`, its stock and free room also count, spread over
-//     that many minutes: 5 answers "what runs now", Infinity (default) "where does this end up";
+//     that many minutes (as does what a hand-filled machine or generator holds): 5 answers "what runs now", Infinity (default) "where does this end up";
 //   - stations of one kind (train, truck, drone) share one pool per item: vehicles are assumed to keep up;
 //   - fluids share equally within the capacity of the pipes. Head lift, pumps and pipe slope are not modelled.
 
@@ -308,7 +308,7 @@ function pool(n, minutes) {
 // ---- machines, extractors, generators ----
 /** Ratios (1 = full speed) each ingredient and product allows: { in: [[item, ratio]], out: [[item, ratio]] }. */
 function ratiosOf(n, arrive = n.ins.map(arriving)) {
-    const need = n.needs.map(([i, v]) => [i, arrive.reduce((a, g) => a + (g.get(i) ?? 0), 0) / v]);
+    const need = n.needs.map(([i, v]) => [i, arrive.reduce((a, g) => a + (g.get(i) ?? 0), n.held.get(i) ?? 0) / v]);
     const make = n.makes.map(([i, v]) => [i, outsFor(n, i).reduce((a, o) => a + Math.min(o.cap, acceptOf(o, i)), 0) / v]);
     return {in: need, out: make};
 }
@@ -348,7 +348,7 @@ function maker(n) {
         const of = new Map();
         if (flow[k] !== got[k]) for (const [i, v] of flow[k]) of.set(i, v);
         else for (const [i, v] of n.needs) {
-            const t = got.map((g) => g.get(i) ?? 0);
+            const t = flow.map((g) => g.get(i) ?? 0); // a belt that is stuck brings nothing
             of.set(i, shareOf(v * without(i, null), t, k));
         }
         return {all: 0, of};
@@ -518,7 +518,7 @@ function flowOrder(nodes) {
 }
 
 /** The model as linked nodes and edges with messages. */
-function prepare(model) {
+function prepare(model, minutes) {
     const nodes = new Map();
     const make = (id, type, more) => {
         const n = {id, type, ins: [], outs: [], ...more};
@@ -530,7 +530,8 @@ function prepare(model) {
     const fluids = new Set(model.fluids ?? []);
     for (const m of model.nodes) {
         if (m.kind === 'machine' || m.kind === 'extractor' || m.kind === 'generator') {
-            make(m.id, 'maker', {off: m.off, needs: m.in.filter(([, v]) => v > 0), makes: m.out.filter(([, v]) => v > 0), fluids});
+            make(m.id, 'maker', {off: m.off, needs: m.in.filter(([, v]) => v > 0), makes: m.out.filter(([, v]) => v > 0), fluids,
+                held: new Map((m.held ?? []).map(([i, v]) => [i, v / minutes]))});
         } else if (m.kind === 'storage') make(m.id, 'pool', {stock: new Map(m.stock), room: m.room ?? none});
         else if (m.kind === 'station') {
             const p = stations.get(m.pool) ?? stations.set(m.pool, make(`${m.pool} stations`, 'pool', {stock: new Map(), room: none})).get(m.pool);
@@ -618,7 +619,7 @@ function resume(model, from, nodes, edges) {
  *   flows: Map edge id -> { items: { item: perMin }, total, cap, offered, offer: { item: perMin }, full, backedUp, from, to } }
  */
 export function solveFlow(model, {horizonMin = Infinity, maxSweeps = 600, tolerance = 0.01, from = null, quick = false} = {}) {
-    const {nodes, edges} = prepare(model);
+    const {nodes, edges} = prepare(model, horizonMin);
     const order = flowOrder([...new Set(nodes.values())]);
     const flowNow = () => edges.map((e) => {
         const f = openness(e);
@@ -713,7 +714,7 @@ function rateOf(n) {
         const f = openness(e);
         return new Map([...e.offer].map(([i, v]) => [i, v * f]));
     });
-    const used = n.needs.map(([i, v]) => real.reduce((a, g) => a + (g.get(i) ?? 0), 0) / v);
+    const used = n.needs.map(([i, v]) => real.reduce((a, g) => a + (g.get(i) ?? 0), n.held.get(i) ?? 0) / v);
     const made = n.makes.map(([i, v]) => outsFor(n, i).reduce((a, o) => a + (o.offer.get(i) ?? 0) * openness(o), 0) / v);
     const rate = Math.max(0, Math.min(1, ...used, ...made));
     if (rate > 0.999) return {rate: 1, limit: null};

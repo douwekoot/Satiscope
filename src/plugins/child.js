@@ -1,12 +1,13 @@
 // Entry of a plugin's own process (started by host.js with child_process.fork). It loads the plugin's core module and
 // answers the core's calls. Everything it needs from outside (network, API data, its data folder) goes through the
 // core over the message channel, where the permissions are checked. host.js starts it with Node's permission model on, and
-// lockDown() closes what that model leaves open (network modules, signals to other processes). See docs/plugins.md.
+// lockDown() takes away what that model leaves open (network modules, signals to other processes). It stops mistakes, not
+// hostile code, which can still get `process` back through Node's own objects. See docs/plugins.md.
 import * as nodeModule from 'node:module';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
-const proc = process; // plugin code gets no `process` (lockDown), so it cannot signal other programs or use the channel itself
+const proc = process; // plugin code is not handed `process` (lockDown)
 const send = (m) => proc.send?.(m);
 const waiting = new Map();
 let seq = 0;

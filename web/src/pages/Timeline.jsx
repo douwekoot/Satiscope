@@ -40,14 +40,14 @@ function textOf(e) {
     }
 }
 
-const load = async (from, to, read) => {
+const load = async (from, to, read, known) => {
     const step = Math.max(60, Math.ceil((to - from) / 1000 / 600));
     const [log, hist, sessions] = await Promise.all([
         read(`/api/history/events?from=${from}&to=${to}`),
         read(`/api/history?from=${from}&to=${to}&step=${step}&metrics=machinesTotal,machinesProducing,generatorsTotal`),
-        read('/api/history/sessions?limit=1000'),
+        known ?? read(`/api/history/sessions?limit=1000&from=${from}`).then((r) => r.sessions),
     ]);
-    const played = sessions.sessions.filter((s) => s.endT >= from);
+    const played = sessions.filter((s) => s.endT >= from);
     const events = [...log.events, ...played.map((s) => ({t: s.startT, kind: 'session', name: 'Session started', text: `Played ${mins(s.activeMs)}.`, ids: []}))]
         .sort((a, b) => b.t - a.t);
     return {from, to, hist, events, played: played.reduce((a, s) => a + Math.min(s.activeMs, s.endT - from), 0)};

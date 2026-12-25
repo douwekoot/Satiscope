@@ -7,18 +7,13 @@
 import {createHash} from 'node:crypto';
 import {copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
+import {valueOk} from './boardlimits.js';
 
 export const BOARD_KEYS = ['sc-work-done', 'sc-work-extra', 'sc-work-projects', 'sc-work-user', 'sc-work-phases'];
 
-const MAX_VALUE_BYTES = 200000;
-const MAX_STRING = 2000;
-const MAX_DEPTH = 8; // nested objects or arrays, the top level counting as 1
-const MAX_USER = 500;
-const MAX_PROJECTS = 100;
 const MAX_FILE_BYTES = 1000000;
 const MAX_WORLD = 200;
 const MAX_BY = 40;
-const ARRAY_KEYS = new Set(['sc-work-user', 'sc-work-projects']);
 
 const READ_ERROR = 'The board change could not be read';
 const TOO_LARGE = 'That is too large for the board';
@@ -34,27 +29,6 @@ function worldName(world) {
 
 function fileName(world) {
     return `board-${createHash('sha256').update(world, 'utf8').digest('hex').slice(0, 16)}.json`;
-}
-
-// Strings (and object keys) at most MAX_STRING chars, containers nested at most MAX_DEPTH deep.
-function shapeOk(v, depth) {
-    if (typeof v === 'string') return v.length <= MAX_STRING;
-    if (v === null || typeof v !== 'object') return true;
-    if (depth > MAX_DEPTH) return false;
-    if (Array.isArray(v)) return v.every((item) => shapeOk(item, depth + 1));
-    return Object.keys(v).every((k) => k.length <= MAX_STRING && shapeOk(v[k], depth + 1));
-}
-
-function valueOk(name, value) {
-    const text = JSON.stringify(value);
-    if (text === undefined || Buffer.byteLength(text, 'utf8') > MAX_VALUE_BYTES) return false;
-    if (ARRAY_KEYS.has(name)) {
-        if (!Array.isArray(value)) return false;
-        if (value.length > (name === 'sc-work-user' ? MAX_USER : MAX_PROJECTS)) return false;
-    } else if (!isPlainObject(value)) {
-        return false;
-    }
-    return shapeOk(value, 1);
 }
 
 /** What pages hear after a write: which keys moved on, and to which revision. */
@@ -79,23 +53,25 @@ export class BoardStore {
 
     #load(world) {
         if (!this.#dir) return {};
+        const file = path.join(this.#dir, fileName(world));
+        let text;
         try {
-            const data = JSON.parse(readFileSync(path.join(this.#dir, fileName(world)), 'utf8'));
+            text = readFileSync(file, 'utf8');
+        } catch (e) {
+            if (e.code === 'ENOENT') return {};
+            throw e; // locked for a moment, say: an empty board here would be written over the real one
+        }
+        try {
+            const data = JSON.parse(text);
+            if (!isPlainObject(data?.keys)) throw new Error('No board in this file');
             const keys = {};
-            if (data && isPlainObject(data.keys)) {
-                for (const [name, entry] of Object.entries(data.keys)) {
-                    if (BOARD_KEYS.includes(name) && isPlainObject(entry) && Number.isSafeInteger(entry.rev)) keys[name] = entry;
-                }
+            for (const [name, entry] of Object.entries(data.keys)) {
+                if (BOARD_KEYS.includes(name) && isPlainObject(entry) && Number.isSafeInteger(entry.rev)) keys[name] = entry;
             }
             return keys;
-        } catch (e) {
-            if (e.code !== 'ENOENT') { // broken or unreadable: keep a copy, the next write replaces the file
-                try {
-                    copyFileSync(path.join(this.#dir, fileName(world)), path.join(this.#dir, `${fileName(world)}.broken-${Date.now()}`));
-                } catch { /* nothing to copy */
-                }
-            }
-            return {}; // missing or unreadable: an empty board
+        } catch {
+            copyFileSync(file, `${file}.broken-${Date.now()}`); // broken: the next write replaces the file, so no copy means no board
+            return {};
         }
     }
 
@@ -153,6 +129,17 @@ export class BoardStore {
         return {world: name, rev, keys: out};
     }
 
+    /** How many tasks of your own a world's board holds; null when it has none or cannot be read. */
+    taskCount(world) {
+        try {
+            const list = this.read(world).keys['sc-work-user']?.value;
+            return Array.isArray(list) ? list.length : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /** read() and write() throw when the board's file cannot be read or written: nothing is changed then. */
     write(world, body, who) {
         const name = worldName(world);
         const set = isPlainObject(body) ? body.set : undefined;

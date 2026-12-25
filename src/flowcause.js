@@ -4,6 +4,30 @@
 
 const SLOW = 0.999;
 
+// The lookups for one result, kept while it is: causeOf is asked once per slow machine, thousands of times on a big save.
+const kept = new WeakMap();
+
+function lookupsOf(model, result) {
+    const have = kept.get(result);
+    if (have?.model === model) return have;
+    const nodes = new Map(model.nodes.map((n) => [n.id, n]));
+    const pipes = new Map(model.pipes.map((p) => [p.id, p]));
+    const edges = new Map(model.edges.map((e) => [e.id, e]));
+    const ins = new Map();
+    const outs = new Map();
+    const add = (m, k, v) => (m.get(k) ?? m.set(k, []).get(k)).push(v);
+    // Stations of one kind hand items to each other.
+    const spot = (x) => (nodes.get(x)?.kind === 'station' ? `${nodes.get(x).pool} stations` : x);
+    for (const [eid, f] of result.flows) {
+        const e = {...f, id: eid, belt: edges.get(eid)?.slowest ?? null};
+        if (f.to) add(ins, spot(f.to), e);
+        if (f.from) add(outs, spot(f.from), e);
+    }
+    const made = {model, nodes, pipes, ins, outs, spot};
+    kept.set(result, made);
+    return made;
+}
+
 /**
  * @returns null when the machine runs at full speed, else { path, root }.
  *   path: machine ids from the one asked about to the last one before the cause.
@@ -19,19 +43,7 @@ const SLOW = 0.999;
  *     'loop'    the machines wait for each other: { node }
  */
 export function causeOf(model, result, id) {
-    const nodes = new Map(model.nodes.map((n) => [n.id, n]));
-    const pipes = new Map(model.pipes.map((p) => [p.id, p]));
-    const edges = new Map(model.edges.map((e) => [e.id, e]));
-    const ins = new Map();
-    const outs = new Map();
-    const add = (m, k, v) => (m.get(k) ?? m.set(k, []).get(k)).push(v);
-    // Stations of one kind hand items to each other.
-    const spot = (x) => (nodes.get(x)?.kind === 'station' ? `${nodes.get(x).pool} stations` : x);
-    for (const [eid, f] of result.flows) {
-        const e = {...f, id: eid, belt: edges.get(eid)?.slowest ?? null};
-        if (f.to) add(ins, spot(f.to), e);
-        if (f.from) add(outs, spot(f.from), e);
-    }
+    const {nodes, pipes, ins, outs, spot} = lookupsOf(model, result);
     const isMaker = (x) => result.makers.has(x);
     const path = [];
     let at = id;

@@ -1,13 +1,14 @@
 // What happened in the factory, worked out from one poll to the next: machines built and removed, tripped fuses,
 // derailed trains, full storage (the Timeline page) and each train's visits to its stations (Transport > Analytics).
 // Pure: it keeps state between polls and returns what to store (src/history.js). Times are only as fine as the polls.
-const GAP_MS = 60000; // longer without a poll: the game was off or paused, so nothing may be measured across it
+const GAP_MS = 60000; // (or 2.5 polls, set by core.js) longer without a poll: the game was off or paused, so nothing may be measured across it
 const SETTLE_MS = 5 * 60000; // building goes machine by machine: one event once nothing changed for this long
 const LONG_MS = 60 * 60000; // ... or after this long anyway
 const FULL_MS = 2 * 60000; // storage that is full this long
 
 export class EventWatch {
-    constructor() {
+    constructor({gapMs = GAP_MS} = {}) {
+        this.gapMs = gapMs;
         this.reset();
     }
 
@@ -26,10 +27,10 @@ export class EventWatch {
      */
     update({time, live, health, errors = {}, paused = false}) {
         const out = {events: [], ended: [], visits: []};
-        const gap = this.last !== null && time - this.last > GAP_MS;
+        const gap = this.last !== null && time - this.last > this.gapMs;
         if (paused || gap) {
             this.trains.clear();
-            this.full.clear();
+            for (const id of this.full.keys()) if (!this.open.has(`full:${id}`)) this.full.delete(id); // an open event goes on
         }
         this.last = time;
         if (paused || !live) return out;

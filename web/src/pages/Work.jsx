@@ -48,7 +48,8 @@ import {
 } from '@ant-design/icons';
 import {C} from '../theme.js';
 import {useCompanion} from '../companion.jsx';
-import {canWriteBoard} from '../boardstore.js';
+import {boardRefuses, canWriteBoard} from '../boardstore.js';
+import {MAX_USER} from '../../../src/boardlimits.js';
 import {usePins} from '../map/pins.jsx';
 import {pinsOf} from '../links.js';
 import {areaKey, useCategories} from '../map/cats.jsx';
@@ -675,6 +676,11 @@ export default function Work({go}) {
         const before = {projects, phaseMap, userTasks, extra, done};
         const undo = makeUndo(before);
         const {state, added} = mergeWork(before, res.data);
+        if ([['sc-work-projects', state.projects], ['sc-work-phases', state.phaseMap], ['sc-work-user', state.userTasks], ['sc-work-extra', state.extra],
+            ['sc-work-done', state.done]].some(([name, v]) => boardRefuses(name, v))) {
+            message.error(state.userTasks.length > MAX_USER ? `Nothing imported: the Work board holds up to ${MAX_USER} tasks.` : 'Nothing imported: the list is too large for the Work board.');
+            return;
+        }
         setProjects(state.projects);
         setPhaseMap(state.phaseMap);
         setUserTasks(state.userTasks);

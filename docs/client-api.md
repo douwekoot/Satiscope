@@ -43,7 +43,7 @@ Host routes on the main port: `GET /api/share` returns `{guestAccess, on, port, 
 - `POST /api/share/invite`: `{name, scope: read|board, days}` returns `{id, link, info}`.
 - `POST /api/share/link`: `{id}` returns the current link again and opens it for 24 h; `renewed: true` when an old invite needed a new one.
 - `POST /api/share/guests`: `{access: read|board}` sets what anyone with the address may do, until sharing stops.
-- `POST /api/share/rotate`: `{id}` returns a new link; the old one stops working.
+- `POST /api/share/rotate`: `{id}` returns a new link; the old one stops working. Refused for an expired invite.
 - `POST /api/share/revoke`: `{id}`.
 - `POST /api/share/options`: any of `showInventory`, `autoOffHours` (0 to 72), `expiryDays` (1 to 30), `port`. `cloudflared` names a program to run, so it is set in the settings file only and `400` here.
 - `POST /api/share/discord`: `{url}` sets the Discord webhook, `{url: null}` removes it. `409` without Discord support, `400` for a bad address.
@@ -61,6 +61,8 @@ Board (host routes on the main port and friend routes on the share port; the hos
 - `GET /api/board` returns `{world, rev, keys: {name: {rev, value}}}`.
 - `POST /api/board` takes `{world, set: {name: {rev, value}}}`. `world` is the one `GET` named, so an edit reaches the board it was made on; without it the write goes to the current world. On the share port another world than the followed one gets `409` with only an `error`. It answers `{rev, keys: {name: {rev}}}` for the written keys. A stale `rev` gets `409` with `keys` holding the current `rev` and `value` of the stale ones only.
 - The SSE event `board` holds `{world, rev, keys: {name: rev}}` for the keys just written.
+- `503` when the board file could not be read or written (`500` on the share port): nothing was changed, ask again.
+- Limits: 200 KB per key, 256 KB per request, 500 tasks, 100 projects (`src/boardlimits.js`). Over a limit gives `400` or `413`.
 - Keys: `sc-work-done`, `sc-work-extra`, `sc-work-projects`, `sc-work-user`, `sc-work-phases`.
 
 ## Endpoints
@@ -123,7 +125,7 @@ A world is a save's session name. `status.world` (absent when the companion runs
   the owner's under their old keys.
 - Alerts carry `world`; while away their title starts with its name.
 
-`GET /api/worlds` answers the list again, each with `from` (`{ kind, time }` or null), `historyDays` and `backups`.
+`GET /api/worlds` answers the list again, each with `from` (`{ kind, time }` or null), `historyDays`, `backups` and `tasks` (your own tasks on its Work board, or null).
 
 Writes (same guard as `POST /api/settings`), each answering the new `status.world`, `409 { error }` when refused:
 
@@ -256,7 +258,7 @@ recently played worlds when it changed since its newest copy. Answers with `{ ma
 `GET /api/backups`. `409 { error }` when backups can't run (no save folder, a folder inside the save folder) or found
 no saves; `500` when a copy failed.
 
-`POST /api/backups/restore` uses the same guard as `POST /api/settings`, with `{ save, file }` from `GET /api/backups` `items`. Refused (`409 { error }`) while the game is running or when backups can't run; `400` on invalid `save`/`file`; `404` when the backup is missing. Before overwriting an existing save in the game's save folder, it copies the current save into the backups folder, then writes only a copy with the original filename (never deleting in the save folder). Answers with `{ restored, backedUp }` plus the body of `GET /api/backups`. Under `--demo` it updates only the in-memory list.
+`POST /api/backups/restore` uses the same guard as `POST /api/settings`, with `{ save, file }` from `GET /api/backups` `items`. Refused (`409 { error }`) while the game is running or when backups can't run; `400` on invalid `save`/`file`; `404` when the backup is missing. Before overwriting an existing save in the game's save folder, it copies the current save into the backups folder (such copies are kept apart from `keep`, the newest 10 per world), then writes only a copy with the original filename (never deleting in the save folder). Answers with `{ restored, backedUp }` plus the body of `GET /api/backups`. Under `--demo` it updates only the in-memory list.
 
 ## History
 
@@ -320,13 +322,15 @@ available on the share port. `400` for a bad range, `503` without a history stor
 
 - `events`: `{t, end, kind, name, delta, ids}`, newest first, at most 1000. `kind` is `built` (`name` the factory,
   `delta` machines added), `removed`, `fuse`, `derailed` or `full`; `end` is null while it goes on.
-- `trains`: `visits[]` of `{t, train, name, route, stop, travel, wait, load}`, oldest first, the newest 20,000. One per
+- `trains`: `visits[]` of `{t, train, name, route, stop, travel, wait, load}`, oldest first, the newest 20,000
+  (`truncated` is true when the range holds more). One per
   station a train left; `route` is the timetable's stations joined by newlines; times are seconds, as fine as the polls.
 
-### `GET /api/history/sessions?limit&gap`
+### `GET /api/history/sessions?limit&gap&from`
 
 Play sessions of the shown world, newest first: runs of samples with no gap longer than `gap` seconds (default 600,
 at least 2.5 sample intervals, and under 60 is a `400`; time paused or with the game off is not recorded). `limit` is 1 to 1000 (default 10).
+`from` (ms) leaves out sessions that ended before it.
 Not available on the share port. `503` without a history store, `400` for a bad value.
 
 ```json
@@ -452,10 +456,11 @@ minutes of history, plus the newest Summary for the live battery flow. Needs the
 Rule-based diagnoses of slow lines and generators (`src/doctor.js`), from the newest poll. A line is every machine in
 one area with the same building and recipe. A diagnosis shows once it has lasted 2 min (at once under `--demo`) and is
 held while the game is paused. `pending` counts diagnoses found but not shown yet (backed-up lines left out); the
-Doctor page says it is still watching while the list is empty and `pending` is above 0.
+Doctor page says it is still watching while the list is empty and `pending` is above 0. `pendingKeys` names all of them
+(backed-up lines too), so a client can tell a diagnosis that waits after a restart from one that is over.
 
 ```json
-{ "checkedAt": 1790000000000, "paused": false, "pending": 0,
+{ "checkedAt": 1790000000000, "paused": false, "pending": 0, "pendingKeys": [],
   "diagnoses": [{
     "key": "limit-a2-constructor-copper-sheet", "kind": "limit", "type": "Transport", "sev": "orange", "likely": true,
     "title": "Belt limit", "item": "Copper Ingot", "area": "A2", "areaName": "Copper fields", "where": "Copper Sheet line",
@@ -471,14 +476,14 @@ Doctor page says it is still watching while the list is empty and `pending` is a
 ```
 
 - `kind`: `limit` (input at a belt or pipe tier rate; `likely`, since FRM has no belt load), `supply` (the world makes
-  too little of the input), `delivery` (enough made, too little arrives), `blocked` (output full, part of it not taken),
+  too little of the input, or all of it is used while machines ask for more and nothing that makes it is backed up), `delivery` (enough made, too little arrives), `blocked` (output full, part of it not taken),
   `fuel`, `water`, `waste` (generators).
 - `type`: `Power`, `Transport` or `Supply`. `sev`: `red` (with `mark` †, the cause has no power), `orange`, `blocked`
   (grey, often a buffer).
 - `need` / `got`: what the line needs and what arrives (for `blocked`: made at full clock and taken; `coverLabel` names
   them). Null when unknown.
 - `chain`: from the first cause to what it slows further down. Steps with a `key` are diagnoses of their own. `causedBy`
-  names the diagnosis that causes this one across factories; `root` is true when nothing does.
+  names the diagnosis that causes this one across factories; `root` is true when nothing does. A long chain has steps without a `key` that count the lines left out.
 - `fixes`: `[action, effect, now?, target?]` with exact numbers (clock for the same output, machines that run, rate to
   add). `now` and `target` are short values (a clock, a rate, a belt tier) where the fix changes one; else absent.
 - `filling`: lines that get what they need in total while the last machines still fill up. Not problems.

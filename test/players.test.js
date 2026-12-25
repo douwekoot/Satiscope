@@ -63,3 +63,11 @@ test('a failed player request changes nobody, and a deleted world is forgotten',
     assert.deepEqual(w.update('b', [], 62000).stats, {});
     rmSync(dir, {recursive: true, force: true});
 });
+
+test('with a long poll interval time still counts', () => {
+    const w = new PlayerWatch({gapMs: 150000});
+    w.update('a', on('Ann'), 0);
+    const r = w.update('a', on('Ann', 'Ben'), 61000);
+    assert.equal(r.stats.Ann.totalMs, 61000);
+    assert.equal(r.events.length, 1);
+});

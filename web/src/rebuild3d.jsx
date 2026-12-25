@@ -26,6 +26,7 @@ function createLayout(canvas) {
     sun.position.set(0.9, 1.3, 0.35);
     scene.add(sun);
     const used = []; // what this drawing made, freed before the next one
+    const shared = new Set(); // shapes that outlive this page; they hold on to every renderer that drew them
     let group = null, pickable = [], turn = 0;
 
     const clear = () => {
@@ -36,6 +37,7 @@ function createLayout(canvas) {
     const keep = (x) => { used.push(x); return x; };
     const faded = (Material, opts, fade) => keep(new Material({...opts, ...(fade ? {transparent: true, opacity: FADED, depthWrite: false} : {})}));
     const many = (geo, material, matrices, color) => {
+        shared.add(geo);
         const m = keep(new THREE.InstancedMesh(geo, material, matrices.length));
         matrices.forEach((x, i) => m.setMatrixAt(i, x));
         if (color) matrices.forEach((_, i) => m.setColorAt(i, new THREE.Color(color)));
@@ -124,6 +126,12 @@ function createLayout(canvas) {
             renderer.render(scene, camera);
             return [...models.values()].filter(Boolean).length;
         },
+        /* A plan without lines: an empty picture. */
+        empty() {
+            turn++;
+            clear();
+            renderer.render(scene, camera);
+        },
         pick(x, y) { // 0 to 1 over the canvas
             const ray = new THREE.Raycaster();
             ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), camera);
@@ -132,7 +140,9 @@ function createLayout(canvas) {
         dispose() {
             turn++;
             clear();
+            for (const geo of shared) geo.dispose(); // uploaded again when next drawn
             renderer.dispose();
+            renderer.forceContextLoss(); // else the browser keeps the graphics context until it runs out of them
         },
     };
 }
@@ -162,7 +172,11 @@ export default function Layout3D(props) {
     // Only what is drawn: the page renders again on every poll.
     const drawn = JSON.stringify([layout, picked, floor, size, lines.map((l) => [l.key, l.building])]);
     useEffect(() => {
-        if (!size?.[0] || !size[1] || !frame) return;
+        if (!size?.[0] || !size[1]) return;
+        if (!frame) {
+            engine.current.empty();
+            return;
+        }
         engine.current.draw({layout, buildings: new Map(lines.map((l) => [l.key, l.building])), picked, floor, size, ...frame})
             .then((n) => { if (n !== null) setModels(n); });
         // eslint-disable-next-line react-hooks/exhaustive-deps

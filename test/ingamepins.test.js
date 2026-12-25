@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {markersFromPins, applyMarkers, PIN_CATEGORY} from '../src/ingamepins.js';
+import {readdir, readFile} from 'node:fs/promises';
+import {SaveEntity} from '@etothepii/satisfactory-file-parser';
+import {markersFromPins, applyMarkers, writePinsSave, PIN_CATEGORY} from '../src/ingamepins.js';
+import {entity, madeUpSave} from './helpers/madeupsave.js';
 
 const other = {type: 'MapMarker', properties: {CategoryName: {value: 'Factories'}, Name: {value: 'Rotors'}}};
 const ours = {type: 'MapMarker', properties: {CategoryName: {value: PIN_CATEGORY}, Name: {value: 'old'}}};
@@ -33,4 +36,20 @@ test('applyMarkers replaces only our own category and keeps the rest', () => {
 
 test('applyMarkers refuses a save without a marker list', () => {
     assert.throws(() => applyMarkers({levels: [{objects: []}]}, []), /no map marker list/);
+});
+
+test('writePinsSave refuses a save with an object the parser cannot read', async (t) => {
+    const real = SaveEntity.SerializeData;
+    t.mock.method(SaveEntity, 'SerializeData', (w, o) => {
+        if (!o.instanceName.endsWith('Modded')) return real(w, o);
+        w.writeInt32(0x7fffffff);
+        w.writeInt32(12345);
+    });
+    const {dir, file} = await madeUpSave([entity('/Mod/Build_Mod.Build_Mod_C', 'Modded', 1, 2, 3)]);
+    t.mock.restoreAll();
+    t.mock.method(console, 'warn', () => {});
+    const before = await readFile(file);
+    await assert.rejects(writePinsSave({srcFile: file, pins: [{id: 'a', x: 1, y: 2, title: 'Hub', kind: 'Note'}], outDir: dir}), /read string/);
+    assert.deepEqual(await readdir(dir), ['World.sav']);
+    assert.deepEqual(await readFile(file), before);
 });

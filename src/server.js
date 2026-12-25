@@ -26,6 +26,7 @@ import {IconStore} from './icons.js';
 import {frmFromSave} from './savesource.js';
 import {saveFiles} from './save.js';
 import {boardEvent} from './board.js';
+import {MAX_BODY_BYTES} from './boardlimits.js';
 import {AreaIds, knownFromLive} from './areaids.js';
 import {loadLastState, loadWorldState, saveLastState} from './laststate.js';
 import {WorldViews, worldRoutes} from './worldviews.js';
@@ -171,6 +172,8 @@ export class CompanionServer {
         this.static = null;
         this.staticAt = 0;
         this.staticLoading = null;
+        this.staticRaw = {}; // endpoint -> its last good answer for this world
+        this.staticGen = 0; // goes up with the world: a load that started before it is thrown away
         this.save = null; // { file, time } when layers come from a save
         this.cached = null; // { time, world } when the live layers are the last known state from a previous run
         this.cacheWrittenAt = 0;
@@ -256,7 +259,7 @@ export class CompanionServer {
     }
 
     #writeCache(now, force = false) {
-        if (this.cacheFile === null || !this.live || (!force && now - this.cacheWrittenAt < 20000)) return;
+        if (this.cacheFile === null || !this.live || this.halfPoll || (!force && now - this.cacheWrittenAt < 20000)) return;
         this.cacheWrittenAt = now;
         const state = {
             time: now,
@@ -355,6 +358,8 @@ export class CompanionServer {
         this.feed = [];
         this.static = null;
         this.staticAt = 0;
+        this.staticRaw = {};
+        this.staticGen++;
     }
 
     updateSnapshot(snapshot, summaryText, health = null, extra = {}) {
@@ -365,6 +370,8 @@ export class CompanionServer {
         }
         this.summaryText = summaryText;
         this.health = health;
+        // A poll without one of these looks like an empty factory: shown, but never kept as the last known state.
+        this.halfPoll = ['getFactory', 'getStorageInv', 'getTrains'].some((e) => snapshot.errors?.[e] && !snapshot.data?.[e]);
         this.live = liveLayers(snapshot.data);
         this.live.vehicles = extra.vehicles ?? [];
         Object.assign(this.live, stationsOf(snapshot.data));
@@ -397,6 +404,7 @@ export class CompanionServer {
         this.worlds?.seen(this.health?.world);
         this.broadcast('status', this.status());
         if (!this.worlds?.view) this.broadcast('live', this.live);
+        if (this.share?.on) this.warm(); // friends never start a load themselves, and no page of the host may be open
     }
 
     /** Plugins changed between polls. Only for a state that came from a poll: saves and stored states carry no plugin problems. */
@@ -518,13 +526,24 @@ export class CompanionServer {
     }
 
     async #loadStatic() {
-        const res = await Promise.allSettled(
-            STATIC_ENDPOINTS.map((e) => this.fetchFn(e, {host: this.frmHost, timeoutMs: 20000})),
-        );
-        const data = {};
-        res.forEach((r, i) => r.status === 'fulfilled' && (data[STATIC_ENDPOINTS[i]] = r.value));
+        const gen = this.staticGen;
+        let data = {};
+        let silent = 0; // in a row without an answer: FRM is gone or hangs, and waiting out the rest would hold up the poller
+        for (const e of STATIC_ENDPOINTS) {
+            try {
+                data[e] = await this.fetchFn(e, {host: this.frmHost, timeoutMs: 20000});
+                silent = 0;
+            } catch (err) {
+                silent = err?.kind === 'timeout' || err?.kind === 'offline' ? silent + 1 : 0;
+            }
+            if (gen !== this.staticGen) return this.#loadStatic(); // another world was loaded meanwhile
+            if (silent < 2) continue;
+            data = {};
+            break;
+        }
         if (Object.keys(data).length) {
-            this.static = staticLayers(data);
+            this.staticRaw = {...this.staticRaw, ...data}; // one that failed this time keeps its last answer
+            this.static = staticLayers(this.staticRaw);
             this.staticFromSave = false;
             this.staticAt = Date.now();
             this.#annotateWires(this.static);
@@ -536,6 +555,7 @@ export class CompanionServer {
             let s = await this.loadSave();
             if (!this.online) s = await this.#offlineState(s);
             this.static = s.static;
+            this.staticRaw = {};
             this.staticFromSave = true;
             this.staticAt = Date.now();
             this.#annotateWires(this.static); // the save's own wiring: without it power networks join by distance only
@@ -720,12 +740,15 @@ export class CompanionServer {
     async #readJson(req, res, max = 16384) {
         req.setEncoding('utf8'); // decoder keeps multi-byte characters whole across chunk borders
         let body = '';
+        let size = 0;
         for await (const chunk of req) {
-            body += chunk;
-            if (body.length > max) {
-                json(res, {error: 'Too large'}, 413);
-                return null;
-            }
+            size += chunk.length;
+            if (size <= max) body += chunk;
+            else if (size > max * 4) break; // the rest is read and dropped up to here: an unread body cuts the connection before the answer
+        }
+        if (size > max) {
+            json(res, {error: 'Too large'}, 413);
+            return null;
         }
         try {
             const v = JSON.parse(body || '{}');
@@ -847,7 +870,7 @@ export class CompanionServer {
         }
     }
 
-    // GET /api/history/sessions?limit&gap: play sessions of the shown world, newest first (history.js sessions()).
+    // GET /api/history/sessions?limit&gap&from: play sessions of the shown world, newest first (history.js sessions()).
     #getSessions(url, res) {
         if (!this.history) return json(res, {error: 'History is not available'}, 503);
         const q = url.searchParams;
@@ -856,6 +879,7 @@ export class CompanionServer {
                 world: this.worlds ? this.shown.health?.world : undefined,
                 limit: q.get('limit') || undefined,
                 gapSeconds: q.get('gap') || undefined,
+                from: q.get('from') || undefined,
             }));
         } catch (e) {
             if (e instanceof RangeError) return json(res, {error: e.message}, 400);
@@ -1035,14 +1059,25 @@ export class CompanionServer {
     // GET/POST /api/board: the Work data on the host (src/board.js), for the host's own pages. Friends use the share port.
     async #boardRoute(req, res) {
         const shown = this.shown.health?.world || 'default';
-        if (req.method === 'GET') return json(res, this.board.read(shown));
+        if (req.method === 'GET') {
+            try {
+                return json(res, this.board.read(shown));
+            } catch {
+                return json(res, {error: 'The board could not be read'}, 503); // the page asks again
+            }
+        }
         if (req.method !== 'POST') return send(res, 405, 'text/plain', 'Method not allowed');
         if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
-        const b = await this.#readJson(req, res, 262144);
+        const b = await this.#readJson(req, res, MAX_BODY_BYTES);
         if (!b) return;
         // The page names the world its edit was made in: another one may be shown by the time it arrives.
         const world = typeof b.world === 'string' && b.world ? b.world : shown;
-        const r = this.board.write(world, b, {name: 'Host'});
+        let r;
+        try {
+            r = this.board.write(world, b, {name: 'Host'});
+        } catch {
+            return json(res, {error: 'The board could not be saved'}, 503);
+        }
         if (r.status === 200) {
             const event = boardEvent(world, r.body);
             this.#toClients('board', event);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {FrmGate} from '../src/frmgate.js';
 import {FrmSource} from '../src/source.js';
+import {fetchEndpoint, setGate} from '../src/frm.js';
 
 // The gate's own wait timer is unref'd (it must not keep the app alive), so a test that only waits on it would end
 // with an empty event loop and be cancelled. This ref'd timer keeps the loop alive for the whole file.
@@ -111,17 +112,32 @@ test('a failed request does not block the ones behind it', async () => {
     assert.equal(await gate.run(async () => 'next'), 'next');
 });
 
-test('FrmSource sends its requests through the gate', async () => {
+test('every request to the gated FRM goes through the gate, whoever sends it', async (t) => {
+    t.mock.method(globalThis, 'fetch', async (url) => Response.json([{url}]));
     const calls = [];
-    const source = new FrmSource({host: 'http://x', fetchFn: async (e) => [{e}]});
-    source.gate = {run: (fn) => (calls.push('gated'), fn())};
-    assert.deepEqual(await source.fetch('getPower'), [{e: 'getPower'}]);
-    assert.deepEqual(calls, ['gated']);
+    setGate('http://127.0.0.1:18080', {run: (fn) => (calls.push('gated'), fn())});
+    t.after(() => setGate('http://127.0.0.1:18080', null));
+    await new FrmSource({host: 'http://localhost:18080'}).fetch('getPower');
+    await fetchEndpoint('getSessionInfo', {host: 'http://127.0.0.1:18080'});
+    await fetchEndpoint('getSessionInfo', {host: 'http://10.255.0.9:18080'});
+    assert.deepEqual(calls, ['gated', 'gated']);
 });
 
-test('FrmSource without a gate fetches directly', async () => {
-    const source = new FrmSource({host: 'http://x', fetchFn: async (e) => [{e}]});
-    assert.deepEqual(await source.fetch('getPower'), [{e: 'getPower'}]);
+test('a push that is still coming in holds a request, also right after the one before it', async () => {
+    const socket = fakeSocket({ago: 20});
+    socket.receiving = true;
+    const gate = new FrmGate({socket, windowMs: 250});
+    let ran = false;
+    const p = gate.run(async () => { ran = true; });
+    await sleep(20);
+    assert.equal(ran, false);
+    socket.burst(); // a new push followed at once: still receiving
+    await sleep(20);
+    assert.equal(ran, false);
+    socket.receiving = false;
+    socket.burst();
+    await p;
+    assert.equal(ran, true);
 });
 
 test('right after connecting, before the first burst, requests wait for it', async () => {

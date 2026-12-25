@@ -69,8 +69,9 @@ function totals(lines) {
 
 const TOL = 0.5;
 
-/* One row per item. `comesIn`: nothing here makes it, now or in the rebuild, so it arrives from outside. Anything else
-   that is used faster than made is short. `wanted`: what the factory as built has left over. */
+/* One row per item. `comesIn`: nothing here makes it, now or in the rebuild, so it arrives from outside. `arrives`: how
+   much comes from outside, which for an item also made here is what the factory as built lacks. Anything else that is
+   used faster than made is short, by `missing`. `wanted`: what the factory as built has left over. */
 export function balanceOf(lines, built) {
     const now = totals(lines), was = totals(built);
     const items = new Set([...now.made.keys(), ...now.used.keys()]);
@@ -79,19 +80,22 @@ export function balanceOf(lines, built) {
         const made = now.made.get(item) ?? 0, used = now.used.get(item) ?? 0;
         const comesIn = !now.made.has(item) && !was.made.has(item);
         const left = (was.made.get(item) ?? 0) - (was.used.get(item) ?? 0);
-        return {item, made, used, net: made - used, comesIn, short: !comesIn && made - used < -TOL, wanted: left > TOL ? left : null};
+        const arrives = comesIn ? used : Math.min(Math.max(0, -left), Math.max(0, used - made));
+        const missing = used - made - arrives;
+        return {item, made, used, net: made - used, comesIn, arrives, missing, short: missing > TOL, wanted: left > TOL ? left : null};
     });
     // What comes in first, then what is made, in the order it is used.
     const order = [...new Set([...lines, ...built].flatMap((l) => l.out.map(([i]) => i)))];
     return rows.sort((a, b) => order.indexOf(a.item) - order.indexOf(b.item));
 }
 
-/* The machines to add for the first short item: {line, extra}, or null. */
+/* The machines to add for the first short item that a line is for: {line, extra}, or null. A byproduct doesn't count:
+   more of that line would use more too. */
 export function fixFor(lines, rows) {
     for (const r of rows.filter((x) => x.short)) {
-        const line = lines.find((l) => l.out.some(([i]) => i === r.item));
-        const each = line ? line.out.find(([i]) => i === r.item)[1] * line.clock / 100 : 0;
-        if (each > 0) return {line, extra: Math.ceil((-r.net - TOL) / each)};
+        const line = lines.find((l) => l.out[0]?.[0] === r.item);
+        const each = line ? line.out[0][1] * line.clock / 100 : 0;
+        if (each > 0) return {line, extra: Math.ceil((r.missing - TOL) / each)};
     }
     return null;
 }
@@ -166,7 +170,7 @@ export function exportOf(name, lines, built) {
         name,
         lines: lines.map((l) => ({kind: l.building, recipe: l.recipe, count: l.count, clock: round(l.clock), floor: l.floor,
             in: Object.fromEntries(l.in), out: Object.fromEntries(l.out)})),
-        inputs: Object.fromEntries(rows.filter((r) => r.comesIn).map((r) => [r.item, round(r.used)])),
+        inputs: Object.fromEntries(rows.filter((r) => r.comesIn || r.arrives > TOL).map((r) => [r.item, round(r.arrives)])),
     };
 }
 

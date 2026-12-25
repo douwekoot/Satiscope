@@ -83,7 +83,7 @@ export default function Improvements({go}) {
                 ...(view.plan.length > 1 ? [{k: 'all', label: 'Together', value: pct(together)}] : []),
                 {k: 'save', label: 'From save', value: seenAt(view.saved)},
             ]}/>
-            {!s ? <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No change that helps was found."/></Card> : (
+            {!s ? <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={view.complete ? 'No change that helps was found.' : 'The search ran out of time before it found a change that helps.'}/></Card> : (
                 <div className="pgsplit">
                     <Split id="improve" cls="pgtwo" bp={1100} init={50} min={28}>
                         <Card size="small" className="pglist">

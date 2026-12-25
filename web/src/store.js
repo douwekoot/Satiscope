@@ -52,8 +52,9 @@ export function useStore(name, init) {
     }, [key]);
     return [v, (n) => {
         setV(n);
-        if (onBoardKey && boardActive()) boardSet(name, n);
-        else {
+        if (onBoardKey && boardActive()) {
+            if (!boardSet(name, n)) return;
+        } else {
             try {
                 localStorage.setItem(key, JSON.stringify(n));
             } catch { /* ignore */

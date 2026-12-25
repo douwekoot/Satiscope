@@ -81,7 +81,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   Fix, `sc-work-user`), chain as a Timeline, machines; a map preview with the diagnosis' belts and pipes highlighted
   (`DiagMap`); Resolve/Snooze/Dismiss and the fix ticks live in `doctorstate.jsx` (shared `sc-hidden` as the
   Dashboard's, `sc-work-done` for fixes as `fix:<diagnosis>:<n>`, `sc-doc-snooze` set on Settings; `useDoctorLifecycle`
-  in the shell resolves a diagnosis when all its fixes are ticked; Add to Work tasks carry `doctor` and show a Doctor
+  in the shell resolves a diagnosis when all its fixes are ticked, and forgets ticks from before it came back (`doctorseen.js`, `sc-doc-seen`); Add to Work tasks carry `doctor` and show a Doctor
   tag on Work); `doctorKeyFor` gives Dashboard problems their Open in Doctor button; `#/doctor?show=<key>`; remembered
   `sc-doc-view/type/roots/filling`), Dashboard (with Simple mode: `pages/Simple.jsx`, toggled in the page head and
   remembered as `sc-simple`; App.jsx then drops the rail; the page is one window high with no scroll: the map
