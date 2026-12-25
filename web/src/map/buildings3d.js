@@ -182,3 +182,6 @@ export const toScene = ([x, y, z]) => [x, z, y];
 
 /** A scene point turned about the vertical axis by `turn`, as `Object3D.rotation.y` does. */
 export const turned = ([x, y, z], turn) => [x * Math.cos(turn) + z * Math.sin(turn), y, -x * Math.sin(turn) + z * Math.cos(turn)];
+
+/** How fast a right-drag turns the camera at a zoom (px per metre): full speed zoomed out, slower the closer you are. */
+export const turnSpeed = (zoom) => Math.min(1, Math.max(0.35, zoom ** -0.25));
