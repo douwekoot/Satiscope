@@ -146,8 +146,10 @@ function KillTimer(Wnd: HWND; Id: Longword): Integer;
   external 'KillTimer@user32.dll stdcall setuponly delayload';
 function GetTickCount: Integer;
   external 'GetTickCount@kernel32.dll stdcall setuponly';
-function GetForegroundWindow: HWND;
-  external 'GetForegroundWindow@user32.dll stdcall setuponly';
+function GetWindow(Wnd: HWND; Command: Cardinal): HWND;
+  external 'GetWindow@user32.dll stdcall setuponly';
+function IsWindowVisible(Wnd: HWND): Integer;
+  external 'IsWindowVisible@user32.dll stdcall setuponly';
 function SetForegroundWindow(Wnd: HWND): Integer;
   external 'SetForegroundWindow@user32.dll stdcall setuponly';
 function GetAsyncKeyState(Key: Integer): SmallInt;
@@ -1168,8 +1170,28 @@ begin
   if (FirstControl[I] <> nil) and FirstControl[I].Visible then WizardForm.ActiveControl := FirstControl[I];
 end;
 
+{ Whether a window lies over the installer, with or without the focus. }
+function IsAbove(Wnd: HWND): Boolean;
+var
+  Next: HWND;
+  I: Integer;
+begin
+  Result := False;
+  Next := WizardForm.Handle;
+  for I := 1 to 1000 do
+  begin
+    Next := GetWindow(Next, 3);
+    if Next = 0 then Exit;
+    if Next = Wnd then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
 { The Mod Manager opens a few seconds after it is asked to, on top of the installer. The installer comes back to the
-  front, also when the Mod Manager pushes itself forward again while it loads. After a click, Tab or five seconds the
+  front, also when the Mod Manager pushes itself forward again while it loads. After a click, Tab or eight seconds the
   Mod Manager is free to be in front. }
 procedure WatchModManager(Now: Integer);
 var
@@ -1179,10 +1201,10 @@ begin
   { Asked on every look: the answer covers the time since the last one. }
   if (GetAsyncKeyState(1) <> 0) or (GetAsyncKeyState(9) <> 0) then
     if RaisedAt <> 0 then WatchStart := 0;
-  if (Now - WatchStart > 120000) or ((RaisedAt <> 0) and (Now - RaisedAt > 5000)) then WatchStart := 0;
+  if (Now - WatchStart > 120000) or ((RaisedAt <> 0) and (Now - RaisedAt > 8000)) then WatchStart := 0;
   if WatchStart = 0 then Exit;
   Wnd := FindWindowByWindowName(ModManagerWindow);
-  if (Wnd = 0) or (GetForegroundWindow <> Wnd) then Exit;
+  if (Wnd = 0) or (IsWindowVisible(Wnd) = 0) or not IsAbove(Wnd) then Exit;
   { Topmost for a moment: Windows lets a program in the background do that, but it may refuse the focus. }
   SetWindowPos(WizardForm.Handle, -1, 0, 0, 0, 0, $0013);
   SetWindowPos(WizardForm.Handle, -2, 0, 0, 0, 0, $0013);

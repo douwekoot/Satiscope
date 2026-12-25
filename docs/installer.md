@@ -40,8 +40,8 @@ remembered choices and the updater work without the screens.
 
 ## Satisfactory Mod Manager
 
-It opens on top of the installer. The installer sees its window by the title and goes back to the front once. After a
-click, Tab or five seconds it stops doing that.
+It opens on top of the installer. The installer sees its window by the title and goes back to the front. After a
+click, Tab or eight seconds it stops doing that.
 
 ## Game setup
 
