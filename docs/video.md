@@ -1,6 +1,6 @@
 # Launch video
 
-About 55 seconds, 1920 x 1080, with music and sound effects, for YouTube and Ko-fi. It shows the real app on the demo data. The opening, the closing and the
+About 55 seconds, 1920 x 1080, with music and sound effects, for Ko-fi. It shows the real app on the demo data. The opening, the closing and the
 headings come from the website (`site/index.html`), so film it again after the website changes.
 
 ## Filming
@@ -41,5 +41,4 @@ they are.
 
 ## Publishing
 
-Douwe uploads the file to YouTube and Ko-fi, with "Music: Scaling Up by Ruskerdax" in the description. The README then
-links to the YouTube video.
+Douwe uploads the file to Ko-fi, with "Music: Scaling Up by Ruskerdax" in the description.
