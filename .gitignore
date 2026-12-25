@@ -42,3 +42,6 @@ tools/building-export/obj/
 tools/oodle-shim/bin/
 tools/oodle-shim/obj/
 build/extractor/
+
+# Scratch screenshots
+.shots/
