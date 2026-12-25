@@ -87,6 +87,8 @@ Download `Satiscope-Setup-<version>.exe` from [Releases](https://github.com/douw
 
 Satiscope takes the machine models for the 3D map and the Rebuild page from your own game, in the background while the game is closed. The first time, it downloads the Oodle library that reads the game's files from [OodleUE](https://github.com/WorkingRobot/OodleUE).
 
+Only your PC can reach Satiscope unless you turn on sharing, and it never uses or sends the FRM auth token.
+
 Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub for updates automatically. Animations stop while the window is not focused; change that in **Settings → Display**.
 
 ### From source
@@ -113,24 +115,23 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 
 ## Features
 
-* **Dashboard** — When an issue appears, the app notifies you and provides actionable fixes.
-* **Overview** — Your whole factory on one screen.
-* **Doctor** — Traces a starved or backed-up line to its cause and works out the rate to add or the clock to set.
-* **Map** — Areas, machines, trains, belts, pipes, power lines and customizable networks with your own pins and drawings.
-* **Flow** — Rates from ore to end product, for the whole world or a specific factory.
-* **Timeline** — Fuse trips, derailed trains, full storage and new machines, with the time and the place.
-* **Rebuild** — Plan new machines, clocks and floors for an area and see what runs short.
-* **Power** — Consumption, capacity and batteries over time, with a forecast of when you reach the limit.
-* **Transport & Resources** — Every vehicle and container, with item balances per world, area and floor.
-* **Work list** — Your tasks by phase or project, linked to places on the map.
-* **AWESOME Sink** — Points and the time to the next coupon.
-* **Multiplayer** — Friends open your factory in their browser through a link, and you choose who can edit the work list.
-* **Server** — Follow and control a [dedicated server](docs/server.md), with backups on your PC.
-* **Alerts** — Get notified for blown fuses, empty batteries, derailed trains, full storage and players joining or leaving.
-* **Minimap overlay** — An optional small map on top of the game, centred on you (`Ctrl+Alt+M`).
-* **Saves** — Rotating backups of your three most recently played worlds, with restore and player repair.
-* **Plugins** — Add your own problems, alerts or pages ([`docs/plugins.md`](docs/plugins.md)).
-* **Security** — Only your PC can reach it unless you turn on sharing, and it never uses or sends the FRM auth token.
+* Dashboard
+* Overview
+* Doctor
+* Map
+* Flow
+* Timeline
+* Rebuild
+* Power
+* Transport & Resources
+* Work list
+* AWESOME Sink
+* Multiplayer
+* [Server](docs/server.md)
+* Alerts
+* Minimap overlay (`Ctrl+Alt+M`)
+* Saves
+* [Plugins](docs/plugins.md)
 
 ## Sharing with friends
 
