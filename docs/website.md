@@ -7,8 +7,8 @@ The demo keeps nothing between visits: a refresh clears what it saved in the bro
 
 - `npm run docs:site` builds the docs into `dist/docs-site` from the user pages in `docs/`. The layout is
   in `docs-site/`. Add a page in `PAGES` in `scripts/build-docs-site.js`.
-- The Download buttons open `releases/latest/download/Satiscope-Setup.exe`. The release workflow adds that file to every
-  release, and GitHub only counts full releases, not alphas and betas. **Without a full release the buttons give a 404.**
+- The Download buttons fetch `Satiscope-Setup-<version>.exe` of the newest full release, which the page asks GitHub
+  for. The link in the HTML is the 1.0.0 file, used when that request fails. **Without a published release it gives a 404.**
 - `site/img/link-preview.png` (1200 x 630) is the picture Discord and others show for a link. It repeats the headline and
   logo, so make it again when those change.
 

@@ -4,7 +4,7 @@ Satiscope shows your Satisfactory factory in a window beside the game. It runs o
 
 ## Install
 
-1. Download [Satiscope-Setup.exe](https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe) and run it.
+1. Download `Satiscope-Setup-<version>.exe` from [Releases](https://github.com/douwekoot/Satiscope/releases/latest) and run it.
 2. The installer isn't code-signed. If Windows SmartScreen appears, choose **More info**, then **Run anyway**.
 3. Choose how Satiscope opens and where it is installed.
 4. Keep the game boxes ticked. They install the Ficsit Remote Monitoring (FRM) mod, turn on its web server and block its
