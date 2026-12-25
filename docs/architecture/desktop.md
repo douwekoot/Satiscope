@@ -26,7 +26,9 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   App id `local.satiscope` packaged, `local.satiscope.dev` from source. Electron names its own Start menu shortcut after
   `electron.exe`, and Windows heads notifications with that name, so `npm run app` and `app:once` first run
   `scripts/dev-name.js`, which renames the downloaded exe to `Satiscope (dev)` (not `Satiscope`: that shortcut is the
-  installed app's). The app gives the shortcut the Satiscope icon, since the taskbar button takes its icon from it.
+  installed app's). The app gives the shortcut the Satiscope icon, since the taskbar button takes its icon from it, and
+  the arguments `"<project folder>" --live`: opening "Satiscope (dev)" from Windows search then does what `npm run app`
+  does, with no console window (output in `%APPDATA%/Satiscope/dev-live.log`).
   `"app": false`: no window; opens the browser and keeps a tray icon while it owns the companion (attached: tray +
   notification only, nothing over the game).
 - Update restart (fixed in 0.1-a5): Setup is 32-bit, so its stop step must use the `sysnative` (64-bit) PowerShell and

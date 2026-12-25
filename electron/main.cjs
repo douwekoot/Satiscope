@@ -41,6 +41,24 @@ if (process.argv.includes('--watch')) {
 
 app.setName('Satiscope'); // userData folder: %APPDATA%/Satiscope (same for dev and packaged runs)
 if (process.env.SATISCOPE_USER_DATA) app.setPath('userData', process.env.SATISCOPE_USER_DATA); // tests: a second instance with its own window state and single-instance lock
+
+// --live (the "Satiscope (dev)" Start menu shortcut, see fixDevShortcut): what `npm run app` does in the project folder,
+// without a console window. A Satiscope that already runs comes to the front instead.
+if (process.argv.includes('--live') && !app.isPackaged) {
+    if (app.requestSingleInstanceLock()) {
+        app.releaseSingleInstanceLock();
+        fs.mkdirSync(app.getPath('userData'), {recursive: true});
+        const log = fs.openSync(path.join(app.getPath('userData'), 'dev-live.log'), 'w');
+        spawn(process.execPath, [path.join(ROOT, 'scripts', 'dev-app.js')], {
+            cwd: ROOT,
+            env: {...process.env, ELECTRON_RUN_AS_NODE: '1'},
+            detached: true,
+            stdio: ['ignore', log, log],
+            windowsHide: true,
+        }).unref();
+    }
+    process.exit(0);
+}
 const INK = '#10151c';
 const TITLE = 'Satiscope';
 const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
@@ -49,7 +67,9 @@ const APP_ID = app.isPackaged ? 'local.satiscope' : 'local.satiscope.dev';
 
 // Windows draws a taskbar button with the icon of the Start menu shortcut that carries the window's app id. From
 // source, Electron makes such a shortcut itself (for toasts) with its own logo: give it ours. It is named after
-// electron.exe: "Satiscope (dev).lnk" once scripts/dev-name.js has renamed that, "Electron.lnk" before.
+// electron.exe: "Satiscope (dev).lnk" once scripts/dev-name.js has renamed that, "Electron.lnk" before. The shortcut
+// as Electron makes it opens a bare Electron, so it also gets the arguments that start the live app (--live, above).
+// Electron leaves a shortcut alone while its target, folder and ids match; the arguments aren't checked.
 function fixDevShortcut() {
     if (app.isPackaged || process.platform !== 'win32') return;
     const programs = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
@@ -66,7 +86,7 @@ function fixDevShortcut() {
     try {
         if (renamed && old) fs.rmSync(old); // two shortcuts with one id: the old name could still win
         const lnk = renamed || old;
-        if (lnk) shell.writeShortcutLink(lnk, 'update', {appUserModelId: APP_ID, icon: ICON, iconIndex: 0});
+        if (lnk) shell.writeShortcutLink(lnk, 'update', {appUserModelId: APP_ID, icon: ICON, iconIndex: 0, args: `"${ROOT}" --live`});
     } catch { /* locked or read-only */
     }
 }
