@@ -565,7 +565,7 @@ export default function Dashboard({go}) {
     const s = selection(cur, M);
 
     return (
-        <div className="pgfill">
+        <div className="pgfill edge">
             <Flex className="pgtools pgright">
                 <div className="btntrack">
                     <Tooltip title="Only the problems and a few figures, for a window beside the game">

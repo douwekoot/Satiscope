@@ -1325,46 +1325,46 @@ button.fig:hover {
 
 /* ---- spaced boxes (Douwe, 2026-12-25) ----
    Every page's cards stand apart with their own border, as on Server, Multiplayer, Timeline and Rebuild. This replaces
-   the shared borders above, except on Resources, which stays edge to edge. The Map, Simple mode and Settings' rows are
+   the shared borders above, except on Dashboard and Resources (.edge), which stay edge to edge. The Map, Simple mode and Settings' rows are
    not boxes and keep their layout. */
-.content > .pgfill, .content > .stack:has(> .pgthree, > .pgsplit):not(.resources), .content > .workgrid {
+.content > .pgfill:not(.edge), .content > .stack:has(> .pgthree, > .pgsplit):not(.edge), .content > .workgrid {
     box-sizing: border-box;
     padding: 24px;
     gap: 12px;
 }
 
 /* A page's toolbar stays a band under the page head, edge to edge. */
-.content > :is(.pgfill, .stack) > .pgtools:first-child {
+.content > :is(.pgfill, .stack):not(.edge) > .pgtools:first-child {
     margin: -24px -24px 0;
 }
 
-.content > :not(.resources) .pgtwo, .pgthree, .ovcards {
+.content > :not(.edge) .pgtwo, .pgthree, .ovcards {
     gap: 12px;
 }
 
-:is(.pgfill, .content > :not(.resources) .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
-.content > :not(.resources) .pgtwo-sp .ant-card, .pgfill > .figs, .stack:has(> .pgthree, > .pgsplit):not(.resources) > .figs {
+:is(.pgfill:not(.edge), .content > :not(.edge) .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
+.content > :not(.edge) .pgtwo-sp .ant-card, .pgfill:not(.edge) > .figs, .stack:has(> .pgthree, > .pgsplit):not(.edge) > .figs {
     border-width: 1px;
 }
 
 @media (min-width: 1100px) {
     /* The drag bar sits in the gap between the two boxes. */
-    .content > :not(.resources) .pgtwo-sp .ant-splitter-panel:first-of-type > div {
+    .content > :not(.edge) .pgtwo-sp .ant-splitter-panel:first-of-type > div {
         padding-right: 6px !important;
     }
 
-    .content > :not(.resources) .pgtwo-sp .ant-splitter-panel:last-of-type > div {
+    .content > :not(.edge) .pgtwo-sp .ant-splitter-panel:last-of-type > div {
         box-sizing: border-box;
         padding-left: 6px !important;
     }
 }
 
 @media (max-width: 767px) {
-    .content > .pgfill, .content > .stack:has(> .pgthree, > .pgsplit):not(.resources), .content > .workgrid {
+    .content > .pgfill:not(.edge), .content > .stack:has(> .pgthree, > .pgsplit):not(.edge), .content > .workgrid {
         padding: 12px;
     }
 
-    .content > :is(.pgfill, .stack) > .pgtools:first-child {
+    .content > :is(.pgfill, .stack):not(.edge) > .pgtools:first-child {
         margin: -12px -12px 0;
     }
 }
