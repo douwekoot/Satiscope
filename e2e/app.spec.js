@@ -1262,3 +1262,23 @@ test('Flow says when nothing moves, and shows one item with its neighbours on a 
     await expect(page.getByText('Nothing moves right now.')).toBeVisible();
     expect(errors).toEqual([]);
 });
+
+test('Animations stop when the window loses focus, or always', async ({page}) => {
+    await page.goto('/#/settings');
+    await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible();
+    await page.getByRole('menuitem', {name: 'Display'}).click();
+    const html = page.locator('html');
+    const focus = (on) => page.evaluate((v) => {
+        document.hasFocus = () => v;
+        window.dispatchEvent(new Event(v ? 'focus' : 'blur'));
+    }, on);
+    await focus(false);
+    await expect(html).toHaveClass(/no-motion/);
+    await focus(true);
+    await expect(html).not.toHaveClass(/no-motion/);
+    await page.getByText('Always off').click();
+    await expect(html).toHaveClass(/no-motion/);
+    await page.getByText('Always on').click();
+    await focus(false);
+    await expect(html).not.toHaveClass(/no-motion/);
+});

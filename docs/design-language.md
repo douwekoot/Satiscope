@@ -40,7 +40,7 @@ Type: Roboto; Roboto Flex, wide, for the page title, the status band and card ti
 12 px labels and captions, 20 px page title, 18 px figures. Tabular numbers for every
 figure.
 Shape: square corners; the side menus and the title bar buttons keep 6 px. Control height 30 px, 24 px when small. Spacing steps 4, 8, 12, 16, 24.
-Motion: off by default. Exceptions: the 150 ms check pop on Resolve, and the pixel factory in the Dashboard band, which moves while machines are lit and stands still when paused or off. Respect reduced motion.
+Motion: off by default. Exceptions: the 150 ms check pop on Resolve, and the pixel factory in the Dashboard band, which moves while machines are lit and stands still when paused or off. Respect reduced motion and the Animations setting (Settings > Display).
 Density: Comfortable or Compact, a setting (Ant compact algorithm).
 Antd theme: colorPrimary teal for focus and selection tokens, `Menu` overrides it with grey and orange, but Button overrides primary to `#f5f5f5` with `#1d1d1d`
 text and no shadow (as in mock-up D v22).

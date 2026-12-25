@@ -147,11 +147,9 @@ export function ManageCategories({open, onClose, C, message}) {
                                  onChange={(e) => setEditing({...editing, name: e.target.value})} onPressEnter={save}
                                  aria-label={`Rename ${c.name}`}/>
                         : <Flex gap={8} align="baseline"><b style={{fontWeight: 500}}>{c.name}</b><Typography.Text
-                            type="secondary" style={{fontSize: 12}}>{C.count(c.id)} areas</Typography.Text></Flex>}
+                            type="secondary" style={{fontSize: 12, whiteSpace: 'nowrap'}}>{C.count(c.id)} areas</Typography.Text></Flex>}
                 </List.Item>
             )}/>
-            <Typography.Text type="secondary" style={{fontSize: 12, display: 'block', margin: '8px 0'}}>Uncategorised
-                holds every area without a category. It cannot be renamed or deleted.</Typography.Text>
             <Space.Compact block>
                 <Input maxLength={60} placeholder="New category name" value={name}
                        onChange={(e) => setName(e.target.value)} onPressEnter={add} aria-label="New category name"/>
