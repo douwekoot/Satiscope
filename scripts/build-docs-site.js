@@ -12,7 +12,12 @@ const REPO = 'https://github.com/douwekoot/Satiscope/blob/dev/docs/';
 /** The pages, in the order of the side menu. The first one is the start page. */
 const PAGES = [
     {source: 'user-guide.md', path: '', file: 'index.html', description: 'How to install and use Satiscope.'},
+    {source: 'problems.md', path: 'problems', file: 'problems.html', description: 'The Dashboard, the Doctor, Work and Rebuild.'},
+    {source: 'map.md', path: 'map', file: 'map.html', description: 'Layers, pins, areas, networks and 3D.'},
+    {source: 'factory-pages.md', path: 'factory-pages', file: 'factory-pages.html', description: 'Overview, Power, Transport, Resources and the AWESOME Sink.'},
+    {source: 'server.md', path: 'server', file: 'server.html', description: 'Watch and manage a dedicated server.'},
     {source: 'sharing.md', path: 'sharing', file: 'sharing.html', description: 'Show your factory to friends while you play.'},
+    {source: 'settings-file.md', path: 'settings-file', file: 'settings-file.html', description: 'Settings that are only in the file, and where your data is.'},
 ];
 
 const escape = (s) => s.replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -38,7 +43,7 @@ export function render(md) {
             if (t.type !== 'link' || /^([a-z]+:|#)/i.test(t.href)) return;
             const [file, hash] = t.href.split('#');
             const page = PAGES.find((p) => p.source === file);
-            t.href = (page ? page.path || './' : REPO + file) + (hash ? `#${hash}` : '');
+            t.href = (page ? page.path || './' : new URL(file, REPO).href) + (hash ? `#${hash}` : '');
         },
     });
     marked.walkTokens(tokens, marked.defaults.walkTokens);

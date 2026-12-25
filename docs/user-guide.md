@@ -37,9 +37,8 @@ and no alerts.
 | Multiplayer  | Share your world with friends and see who is online.                  |
 | Server       | Watch and manage a dedicated server.                                  |
 
-Press **Rebuild** on an area's card on the Map to plan it again. You set the counts, and nothing changes in the game.
-
-**Simple** on the Dashboard gives a smaller view for a second screen.
+More: [Finding and fixing problems](problems.md), [Map](map.md), [Power, transport and resources](factory-pages.md) and
+[Dedicated server](server.md).
 
 ## Alerts and overlay
 
@@ -58,6 +57,10 @@ with or without their own link. [Sharing with friends](sharing.md) has the detai
 
 Satiscope copies your newest saves every 30 minutes and keeps 20 copies per world. Restore one in
 **Settings > Backups** with the game closed. The current save is backed up first.
+
+## Settings file
+
+Options without a place in the app are in the [settings file](settings-file.md).
 
 ## Updates and removal
 

@@ -1,9 +1,9 @@
 # Website
 
 `satiscope.app` serves `site/`, one static page on GitHub Pages, and the demo at `/demo/`. `docs.satiscope.app` serves the
-user guide and the sharing guide. Nothing goes online before public launch.
+user guide and the pages linked from it. Nothing goes online before public launch.
 
-- `npm run docs:site` builds the docs into `dist/docs-site` from `docs/user-guide.md` and `docs/sharing.md`. The layout is
+- `npm run docs:site` builds the docs into `dist/docs-site` from the user pages in `docs/`. The layout is
   in `docs-site/`. Add a page in `PAGES` in `scripts/build-docs-site.js`.
 - The Download buttons open `releases/latest/download/Satiscope-Setup.exe`. The release workflow adds that file to every
   release, and GitHub only counts full releases, not alphas and betas. **Without a full release the buttons give a 404.**

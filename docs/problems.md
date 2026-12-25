@@ -1,0 +1,37 @@
+# Finding and fixing problems
+
+## Dashboard
+
+The band at the top is orange when something has stopped, teal when everything runs and grey when the game is off.
+Below it is the list of problems, the worst first. Each one says what to do.
+
+| Button      | What it does                                                     |
+|-------------|------------------------------------------------------------------|
+| Mark fixed  | Removes the problem. It returns if it happens again.             |
+| Snooze      | Hides it for a while, or for good.                               |
+| Show on map | Opens the Map at the place.                                      |
+
+**Simple** gives a smaller view for a second screen.
+
+## Doctor
+
+The Doctor looks for the reason a production line is slow: a belt or pipe at its limit, too little made, items not
+arriving, or a generator without fuel or water. It shows what arrives, what is needed and the fixes with exact clocks and
+amounts.
+
+**Add to Work** turns a fix into a task. Ticking every fix resolves the problem.
+
+**Improvements** suggests changes from your newest save, ranked by gain. It takes up to a minute on a large factory.
+
+A line has to be slow for two minutes before the Doctor lists it.
+
+## Work
+
+Work is your task list. Satiscope suggests tasks from your factory, and you add your own. Sort them into projects and
+phases, give them to a player, or link them to a place on the map. **Export** and **Import** move a work list to another
+PC.
+
+## Rebuild
+
+Press **Rebuild** on an area's card on the Map. Set the machines, clocks and floors to see the layout, what runs short
+and how it compares with the factory now. Nothing changes in the game.
