@@ -8,9 +8,7 @@
 [![MIT License][license-shield]][license-url] -->
 
 <!-- PROJECT LOGO -->
-<p align="right">
-  <a href="https://ko-fi.com/douwekoot"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
-</p>
+<br />
 <div align="center">
   <a href="https://github.com/douwekoot/Satiscope">
     <img src="electron/icon.png" alt="Logo" width="80" height="80">
@@ -51,7 +49,7 @@
 
 <!-- ABOUT THE PROJECT -->
 
-## About The Project
+## <a href="https://ko-fi.com/douwekoot"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi" align="right"></a>About The Project
 
 Satiscope is a local [Satisfactory](https://www.satisfactorygame.com/) companion for Windows. It reads live factory data through [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (FRM) and falls back to your newest `.sav` file when the game is not running.
 
