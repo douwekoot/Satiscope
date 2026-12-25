@@ -207,7 +207,7 @@ with a mark and words), then Open details. It has search, Problems only and New 
 
 ### 4.7 Pages
 
-Full width, no maximum. Page head: title left, status line and buttons right, the buttons as full-height blocks. From
+Full width, no maximum. Page head: title left, status line and Refresh right; a page's own buttons go in a `.pgtools` row below it. From
 1100 px a page is one window high: its columns fill the window and scroll inside their card; narrower it stacks and the
 page scrolls. Dashboard order: status band, figure strip, problem list beside its detail. Transport is one list of
 trains, vehicles, ports and stations. Resources has two views, Items and Containers (`#/storage`); there is no Storage

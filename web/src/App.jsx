@@ -19,7 +19,6 @@ import {
     BarChartOutlined,
     CloudServerOutlined,
     CompassOutlined,
-    CompressOutlined,
     NodeIndexOutlined,
     ExpandOutlined,
     ExperimentOutlined,
@@ -70,7 +69,6 @@ const Flow = lazy(() => import('./pages/Flow.jsx'));
 const Multiplayer = lazy(() => import('./pages/Multiplayer.jsx'));
 const Server = lazy(() => import('./pages/Server.jsx'));
 const Rebuild = lazy(() => import('./pages/Rebuild.jsx'));
-const SessionRecap = lazy(() => import('./recap.jsx'));
 const Timeline = lazy(() => import('./pages/Timeline.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const PluginPage = lazy(() => import('./pages/PluginPage.jsx'));
@@ -379,7 +377,6 @@ function Shell() {
 
     const [navOpen, setNavOpen] = useState(false);
     const [worlds, setWorlds] = useState(false);
-    const [recap, setRecap] = useState(false);
     const openWorlds = () => setWorlds(true);
     const shownWorld = c.status?.world?.shown ?? worldScope(); // pages start over when another world comes on screen
     // Remember when the app was last open, for the recap's While away.
@@ -473,18 +470,6 @@ function Shell() {
                 </Flex>
                 <Flex align="center" gap={12} wrap>
                     {page === 'server' ? <ServerHead/> : <StatusLine onWorlds={openWorlds}/>}
-                    {page === 'dashboard' ? (
-                        <Tooltip title="Only the problems and a few figures, for a window beside the game">
-                            <Button icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
-                        </Tooltip>
-                    ) : null}
-                    {page === 'overview' && !empty ? <Button onClick={() => go('flow')}>Flow</Button> : null}
-                    {page === 'overview' && !guest && !empty ? (
-                        <>
-                            <Button onClick={() => go('timeline')}>Timeline</Button>
-                            <Button onClick={() => setRecap(true)}>Recap</Button>
-                        </>
-                    ) : null}
                     {page === 'server' || guest ? null : <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}
                                                        aria-label="Refresh">Refresh</Button>}
                 </Flex>
@@ -498,7 +483,6 @@ function Shell() {
                 </Suspense>
             </ErrorBoundary>
             <WorldsModal open={worlds} onClose={() => setWorlds(false)}/>
-            {recap ? <Suspense fallback={null}><SessionRecap open={recap} onClose={() => setRecap(false)}/></Suspense> : null}
         </Layout.Content>
     );
 

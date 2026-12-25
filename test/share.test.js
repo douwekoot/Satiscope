@@ -702,3 +702,33 @@ test('share: friends get new map layers while no page of the host is open', asyn
     srv.updateSnapshot(makeSnapshot(), '', {world: 'World A'});
     assert.equal(srv.staticLoading, null);
 });
+
+test('share: option ranges end where they say', () => {
+    for (const [k, lo, hi] of [['expiryDays', 1, 30], ['autoOffHours', 0, 72], ['port', 0, 65535]]) {
+        assert.equal(cleanShareSettings({[k]: lo})[k], lo);
+        assert.equal(cleanShareSettings({[k]: hi})[k], hi);
+        assert.throws(() => cleanShareSettings({[k]: lo - 1}), RangeError, `${k} under`);
+        assert.throws(() => cleanShareSettings({[k]: hi + 1}), RangeError, `${k} over`);
+    }
+    assert.equal(cleanShareSettings({cloudflared: 'x'.repeat(400)}).cloudflared.length, 400);
+    assert.throws(() => cleanShareSettings({cloudflared: 'x'.repeat(401)}), RangeError);
+    assert.throws(() => cleanShareSettings({cloudflared: 'a\nb'}), RangeError);
+});
+
+test('share: a guest gets 3 event streams and no more; the open ones stay', async (t) => {
+    const {srv, gate} = await make();
+    t.after(() => srv.close());
+    const open = () => new Promise((resolve, reject) => {
+        const req = http.request({host: '127.0.0.1', port: gate.port, path: '/api/events', headers: {Host: HOST}}, (res) => resolve({req, res}));
+        req.on('error', reject);
+        req.end();
+    });
+    const streams = [];
+    t.after(() => streams.forEach((s) => s.req.destroy()));
+    for (let i = 0; i < 3; i++) streams.push(await open());
+    assert.deepEqual(streams.map((s) => s.res.statusCode), [200, 200, 200]);
+    const fourth = await open();
+    streams.push(fourth);
+    assert.equal(fourth.res.statusCode, 503);
+    assert.equal(streams[0].res.complete, false, 'the first stream was not cut off');
+});

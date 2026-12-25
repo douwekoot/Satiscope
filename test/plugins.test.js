@@ -48,6 +48,14 @@ test('manifest: refuses wrong ids, permissions, entries and API versions', () =>
     assert.equal(validHost('1.2.3.4'), false);
 });
 
+test('manifest: an entry path cannot leave the plugin folder', () => {
+    const entry = (e) => validateManifest(good({core: {entry: e}}), 'demo').ok;
+    assert.equal(entry('lib/main.js'), true);
+    for (const bad of ['lib/../../x.js', './x.js', 'lib//x.js', 'lib\\x.js', 'C:/x.js', 'c:x.js', '/x.js', `${'a'.repeat(118)}.js`, 'x.sh', '', 7]) {
+        assert.equal(entry(bad), false, String(bad));
+    }
+});
+
 test('manifest: a page needs only its own folder, a core only a js file', () => {
     assert.equal(validateManifest(good({core: undefined, page: {title: 'P', entry: 'page/index.html', icon: 'note'}}), 'demo').ok, true);
 });
@@ -553,6 +561,9 @@ test('routes: page files are served sandboxed, only inside the page folder, only
             assert.equal((await post('/api/plugins/pg', {enabled: true})).status, 409);
             assert.equal((await post('/api/plugins/pg', {granted: ['read:live'], enabled: true})).status, 200);
             assert.equal((await post('/api/plugins/nope', {enabled: true})).status, 404);
+            assert.equal((await post('/api/plugins', {checkList: true}, 'http://evil')).status, 403, 'the list switch is a write too');
+            assert.equal((await post('/api/plugins/pg/restart', {}, 'http://evil')).status, 403);
+            assert.equal((await (await fetch(`${s.base}/api/plugins`)).json()).checkList, false);
             const page = await fetch(`${s.base}/plugins/pg/index.html`);
             assert.equal(page.status, 200);
             assert.equal(await page.text(), '<p>hello</p>');

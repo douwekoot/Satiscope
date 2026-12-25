@@ -158,3 +158,22 @@ test('core: another world loaded through the main menu starts alerts and trends 
     assert.equal(resets, 1);
     assert.equal(core.poller.history.length, 1);
 });
+
+test('source: an FRM error object is refused, data with an error field is not, and quarantine ends on time', async () => {
+    assert.throws(() => sanitize('getX', {error: 'nope', code: 1}), /FRM error \(nope\)/);
+    assert.deepEqual(sanitize('getX', {error: 'none', a: 1, b: 2}), [{error: 'none', a: 1, b: 2}]);
+    assert.throws(() => sanitize('getX', null), /got null/);
+    assert.throws(() => sanitize('getX', 'text'), /got string/);
+    let t = 1000;
+    const source = new FrmSource({fetchFn: async () => [], quarantineMs: 500, now: () => t});
+    source.quarantine('getX', 'broke it');
+    t = 1499;
+    await assert.rejects(source.fetch('getX'), /skipped \(broke it\)/);
+    assert.throws(() => source.accept('getX', []), /skipped \(broke it\)/);
+    assert.equal(source.isQuarantined('getX'), true);
+    assert.deepEqual(source.info().map((i) => [i.endpoint, i.kind, i.until]), [['getX', 'quarantined', 1500]]);
+    t = 1500;
+    assert.equal(source.isQuarantined('getX'), false);
+    assert.deepEqual(await source.fetch('getX'), []);
+    assert.deepEqual(source.info(), []);
+});

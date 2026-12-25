@@ -24,3 +24,11 @@ test('config: a missing explicit file or bad JSON is an error', () => {
     writeFileSync(bad, '{ nope');
     assert.throws(() => loadConfig(bad), /Could not read/);
 });
+
+test('config: setting one key of a section keeps the other defaults of that section', () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'cfg-')), 'config.json');
+    const sections = Object.keys(DEFAULTS).filter((k) => DEFAULTS[k] && typeof DEFAULTS[k] === 'object' && !Array.isArray(DEFAULTS[k]));
+    writeFileSync(file, JSON.stringify(Object.fromEntries(sections.map((k) => [k, {madeUp: 1}]))));
+    const cfg = loadConfig(file);
+    for (const k of sections) assert.deepEqual(cfg[k], {...DEFAULTS[k], madeUp: 1}, k);
+});
