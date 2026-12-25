@@ -14,8 +14,8 @@ export const COLLECT = {
 export const COLLECT_KINDS = Object.keys(COLLECT);
 
 /** Static collectibles (cm) into what the canvas draws (m). */
-export const prepCollect = (list) => (list || []).filter((c) => COLLECT[c.kind]).map((c, i) => ({
-    id: `col-${i}`,
+export const prepCollect = (list) => (list || []).filter((c) => COLLECT[c.kind]).map((c) => ({
+    id: `col-${c.id ?? `${c.kind}-${c.x}-${c.y}`}`, // never its place in the list: that shifts when one is picked up
     kind: 'collect',
     type: c.kind,
     name: COLLECT[c.kind].name,

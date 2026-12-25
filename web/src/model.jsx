@@ -118,6 +118,7 @@ export function buildModel(live, status) {
         used: s.used,
         slots: s.slots,
         contents: s.contents || [],
+        stock: s.stock || [],
         use: s.use || null,
         unchangedMin: s.unchangedMin ?? null,
         area: null,
@@ -135,8 +136,9 @@ export function buildModel(live, status) {
         id: t.id,
         name: `Train ${i + 1}`,
         to: t.to,
-        speed: t.speed,
+        speed: Math.abs(t.speed ?? 0), // negative in reverse
         docked: t.docked,
+        manual: t.manual, // driven by hand: standing still is parking
         derailed: t.derailed,
         saved: t.saved, // from a save: speed and docking unknown
         xy: [m(t.x), m(t.y)]
@@ -473,6 +475,7 @@ export function selection(sel, M) {
         const a = areaById[sel.slice(3)];
         if (!a) return null;
         const ms = M.unpoweredOf(a.id);
+        if (!ms.length) return null; // over
         return {
             sev: 'red', mark: '†', title: 'No power', where: a.name, machines: ms,
             items: [{key: 'a', label: 'Area', children: a.name}, {
@@ -527,7 +530,7 @@ export function selection(sel, M) {
     }
     if (sel.startsWith('train-')) {
         const t = M.trains.find((x) => 'train-' + x.id === sel);
-        if (!t) return null;
+        if (!t || !(t.derailed || isStopped(t))) return null; // gone, or running again
         const derailed = t.derailed;
         return {
             sev: derailed ? 'derailed' : 'hatch',

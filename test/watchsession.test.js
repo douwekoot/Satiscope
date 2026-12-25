@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {companionState, loadedWorld} from '../src/watchsession.js';
+import {companionState, loadedWorld, WindowRule} from '../src/watchsession.js';
 
 const run = async (reply, ownChild = false) => {
     let asked = 0;
@@ -23,4 +23,14 @@ test('watcher: FRM is asked only when nothing listens on the port and no compani
     assert.equal((await run(refused, true)).asked, 0);
     assert.equal((await run(async () => { throw new DOMException('slow', 'TimeoutError'); })).asked, 0);
     assert.equal((await run(async () => ({ok: false}))).asked, 0);
+});
+
+test('watcher: no new window in a world where you closed your own, until another world or game start', () => {
+    const rule = new WindowRule();
+    assert.equal(rule.opens('A'), true);
+    rule.seen('A');
+    assert.equal(rule.opens('A'), false);
+    assert.equal(rule.opens('B'), true);
+    rule.reset();
+    assert.equal(rule.opens('A'), true);
 });

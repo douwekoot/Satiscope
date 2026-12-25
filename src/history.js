@@ -241,7 +241,7 @@ export class HistoryStore {
             e.row = this.db.prepare('INSERT INTO events (t, end, world, kind, name, delta, ids) VALUES (?, ?, ?, ?, ?, ?, ?)')
                 .run(e.t, e.end ?? null, world, e.kind, e.name, e.delta ?? null, JSON.stringify((e.ids ?? []).slice(0, 500))).lastInsertRowid;
         }
-        for (const e of ended) if (e.row !== undefined) this.db.prepare('UPDATE events SET end = ? WHERE rowid = ?').run(e.end, e.row);
+        for (const e of ended) if (e.row !== undefined) this.db.prepare('UPDATE events SET end = ? WHERE rowid = ? AND t = ?').run(e.end, e.row, e.t);
         for (const v of visits) {
             this.db.prepare('INSERT INTO visits (t, world, train, name, route, stop, travel, wait, load) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
                 .run(v.t, world, v.train, v.name, v.route, v.stop, v.travel, v.wait, v.load);
@@ -312,6 +312,13 @@ export class HistoryStore {
         for (const table of ['events', 'visits']) this.db.prepare(`DELETE FROM ${table} WHERE t < ?`).run(cutoff);
         if (this.opts.retentionDays === 0) this.lastT = 0;
         return Number(r.changes);
+    }
+
+    /** Delete everything recorded, of every world. The options stay. */
+    clear() {
+        for (const table of ['samples', 'item_samples', 'events', 'visits']) this.db.exec(`DELETE FROM ${table}`);
+        this.lastT = 0;
+        this.pending = null;
     }
 
     /** Store one sample of the Summary, at most once per sampleSeconds. Returns true when a row was written. */

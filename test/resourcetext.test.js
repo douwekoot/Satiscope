@@ -1,7 +1,7 @@
 // Resources page wording (web/src/resourcetext.js): short lines, no sentences.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {needLine, shortLine, taskText} from '../web/src/resourcetext.js';
+import {needLine, planTaskKey, shortLine, taskText} from '../web/src/resourcetext.js';
 
 test('shortLine is the size and the action', () => {
     assert.equal(shortLine({name: 'Iron Plate', raw: false, netMax: -42}), '−42/min Iron Plate, build more lines');
@@ -20,4 +20,10 @@ test('needLine names the missing amount or rate', () => {
 test('taskText adds where in brackets', () => {
     assert.equal(taskText('−42/min Iron Plate, build more lines', 'Main factory'), '−42/min Iron Plate, build more lines (Main factory)');
     assert.equal(taskText('x', ''), 'x');
+});
+
+test('planTaskKey: plans with one name have their own tasks, a unique name keeps its key', () => {
+    const plans = [{file: 'a.sft', name: 'Plan 1'}, {file: 'b.sft', name: 'Plan 1'}, {file: 'b.sft', name: 'Plan 1'}, {file: 'b.sft', name: 'Steel'}];
+    assert.equal(new Set(plans.map((p) => planTaskKey(p, 'Desc_IronPlate_C', plans))).size, 4);
+    assert.equal(planTaskKey(plans[3], 'Desc_IronPlate_C', plans), 'plan:Steel:Desc_IronPlate_C');
 });

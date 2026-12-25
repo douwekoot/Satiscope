@@ -17,6 +17,7 @@ import {
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {gameState, useCompanion, useStaticLayers} from '../companion.jsx';
+import {undoHidden} from '../hidden.js';
 import {buildModel, selection, whereOf} from '../model.jsx';
 import {Mark, PowerMeter, RefMark, fmt, isRed} from '../common.jsx';
 import {useStore} from '../store.js';
@@ -109,13 +110,14 @@ export default function Simple({open}) {
 
     const markTopFixed = () => {
         if (!top) return;
-        const before = hid;
-        setHid({...hid, [top.key]: {how: 'fixed'}});
+        const next = {...hid, [top.key]: {how: 'fixed'}};
+        const undo = undoHidden(hid, next, setHid);
+        setHid(next);
         const mk = `simple-fix-${Date.now()}`;
         message.success({
             key: mk, duration: 6,
             content: <span><b>Marked fixed.</b> {top.title}. <Button size="small" type="link" onClick={() => {
-                setHid(before);
+                undo();
                 message.destroy(mk);
             }}>Undo</Button></span>,
         });

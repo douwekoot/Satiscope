@@ -7,7 +7,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   in `USER_DIR/server-token.dat`, never logged or returned). `src/serverwatch.js` `ServerWatch` polls it, keeps history
   (`server-history.json`), activity, alerts (kinds `server*`), backups (`src/servercopies.js`, `server-backups/`; a `<copy>.keep` file marks copies rotation never takes, made before a delete on the server or by Copy to this PC) and
   does the changing actions. Rules, don't weaken: one action at a time; load, restart and upload-and-load need
-  `confirm` and the unchanged player count; a save is verified in the server's list before Shutdown or load; Restart
+  `confirm` and the unchanged player count; a save is verified in the server's list before Shutdown or load (a load with no world running has nothing to save); Restart
   needs `autoRestart` (the user states the server comes back); a 401/403 or another certificate stops all calls; upload
   never sets load-on-upload. The server's world joins the world switcher (`WorldViews` `source.remote`, built from its
   newest save) and never becomes the owner or the played world. With `server.live` on, `src/serverfeed.js` reads FRM on

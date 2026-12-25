@@ -36,6 +36,8 @@ Tags use the stored form with a `v` prefix: `v0.1.0-alpha.2`. The existing `v0.1
 - **Beta** (`b`): public. Anyone can install it.
 - **Stable**: the full release, no suffix.
 
+The updater offers only the stage you run or a steadier one: stable gets stable, beta gets beta and stable, alpha gets all.
+
 ## Version lines
 
 - A line is `x.y`. Stable `0.1` ships, then the next line starts at `0.2-a1` (or `0.1.1` for a patch on `0.1`).

@@ -57,11 +57,16 @@ function flowSums(as, key, onlyRaw) {
     })).sort((a, b) => b.perMin - a.perMin);
 }
 
-/* Smallest area box holding a point, used for generators (which carry no area id in the model). */
+/* Smallest area box holding a point, used for generators (which carry no area id in the model). Remembers each point:
+   every factory asks for every generator. */
 function areaBoxLookup(areas) {
     const inBox = (a, [x, y]) => a.box[0] - 2 <= x && x <= a.box[2] + 2 && a.box[1] - 2 <= y && y <= a.box[3] + 2;
     const size = (a) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]);
-    return (xy) => areas.filter((a) => inBox(a, xy)).sort((a, b) => size(a) - size(b))[0]?.id ?? null;
+    const found = new Map();
+    return (xy) => {
+        if (!found.has(xy)) found.set(xy, areas.filter((a) => inBox(a, xy)).sort((a, b) => size(a) - size(b))[0]?.id ?? null);
+        return found.get(xy);
+    };
 }
 
 function factoryStats(f, M, onlyIds = null, genAreaOf = null) {

@@ -257,3 +257,59 @@ test('marked copies on disk are not rotated and do not count', async () => {
     assert.deepEqual((await c.list()).map((x) => x.name), ['n4', 'n3', 'old']);
     rmSync(root, {recursive: true, force: true});
 });
+
+test('a save the server has overwritten since you saw it is not deleted', async () => {
+    const {watch, api, step, names} = setup();
+    await step();
+    const old = watch.sessions.find((s) => s.name.endsWith('_autosave_0'));
+    await watch.d.copies.add(old); // the older content of that slot is on the PC already
+    await api.call('SaveGame', {saveName: old.name});
+    await api.call('SaveGame', {saveName: 'newer'});
+    const key = `s:${old.session}|${old.name}`;
+    await assert.rejects(watch.deleteSave({key, time: old.time, confirm: true}), /overwritten/);
+    await assert.rejects(watch.deleteSave({key, time: old.time, confirm: true}), /overwritten/, 'nor after the list was read again');
+    assert.ok(!names().includes('DeleteSaveFile'));
+});
+
+test('a server that comes back without a world is not restarting for ever, and a load gets it going', async () => {
+    const {watch, api, step, names} = setup({players: 0});
+    await step();
+    await watch.restart({when: 'now', players: 0, confirm: true});
+    api.world.running = false;
+    api.world.session = '';
+    await step(60000);
+    assert.equal(watch.reach(), 'restarting');
+    for (let i = 0; i < 6; i++) await step(60000);
+    assert.equal(watch.reach(), 'ok');
+    assert.match(watch.info().notice, /no world is loaded/);
+    const saves = names().filter((n) => n === 'SaveGame').length;
+    await watch.load({key: watch.info().saves[0].key, players: 0, confirm: true});
+    assert.equal(names().filter((n) => n === 'SaveGame').length, saves, 'there is no world to save first');
+    assert.equal(watch.info().notice, null);
+    await step(1000);
+    api.world.running = true;
+    await step(40000);
+    assert.equal(watch.reach(), 'ok');
+    assert.equal(watch.info().notice, null);
+});
+
+test('back is only said when the server is back', async () => {
+    const {watch, api, alerts, step} = setup({config: {start: {kind: 'docker', user: 'u', name: 'n'}}});
+    watch.d.runStart = async () => {};
+    await step();
+    api.world.down = true;
+    for (let i = 0; i < 4; i++) await step();
+    await watch.startServer({confirm: true});
+    await step();
+    assert.equal(watch.reach(), 'starting');
+    assert.deepEqual(alerts.map((a) => a.kind), ['serverOff']);
+    api.world.down = false;
+    await step();
+    assert.deepEqual(alerts.map((a) => a.kind), ['serverOff', 'serverBack']);
+    api.world.down = true;
+    for (let i = 0; i < 4; i++) await step();
+    api.world.error = new ServerError('cert_changed', 'no');
+    await step();
+    assert.equal(watch.reach(), 'blocked');
+    assert.deepEqual(alerts.map((a) => a.kind), ['serverOff', 'serverBack', 'serverOff']);
+});

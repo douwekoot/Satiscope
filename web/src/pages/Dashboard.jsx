@@ -45,6 +45,7 @@ import {Tabler} from '../tabler.jsx';
 import MapCrop from '../map/MiniMap.jsx';
 import {Figs, StatusBand, useWide} from '../parts.jsx';
 import {useStore} from '../store.js';
+import {undoHidden} from '../hidden.js';
 import {forecastFig, useForecast} from '../forecast.jsx';
 
 const {Text} = Typography;
@@ -158,19 +159,23 @@ function Figures({M, sel, onSel}) {
 function Band({M, list}) {
     const S = M.summary;
     const lit = Math.round((S.producing / Math.max(1, S.machines)) * 4);
-    const gs = gameState(useCompanion());
+    const c = useCompanion();
+    const gs = gameState(c);
+    const world = c.status?.world;
     const seen = M.lastTime ? `Last seen ${seenAt(M.lastTime)}` : '';
+    if (gs === 'away' && world.from === 'live') return <StatusBand kind="teal" lit={lit} title="Live from the server" sub={`${S.producing} of ${S.machines} machines producing`}/>;
+    if (gs === 'away' && (world.playing || c.status.game?.running)) return <StatusBand kind="grey" lit={0} title="Saved data" sub={seen}/>;
     if (M.stale && gs === 'menu') return <StatusBand kind="teal" lit={0} title="Waiting for a save" sub={seen}/>;
     if (M.stale) return <StatusBand kind="grey" lit={0} title="Game closed" sub={seen}/>;
     const stopped = list.filter((i) => STOPPED.includes(i.sev));
     const n = list.length;
     if (!stopped.length) {
-        return <StatusBand kind="teal" lit={lit} title="Running"
+        return <StatusBand kind={gs === 'paused' ? 'grey' : 'teal'} lit={lit} title={gs === 'paused' ? 'Paused' : 'Running'}
                            sub={n ? `${plural(n, 'problem', 'problems')}, nothing stopped` : `${S.producing} of ${S.machines} machines producing`}/>;
     }
     const off = [...M.machines, ...M.extractors].filter((m) => m.state === 'unpowered').length;
     const derailed = M.trains.filter((t) => t.derailed).length;
-    const halted = M.trains.filter((t) => !t.derailed && !t.saved && !t.speed && !t.docked).length;
+    const halted = S.stuck;
     const has = (sev) => stopped.some((i) => i.sev === sev);
     const parts = [
         ...stopped.filter((i) => i.key.startsWith('fuse-')).slice(0, 1).map(() => 'Fuse tripped'),
@@ -547,13 +552,13 @@ export default function Dashboard({go}) {
     const act = (how, until, keys) => {
         const k = keyOf(cur);
         const ks = keys || [k];
-        const before = hid;
         const at = list.findIndex((i) => i.key === k);
         const rest = list.filter((i) => !ks.includes(i.key));
         const n = {...hid};
         ks.forEach((x) => {
             n[x] = {how, until: until?.label, at: until?.at};
         });
+        const undo = undoHidden(hid, n, setHid);
         setHid(n);
         until = until?.label;
         if (ks.includes(k) && rest.length) pick(rest[Math.min(Math.max(at, 0), rest.length - 1)].key);
@@ -565,7 +570,7 @@ export default function Dashboard({go}) {
         msg[how === 'fixed' ? 'success' : 'info']({
             key: mk, duration: 6,
             content: <span><b>{HOW[how]}.</b> {text} <Button size="small" type="link" onClick={() => {
-                setHid(before);
+                undo();
                 pick(k);
                 msg.destroy(mk);
             }}>Undo</Button></span>,

@@ -21,10 +21,29 @@ export function steamLibraries(vdfText) {
     return [...String(vdfText).matchAll(/"path"\s+"([^"]+)"/g)].map((m) => m[1].replace(/\\\\/g, '\\'));
 }
 
-/** Folders that hold a Satisfactory install (Steam and Epic). */
-export function findGameDirs(env = process.env) {
+/** The folder in `reg.exe query` output, or null. Steam writes SteamPath with forward slashes. */
+export const regFolder = (out) => String(out).match(/^\s+\S+\s+REG_SZ\s+(\S.*?)\s*$/m)?.[1].replace(/\//g, '\\') ?? null;
+
+let steamDir; // read once
+function steamFolder() {
+    if (steamDir !== undefined) return steamDir;
+    steamDir = null;
+    if (process.platform !== 'win32') return steamDir;
+    for (const [key, name] of [['HKCU\\Software\\Valve\\Steam', 'SteamPath'], ['HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath']]) {
+        try {
+            steamDir = regFolder(execFileSync('reg.exe', ['query', key, '/v', name], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true}));
+            if (steamDir) break;
+        } catch { /* not under this key */
+        }
+    }
+    return steamDir;
+}
+
+/** Folders that hold a Satisfactory install (Steam and Epic). `steam`: where Steam itself is, which can be any folder. */
+export function findGameDirs(env = process.env, steam = env === process.env ? steamFolder() : null) {
     const dirs = new Set();
     const steamRoots = [env['ProgramFiles(x86)'] && path.join(env['ProgramFiles(x86)'], 'Steam'), env.ProgramFiles && path.join(env.ProgramFiles, 'Steam')].filter(Boolean);
+    if (steam && !steamRoots.some((r) => r.toLowerCase() === steam.toLowerCase())) steamRoots.push(steam);
     for (const root of steamRoots) {
         let libs = [root];
         try {

@@ -1,7 +1,7 @@
 // The public demo site (scripts/build-demo-site.js): no companion, so this answers the app's /api calls in the
 // browser from demo-data.json, recorded from `--demo` at build time. Imported before the app, only in that build.
 import {checkNeeds, resourcesOf, whereItem} from '../../src/resources.js';
-import {comparePlans, sftData, sftPlans} from '../../src/sftplan.js';
+import {cleanPlans, comparePlans, sftData, sftPlans} from '../../src/sftplan.js';
 
 const OFF = 'Not available in the online demo';
 const realFetch = window.fetch.bind(window);
@@ -57,7 +57,8 @@ const ready = realFetch(new URL('demo-data.json', document.baseURI)).then((r) =>
         index = i % data.frames.length;
         const f = frame(data, index);
         show(data, f);
-        const fresh = f.alerts.filter((a) => !before.has(`${a.key}|${a.time}`));
+        const raw = data.frames[index].alerts; // recorded times on both sides: those of `f` are moved to now
+        const fresh = f.alerts.filter((_, n) => !before.has(`${raw[n].key}|${raw[n].time}`));
         alerts = [...alerts, ...fresh].slice(-30);
         if (world !== data.followed) return;
         emit('status', f.status);
@@ -126,7 +127,13 @@ function resources(live, q) {
 }
 
 // The browser's own inflate, for Resources > Plans.
-async function importPlans(data, text) {
+async function importPlans(data, body) {
+    const plans = body.plans === undefined ? await readPlans(body.text) : cleanPlans(body.plans);
+    const live = data.worlds[world].live;
+    return {plans: comparePlans(plans, resourcesOf(live, live.areas).items), source: plans, live: true};
+}
+
+async function readPlans(text) {
     let parsed;
     const b64 = sftData(text);
     try {
@@ -135,8 +142,7 @@ async function importPlans(data, text) {
     } catch {
         throw new Error('This is not a Satisfactory Tools export.');
     }
-    const live = data.worlds[world].live;
-    return {plans: comparePlans(sftPlans(parsed), resourcesOf(live, live.areas).items), live: true};
+    return sftPlans(parsed);
 }
 
 // The buttons. Changes last until the page is reloaded.
@@ -185,7 +191,7 @@ async function act(data, p, body) {
             return json({sending: true, delaySec});
         }
         case '/api/plans/import':
-            return importPlans(data, body.text).then(json, (e) => json({error: e.message}, 400));
+            return importPlans(data, body).then(json, (e) => json({error: e.message}, 400));
         case '/api/system/cloudflared/check':
             return json(common['system/cloudflared']);
         case '/api/system/cloudflared/install':

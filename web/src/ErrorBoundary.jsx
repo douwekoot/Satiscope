@@ -4,6 +4,7 @@
 import {Component} from 'react';
 import {Button, Flex, Result, Typography} from 'antd';
 import {Tabler} from './tabler.jsx';
+import {isLoadError} from './shared.js';
 import errorGif from '../error.gif';
 
 const ISSUES = 'https://github.com/douwekoot/Satiscope/issues/new';
@@ -50,7 +51,7 @@ export default class ErrorBoundary extends Component {
                         : 'Satiscope ran into an error. Try again, or report a bug if it keeps happening.'}
                     extra={(
                         <Flex align="center" justify="center" gap={8}>
-                            <Button type="primary" onClick={() => this.setState({error: null})}>Try again</Button>
+                            <Button type="primary" onClick={() => (isLoadError(error) ? window.location.reload() : this.setState({error: null}))}>Try again</Button>
                             <Button onClick={() => window.open(reportUrl(error, label), '_blank', 'noopener')}>
                                 <Flex align="center" gap={8}><Tabler name="brand-github" size={16}/>Report Bug</Flex>
                             </Button>

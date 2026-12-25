@@ -1,5 +1,5 @@
 // Transport: trains, trucks, drones and the ports and stations they stop at, in one list with what needs attention first.
-// Trains read from a save are parked: a save holds no speeds.
+// Trains read from a save are parked: a save holds no speeds. So is one that you left standing after driving it by hand.
 import {useMemo, useState} from 'react';
 import {Button, Card, Empty, Flex, Segmented, Table} from 'antd';
 import {AimOutlined, EyeOutlined} from '@ant-design/icons';
@@ -11,12 +11,12 @@ import {DetailLead, Mark, Split} from '../common.jsx';
 import MiniMap from '../map/MiniMap.jsx';
 import {useWide} from '../parts.jsx';
 import {useStore} from '../store.js';
+import {trainState} from '../shared.js';
 import Analytics from '../analytics.jsx';
 import {StopList, VSTATE, duration, fuelText, isDrone, portFuel, whatToDo} from '../vehicles.jsx';
 
 // [mark, label, order in the list]
 const TRAIN = {derailed: ['derailed', 'Derailed', 0], stopped: ['hatch', 'Stopped', 1], docked: ['docked', 'Docked', 5], saved: ['docked', 'Parked', 5], moving: ['producing', 'Moving', 6]};
-const trainState = (t) => (t.derailed ? 'derailed' : t.saved ? 'saved' : t.speed > 0 ? 'moving' : t.docked ? 'docked' : 'stopped');
 const VEHICLE_ORDER = {stuck: 2, nofuel: 3, docked: 5, idle: 5, moving: 6};
 const EXTRA_LAYERS = ['vehicles'];
 const KINDS = [['all', 'All'], ['trains', 'Trains'], ['vehicles', 'Vehicles'], ['stops', 'Ports and stations']];

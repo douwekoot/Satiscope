@@ -3,25 +3,33 @@ import {useEffect, useRef, useState} from 'react';
 import {App, Button, Card, Empty, Flex, Table, Typography} from 'antd';
 import {useStore} from '../store.js';
 import {canWriteBoard} from '../boardstore.js';
+import {addTasks, isOpenTask} from '../addtasks.js';
 import {fmt} from '../common.jsx';
+import {planTaskKey} from '../resourcetext.js';
 
 const TOOLS = 'https://www.satisfactorytools.com/';
 
-/* The saved files are the source; the comparison is asked again every 30 s so it follows the factory. */
-function useCompared(files) {
+/* The companion reads the file; only the plans it found are kept, since a whole file can be large. */
+const ask = (body) => fetch('/api/plans/import', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+}).then((x) => x.json().then((b) => ({ok: x.ok, b}))).catch(() => null);
+
+/* The kept plans are the source; the comparison is asked again every 30 s so it follows the factory. */
+function useCompared(files, setFiles) {
     const [plans, setPlans] = useState([]);
     const [error, setError] = useState(null);
     useEffect(() => {
         let dead = false;
         const run = async () => {
             const out = [];
+            const kept = []; // a file kept whole by an older version becomes its plans
             for (const f of files) {
-                const r = await fetch('/api/plans/import', {
-                    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text: f.text}),
-                }).then((x) => x.json().then((b) => ({ok: x.ok, b}))).catch(() => null);
+                const r = await ask(f.plans ? {plans: f.plans} : {text: f.text});
+                kept.push(!f.plans && r?.ok && r.b.source ? {name: f.name, plans: r.b.source} : f);
                 if (!r?.ok) { if (!dead) setError(r?.b?.error ?? 'Could not read the plan.'); continue; }
                 for (const p of r.b.plans) out.push({...p, file: f.name});
             }
+            if (!dead && kept.some((f, i) => f !== files[i])) setFiles(kept);
             if (!dead) { setPlans(out); if (out.length || !files.length) setError(null); }
         };
         run();
@@ -43,27 +51,27 @@ export default function Plans() {
     const {message} = App.useApp();
     const [files, setFiles] = useStore('sc-res-plans', []);
     const [tasks, setTasks] = useStore('sc-work-user', []);
+    const [done, setDone] = useStore('sc-work-done', {});
     const canEdit = canWriteBoard();
     const pick = useRef(null);
-    const {plans, error} = useCompared(files);
+    const {plans, error} = useCompared(files, setFiles);
 
     const load = async (e) => {
         const f = e.target.files?.[0];
         e.target.value = '';
         if (!f) return;
         const text = await f.text();
-        const r = await fetch('/api/plans/import', {
-            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text}),
-        }).then((x) => x.json().then((b) => ({ok: x.ok, b}))).catch(() => null);
+        const r = await ask({text});
         if (!r?.ok) return message.error(r?.b?.error ?? 'Could not read the file.');
-        setFiles([...files.filter((x) => x.name !== f.name), {name: f.name, text}]);
+        setFiles([...files.filter((x) => x.name !== f.name), {name: f.name, plans: r.b.source}]);
     };
 
-    const key = (p, t) => `plan:${p.name}:${t.item}`;
+    const key = (p, t) => planTaskKey(p, t.item, plans);
     const addGaps = (p) => {
-        const add = p.targets.filter((t) => t.gap > 0 && !tasks.some((x) => x.key === key(p, t)));
-        if (!add.length) return;
-        setTasks([...tasks, ...add.map((t) => ({key: key(p, t), text: `−${fmt(t.gap)}/min ${t.name}, plan ${p.name}`, phase: 'fix', project: 'none', area: null}))]);
+        const add = p.targets.filter((t) => t.gap > 0);
+        const next = addTasks(tasks, done, add.map((t) => ({key: key(p, t), text: `−${fmt(t.gap)}/min ${t.name}, plan ${p.name}`, phase: 'fix', project: 'none', area: null})));
+        setTasks(next.tasks);
+        setDone(next.done);
     };
 
     return (
@@ -80,13 +88,13 @@ export default function Plans() {
             {error ? <Typography.Text type="warning">{error}</Typography.Text> : null}
             {!plans.length && !error ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No plans. In Satisfactory Tools, export your production lines to a file, then import it here."/> : null}
             {plans.map((p) => (
-                <Card key={`${p.file}:${p.name}`} size="small" title={p.name}
+                <Card key={planTaskKey(p, '', plans)} size="small" title={p.name}
                       extra={<span className="sub num">{p.met} of {p.targets.length} targets met</span>}>
                     <Table size="small" pagination={false} rowKey="item" columns={columns} dataSource={p.targets}/>
                     {p.otherTargets ? <div className="sub" style={{marginTop: 8}}>{p.otherTargets} target{p.otherTargets > 1 ? 's' : ''} without a per-minute item rate not compared.</div> : null}
                     {canEdit && p.targets.some((t) => t.gap > 0) ? (
                         <Button style={{marginTop: 12}} onClick={() => addGaps(p)}
-                                disabled={p.targets.filter((t) => t.gap > 0).every((t) => tasks.some((x) => x.key === key(p, t)))}>Add gaps to Work</Button>
+                                disabled={p.targets.filter((t) => t.gap > 0).every((t) => isOpenTask(tasks, done, key(p, t)))}>Add gaps to Work</Button>
                     ) : null}
                 </Card>
             ))}

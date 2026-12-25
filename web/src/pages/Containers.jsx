@@ -9,6 +9,7 @@ import {ItemIcon} from '../itemicon.jsx';
 import {buildModel} from '../model.jsx';
 import {Mark, Split, cropBox, fmt} from '../common.jsx';
 import {useStore} from '../store.js';
+import {itemsHeld} from '../shared.js';
 import {C} from '../theme.js';
 import MiniMap from '../map/MiniMap.jsx';
 import {TILE, TileKey} from '../parts.jsx';
@@ -16,11 +17,6 @@ import {TILE, TileKey} from '../parts.jsx';
 const MARK = {full: 'blocked', some: 'producing', stale: 'stale', empty: 'grey'};
 const STATES = ['full', 'some', 'stale', 'empty'];
 const stateOf = (s) => (s.full ? 'full' : s.use === 'empty' || !s.used ? 'empty' : s.use === 'stale' ? 'stale' : 'some');
-/* "Iron Plate 1200" as {item, n}. */
-const parse = (c) => {
-    const m = String(c).match(/^(.*) (\d+)$/);
-    return m ? {item: m[1], n: +m[2]} : {item: String(c), n: 0};
-};
 
 /* A large save has thousands of these, each with its tooltip: one only renders again when something on it changes. */
 const Tile = memo(function Tile({id, label, st, fill, on, hit, act}) {
@@ -44,7 +40,7 @@ export default function Containers({go}) {
     act.current.pick = setId;
     act.current.show = (x) => go('map', `store:${x}`);
     const all = useMemo(() => M.storage.map((s) => ({
-        ...s, st: stateOf(s), key: s.area || 'none', items: s.contents.map(parse).sort((a, b) => b.n - a.n), fill: s.slots ? Math.round((s.used / s.slots) * 100) : 0,
+        ...s, st: stateOf(s), key: s.area || 'none', items: itemsHeld(s.stock), fill: s.slots ? Math.round((s.used / s.slots) * 100) : 0,
     })), [M]);
     if (!all.length) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No storage containers found."/></Card>;
 
