@@ -124,12 +124,13 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 * **Transport & Resources** — Every vehicle and container, with item balances per world, area and floor.
 * **Work list** — Your tasks by phase or project, linked to places on the map.
 * **AWESOME Sink** — Points and the time to the next coupon.
+* **Multiplayer** — Friends open your factory in their browser through a link, and you choose who can edit the work list.
 * **Server** — Follow and control a [dedicated server](docs/server.md), with backups on your PC.
 * **Alerts** — Get notified for blown fuses, empty batteries, derailed trains, full storage and players joining or leaving.
 * **Minimap overlay** — An optional small map on top of the game, centred on you (`Ctrl+Alt+M`).
 * **Saves** — Rotating backups of your three most recently played worlds, with restore and player repair.
-* **Plugins** — Add your own problems, alerts, tips or pages ([`docs/plugins.md`](docs/plugins.md)).
-* **Security** — Runs locally, and never touches the FRM auth token.
+* **Plugins** — Add your own problems, alerts or pages ([`docs/plugins.md`](docs/plugins.md)).
+* **Security** — Only your PC can reach it unless you turn on sharing, and it never uses or sends the FRM auth token.
 
 ## Sharing with friends
 
