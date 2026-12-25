@@ -58,7 +58,6 @@ import MapCanvas, {
     NODE_HIDDEN0,
     PIPE_COLOR,
     PURITIES,
-    PURITY_R,
     RES,
     TUBE_COLOR,
     cellOf,

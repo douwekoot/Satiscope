@@ -11,12 +11,6 @@ import {niceName} from './save.js';
 const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 const loc = (p) => ({x: p.x, y: p.y, z: p.z ?? 0});
 
-/** Endpoints a save can answer. Anything else stays an FRM-only endpoint. */
-export const SAVE_ENDPOINTS = [
-    'getFactory', 'getExtractor', 'getGenerators', 'getStorageInv', 'getSwitches', 'getElevators',
-    'getTrainStation', 'getTrains', 'getPlayer', 'getProdStats', 'getSessionInfo',
-];
-
 /**
  * @param save  { facts (savefacts.js), live (save.js layersFromObjects().live), header, time }
  * @param book  RecipeBook (src/recipes.js)

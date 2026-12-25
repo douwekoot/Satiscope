@@ -6,7 +6,6 @@ import {
     Button,
     ConfigProvider,
     Drawer,
-    Empty,
     Flex,
     Grid,
     Layout,
@@ -252,14 +251,6 @@ function UpdatedNotice() {
     return null;
 }
 
-function Placeholder({page}) {
-    return (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`${TITLES[page]} is not ported to the new app yet.`}>
-            <Button href="/map">Open the old map</Button>
-        </Empty>
-    );
-}
-
 // Alerts raised while the Satiscope window is not focused (fuse, batteries, derailed train, full storage) show as an
 // Ant notification with a Show action. In-app feedback uses messages instead. A minimised or hidden window gets
 // Electron's own Windows toast (electron/main.cjs).
@@ -497,7 +488,7 @@ function Shell() {
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
                     {empty && page !== 'settings' && page !== 'server' && page !== 'mp' ? <NoSaves/>
-                        : Page ? <Page key={page === 'server' ? 'server' : `${shownWorld}${window.location.hash}`} go={go}/> : <Placeholder page={page}/>}
+                        : <Page key={page === 'server' ? 'server' : `${shownWorld}${window.location.hash}`} go={go}/>}
                 </Suspense>
             </ErrorBoundary>
             <WorldsModal open={worlds} onClose={() => setWorlds(false)}/>

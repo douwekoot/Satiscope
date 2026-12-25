@@ -293,14 +293,6 @@ html.electron #root {
     color: var(--text3);
 }
 
-.gdot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    display: inline-block;
-    flex: none;
-}
-
 @keyframes checkpop {
     0% {
         transform: scale(.4);
@@ -350,36 +342,6 @@ html.electron #root {
     border: 1px solid var(--border);
     overflow: hidden;
     background: var(--ground);
-}
-
-.crop .map {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 2.2;
-}
-
-#detail-d .crop .map {
-    max-height: 200px;
-}
-
-.map .maplabel {
-    fill: var(--text3);
-    font: 11px var(--font);
-}
-
-.map .dagger {
-    fill: var(--red);
-    font: 700 12px var(--font);
-}
-
-.map .sect {
-    fill: var(--orange);
-    font: 700 13px var(--font);
-}
-
-.map .pick {
-    cursor: pointer;
 }
 
 .foot {
@@ -454,10 +416,6 @@ html.electron #root {
 
 .detail .ant-card-head {
     min-height: 40px;
-}
-
-.map {
-    display: block;
 }
 
 .ant-splitter-bar {
@@ -647,10 +605,6 @@ html.electron #root {
 
 .taskmenu {
     color: var(--text3);
-}
-
-.nextup .ant-card-body {
-    padding: 16px;
 }
 
 /* Map page: toolbar, then the map filling the rest of the window, details docked on the right. */

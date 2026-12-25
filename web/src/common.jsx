@@ -13,7 +13,6 @@ import {
     WarningFilled,
 } from '@ant-design/icons';
 import {C} from './theme.js';
-import {useStaticLayers} from './companion.jsx';
 
 export const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', {
     maximumFractionDigits: d,

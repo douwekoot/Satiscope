@@ -1,7 +1,7 @@
 // Detail by zoom, the React side: the saved map settings (`sc-map-detail`, set on Settings), your area icons per world
 // (`sc-area-icons-<world>`) and the window that edits one (opened from an area's card on the map).
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Button, ColorPicker, Flex, Input, Modal, Segmented, Tooltip} from 'antd';
+import {Button, Flex, Input, Modal, Segmented, Tooltip} from 'antd';
 import {useStore} from '../store.js';
 import {DETAIL0, mergeDetail} from './zoom.js';
 import {

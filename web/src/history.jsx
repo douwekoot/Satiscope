@@ -5,7 +5,6 @@ import {useCallback, useEffect, useMemo, useState} from 'react';
 import {Button, DatePicker, Empty, Flex, Segmented, Skeleton} from 'antd';
 import dayjs from 'dayjs';
 import {SettingOutlined} from '@ant-design/icons';
-import {fmt} from './common.jsx';
 import {useStore} from './store.js';
 
 // The ranges you pick with one click. A sample is saved every minute by default, so these show 5 to 30 points; longer

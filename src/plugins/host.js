@@ -11,7 +11,6 @@ import {folderChecksum, pathPermission, settingValues, validateManifest, validPe
 
 const CHILD = fileURLToPath(new URL('./child.js', import.meta.url));
 export const CURATED_URL = 'https://raw.githubusercontent.com/douwekoot/Satiscope/dev/plugins/curated.json';
-export const PLUGIN_DEFAULTS = {checkList: false, items: {}};
 const DAY = 24 * 3600 * 1000;
 const MAX_ASKS = 16; // requests one plugin may have open at once
 const LOG_LINES = 60; // per plugin and minute
