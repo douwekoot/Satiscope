@@ -292,7 +292,7 @@ export default function Resources({go}) {
     );
 
     return (
-        <div className="stack">
+        <div className="stack resources">
             <Figs items={[
                 {k: 's', label: 'Short at full speed', value: nShort},
                 {k: 'm', label: 'Raw mined', value: `${fmt(Math.round(mined))} /min`},

@@ -70,7 +70,8 @@ matched. Orange is not used for "ok".
 - Page head: title on the left, status line (Live, Paused, Game closed, Connecting) and Refresh on the right.
 - Banner area under the head for game states (paused, closed). Ant Alert, no icon.
 - Page body: full screen width, no maximum width. Cards stand apart as boxes with their own border, 12 px between them
-  and 24 px from the edge (12 px on a phone); the page's toolbar stays an edge-to-edge band under the head. From 1100 px the page is one window
+  and 24 px from the edge (12 px on a phone); the page's toolbar stays an edge-to-edge band under the head. Resources is the exception: edge to edge, cards sharing
+  their borders. From 1100 px the page is one window
   high; the list and its detail sit in an Ant Splitter (drag the bar to resize, double-click it to reset) and scroll
   inside. Below that they stack.
 - Dashboard order, top to bottom: status band (the website's tile field with its pixel factory: orange when something

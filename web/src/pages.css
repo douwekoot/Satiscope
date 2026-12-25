@@ -1325,8 +1325,9 @@ button.fig:hover {
 
 /* ---- spaced boxes (Douwe, 2026-12-25) ----
    Every page's cards stand apart with their own border, as on Server, Multiplayer, Timeline and Rebuild. This replaces
-   the shared borders above. The Map, Simple mode and Settings' rows are not boxes and keep their layout. */
-.content > .pgfill, .content > .stack:has(> .pgthree, > .pgsplit), .content > .workgrid {
+   the shared borders above, except on Resources, which stays edge to edge. The Map, Simple mode and Settings' rows are
+   not boxes and keep their layout. */
+.content > .pgfill, .content > .stack:has(> .pgthree, > .pgsplit):not(.resources), .content > .workgrid {
     box-sizing: border-box;
     padding: 24px;
     gap: 12px;
@@ -1337,29 +1338,29 @@ button.fig:hover {
     margin: -24px -24px 0;
 }
 
-.pgtwo, .pgthree, .ovcards {
+.content > :not(.resources) .pgtwo, .pgthree, .ovcards {
     gap: 12px;
 }
 
-:is(.pgfill, .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
-.pgtwo-sp .ant-card, .pgfill > .figs, .stack:has(> .pgthree, > .pgsplit) > .figs {
+:is(.pgfill, .content > :not(.resources) .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
+.content > :not(.resources) .pgtwo-sp .ant-card, .pgfill > .figs, .stack:has(> .pgthree, > .pgsplit):not(.resources) > .figs {
     border-width: 1px;
 }
 
 @media (min-width: 1100px) {
     /* The drag bar sits in the gap between the two boxes. */
-    .pgtwo-sp .ant-splitter-panel:first-of-type > div {
+    .content > :not(.resources) .pgtwo-sp .ant-splitter-panel:first-of-type > div {
         padding-right: 6px !important;
     }
 
-    .pgtwo-sp .ant-splitter-panel:last-of-type > div {
+    .content > :not(.resources) .pgtwo-sp .ant-splitter-panel:last-of-type > div {
         box-sizing: border-box;
         padding-left: 6px !important;
     }
 }
 
 @media (max-width: 767px) {
-    .content > .pgfill, .content > .stack:has(> .pgthree, > .pgsplit), .content > .workgrid {
+    .content > .pgfill, .content > .stack:has(> .pgthree, > .pgsplit):not(.resources), .content > .workgrid {
         padding: 12px;
     }
 
