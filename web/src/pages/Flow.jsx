@@ -3,7 +3,7 @@
 // what goes in, its right side what comes out. Picking an item colours the part of every ribbon that ends up in it.
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {AutoComplete, Button, Card, Empty, Flex, Grid, Input, Select, Segmented, Switch} from 'antd';
-import {AimOutlined, ArrowLeftOutlined, SearchOutlined} from '@ant-design/icons';
+import {AimOutlined, SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {buildModel, needsAttn, RULES} from '../model.jsx';
@@ -115,7 +115,6 @@ export default function Flow({go}) {
     const tools = (
         <div className="pgtools">
             <Flex gap={8} wrap align="center">
-                <Button icon={<ArrowLeftOutlined/>} onClick={() => go('overview')}>Overview</Button>
                 <Segmented aria-label="Rates" value={full} onChange={setFull} options={[{value: false, label: 'Now'}, {value: true, label: 'Full speed'}]}/>
                 <Select aria-label="Scope" value={area?.id ?? ''} onChange={(v) => setScope(v || undefined)} style={{width: 200}} disabled={!book}
                         options={[{value: '', label: 'Whole world'}, ...(book ? book.areas : []).map((a) => ({value: a.id, label: a.name}))]}/>

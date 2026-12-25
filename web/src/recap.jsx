@@ -1,8 +1,8 @@
-// Recap modal on Overview. Sessions: play sessions from GET /api/history/sessions with KPIs, rule-based What changed
+// Recap, a tab of Overview. Sessions: play sessions from GET /api/history/sessions with KPIs, rule-based What changed
 // bullets, a power curve over the session, and start/end/peak figures. While away and Week: recapperiod.jsx.
 // Host only (not on the share port).
 import {useEffect, useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Modal, Segmented, Skeleton, Table} from 'antd';
+import {Card, Empty, Flex, Segmented, Skeleton, Table} from 'antd';
 import {C} from './theme.js';
 import {Figs} from './parts.jsx';
 import {fmt} from './common.jsx';
@@ -117,7 +117,7 @@ function tableRowsOf(s) {
     return rows;
 }
 
-export default function SessionRecap({open, onClose}) {
+export default function Recap() {
     const [state, setState] = useState('loading');
     const [sessions, setSessions] = useState([]);
     const [info, setInfo] = useState(null); // /api/history/info: recording or not, seconds per sample
@@ -127,7 +127,6 @@ export default function SessionRecap({open, onClose}) {
     const [tab, setTab] = useState('session');
 
     useEffect(() => {
-        if (!open) return;
         let dead = false;
         setState('loading');
         const about = fetch('/api/history/info').then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -155,12 +154,12 @@ export default function SessionRecap({open, onClose}) {
         return () => {
             dead = true;
         };
-    }, [open]);
+    }, []);
 
     const s = useMemo(() => sessions.find((x) => x.id === selId) ?? sessions[0] ?? null, [sessions, selId]);
 
     useEffect(() => {
-        if (!open || !s) return;
+        if (!s) return undefined;
         let dead = false;
         setChart(null);
         const spanSec = Math.max(60, Math.ceil((s.endT - s.startT) / 1000));
@@ -174,7 +173,7 @@ export default function SessionRecap({open, onClose}) {
         return () => {
             dead = true;
         };
-    }, [open, s]);
+    }, [s]);
 
     const series = useMemo(() => {
         if (!chart?.series) return [];
@@ -212,36 +211,25 @@ export default function SessionRecap({open, onClose}) {
         ? 'No trips or derails'
         : [nFuse ? `${nFuse} fuse trip${nFuse > 1 ? 's' : ''}` : null, nDerail ? `${nDerail} derail${nDerail > 1 ? 's' : ''}` : null, nStuck ? `${nStuck} stopped` : null].filter(Boolean).join(' · ');
 
+    const message = state === 'off' ? 'History is off in Settings.'
+        : state === 'none' ? 'History is not available on this PC.'
+        : state === 'error' ? 'Could not load session history.'
+        : !s ? 'No play sessions recorded yet.' : null;
+
     return (
-        <Modal
-            open={open}
-            onCancel={onClose}
-            centered
-            width={820}
-            title={
-                <div>
-                    <div>Recap</div>
-                    {s && tab === 'session' ? <div className="sub" style={{fontWeight: 400}}>
-                        {dayShort(s.startT)}, {hm(s.startT)} – {hm(s.endT)} · {durShort(s.activeMs)} active · {fmt(s.sampleCount)} samples
-                    </div> : null}
-                </div>
-            }
-            footer={
-                <Flex justify="end">
-                    <Button type="primary" onClick={onClose}>Close</Button>
-                </Flex>
-            }
-        >
-            <Segmented aria-label="Recap" value={tab} onChange={setTab} style={{marginBottom: 16}}
-                       options={[{value: 'session', label: 'Sessions'}, {value: 'away', label: 'While away'}, {value: 'week', label: 'Week'}]}/>
-            {state === 'loading' ? <Skeleton active paragraph={{rows: 6}}/>
-                : state === 'off' ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="History is off in Settings."/>
-                : state === 'none' ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="History is not available on this PC."/>
-                : state === 'error' ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Could not load session history."/>
-                : !s ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No play sessions recorded yet."/>
-                : tab !== 'session' ? <Period kind={tab} sessions={sessions}/>
+        <Flex vertical gap={12} className="recappage">
+            <Flex justify="space-between" align="center" wrap gap={8}>
+                <Segmented aria-label="Recap" value={tab} onChange={setTab}
+                           options={[{value: 'session', label: 'Sessions'}, {value: 'away', label: 'While away'}, {value: 'week', label: 'Week'}]}/>
+                {s && tab === 'session' ? <span className="sub">
+                    {dayShort(s.startT)}, {hm(s.startT)} – {hm(s.endT)} · {durShort(s.activeMs)} active · {fmt(s.sampleCount)} samples
+                </span> : null}
+            </Flex>
+            {state === 'loading' ? <Card size="small"><Skeleton active paragraph={{rows: 6}}/></Card>
+                : message ? <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={message}/></Card>
+                : tab !== 'session' ? <Card size="small"><Period kind={tab} sessions={sessions}/></Card>
                 : (
-                    <Flex vertical gap={16}>
+                    <Flex vertical gap={12}>
                         <Flex justify="space-between" align="center" wrap gap={8}>
                             <Segmented size="small" aria-label="Session" value={s.id} onChange={setSelId} options={opts}/>
                         </Flex>
@@ -253,8 +241,7 @@ export default function SessionRecap({open, onClose}) {
                             {k: 'i', label: 'Incidents', value: s.events.length, sub: incSub},
                         ]}/>
 
-                        <div>
-                            <div className="ktitle" style={{marginBottom: 6}}>What changed</div>
+                        <Card size="small" title="What changed">
                             <Flex vertical gap={6}>
                                 {factsOf(s).map((f, i) => (
                                     <Flex key={i} align="center" gap={8}>
@@ -263,7 +250,7 @@ export default function SessionRecap({open, onClose}) {
                                     </Flex>
                                 ))}
                             </Flex>
-                        </div>
+                        </Card>
 
                         <Card size="small" title="Power over the session" extra={<Legend series={series}/>}>
                             {chart ? (
@@ -285,8 +272,7 @@ export default function SessionRecap({open, onClose}) {
                             ) : <Skeleton active paragraph={{rows: 3}}/>}
                         </Card>
 
-                        <div>
-                            <div className="ktitle" style={{marginBottom: 6}}>Session figures</div>
+                        <Card size="small" title="Session figures">
                             <Table
                                 size="small"
                                 pagination={false}
@@ -299,9 +285,9 @@ export default function SessionRecap({open, onClose}) {
                                     {title: 'Peak / Avg', dataIndex: 'peak', align: 'right', render: (v) => <span className="num">{v}</span>},
                                 ]}
                             />
-                        </div>
+                        </Card>
                     </Flex>
                 )}
-        </Modal>
+        </Flex>
     );
 }

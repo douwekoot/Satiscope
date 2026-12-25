@@ -1,7 +1,7 @@
 // Overview: the whole save at a glance. It opens on six cards (OverviewCards.jsx); All factories lists every factory
 // (production areas, power plants, mining outposts and your own groups in localStorage sc-factories), sorted by state so
 // the ones that need attention come first. A factory opens its window from either view.
-import {Suspense, lazy, useMemo, useRef, useState} from 'react';
+import {useMemo, useState} from 'react';
 import {
     App as AntApp,
     Button,
@@ -39,8 +39,6 @@ import {FloorsPanel} from '../map/floors.jsx';
 import MiniMap from '../map/MiniMap.jsx';
 import OverviewCards from './OverviewCards.jsx';
 import {areaKey, useCategories} from '../map/cats.jsx';
-
-const SessionRecap = lazy(() => import('../recap.jsx'));
 
 const ST_TEXT = {red: 'No power', orange: 'Needs attention', blocked: 'Backed up', idle: 'Idle', producing: 'Producing'};
 const ST_RANK = {red: 0, orange: 1, blocked: 2, idle: 3, producing: 4};
@@ -568,14 +566,8 @@ const Legend = () => (
 );
 
 export default function Overview({go}) {
-    const {live, status, guest} = useCompanion();
-    const [recap, setRecap] = useState(false);
-    const recapButton = useRef(null);
+    const {live, status} = useCompanion();
     // The window is unmounted on close, so it cannot give focus back itself.
-    const closeRecap = () => {
-        setRecap(false);
-        setTimeout(() => recapButton.current?.focus());
-    };
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const cats = useCategories(M.world);
     const {message, modal} = AntApp.useApp();
@@ -716,19 +708,6 @@ export default function Overview({go}) {
     );
     return (
         <div className={all ? 'stack' : 'pgfill'}>
-            {all ? null : (
-                <Flex className="pgtools pgright">
-                    <div className="btntrack">
-                        <Button type="text" onClick={() => go('flow')}>Flow</Button>
-                        {guest ? null : (
-                            <>
-                                <Button type="text" onClick={() => go('timeline')}>Timeline</Button>
-                                <Button type="text" ref={recapButton} onClick={() => setRecap(true)}>Recap</Button>
-                            </>
-                        )}
-                    </div>
-                </Flex>
-            )}
             {all ? listCard : <OverviewCards M={M} rows={rows} saved={saved} go={go} onAll={() => setAll(true)} onOpen={setOpen} menuOf={menuOf}/>}
             {shown ? (
                 <FactoryModal
@@ -743,7 +722,6 @@ export default function Overview({go}) {
                     onDelete={() => removeFactory(shown)}
                 />
             ) : null}
-            {recap ? <Suspense fallback={null}><SessionRecap open={recap} onClose={closeRecap}/></Suspense> : null}
             <NewFactory
                 open={adding}
                 M={M}

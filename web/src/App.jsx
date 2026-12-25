@@ -49,6 +49,7 @@ import Simple from './pages/Simple.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import {useStore} from './store.js';
 import {markSeen} from './recapseen.js';
+import OverviewTabs, {OV_PAGES} from './ovtabs.jsx';
 import AppContextMenu from './contextmenu.jsx';
 import logoUrl from '../logo.svg';
 import logo24Url from '../logo-24.svg'; // its own drawing: 16 pixels do not divide into 24
@@ -71,6 +72,7 @@ const Multiplayer = lazy(() => import('./pages/Multiplayer.jsx'));
 const Server = lazy(() => import('./pages/Server.jsx'));
 const Rebuild = lazy(() => import('./pages/Rebuild.jsx'));
 const Timeline = lazy(() => import('./pages/Timeline.jsx'));
+const Recap = lazy(() => import('./recap.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const PluginPage = lazy(() => import('./pages/PluginPage.jsx'));
 
@@ -91,7 +93,8 @@ const NAV = [
 const FOOT = [{key: 'settings', icon: <SettingOutlined/>, label: 'Settings'}];
 const TITLES = {
     overview: 'Overview',
-    timeline: 'Timeline', // opened from Overview
+    timeline: 'Timeline', // a tab of Overview
+    recap: 'Recap', // a tab of Overview
     doctor: 'Doctor',
     dashboard: 'Dashboard',
     map: 'Map',
@@ -101,7 +104,7 @@ const TITLES = {
     storage: 'Resources', // the containers view of Resources; the address stays, links and alerts use it
     resources: 'Resources',
     sink: 'AWESOME Sink',
-    flow: 'Flow', // opened from Overview
+    flow: 'Flow', // a tab of Overview
     rebuild: 'Rebuild', // opened from an area on the Map
     mp: 'Multiplayer',
     server: 'Server',
@@ -114,6 +117,7 @@ const PAGES = {
     dashboard: Dashboard,
     overview: Overview,
     timeline: Timeline,
+    recap: Recap,
     doctor: Doctor,
     map: MapPage,
     trains: Transport,
@@ -391,7 +395,7 @@ function Shell() {
     useDoctorLifecycle();
     const c = useCompanion();
     const guest = !!c.guest; // a friend's link: no Settings, no Server, nothing that changes the host
-    const page = guest && (rawPage === 'settings' || rawPage === 'server' || rawPage === 'plugin' || rawPage === 'mp' || rawPage === 'timeline') ? 'dashboard' : rawPage;
+    const page = guest && (rawPage === 'settings' || rawPage === 'server' || rawPage === 'plugin' || rawPage === 'mp' || rawPage === 'timeline' || rawPage === 'recap') ? 'dashboard' : rawPage;
     const nav = guest ? NAV.filter((n) => !n.type && n.key !== 'mp' && n.key !== 'server') : NAV;
     const narrow = !Grid.useBreakpoint().md;
     const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
@@ -435,7 +439,7 @@ function Shell() {
     const openId = page === 'plugin' ? pluginIdOfHash() : null;
     const menu = useMemo(() => (
         <Menu key={shut ? 'shut' : 'open'} mode="inline"
-              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page === 'storage' ? 'resources' : page === 'timeline' || page === 'flow' ? 'overview' : page === 'rebuild' ? 'map' : page]}
+              selectedKeys={[page === 'server' && serverConfigured ? `server/${serverTab}` : page === 'plugin' ? `plugin/${openId}` : page === 'storage' ? 'resources' : OV_PAGES.includes(page) ? 'overview' : page === 'rebuild' ? 'map' : page]}
               openKeys={shut ? undefined : page === 'server' ? ['server'] : []} items={(guest ? nav : [
                   ...NAV.slice(0, NAV.findIndex((n) => n.type === 'divider')),
                   ...pluginPages.map((x) => ({key: `plugin/${x.id}`, icon: <Tabler name={hasTabler(x.page.icon) ? x.page.icon : 'puzzle'} size={14}/>, label: x.page.title})),
@@ -515,6 +519,7 @@ function Shell() {
             </Flex>
             <UpdatedNotice/>
             {guest ? null : <ShareBanner/>}
+            {OV_PAGES.includes(page) && !empty ? <OverviewTabs page={page} guest={guest} go={go}/> : null}
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
                     {empty && page !== 'settings' && page !== 'server' && page !== 'mp' ? <NoSaves/>

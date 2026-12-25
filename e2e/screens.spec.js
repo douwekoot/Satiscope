@@ -13,7 +13,7 @@ const open = async (page, hash) => {
 
 test('Timeline lists what changed, filters to problems and shows an event on the map', async ({page}) => {
     const errors = await open(page, '#/overview');
-    await page.getByRole('button', {name: 'Timeline'}).click();
+    await page.locator('.ovtabs').getByText('Timeline', {exact: true}).click();
     await expect(page.getByRole('heading', {name: 'Timeline', level: 1})).toBeVisible();
     await expect(page.getByText('Machines over time', {exact: true})).toBeVisible();
     await expect(page.getByText(/^Fuse tripped on /).first()).toBeVisible();

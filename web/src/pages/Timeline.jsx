@@ -2,7 +2,7 @@
 // from Overview. Host only.
 import {useState} from 'react';
 import {Button, Card, Empty, Flex, Segmented, Skeleton, Table} from 'antd';
-import {AimOutlined, ArrowLeftOutlined, DatabaseOutlined, MinusOutlined, PlayCircleOutlined, ToolOutlined} from '@ant-design/icons';
+import {AimOutlined, DatabaseOutlined, MinusOutlined, PlayCircleOutlined, ToolOutlined} from '@ant-design/icons';
 import {Legend, TimeChart} from '../chart.jsx';
 import {Mark} from '../common.jsx';
 import {S} from '../history.jsx';
@@ -68,8 +68,7 @@ export default function Timeline({go}) {
     const [only, setOnly] = useStore('sc-timeline-only', 'all');
     const {data: d, error} = useLog(range, load);
     const tools = (
-        <Flex className="pgtools" justify="space-between" wrap gap={8}>
-            <Button icon={<ArrowLeftOutlined/>} onClick={() => go('overview')}>Overview</Button>
+        <Flex wrap gap={8}>
             <Segmented aria-label="Period" value={range} onChange={setRange} options={RANGES}/>
         </Flex>
     );
