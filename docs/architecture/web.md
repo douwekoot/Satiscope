@@ -66,7 +66,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
 - `site/`: the public website (satiscope.app), one static page with self-hosted fonts, published to GitHub Pages by
   `.github/workflows/site.yml`, run by hand only (not before public launch). The design is the "Keep track of your factory" artifact
   (`claude.ai/artifact/Vh2u1nRxoJZHEYw1AaVuDz`): take its current version as the source. Its GitHub links only work once
-  the repo is public. No version number on the page: the Download buttons fetch the newest full release's `Satiscope-Setup-<version>.exe`, found by a small script in the page.
+  the repo is public. No version number on the page: the Download buttons open `releases/latest/download/Satiscope-Setup.exe`, a fixed-name copy that `release.yml` adds.
 - `docs-site/` + `scripts/build-docs-site.js` (`npm run docs:site`): docs.satiscope.app, built from `docs/user-guide.md` and `docs/sharing.md`, so those two files are public pages. Hosting: `docs/website.md`.
 - `web/`: the new app, React 18 + Ant Design 6 + Vite (`web/vite.config.js`, output `public/app/`, served at `/` and
   `/app`). Hash routing (`#/dashboard`,
