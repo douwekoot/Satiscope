@@ -244,7 +244,7 @@ test('trains with the same Name are tracked per ID and labeled by station', () =
     const byId = Object.fromEntries(s.trains.stuck.map((t) => [t.id, t]));
     assert.equal(byId.t1.polls, 2);
     assert.equal(byId.t2.polls, 1);
-    assert.equal(byId.t1.name, 'Train to Iron');
+    assert.equal(byId.t1.name, 'Train 2 to Iron');
 });
 
 test('analyze: power usage, unpowered machines and full containers at their limits', () => {

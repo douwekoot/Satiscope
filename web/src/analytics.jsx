@@ -30,7 +30,8 @@ const PARTS = [
     ['wait', 'Waiting', {border: `2px solid ${C.text3}`, boxSizing: 'border-box'}],
 ];
 
-export default function Analytics() {
+// `names`: train id to what the list calls it now, since older visits were recorded as "Train".
+export default function Analytics({names}) {
     const [range, setRange] = useStore('sc-transport-range', '7');
     const {data: d, error} = useLog(range, load);
     const pick = <div><Segmented aria-label="Period" value={range} onChange={setRange} options={LOG_RANGES}/></div>;
@@ -82,7 +83,7 @@ export default function Analytics() {
                     {d.trains.map((t) => (
                         <Tooltip key={t.id} title={PARTS.map(([k, label]) => `${label} ${pct(t[k])}`).join(', ')}>
                             <Flex align="center" gap={12} tabIndex={0}>
-                                <span style={{width: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{t.name}</span>
+                                <span style={{width: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{names.get(t.id) ?? t.name}</span>
                                 <Flex style={{flex: 1, height: 14}}>{PARTS.map(([k, , style]) => <div key={k} style={{width: `${t[k] * 100}%`, ...style}}/>)}</Flex>
                                 <span className="num sub" style={{width: 40, textAlign: 'right'}}>{pct(t.wait)}</span>
                             </Flex>
