@@ -9,10 +9,10 @@ Solo, then Multiplayer, then Server, then public launch. The repo goes public sh
 ## Working rules
 
 - All development happens in the cloud. Douwe fetches and pulls `a1-test` when he wants to test locally. Antigravity is the exception: it keeps working on Douwe's PC.
-- All work goes on the `a1-test` branch. No feature branches or worktrees. In a cloud session that cannot push there, push the `claude/` branch the environment requires and say which commit needs merging.
+- All work goes on the `a1-test` branch. No feature branches or worktrees.
 - Every commit message names the model that did the work, for example `Co-Authored-By: Gemini <model name>`.
-- Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity continues on a Claude model (Sonnet 5.5 unless the task needs more). Paid overages stay off.
-- Commit and push to `a1-test` once `npm test` and `npm run web:build` pass. `.claude/settings.json` allows `git push origin a1-test` and denies force pushes and pushes to other branches. Auto mode can still ask for Douwe's OK on a push, because its own classifier is separate from these rules. When it asks, Douwe approves once on the card in that thread. Cloud sessions that cannot push to `a1-test` push a `claude/` branch instead.
+- Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity does not wait and continues on a Claude model (Sonnet 5.5 unless the task needs more). Paid overages stay off.
+- Commit and push to `a1-test` once `npm test` and `npm run web:build` pass. `.claude/settings.json` allows `git push origin a1-test` and denies force pushes and pushes to other branches. Auto mode can still ask for Douwe's OK on a push, because its own classifier is separate from these rules. When it asks, Douwe approves once on the card in that thread. A cloud session that cannot push there pushes the `claude/` branch its environment requires and says which commit needs merging.
 - Library APIs: before code that depends on the exact API of Electron, Ant Design, React, Vite or another npm package in `package.json`, check Context7 (`resolve-library-id`, then `query-docs`) for the pinned version. Ask one concept at a time, at most 3 calls per question. If Context7 lacks the library or version, say so and use web search. Skip it for Satiscope's own code and for FRM and Satisfactory data.
 - Bugs found while playing or testing go in `docs/bugs.md`.
 - The weekly untested-features routine is in `docs/test-slot.md`. No new feature thread starts until the last list is ticked.
@@ -78,5 +78,6 @@ Co-op in Satisfactory is peer to peer, so data exists only while the host plays.
 - In-game map pins and an own SML mod.
 - Faster FRM polling, WebSocket push and a live minimap, until the FRM crash fix (issue 337) is released.
 - A relay or offline sync for Multiplayer.
-- The website, second-monitor layouts and pop-out windows.
+- Putting the website online (until public launch).
+- Second-monitor layouts and pop-out windows.
 - Phone UI.
