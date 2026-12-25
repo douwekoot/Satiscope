@@ -304,3 +304,14 @@ test('train label is not doubled', () => {
     s.trains.stuck = [{id: 't1', name: 'Train to Copper', status: 'Self-Driving', polls: 5}];
     assert.match(evaluateRules(s)[0].text, /^Train to Copper looks stuck/);
 });
+
+test('tips: the most severe come first, then rule order, and only maxTips of them', () => {
+    const s = healthy();
+    s.items = [{className: 'Desc_IronPlate_C', name: 'Iron Plate', status: 'deficit', prodPerMin: 10, consPerMin: 25}];
+    s.storage.full = [{id: 'c1', name: 'Storage Container', pctFull: 97}];
+    s.power.circuits = [{id: 0, fuseTripped: false, usagePct: 95}, {id: 1, fuseTripped: true, usagePct: 0}];
+    const tips = new TipEngine({maxTips: 3}).update(s);
+    assert.deepEqual(tips.map((t) => t.severity), [3, 2, 1]);
+    assert.deepEqual(topics(tips), ['fuse:1', 'power:circuit:0:high', 'storage:full:Storage Container']);
+    assert.match(evaluateRules(s).at(-1).text, /Iron Plate is short by 15\/min/);
+});

@@ -246,3 +246,23 @@ test('trains with the same Name are tracked per ID and labeled by station', () =
     assert.equal(byId.t2.polls, 1);
     assert.equal(byId.t1.name, 'Train to Iron');
 });
+
+test('analyze: power usage, unpowered machines and full containers at their limits', () => {
+    const snap = (data) => ({time: 0, data, errors: {}});
+    const machine = (ID, o) => ({ID, Name: 'Smelter', IsConfigured: true, PowerInfo: {CircuitID: 1, CircuitGroupID: 1}, ...o});
+    const s = analyze([snap({
+        getPower: [{CircuitGroupID: 1, PowerConsumed: 45, PowerCapacity: 60}, {CircuitGroupID: 2, PowerConsumed: 5, PowerCapacity: 0}],
+        getFactory: [
+            machine('a', {Productivity: 40}),
+            machine('b', {PowerInfo: {CircuitID: -1, CircuitGroupID: 1}, IsProducing: true}),
+            machine('c', {PowerInfo: {CircuitID: 1, CircuitGroupID: -1}}),
+            machine('d', {Productivity: 0}),
+        ],
+    })]);
+    assert.equal(s.power.circuits[0].usagePct, 75);
+    assert.equal(s.power.circuits[1].usagePct, 0, 'no capacity: no percentage');
+    assert.equal(s.power.usagePct, (50 / 60) * 100);
+    assert.equal(s.machines.producing, 1);
+    assert.deepEqual(s.machines.unpowered.map((m) => m.id), ['b', 'c']);
+    assert.deepEqual(s.machines.idle.map((m) => m.id), ['d']);
+});
