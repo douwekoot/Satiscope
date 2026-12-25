@@ -11,6 +11,8 @@ const vite = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
 const config = path.join(root, 'web', 'vite.config.js');
 const electron = createRequire(import.meta.url)('electron');
 
+spawnSync(process.execPath, [path.join(root, 'scripts', 'dev-name.js')], {cwd: root, stdio: 'inherit'});
+
 const first = spawnSync(process.execPath, [vite, 'build', '--config', config], {cwd: root, stdio: 'inherit'});
 if (first.status !== 0) process.exit(first.status ?? 1);
 

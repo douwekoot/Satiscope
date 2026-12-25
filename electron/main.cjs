@@ -48,14 +48,26 @@ const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'i
 const APP_ID = app.isPackaged ? 'local.satiscope' : 'local.satiscope.dev';
 
 // Windows draws a taskbar button with the icon of the Start menu shortcut that carries the window's app id. From
-// source, Electron makes such a shortcut itself ("Electron.lnk", for toasts) with its own logo: give it ours.
+// source, Electron makes such a shortcut itself (for toasts) with its own logo: give it ours. It is named after
+// electron.exe: "Satiscope (dev).lnk" once scripts/dev-name.js has renamed that, "Electron.lnk" before.
 function fixDevShortcut() {
     if (app.isPackaged || process.platform !== 'win32') return;
-    const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Electron.lnk');
+    const programs = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+    const ours = (name) => {
+        const lnk = path.join(programs, name);
+        try {
+            return shell.readShortcutLink(lnk).target.toLowerCase() === process.execPath.toLowerCase() ? lnk : null;
+        } catch {
+            return null; // no such shortcut
+        }
+    };
+    const renamed = ours('Satiscope (dev).lnk');
+    const old = ours('Electron.lnk');
     try {
-        if (shell.readShortcutLink(lnk).target.toLowerCase() !== process.execPath.toLowerCase()) return;
-        shell.writeShortcutLink(lnk, 'update', {appUserModelId: APP_ID, icon: ICON, iconIndex: 0});
-    } catch { /* no such shortcut */
+        if (renamed && old) fs.rmSync(old); // two shortcuts with one id: the old name could still win
+        const lnk = renamed || old;
+        if (lnk) shell.writeShortcutLink(lnk, 'update', {appUserModelId: APP_ID, icon: ICON, iconIndex: 0});
+    } catch { /* locked or read-only */
     }
 }
 

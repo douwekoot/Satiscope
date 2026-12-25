@@ -23,8 +23,10 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   `ELECTRON_RUN_AS_NODE`, and stops only the one it started. Window state in `%APPDATA%/Satiscope/window-state.json`.
   Icon from `scripts/app-icon.js` (pure Node PNG/ICO: Sunrise, a white sun behind a dark factory on orange, 16 x 16 pixels, with its own drawing for 24 px). Packaged with
   asar off; builds leave out `public/assets/` (game art). `--watch` runs the watcher detached and exits.
-  App id `local.satiscope` packaged, `local.satiscope.dev` from source; from source the app gives Electron's own Start menu
-  shortcut (`Electron.lnk`) the Satiscope icon, since the taskbar button takes its icon from it.
+  App id `local.satiscope` packaged, `local.satiscope.dev` from source. Electron names its own Start menu shortcut after
+  `electron.exe`, and Windows heads notifications with that name, so `npm run app` and `app:once` first run
+  `scripts/dev-name.js`, which renames the downloaded exe to `Satiscope (dev)` (not `Satiscope`: that shortcut is the
+  installed app's). The app gives the shortcut the Satiscope icon, since the taskbar button takes its icon from it.
   `"app": false`: no window; opens the browser and keeps a tray icon while it owns the companion (attached: tray +
   notification only, nothing over the game).
 - Update restart (fixed in 0.1-a5): Setup is 32-bit, so its stop step must use the `sysnative` (64-bit) PowerShell and
