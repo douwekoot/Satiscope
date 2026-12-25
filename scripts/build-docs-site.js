@@ -19,6 +19,7 @@ const PAGES = [
     {source: 'server.md', path: 'server', file: 'server.html', description: 'Watch and manage a dedicated server.'},
     {source: 'sharing.md', path: 'sharing', file: 'sharing.html', description: 'Show your factory to friends while you play.'},
     {source: 'settings-file.md', path: 'settings-file', file: 'settings-file.html', description: 'Settings that are only in the file, and where your data is.'},
+    {source: 'code-signing-policy.md', path: 'code-signing', file: 'code-signing.html', description: 'Who signs Satiscope and what it connects to.'},
 ];
 
 const escape = (s) => s.replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
