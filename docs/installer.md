@@ -18,7 +18,9 @@ Build it with `npm run app:installer`. It needs Inno Setup 6.7 or later.
 
 1. **Choose how Satiscope opens:** window or browser, automatic start, shortcuts, install folder.
 2. **Connect Satiscope to the game:** the FRM mod, its web server, the firewall rule.
-3. **Choose your world:** one world or any, the FRM port, the Satiscope port.
+3. **Choose your world:** any world or one from a list, the FRM port, the Satiscope port. The list holds the worlds of the
+   saves on the PC, the one played last first. The installer only reads the start of each save. A world chosen earlier
+   stays in the list when its saves are gone.
 4. **Installing Satiscope:** one line per step.
 5. **Satiscope is installed:** the parts that failed or that the player still has to do.
 

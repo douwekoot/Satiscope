@@ -302,6 +302,12 @@ end;
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
 begin
   if CurPageID <> wpInstalling then Confirm := False;
+  { Escape closes the open world list first. }
+  if (WorldMenu <> nil) and WorldMenu.Visible then
+  begin
+    CloseWorlds;
+    Cancel := False;
+  end;
 end;
 
 procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
