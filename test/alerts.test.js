@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {evaluateAlerts, AlertEngine, inQuietHours, hmsToSec, alertOptions} from '../src/alerts.js';
+import {evaluateAlerts, AlertEngine, inQuietHours, hmsToSec, alertOptions, cleanAlertSettings} from '../src/alerts.js';
 import {analyze} from '../src/analysis.js';
 import {createDemoFetch, demoAlertAt, DEMO_ALERT_STEPS} from '../src/demo.js';
 import {Poller} from '../src/poller.js';
@@ -177,4 +177,35 @@ test('alerts: settings from the panel are checked', async () => {
     assert.throws(() => cleanAlertSettings({remindMin: -1}), /whole number/);
     assert.throws(() => cleanAlertSettings({quietHours: '7pm'}), /23:00-07:00/);
     assert.throws(() => cleanAlertSettings(null), /object/);
+});
+
+test('alerts: limits of the battery and quiet hour rules', () => {
+    const batteries = (o) => power(circuit({batteryCapacity: 100, batteryPct: 30, batteryOutputMW: 80, ...o}));
+    assert.deepEqual(kinds(evaluateAlerts(batteries({batteryEmptySec: 10 * 60}))), ['batteryLow'], 'exactly batteryMinutes counts');
+    assert.deepEqual(evaluateAlerts(batteries({batteryEmptySec: 0, batteryOutputMW: 80})), [], 'no time to empty, nothing to say');
+    assert.match(evaluateAlerts(batteries({batteryEmptySec: 59}))[0].body, /under a minute/);
+    assert.match(evaluateAlerts(batteries({batteryEmptySec: 60}))[0].body, /1 min/);
+    assert.deepEqual(evaluateAlerts(batteries({batteryPct: 1, consumedMW: 120})), [], '1% is not empty');
+    assert.deepEqual(evaluateAlerts(batteries({batteryPct: 0, consumedMW: 100, batteryEmptySec: 0})), [], 'the grid still covers it');
+    const at = (h, m) => new Date(2026, 0, 1, h, m);
+    assert.ok(inQuietHours('13:00-14:00', at(13, 0)));
+    assert.ok(!inQuietHours('13:00-14:00', at(14, 0)));
+    assert.ok(inQuietHours('23:00-07:00', at(23, 0)));
+    assert.ok(inQuietHours('09:30-10:15', at(10, 14)));
+    assert.ok(!inQuietHours('09:30-10:15', at(10, 15)));
+});
+
+test('alerts: settings at the ends of their range, and how many are firing', () => {
+    for (const [k, lo, hi] of [['batteryMinutes', 1, 120], ['remindMin', 0, 1440]]) {
+        assert.equal(cleanAlertSettings({[k]: lo})[k], lo);
+        assert.equal(cleanAlertSettings({[k]: hi})[k], hi);
+        assert.throws(() => cleanAlertSettings({[k]: lo - 1}), new RegExp(k));
+        assert.throws(() => cleanAlertSettings({[k]: hi + 1}), new RegExp(k));
+    }
+    const e = new AlertEngine({quietHours: '00:00-23:59'}, {now: () => new Date(2026, 0, 1, 12).getTime()});
+    e.update(power(circuit({fuseTripped: true})));
+    assert.equal(e.firing, 0, 'held by quiet hours: not raised yet');
+    e.setOptions({quietHours: null});
+    e.update(power(circuit({fuseTripped: true})));
+    assert.equal(e.firing, 1);
 });

@@ -346,3 +346,13 @@ test('backups: a save the game is still writing is left for the next run', async
     syncBuiltinESMExports();
     assert.equal((await b.run()).made[0].size, 17);
 });
+
+test('backup settings are accepted at both ends of their range and no further', () => {
+    for (const [k, lo, hi] of [['intervalMin', 5, 1440], ['keep', 1, 500]]) {
+        assert.equal(cleanBackupSettings({[k]: lo})[k], lo);
+        assert.equal(cleanBackupSettings({[k]: hi})[k], hi);
+        assert.throws(() => cleanBackupSettings({[k]: lo - 1}), new RegExp(k));
+        assert.throws(() => cleanBackupSettings({[k]: hi + 1}), new RegExp(k));
+    }
+    for (const bad of [null, [], 'keep']) assert.throws(() => cleanBackupSettings(bad), /object/);
+});

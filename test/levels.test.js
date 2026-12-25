@@ -58,3 +58,15 @@ test('a floor name stays with its own area: not on a neighbour at the same heigh
     assert.equal(floorLevels(at(10000), [], names)[0].name, 'Smelting', 'the centre moves while you build');
     assert.equal(floorLevels(at(20000), [], names)[0].name, '');
 });
+
+test('floors: a saved name reaches 3 m up or down, not another building, and the nearer one wins', () => {
+    const items = [m('a', 0, 0, 10), m('b', 0, 0, 10), m('c', 0, 0, 10)];
+    const name = (x, z, text) => ({x, y: 0, z, name: text});
+    const of = (...names) => floorLevels(items, [], names)[0].name;
+    assert.equal(of(name(2000, 1000, 'Side')), 'Side');
+    assert.equal(of(name(50000, 1000, 'Side')), '');
+    assert.equal(of(name(0, 1300, 'Up')), 'Up');
+    assert.equal(of(name(0, 1301, 'Up')), '');
+    assert.equal(of(name(2000, 1000, 'Far'), name(500, 1000, 'Near')), 'Near');
+    assert.equal(of({x: 0, y: 0, name: 'No height'}), '');
+});

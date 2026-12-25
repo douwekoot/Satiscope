@@ -186,3 +186,15 @@ test('forecast: /api/forecast, 503 without history, settings round trip', async 
     assert.equal((await request(addr.port, 'POST', '/api/settings', {forecast: {warnMinutes: 999}})).status, 400);
     assert.equal((await request(addr.port, 'POST', '/api/settings', {forecast: {windowMin: 1}})).status, 400);
 });
+
+test('forecast: warn and watch start under their minutes, and capacity is over only below zero', () => {
+    // +1 MW/min up to `used` of 100 MW: (100 - used) minutes are left.
+    const level = (used) => run(series(60, (i) => used - 59 + i), summaryOf(used, 100), {warnMinutes: 20, watchMinutes: 40}).power;
+    assert.equal(level(81).level, 'warn');
+    assert.equal(level(80).level, 'watch', '20 minutes left is not yet under 20');
+    assert.equal(level(60).level, 'ok');
+    assert.equal(level(61).level, 'watch');
+    const full = run(series(60, () => 100), summaryOf(100, 100));
+    assert.equal(full.power.level, 'ok');
+    assert.doesNotMatch(full.notes.join(' '), /over capacity/);
+});

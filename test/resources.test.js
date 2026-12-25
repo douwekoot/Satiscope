@@ -216,6 +216,20 @@ test('resources: the made-up demo lines add up to the recorded item table', () =
     assert.equal(resourcesOf({items, lines: DEMO_LINES}).lines, DEMO_LINES);
 });
 
+test('resources: sources of a short item are the largest three other areas, and raw shortfalls go first', () => {
+    const area = (id, items) => ({id, name: id, items, floors: []});
+    const item = (name, netMax) => ({name, netMax, stock: 0});
+    const made = {
+        items: [item('Screw', 10), item('Iron Ore', -5)],
+        areas: [area('A1', [item('Screw', 100)]), area('A2', [item('Screw', 5)]), area('A3', [item('Screw', 40)]),
+            area('A4', [item('Screw', 20)]), area('A5', [item('Screw', 0)]), area('A6', [item('Screw', 30)])],
+    };
+    const r = checkNeeds(made, {area: 'A1'}, [{name: 'Screw', perMin: 500}, {name: 'Iron Ore', perMin: 1}, {name: 'Cable', perMin: 2}]);
+    assert.deepEqual(r.needs[0].sources.map((x) => x.id), ['A3', 'A6', 'A4']);
+    assert.equal(r.needs[1].have, 0, 'a world that is already short has nothing spare');
+    assert.deepEqual(r.buildFirst, ['Iron Ore', 'Screw', 'Cable']);
+});
+
 test('whereItem rounds a group once, not after every machine', async () => {
     const {whereItem} = await import('../src/resources.js');
     const factories = Array.from({length: 100}, (_, i) => ({id: `q${i}`, kind: 'Constructor', recipe: 'Q', state: 'producing', productivity: 100, rates: {in: [], out: [['Q', 0.25]]}}));

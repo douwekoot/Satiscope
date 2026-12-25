@@ -94,3 +94,22 @@ test('paused time and time without polls are not standing still, nor part of the
     assert.equal(last.dropPct, null);
     assert.equal(sink(t + 3600000, total + 9e6).perMin, null, 'nothing is measured across a closed game');
 });
+
+test('SinkWatch: no rate before 30 s, a fall in the newer half is named, and old samples leave the window', () => {
+    const w = new SinkWatch();
+    const at = (t, total) => w.update({getResourceSink: [{TotalPoints: total, PointsToCoupon: 50000}]}, t);
+    at(0, 0);
+    assert.equal(at(25000, 2500).perMin, null);
+    assert.equal(at(30000, 3000).perMin, 6000);
+    // 6000/min up to 2 min, then 3000/min: half as fast.
+    let s;
+    for (let t = 60000; t <= 120000; t += 30000) s = at(t, t / 10);
+    for (let t = 150000; t <= 240000; t += 30000) s = at(t, 12000 + (t - 120000) / 20);
+    assert.equal(s.dropPct, 50);
+    assert.equal(s.etaMin, Math.round(50000 / s.perMin));
+    for (let t = 270000; t <= 900000; t += 30000) s = at(t, 12000 + (t - 120000) / 20);
+    assert.equal(s.perMin, 3000);
+    assert.equal(s.dropPct, null);
+    assert.equal(s.series[0][0], 330000, 'ten minutes are kept: the oldest sample is at 300 s');
+    assert.deepEqual(at(930000, 10).series, [], 'a lower total is a new world: start over');
+});
