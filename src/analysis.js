@@ -1,5 +1,6 @@
 // Poller history -> compact Summary, plus a short text formatter.
 import {hmsToSec} from './alerts.js';
+import {namedTrains} from './trainnames.js';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -131,7 +132,7 @@ export function analyze(history, opts = {}) {
     const data = last?.data && typeof last.data === 'object' ? last.data : {};
 
     const factory = arr(data.getFactory).filter((m) => m && typeof m === 'object');
-    const trains = arr(data.getTrains).filter((t) => t && typeof t === 'object');
+    const trains = namedTrains(arr(data.getTrains)).filter((t) => t && typeof t === 'object');
     const storage = arr(data.getStorageInv).filter((s) => s && typeof s === 'object');
 
     const machinePolls = (state) => streak(hist, (snap, id) =>

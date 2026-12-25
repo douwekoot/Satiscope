@@ -1,6 +1,6 @@
 // Parts shared by the pages: the figure strip, one tile per machine, train or container, and the Dashboard's status band
 // (the website's tile field with its pixel factory).
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Tooltip} from 'antd';
 import {withContext} from './contextmenu.jsx';
 
@@ -27,19 +27,46 @@ export function useWide() {
     return w >= 1500;
 }
 
-/* One row of figures, the same on every page. items: {k, label, value, of, sub, on, onClick, menu}; menu = [items, onSelect] for the right click. */
-export function Figs({items, extra}) {
+/* One row of figures, the same on every page. items: {k, label, value, of, sub, on, onClick, menu}; menu = [items, onSelect]
+   for the right click. With `fit` (items carry `icon`): when the names do not fit on one line, the icons stand in for
+   them, and the name moves to a tooltip. */
+export function Figs({items, extra, fit}) {
+    const box = useRef(null);
+    const [icons, setIcons] = useState(false);
+    const measure = useCallback(() => {
+        const el = box.current;
+        if (!el) return;
+        // Lay the row out with every name on one line, before the browser paints, and see if it fits.
+        el.classList.remove('figs-icons');
+        el.classList.add('figs-measure');
+        const tight = el.scrollWidth > el.clientWidth;
+        el.classList.remove('figs-measure');
+        el.classList.toggle('figs-icons', tight);
+        setIcons(tight);
+    }, []);
+    useLayoutEffect(() => {
+        if (fit) measure();
+    });
+    useEffect(() => {
+        if (!fit || !box.current) return undefined;
+        const ro = new ResizeObserver(measure);
+        ro.observe(box.current);
+        document.fonts?.ready.then(measure);
+        return () => ro.disconnect();
+    }, [fit, measure]);
     return (
-        <div className="figs">
+        <div className="figs" ref={box}>
             {items.map((x) => {
                 const T = x.onClick ? 'button' : 'div';
-                return (
+                const cell = (
                     <T key={x.k} type={x.onClick ? 'button' : undefined} className={`fig${x.on ? ' on' : ''}`} onClick={x.onClick} aria-pressed={x.onClick ? !!x.on : undefined}
                        onContextMenu={x.menu ? withContext(...x.menu) : undefined}>
+                        {x.icon ? <span className="fig-i" aria-hidden="true">{x.icon}</span> : null}
                         <span className="fig-l">{x.label}</span>
                         <span className="fig-v num">{x.value}{x.of ? <small>{x.of}</small> : null}{x.sub ? <em>{x.sub}</em> : null}</span>
                     </T>
                 );
+                return fit ? <Tooltip key={x.k} title={icons ? <>{x.label}{x.sub ? <><br/>{x.sub}</> : null}</> : null}>{cell}</Tooltip> : cell;
             })}
             {extra ? <div className="fig-x">{extra}</div> : null}
         </div>

@@ -1,6 +1,7 @@
 // FRM responses -> compact 2D map layers (world units, x east, y south, as in the game).
 // Shared by the live map (FRM) and the save fallback (save.js builds the same shapes).
 import {burnOf} from './fuel.js';
+import {namedTrains} from './trainnames.js';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -214,7 +215,7 @@ export function liveLayers(d = {}) {
             sideB: Number.isFinite(Number(s.Secondary)) ? Number(s.Secondary) : null,
         })),
         stations: points(d.getTrainStation, (s) => ({contents: []})),
-        trains: points(d.getTrains, (t) => ({
+        trains: points(namedTrains(d.getTrains), (t) => ({
             to: t.TrainStation,
             speed: Math.round(num(t.ForwardSpeed)),
             derailed: !!(t.Derailed || t.PendingDerail),
