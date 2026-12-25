@@ -24,7 +24,7 @@ const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), 1).r
 // Short at full speed, the name the figure strip uses. An item nothing makes or uses right now is not counted.
 const isShort = (r) => r.netMax < 0 && (r.made > 0 || r.used > 0);
 const stateOf = (r) => (isShort(r) ? 'short' : r.netMax < 0 ? 'unused' : r.netMax === 0 ? 'balanced' : 'spare');
-const STATE = {short: ['orange', 'Short at full speed'], unused: ['idle', 'Not in use'], balanced: ['idle', 'Balanced'], spare: ['producing', 'Spare']};
+const STATE = {short: ['orange', 'Short'], unused: ['idle', 'Not in use'], balanced: ['idle', 'Balanced'], spare: ['producing', 'Spare']};
 
 /* The book (null while loading, false without live data); reloads every 10 s and when the shown world changes. */
 function useBook() {
@@ -209,7 +209,7 @@ export default function Resources({go}) {
                        {title: tipCol('Full speed', 'Net per minute if every machine and extractor ran flat out.'), dataIndex: 'netMax', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.netMax - b.netMax},
                        {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, dataIndex: 'stock', align: 'right', width: 120, render: (v) => num(fmt(v))},
                        {title: tipCol('Lasts', 'How long the containers last at the rate it runs out now.'), key: 'l', width: 80, align: 'right', render: (_, r) => (r.net < -0.05 && r.stock ? num(lasts(r.stock / -r.net)) : <span className="sub">–</span>)},
-                       {title: 'State', key: 's', width: 96, render: (_, r) => <StateCell r={r}/>},
+                       {title: 'At full speed', key: 's', width: 112, render: (_, r) => <StateCell r={r}/>},
                    ]}/>
         </Card>
     );
