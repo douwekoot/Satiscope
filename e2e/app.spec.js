@@ -603,8 +603,14 @@ test('the Dashboard bar swaps names for icons when they do not fit', async ({pag
     await expect(bar.locator('.fig')).toHaveCount(12);
     await bar.getByRole('button', {name: /Max consumption/}).hover();
     await expect(page.getByRole('tooltip')).toContainText('Max consumption');
+    // One row at every desktop width, including those where the names fit as text but not in equal 150 px cells.
+    for (const width of [1920, 1725, 1500, 1280, 1100]) {
+        await page.setViewportSize({width, height: 800});
+        await expect.poll(() => bar.locator('.fig').evaluateAll((c) => new Set(c.map((x) => x.offsetTop)).size)).toBe(1);
+    }
     await page.evaluate(() => localStorage.removeItem('sc-favs'));
     await page.reload();
+    await page.setViewportSize({width: 1280, height: 800});
     await expect(bar.locator('.fig')).toHaveCount(5);
     await expect(bar).not.toHaveClass(/figs-icons/);
     expect(errors).toEqual([]);

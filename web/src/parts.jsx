@@ -29,20 +29,24 @@ export function useWide() {
 
 /* One row of figures, the same on every page. items: {k, label, value, of, sub, on, onClick, menu}; menu = [items, onSelect]
    for the right click. With `fit` (items carry `icon`): when the names do not fit on one line, the icons stand in for
-   them, and the name moves to a tooltip. */
+   them, and the name moves to a tooltip. When the icons do not fit either, the cells tighten and drop the "/ total"
+   part, which the tooltip then carries. */
 export function Figs({items, extra, fit}) {
     const box = useRef(null);
-    const [icons, setIcons] = useState(false);
+    const [mode, setMode] = useState('');
     const measure = useCallback(() => {
         const el = box.current;
         if (!el) return;
         // Lay the row out with every name on one line, before the browser paints, and see if it fits.
-        el.classList.remove('figs-icons');
+        el.classList.remove('figs-icons', 'figs-tight');
         el.classList.add('figs-measure');
-        const tight = el.scrollWidth > el.clientWidth;
+        const over = () => el.scrollWidth > el.clientWidth;
+        const icons = over();
+        if (icons) el.classList.add('figs-icons');
+        const tight = icons && over();
+        if (tight) el.classList.add('figs-tight');
         el.classList.remove('figs-measure');
-        el.classList.toggle('figs-icons', tight);
-        setIcons(tight);
+        setMode(tight ? 'tight' : icons ? 'icons' : '');
     }, []);
     useLayoutEffect(() => {
         if (fit) measure();
@@ -55,7 +59,7 @@ export function Figs({items, extra, fit}) {
         return () => ro.disconnect();
     }, [fit, measure]);
     return (
-        <div className="figs" ref={box}>
+        <div className={fit ? 'figs figs-fit' : 'figs'} ref={box}>
             {items.map((x) => {
                 const T = x.onClick ? 'button' : 'div';
                 const cell = (
@@ -63,10 +67,10 @@ export function Figs({items, extra, fit}) {
                        onContextMenu={x.menu ? withContext(...x.menu) : undefined}>
                         {x.icon ? <span className="fig-i" aria-hidden="true">{x.icon}</span> : null}
                         <span className="fig-l">{x.label}</span>
-                        <span className="fig-v num">{x.value}{x.of ? <small>{x.of}</small> : null}{x.sub ? <em>{x.sub}</em> : null}</span>
+                        <span className="fig-v num">{x.value}{x.of ? <small className={String(x.of).startsWith(' /') ? 'fig-total' : undefined}>{x.of}</small> : null}{x.sub ? <em>{x.sub}</em> : null}</span>
                     </T>
                 );
-                return fit ? <Tooltip key={x.k} title={icons ? <>{x.label}{x.sub ? <><br/>{x.sub}</> : null}</> : null}>{cell}</Tooltip> : cell;
+                return fit ? <Tooltip key={x.k} title={mode ? <>{x.label}{mode === 'tight' ? <>: {x.value}{x.of}</> : null}{x.sub ? <><br/>{x.sub}</> : null}</> : null}>{cell}</Tooltip> : cell;
             })}
             {extra ? <div className="fig-x">{extra}</div> : null}
         </div>
