@@ -23,6 +23,6 @@ Before changing anything, read the root [`CLAUDE.md`](CLAUDE.md) and follow its 
 - What is done, open and next: [`docs/roadmap.md`](docs/roadmap.md).
 - Settled decisions: [`docs/decisions.md`](docs/decisions.md). Don't re-ask them.
 - Update the roadmap and decisions in the same change that finishes or settles something.
-- Every commit message names the model that did the work.
+- Commit messages carry no model name, no `Co-Authored-By` line and no session link.
 - Set both author and committer of every commit to `Douwe Koot <62713696+douwekoot@users.noreply.github.com>`.
 - Bug list: [`docs/bugs.md`](docs/bugs.md). Weekly test routine: [`docs/test-slot.md`](docs/test-slot.md).
