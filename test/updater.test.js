@@ -199,3 +199,15 @@ test('the demo update plays a successful install: restarting, then the new versi
     assert.equal(i.available, false);
     assert.equal(i.busy, null);
 });
+
+test('compareVersions: each part decides in turn, and numbers sort before words in a prerelease', () => {
+    for (const [lower, higher] of [['1.9.9', '2.0.0'], ['1.1.9', '1.2.0'], ['1.2.3', '1.2.4'], ['1.0.0-1', '1.0.0-alpha'],
+        ['1.0.0-alpha', '1.0.0-alpha.1'], ['1.0.0-alpha.9', '1.0.0-beta.1'], ['1.0.0-rc.1', '1.0.0']]) {
+        assert.equal(compareVersions(lower, higher), -1, `${lower} < ${higher}`);
+        assert.equal(compareVersions(higher, lower), 1, `${higher} > ${lower}`);
+    }
+    assert.equal(compareVersions('1.0.0-alpha.2+a', '1.0.0-alpha.2+b'), 0, 'build tags do not count');
+    assert.equal(cleanUpdateSettings({checkHours: 1}).checkHours, 1);
+    assert.equal(cleanUpdateSettings({checkHours: 168}).checkHours, 168);
+    for (const bad of [0, 169]) assert.throws(() => cleanUpdateSettings({checkHours: bad}), /checkHours/);
+});

@@ -57,3 +57,21 @@ test('power wiring skips an empty wire reference', () => {
     assert.deepEqual(wireNetsFromObjects([connector('A.in', [null, wire]), connector('B.in', [undefined, {}, wire])]),
         {Build_PowerLine_C_1: {n: 0}});
 });
+
+test('a save header with non-Latin names is read, wide strings and all', () => {
+    const int = (v) => {
+        const b = Buffer.alloc(4);
+        b.writeInt32LE(v);
+        return b;
+    };
+    const narrow = (s) => Buffer.concat([int(s.length + 1), Buffer.from(`${s}\0`, 'latin1')]);
+    const wide = (s) => Buffer.concat([int(-(s.length + 1)), Buffer.from(`${s}\0`, 'utf16le')]);
+    const header = Buffer.concat([
+        int(14), int(52), int(400000), wide('Fabriek Ω'), narrow('Persistent_Level'), narrow(''), wide('Wereld 工場'),
+        int(3600), Buffer.alloc(9), int(40), narrow('{"Mods":[{"Reference":"Frm","Version":"1.0"}]}'), int(1), narrow('id-1'),
+    ]);
+    assert.deepEqual(parseSaveHeader(header), {
+        sessionName: 'Wereld 工場', saveName: 'Fabriek Ω', saveId: 'id-1', playSeconds: 3600, modded: true,
+        mods: [{name: 'Frm', reference: 'Frm', version: '1.0'}],
+    });
+});
