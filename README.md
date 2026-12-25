@@ -83,7 +83,7 @@ Satiscope takes the machine models for the 3D map and the Rebuild page from your
 
 Download `Satiscope-Setup-<version>.exe` from [Releases](https://github.com/douwekoot/Satiscope/releases) and run it. Windows SmartScreen may warn because the installer isn't code-signed (*More info → Run anyway*).
 
-Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub for updates automatically (while the repo is private, add a read-only GitHub token in **Settings → Updates**).
+Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub for updates automatically (while the repo is private, add a read-only GitHub token in **Settings → Updates**). Animations stop while the window is not focused; change that in **Settings → Display**.
 
 ### From source
 

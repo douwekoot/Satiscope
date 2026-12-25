@@ -40,6 +40,7 @@ import {SNOOZE_DEFAULT, SNOOZE_OPTIONS} from '../doctorstate.jsx';
 import {withContext} from '../contextmenu.jsx';
 import {useMapDetail} from '../map/areaicon.jsx';
 import {DETAIL0, PROBLEM_TYPES, RANGES} from '../map/zoom.js';
+import {MOTION0, MOTION_OPTIONS, useMotion} from '../motion.js';
 import SharingCard from './SharingCard.jsx';
 
 const post = (url, body) => fetch(url, {
@@ -673,6 +674,19 @@ function DoctorSection() {
     );
 }
 
+/* Display: when the app may animate. A browser setting (motion.js). */
+function DisplaySection() {
+    const [motion, setMotion] = useMotion();
+    return (
+        <Section title="Display" reset={<ResetButton label="display" disabled={motion === MOTION0}
+                                                     onClick={() => setMotion(MOTION0)}/>}>
+            <Row id="display-motion" label="Animations">
+                <Segmented id="display-motion" size="small" value={motion} options={MOTION_OPTIONS} onChange={setMotion}/>
+            </Row>
+        </Section>
+    );
+}
+
 /* Map: which problems the map marks and where each level of detail starts. A browser setting, like the map's layers. */
 const THRESHOLDS = [
     ['machinesFrom', 'Machines show from', 'px/m'],
@@ -907,6 +921,7 @@ function PluginsSection() {
 
 const SECTIONS = [
     {key: 'alerts', label: 'Alerts', View: AlertsSection},
+    {key: 'display', label: 'Display', View: DisplaySection},
     {key: 'map', label: 'Map', View: MapSection},
     {key: 'overlay', label: 'Overlay', View: OverlaySection},
     {key: 'doctor', label: 'Doctor', View: DoctorSection},

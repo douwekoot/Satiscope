@@ -48,6 +48,7 @@ import Simple from './pages/Simple.jsx';
 
 import ErrorBoundary from './ErrorBoundary.jsx';
 import {useStore} from './store.js';
+import {Motion} from './motion.js';
 import {markSeen} from './recapseen.js';
 import OverviewTabs, {OV_PAGES} from './ovtabs.jsx';
 import AppContextMenu from './contextmenu.jsx';
@@ -599,6 +600,7 @@ export default function App() {
         document.documentElement.classList.add('overlay');
         return (
             <ConfigProvider theme={themeConfig}>
+                <Motion overlay/>
                 <ErrorBoundary><CompanionProvider><Suspense fallback={null}><OverlayView/></Suspense></CompanionProvider></ErrorBoundary>
             </ConfigProvider>
         );
@@ -606,6 +608,7 @@ export default function App() {
     return (
         <ConfigProvider theme={themeConfig}>
             <AntApp message={{maxCount: 3}} notification={{placement: 'bottomRight'}}>
+                <Motion/>
                 <ErrorBoundary><CompanionProvider><Shell/><RightClickMenu/><RestartOverlay/></CompanionProvider></ErrorBoundary>
             </AntApp>
         </ConfigProvider>

@@ -122,6 +122,8 @@ changing a module, read its entry in the matching file.**
   Never give plugins a write endpoint.
 - **Secrets** (FRM, server and updater tokens) are never logged or returned by an endpoint.
 - **Map performance:** keep per-frame work in `draw()` cheap and React state out of pointer moves.
+- **Animations** follow `web/src/motion.js` (Settings > Display). CSS stops by itself under `no-motion`; script-driven
+  motion must check the setting. The minimap overlay is never focused, so only `off` stops it.
 - **New per-world `useStore` keys** go in `WORLD_KEYS` (`web/src/worldscope.js`).
 
 ## Keeping docs current
