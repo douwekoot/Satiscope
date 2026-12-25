@@ -1,4 +1,4 @@
-// Worker for map.js: decodes the world map image and re-inks it into the sheet's palette off the main thread.
+// Worker for web/src/map/worldbg.js: decodes the world map image and re-inks it into the sheet's palette off the main thread.
 // In: { seq, blob, size, water, lo, hi } (colours as [r, g, b]). Out: { seq, bitmap, smaller } or { seq, error }.
 // smaller: the same picture at half and a quarter of the size, for drawing it zoomed out.
 'use strict';

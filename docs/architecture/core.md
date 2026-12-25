@@ -103,5 +103,4 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   (session name "Demo world") and draws the static layers (belts, rails, power lines, poles) from the recorded
   positions. No save fallback. Imported only under `--demo`, since packaged builds leave out `test/`.
 - `e2e/` + `playwright.config.js`: browser tests on the demo data (map loads, layers toggle and persist, clicking a
-  machine selects it). They reach map.js globals (`data`, `on`, `sx`, `pick`, `selected`) through `page.evaluate`,
-  so renaming those breaks the tests. `PLAYWRIGHT_CHROMIUM` points them at a Chromium outside Playwright.
+  machine selects it). `PLAYWRIGHT_CHROMIUM` points them at a Chromium outside Playwright.

@@ -50,7 +50,7 @@ export const STATIC_ENDPOINTS = [
 ];
 // After Play, the launcher may update the game before it starts: the button shows Starting for up to this long.
 const STARTING_MS = 15 * 60 * 1000;
-const PAGES = {'/map': 'map.html', '/tips': 'tips.html', '/model': 'model.html'};
+const PAGES = {'/tips': 'tips.html', '/model': 'model.html'};
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -1242,21 +1242,13 @@ export class CompanionServer {
     }
 
     async #assetInner(p, req, res) {
-        // The new app (npm run web:build writes public/app): the page at / and /app, and its hashed bundle files.
-        // The old map stays at /map; / shows it only while the new app is not built.
-        if (p === '/') {
-            try {
-                return send(res, 200, TYPES['.html'], await readAsset('app/index.html'));
-            } catch {
-                return send(res, 200, TYPES['.html'], await readAsset('map.html'));
-            }
-        }
-        if (p === '/app' || p === '/app/' || APP_ASSET.test(p)) {
+        // The app (npm run web:build writes public/app): the page at / and /app, and its hashed bundle files.
+        if (p === '/' || p === '/app' || p === '/app/' || APP_ASSET.test(p)) {
             const file = p.startsWith('/app/assets/') ? p.slice(1) : 'app/index.html';
             try {
                 return send(res, 200, TYPES[path.extname(file)] ?? 'application/octet-stream', await readAsset(file));
             } catch {
-                return send(res, 404, 'text/plain', p.startsWith('/app/assets/') ? 'Not found' : 'The new app is not built yet: run npm run web:build');
+                return send(res, 404, 'text/plain', p.startsWith('/app/assets/') ? 'Not found' : 'The app is not built yet: run npm run web:build');
             }
         }
         if (PAGES[p] || ASSET.test(p)) {

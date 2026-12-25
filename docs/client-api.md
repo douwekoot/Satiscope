@@ -103,7 +103,7 @@ Board (host routes on the main port and friend routes on the share port; the hos
 | `POST /api/floors/name`                        | Name a floor of a factory: `{ x, y, z, name }` in cm, where the floor sits now (`live.areas[].levels[]` has `x`, `y` and `z0` m; send `z0 * 100`). An empty name resets it. Answers `{ names }`. Saved per world in the settings file (key `floorNames`; memory only under `--demo`); same guard as settings. |
 | `GET /api/events`                              | Server-sent events; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-Pages (`/`, `/app`, `/map`, `/tips`, `/model`) and their assets are served by the same server and are not part of the
+Pages (`/`, `/app`, `/tips`, `/model`) and their assets are served by the same server and are not part of the
 data API.
 
 ## Worlds

@@ -9,7 +9,7 @@ const rank = (a) => {
     return i < 0 ? ORDER.length : i;
 };
 
-/** Map URL hash that shows an alert and rings its target (read by public/map.js readShow). */
+/** Map URL hash that shows an alert and rings its target (electron/main.cjs turns it into #/map?show=). */
 function showHash(alert) {
     if (!alert?.target) return '';
     const {kind, title, body, target} = alert;

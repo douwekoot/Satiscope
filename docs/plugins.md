@@ -27,7 +27,7 @@ Code: `src/plugins/` (`manifest.js`, `host.js`, `child.js`, `routes.js`), `publi
 | Tip rule | Looks at the summary and returns tips. | The plugin process. |
 | Page | A rail item with its own page. | The app, in a sandboxed frame. |
 
-Tip rules stay deterministic. Their tips go through the same dedupe and grouping as the built-in ones in `src/tips.js`, and they are held while the game is paused. The new app has no tips list: tips show on `/tips` and on the old map only. Use a problem rule for anything the user should see.
+Tip rules stay deterministic. Their tips go through the same dedupe and grouping as the built-in ones in `src/tips.js`, and they are held while the game is paused. The new app has no tips list: tips show on `/tips` only. Use a problem rule for anything the user should see.
 
 ## Where it lives
 

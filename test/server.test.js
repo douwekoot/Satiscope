@@ -1,3 +1,4 @@
+import {existsSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -89,11 +90,6 @@ test('server: binds to 127.0.0.1, serves pages and APIs, rejects foreign Host', 
     assert.equal(addr.address, '127.0.0.1');
     srv.port = addr.port; // port 0 -> real port for the Host check
 
-    const page = await get(srv.port, '/');
-    assert.equal(page.status, 200);
-    assert.match(page.type, /text\/html/);
-    assert.equal((await get(srv.port, '/map')).status, 200); // the old map page
-    assert.equal((await get(srv.port, '/map.js')).status, 200);
     assert.equal((await get(srv.port, '/../package.json')).status, 404);
     const models = JSON.parse((await get(srv.port, '/api/models')).body);
     assert.ok(Array.isArray(models), 'models list (empty until you extract one)');
@@ -424,16 +420,13 @@ test('analysis: healthOf lists every item with its made and used rate', async ()
     assert.deepEqual(h.items, [{name: 'Fuel', made: 440, used: 480}, {name: 'Rod', made: 10, used: 2}]);
 });
 
-test('server: / is the new app (or the old map until it is built), /map is the old map, bundle paths stay flat', async (t) => {
+test('server: / is the new app, bundle paths stay flat', async (t) => {
     const srv = new CompanionServer({port: 0, frmHost: 'http://127.0.0.1:1', fetchFn: async () => []});
     const addr = await srv.listen();
     t.after(() => srv.close());
     srv.port = addr.port;
-    for (const p of ['/', '/map']) {
-        const r = await get(srv.port, p);
-        assert.equal(r.status, 200, p);
-        assert.match(r.type, /text\/html/, p);
-    }
+    const root = await get(srv.port, '/');
+    assert.equal(root.status, existsSync(new URL('../public/app/index.html', import.meta.url)) ? 200 : 404);
     for (const p of ['/app/assets/nothing.js', '/app/assets/../../src/server.js', '/app/assets/sub/x.js', '/app/x.js']) {
         assert.equal((await get(srv.port, p)).status, 404, p);
     }

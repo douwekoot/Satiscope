@@ -1,4 +1,4 @@
-// Browser tests for the new app (React + Ant Design, served at /) on the demo data. The old map's tests are in map.spec.js.
+// Browser tests for the new app (React + Ant Design, served at /) on the demo data.
 import {test, expect} from '@playwright/test';
 import {boxGlb} from './boxglb.js';
 
@@ -210,11 +210,6 @@ test('Work: a task added under a phase, dragged to another phase, then moved to 
     await page.locator('.projnav').getByText('Uncategorised').click();
     await expect(page.getByText('Pour the floor')).toBeVisible();
     await page.evaluate(() => ['sc-work-projects', 'sc-work-phases', 'sc-work-user', 'sc-work-extra'].forEach((k) => localStorage.removeItem(k)));
-});
-
-test('the old map is still at /map', async ({page}) => {
-    await page.goto('/map');
-    await page.waitForFunction(() => typeof data !== 'undefined' && data.live?.factories?.length > 0);
 });
 
 // ---- Map tab ----

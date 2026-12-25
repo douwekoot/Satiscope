@@ -116,7 +116,7 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 * **Rebuild** — On an area's card on the Map, set machines, clocks and floors, see an automatic layout and what runs short, and compare it with the factory as built.
 * **Improvements, Timeline and train analytics** — Suggested changes ranked by gain (Doctor), what changed while you played (Overview), and waits and round trips per train route (Transport).
 * **Map** — Interactive world map with zoom-based detail, search, layers, filters, collectibles (slugs, spheres, sloops, drop pods), custom pins, coloured networks, floor views, and a **Predicted speed** layer that simulates your newest save and shows what holds each machine back.
-* **Work & Section** — Area-based factory tasks, elevator floor stacks, side-view **Section**, and optional local 3D models (`npm run model:extract`).
+* **Work** — Area-based factory tasks and elevator floor stacks. Optional local 3D models (`npm run model:extract`) open at `/model?f=<name>`.
 * **Power, Transport & Resources** — Live history charts, made and used per item, a recap of sessions and weeks, power forecast, trains, trucks and drones, resource usage, and container inventory.
 * **Server** — Monitor and control a Satisfactory dedicated server: status, uptime, players, mods, performance, saves, factory overview and admin.
   * **Live factory:** with FRM's web server running on the server, switch on the live reading in the server settings and pick the server's world. Allow port 8080 on the server only from your PC.
@@ -154,7 +154,7 @@ Common CLI flags: `--port <n>`, `--host <url>`, `--interval <s>`, `--push` (live
 - [x] Live terminal summary, tips, and Windows alerts
 - [x] Interactive factory map with save-file fallback
 - [x] Dashboard, Overview, Doctor, Power, Transport, and Resources
-- [x] Work areas, Floor stack, Section view, and local 3D models
+- [x] Work areas, Floor stack, and local 3D models
 - [x] Dedicated server monitoring and controls
 - [x] Desktop app, autostart, and minimap overlay
 - [ ] Satiscope game mod for high-rate player position and facing in the minimap overlay

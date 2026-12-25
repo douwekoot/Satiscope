@@ -12,9 +12,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   JSON only, saved to
   the settings file in use, in memory only under `--demo`). `electron/notify.cjs` turns an alert batch into one
   toast; `electron/main.cjs` listens on `/api/events?only=alerts` and shows it with Electron's `Notification`
-  (window and tray mode, not while the map window has focus). A toast click opens `/#show=<alert JSON>`
-  (kind, title, body, target); `map.js` `readShow` opens the detail entry on the alert and rings its target
-  (`alertMarks`): the train or storage, or every machine and generator on the circuit, with the view fitted to them.
+  (window and tray mode, not while the map window has focus). A toast click opens `#/map?show=<alert JSON>`
+  (kind, title, body, target; `openTarget` in `electron/main.cjs`), and the Map page rings the target.
 - `src/areas.js`: groups machines into areas (150 m single-link clusters) and derives tasks per area and phase
   for the Work layer. Each task has a stable `key` and, for stock, local and starved tasks, `needs` (`[{name, perMin?}]`, shown as Needs in the Work task window); the map stores check-offs by it in `localStorage`. Floors are
   named after the Personnel Elevator stops (`getElevators`). World-specific plan options come from the config's
@@ -77,7 +76,6 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   optional and local (`public/models/` is gitignored; the repo ships none). The feature is early and due to grow.
   `public/model.html/js/css` is the three.js viewer at `/model?f=<slug>` (As built / Rebuild, required inputs,
   `notes.md`);
-  `&embed=1` is the narrow-sheet variant the Section view shows in an iframe.
 - `src/forecast.js`: rule-based power forecast, `forecastOf` (least-squares trend of `powerUsedMW` over `windowMin` of
   history + live battery flow from the Summary: level ok/watch/warn, minutes to the limit, battery time left). Served at
   `GET /api/forecast`; config key `forecast` (`windowMin`, `watchMinutes`, `warnMinutes`), changed through
