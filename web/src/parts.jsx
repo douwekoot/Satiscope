@@ -76,7 +76,8 @@ const PAL = {
 const hash = (i, j) => { const n = Math.sin(i * 12.9 + j * 78.2) * 43758.5; return n - Math.floor(n); };
 
 /* The website's tile field with its pixel factory, saying the one thing that matters now. The colour is the state:
-   orange = something needs you, teal = running, grey = the game is off. Lit machines = share of machines producing. */
+   orange = something needs you, teal = running, grey = the game is off. Lit machines = share of machines producing.
+   The factory moves only while something is lit: ore rides the belt, the miner drills, lit machines smoke. */
 export function StatusBand({kind, title, sub, lit}) {
     const ref = useRef(null);
     const [w, setW] = useState(1600);
@@ -99,6 +100,7 @@ export function StatusBand({kind, title, sub, lit}) {
     const win = {orange: '#ffd9b8', teal: '#bfe3ea', grey: '#28282c'}[kind];
     const ore = {orange: '#7a2f12', teal: '#5bb5c8', grey: '#3a3a40'}[kind];
     const by = H - 16;
+    const moving = kind !== 'grey' && lit > 0;
     const sx = Math.max(w * 0.5, w - 700);
     const R = (x, y, a, b, f = fg, k = '') => <rect key={`${x}${y}${a}${k}`} x={x} y={y} width={a} height={b} fill={f}/>;
     const machines = [0, 1, 2, 3].map((n) => {
@@ -106,17 +108,19 @@ export function StatusBand({kind, title, sub, lit}) {
         const y = by - 58;
         const on = n < lit;
         return [R(x + 21, y + 46, 8, 14), R(x, y, 50, 46), R(x + 7, y - 10, 9, 10), R(x + 13, y + 14, 24, 17, on ? win : kind === 'orange' ? '#4a2a14' : fg === '#0f2c33' ? '#173f49' : '#28282c', 'w'),
-            ...(on ? [[2, 16, 5, 0.6], [7, 22, 5, 0.35]].map(([dx, dy, s, o]) => <rect key={`s${n}${dx}`} x={x + 7 + dx} y={y - dy - 2} width={s} height={s} fill={fg} opacity={o}/>) : [])];
+            ...(on ? [[2, 16, 5, 0.6], [7, 22, 5, 0.35]].map(([dx, dy, s, o], k) => <rect key={`s${n}${dx}`} className="sb-smoke" style={{animationDelay: `${-(n * 0.4 + k * 0.8)}s`}} x={x + 7 + dx} y={y - dy - 2} width={s} height={s} fill={fg} opacity={o}/>) : [])];
     });
     return (
-        <section ref={ref} className={`sband sband-${kind}`} aria-label="Status">
+        <section ref={ref} className={`sband sband-${kind}${moving ? ' sband-on' : ''}`} aria-label="Status">
             <svg width={w} height={H} aria-hidden="true">
                 {cells}
                 {w > 1000 ? <>
                     {R(sx, by, w - sx, 6)}
                     {Array.from({length: Math.ceil((w - sx) / T)}, (_, i) => R(sx + i * T + 11, by + 6, 3, 12))}
-                    {R(sx, by - 22, 44, 22)}{R(sx + 13, by - 40, 18, 20)}{R(sx + 4, by - 40, 36, 4)}
-                    {kind === 'grey' ? null : Array.from({length: Math.ceil((w - sx - 60) / 26)}, (_, i) => R(sx + 56 + i * 26, by - 8, 8, 8, ore))}
+                    {/* one spare piece under the miner, so the belt loops without a gap */}
+                    {kind === 'grey' ? null : <g className="sb-ore">{Array.from({length: Math.ceil((w - sx - 30) / 26)}, (_, i) => R(sx + 30 + i * 26, by - 8, 8, 8, ore))}</g>}
+                    <g className="sb-drill">{R(sx + 13, by - 40, 18, 20)}{R(sx + 4, by - 40, 36, 4)}</g>
+                    {R(sx, by - 22, 44, 22)}
                     {machines}
                 </> : null}
             </svg>
