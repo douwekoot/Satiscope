@@ -10,10 +10,24 @@ export class SinkWatch {
         this.opts = {...SINK_DEFAULTS, ...opts};
         this.samples = []; // [time, totalPoints]
         this.last = null; // time of the last poll
+        this.kept = null; // the last measured rate
+        this.restored = false; // that rate is from before a restart: shown until a new one is measured
     }
 
     reset() {
         this.samples = [];
+        this.kept = null;
+        this.restored = false;
+    }
+
+    memory() {
+        return this.kept;
+    }
+
+    restore(m) {
+        if (!Number.isFinite(m?.total)) return;
+        this.kept = m;
+        this.restored = true;
     }
 
     /** @returns null without a Sink, else {total, coupons, toNext, percent, perMin, etaMin, dropPct, series} */
@@ -44,10 +58,19 @@ export class SinkWatch {
             if (a > 0 && (a - b) / a >= this.opts.dropPct / 100) dropPct = Math.round(((a - b) / a) * 100);
         }
         const toNext = num(s.PointsToCoupon);
+        const series = this.samples.map(([t, v], i, all) => (i ? [t, Math.max(0, Math.round(per(all[i - 1], [t, v])))] : null)).filter(Boolean);
+        if (this.kept && total < this.kept.total) this.kept = null; // an older save was loaded
+        if (perMin != null) {
+            this.kept = {total, perMin, series, at: now};
+            this.restored = false;
+        }
+        const old = this.restored ? this.kept : null;
+        const rate = old ? old.perMin : perMin;
         return {
-            total, coupons: num(s.NumCoupon), toNext, percent: Math.round(num(s.Percent) * 10) / 10, perMin,
-            etaMin: perMin ? Math.round(toNext / perMin) : null, dropPct,
-            series: this.samples.map(([t, v], i, all) => (i ? [t, Math.max(0, Math.round(per(all[i - 1], [t, v])))] : null)).filter(Boolean),
+            total, coupons: num(s.NumCoupon), toNext, percent: Math.round(num(s.Percent) * 10) / 10, perMin: rate,
+            etaMin: rate ? Math.round(toNext / rate) : null, dropPct,
+            series: old ? old.series : series,
+            ...(old ? {asOf: old.at} : {}),
         };
     }
 }

@@ -70,7 +70,11 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
 - `src/laststate.js`: last known state. `CompanionServer` writes `live` + `health` to `USER_DIR/last-state.json` (at
   most every 20 s, and once when FRM goes away); `loadCached()` (called by `core.js`) reads it at start so the app shows
   the last known factory before or without the game (`status.last`, header "Last known state, <time>"). A save only
-  replaces it when the save is more than a minute newer. Not under `--demo`. Poll interval is 10 s by default (with push, FRM's push cycle sets the pace); offline
+  replaces it when the save is more than a minute newer. Not under `--demo`. The file also carries `memory` (doctor
+  first-seen times, storage watch, Sink rate, vehicle trips), restored on a world's first complete poll so a restart
+  does not start the waiting over. Resource nodes and collectibles, which a save lists none of, are kept per world in
+  `last-states/*.static.json` and merged into save layers. A shown save gets the world's last Doctor and Sink figures
+  (`asOf`). Settings > Cache (`POST /api/cache/clear`) deletes all of this and nothing else. Poll interval is 10 s by default (with push, FRM's push cycle sets the pace); offline
   probing retries every 2-10 s, so a loading world shows up within seconds.
 - `src/game.js`: game process check (`tasklist`) and launcher URL (Steam `steam://rungameid/526870`, Epic manifest
   `AppName`); the server looks every 10 s while FRM is unreachable (`status.game`) and `POST /api/game/launch` starts it

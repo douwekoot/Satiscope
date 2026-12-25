@@ -111,6 +111,14 @@ export class VehicleWatch {
         this.mem.clear();
     }
 
+    memory() {
+        return [...this.mem];
+    }
+
+    restore(m) {
+        if (Array.isArray(m)) this.mem = new Map(m);
+    }
+
     /** @returns the vehicle list with `state` (moving, docked, stuck, nofuel, idle), `stuckSec` and `roundTripMs`. */
     update(data, now, {paused = false} = {}) {
         const list = vehiclesOf(data);

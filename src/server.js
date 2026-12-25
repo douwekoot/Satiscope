@@ -29,7 +29,7 @@ import {saveFiles} from './save.js';
 import {boardEvent} from './board.js';
 import {MAX_BODY_BYTES} from './boardlimits.js';
 import {AreaIds, knownFromLive} from './areaids.js';
-import {loadLastState, loadWorldState, saveLastState} from './laststate.js';
+import {clearLastStates, loadLastState, loadStaticCache, loadWorldState, saveLastState, saveStaticCache} from './laststate.js';
 import {WorldViews, worldRoutes} from './worldviews.js';
 import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
 import {serverRoutes} from './serverwatch.js';
@@ -50,6 +50,8 @@ export const STATIC_ENDPOINTS = [
     'getCables', 'getPowerPoles', 'getResourceNode', 'getHyperEntrance',
     'getPowerSlug', 'getArtifacts', 'getDropPod',
 ];
+// Map data only FRM has (a save lists none of it): kept per world for when the game is off.
+const STATIC_KEPT = ['getResourceNode', 'getPowerSlug', 'getArtifacts', 'getDropPod'];
 // After Play, the launcher may update the game before it starts: the button shows Starting for up to this long.
 const STARTING_MS = 15 * 60 * 1000;
 const PAGES = {'/tips': 'tips.html', '/model': 'model.html'};
@@ -178,6 +180,10 @@ export class CompanionServer {
         this.save = null; // { file, time } when layers come from a save
         this.cached = null; // { time, world } when the live layers are the last known state from a previous run
         this.cacheWrittenAt = 0;
+        this.memoryWorld = null; // the world whose saved watch state was taken over
+        this.playedWorld = null; // the world the running game last reported
+        this.keptStatic = null; // the raw map data last written to disk
+        this.onCacheCleared = null; // core.js resets its own watches
         this.areaIds = new AreaIds({
             dir: cacheFile ? path.join(path.dirname(cacheFile), 'area-ids') : null,
             // First run with lasting ids: keep the ones the last known state was shown with.
@@ -212,6 +218,7 @@ export class CompanionServer {
         }
         if (this.online && !online && !this.cached) this.#writeCache(Date.now(), true); // the game just closed: keep the very last poll
         this.online = online;
+        if (!online) this.playedWorld = null;
         this.worlds?.changed();
         this.broadcast('status', this.status());
     }
@@ -267,10 +274,73 @@ export class CompanionServer {
             world: this.health?.world ?? null,
             live: {...this.live, plugins: undefined}, // a plugin may be off or gone at the next start
             health: this.health,
-            summaryText: this.summaryText
+            summaryText: this.summaryText,
+            memory: {doctor: this.doctor.memory(now), storage: this.storageWatch.memory(), ...this.watchMemory}
         };
         saveLastState(state, this.cacheFile).catch(() => {
         }); // a failed write only means a staler cache
+    }
+
+    /** What was saved about one world's watches, to carry on after a restart. */
+    memoryOf(world) {
+        return (this.cacheFile && world && loadWorldState(this.cacheFile, world)?.memory) || null;
+    }
+
+    /** A save shown while the game is off has no doctor or Sink figures: add the last ones seen of that world. */
+    carry(bundle, last = this.cacheFile && loadWorldState(this.cacheFile, bundle.live.world ?? '')) {
+        const {doctor, sink} = last?.live ?? {};
+        if (doctor) bundle.live.doctor = {...doctor, paused: true, asOf: doctor.asOf ?? last.time};
+        if (sink) bundle.live.sink = {...sink, asOf: sink.asOf ?? last.time};
+        return bundle;
+    }
+
+    #keepStatic() {
+        const raw = this.staticRaw;
+        if (!this.cacheFile || !this.online || !this.playedWorld || this.staticFromSave || raw === this.keptStatic) return;
+        this.keptStatic = raw;
+        const old = loadStaticCache(this.cacheFile, this.playedWorld) ?? {};
+        // An empty answer (a world still loading) keeps what was there.
+        const kept = Object.fromEntries(STATIC_KEPT.map((e) => [e, raw[e]?.length ? raw[e] : old[e]]).filter(([, v]) => v));
+        if (!Object.keys(kept).length) return;
+        saveStaticCache(this.cacheFile, this.playedWorld, kept).catch(() => {
+        });
+    }
+
+    /** Layers from a save, with the world's cached resource nodes and collectibles. A copy: the parsed save is reused. */
+    withCachedStatic(layers, world) {
+        const raw = this.cacheFile && world ? loadStaticCache(this.cacheFile, world) : null;
+        if (!raw) return layers;
+        const cached = staticLayers(raw);
+        const out = {...layers};
+        for (const k of ['resourceNodes', 'collectibles']) if (!out[k]?.length) out[k] = cached[k];
+        return out;
+    }
+
+    /** Settings > Cache: forget the saved game data, on disk and in memory. */
+    async clearCache() {
+        if (!this.cacheFile) return;
+        await clearLastStates(this.cacheFile);
+        this.doctor = new Doctor(this.doctorOpts);
+        this.storageWatch = new StorageWatch();
+        this.watchMemory = {};
+        this.onCacheCleared?.();
+        this.static = null;
+        this.staticAt = 0;
+        this.staticRaw = {};
+        this.staticGen++;
+        this.staticJsonOf = null;
+        this.keptStatic = null;
+        this.cacheWrittenAt = 0;
+        if (this.live?.sink) delete this.live.sink.asOf;
+        if (!this.online) {
+            Object.assign(this, {live: null, health: null, summaryText: '', cached: null, save: null, areaCtx: null});
+        }
+        await this.refreshStatic().catch(() => {}); // game off: this reads the newest save again
+        if (this.worlds) {
+            this.worlds.view = null;
+            await this.worlds.sync().catch(() => {});
+        }
+        this.broadcast('status', this.status());
     }
 
     // Area options with your edits for one world (names and boxes you set on the area card).
@@ -361,6 +431,8 @@ export class CompanionServer {
         this.staticAt = 0;
         this.staticRaw = {};
         this.staticGen++;
+        this.memoryWorld = null;
+        this.playedWorld = null;
     }
 
     updateSnapshot(snapshot, summaryText, health = null, extra = {}) {
@@ -373,6 +445,16 @@ export class CompanionServer {
         this.health = health;
         // A poll without one of these looks like an empty factory: shown, but never kept as the last known state.
         this.halfPoll = ['getFactory', 'getStorageInv', 'getTrains'].some((e) => snapshot.errors?.[e] && !snapshot.data?.[e]);
+        // Carry on where the last run stopped: taken before this poll's own state overwrites the file.
+        const polled = health?.world ?? null;
+        if (polled && !this.halfPoll && polled !== this.memoryWorld) {
+            this.memoryWorld = polled;
+            const m = this.memoryOf(polled);
+            this.doctor.restore(m?.doctor);
+            this.storageWatch.restore(m?.storage);
+        }
+        this.playedWorld = polled ?? this.playedWorld;
+        this.watchMemory = extra.memory ?? {};
         this.live = liveLayers(snapshot.data);
         this.live.vehicles = extra.vehicles ?? [];
         Object.assign(this.live, stationsOf(snapshot.data));
@@ -402,6 +484,7 @@ export class CompanionServer {
         this.save = null;
         this.cached = null;
         this.#writeCache(now);
+        this.#keepStatic();
         this.worlds?.seen(this.health?.world);
         this.broadcast('status', this.status());
         if (!this.worlds?.view) this.broadcast('live', this.live);
@@ -547,6 +630,7 @@ export class CompanionServer {
             this.static = staticLayers(this.staticRaw);
             this.staticFromSave = false;
             this.staticAt = Date.now();
+            this.#keepStatic();
             this.#annotateWires(this.static);
             this.broadcast('static', {at: this.staticAt}); // open maps fetch the new layers
             return this.static;
@@ -555,7 +639,7 @@ export class CompanionServer {
         if (this.loadSave) {
             let s = await this.loadSave();
             if (!this.online) s = await this.#offlineState(s);
-            this.static = s.static;
+            this.static = this.withCachedStatic(s.static, this.health?.world);
             this.staticRaw = {};
             this.staticFromSave = true;
             this.staticAt = Date.now();
@@ -581,7 +665,7 @@ export class CompanionServer {
         if (this.cached && (this.cached.world === world || !world) && newer(this.cached)) return s;
         const own = this.worlds && this.cacheFile && world ? loadWorldState(this.cacheFile, world) : null;
         if (own && newer(own)) this.#useState(own);
-        else if (this.save?.file !== s.file || this.save?.time !== s.time) Object.assign(this, this.saveBundle(s));
+        else if (this.save?.file !== s.file || this.save?.time !== s.time) Object.assign(this, this.carry(this.saveBundle(s)));
         else return s;
         if (before && before !== this.health?.world) this.worlds?.switched(before);
         this.broadcast('status', this.status());
@@ -1039,6 +1123,18 @@ export class CompanionServer {
         }
     }
 
+    // Forget the saved game data (Settings > Cache). Same guard as the settings.
+    async #postCacheClear(req, res) {
+        if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        if (!(await this.#readJson(req, res))) return;
+        try {
+            await this.clearCache();
+            return json(res, {cleared: true});
+        } catch (e) {
+            return json(res, {error: `Could not clear the cache: ${e.message}`}, 500);
+        }
+    }
+
     // Restore one backup copy into the game's save folder. Same guard as settings; refused while the game runs.
     async #postBackupRestore(req, res) {
         if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
@@ -1144,6 +1240,7 @@ export class CompanionServer {
         if (req.method === 'POST' && p === '/api/settings') return this.#postSettings(req, res);
         if (req.method === 'POST' && p === '/api/floors/name') return this.#postFloorName(req, res);
         if (req.method === 'POST' && p === '/api/repair') return this.#postRepair(req, res);
+        if (req.method === 'POST' && p === '/api/cache/clear') return this.#postCacheClear(req, res);
         if (req.method === 'POST' && p === '/api/backups/now') return this.#postBackupNow(req, res);
         if (req.method === 'POST' && p === '/api/backups/restore') return this.#postBackupRestore(req, res);
         // A made-up alert through the real path (SSE, the app's toast or notification), so alerts can be tried without a

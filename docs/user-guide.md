@@ -59,6 +59,11 @@ Satiscope copies your newest saves every 30 minutes and keeps 20 copies per worl
 **Settings > Backups** with the game closed. The current save is backed up first, and
 that copy stays when older ones are deleted (the last 10).
 
+## Cache
+
+Satiscope keeps the last data from the game to show while it is off. That includes Doctor findings, AWESOME Sink
+figures, resource nodes and collectibles. **Settings > Cache** clears it.
+
 ## Settings file
 
 Options without a place in the app are in the [settings file](settings-file.md).

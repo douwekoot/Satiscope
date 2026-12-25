@@ -3,6 +3,7 @@ import {useMemo} from 'react';
 import {Card, Empty, Flex, Progress} from 'antd';
 import {useCompanion} from '../companion.jsx';
 import {TimeChart} from '../chart.jsx';
+import {seenAt} from '../common.jsx';
 import {C} from '../theme.js';
 import {Figs, useFill} from '../parts.jsx';
 
@@ -25,7 +26,7 @@ export default function Sink() {
         <div className="pgfill">
             <Figs items={[
                 {k: 'n', label: 'Next coupon in', value: eta(s.etaMin), sub: `${fmt(s.toNext)} points to go`},
-                {k: 'p', label: 'Points per minute', value: s.perMin == null ? '—' : fmt(s.perMin)},
+                {k: 'p', label: 'Points per minute', value: s.perMin == null ? '—' : fmt(s.perMin), sub: s.asOf ? `As of ${seenAt(s.asOf)}` : undefined},
                 {k: 'c', label: 'Coupons', value: fmt(s.coupons)},
                 {k: 't', label: 'Total points', value: fmt(s.total)},
             ]}/>

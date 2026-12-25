@@ -919,6 +919,35 @@ function PluginsSection() {
     );
 }
 
+/* Cache: the game data kept for when the game is off (src/laststate.js). */
+function CacheSection() {
+    const {message} = AntApp.useApp();
+    const [busy, setBusy] = useState(false);
+    const clear = async () => {
+        setBusy(true);
+        try {
+            await post('/api/cache/clear', {});
+            message.success('Cache cleared');
+        } catch (e) {
+            message.error(`Not cleared: ${e.message}.`);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <Section title="Cache">
+            <Row label="Saved game data">
+                <Popconfirm title="Clear the cache?" okText="Clear" cancelButtonProps={{type: 'text'}} onConfirm={clear}>
+                    <Button loading={busy}>Clear cache</Button>
+                </Popconfirm>
+            </Row>
+            <Typography.Paragraph type="secondary">
+                Satiscope keeps the last data from the game to show while it is off. History, tasks, settings and backups stay when you clear it.
+            </Typography.Paragraph>
+        </Section>
+    );
+}
+
 const SECTIONS = [
     {key: 'alerts', label: 'Alerts', View: AlertsSection},
     {key: 'display', label: 'Display', View: DisplaySection},
@@ -930,6 +959,7 @@ const SECTIONS = [
     {key: 'repair', label: 'Save repair', View: RepairSection},
     {key: 'sharing', label: 'Sharing', View: SharingCard},
     {key: 'history', label: 'History', View: HistorySection},
+    {key: 'cache', label: 'Cache', View: CacheSection},
     {key: 'forecast', label: 'Power forecast', View: ForecastSection},
     {key: 'plugins', label: 'Plugins', View: PluginsSection},
 ];

@@ -559,7 +559,24 @@ export class StorageWatch {
         this.last = null;
     }
 
+    memory() {
+        return {start: this.start, last: this.last, seen: [...this.seen]};
+    }
+
+    restore(m) {
+        if (!Array.isArray(m?.seen) || !Number.isFinite(m.last)) return;
+        this.seen = new Map(m.seen);
+        this.start = m.start;
+        this.last = m.last;
+        this.restored = true;
+    }
+
     update(list, now = Date.now(), {paused = false} = {}) {
+        if (this.restored) {
+            if (!arr(list).length) return new Map(); // still loading
+            this.restored = false;
+            paused = true; // the time the companion was off does not count, like a pause
+        }
         // Frozen data while paused: move every clock forward so the pause does not count as "unchanged".
         if (paused && this.last !== null) {
             const dt = now - this.last;

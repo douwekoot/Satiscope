@@ -298,6 +298,10 @@ export async function startCore(o = {}) {
         updater?.start();
         if (!demo) stopModels = watchModels({log});
         server.startGameWatch();
+        server.onCacheCleared = () => {
+            vehicleWatch.reset();
+            sinkWatch.reset();
+        };
         server.loadCached(); // the last known state, until the game answers
         server.warm(); // map layers (FRM, or the newest save) start loading before the first page asks for them
     }
@@ -367,6 +371,7 @@ export async function startCore(o = {}) {
     let eventWorld = null;
     const vehicleWatch = new VehicleWatch({gapMs});
     const sinkWatch = new SinkWatch({gapMs});
+    let watchedWorld = null; // the world those two have restored
     const demoLines = demo ? await import('./demolines.js') : null;
     const onSnapshot = (snap, hist) => {
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
@@ -379,11 +384,19 @@ export async function startCore(o = {}) {
             vehicleWatch.reset();
             sinkWatch.reset();
         }
+        // A world seen for the first time (or again): take up where its saved state left off.
+        if (name && name !== watchedWorld) {
+            watchedWorld = name;
+            const m = server?.memoryOf(name);
+            sinkWatch.restore(m?.sink);
+            vehicleWatch.restore(m?.vehicles);
+        }
         if (name) playedWorld = lastWorld = name;
         const world = name ?? playedWorld;
         const summary = analyze(hist);
         const pausedNow = !![].concat(snap.data.getSessionInfo ?? [])[0]?.IsPaused;
         const extra = {vehicles: vehicleWatch.update(snap.data, snap.time, {paused: pausedNow}), sink: sinkWatch.update(snap.data, snap.time, {paused: pausedNow}), plugins: plugins?.problems()};
+        extra.memory = {sink: sinkWatch.memory(), vehicles: vehicleWatch.memory()};
         if (demoLines) {
             extra.lines = demoLines.DEMO_LINES;
             extra.fullLines = demoLines.demoFullLines(snap.data.getProdStats);

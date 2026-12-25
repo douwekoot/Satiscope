@@ -36,6 +36,10 @@ export function loadWorldState(file, world) {
         .sort((a, b) => b.time - a.time)[0] ?? null;
 }
 
+// Writes and the Clear cache delete run one after another, so a write already on its way cannot bring a file back.
+let queue = Promise.resolve();
+const queued = (job) => (queue = queue.catch(() => {}).then(job));
+
 // Atomic write (temp file, then rename), so a crash mid-write never leaves half a file.
 async function write(file, text) {
     await mkdir(path.dirname(file), {recursive: true});
@@ -45,15 +49,46 @@ async function write(file, text) {
 }
 
 /** Writes the main file (the world last played) and that world's own file. The file from before worlds is copied once. */
-export async function saveLastState(state, file = lastStateFile()) {
+export function saveLastState(state, file = lastStateFile()) {
     const text = JSON.stringify({v: VERSION, ...state});
-    const copy = file.replace(/(\.json)?$/, '.pre-worlds.json');
-    if (existsSync(file) && !existsSync(copy)) await copyFile(file, copy);
-    await write(file, text);
-    if (state.world) await write(worldStateFile(file, state.world), text);
+    return queued(async () => {
+        const copy = preWorldsFile(file);
+        if (existsSync(file) && !existsSync(copy)) await copyFile(file, copy);
+        await write(file, text);
+        if (state.world) await write(worldStateFile(file, state.world), text);
+    });
 }
 
-export async function deleteWorldState(file, world) {
-    await rm(worldStateFile(file, world), {force: true});
-    if (loadLastState(file)?.world === world) await rm(file, {force: true});
+const preWorldsFile = (file) => file.replace(/(\.json)?$/, '.pre-worlds.json');
+const staticCacheFile = (file, world) => worldStateFile(file, world).replace(/\.json$/, '.static.json');
+
+/** One world's map data that only FRM has (raw answers of STATIC_KEPT), or null. */
+export function loadStaticCache(file, world) {
+    try {
+        const d = JSON.parse(readFileSync(staticCacheFile(file, world), 'utf8'));
+        return d?.v === VERSION && d.world === world ? d.raw : null;
+    } catch {
+        return null;
+    }
+}
+
+export function saveStaticCache(file, world, raw) {
+    const text = JSON.stringify({v: VERSION, world, raw});
+    return queued(() => write(staticCacheFile(file, world), text));
+}
+
+/** Settings > Cache: every saved state and map cache. History, settings, tasks and backups live elsewhere. */
+export function clearLastStates(file = lastStateFile()) {
+    return queued(async () => {
+        for (const f of [file, preWorldsFile(file)]) await rm(f, {force: true});
+        await rm(path.join(path.dirname(file), 'last-states'), {recursive: true, force: true});
+    });
+}
+
+export function deleteWorldState(file, world) {
+    return queued(async () => {
+        await rm(worldStateFile(file, world), {force: true});
+        await rm(staticCacheFile(file, world), {force: true});
+        if (loadLastState(file)?.world === world) await rm(file, {force: true});
+    });
 }

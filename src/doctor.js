@@ -537,8 +537,27 @@ export class Doctor {
         this.last = {checkedAt: null, paused: false, diagnoses: [], filling: [], pending: 0, pendingKeys: []};
     }
 
+    /** What a restart must not lose: when each diagnosis was first seen, and the last result. */
+    memory(now = Date.now()) {
+        return {time: now, seen: [...this.firstSeen], last: this.last};
+    }
+
+    restore(m) {
+        if (!Array.isArray(m?.seen) || !m.last) return;
+        this.firstSeen = new Map(m.seen);
+        this.last = m.last;
+        this.restoredAt = m.time; // the time the companion was off does not count
+    }
+
     /** New snapshot. Paused: keep the last result (data is frozen). */
     update(data, areas, {paused = false, now = Date.now()} = {}) {
+        if (this.restoredAt != null) {
+            const off = Math.max(0, now - this.restoredAt);
+            for (const [k, t] of this.firstSeen) this.firstSeen.set(k, t + off);
+            this.restoredAt = null;
+            // A world that is still loading can answer with nothing: don't forget what was restored right away.
+            this.keepUntil = now + this.opts.persistMs;
+        }
         if (paused) {
             this.last = {...this.last, paused: true};
             return this.last;
@@ -550,7 +569,7 @@ export class Doctor {
             if (!this.firstSeen.has(d.key)) this.firstSeen.set(d.key, now);
             d.since = this.firstSeen.get(d.key);
         }
-        for (const k of [...this.firstSeen.keys()]) if (!seen.has(k)) this.firstSeen.delete(k);
+        if (!(now < this.keepUntil)) for (const k of [...this.firstSeen.keys()]) if (!seen.has(k)) this.firstSeen.delete(k);
         const shown = diagnoses.filter((d) => now - d.since >= this.opts.persistMs);
         const keys = new Set(shown.map((d) => d.key));
         // A chain step or cause that is not shown yet stays as plain text.

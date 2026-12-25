@@ -184,13 +184,13 @@ export class WorldViews {
         const fetched = onServer && (!local || onServer.time > local.time) ? await this.source.remote.save(name).catch(() => null) : null;
         const save = fetched ?? await this.saveOf(name);
         const last = s.cacheFile ? loadWorldState(s.cacheFile, name) : null;
-        const layers = save?.static ?? staticLayers({});
+        const layers = s.withCachedStatic(save?.static ?? staticLayers({}), name);
         for (const l of layers.powerLines ?? []) {
             const w = save?.wires?.[l.id];
             if (w) Object.assign(l, w);
         }
         if (last && (!save || last.time >= save.time - SLACK_MS)) return {name, ...s.stateBundle(last), static: layers, from: 'last', time: last.time};
-        if (save) return {name, ...s.saveBundle(save), static: layers, from: 'save', time: save.time};
+        if (save) return {name, ...s.carry(s.saveBundle(save), last), static: layers, from: 'save', time: save.time};
         return null;
     }
 

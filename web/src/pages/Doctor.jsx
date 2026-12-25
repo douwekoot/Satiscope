@@ -37,7 +37,7 @@ import {
 } from '@ant-design/icons';
 import {C} from '../theme.js';
 import {fromSave, gameState, useCompanion} from '../companion.jsx';
-import {DetailLead, Mark, RefMark, Split, isRed} from '../common.jsx';
+import {DetailLead, Mark, RefMark, Split, isRed, seenAt} from '../common.jsx';
 import {RULES, buildModel} from '../model.jsx';
 import {useWide} from '../parts.jsx';
 import {useStore} from '../store.js';
@@ -401,6 +401,7 @@ export default function Doctor({go}) {
                             </Dropdown>
                             {extras ? <Tag variant="outlined" style={{marginInlineEnd: 0}}>{extras} extra on</Tag> : null}
                             {doc.pending ? <span className="sub num">Watching {doc.pending}</span> : null}
+                            {doc.asOf ? <span className="sub num">As of {seenAt(doc.asOf)}</span> : null}
                         </>
                     ) : null}
                 </Flex>

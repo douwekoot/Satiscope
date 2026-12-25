@@ -53,7 +53,7 @@ const EVENTS = ['live', 'status', 'static', 'alerts', 'tips', 'board'];
 export const ROUTES = {
     allow: ['/api/status', '/api/live', '/api/static', '/api/doctor', '/api/alerts', '/api/tips', '/api/forecast', '/api/resources',
         '/api/history', '/api/history/info', '/api/events', '/api/board', '/app/assets'],
-    deny: ['/api/history/sessions', '/api/history/events', '/api/history/trains', '/api/history/items', '/api/history/recap', '/api/settings', '/api/floors/name', '/api/backups', '/api/backups/now', '/api/backups/restore', '/api/repair', '/api/areas/edit', '/api/plans/import',
+    deny: ['/api/history/sessions', '/api/history/events', '/api/history/trains', '/api/history/items', '/api/history/recap', '/api/settings', '/api/floors/name', '/api/backups', '/api/backups/now', '/api/backups/restore', '/api/cache/clear', '/api/repair', '/api/areas/edit', '/api/plans/import',
         '/api/alerts/test', '/api/game/launch', '/api/game/quit', '/api/stop', '/api/update', '/api/update/check', '/api/update/install', '/api/update/token', '/api/models',
         '/api/refresh', '/api/flow', '/api/suggest', '/api/recipes', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/plugins', '/api/system/cloudflared', '/tips', '/model', '/app', '/'],
 };
