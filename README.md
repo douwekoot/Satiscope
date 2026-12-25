@@ -109,7 +109,7 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 
 ## Features
 
-* **Dashboard & Simple mode** — Pinned favourites, active problems with *Mark fixed* and *Snooze*, and a stripped **Simple** view sized for a second monitor.
+* **Dashboard & Simple mode** — Up to 12 pinned figures, active problems with *Mark fixed* and *Snooze*, and a stripped **Simple** view sized for a second monitor.
 * **Overview** — Factories, problems, power, transport, resources and work on one screen, with every factory one click away.
 * **Flow** — What the factory moves per minute, now or with every machine at full speed, from raw items to finished ones, for the whole world or one factory. Pick an item to see what goes into it (Overview > Flow).
 * **Doctor** — Rule-based root-cause diagnosis for stalled or slow lines, with exact clock and rate fixes and *Add to Work*.

@@ -50,3 +50,10 @@ export function hotkeyOf(e) {
     const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
     return k && mods.length ? [...mods, k].join('+') : null;
 }
+
+/* Time to the next AWESOME Sink coupon (Sink page and the Dashboard figure). */
+export function eta(min) {
+    if (min == null) return '—';
+    if (min < 1) return 'under 1 min';
+    return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`;
+}

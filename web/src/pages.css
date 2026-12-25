@@ -327,6 +327,63 @@ button.fig:hover {
     margin-left: 8px;
 }
 
+.fig-i {
+    display: none;
+    color: var(--text3);
+}
+
+.figs-measure {
+    flex-wrap: nowrap;
+}
+
+.figs-measure .fig {
+    flex: 0 0 auto;
+}
+
+.figs-measure .fig-l {
+    white-space: nowrap;
+}
+
+/* No room for the names: icon and figure side by side. Names and notes stay readable for screen readers. */
+.figs-icons .fig {
+    flex: 1 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px 10px;
+}
+
+.figs-icons .fig-i {
+    display: flex;
+}
+
+.figs-icons .fig-l, .figs-icons .fig-v em {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.figs-icons .fig {
+    position: relative;
+}
+
+.favpick {
+    width: min(520px, calc(100vw - 64px));
+}
+
+.favcols {
+    columns: 3 150px;
+    column-gap: 16px;
+}
+
+.favcols > * {
+    break-inside: avoid;
+    margin-bottom: 12px;
+}
+
 /* In a window the strip is narrow: the note goes under the figure. */
 .recappage .fig-v, .ant-modal .fig-v {
     white-space: normal;
