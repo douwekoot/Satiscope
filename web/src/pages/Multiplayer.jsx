@@ -139,7 +139,7 @@ function Sharing() {
                             <>
                                 <Typography.Text type="secondary">
                                     {cf.info.supported
-                                        ? (cf.info.description || 'Gives friends an address for your shared factory, using Cloudflare’s cloudflared program.')
+                                        ? (cf.info.description || 'Gives friends an address for your shared game, using Cloudflare’s cloudflared program.')
                                         : 'Automatic install is only available on Windows.'}
                                 </Typography.Text>
                                 {cf.error ? <Typography.Text type="danger" role="alert">{cf.error}</Typography.Text> : null}

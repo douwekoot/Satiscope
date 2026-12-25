@@ -17,7 +17,10 @@ const first = spawnSync(process.execPath, [vite, 'build', '--config', config], {
 if (first.status !== 0) process.exit(first.status ?? 1);
 
 const watcher = spawn(process.execPath, [vite, 'build', '--watch', '--config', config], {cwd: root, stdio: 'inherit'});
-const app = spawn(electron, ['.', ...process.argv.slice(2)], {cwd: root, stdio: 'inherit'});
+// Started from the Start menu shortcut, this script runs on Electron's own Node: the app must not inherit that.
+const env = {...process.env};
+delete env.ELECTRON_RUN_AS_NODE;
+const app = spawn(electron, ['.', ...process.argv.slice(2)], {cwd: root, env, stdio: 'inherit'});
 
 const stop = (code = 0) => {
     watcher.kill();

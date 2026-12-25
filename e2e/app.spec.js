@@ -592,6 +592,24 @@ test('the power forecast shows on Power and as a Dashboard favourite', async ({p
     expect(errors).toEqual([]);
 });
 
+test('the Dashboard bar swaps names for icons when they do not fit', async ({page}) => {
+    const errors = await openApp(page, '#/dashboard');
+    await page.evaluate(() => localStorage.setItem('sc-favs', JSON.stringify(['power', 'peak', 'free', 'batteries', 'forecast',
+        'generators', 'machines', 'unpowered', 'idle', 'backed', 'extractors', 'problems'])));
+    await page.setViewportSize({width: 1280, height: 800});
+    await page.reload();
+    const bar = page.locator('.figs');
+    await expect(bar).toHaveClass(/figs-icons/);
+    await expect(bar.locator('.fig')).toHaveCount(12);
+    await bar.getByRole('button', {name: /Max consumption/}).hover();
+    await expect(page.getByRole('tooltip')).toContainText('Max consumption');
+    await page.evaluate(() => localStorage.removeItem('sc-favs'));
+    await page.reload();
+    await expect(bar.locator('.fig')).toHaveCount(5);
+    await expect(bar).not.toHaveClass(/figs-icons/);
+    expect(errors).toEqual([]);
+});
+
 test('Settings saves a forecast threshold and resets it', async ({page}) => {
     const errors = await openApp(page, '#/settings');
     await page.getByRole('menuitem', {name: 'Power forecast'}).click();

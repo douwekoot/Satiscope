@@ -34,6 +34,7 @@ export default function PlayersCard({go}) {
                        {title: <span className="vh">Map</span>, key: 'map', align: 'right', render: (p) => (p.online
                            ? <Button size="small" onClick={() => go('map', `player:${p.name}`)}>Show on map</Button> : null)},
                    ]}/>
+
             <div className="sub" style={{marginTop: 8}}>Play time counts while Satiscope is running.</div>
         </Card>
     );

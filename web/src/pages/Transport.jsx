@@ -82,7 +82,7 @@ export default function Transport({go}) {
         return (
             <Flex vertical gap={12}>
                 <div className="pgtools">{views}</div>
-                <Analytics names={new Map(M.trains.map((t) => [t.id, t.name]))}/>
+                <Analytics names={new Map([...M.trains.map((t) => [t.id, t.name]), ...M.vehicles.map((v) => [`${v.type === 'Drone' ? 'drone' : 'vehicle'}:${v.id}`, v.name])])}/>
             </Flex>
         );
     }

@@ -326,7 +326,8 @@ available on the share port. `400` for a bad range, `503` without a history stor
 
 - `events`: `{t, end, kind, name, delta, ids}`, newest first, at most 1000. `kind` is `built` (`name` the factory,
   `delta` machines added), `removed`, `fuse`, `derailed` or `full`; `end` is null while it goes on.
-- `trains`: `visits[]` of `{t, train, name, route, stop, travel, wait, load}`, oldest first, the newest 20,000
+- `trains`: `visits[]` of `{t, train, name, route, stop, travel, wait, load}` (vehicles and drones too: `train` starts
+  with `vehicle:` or `drone:`; drones have `wait` 0 because their data does not show it), oldest first, the newest 20,000
   (`truncated` is true when the range holds more). One per
   station a train left; `route` is the timetable's stations joined by newlines; times are seconds, as fine as the polls.
 

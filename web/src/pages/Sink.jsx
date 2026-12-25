@@ -6,14 +6,9 @@ import {TimeChart} from '../chart.jsx';
 import {seenAt} from '../common.jsx';
 import {C} from '../theme.js';
 import {Figs, useFill} from '../parts.jsx';
+import {eta} from '../shared.js';
 
 const fmt = (n) => Number(n).toLocaleString('en-US');
-export function eta(min) {
-    if (min == null) return '—';
-    if (min < 1) return 'under 1 min';
-    return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`;
-}
-
 export default function Sink() {
     const s = useCompanion().live?.sink;
     const [box, room] = useFill();
