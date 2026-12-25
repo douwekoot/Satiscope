@@ -36,14 +36,12 @@ function createEngine(host, canvas, labels, handlers) {
     const controls = new MapControls(camera, canvas);
     Object.assign(controls, {enableDamping: false, zoomToCursor: true, minZoom: 0.02, maxZoom: 60, maxPolarAngle: 1.45});
     controls.listenToKeyEvents(canvas);
-    let pivot = null; // {at, ndc} while the camera is turned: the point under the pointer, which stays there
 
     const S = {units: [], belts: [], areas: [], props: {}, meshes: [], pickable: [], rings: null, beltLines: null, flat: null, built: 0, size: [1, 1]};
     const V = new THREE.Vector3();
     const Q = new THREE.Quaternion();
     const M4 = new THREE.Matrix4();
     const UP = new THREE.Vector3(0, 1, 0);
-    const Q_UP = new THREE.Vector3();
     const K = new THREE.Color();
     const K2 = new THREE.Color();
     let frame = 0;
@@ -70,17 +68,7 @@ function createEngine(host, canvas, labels, handlers) {
         const near = camera.zoom >= LOD_ZOOM;
         for (const g of S.groups ?? []) if (g.proxy && g.body.visible !== near) { g.body.visible = near; g.proxy.visible = !near; }
     };
-    const holdPivot = () => {
-        if (!pivot) return;
-        camera.updateMatrixWorld();
-        const now = V.copy(pivot.at).project(camera);
-        const shift = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar((now.x - pivot.ndc.x) * camera.right / camera.zoom)
-            .addScaledVector(Q_UP.setFromMatrixColumn(camera.matrixWorld, 1), (now.y - pivot.ndc.y) * camera.top / camera.zoom);
-        camera.position.add(shift);
-        controls.target.add(shift);
-        camera.updateMatrixWorld();
-    };
-    controls.addEventListener('change', () => { holdPivot(); lod(); want(); });
+    controls.addEventListener('change', () => { lod(); want(); });
     let viewTimer = 0;
     controls.addEventListener('end', () => handlers.onView?.(view()));
     controls.addEventListener('change', () => {
@@ -343,10 +331,8 @@ function createEngine(host, canvas, labels, handlers) {
     // ---- picking: a click that did not drag
     const ray = new THREE.Raycaster();
     let down = null;
-    /** The nearest shown unit under a pointer event: {u, point}, or null. Leaves the ray set. */
-    const hitAt = (e) => {
-        const r = canvas.getBoundingClientRect();
-        const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    /** The nearest shown unit at a spot of the view (-1 to 1 both ways): {u, point}, or null. Leaves the ray set. */
+    const hitAt = (ndc) => {
         camera.updateMatrixWorld();
         ray.setFromCamera(ndc, camera);
         let best = null;
@@ -358,12 +344,12 @@ function createEngine(host, canvas, labels, handlers) {
                 if (!best || hit.distance < best.d) best = {d: hit.distance, u, point: hit.point};
             }
         }
-        return {ndc, best};
+        return best;
     };
-    // Turning goes round what is under the pointer, not the middle of the view: the middle can sit far above or below the
-    // factory, and then a zoomed-in picture races off the screen.
-    const grab = (e) => {
-        const {ndc, best} = hitAt(e);
+    // Turning goes round what is in the middle of the view. The target can sit far above or below the factory there, and
+    // then a zoomed-in picture races off the screen, so it is first moved to what is seen.
+    const grab = () => {
+        const best = hitAt(new THREE.Vector2(0, 0));
         let at = best?.point;
         // Nothing hit: the ground there, taken at the height of what stands around it.
         for (let y = controls.target.y, i = 0; !best && i < 3; i++) {
@@ -371,23 +357,22 @@ function createEngine(host, canvas, labels, handlers) {
             if (at) y = zOf(at.x, at.z);
         }
         if (!at) return;
-        // Move the target along the line of sight to that height; the picture stays the same.
+        // Along the line of sight, so the picture stays the same; the camera back to its usual distance.
         const dir = camera.getWorldDirection(new THREE.Vector3());
-        const along = dir.multiplyScalar((at.y - controls.target.y) / dir.y);
-        controls.target.add(along);
-        camera.position.add(along);
-        pivot = {at: at.clone(), ndc};
+        controls.target.copy(at);
+        camera.position.copy(at).addScaledVector(dir, -9000);
         controls.rotateSpeed = turnSpeed(camera.zoom);
     };
     canvas.addEventListener('pointerdown', (e) => {
         down = [e.clientX, e.clientY, e.button];
         const mod = e.ctrlKey || e.metaKey || e.shiftKey;
-        if (e.pointerType !== 'touch' && (e.button === 2 ? !mod : e.button === 0 && mod)) grab(e);
+        if (e.pointerType !== 'touch' && (e.button === 2 ? !mod : e.button === 0 && mod)) grab();
     });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, () => { pivot = null; });
     canvas.addEventListener('pointerup', (e) => {
         if (!down || down[2] !== 0 || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
-        handlers.onPick?.(hitAt(e).best?.u.unit.o ?? null);
+        const r = canvas.getBoundingClientRect();
+        const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        handlers.onPick?.(hitAt(ndc)?.u.unit.o ?? null);
     });
 
     const resize = () => {
@@ -429,7 +414,15 @@ function createEngine(host, canvas, labels, handlers) {
         },
         zoomTo([x, y], scale) { place(new THREE.Vector3(x, zOf(x, y), y), scale); },
         centerOn([x, y]) { place(new THREE.Vector3(x, controls.target.y, y), camera.zoom); },
-        zoom(f) { place(controls.target.clone(), camera.zoom * f); handlers.onView?.(view()); },
+        // Only the zoom: the camera stays turned the way it is.
+        zoom(f) {
+            camera.zoom = Math.min(controls.maxZoom, Math.max(controls.minZoom, camera.zoom * f));
+            camera.updateProjectionMatrix();
+            controls.update();
+            lod();
+            want();
+            handlers.onView?.(view());
+        },
         whole: wholeMap,
         view,
         ports: () => portSides(S.lastF),
