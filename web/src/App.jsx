@@ -40,6 +40,7 @@ import {C, themeConfig} from './theme.js';
 import {ServerHead, TABS as SERVER_TABS, useServerTab} from './server/shared.jsx';
 import {CompanionProvider, useCompanion, useRestartCountdown} from './companion.jsx';
 import GuestNote from './guestbar.jsx';
+import ShareBanner from './sharebanner.jsx';
 import {NoSaves, noWorlds, postWorld, StatusLine, WorldsModal, WorldSwitcher} from './worlds.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import {useDoctorLifecycle} from './doctorstate.jsx';
@@ -485,6 +486,7 @@ function Shell() {
                 </Flex>
             </Flex>
             <UpdatedNotice/>
+            {guest ? null : <ShareBanner/>}
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
                     {empty && page !== 'settings' && page !== 'server' && page !== 'mp' ? <NoSaves/>

@@ -38,7 +38,7 @@ A Work task can be assigned to a player. Friends with View and edit Work can ass
 
 ## Turning it on
 
-Turn sharing on from the Multiplayer tab or Settings > Sharing. Sharing is off at every start, so turn it on again after a restart.
+Turn sharing on from the Multiplayer tab or Settings > Sharing. Sharing is off at every start, so turn it on again after a restart. While it is on, a strip at the top of the app says so and has a Stop sharing button.
 
 A tunnel carries friends' requests to the share port on your PC. Use one of these, in this order.
 

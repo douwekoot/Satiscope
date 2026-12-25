@@ -62,7 +62,7 @@
     background: var(--raised) !important;
 }
 
-.content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal) {
+.content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner) {
     margin: 24px;
 }
 
@@ -856,7 +856,7 @@ button.fig:hover {
         line-height: 40px;
     }
 
-    .content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal) {
+    .content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner) {
         margin: 12px;
     }
 

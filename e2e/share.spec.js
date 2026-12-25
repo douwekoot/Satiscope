@@ -190,6 +190,16 @@ test('the host sees the Sharing card with the friends', async ({page}) => {
     await page.goto('/#/settings');
     await page.getByText('Sharing', {exact: true}).first().click();
     await expect(page.getByText('Share with friends')).toBeVisible();
+    await expect(page.locator('.sharebanner')).toContainText(/Shar(ing|e)/);
+    if (process.env.SHOTS) {
+        await page.setViewportSize({width: 1440, height: 900});
+        for (const p of ['dashboard', 'map', 'settings']) {
+            await page.goto(`/#/${p}`);
+            await expect(page.locator('.sharebanner')).toBeVisible();
+            await page.waitForTimeout(1500);
+            await page.screenshot({path: `${process.env.SHOTS}/banner-${p}.png`});
+        }
+    }
 });
 
 test('Multiplayer tab installs and removes the plugin through the demo API, and Settings > Sharing has the same install button', async ({page}) => {
