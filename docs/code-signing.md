@@ -50,7 +50,7 @@ The form is at [signpath.org/apply](https://signpath.org/apply). Fields read on 
 | Tagline | A companion app for Satisfactory that shows your factory's state, problems and map. |
 | Category | Gaming |
 | Description | Satiscope is a companion app for the game Satisfactory on Windows. It reads your factory through the Ficsit Remote Monitoring mod and shows its state, what is wrong with it and a map, on your own PC. It is a free hobby project under the MIT licence. |
-| Reputation | New project: public and first released as 1.0.0 on 25 December 2026, so there are no stars or download figures to show yet. Website with a demo: https://satiscope.app. Documentation: https://docs.satiscope.app. Video: https://youtu.be/ySl-VCi8t2w. Releases and history: https://github.com/douwekoot/Satiscope |
+| Reputation | New project: public and first released as 1.0.0 on 25 December 2026, so there are no stars or download figures to show yet. Website with a demo: https://satiscope.app. Documentation: https://docs.satiscope.app. Releases and history: https://github.com/douwekoot/Satiscope |
 | Maintainer Type | Independent community project (no formal organization) |
 | Build System | GitHub Actions |
 | First Name, Last Name, Email | Your own. Never stored here. |

@@ -17,7 +17,7 @@ owner accepts.
 3. **Douwe:** test on Windows.
 4. **Douwe:** turn on multi-factor authentication on GitHub and make the repository public.
 5. Claude: push the `v1.0.0` tag. **Douwe:** check the installer and publish the draft release. It is not signed.
-6. **Douwe:** upload the video to YouTube and Ko-fi. Claude adds the link to the README.
+6. **Douwe:** upload the video to Ko-fi.
 7. The website comes last. **Douwe** works on `site/`, Claude retakes its screenshots, then **Douwe** publishes the
     site, demo and docs site ([`website.md`](website.md)). DNS is set.
 8. **Douwe:** announce it.
