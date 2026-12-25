@@ -42,9 +42,9 @@ Dark only. Roboto for text, Roboto Flex for titles. Values live in `theme.js`.
 | teal / tealLit               | `#1f5b69` / `#3a8ea3`                         | selected Segmented and calm band / focus, tabs, picked edge, running tiles |
 | picked (`--picked`)          | `#1b3a42`                                     | the picked row                                    |
 
-Type: 14 px body, 12 px captions and labels, 20 px page title and 14 px card titles in Roboto Flex (wide: `font-stretch` 125% and 112%), 18 px figures, 16 px brand (Roboto). Every figure uses
+Type: 13 px body, 12 px captions and labels, 20 px page title and 14 px card titles in Roboto Flex (wide: `font-stretch` 125% and 112%), 18 px figures, 16 px brand (Roboto). Every figure uses
 `font-variant-numeric: tabular-nums` (`.num`), right-aligned in tables.
-Shape: square corners everywhere. Only the side menus and the title bar buttons keep a radius (6), and round dots stay round. Controls 32 px high.
+Shape: square corners everywhere. Only the side menus and the title bar buttons keep a radius (6), and round dots stay round. Controls 30 px high, 24 px when small.
 Spacing: 4, 8, 12, 16, 24 only. Pages run edge to edge: cards share their borders with no gap, content starts 24 px from the edge.
 Motion: off (`motion: false`). Only exception: the 150 ms check pop on Mark fixed. Respect `prefers-reduced-motion`.
 Colours of the in-game power graph (Consumption orange, Max consumption cyan, Capacity light grey) are the one sanctioned exception to the
@@ -60,7 +60,7 @@ is a last resort and needs a reason in a comment.
 | Primary action                           | `Button type="primary"`                           | Fill `#f5f5f5`, text ink, no shadow. Never orange. One per view.                                                                                      |
 | Secondary action                         | `Button` (default), `size="small"` in cards       | Icon plus label.                                                                                                                                      |
 | Destructive action                       | `Button` (plain in rows/menus; `danger` in modals) | Plain neutral buttons in rows, cards, lists and menus. `danger` is reserved for `Modal` footers, irreversible `Popconfirm` actions, and rail `Quit Satisfactory`. |
-| Icon-only action                         | `Button` + `aria-label`                           | 32 px target.                                                                                                                                         |
+| Icon-only action                         | `Button` + `aria-label`                           | 30 px target.                                                                                                                                         |
 | Link-like action                         | `Button type="link"` or `type="text"`             | Colour text, not orange.                                                                                                                              |
 | View switch, filter, range               | `Segmented size="small"`                          | Counts inside the label.                                                                                                                              |
 | On/off setting                           | `Switch`                                          | Light grey, never orange.                                                                                                                             |

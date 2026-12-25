@@ -36,10 +36,10 @@ Colour (dark only for now)
 | red     | `#ff4d4f`                      | no power, derailed                                                                                                           |
 | ink     | `#1d1d1d`                      | text on orange fills                                                                                                         |
 
-Type: Roboto; Roboto Flex, wide, for the page title, the status band and card titles, as on the website. 14 px body,
+Type: Roboto; Roboto Flex, wide, for the page title, the status band and card titles, as on the website. 13 px body,
 12 px labels and captions, 20 px page title, 18 px figures. Tabular numbers for every
 figure.
-Shape: square corners; the side menus and the title bar buttons keep 6 px. Control height 32 px. Spacing steps 4, 8, 12, 16, 24.
+Shape: square corners; the side menus and the title bar buttons keep 6 px. Control height 30 px, 24 px when small. Spacing steps 4, 8, 12, 16, 24.
 Motion: off by default. One exception: the 150 ms check pop on Resolve. Respect reduced motion.
 Density: Comfortable or Compact, a setting (Ant compact algorithm).
 Antd theme: colorPrimary teal for focus and selection tokens, `Menu` overrides it with grey and orange, but Button overrides primary to `#f5f5f5` with `#1d1d1d`
@@ -213,7 +213,7 @@ the current selection.
 ## 7. Accessibility baseline
 
 Text contrast at least 4.5:1 on ground and surface (text3 on raised needs a check). Every icon-only button has an
-aria-label. Focus shows a 2 px light outline. Touch and click targets 32 px. Meters use role="meter" with a value text.
+aria-label. Focus shows a 2 px light outline. Touch and click targets 30 px. Meters use role="meter" with a value text.
 Arrow-key paging does not fire inside inputs.
 
 ## 8. Decisions (Douwe, 2026-11-28)

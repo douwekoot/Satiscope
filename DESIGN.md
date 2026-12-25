@@ -20,7 +20,7 @@ colors:
 typography:
   body:
     fontFamily: "Roboto, Segoe UI, system-ui, sans-serif"
-    fontSize: "14px"
+    fontSize: "13px"
     fontWeight: 400
   caption:
     fontFamily: "Roboto, Segoe UI, system-ui, sans-serif"
@@ -95,4 +95,4 @@ Do:
 - Do put the same reference mark on the sheet and the map.
 - Do keep problem types to Power, Trains and Supply.
 - Do bring a resolved problem back as a new problem if its rule fires again.
-- Do give icon-only buttons an aria-label and keep controls at 32 px.
+- Do give icon-only buttons an aria-label and keep controls at 30 px, 24 px when small.
