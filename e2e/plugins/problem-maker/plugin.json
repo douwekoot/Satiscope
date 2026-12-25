@@ -1,0 +1,9 @@
+{
+  "id": "problem-maker",
+  "name": "Problem maker",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Test plugin that reports more problems than it may.",
+  "permissions": ["read:live", "problems:raise"],
+  "core": { "entry": "main.js" }
+}

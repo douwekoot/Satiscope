@@ -1,0 +1,1476 @@
+/* Page layouts and the parts of parts.jsx. From 1100 px up a page is one window high: its columns fill the window and
+   each card scrolls inside. Narrower, everything stacks and the page scrolls. The side menus and the title bar are not
+   touched here. The spacing between cards is set at the end of the file. */
+
+/* Titles: the website's wide Roboto Flex. The brand and the menus stay Roboto. */
+.pagehead h1, .sband h2 {
+    font-family: 'Roboto Flex Variable', Roboto, sans-serif;
+    font-stretch: 125%;
+    font-weight: 640;
+    font-size: 20px;
+    letter-spacing: -.01em;
+}
+
+.content .ant-card-head-title, .ovcard h2 {
+    font-family: 'Roboto Flex Variable', Roboto, sans-serif;
+    font-stretch: 112%;
+    font-weight: 600;
+}
+
+/* ---- page head and gutters ---- */
+.content, .content.mappage {
+    padding: 0;
+    gap: 0;
+}
+
+.content > .pagehead, .content.mappage > .pagehead {
+    flex: none;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 0 0 0 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+}
+
+/* The head's buttons are full-height blocks at its right edge. */
+.content > .pagehead > .ant-flex:last-child {
+    align-self: stretch;
+    gap: 0 !important;
+}
+
+.content > .pagehead > .ant-flex:last-child,
+.content > .pagehead > .ant-flex:last-child > .ant-flex {
+    min-width: 0;
+}
+
+/* The Server head keeps its button inside its status line: stretched like the others. */
+.content > .pagehead > .ant-flex:last-child > .ant-flex[role="status"] {
+    align-self: stretch;
+}
+
+.pagehead .status {
+    padding: 0 16px;
+}
+
+.content > .pagehead > .ant-flex:last-child > .ant-btn,
+.content > .pagehead > .ant-flex:last-child > .ant-flex[role="status"] > .ant-btn {
+    height: auto;
+    min-height: 47px;
+    align-self: stretch;
+    border-width: 0 0 0 1px;
+    border-color: var(--border);
+    padding: 0 20px;
+    background: none;
+    box-shadow: none;
+}
+
+.content > .pagehead > .ant-flex:last-child > .ant-btn:hover,
+.content > .pagehead > .ant-flex:last-child > .ant-flex[role="status"] > .ant-btn:hover {
+    background: var(--raised) !important;
+}
+
+.content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner, .ovtabs) {
+    margin: 24px;
+}
+
+.stack {
+    gap: 12px;
+}
+
+/* Tags are labels, not text to select: an I-beam over one covers its tooltip. */
+.ant-tag:not(.ant-tag-checkable) {
+    cursor: default;
+    user-select: none;
+}
+
+/* ---- pages that fill the window ---- */
+.pgfill, .content > .stack:has(> .pgthree, > .pgsplit) {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+}
+
+.pgtools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 8px 24px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+}
+
+/* Transport > Analytics is longer than the window: it grows and the page scrolls. */
+.content > .pgfill.anl {
+    flex: none;
+    height: auto;
+}
+
+/* The switch between Overview's four pages (ovtabs.jsx). */
+.ovtabs {
+    justify-content: flex-end;
+    background: var(--surface);
+}
+
+:is(.pgfill, .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
+.pgtwo-sp .ant-card, .pgfill > .figs, .stack:has(> .pgthree, > .pgsplit) > .figs {
+    border-width: 0 1px 1px 0;
+}
+
+.pgtwo, .pgthree {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+}
+
+.pgthree {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+
+.pgfill .ant-card-small > .ant-card-head, .stack:has(> .pgthree, > .pgsplit) .ant-card-small > .ant-card-head {
+    padding-inline: 24px 12px;
+}
+
+.pglist > .ant-card-body, .pgthree .ant-card-body {
+    padding: 0 !important;
+}
+
+:is(.pglist, .pgthree) .ant-table-cell:first-child {
+    padding-left: 24px !important;
+}
+
+:is(.pglist, .pgthree) .ant-table-cell:last-child {
+    padding-right: 16px !important;
+}
+
+.pgdetail > .ant-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    padding: 16px 24px !important;
+}
+
+/* A long title pushes the buttons to a second line instead of being cut. */
+.pgdetail > .ant-card-head > .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    padding: 4px 0;
+    row-gap: 4px;
+}
+
+.pgdetail > .ant-card-head .ant-card-head-title {
+    flex: 1 0 auto;
+    max-width: 100%;
+}
+
+.pgdetail .dwhere {
+    color: var(--text2);
+}
+
+/* A name with its state mark on one line, cut with an ellipsis. */
+.pname {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pname > span:not(.anticon, .ref, .sub) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pname > .pfrom {
+    flex: 0 100 auto; /* on a phone the plugin's name gives way before the title */
+    min-width: 17px;
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.pfrom svg {
+    margin-right: 4px;
+    vertical-align: -2px;
+}
+
+.nowrap {
+    white-space: nowrap;
+}
+
+/* Label and value pairs in one wrapping line. */
+.inlinefacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    margin: 0;
+}
+
+.inlinefacts > div {
+    display: flex;
+    gap: 8px;
+}
+
+.inlinefacts dt {
+    color: var(--text3);
+    white-space: nowrap;
+}
+
+.inlinefacts dd {
+    margin: 0;
+}
+
+/* The map crop takes the height the detail has left. */
+.pgmap {
+    flex: 1 1 280px;
+    min-height: 240px;
+    position: relative;
+    overflow: hidden;
+}
+
+.pgmap > div, .pgmap .crop {
+    position: absolute !important;
+    inset: 0;
+    max-width: none !important;
+}
+
+.pgmap > div, .pgmap .crop > div {
+    height: 100% !important;
+    aspect-ratio: auto !important;
+}
+
+.pgmach {
+    max-height: 220px;
+    overflow: auto;
+    flex: none;
+}
+
+.docbottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    flex: 1 1 260px;
+    min-height: 260px;
+}
+
+.docbottom .ant-tabs {
+    min-height: 0;
+    overflow: auto;
+}
+
+.pgchart-b {
+    height: 100%;
+    min-height: 200px;
+    overflow: hidden;
+}
+
+/* ---- figure strip (Figs) ---- */
+.figs {
+    display: flex;
+    flex-wrap: wrap;
+    flex: none;
+    padding-left: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    overflow: hidden;
+}
+
+.fig {
+    flex: 1 1 150px;
+    min-width: 0;
+    padding: 6px 16px 7px;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    border: 0;
+    border-right: 1px solid var(--border);
+    background: none;
+    color: inherit;
+    font: inherit;
+}
+
+button.fig {
+    cursor: pointer;
+}
+
+button.fig:hover {
+    background: var(--raised);
+}
+
+.fig:last-child {
+    border-right: 0;
+}
+
+.fig.on {
+    box-shadow: inset 0 -3px 0 var(--teal);
+}
+
+.fig-l {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--text3);
+}
+
+.fig-v {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.fig-v small {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text3);
+}
+
+.fig-v em {
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 400;
+    color: var(--text3);
+    margin-left: 8px;
+}
+
+.fig-i {
+    display: none;
+    color: var(--text3);
+}
+
+/* A fitting bar never shrinks a cell below its name and value on one line, so what is measured is what shows. */
+.figs-fit .fig {
+    flex: 1 0 auto;
+}
+
+.figs-fit .fig-l {
+    white-space: nowrap;
+}
+
+.figs-measure {
+    flex-wrap: nowrap;
+}
+
+/* No room for the names: icon and figure side by side. Names and notes stay readable for screen readers. */
+.figs-icons .fig {
+    flex: 1 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px 10px;
+}
+
+.figs-icons .fig-i {
+    display: flex;
+}
+
+.figs-icons .fig-l, .figs-icons .fig-v em {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.figs-icons .fig {
+    position: relative;
+}
+
+.figs-tight {
+    padding-left: 0;
+}
+
+.figs-tight .fig {
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 7px;
+}
+
+.figs-tight .fig-v {
+    font-size: 16px;
+}
+
+.figs-tight .fig-total {
+    display: none;
+}
+
+.figs-tight .fig-x {
+    padding: 0 6px;
+}
+
+.favpick {
+    width: min(520px, calc(100vw - 64px));
+}
+
+.favcols {
+    columns: 3 150px;
+    column-gap: 16px;
+}
+
+.favcols > * {
+    break-inside: avoid;
+    margin-bottom: 12px;
+}
+
+/* In a window the strip is narrow: the note goes under the figure. */
+.recappage .fig-v, .ant-modal .fig-v {
+    white-space: normal;
+}
+
+.recappage .fig-v em, .ant-modal .fig-v em {
+    display: block;
+    margin-left: 0;
+    line-height: 18px;
+}
+
+.fig-x {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+}
+
+/* ---- status band (StatusBand) ---- */
+.sband {
+    position: relative;
+    height: 104px;
+    flex: none;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+}
+
+.sband-orange {
+    background: var(--orange);
+    color: var(--ink);
+}
+
+.sband-teal {
+    background: var(--teal-deep);
+    color: #fff;
+}
+
+.sband-grey {
+    background: var(--raised);
+}
+
+.sband > svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+}
+
+.sband-t {
+    position: relative;
+    max-width: 46%;
+}
+
+/* Pixel motion in whole steps (2 px), so it stays cheap beside the running game. Reduced motion stops it (styles.css). */
+.sband-on .sb-ore {
+    animation: sb-ore 1.6s steps(13) infinite;
+}
+
+.sband-on .sb-drill {
+    animation: sb-drill 1.6s steps(2, jump-none) infinite alternate;
+}
+
+.sband-on .sb-smoke {
+    animation: sb-smoke 1.6s steps(5) infinite;
+}
+
+@keyframes sb-ore {
+    to {
+        transform: translateX(26px);
+    }
+}
+
+@keyframes sb-drill {
+    to {
+        transform: translateY(4px);
+    }
+}
+
+@keyframes sb-smoke {
+    from {
+        transform: translateY(6px);
+        opacity: 0.7;
+    }
+    to {
+        transform: translateY(-4px);
+        opacity: 0;
+    }
+}
+
+.sband h2 {
+    margin: 0;
+    line-height: 26px;
+}
+
+.sband p {
+    margin: 2px 0 0;
+    line-height: 20px;
+}
+
+@media (max-width: 1000px) {
+    .sband-t {
+        max-width: 100%;
+    }
+}
+
+/* ---- tiles (Tiles): each state has its own shape as well as its colour ---- */
+.tiles {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+}
+
+.tiles > i, .tiles > button {
+    width: var(--ts, 14px);
+    height: var(--ts, 14px);
+    padding: 0;
+    display: block;
+    border: 0;
+    flex: none;
+    background: var(--teal);
+    position: relative;
+}
+
+.tiles :is(.t-idle, .t-docked, .t-empty) {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* half and part filled squares: hard steps, not fades */
+.tiles .t-blocked {
+    background: linear-gradient(to top, #7d8a8e 50%, transparent 50%);
+    box-shadow: inset 0 0 0 1px #7d8a8e;
+}
+
+.tiles .t-some {
+    background: linear-gradient(to top, var(--teal) var(--f, 50%), transparent var(--f, 50%));
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* unchanged for 30+ minutes: as full as it is, struck through */
+.tiles .t-stale {
+    background: linear-gradient(45deg, transparent 44%, #7d8a8e 44% 56%, transparent 56%);
+    box-shadow: inset 0 0 0 1px #7d8a8e;
+}
+
+.tiles :is(.t-attn, .t-stopped, .t-nofuel) {
+    background: radial-gradient(circle, var(--ink) 0 24%, var(--orange) 26%);
+}
+
+.tiles :is(.t-unpowered, .t-derailed) {
+    background: linear-gradient(45deg, var(--red) 42%, var(--ink) 42% 58%, var(--red) 58%);
+}
+
+.tiles-big {
+    gap: 4px;
+    --ts: 24px;
+}
+
+.tiles-big > button {
+    cursor: pointer;
+}
+
+.tiles-big > button.on {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+}
+
+.tiles-big > button.dim {
+    opacity: .25;
+    cursor: default;
+}
+
+.tilekey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.tilekey > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* ---- Overview cards ---- */
+.ovcards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+}
+
+.ovcard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.ovcard > header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 4px 0 24px;
+    height: 40px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+}
+
+.ovcard h2 {
+    font-size: 14px;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.ovcard > header .sub {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ovcard-b {
+    padding: 8px 24px;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.ovcard-b > .tilekey {
+    padding-top: 6px;
+    margin-top: auto;
+}
+
+.linerow, .facgrid button {
+    display: flex;
+    align-items: center;
+    border: 0;
+    border-bottom: 1px solid var(--raised);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.linerow {
+    gap: 10px;
+    min-height: 30px;
+    padding: 0;
+    width: 100%;
+}
+
+.linerow:hover, .facgrid button:hover {
+    background: var(--raised);
+}
+
+.linerow-a, .linerow-b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.linerow-b {
+    flex: 1;
+    min-width: 0;
+    color: var(--text3);
+}
+
+.linerow-v {
+    white-space: nowrap;
+}
+
+.resrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(40px, 1fr) 130px 96px;
+}
+
+.resrow .ant-progress {
+    margin: 0;
+    line-height: 1;
+}
+
+.resrow .linerow-v, .resrow .sub {
+    text-align: right;
+}
+
+.ovnone {
+    margin: auto;
+    color: var(--text3);
+}
+
+.taskbox {
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--line);
+    flex: none;
+}
+
+.facgrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    align-content: start;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.facgrid button {
+    gap: 8px;
+    min-height: 34px;
+    padding: 2px 0;
+}
+
+.facgrid-n {
+    flex: 0 1 170px;
+    min-width: 90px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.facgrid .tiles {
+    flex: 1;
+}
+
+.tileline {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 32px;
+}
+
+.tileline > span:first-child {
+    width: 130px;
+    flex: none;
+    color: var(--text3);
+}
+
+.spark {
+    flex: 1;
+    min-height: 60px;
+    width: 100%;
+    display: block;
+}
+
+.powbox .ovcard-b {
+    gap: 8px;
+}
+
+.powbox-f {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+}
+
+.powbox-f > div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.powbox-f i {
+    width: 10px;
+    height: 2px;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+}
+
+.powbox-f b {
+    font-weight: 500;
+}
+
+:is(.linerow, .facgrid button, .fig, .tiles-big > button, .taskrow):focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+}
+
+/* ---- Map and Work ---- */
+.content.mappage > .mapwrap {
+    padding: 0;
+}
+
+.mapbar {
+    padding: 8px 24px 0;
+}
+
+.content.mappage .mapstage {
+    gap: 0;
+    border-top: 1px solid var(--border);
+}
+
+.mappage .mapwrap > .ant-alert {
+    border-width: 0;
+    padding: 6px 24px;
+}
+
+/* the warning on one line */
+.mappage .mapwrap > .ant-alert .ant-alert-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 12px;
+}
+
+.mappage .mapwrap > .ant-alert .ant-alert-title {
+    font-size: 14px;
+    margin: 0;
+}
+
+.workgrid {
+    gap: 0;
+}
+
+/* ---- one window high ---- */
+@media (min-width: 1100px) {
+    .content:not(.mappage, .simple) {
+        height: var(--vh);
+        box-sizing: border-box;
+        overflow: auto;
+    }
+
+    .content > .pgfill, .content > .stack:has(> .pgthree, > .pgsplit), .content > .workgrid {
+        flex: 1 0 640px;
+        min-height: 0;
+        height: 0;
+    }
+
+    .ovcards {
+        flex: 1;
+        min-height: 0;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+    }
+
+    /* list and detail with the drag bar between them */
+    .pgsplit {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .pgtwo-sp, .pgtwo-sp .ant-splitter-panel > div {
+        height: 100%;
+        padding: 0 !important;
+    }
+
+    .pgtwo-sp .ant-splitter-panel {
+        overflow: hidden;
+    }
+
+    .pgtwo-sp .ant-card, .pgthree > .ant-card, .pgchart, .pwgridcard {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .pgtwo-sp .ant-card {
+        height: 100%;
+    }
+
+    .pgtwo-sp .ant-card > .ant-card-head {
+        flex: none;
+    }
+
+    :is(.pgtwo-sp, .pgthree, .pgchart, .pwgridcard) .ant-card-body {
+        flex: 1;
+        min-height: 0;
+    }
+
+    :is(.pgtwo-sp, .pgthree) .ant-card-body {
+        overflow: auto;
+    }
+
+    .pglist .ant-table-thead > tr > th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+
+    .pgchart {
+        flex: 1;
+    }
+
+    /* Power: the chart takes what the tables leave */
+    .stack > .pwgridcard {
+        flex: 1 1 0;
+        min-height: 280px;
+    }
+
+    .pwgridcard > .ant-card-body {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .pwgridcard .pgraph {
+        flex: 1;
+        min-height: 0;
+        margin: 0;
+    }
+
+    .pwgridcard .pmain {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .pwgridcard .graphpanel {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .stack > .pgthree {
+        flex: 0 1 auto;
+        max-height: 46%;
+        grid-auto-flow: column;
+        grid-template-columns: none;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+        min-height: 0;
+    }
+
+    .stack:has(> .pgthree) > .switches {
+        flex: none;
+        max-height: 30%;
+        overflow: auto;
+    }
+
+    .content > .workgrid {
+        align-items: stretch;
+    }
+
+    .workgrid > .ant-card, .workgrid > div {
+        overflow: auto;
+    }
+}
+
+@media (max-width: 1499px) {
+    .facgrid {
+        grid-template-columns: 1fr;
+    }
+
+    .fig {
+        padding-inline: 12px;
+    }
+
+    .fig-v em {
+        display: none;
+    }
+
+    /* Timeline: the change over the period is the point of the figure. */
+    .tlfigs .fig-v em {
+        display: inline;
+    }
+}
+
+@media (max-width: 1099px) {
+    .docbottom {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pgmap {
+        height: 300px;
+        flex: none;
+    }
+}
+
+@media (max-width: 767px) {
+    .content > .pagehead, .content.mappage > .pagehead {
+        padding-left: 12px;
+    }
+
+    .pagehead h1 {
+        line-height: 40px;
+    }
+
+    .content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner, .ovtabs) {
+        margin: 12px;
+    }
+
+    .pgtools, .mapbar, .ovcard-b {
+        padding-inline: 12px;
+    }
+
+    .resrow {
+        grid-template-columns: minmax(0, 1fr) 96px;
+    }
+
+    .resrow .ant-progress, .resrow .sub {
+        display: none;
+    }
+}
+
+/* ---- Flow ---- */
+.flowcard > .ant-card-body {
+    padding: 12px 24px 12px !important;
+}
+
+.flowbox {
+    position: relative;
+    min-width: 0;
+}
+
+.flowscroll {
+    height: 100%;
+    overflow: auto;
+}
+
+.flow {
+    display: block;
+}
+
+.flow .rib {
+    fill: #35353a;
+    stroke: var(--surface);
+    stroke-width: 1;
+}
+
+.flow .rib.thin {
+    fill: #4a4a50;
+    stroke: none;
+}
+
+.flow .rib:hover {
+    fill: #46464c;
+}
+
+.flow .rib-up {
+    fill: var(--teal);
+    pointer-events: none;
+}
+
+.flow .rib-down {
+    fill: var(--teal-deep);
+    pointer-events: none;
+}
+
+/* A loop's way back is a line below the columns, not a filled shape. */
+.flow .loop, .flow .loop:hover {
+    fill: none;
+    stroke: #35353a;
+}
+
+.flow .rib.loop:hover {
+    stroke: #46464c;
+}
+
+.flow .loop.rib-up {
+    stroke: var(--teal);
+}
+
+.flow .loop.rib-down {
+    stroke: var(--teal-deep);
+}
+
+.flow .body {
+    fill: var(--text4);
+}
+
+.flow .body-lit {
+    fill: var(--text2);
+}
+
+.flow .body-on {
+    fill: var(--text);
+}
+
+.flow text {
+    font-size: 12px;
+    fill: var(--text2);
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+
+.flow .fnode.on .fname {
+    fill: var(--text);
+    font-weight: 700;
+}
+
+.flow .frate {
+    fill: var(--text3);
+    font-variant-numeric: tabular-nums;
+}
+
+.flow .frate.short {
+    fill: var(--orange);
+}
+
+.flow .fnode {
+    cursor: pointer;
+    outline: none;
+}
+
+.flow .hit {
+    fill: transparent;
+}
+
+.flow .fnode:hover .hit {
+    fill: rgb(245 245 245 / 5%);
+}
+
+.flow .fnode:focus-visible .hit {
+    stroke: var(--text);
+    stroke-width: 2;
+}
+
+.flowkey, .flowkey > span, .flowswitch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.flowkey {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 12px;
+    color: var(--text3);
+    padding-right: 12px;
+}
+
+.flowkey i {
+    width: 16px;
+    height: 10px;
+}
+
+.k-up {
+    background: var(--teal);
+}
+
+.k-short {
+    background: var(--orange);
+    width: 5px !important;
+}
+
+.k-rest {
+    border: 1px solid var(--line);
+    background: repeating-linear-gradient(135deg, var(--text4) 0 1.5px, transparent 1.5px 5px);
+}
+
+.k-from {
+    border: 1px solid var(--text4);
+}
+
+.flowcols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+    gap: 0 24px;
+}
+
+.flowcol h3 {
+    margin: 0 0 2px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text3);
+}
+
+.flowcol > p {
+    margin: 4px 0;
+}
+
+.flowlead {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.flowcol .linerow {
+    min-height: 26px;
+}
+
+.flowcol .linerow:disabled {
+    color: var(--text3);
+    cursor: default;
+    background: none;
+}
+
+.flowdetail > .ant-card-body {
+    padding: 10px 24px 14px !important;
+}
+
+@media (min-width: 1100px) {
+    .flowcard {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .flowcard > .ant-card-body {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .flowbox {
+        height: 100%;
+    }
+
+    .flowdetail {
+        flex: none;
+        height: 196px;
+        overflow: auto;
+    }
+}
+
+@media (max-width: 767px) {
+    .flowcard > .ant-card-head, .flowdetail > .ant-card-head {
+        padding-inline: 12px !important;
+    }
+
+    .flowcard > .ant-card-body, .flowdetail > .ant-card-body {
+        padding-inline: 12px !important;
+    }
+
+    :is(.flowcard, .flowdetail) > .ant-card-head > .ant-card-head-wrapper {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 0;
+    }
+
+    :is(.flowcard, .flowdetail) .ant-card-head-title {
+        flex: 1 0 100%;
+    }
+
+    :is(.flowcard, .flowdetail) .ant-card-extra {
+        margin: 0;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+    .flowbox {
+        height: 460px;
+    }
+}
+
+@media (max-width: 1099px) {
+    .flowcols {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+}
+
+/* Rebuild (pages/Rebuild.jsx): lines and balance beside the layout; one column below 1100 px. */
+.rbsplit {
+    display: grid;
+    grid-template-columns: minmax(440px, 520px) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.rbleft {
+    min-width: 0;
+}
+
+.rblayout {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.rbsplit > .rblayout {
+    position: sticky;
+    top: 12px;
+    height: calc(var(--vh) - 210px);
+    min-height: 460px;
+}
+
+.rblayout > .ant-card-body {
+    flex: 1;
+    min-height: 0;
+}
+
+/* The canvas and the names over it (rebuild3d.jsx) */
+.rb3d {
+    position: relative;
+    height: 100%;
+}
+
+.rb3d > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.rb3d > svg {
+    pointer-events: none;
+}
+
+.rbcompare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.rbcompare > .rblayout {
+    height: 440px;
+}
+
+.rbfloors {
+    display: flex;
+    gap: 8px;
+    height: 100%;
+    overflow: auto;
+}
+
+.rbfloors > div {
+    flex: 1;
+    min-width: 120px;
+    display: flex;
+    flex-direction: column;
+}
+
+.rbfloors svg {
+    flex: 1;
+    min-height: 0;
+}
+
+.rbwarn {
+    color: var(--orange);
+}
+
+@media (max-width: 1099px) {
+    .rbsplit, .rbcompare {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rbsplit > .rblayout {
+        position: static;
+        height: 460px;
+    }
+}
+
+/* The as-built figure under each one is the comparison, so it stays at every width. */
+.rebuild .figs .fig-v em {
+    display: block;
+    margin-left: 0;
+    line-height: 16px;
+}
+
+/* ---- narrow windows ---- */
+/* On a phone a name wraps instead of being cut: two rows that both read "Starved o…" tell nothing apart. */
+@media (max-width: 599px) {
+    .pname > span:not(.anticon, .ref, .sub), .linerow-a, .linerow-b, .linerow .sub {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .linerow {
+        flex-wrap: wrap;
+    }
+
+    .linerow-b {
+        flex: 1 1 10em;
+    }
+
+    .linerow-v {
+        margin-left: auto;
+    }
+
+    .content .ant-table-cell-ellipsis {
+        overflow: visible;
+        white-space: normal;
+        text-overflow: clip;
+    }
+
+    .ovcard .sub, .ovcard header .sub {
+        white-space: normal;
+    }
+}
+
+/* Down to 320 px (WCAG reflow) toolbars wrap instead of pushing the page sideways. */
+@media (max-width: 400px) {
+    .content .ant-card-head-wrapper {
+        flex-wrap: wrap;
+    }
+
+    .content .ant-card-extra {
+        max-width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .content .ant-segmented {
+        max-width: 100%;
+    }
+
+    .content .ant-segmented-group {
+        flex-wrap: wrap;
+    }
+
+    .content .mapbar-end {
+        flex-wrap: wrap;
+    }
+
+    .content .setrow {
+        flex-wrap: wrap;
+    }
+
+    .content .setctl {
+        max-width: 100%;
+    }
+
+    .content .ant-card-extra .ant-flex, .content .ant-card-head .ant-flex {
+        flex-wrap: wrap;
+    }
+}
+
+/* ---- spaced boxes (Douwe, 2026-12-25) ----
+   Every page's cards stand apart with their own border, as on Server, Multiplayer, Timeline and Rebuild. This replaces
+   the shared borders above, except on Dashboard and Resources (.edge), which stay edge to edge. The Map, Simple mode and Settings' rows are
+   not boxes and keep their layout. */
+.content > .pgfill:not(.edge), .content > .stack:has(> .pgthree, > .pgsplit):not(.edge), .content > .workgrid {
+    box-sizing: border-box;
+    padding: 24px;
+    gap: 12px;
+}
+
+/* A page's toolbar stays a band under the page head, edge to edge. */
+.content > :is(.pgfill, .stack):not(.edge) > .pgtools:first-child {
+    margin: -24px -24px 0;
+}
+
+.content > :not(.edge) .pgtwo, .pgthree, .ovcards {
+    gap: 12px;
+}
+
+:is(.pgfill:not(.edge), .content > :not(.edge) .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
+.content > :not(.edge) .pgtwo-sp .ant-card, .pgfill:not(.edge) > .figs, .stack:has(> .pgthree, > .pgsplit):not(.edge) > .figs {
+    border-width: 1px;
+}
+
+@media (min-width: 1100px) {
+    /* The drag bar sits in the gap between the two boxes. */
+    .content > :not(.edge) .pgtwo-sp .ant-splitter-panel:first-of-type > div {
+        padding-right: 6px !important;
+    }
+
+    .content > :not(.edge) .pgtwo-sp .ant-splitter-panel:last-of-type > div {
+        box-sizing: border-box;
+        padding-left: 6px !important;
+    }
+}
+
+@media (max-width: 767px) {
+    .content > .pgfill:not(.edge), .content > .stack:has(> .pgthree, > .pgsplit):not(.edge), .content > .workgrid {
+        padding: 12px;
+    }
+
+    .content > :is(.pgfill, .stack):not(.edge) > .pgtools:first-child {
+        margin: -12px -12px 0;
+    }
+}

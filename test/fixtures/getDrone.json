@@ -1,0 +1,49 @@
+[
+  {
+    "ID": "BP_DroneTransport_C_2147415001",
+    "Name": "Drone",
+    "ClassName": "BP_DroneTransport_C",
+    "HomeStation": "Arlanda",
+    "PairedStation": "Kiruna",
+    "HasPairedStation": true,
+    "CurrentDestination": "Kiruna",
+    "FlyingSpeed": 110,
+    "MaxSpeed": 110,
+    "CurrentFlyingMode": "Flying",
+    "Inventory": [
+      {
+        "Name": "Iron Plate",
+        "ClassName": "Desc_IronPlate_C",
+        "Amount": 200,
+        "MaxAmount": 200
+      }
+    ],
+    "location": {
+      "x": 70000,
+      "y": 205000,
+      "z": 3000,
+      "rotation": 90,
+      "pitch": 0
+    }
+  },
+  {
+    "ID": "BP_DroneTransport_C_2147415002",
+    "Name": "Drone",
+    "ClassName": "BP_DroneTransport_C",
+    "HomeStation": "Kiruna",
+    "PairedStation": "Arlanda",
+    "HasPairedStation": true,
+    "CurrentDestination": "Arlanda",
+    "FlyingSpeed": 0,
+    "MaxSpeed": 110,
+    "CurrentFlyingMode": "None",
+    "Inventory": [],
+    "location": {
+      "x": 110000,
+      "y": 222000,
+      "z": 3000,
+      "rotation": 90,
+      "pitch": 0
+    }
+  }
+]

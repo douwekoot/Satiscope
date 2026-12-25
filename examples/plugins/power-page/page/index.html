@@ -1,0 +1,21 @@
+﻿<!doctype html>
+<meta charset="utf-8">
+<title>Power use</title>
+<link rel="stylesheet" href="/plugins/sdk.css">
+<script src="/plugins/sdk.js"></script>
+<p id="line" class="sc-muted">Loading.</p>
+<script>
+    async function refresh() {
+        try {
+            const status = await satiscope.get('/api/status');
+            const p = status.health?.power;
+            document.getElementById('line').textContent = p
+                ? `${Math.round(p.usedMW)} MW used of ${Math.round(p.capacityMW)} MW capacity.`
+                : 'No power data yet.';
+        } catch (e) {
+            document.getElementById('line').textContent = e.message;
+        }
+    }
+    refresh();
+    setInterval(refresh, 10000);
+</script>

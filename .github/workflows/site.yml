@@ -1,0 +1,42 @@
+name: Website
+
+# Publishes site/ to GitHub Pages (satiscope.app), with the demo under /demo/.
+# The demo holds game art from the Satisfactory wiki (docs/licences.md); it is downloaded here, never committed.
+# Manual only until public launch, so nothing goes online by accident.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: npm run demo:site
+      - run: |
+          cp -r site _site
+          cp -r dist/demo-site _site/demo
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

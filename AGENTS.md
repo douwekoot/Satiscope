@@ -1,0 +1,27 @@
+# Agent Protocol
+
+Before changing anything, read the root [`CLAUDE.md`](CLAUDE.md) and follow its repository-specific instructions. Read any linked or directory-specific guidance relevant to the task. `CLAUDE.md` is the source of truth for Satiscope's architecture, security, UI, and product rules; this file adds general working practices rather than restating them.
+
+## Work carefully
+
+- Inspect the working tree and relevant files before editing. Preserve existing user changes; do not revert, overwrite, or clean up unrelated work.
+- Keep changes limited to the requested scope. Avoid opportunistic refactors and unrelated documentation or code edits.
+- For formatting-only tasks, preserve behavior and intent. Format only the requested scope; do not reformat the wider repository unless explicitly asked.
+- Use the repository's configured tooling when available. Check project scripts and configuration first; do not introduce or install a formatter or other tool casually.
+- Treat generated outputs, test fixtures, and lockfiles as protected. Do not regenerate, hand-edit, or update them unless the task requires it or explicitly requests it.
+
+## Validate and report
+
+- Run the most relevant existing tests, builds, or checks for the changes. Prefer focused validation; use broader checks when needed to establish confidence.
+- Summarize what changed and which checks ran, including any failures or checks that could not be run.
+- Antigravity reply style: see Who does what in [`docs/agent-context.md`](docs/agent-context.md).
+- Daily work goes on `dev`; `main` holds releases. Commit and push to `dev` without asking once `npm test` and `npm run web:build` pass. Releases, merges into `main` and anything public need Douwe's OK.
+
+## Project docs
+
+- Project rules (cloud development, who does what, library docs, copy, design, game safety, parked items): [`docs/agent-context.md`](docs/agent-context.md).
+- What is done, open and next: [`docs/roadmap.md`](docs/roadmap.md).
+- Settled decisions: [`docs/decisions.md`](docs/decisions.md). Don't re-ask them.
+- Update the roadmap and decisions in the same change that finishes or settles something.
+- Every commit message names the model that did the work.
+- Bug list: [`docs/bugs.md`](docs/bugs.md). Weekly test routine: [`docs/test-slot.md`](docs/test-slot.md).

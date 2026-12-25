@@ -1,0 +1,290 @@
+name: Installer
+
+# Builds the Windows installer. Nothing is published:
+# - push to dev or main that changes the packaging: a test installer as a build artifact
+# - run by hand (the button appears once this file is on the default branch): the same
+# - a v* tag: the release installer, attached to a draft release that you publish yourself
+#
+# A v* tag is signed once the repository variable SIGNPATH_ORGANIZATION_ID exists (docs/code-signing.md). Each release
+# then waits for two approvals in SignPath: first the app's files, then the installer.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ dev, main ]
+    tags: [ 'v*' ]
+    paths:
+      - .github/workflows/release.yml
+      - build/satiscope.iss
+      - build/installer/**
+      - scripts/setup.js
+      - scripts/try-installer.ps1
+      - scripts/build-installer.js
+      - scripts/build-extractor.js
+      - tools/building-export/**
+      - tools/oodle-shim/**
+      - tools/shared/**
+      - package.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Windows minutes count double on a private repo.
+    runs-on: windows-latest
+    # A signed build also waits for the two approvals.
+    timeout-minutes: 90
+    env:
+      # electron-builder downloads its own Electron.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      SIGN: ${{ startsWith(github.ref, 'refs/tags/') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # A tag must match package.json. Any other build gets +dev.<sha> (docs/versioning.md), which the updater ignores.
+      - name: Version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+              exit 1
+            fi
+          else
+            version="$version+dev.${GITHUB_SHA::7}"
+            VERSION="$version" node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json'));p.version=process.env.VERSION;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The runner's own Inno Setup can be older than 6.7, which our screens need.
+      - name: Inno Setup
+        shell: pwsh
+        env:
+          INNO_VERSION: 6.7.2
+          INNO_SHA256: 9f27f8386e554eb093336a1ca5c2dcacb7dbf04ab020889491d7ac53c38a12ff
+        run: |
+          $exe = "$env:RUNNER_TEMP\innosetup.exe"
+          $tag = 'is-' + $env:INNO_VERSION.Replace('.', '_')
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_VERSION.exe" -OutFile $exe
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne $env:INNO_SHA256) { throw 'The Inno Setup download has another checksum' }
+          $p = Start-Process $exe -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/ALLUSERS',"/DIR=`"${env:ProgramFiles(x86)}\Inno Setup 6`""
+          if ($p.ExitCode -ne 0) { throw "Inno Setup stopped with code $($p.ExitCode)" }
+
+      - run: npm ci
+      - if: env.SIGN != 'true'
+        run: npm run app:installer
+
+      # Signed build: pack the app, have our own programs and the uninstaller signed, compile the installer from them,
+      # then have the installer signed.
+      - if: env.SIGN == 'true'
+        run: |
+          npm run app:installer -- --prepare-signing dist/sign/uninstaller
+          mkdir -p dist/sign/unsigned
+          cp dist/win-unpacked/Satiscope.exe dist/win-unpacked/resources/extractor/BuildingExport.exe dist/sign/uninstaller/*.e32 dist/sign/unsigned/
+      - if: env.SIGN == 'true'
+        id: app-files
+        uses: actions/upload-artifact@v6
+        with:
+          name: unsigned-app-files
+          path: dist/sign/unsigned
+          if-no-files-found: error
+          retention-days: 1
+      - if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: Satiscope
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: app-files
+          github-artifact-id: ${{ steps.app-files.outputs.artifact-id }}
+          output-artifact-directory: dist/sign/signed
+          wait-for-completion-timeout-in-seconds: 2400
+      - if: env.SIGN == 'true'
+        run: |
+          cp dist/sign/signed/Satiscope.exe dist/win-unpacked/
+          cp dist/sign/signed/BuildingExport.exe dist/win-unpacked/resources/extractor/
+          cp dist/sign/signed/*.e32 dist/sign/uninstaller/
+          node scripts/build-installer.js --signed dist/sign/uninstaller
+      - if: env.SIGN == 'true'
+        id: installer
+        uses: actions/upload-artifact@v6
+        with:
+          name: unsigned-installer
+          path: dist/Satiscope-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 1
+      - if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: Satiscope
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          output-artifact-directory: dist/sign/installer
+          wait-for-completion-timeout-in-seconds: 2400
+      - if: env.SIGN == 'true'
+        run: |
+          cp dist/sign/installer/Satiscope-Setup-*.exe dist/
+
+      - name: Check the signatures
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          $files = @((Get-Item dist\Satiscope-Setup-*.exe).FullName, 'dist\win-unpacked\Satiscope.exe', 'dist\win-unpacked\resources\extractor\BuildingExport.exe')
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f
+            if ($s.Status -ne 'Valid') { throw "$f is not signed: $($s.Status)" }
+          }
+
+      - name: Check the product name and version of our programs
+        shell: pwsh
+        run: |
+          $files = @((Get-Item dist\Satiscope-Setup-*.exe).FullName, 'dist\win-unpacked\Satiscope.exe', 'dist\win-unpacked\resources\extractor\BuildingExport.exe')
+          $info = $files | ForEach-Object { $v = (Get-Item $_).VersionInfo; "$($v.ProductName.Trim())|$($v.ProductVersion.Trim())" }
+          $info
+          if (($info | Select-Object -Unique).Count -ne 1 -or $info[0] -notlike 'Satiscope|*') { throw 'Product name or version differs' }
+
+      - name: Check that no game files or local data are packaged
+        run: |
+          app=dist/win-unpacked/resources
+          bad=$(find "$app" \( -path '*/public/assets' -o -path '*/public/models' \
+            -o -iname '*.pak' -o -iname '*.utoc' -o -iname '*.ucas' -o -iname '*.uasset' -o -iname '*.sav' \
+            -o -iname '*.glb' -o -iname 'world-map*' \) -print)
+          if [[ -n "$bad" ]]; then
+            echo "::error::Files that must not ship:"
+            echo "$bad"
+            exit 1
+          fi
+
+      # Install it on the runner and ask the installed companion for its status.
+      - name: Try the installer
+        shell: pwsh
+        run: |
+          $setup = (Get-Item dist\Satiscope-Setup-*.exe).FullName
+          $dir = "$env:RUNNER_TEMP\satiscope"
+          $p = Start-Process $setup -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/nosetup=1','/TASKS=""',"/DIR=$dir"
+          if ($p.ExitCode -ne 0) { throw "Setup stopped with code $($p.ExitCode)" }
+          if (-not (Test-Path "$dir\resources\extractor\BuildingExport.exe")) { throw 'The model extractor is missing' }
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          $c = Start-Process "$dir\Satiscope.exe" -PassThru -ArgumentList "`"$dir\resources\app\src\index.js`"",'--headless','--port','8193'
+          try {
+            foreach ($i in 1..30) {
+              Start-Sleep 1
+              try { Invoke-RestMethod http://127.0.0.1:8193/api/status | Out-Null; $ok = $true; break } catch { }
+            }
+            if (-not $ok) { throw 'The installed companion did not answer' }
+          } finally {
+            Stop-Process -Id $c.Id -Force -ErrorAction SilentlyContinue
+          }
+
+      # Uninstall while Satiscope runs. It has to stop its own processes and leave look-alikes alone: the game, another
+      # Satiscope in a folder with a similar name, and a tunnel that Satiscope did not start.
+      - name: Try the uninstaller
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\satiscope"
+          $node = (Get-Command node).Source
+          $idle = '"setInterval(() => {}, 1000)"'
+          function Decoy($folder, $name) {
+            New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\$folder" | Out-Null
+            Copy-Item $node "$env:RUNNER_TEMP\$folder\$name"
+            Start-Process "$env:RUNNER_TEMP\$folder\$name" -PassThru -ArgumentList '-e',$idle
+          }
+          $others = @((Decoy 'game' 'FactoryGameSteam-Win64-Shipping.exe'), (Decoy 'satiscope2' 'Satiscope.exe'), (Decoy 'tunnel' 'cloudflared.exe'))
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          $env:TUNNEL_EXE = "$env:RUNNER_TEMP\tunnel\cloudflared.exe"
+          $env:TUNNEL_PID = "$env:RUNNER_TEMP\tunnel.pid"
+          Set-Content "$env:RUNNER_TEMP\tunnel.cjs" "const c = require('child_process').spawn(process.env.TUNNEL_EXE, ['-e', 'setInterval(() => {}, 1000)'], {stdio: 'ignore'}); require('fs').writeFileSync(process.env.TUNNEL_PID, String(c.pid)); setInterval(() => {}, 1000);"
+          $mine = @(
+            (Start-Process "$dir\Satiscope.exe" -PassThru -ArgumentList "`"$dir\resources\app\src\index.js`"",'--headless','--port','8193'),
+            (Start-Process "$dir\Satiscope.exe" -PassThru -ArgumentList "`"$env:RUNNER_TEMP\tunnel.cjs`"")
+          )
+          try {
+            Start-Sleep 5
+            $tunnel = Get-Process -Id ([int](Get-Content $env:TUNNEL_PID))
+            foreach ($p in $mine + $others + $tunnel) { if ($p.HasExited) { throw "Process $($p.Id) ended before the test" } }
+            $u = Start-Process "$dir\unins000.exe" -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+            foreach ($i in 1..60) { if (-not (Test-Path "$dir\unins000.exe")) { break }; Start-Sleep 1 }
+            foreach ($p in $mine + $tunnel) { if (-not $p.HasExited) { throw "Process $($p.Id) of Satiscope still runs" } }
+            foreach ($p in $others) { if ($p.HasExited) { throw "The uninstaller stopped process $($p.Id), which is not Satiscope" } }
+            if (Test-Path "$dir\Satiscope.exe") { throw 'Satiscope.exe is still there' }
+          } finally {
+            foreach ($p in $mine + $others + $tunnel) { if ($p) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
+          }
+
+      - name: Click through the installer
+        shell: pwsh
+        timeout-minutes: 10
+        run: ./scripts/try-installer.ps1 -Setup (Get-Item dist\Satiscope-Setup-*.exe).FullName -Shots "$env:RUNNER_TEMP\shots"
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: installer-pictures
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # After signing, because the updater checks the exe against the checksum.
+      - name: Checksum
+        run: |
+          cd dist
+          for f in Satiscope-Setup-*.exe; do sha256sum "$f" > "$f.sha256"; done
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Satiscope-Setup-${{ steps.version.outputs.version }}
+          path: |
+            dist/Satiscope-Setup-*.exe
+            dist/Satiscope-Setup-*.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  draft:
+    # Draft releases are invisible to the updater until you publish them.
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: docs/release-notes
+      - uses: actions/download-artifact@v7
+        with:
+          name: Satiscope-Setup-${{ needs.build.outputs.version }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          pre=""
+          [[ "$VERSION" == *-* ]] && pre="--prerelease"
+          # The same file under a fixed name, for the website's download button (releases/latest/download/...).
+          cp "Satiscope-Setup-$VERSION.exe" Satiscope-Setup.exe
+          notes="docs/release-notes/$VERSION.md"
+          [[ -f "$notes" ]] || notes=/dev/null
+          gh release create "$GITHUB_REF_NAME" Satiscope-Setup-* Satiscope-Setup.exe --repo "$GITHUB_REPOSITORY" --draft $pre \
+            --verify-tag --title "$VERSION" --notes-file "$notes"

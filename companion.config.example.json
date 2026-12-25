@@ -1,0 +1,68 @@
+{
+  "world": null,
+  "host": "http://127.0.0.1:8080",
+  "port": 8091,
+  "interval": 30,
+  "push": false,
+  "saveDir": null,
+  "app": true,
+  "areas": {
+    "hubName": "Main factory",
+    "stockFloor": null,
+    "halls": [],
+    "suppliers": [],
+    "localParts": false
+  },
+  "alerts": {
+    "enabled": true,
+    "fuse": true,
+    "batteryLow": true,
+    "batteryEmpty": true,
+    "derailed": true,
+    "storageFull": false,
+    "players": true,
+    "batteryMinutes": 10,
+    "remindMin": 30,
+    "quietHours": null
+  },
+  "history": {
+    "enabled": true,
+    "retentionDays": 30,
+    "sampleSeconds": 60
+  },
+  "forecast": {
+    "windowMin": 60,
+    "watchMinutes": 240,
+    "warnMinutes": 60
+  },
+  "backups": {
+    "enabled": true,
+    "intervalMin": 30,
+    "keep": 20,
+    "dir": null
+  },
+  "share": {
+    "port": 8092,
+    "autoOffHours": 4,
+    "showInventory": false,
+    "expiryDays": 7,
+    "cloudflared": null
+  },
+  "server": {
+    "host": null,
+    "port": 7777,
+    "fingerprint": null,
+    "autoRestart": false,
+    "backup": {
+      "enabled": true,
+      "intervalMin": 30,
+      "keep": 20
+    },
+    "alerts": {
+      "off": true,
+      "slow": true,
+      "noAutosave": true,
+      "join": false
+    }
+  }
+}

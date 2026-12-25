@@ -1,0 +1,424 @@
+// Sharing on the demo data: the host turns it on, a friend opens an invite link in a second browser and sees the app
+// without the host-only pages. The companion here is its own (port 8193, share listener 8194), since sharing is state.
+import {test, expect, request as pw} from '@playwright/test';
+
+// A page that keeps polling can still be in a route handler as it closes; that would fail a test that passed.
+test.afterEach(({page}) => page.unrouteAll({behavior: 'ignoreErrors'}));
+
+test.describe.configure({mode: 'serial'});
+
+const SHARE = 'http://127.0.0.1:8194';
+let api; // the host's own calls, with the app's Origin
+const host = (path, data) => api.post(path, {data});
+
+test.beforeAll(async ({baseURL}) => {
+    api = await pw.newContext({baseURL, extraHTTPHeaders: {Origin: new URL(baseURL).origin}});
+    expect((await host('/api/share/start', {})).ok()).toBeTruthy();
+    expect((await host('/api/share/address', {url: SHARE})).ok()).toBeTruthy();
+});
+
+test.afterAll(async () => {
+    await host('/api/share/stop', {});
+    await api.dispose();
+});
+
+// fetch from inside the page: the Secure cookie rides along in the browser, which the test's own request client would not send over http
+const code = (page, path) => page.evaluate(async (p) => (await fetch(p)).status, path);
+
+const invite = async (name, scope) => (await (await host('/api/share/invite', {name, scope, days: 1})).json()).link;
+
+test('a friend opens the link and sees the app without Settings or Server', async ({browser}) => {
+    const link = await invite('Kim', 'read');
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const refused = [];
+    page.on('response', (r) => r.status() === 429 && refused.push(new URL(r.url()).pathname));
+    await page.goto(link);
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
+    await expect(page.getByText('Live', {exact: true})).toHaveCount(0);
+    await expect(page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Settings'})).toHaveCount(0);
+    await expect(page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Multiplayer'})).toHaveCount(0);
+    await expect(page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Work'})).toBeVisible();
+    await page.goto(`${SHARE}/#/settings`);
+    await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
+    await page.goto(`${SHARE}/#/mp`);
+    await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
+    for (const name of ['Overview', 'Map', 'Power', 'Transport', 'Resources']) {
+        await page.locator('.ant-layout-sider .ant-menu-item', {hasText: name}).click();
+        await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
+    }
+    await page.goto(`${SHARE}/#/flow`);
+    await expect(page.getByRole('button', {name: /^Copper Ingot, /})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Show on map'})).toHaveCount(0);
+    await page.waitForLoadState('networkidle', {timeout: 3000}).catch(() => {});
+    expect(refused).toEqual([]);
+    // the host-only calls are not there
+    for (const p of ['/api/settings', '/api/refresh', '/api/backups']) expect(await code(page, p)).toBe(404);
+    expect(errors).toEqual([]);
+    await ctx.close();
+});
+
+test('the board is one list: a friend with the board scope and the host see each other', async ({browser}) => {
+    const link = await invite('Mara', 'board');
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.goto(link);
+    await expect(page.getByText('You can edit Work')).toBeVisible({timeout: 15000});
+    const task = {key: 'e2e-1', text: 'Pour the pad'};
+    const w = await page.evaluate(async (t) => {
+        const r = await fetch('/api/board', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({set: {'sc-work-user': {rev: 0, value: [t]}}})});
+        return r.status;
+    }, task);
+    expect(w).toBe(200);
+    const seen = await (await api.get('/api/board')).json();
+    expect(seen.keys['sc-work-user'].value).toEqual([task]);
+    // a read-only friend cannot write
+    const ro = await browser.newContext();
+    const rp = await ro.newPage();
+    await rp.goto(await invite('Read', 'read'));
+    await expect(rp.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
+    const status = await rp.evaluate(async () => (await fetch('/api/board', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({set: {'sc-work-user': {rev: 1, value: []}}})})).status);
+    expect(status).toBe(403);
+    await ro.close();
+    await ctx.close();
+    await host('/api/board', {set: {'sc-work-user': {rev: 1, value: []}}}); // leave the board empty
+});
+
+test('revoking ends a friend at once', async ({browser}) => {
+    const created = await (await host('/api/share/invite', {name: 'Gone', scope: 'read', days: 1})).json();
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.goto(created.link);
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
+    expect(await code(page, '/api/status')).toBe(200);
+    expect((await host('/api/share/revoke', {id: created.id})).ok()).toBeTruthy();
+    expect(await code(page, '/api/status')).toBe(401);
+    await ctx.close();
+});
+
+test('a friend whose link was revoked sees This link no longer works, without Try again', async ({browser}) => {
+    const created = await (await host('/api/share/invite', {name: 'Revoked', scope: 'read', days: 1})).json();
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.goto(created.link);
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
+    expect((await host('/api/share/revoke', {id: created.id})).ok()).toBeTruthy();
+    await expect(page.getByRole('heading', {name: 'This link no longer works', level: 1})).toBeVisible({timeout: 15000});
+    await expect(page.getByText('Ask the host for a new link.')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Try again'})).toHaveCount(0);
+    await ctx.close();
+});
+
+test('a view-only friend sees Work without edit controls; a board friend keeps them', async ({browser}) => {
+    const task = {key: 'e2e-ro', text: 'Check iron line', phase: 'own', project: 'none', area: null};
+    const before = await (await api.get('/api/board')).json();
+    const rev = before.keys?.['sc-work-user']?.rev ?? 0;
+    expect((await host('/api/board', {set: {'sc-work-user': {rev, value: [task]}}})).ok()).toBeTruthy();
+
+    // View-only friend: no edit controls on Work, Simple mode Work, Doctor, or Resources
+    const roCtx = await browser.newContext();
+    const ro = await roCtx.newPage();
+    await ro.goto(await invite('Viewer', 'read'));
+    await expect(ro.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
+
+    await ro.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Work'}).click();
+    await expect(ro.getByRole('heading', {name: 'Work', exact: true, level: 1})).toBeVisible();
+    await expect(ro.getByText('Check iron line')).toBeVisible();
+    await expect(ro.getByLabel('Add a task')).toHaveCount(0);
+    await expect(ro.getByRole('button', {name: /New/})).toHaveCount(0);
+    await expect(ro.getByRole('button', {name: 'Import'})).toHaveCount(0);
+    await expect(ro.getByRole('button', {name: 'Export'})).toBeVisible();
+    await expect(ro.getByRole('button', {name: 'Add task'})).toHaveCount(0);
+    await expect(ro.getByLabel('Done: Check iron line')).toHaveCount(0);
+
+    // Row "…" menu has Open details only (no Mark done, Move, Rename, Delete)
+    await ro.getByLabel('Actions for Check iron line').click();
+    await expect(ro.getByRole('menuitem', {name: 'Open details'})).toBeVisible();
+    for (const label of ['Mark done', 'Move to phase', 'Move to project', 'Rename', 'Delete task']) {
+        await expect(ro.getByRole('menuitem', {name: label})).toHaveCount(0);
+    }
+    await ro.getByRole('menuitem', {name: 'Open details'}).click();
+    const dlg = ro.getByRole('dialog');
+    await expect(dlg).toBeVisible();
+    await expect(dlg.getByLabel('Task done')).toHaveCount(0);
+    await expect(dlg.getByPlaceholder('Add a subtask')).toHaveCount(0);
+    await expect(dlg.getByRole('button', {name: /Add pin on map/i})).toHaveCount(0);
+    await ro.keyboard.press('Escape');
+
+    // Doctor: no Add to Work button or fix checkboxes
+    await ro.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Doctor'}).click();
+    await expect(ro.getByRole('heading', {name: 'Doctor', exact: true, level: 1})).toBeVisible();
+    await expect(ro.getByRole('button', {name: 'Add to Work'})).toHaveCount(0);
+    await expect(ro.locator('.dfix .ant-checkbox-input')).toHaveCount(0);
+
+    // Resources: no Add to Work button
+    await ro.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Resources'}).click();
+    await expect(ro.getByRole('heading', {name: 'Resources', exact: true, level: 1})).toBeVisible();
+    await expect(ro.getByRole('button', {name: 'Add to Work'})).toHaveCount(0);
+
+    // Simple mode Work: no checkbox on task rows
+    await ro.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Dashboard'}).click();
+    await expect(ro.getByRole('heading', {name: 'Dashboard', exact: true, level: 1})).toBeVisible();
+    await ro.getByRole('button', {name: 'Simple'}).click();
+    const sw = ro.getByRole('complementary', {name: 'Work list'});
+    await expect(sw).toBeVisible();
+    await expect(sw.getByText('Check iron line')).toBeVisible();
+    await expect(sw.locator('.ant-checkbox-input')).toHaveCount(0);
+    await roCtx.close();
+
+    // View and edit Work friend: keeps edit controls on Work
+    const rwCtx = await browser.newContext();
+    const rw = await rwCtx.newPage();
+    await rw.goto(await invite('Editor', 'board'));
+    await expect(rw.getByText('You can edit Work')).toBeVisible({timeout: 15000});
+    await rw.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Work'}).click();
+    await expect(rw.getByRole('heading', {name: 'Work', exact: true, level: 1})).toBeVisible();
+    await expect(rw.getByLabel('Add a task')).toBeVisible();
+    await expect(rw.getByRole('button', {name: /New/})).toBeVisible();
+    await expect(rw.getByRole('button', {name: 'Import'})).toBeVisible();
+    await expect(rw.getByLabel('Done: Check iron line')).toBeVisible();
+    await rwCtx.close();
+
+    // Clean up board
+    const after = await (await api.get('/api/board')).json();
+    await host('/api/board', {set: {'sc-work-user': {rev: after.keys?.['sc-work-user']?.rev ?? 0, value: []}}});
+});
+
+test('the host sees the Sharing card with the friends', async ({page}) => {
+    await page.goto('/#/settings');
+    await page.getByText('Sharing', {exact: true}).first().click();
+    await expect(page.getByText('Share with friends')).toBeVisible();
+    await expect(page.locator('.sharebanner')).toContainText(/Shar(ing|e)/);
+    if (process.env.SHOTS) {
+        await page.setViewportSize({width: 1440, height: 900});
+        for (const p of ['dashboard', 'map', 'settings']) {
+            await page.goto(`/#/${p}`);
+            await expect(page.locator('.sharebanner')).toBeVisible();
+            await page.waitForTimeout(1500);
+            await page.screenshot({path: `${process.env.SHOTS}/banner-${p}.png`});
+        }
+    }
+});
+
+test('Multiplayer tab installs and removes the plugin through the demo API, and Settings > Sharing has the same install button', async ({page}) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    let tunnelChecks = 0;
+    // Keep tunnel.found false so the test does not depend on whether cloudflared is on PATH on this PC.
+    await page.route('**/api/share', async (route) => {
+        const res = await route.fetch();
+        const json = await res.json();
+        await route.fulfill({response: res, json: {...json, tunnel: {...(json.tunnel || {}), found: false, state: 'notfound'}}});
+    });
+    await page.route('**/api/share/tunnel', async (route) => {
+        const body = route.request().postDataJSON?.() || {};
+        if (body.action === 'check') tunnelChecks += 1;
+        const res = await route.fetch();
+        const json = await res.json();
+        await route.fulfill({response: res, json: {...json, tunnel: {...(json.tunnel || {}), found: false, state: 'notfound'}}});
+    });
+
+    await page.goto('/#/dashboard');
+    await page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Multiplayer'}).click();
+    await expect(page.getByRole('heading', {name: 'Multiplayer', exact: true, level: 1})).toBeVisible();
+    await expect(page.getByText("Multiplayer plugin hasn't been installed")).toBeVisible();
+
+    const beforeChecks = tunnelChecks;
+    await page.getByRole('button', {name: 'Install Cloudflare Tunnel'}).click();
+    const dlg = page.getByRole('dialog');
+    await expect(dlg).toContainText('2026.1.0');
+    await expect(dlg).toContainText('55 MB');
+    await expect(dlg).toContainText('github.com/cloudflare/cloudflared');
+    await dlg.getByRole('button', {name: 'Install'}).click();
+
+    await expect(page.getByText('Share with friends')).toBeVisible();
+    await expect(page.getByText('Installed', {exact: true})).toBeVisible();
+    await expect(page.getByText('2026.1.0', {exact: true})).toBeVisible();
+    expect(tunnelChecks).toBeGreaterThan(beforeChecks);
+
+    // Remove with confirmation returns the Multiplayer tab to the missing-plugin state.
+    await page.getByRole('button', {name: 'Remove'}).last().click();
+    const rmDlg = page.getByRole('dialog');
+    await expect(rmDlg).toContainText('Remove Cloudflare Tunnel?');
+    await rmDlg.getByRole('button', {name: 'Remove'}).click();
+    await expect(page.getByText("Multiplayer plugin hasn't been installed")).toBeVisible();
+
+    // Settings > Sharing tunnel row has the same install button when cloudflared is missing.
+    await page.goto('/#/settings');
+    await page.getByRole('menuitem', {name: 'Sharing'}).click();
+    await expect(page.getByText('cloudflared was not found on this PC.')).toBeVisible();
+    const checksBeforeSettings = tunnelChecks;
+    await page.getByRole('button', {name: 'Install Cloudflare Tunnel'}).click();
+    const sDlg = page.getByRole('dialog');
+    await expect(sDlg).toContainText('2026.1.0');
+    await expect(sDlg).toContainText('55 MB');
+    await expect(sDlg).toContainText('github.com/cloudflare/cloudflared');
+    await sDlg.getByRole('button', {name: 'Install'}).click();
+
+    await expect(page.getByText('cloudflared was not found on this PC.')).toHaveCount(0);
+    expect(tunnelChecks).toBeGreaterThan(checksBeforeSettings);
+
+    // Clean up: remove via Settings > Sharing so DemoCloudflared stays clean.
+    await page.getByRole('button', {name: 'Remove'}).first().click();
+    await page.getByRole('dialog').getByRole('button', {name: 'Remove'}).click();
+    await expect(page.getByText('cloudflared was not found on this PC.')).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('Multiplayer tab shows downloading progress, failed error text, self-installed cloudflared and unsupported state', async ({page}) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const basePlugin = {
+        id: 'cloudflared',
+        name: 'Cloudflare Tunnel',
+        description: 'Gives friends an address for your shared factory, using Cloudflare’s cloudflared program.',
+        supported: true,
+        installed: null,
+        latest: null,
+        busy: null,
+        progress: null,
+        error: null,
+        source: 'https://github.com/cloudflare/cloudflared',
+    };
+    const baseShare = {
+        on: false, port: null, address: null, addressFromTunnel: false, offAt: null,
+        options: {port: 8094, autoOffHours: 4, showInventory: false, expiryDays: 7},
+        tunnel: {state: 'notfound', found: false, url: null, message: null},
+        discord: {set: false, lastError: null},
+        invites: [],
+    };
+
+    // 1. Downloading progress polling -> installed -> calls POST /api/share/tunnel {action:'check'}
+    let pluginState = {...basePlugin};
+    let polls = 0;
+    let tunnelCheckedAfterInstall = false;
+    await page.route('**/api/share', (r) => r.fulfill({json: baseShare}));
+    await page.route('**/api/share/tunnel', (r) => {
+        const body = r.request().postDataJSON?.() || {};
+        if (body.action === 'check' && pluginState.installed) tunnelCheckedAfterInstall = true;
+        return r.fulfill({json: {...baseShare, tunnel: pluginState.installed ? {state: 'stopped', found: true, url: null, message: null} : baseShare.tunnel}});
+    });
+    await page.route('**/api/system/cloudflared', (r) => {
+        if (pluginState.busy === 'downloading') {
+            polls += 1;
+            if (polls === 1) pluginState = {...pluginState, progress: 0.75};
+            else pluginState = {...pluginState, busy: null, progress: null, installed: {version: '2026.2.0', size: 60000000}};
+        }
+        return r.fulfill({json: pluginState});
+    });
+    await page.route('**/api/system/cloudflared/check', (r) => {
+        pluginState = {...pluginState, latest: {version: '2026.2.0', size: 60000000}, error: null};
+        return r.fulfill({json: pluginState});
+    });
+    await page.route('**/api/system/cloudflared/install', (r) => {
+        pluginState = {...pluginState, busy: 'downloading', progress: 0.25, error: null};
+        return r.fulfill({json: pluginState});
+    });
+
+    await page.goto('/#/mp');
+    await expect(page.getByText("Multiplayer plugin hasn't been installed")).toBeVisible();
+    await page.getByRole('button', {name: 'Install Cloudflare Tunnel'}).click();
+    const dlg = page.getByRole('dialog');
+    await expect(dlg).toContainText('2026.2.0');
+    await expect(dlg).toContainText('60 MB');
+    await expect(dlg).toContainText('github.com/cloudflare/cloudflared');
+    await dlg.getByRole('button', {name: 'Install'}).click();
+
+    await expect(page.getByText(/Downloading Cloudflare Tunnel/)).toBeVisible();
+    await expect(page.getByText('Share with friends')).toBeVisible({timeout: 10000});
+    expect(tunnelCheckedAfterInstall).toBe(true);
+
+    // 2. Failed download shows error text and keeps the install button
+    await page.unrouteAll({behavior: 'ignoreErrors'});
+    let failState = {...basePlugin};
+    await page.route('**/api/share', (r) => r.fulfill({json: baseShare}));
+    await page.route('**/api/system/cloudflared', (r) => {
+        if (failState.busy === 'downloading') {
+            failState = {...failState, busy: null, progress: null, error: 'The download does not match the release checksum'};
+        }
+        return r.fulfill({json: failState});
+    });
+    await page.route('**/api/system/cloudflared/check', (r) => {
+        failState = {...failState, latest: {version: '2026.2.0', size: 60000000}, error: null};
+        return r.fulfill({json: failState});
+    });
+    await page.route('**/api/system/cloudflared/install', (r) => {
+        failState = {...failState, busy: 'downloading', progress: 0.5, error: null};
+        return r.fulfill({json: failState});
+    });
+
+    await page.reload();
+    await expect(page.getByText("Multiplayer plugin hasn't been installed")).toBeVisible();
+    await page.getByRole('button', {name: 'Install Cloudflare Tunnel'}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'Install'}).click();
+    await expect(page.getByRole('alert')).toContainText('The download does not match the release checksum', {timeout: 10000});
+    await expect(page.getByRole('button', {name: 'Install Cloudflare Tunnel'})).toBeVisible();
+
+    // 3. supported=false hides the install button on Multiplayer and Settings > Sharing
+    await page.unrouteAll({behavior: 'ignoreErrors'});
+    await page.route('**/api/share', (r) => r.fulfill({json: {...baseShare, on: true}}));
+    await page.route('**/api/share/tunnel', (r) => r.fulfill({json: {...baseShare, on: true}}));
+    await page.route('**/api/system/cloudflared', (r) => r.fulfill({json: {...basePlugin, supported: false}}));
+
+    await page.reload();
+    await expect(page.getByText("Multiplayer plugin hasn't been installed")).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Install Cloudflare Tunnel'})).toHaveCount(0);
+    await expect(page.getByRole('link', {name: 'Open setup guide'})).toBeVisible();
+
+    await page.goto('/#/settings');
+    await page.getByRole('menuitem', {name: 'Sharing'}).click();
+    await expect(page.getByText('cloudflared was not found on this PC.')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Install Cloudflare Tunnel'})).toHaveCount(0);
+
+    // 4. Self-installed cloudflared (tunnel.found=true, installed=null) satisfies the prerequisite with no Remove button
+    await page.unrouteAll({behavior: 'ignoreErrors'});
+    await page.route('**/api/share', (r) => r.fulfill({json: {...baseShare, tunnel: {state: 'stopped', found: true, url: null, message: null}}}));
+    await page.route('**/api/system/cloudflared', (r) => r.fulfill({json: basePlugin}));
+
+    await page.goto('/#/mp');
+    await expect(page.getByText('Share with friends')).toBeVisible();
+    await expect(page.getByText('Using cloudflared installed on this PC.')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Remove'})).toHaveCount(0);
+    expect(errors).toEqual([]);
+});
+
+test('the address alone opens the factory read-only, and the host can make it editable', async ({browser}) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(SHARE);
+    await expect(page.getByText('Some features only work with a friend link')).toBeVisible({timeout: 15000});
+    await page.getByRole('button', {name: 'View factory'}).click();
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toContainText('View only');
+    await page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Map'}).click();
+    await expect(page.getByRole('heading', {name: 'Map', exact: true, level: 1})).toBeVisible();
+    await expect(page.locator('button', {hasText: /^Pin$/})).toHaveCount(0);
+    expect((await host('/api/share/guests', {access: 'board'})).ok()).toBeTruthy();
+    await page.reload();
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toContainText('You can edit Work', {timeout: 15000});
+    await expect(page.locator('button', {hasText: /^Pin$/})).toBeVisible();
+    expect((await host('/api/share/guests', {access: 'read'})).ok()).toBeTruthy();
+    expect(errors).toEqual([]);
+    await ctx.close();
+});
+
+// Last: it turns sharing off, so no test after it can use the share port.
+test('a friend sees Sharing stopped with Try again when the host turns sharing off', async ({browser}) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.goto(await invite('Stopped', 'read'));
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
+    expect((await host('/api/share/stop', {})).ok()).toBeTruthy();
+    await expect(page.getByRole('heading', {name: 'Sharing stopped', level: 1})).toBeVisible({timeout: 15000});
+    await expect(page.getByText('World', {exact: true})).toBeVisible();
+    await expect(page.getByText('Last updated')).toBeVisible();
+    await page.getByRole('button', {name: 'Try again'}).click();
+    await expect(page.getByRole('heading', {name: 'Sharing stopped', level: 1})).toBeVisible();
+    // Sharing is on again: the page comes back without a click.
+    expect((await host('/api/share/start', {})).ok()).toBeTruthy();
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
+    await ctx.close();
+});

@@ -1,0 +1,431 @@
+// Sharing card in Settings: switch the share port on and off, the tunnel, friends (invite links) and the share options.
+// Reads GET /api/share (every 5 s while on, 15 s while off); changes go through POST /api/share/*. Errors come as {error}.
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {
+    App as AntApp,
+    Button,
+    Card,
+    Dropdown,
+    Empty,
+    Flex,
+    Input,
+    Modal,
+    Segmented,
+    Select,
+    Skeleton,
+    Switch,
+    Table,
+    Tag,
+    Typography
+} from 'antd';
+import {BorderOutlined, CheckCircleFilled, CopyOutlined, EllipsisOutlined} from '@ant-design/icons';
+import {
+    CloudflaredConfirmModal,
+    CloudflaredInstallButton,
+    CloudflaredProgress,
+    formatSize,
+    SHARE_GUIDE as GUIDE,
+    useCloudflared,
+} from '../cloudflared.jsx';
+
+const post = (url, body) => fetch(url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+})
+    .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `${r.status}`);
+        return d;
+    });
+
+const NO_ANSWER = 'No answer from the companion. Check that it is running.';
+const DAYS = [1, 3, 7, 14, 30];
+const HOURS = [[0, 'Never'], [1, '1 hour'], [2, '2 hours'], [4, '4 hours'], [8, '8 hours']];
+
+const nearest = (x) => DAYS.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a), DAYS[0]);
+const ago = (t, now) => {
+    const m = Math.round((now - t) / 6e4);
+    if (m < 1) return 'Just now';
+    if (m < 60) return `${m} min ago`;
+    const h = Math.round(m / 60);
+    return h < 24 ? `${h} h ago` : new Date(t).toLocaleDateString([], {dateStyle: 'medium'});
+};
+const left = (t, now) => {
+    const ms = t - now;
+    if (ms < 864e5) return `in ${Math.max(1, Math.round(ms / 36e5))} h`;
+    const d = Math.round(ms / 864e5);
+    return `in ${d} ${d === 1 ? 'day' : 'days'}`;
+};
+
+/* One row: label and hint on the left, controls on the right. */
+function Row({label, hint, children, last}) {
+    return (
+        <div className="setrow" style={{flexWrap: 'wrap', ...(last ? {borderBottom: 0} : null)}}>
+            <div style={{flex: '1 1 260px', minWidth: 0}}>
+                <div>{label}</div>
+                {hint ? <div><Typography.Text type="secondary">{hint}</Typography.Text></div> : null}
+            </div>
+            <Flex align="center" gap={8} wrap justify="flex-end" style={{flex: '0 1 auto', maxWidth: '100%'}}>{children}</Flex>
+        </div>
+    );
+}
+
+function AddressRow({address, save}) {
+    const [v, setV] = useState(address || '');
+    useEffect(() => setV(address || ''), [address]);
+    return (
+        <Row label="Use another address" hint="Tailscale Funnel or your own tunnel.">
+            <Input value={v} placeholder="https://" aria-label="Use another address" style={{width: 280, maxWidth: '100%'}}
+                   onChange={(e) => setV(e.target.value)} onPressEnter={() => save(v)}/>
+            <Button onClick={() => save(v)}>Save</Button>
+        </Row>
+    );
+}
+
+function DiscordRow({discord, save}) {
+    const [v, setV] = useState('');
+    const send = async (url) => {
+        if (await save(url)) setV('');
+    };
+    return (
+        <Row label="Discord alerts" hint={(
+            <span>
+                Alerts also post to this channel.
+                {discord?.lastError ? <><br/><span role="alert">{discord.lastError}</span></> : null}
+            </span>
+        )}>
+            <Input value={v} placeholder="Webhook address" aria-label="Webhook address" style={{width: 240, maxWidth: '100%'}}
+                   onChange={(e) => setV(e.target.value)} onPressEnter={() => v.trim() && send(v.trim())}/>
+            <Button disabled={!v.trim()} onClick={() => send(v.trim())}>Save</Button>
+            {discord?.set ? <Button onClick={() => send(null)}>Remove</Button> : null}
+        </Row>
+    );
+}
+
+function AddFriend({expiryDays, onClose, onMade, copy}) {
+    const {message} = AntApp.useApp();
+    const [name, setName] = useState('');
+    const [scope, setScope] = useState('read');
+    const [days, setDays] = useState(nearest(expiryDays));
+    const [busy, setBusy] = useState(false);
+    const [link, setLink] = useState(null);
+    const create = async () => {
+        setBusy(true);
+        try {
+            const d = await post('/api/share/invite', {name: name.trim(), scope, days});
+            setLink(d.link);
+            onMade(d);
+        } catch (e) {
+            message.error(e.message || NO_ANSWER);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <Modal open title={link ? `Link for ${name.trim()}` : 'Add friend'} onCancel={onClose} footer={null}
+               centered width={480} destroyOnClose>
+            {link ? (
+                <>
+                    <Flex gap={8}>
+                        <Input readOnly value={link} aria-label="Friend link"/>
+                        <Button icon={<CopyOutlined/>} onClick={() => copy(link, 'Link copied')}>Copy</Button>
+                    </Flex>
+                    <Typography.Paragraph type="secondary" style={{marginTop: 8}}>
+                        It must be opened within 24 hours. You can copy it again from the list.
+                    </Typography.Paragraph>
+                    <Flex justify="flex-end" style={{marginTop: 20}}>
+                        <Button onClick={onClose}>Done</Button>
+                    </Flex>
+                </>
+            ) : (
+                <>
+                    <Flex vertical gap={4} style={{marginBottom: 16}}>
+                        <Typography.Text type="secondary">Name</Typography.Text>
+                        <Input value={name} maxLength={40} autoFocus onChange={(e) => setName(e.target.value)}/>
+                    </Flex>
+                    <Flex vertical gap={4} style={{marginBottom: 16}}>
+                        <Typography.Text type="secondary">Access</Typography.Text>
+                        <Segmented size="small" value={scope} onChange={setScope} options={[
+                            {label: 'View', value: 'read'},
+                            {label: 'View and edit Work', value: 'board'},
+                        ]}/>
+                    </Flex>
+                    <Flex vertical gap={4} style={{marginBottom: 16}}>
+                        <Typography.Text type="secondary">Link works for</Typography.Text>
+                        <Select value={days} style={{width: 160}} onChange={setDays}
+                                options={DAYS.map((d) => ({value: d, label: `${d} ${d === 1 ? 'day' : 'days'}`}))}/>
+                    </Flex>
+                    <Flex justify="flex-end" gap={8} style={{marginTop: 20}}>
+                        <Button type="text" onClick={onClose}>Cancel</Button>
+                        <Button type="primary" disabled={!name.trim()} loading={busy} onClick={create}>Create link</Button>
+                    </Flex>
+                </>
+            )}
+        </Modal>
+    );
+}
+
+function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, shareUpdate = null, shareTick = 0, hidePluginRemove = false}) {
+    const {message} = AntApp.useApp();
+    const [info, setInfo] = useState(initialInfo);
+    const [err, setErr] = useState(null);
+    const [addOpen, setAddOpen] = useState(false);
+    const [now, setNow] = useState(() => Date.now());
+    const checked = useRef(false);
+    const onShareChangeRef = useRef(onShareChange);
+    onShareChangeRef.current = onShareChange;
+    const on = !!info?.on;
+
+    const load = useCallback(() => fetch('/api/share').then((r) => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+    }).then((d) => {
+        setInfo(d);
+        onShareChangeRef.current?.(d);
+        setErr(null);
+        setNow(Date.now());
+    }).catch(() => setErr(NO_ANSWER)), []);
+
+    useEffect(() => {
+        load();
+        const t = setInterval(load, on ? 5000 : 15000);
+        return () => clearInterval(t);
+    }, [load, on]);
+
+    useEffect(() => {
+        if (shareTick > 0) load();
+    }, [shareTick, load]);
+
+    /* Each response is the share info, or {info} for the answers that also carry a link. */
+    const apply = useCallback((d) => {
+        const next = d?.info ?? d;
+        if (next && 'on' in next) {
+            setInfo(next);
+            onShareChangeRef.current?.(next);
+        }
+        return d;
+    }, []);
+
+    useEffect(() => {
+        if (shareUpdate) apply(shareUpdate);
+    }, [shareUpdate, apply]);
+
+    const act = (url, body, ok) => post(url, body).then(apply).then(() => {
+        if (ok) message.success(ok);
+        return true;
+    }).catch((e) => {
+        message.error(e.message || NO_ANSWER);
+        return false;
+    });
+    const copy = (text, ok) => navigator.clipboard.writeText(text)
+        .then(() => message.success(ok))
+        .catch(() => message.error('Could not copy. Select the text and copy it by hand.'));
+
+    /* Tunnel check once when the card turns on, so the tunnel row knows whether cloudflared was found. */
+    useEffect(() => {
+        if (!on) {
+            checked.current = false;
+            return;
+        }
+        if (checked.current) return;
+        checked.current = true;
+        post('/api/share/tunnel', {action: 'check'}).then(apply).catch(() => {});
+    }, [on, apply]);
+
+    if (!info) {
+        return (
+            <Card title="Sharing">
+                {err ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span role="alert">{err}</span>}><Button size="small" onClick={load}>Try again</Button></Empty> : <Skeleton active/>}
+            </Card>
+        );
+    }
+
+    const t = info.tunnel || {};
+    const running = t.state === 'running';
+    const o = info.options || {};
+
+    // "Copy link" gives the same link again; "Make new link" replaces it and the old one stops working.
+    const getLink = (inv, what) => post(`/api/share/${what}`, {id: inv.id})
+        .then((d) => {
+            apply(d);
+            return copy(d.link, what === 'rotate' ? 'New link copied. The old one no longer works.'
+                : d.renewed ? 'A new link was copied. The earlier one no longer works.' : 'Link copied');
+        })
+        .catch((e) => message.error(e.message || NO_ANSWER));
+
+    const removeBtn = !hidePluginRemove && cf?.info?.installed ? (
+        <Button loading={cf.removing || cf.info.busy === 'removing'} disabled={!!cf.info.busy || cf.removing}
+                onClick={cf.confirmRemove}>Remove</Button>
+    ) : null;
+
+    const tunnelRow = () => {
+        if (running) {
+            return (
+                <Row label="Tunnel">
+                    <Tag icon={<CheckCircleFilled/>}>Running</Tag>
+                    <Input readOnly value={t.url} aria-label="Tunnel address" style={{width: 400, maxWidth: '100%'}}/>
+                    <Button icon={<CopyOutlined/>} aria-label="Copy the tunnel address"
+                            onClick={() => copy(t.url, 'Address copied')}>Copy</Button>
+                    <Button onClick={() => act('/api/share/tunnel', {action: 'stop'}, 'Tunnel stopped')}>Stop tunnel</Button>
+                </Row>
+            );
+        }
+        if (t.state === 'starting') {
+            return <Row label="Tunnel" hint="Starting the tunnel program."><Tag>Starting</Tag></Row>;
+        }
+        if (cf?.info?.busy === 'downloading') {
+            return (
+                <Row label="Tunnel" hint={<CloudflaredProgress progress={cf.info.progress}/>}>
+                    <Tag>Installing</Tag>
+                </Row>
+            );
+        }
+        if (cf?.info?.busy === 'removing') {
+            return <Row label="Tunnel" hint="Removing Cloudflare Tunnel."><Tag>Removing</Tag></Row>;
+        }
+        if (t.found === true) {
+            return (
+                <Row label="Tunnel" hint={t.state === 'error' ? t.message : undefined}>
+                    <Tag icon={<BorderOutlined/>}>{t.state === 'error' ? 'Error' : 'Not running'}</Tag>
+                    <Button onClick={() => act('/api/share/tunnel', {action: 'start'}, 'Tunnel starting')}>Start tunnel</Button>
+                    {removeBtn}
+                </Row>
+            );
+        }
+        if (cf?.info?.installed) {
+            return (
+                <Row label="Tunnel" hint={(
+                    <>
+                        {t.state === 'error' && t.message
+                            ? t.message
+                            : `Cloudflare Tunnel ${cf.info.installed.version} (${formatSize(cf.info.installed.size)}) is installed.`}
+                        {cf.error ? <><br/><Typography.Text type="danger" role="alert">{cf.error}</Typography.Text></> : null}
+                    </>
+                )}>
+                    <Tag icon={<BorderOutlined/>}>{t.state === 'error' ? 'Error' : 'Not running'}</Tag>
+                    {removeBtn}
+                </Row>
+            );
+        }
+        return (
+            <Row label="Tunnel" hint={(
+                <>
+                    {t.state === 'error' && t.message ? t.message : 'cloudflared was not found on this PC.'}
+                    {cf?.error ? <><br/><Typography.Text type="danger" role="alert">{cf.error}</Typography.Text></> : null}
+                </>
+            )}>
+                <CloudflaredInstallButton cf={cf}/>
+                <Button href={GUIDE} target="_blank" rel="noopener noreferrer">Open setup guide</Button>
+            </Row>
+        );
+    };
+
+    const activeFriends = (info.invites || []).filter((i) => !i.expired && i.opened);
+    const friendCount = activeFriends.length;
+    const onlineCount = activeFriends.filter((i) => i.online).length;
+    const onHint = friendCount ? `${friendCount} ${friendCount === 1 ? 'friend' : 'friends'}, ${onlineCount} online` : null;
+
+    return (
+        <>
+            <Card title="Sharing">
+                <Row label="Share with friends" last={!on}
+                     hint={on ? onHint : 'Friends see your live factory in a browser. Sharing stops when you turn it off or close Satiscope.'}>
+                    <Switch aria-label="Share with friends" checked={on}
+                            onChange={(v) => act(v ? '/api/share/start' : '/api/share/stop', {})}/>
+                </Row>
+                {on ? tunnelRow() : null}
+                {on && !running ? <AddressRow address={info.address} save={(url) => act('/api/share/address', {url: url?.trim() || null}, 'Address saved')}/> : null}
+                {on ? (
+                    <>
+                        <Row label="Anyone with the address" hint={info.guestAccess === 'board'
+                            ? 'They can change the Work list, signed Guest. Back to Viewer when sharing stops.'
+                            : 'They see your factory and player positions. Friend links add their own name and access.'}>
+                            <Segmented aria-label="Anyone with the address" value={info.guestAccess ?? 'read'}
+                                       options={[{label: 'Viewer', value: 'read'}, {label: 'Editor', value: 'board'}]}
+                                       onChange={(access) => act('/api/share/guests', {access})}/>
+                        </Row>
+                        <Flex justify="space-between" align="center" style={{marginTop: 16, marginBottom: 8}}>
+                            <Typography.Text strong>Friends</Typography.Text>
+                            <Button type="primary" onClick={() => setAddOpen(true)}>Add friend</Button>
+                        </Flex>
+                        <Table size="small" rowKey="id" pagination={false} scroll={{x: 'max-content'}} dataSource={info.invites || []}
+                               locale={{emptyText: 'No friends yet.'}}
+                               columns={[
+                                   {title: 'Name', dataIndex: 'name', render: (n) => <span title={n} style={{display: 'inline-block', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom'}}>{n}</span>},
+                                   {title: 'Access', render: (_, i) => (i.scope === 'board' ? 'View and edit Work' : 'View')},
+                                   {
+                                       title: 'Last seen',
+                                       render: (_, i) => (
+                                           <span className="num">{i.opened && i.lastSeen ? ago(i.lastSeen, now) : 'Never opened'}</span>
+                                       ),
+                                   },
+                                   {
+                                       title: 'Expires',
+                                       render: (_, i) => <span className="num">{i.expired ? 'Expired' : left(i.expiresAt, now)}</span>,
+                                   },
+                                   {
+                                       title: '',
+                                       key: 'actions',
+                                       align: 'right',
+                                       width: 140,
+                                       render: (_, i) => (<Flex gap={4} justify="flex-end">
+                                           <Button size="small" icon={<CopyOutlined/>} disabled={i.expired} onClick={() => getLink(i, 'link')}
+                                                   aria-label={`Copy link for ${i.name}`}>Copy link</Button>
+                                           <Dropdown trigger={['click']} placement="bottomRight" menu={{
+                                               items: [
+                                                   {key: 'rotate', label: 'Make new link', disabled: i.expired},
+                                                   {key: 'revoke', label: 'Revoke', danger: true},
+                                               ],
+                                               onClick: ({key}) => {
+                                                   if (key === 'rotate') getLink(i, 'rotate');
+                                                   else act('/api/share/revoke', {id: i.id}, info.guestAccess === 'board'
+                                                       ? `${i.name} revoked. Anyone with the address can still edit Work.` : `${i.name} revoked`);
+                                               },
+                                           }}>
+                                               <Button type="text" size="small" icon={<EllipsisOutlined/>} aria-label={`Actions for ${i.name}`}/>
+                                           </Dropdown>
+                                       </Flex>),
+                                   },
+                               ]}/>
+                        {addOpen ? (
+                            <AddFriend expiryDays={o.expiryDays ?? 7} copy={copy} onClose={() => setAddOpen(false)}
+                                       onMade={apply}/>
+                        ) : null}
+                        <Row label="Show inventories" hint="Friends always see player positions.">
+                            <Switch aria-label="Show inventories" checked={!!o.showInventory}
+                                    onChange={(v) => act('/api/share/options', {showInventory: v})}/>
+                        </Row>
+                        <Row label="Turn sharing off after">
+                            <Select value={o.autoOffHours ?? 0} style={{width: 160}}
+                                    options={HOURS.map(([value, label]) => ({value, label}))}
+                                    onChange={(v) => act('/api/share/options', {autoOffHours: v})}/>
+                        </Row>
+                        <DiscordRow discord={info.discord} save={(url) => act('/api/share/discord', {url},
+                            url ? 'Discord address saved' : 'Discord address removed')}/>
+                    </>
+                ) : null}
+            </Card>
+            {ownsConfirm ? <CloudflaredConfirmModal cf={cf}/> : null}
+        </>
+    );
+}
+
+function StandaloneSharingCard(props) {
+    const [shareUpdate, setShareUpdate] = useState(null);
+    const [shareTick, setShareTick] = useState(0);
+    const cf = useCloudflared({
+        onInstalled: async () => {
+            const d = await post('/api/share/tunnel', {action: 'check'}).catch(() => null);
+            if (d) setShareUpdate(d);
+            setShareTick((n) => n + 1);
+        },
+        onRemoved: () => setShareTick((n) => n + 1),
+    });
+    return <SharingCardView {...props} cf={cf} ownsConfirm shareUpdate={shareUpdate} shareTick={shareTick}/>;
+}
+
+export default function SharingCard(props) {
+    if (props?.cf) return <SharingCardView {...props} ownsConfirm={false}/>;
+    return <StandaloneSharingCard {...props}/>;
+}

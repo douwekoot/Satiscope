@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T16:28:49.154Z",
+  "title": "Design System: Satiscope",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#1a1a1c",
+        "cssVar": "--ground"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#202023",
+        "cssVar": "--surface"
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#28282c",
+        "cssVar": "--raised"
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "#303034",
+        "cssVar": "--border"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#6b6b70",
+        "cssVar": "--line"
+      },
+      "text": {
+        "role": "primary",
+        "displayName": "Text",
+        "canonical": "#f5f5f5",
+        "cssVar": "--text"
+      },
+      "text2": {
+        "role": "primary",
+        "displayName": "Text secondary",
+        "canonical": "#d4d4d4",
+        "cssVar": "--text2"
+      },
+      "text3": {
+        "role": "primary",
+        "displayName": "Text label",
+        "canonical": "#a3a3a3",
+        "cssVar": "--text3"
+      },
+      "text4": {
+        "role": "primary",
+        "displayName": "Text tertiary",
+        "canonical": "#8f8f94",
+        "cssVar": "--text4"
+      },
+      "orange": {
+        "role": "secondary",
+        "displayName": "Attention orange",
+        "canonical": "#ff6f00",
+        "cssVar": "--orange"
+      },
+      "red": {
+        "role": "tertiary",
+        "displayName": "Power red",
+        "canonical": "#ff4d4f",
+        "cssVar": "--red"
+      },
+      "teal": {
+        "role": "secondary",
+        "displayName": "Selection and running teal",
+        "canonical": "#3a8ea3",
+        "cssVar": "--teal"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink on light",
+        "canonical": "#1d1d1d",
+        "cssVar": "--ink"
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Page title",
+        "purpose": "20 px, 600, one per page."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "24 px tabular figure in Statistic cells."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "14 px, line height 1.5715."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "12 px labels, units, timestamps, text3."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "check-pop",
+        "value": "150ms ease-out",
+        "purpose": "Scale 0.4 to 1 on the Resolve check icon. Everything else is static. Removed under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "1100px"
+      },
+      {
+        "name": "medium",
+        "value": "1000px"
+      },
+      {
+        "name": "narrow",
+        "value": "760px"
+      }
+    ],
+    "mapGlyphs": {
+      "producing": "filled circle, text2",
+      "blocked": "ringed dot, text2 (backed up)",
+      "idle": "dashed ring, text3",
+      "unpowered": "red triangle with the mark † (no power)",
+      "train_moving": "filled arrow, text",
+      "train_docked": "grey square, text3",
+      "train_stopped": "hatched orange square with the mark § (hatching carries meaning)",
+      "generator": "square, filled when running, dashed outline when idle",
+      "storage": "small square, text3 when full",
+      "station": "outlined square with a label",
+      "player": "ringed arrow, text",
+      "selection": "orange 1.5 px ring"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Light-filled primary action (\"Show on map\"). Never orange.",
+      "html": "<button class=\"ds-primary\">Show on map</button>",
+      "css": ".ds-primary{font:500 14px/1.5715 Roboto,'Segoe UI',system-ui,sans-serif;color:#1d1d1d;background:#f5f5f5;border:1px solid #f5f5f5;border-radius:0;height:32px;padding:0 15px;box-shadow:none}.ds-primary:hover{background:#fff}"
+    },
+    {
+      "name": "Favourite Cell",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "One figure on the favourites bar. Selected cell: a 3 px teal underline.",
+      "html": "<div class=\"ds-cell\"><span class=\"t\">Power used</span><span class=\"v\">3,194 <small>/ 12,324 MW</small></span></div>",
+      "css": ".ds-cell{display:flex;flex-direction:column;gap:8px;padding:12px 16px;background:#28282c;border-bottom:3px solid #3a8ea3;color:#f5f5f5;font:14px Roboto,sans-serif;min-width:180px}.ds-cell .t{font-size:12px;color:#a3a3a3}.ds-cell .v{font-size:24px;font-variant-numeric:tabular-nums}.ds-cell small{font-size:14px;color:#a3a3a3}"
+    },
+    {
+      "name": "Problem Row",
+      "kind": "list-item",
+      "refersTo": "table-row",
+      "description": "Picked problem row: dark teal fill (#1b3a42), 3 px teal left edge, status icon, state label.",
+      "html": "<div class=\"ds-row\"><span class=\"i\">▲</span><span>No power</span><span class=\"w\">Concrete factory</span><span class=\"n\">2 machines</span></div>",
+      "css": ".ds-row{display:grid;grid-template-columns:24px 1fr 1fr auto;gap:8px;align-items:center;padding:8px 12px;background:#28282c;box-shadow:inset 2px 0 0 #ff6f00;color:#f5f5f5;font:14px Roboto,sans-serif}.ds-row .i{color:#ff4d4f}.ds-row .w{color:#a3a3a3}.ds-row .n{font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Alert, what to do",
+      "kind": "alert",
+      "refersTo": "alert",
+      "description": "One plain rule-based sentence under the detail body. Warning (orange tint) or error (red tint).",
+      "html": "<div class=\"ds-alert\"><b>What to do.</b> 2 machines without power: connect or remove.</div>",
+      "css": ".ds-alert{padding:8px 12px;border:1px solid rgba(255,77,79,.45);background:rgba(255,77,79,.10);border-radius:0;color:#f5f5f5;font:14px Roboto,sans-serif}"
+    },
+    {
+      "name": "Segmented, problem types",
+      "kind": "tabs",
+      "refersTo": "segmented",
+      "description": "Pager control: problem types with counts, small size, on a raised bar.",
+      "html": "<div class=\"ds-seg\"><span class=\"on\">Power 2</span><span>Trains 1</span><span>Supply 9</span></div>",
+      "css": ".ds-seg{display:inline-flex;background:#1a1a1c;border-radius:0;padding:2px;font:12px Roboto,sans-serif;color:#a3a3a3}.ds-seg span{padding:2px 8px;border-radius:0}.ds-seg .on{background:#1f5b69;color:#f5f5f5}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Control Room",
+    "overview": "A flat, dark dashboard built from Ant Design parts. The top of the screen answers \"is anything wrong?\" in one look; every figure leads to its problem and every problem to its place on the map. The map drawing is the only custom surface.",
+    "keyCharacteristics": [
+      "Orange for attention, teal for selection and running (side menus stay grey and orange); red only for no power and derailed",
+      "State is never colour alone: shape plus label",
+      "Dark only, flat surfaces, thin borders",
+      "Rule-based \"What to do\" advice, no AI"
+    ],
+    "rules": [
+      {
+        "name": "The One Attention Colour Rule",
+        "body": "Orange means \"look here\" or \"this is selected\". Never a button fill."
+      },
+      {
+        "name": "The Red Is Power Rule",
+        "body": "Red is only for no power and derailed trains."
+      },
+      {
+        "name": "The Primary Button Rule",
+        "body": "Primary buttons are #f5f5f5 with #1d1d1d text, no shadow."
+      },
+      {
+        "name": "The State Shape Rule",
+        "body": "Every state has its own icon shape and a text label. Reference marks † and § appear on sheet and map."
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Figures use tabular numbers and are right-aligned in tables."
+      },
+      {
+        "name": "The Flat Rule",
+        "body": "No gradients, glows or shadows. Hatching only where it carries meaning."
+      },
+      {
+        "name": "The Favourites Rule",
+        "body": "The top bar holds user-chosen dashboard figures, edited on the bar."
+      },
+      {
+        "name": "The Plain Words Rule",
+        "body": "Sentence case, plain nouns, one What to do sentence per problem."
+      }
+    ],
+    "dos": [
+      "Put the same reference mark on the sheet and the map",
+      "Give icon-only buttons an aria-label; keep controls at 32 px",
+      "Keep problem types to Power, Trains and Supply"
+    ],
+    "donts": [
+      "No custom control where an Ant component exists",
+      "No orange for ok states, decoration or button fills",
+      "No light theme, second typeface, gradients, glows or shadows"
+    ]
+  }
+}
