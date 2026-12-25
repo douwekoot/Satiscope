@@ -83,7 +83,7 @@ export function flowsOf(prod) {
         recipes: Object.values(lines).map((l) => ({
             ...l,
             perMin: r1(l.perMin)
-        })).sort((a, b) => b.count - a.count || a.recipe.localeCompare(b.recipe)),
+        })).sort((a, b) => b.count - a.count || String(a.recipe).localeCompare(String(b.recipe))),
         out: net(made, used).sort((a, b) => b.perMin - a.perMin),
         in: net(used, made).map((x) => ({
             ...x,

@@ -142,7 +142,7 @@ export function diagnose(data = {}, areas = [], opts = {}) {
         const slow = ms.filter((m) => num(m.Productivity) < o.lowPct);
         if (!slow.length) continue;
 
-        const emptyIn = (m) => arr(m.ingredients).filter((i) => {
+        const emptyIn = (m) => arr(m.ingredients).filter(Boolean).filter((i) => {
             const s = slotOf(m.InputInventory, i.Name);
             return !s || num(s.Amount) <= Math.max(0, (num(s.MaxAmount) * o.slotEmptyPct) / 100);
         }).map((i) => i.Name);

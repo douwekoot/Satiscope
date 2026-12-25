@@ -220,7 +220,7 @@ export function liveLayers(d = {}) {
             derailed: !!(t.Derailed || t.PendingDerail),
             docked: !!t.Docking && t.Docking !== 'TDS_None',
             manual: /manual/i.test(t.Status || ''),
-            route: arr(t.TimeTable).map((s) => String(s.StationName)),
+            route: arr(t.TimeTable).map((s) => String(s?.StationName ?? '')).filter(Boolean),
         })),
         players: points(d.getPlayer, (p) => ({
             online: !!p.Online, hp: num(p.PlayerHP), rot: num(p.location?.rotation),

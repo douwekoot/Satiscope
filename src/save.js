@@ -314,6 +314,7 @@ export function wireNetsFromObjects(objects) {
         const b = name.split('.')[0];
         (byBuilding.get(b) || byBuilding.set(b, []).get(b)).push(name);
         for (const w of c.properties?.mWires?.values || []) {
+            if (!w?.pathName) continue;
             const k = short(w.pathName);
             (ends.get(k) || ends.set(k, []).get(k)).push(name);
         }

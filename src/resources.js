@@ -101,7 +101,7 @@ const rows = (map) => [...map.entries()].map(([name, v]) => ({
     useMax: r1(v.useMax),
     netMax: r1(v.makeMax - v.useMax),
     stock: Math.round(v.stock),
-})).sort((a, b) => b.raw - a.raw || a.name.localeCompare(b.name));
+})).sort((a, b) => b.raw - a.raw || String(a.name).localeCompare(String(b.name)));
 
 /**
  * Every item's flow and stock for the world, each area and each floor of an area, and which recipes move it.
