@@ -712,7 +712,7 @@ export default function Overview({go}) {
     return (
         <div className={all ? 'stack' : 'pgfill'}>
             {all ? null : (
-                <Flex className="pgtools ovtools" gap={8}>
+                <Flex className="pgtools pgright" gap={8}>
                     <Button size="small" onClick={() => go('flow')}>Flow</Button>
                     {guest ? null : (
                         <>
