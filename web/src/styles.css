@@ -2048,6 +2048,12 @@ button.sw:hover {
     flex: 1;
 }
 
+/* The shown world in the switcher is orange (Douwe, 2026-12-25), not the teal selection colour. */
+.swmenu .ant-dropdown-menu-item-selected,
+.swmenu .ant-dropdown-menu-item-selected .swcheck {
+    color: var(--orange);
+}
+
 .quietlink.ant-btn {
     padding-inline: 4px;
     font-size: 12px;
