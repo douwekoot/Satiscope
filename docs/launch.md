@@ -18,14 +18,13 @@ Waits for Douwe's go. `main` holds releases and is the default branch. Daily wor
 
 ## Going public
 
-8. Claude: retake the screenshots in `site/` and `images/`, film the video ([`video.md`](video.md)) and build the
-   installer.
+8. Claude: retake the screenshots in `images/`, film the video ([`video.md`](video.md)) and build the installer.
 9. **Douwe:** test on Windows.
 10. **Douwe:** turn on multi-factor authentication on GitHub and make the repository public.
 11. Claude: push the `v1.0.0` tag. **Douwe:** check the installer and publish the draft release. It is not signed.
-12. **Douwe:** publish the website, demo and docs site ([`website.md`](website.md)). DNS is set. The
-    Download buttons need the release from step 11.
-13. **Douwe:** upload the video to YouTube and Ko-fi. Claude adds the link to the README.
+12. **Douwe:** upload the video to YouTube and Ko-fi. Claude adds the link to the README.
+13. The website comes last. **Douwe** works on `site/`, Claude retakes its screenshots, then **Douwe** publishes the
+    site, demo and docs site ([`website.md`](website.md)). DNS is set.
 14. **Douwe:** announce it.
 
 ## Signing
