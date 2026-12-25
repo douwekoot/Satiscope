@@ -6,17 +6,17 @@ import {
     Button,
     Card,
     Checkbox,
-    Divider,
     Empty,
     Flex,
     Grid,
     List,
+    Divider,
+    Dropdown,
     Popover,
     Progress,
     Skeleton,
     Space,
     Table,
-    TimePicker,
     Tooltip,
     Typography,
 } from 'antd';
@@ -36,6 +36,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {withContext} from '../contextmenu.jsx';
+import {minLabel, SNOOZE_DEFAULT, SNOOZE_OPTIONS, snoozeUntil} from '../doctorstate.jsx';
 import {C} from '../theme.js';
 import {gameState, useCompanion} from '../companion.jsx';
 import {doctorGone} from '../doctorseen.js';
@@ -52,25 +53,20 @@ import {forecastFig, useForecast} from '../forecast.jsx';
 const {Text} = Typography;
 const HOW = {fixed: 'Marked fixed', snoozed: 'Snoozed', hidden: 'Hidden for good'};
 
-/* Right-click items for a problem: the same actions as Mark fixed and Snooze (src/contextmenu.jsx). */
-const SNOOZES = [['15 minutes', 15], ['1 hour', 60], ['4 hours', 240]];
+/* Right-click items for a problem: the same actions as the buttons (src/contextmenu.jsx). */
 const problemItems = () => [
     {key: 'fixed', label: 'Mark fixed'},
     {
-        key: 'snooze', icon: <ClockCircleOutlined/>, label: 'Snooze', children: [
-            ...SNOOZES.map(([l, mins]) => ({key: `sn:${mins}`, label: `For ${l}`})),
-            {type: 'divider'},
-            {key: 'hidden', icon: <EyeInvisibleOutlined/>, label: 'Hide for good'},
-        ]
+        key: 'snooze', icon: <ClockCircleOutlined/>, label: 'Snooze',
+        children: SNOOZE_OPTIONS.map(([m, l]) => ({key: `sn:${m}`, label: `For ${l}`})),
     },
+    {key: 'hidden', icon: <EyeInvisibleOutlined/>, label: 'Dismiss'},
 ];
 /* Runs a problem item; returns false when the key is not one of them. */
 const problemPick = (key, onAct) => {
     if (key === 'fixed' || key === 'hidden') onAct(key);
-    else if (key.startsWith('sn:')) {
-        const d = dayjs().add(+key.slice(3), 'minute');
-        onAct('snoozed', {label: d.format('HH:mm'), at: d.valueOf()});
-    } else return false;
+    else if (key.startsWith('sn:')) onAct('snoozed', snoozeUntil(+key.slice(3)));
+    else return false;
     return true;
 };
 
@@ -223,11 +219,11 @@ function HiddenProblems({hidden, onRestore}) {
     );
 }
 
-/* Two actions per problem. Mark fixed hides it until its rule fires again; Snooze hides it until a time, or for good. */
+/* The same actions as a Doctor diagnosis: Mark fixed, Snooze (the time set in Settings, other times in the arrow) and
+   Dismiss. Mark fixed hides a problem until its rule fires again, Snooze until a time, Dismiss until you show it again. */
 function ProblemActions({onAct, count}) {
     const [done, setDone] = useState(false);
-    const [at, setAt] = useState(null);
-    const [open, setOpen] = useState(false);
+    const [snoozeMin] = useStore('sc-doc-snooze', SNOOZE_DEFAULT);
     const fixed = () => {
         setDone(true);
         setTimeout(() => {
@@ -235,35 +231,8 @@ function ProblemActions({onAct, count}) {
             onAct('fixed');
         }, 200);
     };
-    // Snooze hides a problem until a moment: { label: 'HH:mm', at: epoch ms }. A time of day already past means tomorrow.
-    const snooze = (until) => {
-        setOpen(false);
-        onAct('snoozed', until);
-    };
-    const untilTime = (t) => {
-        let d = dayjs().hour(t.hour()).minute(t.minute()).second(0).millisecond(0);
-        if (!d.isAfter(dayjs())) d = d.add(1, 'day');
-        return {label: d.format('HH:mm'), at: d.valueOf()};
-    };
-    const menu = (
-        <Flex vertical gap={8} style={{width: 240}}>
-            {[['15 minutes', 15], ['1 hour', 60], ['4 hours', 240]].map(([l, mins]) => {
-                const d = dayjs().add(mins, 'minute');
-                return <Button key={l} block
-                               onClick={() => snooze({label: d.format('HH:mm'), at: d.valueOf()})}>For {l}</Button>;
-            })}
-            <Space.Compact block>
-                <TimePicker format="HH:mm" minuteStep={5} value={at} onChange={setAt} style={{flex: 1}}
-                            placeholder="Until a time" needConfirm={false}/>
-                <Button disabled={!at} onClick={() => snooze(untilTime(at))}>Set</Button>
-            </Space.Compact>
-            <Divider style={{margin: '4px 0'}}/>
-            <Button block type="text" icon={<EyeInvisibleOutlined/>} onClick={() => {
-                setOpen(false);
-                onAct('hidden');
-            }}>Hide for good</Button>
-        </Flex>
-    );
+    const snooze = (mins) => onAct('snoozed', snoozeUntil(mins));
+    const n = count ? ` ${count}` : '';
     return (
         <Space size={4} wrap>
             <Tooltip title="Hides it for now. It comes back if the game reports it again.">
@@ -271,11 +240,20 @@ function ProblemActions({onAct, count}) {
                         icon={done ? <CheckCircleFilled className="checkpop"/> :
                             <CheckOutlined/>}>{count ? `Mark ${count} fixed` : 'Mark fixed'}</Button>
             </Tooltip>
-            <Popover trigger="click" open={open} onOpenChange={setOpen} title="Snooze" content={menu}
-                     placement="bottomRight">
-                <Button size="small" icon={<ClockCircleOutlined/>}>{count ? `Snooze ${count}` : 'Snooze'} <DownOutlined
-                    style={{fontSize: 10}}/></Button>
-            </Popover>
+            <Space.Compact>
+                <Button size="small" icon={<ClockCircleOutlined/>} onClick={() => snooze(snoozeMin)}>
+                    Snooze{n || ` ${minLabel(snoozeMin)}`}
+                </Button>
+                <Dropdown trigger={['click']} autoFocus menu={{
+                    items: SNOOZE_OPTIONS.map(([m, l]) => ({key: m, label: `For ${l}`})),
+                    onClick: ({key}) => snooze(+key),
+                }}>
+                    <Button size="small" icon={<DownOutlined style={{fontSize: 10}}/>} aria-label="Snooze for another time"/>
+                </Dropdown>
+            </Space.Compact>
+            <Tooltip title="Hides it until you show it again.">
+                <Button size="small" icon={<EyeInvisibleOutlined/>} onClick={() => onAct('hidden')}>Dismiss{n}</Button>
+            </Tooltip>
         </Space>
     );
 }
@@ -518,7 +496,7 @@ export default function Dashboard({go}) {
     const [sel, setSel] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
     /* Hidden problems are remembered: { [key]: { how: 'fixed' | 'snoozed' | 'hidden', until: 'HH:mm', at: epoch ms } }.
        A snooze ends at its time. Mark fixed ends when the game stops reporting the problem, so it shows again if it comes back.
-       Hide for good stays until you show it again. */
+       Dismiss stays until you show it again. */
     const [hid, setHid] = useStore('sc-hidden', {});
     const issueKeys = [...M.issues.map((i) => i.key), ...M.pluginsHeard].join('|');
     useEffect(() => {
@@ -566,7 +544,7 @@ export default function Dashboard({go}) {
         if (ks.includes(k) && rest.length) pick(rest[Math.min(Math.max(at, 0), rest.length - 1)].key);
         const what = ks.length > 1 ? `${ks.length} problems` : 'Problem';
         const text = how === 'fixed' ? `${what === 'Problem' ? 'It' : what} ${ks.length > 1 ? 'come' : 'comes'} back if ${ks.every((x) => x.startsWith('plugin:')) ? 'the plugin' : 'the game'} still reports ${ks.length > 1 ? 'them' : 'it'}.`
-            : how === 'snoozed' ? `${what} snoozed until ${until}.` : `${what} hidden for good.`;
+            : how === 'snoozed' ? `${what} snoozed until ${until}.` : `${what} dismissed.`;
         const mk = 'act-' + Date.now();
         /* In-app feedback is a message (max 3 stacked). Message has no action slot, so Undo is a link-style button in the content. */
         msg[how === 'fixed' ? 'success' : 'info']({

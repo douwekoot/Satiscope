@@ -129,6 +129,34 @@ const PAGES = {
     settings: Settings
 };
 
+// Ant Design's card titles are plain divs. Marking them as headings lets a screen reader jump between sections,
+// in every card and window without each page saying so.
+function useCardHeadings() {
+    useEffect(() => {
+        const mark = () => {
+            for (const el of document.querySelectorAll('.ant-card-head-title:not([role])')) {
+                if (!el.textContent.trim() || el.querySelector('h1, h2, h3, button, input')) continue;
+                el.setAttribute('role', 'heading');
+                el.setAttribute('aria-level', '2');
+            }
+        };
+        mark();
+        const seen = new MutationObserver(mark);
+        seen.observe(document.body, {childList: true, subtree: true});
+        return () => seen.disconnect();
+    }, []);
+}
+
+/* The address holds the page, so the skip link moves focus itself. */
+const SkipLink = () => (
+    <Button className="skiplink" onClick={() => {
+        const main = document.querySelector('.content');
+        if (!main) return;
+        main.tabIndex = -1;
+        main.focus();
+    }}>Skip to content</Button>
+);
+
 function useHashPage() {
     const pageOf = (hash) => {
         const k0 = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
@@ -376,6 +404,11 @@ function Shell() {
     const Page = PAGES[page];
 
     const [navOpen, setNavOpen] = useState(false);
+    // The window title names the page, so tabs, history and screen readers can tell pages apart.
+    useEffect(() => {
+        document.title = TITLES[page] === 'Dashboard' ? 'Satiscope' : `${TITLES[page]} - Satiscope`;
+    }, [page]);
+    useCardHeadings();
     const [worlds, setWorlds] = useState(false);
     const openWorlds = () => setWorlds(true);
     const shownWorld = c.status?.world?.shown ?? worldScope(); // pages start over when another world comes on screen
@@ -489,6 +522,7 @@ function Shell() {
     return narrow
         ? (
             <Layout style={{minHeight: 'var(--vh)'}}>
+                <SkipLink/>
                 <Layout.Header className="topbar">
                     <Brand/><span style={{flex: 1}}/>
                     <Button icon={<MenuOutlined/>} onClick={() => setNavOpen(true)} aria-label="Open pages"
@@ -504,6 +538,7 @@ function Shell() {
         )
         : (
             <Layout style={{minHeight: 'var(--vh)'}}>
+                <SkipLink/>
                 <Layout.Sider collapsible collapsed={collapsed} onCollapse={setCollapsedStored} width={200}
                               collapsedWidth={64} className="sider"
                               trigger={<SiderTrigger collapsed={collapsed}/>}>

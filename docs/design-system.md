@@ -89,8 +89,8 @@ Teal is allowed on: picked rows, `Segmented`, `Tabs`, focus, progress towards a 
 - Detail lead is always `DetailLead`: place as grey caption, "What to do" as one large sentence with a thin left rule
   (red for no power and derailed, else orange), then facts as label-over-value pairs. No Alert box, no Descriptions
   table.
-- Actions are small buttons: Mark fixed, Snooze (Popover: 15 minutes, 1 hour, 4 hours, a time of day, Hide for good),
-  then primary Show on map.
+- Actions are small buttons: Mark fixed, Snooze (the time set in Settings, default 1 hour; 15 minutes, 1 hour,
+  4 hours and 1 day in its arrow), Dismiss, then primary Show on map.
 - A resolved problem returns as a new one if its rule fires again.
 - Rule sentences live in `RULES` in `model.jsx`. One sentence, plain, rule-based.
 - State marks come from `Mark`, reference marks † no power, ‡ derailed, § stopped train on sheet and map.

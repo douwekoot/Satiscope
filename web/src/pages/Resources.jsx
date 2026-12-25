@@ -4,7 +4,7 @@
 // attention colour; spare is grey.
 import {useEffect, useMemo, useState} from 'react';
 import {Button, Card, Empty, Flex, Grid, Input, InputNumber, Segmented, Select, Table, Tooltip, Typography} from 'antd';
-import {EnvironmentOutlined, SearchOutlined} from '@ant-design/icons';
+import {AimOutlined, SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {Mark, Split, fmt} from '../common.jsx';
 import {needLine, shortLine, taskText} from '../resourcetext.js';
@@ -21,8 +21,10 @@ import ItemHistory from '../itemhistory.jsx';
 
 const POLL_MS = 10000;
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), 1).replace(/\.0$/, '');
-const stateOf = (r) => (r.netMax < 0 ? 'short' : r.netMax === 0 ? 'balanced' : 'spare');
-const STATE = {short: ['orange', 'Short'], balanced: ['idle', 'Balanced'], spare: ['producing', 'Spare']};
+// Short at full speed, the name the figure strip uses. An item nothing makes or uses right now is not counted.
+const isShort = (r) => r.netMax < 0 && (r.made > 0 || r.used > 0);
+const stateOf = (r) => (isShort(r) ? 'short' : r.netMax < 0 ? 'unused' : r.netMax === 0 ? 'balanced' : 'spare');
+const STATE = {short: ['orange', 'Short at full speed'], unused: ['idle', 'Not in use'], balanced: ['idle', 'Balanced'], spare: ['producing', 'Spare']};
 
 /* The book (null while loading, false without live data); reloads every 10 s and when the shown world changes. */
 function useBook() {
@@ -88,7 +90,7 @@ function WhereBlock({rows, go}) {
         <Flex vertical gap={8} style={{borderTop: '1px solid var(--border)', paddingTop: 12}}>
             <Flex align="center" justify="space-between" gap={8}>
                 <Typography.Text strong>Where it is</Typography.Text>
-                <Button size="small" icon={<EnvironmentOutlined/>}
+                <Button size="small" icon={<AimOutlined/>}
                         onClick={() => show(rows.flatMap((r) => r.ids))}>Show all on map</Button>
             </Flex>
             <Table size="small" pagination={rows.length > 8 ? {pageSize: 8, size: 'small', showSizeChanger: false} : false}
@@ -99,7 +101,7 @@ function WhereBlock({rows, go}) {
                        {title: 'Where', dataIndex: 'what'},
                        {title: 'Amount', dataIndex: 'amount', align: 'right', render: (v) => num(v)},
                        {title: <span className="vh">Map</span>, key: 'go', width: 40, render: (_, r) => <Button type="text" size="small" aria-label="Show on map"
-                                                                                     icon={<EnvironmentOutlined/>} onClick={() => show(r.ids)}/>},
+                                                                                     icon={<AimOutlined/>} onClick={() => show(r.ids)}/>},
                    ]}/>
         </Flex>
     );
@@ -111,7 +113,7 @@ const lasts = (min) => (min < 60 ? `${Math.round(min)} min` : min < 2880 ? `${Ma
 
 function StateCell({r}) {
     const st = stateOf(r);
-    return <Flex gap={6} align="center" className={st === 'short' ? '' : 'sub'}><Mark sev={STATE[st][0]} size={10}/>{STATE[st][1]}</Flex>;
+    return <Flex gap={6} align="center" className={st === 'short' ? 'nowrap' : 'sub nowrap'}><Mark sev={STATE[st][0]} size={10}/>{STATE[st][1]}</Flex>;
 }
 
 export default function Resources({go}) {
@@ -137,7 +139,7 @@ export default function Resources({go}) {
     const items = area ? area.items : book?.items ?? [];
     const rows = useMemo(() => {
         const ql = q.trim().toLowerCase();
-        return items.filter((r) => (filter === 'all' || (filter === 'short' ? r.netMax < 0 : r.raw))
+        return items.filter((r) => (filter === 'all' || (filter === 'short' ? isShort(r) : r.raw))
             && (!ql || r.name.toLowerCase().includes(ql))).sort((a, b) => Math.min(0, a.netMax) - Math.min(0, b.netMax)); // short items first, worst at the top
     }, [items, filter, q]);
     const world = book?.items ?? [];
@@ -152,7 +154,7 @@ export default function Resources({go}) {
     if (book === null) return <Card size="small" loading/>;
     if (!book) return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No factory data yet."/></Card>;
 
-    const nShort = world.filter((r) => r.netMax < 0).length;
+    const nShort = world.filter(isShort).length;
     const mined = world.filter((r) => r.raw).reduce((s, r) => s + r.made, 0);
     const stock = world.reduce((s, r) => s + r.stock, 0);
 
@@ -185,7 +187,7 @@ export default function Resources({go}) {
                        placeholder="Find an item" value={q} onChange={(e) => setQ(e.target.value)}
                        style={{flex: 1, minWidth: 140}}/>
                 <Segmented aria-label="Show" value={filter} onChange={setFilter}
-                           options={[{value: 'all', label: 'All'}, {value: 'short', label: 'Short'}, {value: 'raw', label: 'Raw'}]}/>
+                           options={[{value: 'all', label: 'All'}, {value: 'short', label: 'Short at full speed'}, {value: 'raw', label: 'Raw'}]}/>
             </Flex>
             <Table size="small" className="restable" pagination={false} scroll={narrow ? {x: 680} : undefined} rowKey="name" dataSource={rows}
                    locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No items match."/>}}

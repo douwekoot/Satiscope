@@ -2476,3 +2476,31 @@ html.overlay, html.overlay body, html.overlay #root {
     background: #202023;
     border: 1px solid #303034;
 }
+
+/* Skip to content: on screen only while it has keyboard focus. */
+.skiplink.ant-btn {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 1100;
+    transform: translateY(-200%);
+}
+
+.skiplink.ant-btn:focus-visible {
+    transform: none;
+}
+
+.content:focus {
+    outline: none;
+}
+
+/* The app's frame is not text to copy: a drag or double click must not select it. */
+.ant-layout-sider, .pagehead, .pgtools, .ant-card-head, .ant-segmented, .ant-tabs-nav, .ant-statistic-title, th, .skiplink {
+    user-select: none;
+}
+
+/* A sortable column header shows keyboard focus with an outline, not only a colour. */
+.ant-table-thead > tr > th.ant-table-column-has-sorters:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: -2px;
+}

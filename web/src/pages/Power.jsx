@@ -2,7 +2,7 @@
 // power-over-time graph with battery gauge, generator & area consumption breakdown, and power switches.
 import {useMemo, useState} from 'react';
 import {Button, Card, Empty, Flex, Modal, Space, Table, Tag, Tooltip} from 'antd';
-import {BuildOutlined, EnvironmentOutlined, EyeOutlined} from '@ant-design/icons';
+import {AimOutlined, BuildOutlined, EyeOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
 import {fromSave, useCompanion} from '../companion.jsx';
@@ -142,7 +142,7 @@ function GeneratorModal({g, M, onClose, go}) {
                 </Flex>
             )}
             footer={firstAreaId ? (
-                <Button type="primary" icon={<EnvironmentOutlined/>} onClick={() => {
+                <Button type="primary" icon={<AimOutlined/>} onClick={() => {
                     onClose();
                     go('map', 'area:' + firstAreaId);
                 }}>Show on map</Button>
@@ -246,7 +246,7 @@ function AreaPowerModal({a, M, totalUsed, onClose, go}) {
                         onClose();
                         go('overview', 'area:' + a.key);
                     }}>Open factory</Button>
-                    <Button type="primary" icon={<EnvironmentOutlined/>} onClick={() => {
+                    <Button type="primary" icon={<AimOutlined/>} onClick={() => {
                         onClose();
                         go('map', 'area:' + a.key);
                     }}>Show on map</Button>
@@ -473,7 +473,7 @@ export default function Power({go}) {
                                 },
                                 onContextMenu: withContext([
                                     {key: 'open', icon: <EyeOutlined/>, label: 'Open details'},
-                                    ...(firstArea ? [{key: 'map', icon: <EnvironmentOutlined/>, label: 'Show on map'}] : []),
+                                    ...(firstArea ? [{key: 'map', icon: <AimOutlined/>, label: 'Show on map'}] : []),
                                 ], (k) => (k === 'map' ? go('map', 'area:' + firstArea) : setGenPick(g.key))),
                             };
                         }}
@@ -552,7 +552,7 @@ export default function Power({go}) {
                             onContextMenu: withContext([
                                 {key: 'open', icon: <EyeOutlined/>, label: 'Open details'},
                                 {key: 'factory', icon: <BuildOutlined/>, label: 'Open factory'},
-                                {key: 'map', icon: <EnvironmentOutlined/>, label: 'Show on map'},
+                                {key: 'map', icon: <AimOutlined/>, label: 'Show on map'},
                             ], (k) => {
                                 if (k === 'factory') go('overview', 'area:' + a.key);
                                 else if (k === 'map') go('map', 'area:' + a.key);
@@ -628,7 +628,7 @@ export default function Power({go}) {
                                             <Button
                                                 type="text"
                                                 size="small"
-                                                icon={<EnvironmentOutlined/>}
+                                                icon={<AimOutlined/>}
                                                 aria-label={`Show ${sw.name || 'switch'} on map`}
                                                 onClick={() => go('map', 'area:' + hit.id)}
                                             />

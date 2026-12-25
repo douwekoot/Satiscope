@@ -1,7 +1,7 @@
 // Overview: the whole save at a glance. It opens on six cards (OverviewCards.jsx); All factories lists every factory
 // (production areas, power plants, mining outposts and your own groups in localStorage sc-factories), sorted by state so
 // the ones that need attention come first. A factory opens its window from either view.
-import {Suspense, lazy, useMemo, useState} from 'react';
+import {Suspense, lazy, useMemo, useRef, useState} from 'react';
 import {
     App as AntApp,
     Button,
@@ -21,8 +21,7 @@ import {
     Tag,
 } from 'antd';
 import {
-    DeleteOutlined,
-    EnvironmentOutlined,
+    AimOutlined, DeleteOutlined,
     EyeOutlined,
     LeftOutlined,
     MedicineBoxOutlined,
@@ -241,7 +240,7 @@ function FactoryModal({f, M, onClose, onDelete, go, saved = false}) {
                                 go('doctor', topDiag.key);
                             }}>Open in Doctor</Button>
                         ) : null}
-                        <Button type="primary" icon={<EnvironmentOutlined/>} onClick={() => go('map', 'area:' + f.areas[0])}>
+                        <Button type="primary" icon={<AimOutlined/>} onClick={() => go('map', 'area:' + f.areas[0])}>
                             Show on map
                         </Button>
                     </Space>
@@ -571,6 +570,12 @@ const Legend = () => (
 export default function Overview({go}) {
     const {live, status, guest} = useCompanion();
     const [recap, setRecap] = useState(false);
+    const recapButton = useRef(null);
+    // The window is unmounted on close, so it cannot give focus back itself.
+    const closeRecap = () => {
+        setRecap(false);
+        setTimeout(() => recapButton.current?.focus());
+    };
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const cats = useCategories(M.world);
     const {message, modal} = AntApp.useApp();
@@ -597,7 +602,7 @@ export default function Overview({go}) {
     };
     const ctxItems = (f) => [
         {key: 'open', icon: <EyeOutlined/>, label: 'Open details'},
-        {key: 'map', icon: <EnvironmentOutlined/>, label: 'Show on map'},
+        {key: 'map', icon: <AimOutlined/>, label: 'Show on map'},
         ...(f.auto ? [] : [{type: 'divider'}, {key: 'delete', icon: <DeleteOutlined/>, label: 'Remove factory', danger: true}]),
     ];
     const ctxPick = (f, key) => {
@@ -717,7 +722,7 @@ export default function Overview({go}) {
                     {guest ? null : (
                         <>
                             <Button size="small" onClick={() => go('timeline')}>Timeline</Button>
-                            <Button size="small" onClick={() => setRecap(true)}>Recap</Button>
+                            <Button size="small" ref={recapButton} onClick={() => setRecap(true)}>Recap</Button>
                         </>
                     )}
                 </Flex>
@@ -736,7 +741,7 @@ export default function Overview({go}) {
                     onDelete={() => removeFactory(shown)}
                 />
             ) : null}
-            {recap ? <Suspense fallback={null}><SessionRecap open={recap} onClose={() => setRecap(false)}/></Suspense> : null}
+            {recap ? <Suspense fallback={null}><SessionRecap open={recap} onClose={closeRecap}/></Suspense> : null}
             <NewFactory
                 open={adding}
                 M={M}

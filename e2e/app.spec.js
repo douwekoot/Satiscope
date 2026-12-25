@@ -586,7 +586,7 @@ test('the power forecast shows on Power and as a Dashboard favourite', async ({p
     await expect(tile).toContainText('to limit');
     await expect(tile).toContainText('batteries 2 h 10 min left');
     await tile.click();
-    await expect(page.getByRole('heading', {name: 'Power'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Power', exact: true})).toBeVisible();
     await expect(page.locator('.forecast')).toBeVisible();
     await page.evaluate(() => localStorage.removeItem('sc-favs'));
     expect(errors).toEqual([]);
@@ -997,7 +997,7 @@ test('Resources lists items, shows a short item in one terse line, and the build
     await page.evaluate(() => ['sc-work-user', 'sc-res-check', 'sc-res-where'].forEach((k) => localStorage.removeItem(k)));
     await page.reload();
     await expect(page.getByRole('heading', {name: 'Resources'})).toBeVisible();
-    await expect(page.getByText('Short at full speed')).toBeVisible();
+    await expect(page.locator('.fig-l', {hasText: 'Short at full speed'})).toBeVisible();
     await page.locator('.ant-segmented-item', {hasText: 'Short'}).click();
     await expect(page.getByRole('row').filter({hasText: 'Short'}).first()).toBeVisible();
     // The lead is a size and an action, not a sentence.

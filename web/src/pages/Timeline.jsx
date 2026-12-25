@@ -2,8 +2,9 @@
 // from Overview. Host only.
 import {useState} from 'react';
 import {Button, Card, Empty, Flex, Segmented, Skeleton, Table} from 'antd';
-import {AimOutlined, ArrowLeftOutlined, CloseSquareOutlined, DatabaseOutlined, MinusOutlined, PlayCircleOutlined, ToolOutlined, WarningOutlined} from '@ant-design/icons';
+import {AimOutlined, ArrowLeftOutlined, DatabaseOutlined, MinusOutlined, PlayCircleOutlined, ToolOutlined} from '@ant-design/icons';
 import {Legend, TimeChart} from '../chart.jsx';
+import {Mark} from '../common.jsx';
 import {S} from '../history.jsx';
 import {useLog} from '../logdata.js';
 import {Figs} from '../parts.jsx';
@@ -12,7 +13,7 @@ import {C} from '../theme.js';
 
 const KINDS = {
     built: [ToolOutlined, C.text3, 'building'], removed: [MinusOutlined, C.text3, 'building'], session: [PlayCircleOutlined, C.text3, 'building'],
-    fuse: [WarningOutlined, C.orange, 'problems'], derailed: [CloseSquareOutlined, C.red, 'problems'], full: [DatabaseOutlined, C.orange, 'problems'],
+    fuse: ['red', null, 'problems'], derailed: ['derailed', null, 'problems'], full: [DatabaseOutlined, C.orange, 'problems'],
 };
 const SHOW = {derailed: 'train-', full: 'store:'};
 const RANGES = [{value: 'session', label: 'Last session'}, {value: '7', label: '7 days'}, {value: 'all', label: 'All'}];
@@ -113,6 +114,7 @@ export default function Timeline({go}) {
                                    {key: 't', width: 80, render: (_, e) => <span className="num sub">{new Date(e.t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</span>},
                                    {key: 'i', width: 32, render: (_, e) => {
                                        const [Icon, color] = KINDS[e.kind] ?? KINDS.built;
+                                       if (typeof Icon === 'string') return <Mark sev={Icon}/>; // the app's own state mark
                                        return <Icon style={{color}} aria-hidden="true"/>;
                                    }},
                                    {key: 'x', render: (_, e) => <>{textOf(e)[0]} <span className="sub">{textOf(e)[1]}</span></>},

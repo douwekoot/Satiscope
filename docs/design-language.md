@@ -100,14 +100,14 @@ Loss. Repeats of one kind fold into a "N more" row. Right in the card head: "N h
 list with "Show again", and Select. Arrow keys step through problems.
 
 Detail panel. Ant Card, small. Title: status icon, problem name, reference mark. Extra (right): small buttons Mark fixed
-and Snooze, then the primary "Show on map" (light fill, not orange). Body: "What to do" as one large sentence with a thin
+Snooze and Dismiss, then the primary "Show on map" (light fill, not orange). Body: "What to do" as one large sentence with a thin
 left rule (red only for no power and derailed, otherwise orange), then the facts as label and value on one wrapping line,
 the affected machines in a small Table, and a map crop that rings them and takes the height that is left. No Alert box.
 
-Problem actions. Always small buttons: Mark fixed (check icon) and Snooze (clock, opens a Popover with 15 minutes, 1
-hour, 4 hours, a time of day, and "Hide for good"). Mark fixed hides the problem until the game stops reporting it; if
-it comes back it shows again. A snooze ends at its time (a time of day already past means tomorrow). Hide for good stays
-until you choose "Show again" in the "N hidden" popover. All of it is remembered across reloads. After an action the
+Problem actions. Always small buttons, the same as a Doctor diagnosis: Mark fixed (check icon), Snooze (clock, for the
+time set in Settings, default 1 hour, with 15 minutes, 1 hour, 4 hours and 1 day in its arrow) and Dismiss. Mark fixed
+hides the problem until the game stops reporting it; if it comes back it shows again. A snooze ends at its time. Dismiss
+stays until you choose "Show again" in the "N hidden" popover. All of it is remembered across reloads. After an action the
 panel jumps to the next problem in the same type and an Ant message offers Undo.
 
 Select on the problem list turns on row checkboxes, shows "2 of 3 selected", and the same actions with counts ("Mark 2
@@ -143,7 +143,7 @@ are below full speed. Causes lists what holds machines back, most machines first
 and draws the way between them in orange with numbered steps; the card says the cause in one sentence, then predicted against
 measured speed and what its inputs need and get.
 
-Notifications. Two kinds, never mixed. In-app feedback (Mark fixed, Snooze, Hide for good, bulk actions) uses the Ant
+Notifications. Two kinds, never mixed. In-app feedback (Mark fixed, Snooze, Dismiss, bulk actions) uses the Ant
 message API, at most 3 stacked, about 6 seconds, with Undo as a small link-style Button inside the message (message has
 no action slot). Mark fixed is message.success, the others message.info. Alerts raised while the Satiscope window is not
 focused (fuse blown, batteries low or empty, train derailed, storage full) use the Ant notification API at the bottom

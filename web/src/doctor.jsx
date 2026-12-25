@@ -375,6 +375,7 @@ export function DiagActions({d, size = 'small'}) {
                 </Button>
                 <Dropdown
                     trigger={['click']}
+                    autoFocus
                     menu={{
                         items: SNOOZE_OPTIONS.map(([m, l]) => ({key: m, label: `For ${l}`})),
                         onClick: ({key}) => a.snooze(d, +key),

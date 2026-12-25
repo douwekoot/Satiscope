@@ -3,7 +3,7 @@
 // what goes in, its right side what comes out. Picking an item colours the part of every ribbon that ends up in it.
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {AutoComplete, Button, Card, Empty, Flex, Grid, Input, Select, Segmented, Switch} from 'antd';
-import {ArrowLeftOutlined, EnvironmentOutlined, SearchOutlined} from '@ant-design/icons';
+import {AimOutlined, ArrowLeftOutlined, SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {Mark, fmt} from '../common.jsx';
 import {buildModel, needsAttn, RULES} from '../model.jsx';
@@ -173,7 +173,7 @@ export default function Flow({go}) {
                 <Flex gap={8} wrap>
                     {diag ? <Button size="small" onClick={() => go('doctor', diag.key)}>Open in Doctor</Button> : null}
                     {row ? <Button size="small" onClick={() => go('resources', `item:${pick}`)}>Open in Resources</Button> : null}
-                    {guest && pick !== GEN ? null : <Button size="small" type="primary" icon={<EnvironmentOutlined/>} disabled={!ids.length} onClick={() => go('map', `ids:${ids.join(',')}`)}>Show on map</Button>}
+                    {guest && pick !== GEN ? null : <Button size="small" type="primary" icon={<AimOutlined/>} disabled={!ids.length} onClick={() => go('map', `ids:${ids.join(',')}`)}>Show on map</Button>}
                 </Flex>
             )}>
                 <div className="flowcols">

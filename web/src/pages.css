@@ -43,11 +43,17 @@
     min-width: 0;
 }
 
+/* The Server head keeps its button inside its status line: stretched like the others. */
+.content > .pagehead > .ant-flex:last-child > .ant-flex[role="status"] {
+    align-self: stretch;
+}
+
 .pagehead .status {
     padding: 0 16px;
 }
 
-.content > .pagehead > .ant-flex:last-child > .ant-btn {
+.content > .pagehead > .ant-flex:last-child > .ant-btn,
+.content > .pagehead > .ant-flex:last-child > .ant-flex[role="status"] > .ant-btn {
     height: auto;
     min-height: 47px;
     align-self: stretch;
@@ -58,7 +64,8 @@
     box-shadow: none;
 }
 
-.content > .pagehead > .ant-flex:last-child > .ant-btn:hover {
+.content > .pagehead > .ant-flex:last-child > .ant-btn:hover,
+.content > .pagehead > .ant-flex:last-child > .ant-flex[role="status"] > .ant-btn:hover {
     background: var(--raised) !important;
 }
 
@@ -1229,4 +1236,67 @@ button.fig:hover {
     display: block;
     margin-left: 0;
     line-height: 16px;
+}
+
+/* ---- narrow windows ---- */
+/* On a phone a name wraps instead of being cut: two rows that both read "Starved o…" tell nothing apart. */
+@media (max-width: 599px) {
+    .pname > span:not(.anticon, .ref, .sub), .linerow-a, .linerow-b, .linerow .sub {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .linerow {
+        flex-wrap: wrap;
+    }
+
+    .linerow-b {
+        flex: 1 1 10em;
+    }
+
+    .content .ant-table-cell-ellipsis {
+        overflow: visible;
+        white-space: normal;
+        text-overflow: clip;
+    }
+
+    .ovcard .sub, .ovcard header .sub {
+        white-space: normal;
+    }
+}
+
+/* Down to 320 px (WCAG reflow) toolbars wrap instead of pushing the page sideways. */
+@media (max-width: 400px) {
+    .content .ant-card-head-wrapper {
+        flex-wrap: wrap;
+    }
+
+    .content .ant-card-extra {
+        max-width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .content .ant-segmented {
+        max-width: 100%;
+    }
+
+    .content .ant-segmented-group {
+        flex-wrap: wrap;
+    }
+
+    .content .mapbar-end {
+        flex-wrap: wrap;
+    }
+
+    .content .setrow {
+        flex-wrap: wrap;
+    }
+
+    .content .setctl {
+        max-width: 100%;
+    }
+
+    .content .ant-card-extra .ant-flex, .content .ant-card-head .ant-flex {
+        flex-wrap: wrap;
+    }
 }

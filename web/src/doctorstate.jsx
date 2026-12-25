@@ -1,5 +1,5 @@
 // What you do with a doctor diagnosis, kept in the browser like the Dashboard's problem list:
-// - Resolve, Snooze and Dismiss use the same remembered list as Mark fixed, Snooze and Hide for good (`sc-hidden`, key
+// - Resolve, Snooze and Dismiss use the same remembered list as Mark fixed, Snooze and Dismiss (`sc-hidden`, key
 //   `doc-<diagnosis key>`), so a diagnosis hidden here is hidden on the Dashboard too.
 //   Resolve ends when the doctor stops reporting the diagnosis (it returns as new if it comes back). Snooze ends at
 //   its time, default 1 hour (setting `sc-doc-snooze`, minutes, on the Settings page). Dismiss stays until restored.
@@ -20,9 +20,14 @@ export const SNOOZE_DEFAULT = 60;
 export const fixKey = (diag, i) => `fix:${diag}:${i}`;
 export const hidKey = (diag) => `doc-${diag}`;
 export const hiddenNow = (h, now = Date.now()) => !!h && !(h.how === 'snoozed' && h.at && h.at <= now);
+/* A snooze as it is stored: the time of day to show and the moment it ends. */
+export const snoozeUntil = (mins) => {
+    const at = dayjs().add(mins, 'minute');
+    return {label: at.format('HH:mm'), at: at.valueOf()};
+};
 export const minLabel = (m) => (SNOOZE_OPTIONS.find(([v]) => v === m) || [m, `${m} min`])[1];
 export const isEitherFix = (d) => (d?.fixes?.length || 0) > 1 && d.fixes.slice(1).some(([w]) => /^Or\b/i.test(w || ''));
-const HOW = {fixed: 'Marked fixed', snoozed: 'Snoozed', hidden: 'Hidden for good'};
+const HOW = {fixed: 'Marked fixed', snoozed: 'Snoozed', hidden: 'Dismissed'};
 export const HOW_LABEL = HOW;
 
 /* Resolve, snooze, dismiss and restore one diagnosis, each with a message and Undo. */
@@ -45,8 +50,8 @@ export function useDoctorActions() {
     };
     const resolve = (d) => apply(d, 'fixed', null, 'It comes back if the doctor still finds it.');
     const snooze = (d, mins = snoozeMin) => {
-        const at = dayjs().add(mins, 'minute');
-        apply(d, 'snoozed', {label: at.format('HH:mm'), at: at.valueOf()}, `Hidden until ${at.format('HH:mm')}.`);
+        const until = snoozeUntil(mins);
+        apply(d, 'snoozed', until, `Hidden until ${until.label}.`);
     };
     const dismiss = (d) => apply(d, 'hidden', null, 'Hidden until you restore it.');
     const restore = (d) => {

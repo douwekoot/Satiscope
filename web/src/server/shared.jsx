@@ -103,10 +103,10 @@ export function ServerHead() {
             <Icon style={{color}} aria-hidden="true"/>
             <b>{label}</b>
             <span className="sub">{[s.state?.session, fresh].filter(Boolean).join(', ')}</span>
-            <Button icon={<ReloadOutlined/>} loading={busy} aria-label="Refresh" onClick={() => {
+            <Button icon={<ReloadOutlined/>} loading={busy} onClick={() => {
                 setBusy(true);
                 act('refresh').finally(() => setBusy(false));
-            }}/>
+            }}>Refresh</Button>
         </Flex>
     );
 }
