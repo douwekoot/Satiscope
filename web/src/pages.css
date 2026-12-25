@@ -1,6 +1,6 @@
 /* Page layouts and the parts of parts.jsx. From 1100 px up a page is one window high: its columns fill the window and
-   each card scrolls inside. Narrower, everything stacks and the page scrolls. Cards share their borders, so a page reads
-   as one field of tiles, like the website. The side menus and the title bar are not touched here. */
+   each card scrolls inside. Narrower, everything stacks and the page scrolls. The side menus and the title bar are not
+   touched here. The spacing between cards is set at the end of the file. */
 
 /* Titles: the website's wide Roboto Flex. The brand and the menus stay Roboto. */
 .pagehead h1, .sband h2 {
@@ -1298,5 +1298,50 @@ button.fig:hover {
 
     .content .ant-card-extra .ant-flex, .content .ant-card-head .ant-flex {
         flex-wrap: wrap;
+    }
+}
+
+/* ---- spaced boxes (Douwe, 2026-12-25) ----
+   Every page's cards stand apart with their own border, as on Server, Multiplayer, Timeline and Rebuild. This replaces
+   the shared borders above. The Map, Simple mode and Settings' rows are not boxes and keep their layout. */
+.content > .pgfill, .content > .stack:has(> .pgthree, > .pgsplit), .content > .workgrid {
+    box-sizing: border-box;
+    padding: 24px;
+    gap: 12px;
+}
+
+/* A page's toolbar stays a band under the page head, edge to edge. */
+.content > :is(.pgfill, .stack) > .pgtools:first-child {
+    margin: -24px -24px 0;
+}
+
+.pgtwo, .pgthree, .ovcards {
+    gap: 12px;
+}
+
+:is(.pgfill, .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
+.pgtwo-sp .ant-card, .pgfill > .figs, .stack:has(> .pgthree, > .pgsplit) > .figs {
+    border-width: 1px;
+}
+
+@media (min-width: 1100px) {
+    /* The drag bar sits in the gap between the two boxes. */
+    .pgtwo-sp .ant-splitter-panel:first-of-type > div {
+        padding-right: 6px !important;
+    }
+
+    .pgtwo-sp .ant-splitter-panel:last-of-type > div {
+        box-sizing: border-box;
+        padding-left: 6px !important;
+    }
+}
+
+@media (max-width: 767px) {
+    .content > .pgfill, .content > .stack:has(> .pgthree, > .pgsplit), .content > .workgrid {
+        padding: 12px;
+    }
+
+    .content > :is(.pgfill, .stack) > .pgtools:first-child {
+        margin: -12px -12px 0;
     }
 }
