@@ -77,9 +77,9 @@ Compatible with any world and any mod list with FRM installed. Not affiliated wi
 
 ### Prerequisites
 
-* Windows 10 or 11 with Satisfactory 1.0 or later
+* Windows 10 or 11
+* Satisfactory 1.0 or later
 * [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (included in installer)
-* From source only: [Node.js](https://nodejs.org/) 22.13 or later (24 recommended)
 
 ### Installer (recommended)
 
