@@ -17,6 +17,7 @@ import {useNodeIcons} from '../map/nodeicons.js';
 import {useWorldBg} from '../map/worldbg.js';
 import {turnBetween} from '../map/zoom.js';
 import {LAYERS0} from '../shared.js';
+import {useMotion} from '../motion.js';
 
 const NONE = new Set();
 const OVERLAY0 = {enabled: true, size: 260, viewM: 800, shape: 'round', clickThrough: false, turn: false};
@@ -93,6 +94,8 @@ export default function OverlayView() {
     // the drawn position and facing ease toward the newest sample. Nothing is predicted: it never goes beyond the data.
     const sm = useRef({s: null, cur: null, rot: null, turn: o.turn});
     sm.current.turn = o.turn;
+    const [motion] = useMotion();
+    sm.current.still = motion === 'off';
     useEffect(() => {
         if (px == null) return;
         const now = performance.now();
@@ -115,11 +118,11 @@ export default function OverlayView() {
             if (!m.s) return;
             const tx = m.s.x;
             const ty = m.s.y;
-            const a = 1 - Math.exp(-dt / 0.22);
+            const a = m.still ? 1 : 1 - Math.exp(-dt / 0.22);
             m.cur.x += (tx - m.cur.x) * a;
             m.cur.y += (ty - m.cur.y) * a;
             const dr = turnBetween(m.rot, m.s.r);
-            m.rot += dr * (1 - Math.exp(-dt / 0.1));
+            m.rot += dr * (m.still ? 1 : 1 - Math.exp(-dt / 0.1));
             const v = canvas.current?.view();
             if (v && Math.hypot(v.cx - m.cur.x, v.cy - m.cur.y) * v.scale > 0.1) canvas.current.centerOn([m.cur.x, m.cur.y]); // a still player draws nothing
             if (mapEl.current) mapEl.current.style.transform = `rotate(${m.turn ? -m.rot : 0}deg)`;
