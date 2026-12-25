@@ -32,7 +32,6 @@ import {
     EyeInvisibleOutlined,
     EyeOutlined,
     MedicineBoxOutlined,
-    CompressOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {withContext} from '../contextmenu.jsx';
@@ -486,7 +485,6 @@ function DetailPanel({M, s, go, curKey, onAct, narrow}) {
 
 /* ---------- Page ---------- */
 export default function Dashboard({go}) {
-    const [, setSimple] = useStore('sc-simple', false);
     const {message: msg} = AntApp.useApp();
     const narrow = !Grid.useBreakpoint().md;
     const c = useCompanion();
@@ -565,14 +563,7 @@ export default function Dashboard({go}) {
     const s = selection(cur, M);
 
     return (
-        <div className="pgfill">
-            <Flex className="pgtools pgright">
-                <div className="btntrack">
-                    <Tooltip title="Only the problems and a few figures, for a window beside the game">
-                        <Button type="text" icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
-                    </Tooltip>
-                </div>
-            </Flex>
+        <div className="pgfill edge">
             <Band M={M} list={list}/>
             <Figures M={M} sel={cur.startsWith('short-') ? 'supply' : cur}
                      onSel={(id) => (id === 'page:power' ? go('power') : id === 'map:players' ? go('map') : pick(id))}/>

@@ -45,7 +45,7 @@ Dark only. Roboto for text, Roboto Flex for titles. Values live in `theme.js`.
 Type: 13 px body, 12 px captions and labels, 20 px page title and 14 px card titles in Roboto Flex (wide: `font-stretch` 125% and 112%), 18 px figures, 16 px brand (Roboto). Every figure uses
 `font-variant-numeric: tabular-nums` (`.num`), right-aligned in tables.
 Shape: square corners everywhere. Only the side menus and the title bar buttons keep a radius (6), and round dots stay round. Controls 30 px high, 24 px when small.
-Spacing: 4, 8, 12, 16, 24 only. Cards are spaced boxes, each with its own border, 12 px apart and 24 px from the edge (12 px on a phone). Resources is the exception: it runs edge to edge, its cards sharing borders.
+Spacing: 4, 8, 12, 16, 24 only. Cards are spaced boxes, each with its own border, 12 px apart and 24 px from the edge (12 px on a phone). Dashboard and Resources are the exceptions: they run edge to edge, their cards sharing borders.
 Motion: off (`motion: false`). Only exception: the 150 ms check pop on Mark fixed. Respect `prefers-reduced-motion`.
 Colours of the in-game power graph (Consumption orange, Max consumption cyan, Capacity light grey) are the one sanctioned exception to the
 colour rules, inside that chart only.
@@ -207,7 +207,7 @@ with a mark and words), then Open details. It has search, Problems only and New 
 
 ### 4.7 Pages
 
-Full width, no maximum. Page head: title left, status line and Refresh right; a page's own buttons go in a `.pgtools` row below it. From
+Full width, no maximum. Page head: title left, status line and Refresh right; a page's own buttons go in a `.pgtools` row below it. One exception: the Dashboard's Simple button sits in the head, left of Refresh (Douwe, 2026-12-25). From
 1100 px a page is one window high: its columns fill the window and scroll inside their card; narrower it stacks and the
 page scrolls. Dashboard order: status band, figure strip, problem list beside its detail. Transport is one list of
 trains, vehicles, ports and stations. Resources has two views, Items and Containers (`#/storage`); there is no Storage
@@ -222,6 +222,8 @@ page. Simple mode is one window high with no scroll.
 - No taglines, card subtitles, footnotes or "how this works" lines. Keep only labels, empty states, errors and the one
   "What to do".
 - Buttons say the action ("Mark fixed", "Show on map"), not "OK" or "Submit".
+- No native `title` that only repeats a control's own text (`web/src/notitles.js` removes the ones Ant Design adds). An icon button
+  gets its name from `aria-label`.
 - Errors say what failed and what to do. Empty states are one sentence.
 - Nothing about AI. Tips are rules.
 

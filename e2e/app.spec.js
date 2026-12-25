@@ -67,7 +67,7 @@ test('right click opens the app menu, Go to changes page, and text fields keep t
     await expect(menu.getByText('Copy link to this page')).toBeVisible();
     await menu.getByText('Go to').hover();
     await page.locator('.ant-dropdown-menu-submenu-popup:visible').getByText('Power', {exact: true}).click();
-    await expect(page.getByRole('heading', {name: 'Power'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Power', exact: true})).toBeVisible();
     await page.keyboard.press('Escape');
     await page.goto('/#/work');
     await page.getByPlaceholder(/Add a task/).click({button: 'right'});

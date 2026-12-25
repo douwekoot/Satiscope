@@ -19,6 +19,7 @@ import {
     BarChartOutlined,
     CloudServerOutlined,
     CompassOutlined,
+    CompressOutlined,
     NodeIndexOutlined,
     ExpandOutlined,
     ExperimentOutlined,
@@ -503,6 +504,11 @@ function Shell() {
                 </Flex>
                 <Flex align="center" gap={12} wrap>
                     {page === 'server' ? <ServerHead/> : <StatusLine onWorlds={openWorlds}/>}
+                    {page === 'dashboard' ? (
+                        <Tooltip title="Only the problems and a few figures, for a window beside the game">
+                            <Button icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
+                        </Tooltip>
+                    ) : null}
                     {page === 'server' || guest ? null : <Button icon={<ReloadOutlined/>} loading={c.refreshing} onClick={c.refresh}
                                                        aria-label="Refresh">Refresh</Button>}
                 </Flex>
