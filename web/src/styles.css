@@ -2048,9 +2048,10 @@ button.sw:hover {
     flex: 1;
 }
 
-/* The shown world in the switcher is orange (Douwe, 2026-12-25), not the teal selection colour. */
-.swmenu .ant-dropdown-menu-item-selected,
-.swmenu .ant-dropdown-menu-item-selected .swcheck {
+/* The shown world in the switcher is orange (Douwe, 2026-12-25), not the teal selection colour. Antd's own
+   selected-item rule is three classes deep, so this one is four. */
+.swmenu.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-selected,
+.swmenu.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-selected .swcheck {
     color: var(--orange);
 }
 
