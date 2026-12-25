@@ -76,7 +76,7 @@ export default function Analytics() {
                            ]}/>
                 </Card>
             </Flex>
-            <Card size="small" title="Where each train's time goes" extra={<Flex gap={14}>{PARTS.map(([k, label, style]) => (
+            <Card size="small" title="Time breakdown" extra={<Flex gap={14}>{PARTS.map(([k, label, style]) => (
                 <Flex key={k} align="center" gap={6} className="sub"><span style={{width: 12, height: 10, ...style}}/>{label}</Flex>))}</Flex>}>
                 <Flex vertical gap={8}>
                     {d.trains.map((t) => (
