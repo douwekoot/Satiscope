@@ -44,9 +44,35 @@ import buildingFactory2 from '@tabler/icons/outline/building-factory-2.svg?raw';
 import bolt from '@tabler/icons/outline/bolt.svg?raw';
 import settings from '@tabler/icons/outline/settings.svg?raw';
 import pick from '@tabler/icons/outline/pick.svg?raw';
+import icArrowBarToRight from '@tabler/icons/outline/arrow-bar-to-right.svg?raw';
+import icGauge from '@tabler/icons/outline/gauge.svg?raw';
+import icBattery2 from '@tabler/icons/outline/battery-2.svg?raw';
+import icChartLine from '@tabler/icons/outline/chart-line.svg?raw';
+import icEngine from '@tabler/icons/outline/engine.svg?raw';
+import icPlugOff from '@tabler/icons/outline/plug-off.svg?raw';
+import icPlayerPause from '@tabler/icons/outline/player-pause.svg?raw';
+import icPlayerStop from '@tabler/icons/outline/player-stop.svg?raw';
+import icPackageOff from '@tabler/icons/outline/package-off.svg?raw';
+import icPackages from '@tabler/icons/outline/packages.svg?raw';
+import icTrain from '@tabler/icons/outline/train.svg?raw';
+import icTruck from '@tabler/icons/outline/truck.svg?raw';
+import icTicket from '@tabler/icons/outline/ticket.svg?raw';
 
 export const hasTabler = (name) => Object.prototype.hasOwnProperty.call(RAW, name);
 const RAW = {
+    'arrow-bar-to-right': icArrowBarToRight,
+    'gauge': icGauge,
+    'battery-2': icBattery2,
+    'chart-line': icChartLine,
+    'engine': icEngine,
+    'plug-off': icPlugOff,
+    'player-pause': icPlayerPause,
+    'player-stop': icPlayerStop,
+    'package-off': icPackageOff,
+    'packages': icPackages,
+    'train': icTrain,
+    'truck': icTruck,
+    'ticket': icTicket,
     puzzle,
     'rosette-discount-check': verified,
     'building-factory-2': buildingFactory2,

@@ -28,7 +28,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch.
 - Agent docs: `docs/agent-context.md` (who does what for Antigravity and Claude), `docs/decisions.md`.
 - v3 UI clean-up on Dashboard, Power, Transport, Resources and Settings (69a89cd, by Antigravity).
 - Satisfactory Tools link and `.sft` plan import with plan versus reality (Resources > Plans).
-- Doctor > Improvements, Overview > Timeline and Flow, Transport > Analytics.
+- Doctor > Improvements, Overview > Timeline and Flow, Transport > Analytics (vehicle and drone figures: demo data only, not tried in the game).
 - Work task assignment, per-player stats and join/leave alerts.
 - Server screens for mods, uptime, players and admin, the live factory from the server, and starting it over SSH.
 - Save repair: move a stuck player to the HUB, in a copy of the save.
