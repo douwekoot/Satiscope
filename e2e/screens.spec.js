@@ -40,7 +40,7 @@ test('Transport analytics shows routes, stops and where each train spends its ti
     await expect(page.getByText('Median round trip')).toBeVisible();
     await expect(page.getByText('Stops, longest wait first')).toBeVisible();
     await expect(page.getByRole('cell', {name: /Oil Refinery/}).first()).toBeVisible();
-    await expect(page.getByText("Where each train's time goes")).toBeVisible();
+    await expect(page.getByText('Time breakdown')).toBeVisible();
     await page.getByRole('radiogroup', {name: 'Period'}).getByText('30 days').click();
     await expect(page.getByText('Median round trip')).toBeVisible();
     expect(errors).toEqual([]);

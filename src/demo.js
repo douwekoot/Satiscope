@@ -206,7 +206,7 @@ const DEMO_BUILDS = [
 ];
 const DEMO_OUTAGE = {hoursAgo: 29, mins: 100}; // one long power cut, so the machine graph has a deep dip
 
-/** Made-up events and train visits for the Timeline and Transport analytics. Coal Depot gets slower over the days. */
+/** Made-up events and train, vehicle and drone visits for the Timeline and Transport analytics. Coal Depot gets slower over the days. */
 function seedDemoLog(store, {days, now, fx}) {
     const ids = (list, from, n) => list.slice(from, from + n).map((x) => x.ID); // real ids, so Show on map finds them
     const trainId = fx.getTrains.find((t) => t.Name === 'Coal 2')?.ID ?? fx.getTrains[0]?.ID;
@@ -227,6 +227,8 @@ function seedDemoLog(store, {days, now, fx}) {
         {stops: ['Coal Depot', 'Coal Power'], trains: ['Coal 1', 'Coal 2', 'Coal 3'], travel: 230},
         {stops: ['Iron Hub', 'Main factory'], trains: ['Iron 1', 'Iron 2'], travel: 160},
         {stops: ['Oil Refinery', 'Plastic Plant'], trains: ['Oil 1'], travel: 120},
+        {stops: ['Iron Mine', 'Main factory'], trains: ['Truck 1', 'Truck 2'], travel: 140, kind: 'vehicle:'},
+        {stops: ['Arlanda', 'Kiruna'], trains: ['Drone 1'], travel: 90, kind: 'drone:'},
     ];
     const visits = [];
     for (const r of routes) r.trains.forEach((name, n) => {
@@ -234,11 +236,11 @@ function seedDemoLog(store, {days, now, fx}) {
         for (let k = 0; t < now; k++) {
             const stop = r.stops[k % r.stops.length];
             const age = 1 - (now - t) / (days * 86400000); // 0 at the start, 1 now
-            const wait = stop === 'Coal Depot' ? Math.round(40 + 110 * age + 10 * (k % 3)) : 15 + 5 * (k % 4);
+            const wait = r.kind === 'drone:' ? 0 : stop === 'Coal Depot' ? Math.round(40 + 110 * age + 10 * (k % 3)) : 15 + 5 * (k % 4);
             const travel = r.travel + 6 * (k % 3);
             const load = 45 + 3 * (k % 5);
             t += (travel + wait + load) * 1000;
-            if (t < now) visits.push({t, train: `demo-${name}`, name, route: r.stops.join('\n'), stop, travel, wait, load});
+            if (t < now) visits.push({t, train: `${r.kind ?? ''}demo-${name}`, name, route: r.stops.join('\n'), stop, travel, wait, load});
         }
     });
     store.log({visits: visits.sort((a, b) => a.t - b.t)});

@@ -48,6 +48,8 @@ import {Figs, StatusBand, useWide} from '../parts.jsx';
 import {useStore} from '../store.js';
 import {undoHidden} from '../hidden.js';
 import {forecastFig, useForecast} from '../forecast.jsx';
+import {useWorkList} from '../workdata.js';
+import {eta} from '../shared.js';
 
 const {Text} = Typography;
 const HOW = {fixed: 'Marked fixed', snoozed: 'Snoozed', hidden: 'Hidden for good'};
@@ -70,12 +72,32 @@ const problemPick = (key, onAct) => {
 };
 
 /* ---------- Favourites ---------- */
-const FIGS = [
-    ['power', 'Consumption'], ['machines', 'Machines producing'], ['supply', 'Items short'], ['trains', 'Trains moving'], ['storage', 'Storage full'],
-    ['forecast', 'Power forecast'], ['generators', 'Generators running'], ['areas', 'Areas with problems'], ['players', 'Players online'],
+// Grouped as the picker lists them. Each has an icon for when the bar has no room for the names.
+const FIG_GROUPS = [
+    ['Power', [
+        ['power', 'Consumption', 'bolt'], ['peak', 'Max consumption', 'arrow-bar-to-right'], ['free', 'Free capacity', 'gauge'],
+        ['batteries', 'Batteries', 'battery-2'], ['forecast', 'Power forecast', 'chart-line'], ['generators', 'Generators running', 'engine'],
+    ]],
+    ['Factory', [
+        ['machines', 'Machines producing', 'building-factory-2'], ['unpowered', 'Machines without power', 'plug-off'],
+        ['idle', 'Machines idle', 'player-pause'], ['backed', 'Machines backed up', 'arrow-bar-down'], ['extractors', 'Extractors running', 'pick'],
+    ]],
+    ['Problems and items', [
+        ['problems', 'Problems', 'alert-triangle'], ['areas', 'Areas with problems', 'map-2'], ['supply', 'Items short', 'package-off'],
+        ['storage', 'Storage full', 'packages'],
+    ]],
+    ['Transport', [
+        ['trains', 'Trains moving', 'train'], ['stopped', 'Trains stopped', 'player-stop'], ['derailed', 'Trains derailed', 'x'],
+        ['vehicles', 'Vehicles moving', 'truck'],
+    ]],
+    ['Other', [
+        ['sinkrate', 'Sink points per minute', 'coins'], ['coupons', 'Sink coupons', 'ticket'], ['coupon', 'Next coupon in', 'hourglass'],
+        ['tasks', 'Open tasks', 'list-check'], ['players', 'Players online', 'users'],
+    ]],
 ];
+const FIGS = FIG_GROUPS.flatMap(([, f]) => f);
 const FAV_DEFAULT = ['power', 'machines', 'supply', 'trains', 'storage'];
-const FAV_MAX = 6;
+const FAV_MAX = 12;
 const loadFavs = () => {
     try {
         const v = JSON.parse(localStorage.getItem('sc-favs'));
@@ -85,7 +107,7 @@ const loadFavs = () => {
     return FAV_DEFAULT;
 };
 
-function Figures({M, sel, onSel}) {
+function Figures({M, sel, onSel, problems}) {
     const [favs, setFavsRaw] = useState(loadFavs);
     const setFavs = (v) => {
         setFavsRaw(v);
@@ -95,47 +117,90 @@ function Figures({M, sel, onSel}) {
         }
     };
     const fc = useForecast();
+    const sink = useCompanion().live?.sink;
+    const work = useWorkList(M);
     const s = M.summary;
     const p = M.power;
     const trip = M.issues.find((i) => i.key.startsWith('fuse-'));
     const nShort = M.short.length - M.attnShort.length;
+    const noPower = {value: '—', sub: M.estimate ? 'Live data only' : null};
+    const count = (list, state) => list.filter((x) => x.state === state).length;
+    const share = (n, total) => ({value: n, of: ` / ${total}`});
+    const battery = fc?.battery && fc.battery.state !== 'none' ? fc.battery : null;
     const BODY = {
         power: p
             ? {value: fmt(p.used), of: ` / ${fmt(p.cap)} MW`, sub: trip ? <span style={{color: C.red}}>Fuse tripped †</span> : null}
-            : {value: '—', sub: M.estimate ? 'Live data only' : null},
-        machines: {value: s.producing, of: ` / ${s.machines}`},
-        supply: {value: M.attnShort.length, sub: [nShort ? `${nShort} small` : '', M.estimate ? 'estimate' : ''].filter(Boolean).join(', ')},
-        trains: {value: s.moving, of: ` / ${s.trains}`},
-        storage: {value: s.storageFull, of: ` / ${s.storage}`},
+            : noPower,
+        peak: p ? {value: fmt(p.peak), of: ' MW', sub: p.peak > p.cap ? <span style={{color: C.orange}}>above capacity</span> : null} : noPower,
+        free: p ? {value: fmt(Math.max(0, p.cap - p.used)), of: ' MW'} : noPower,
+        batteries: battery ? {value: fmt(battery.pct), of: '%', sub: battery.state} : {value: '—'},
         forecast: forecastFig(fc),
-        generators: {value: M.generators.filter((g) => g.state === 'producing').length, of: ` / ${M.generators.length}`},
-        areas: {value: new Set(M.issues.filter((i) => i.area).map((i) => i.area)).size, of: ` / ${M.areas.length}`},
-        players: {value: M.players.filter((x) => x.online).length, of: ` / ${M.players.length}`},
+        generators: share(count(M.generators, 'producing'), M.generators.length),
+        machines: share(s.producing, s.machines),
+        unpowered: share(s.unpowered, s.machines),
+        idle: share(s.idle, s.machines),
+        backed: share(s.backed, s.machines),
+        extractors: share(count(M.extractors, 'producing'), M.extractors.length),
+        problems: {value: problems},
+        areas: share(new Set(M.issues.filter((i) => i.area).map((i) => i.area)).size, M.areas.length),
+        supply: {value: M.attnShort.length, sub: [nShort ? `${nShort} small` : '', M.estimate ? 'estimate' : ''].filter(Boolean).join(', ')},
+        storage: share(s.storageFull, s.storage),
+        trains: share(s.moving, s.trains),
+        stopped: share(s.stuck, s.trains),
+        derailed: share(M.trains.filter((t) => t.derailed).length, s.trains),
+        vehicles: share(count(M.vehicles, 'moving'), M.vehicles.length),
+        sinkrate: {value: sink?.perMin == null ? '—' : fmt(sink.perMin)},
+        coupons: {value: sink ? fmt(sink.coupons) : '—'},
+        coupon: {value: eta(sink?.etaMin)},
+        // Your own tasks, not the suggested ones (those follow the rules and are never all done).
+        tasks: {value: work.all.filter((t) => !t.rule && !work.done[t.key]).length},
+        players: share(M.players.filter((x) => x.online).length, M.players.length),
     };
     const target = {
         power: trip ? trip.key : 'power',
+        peak: 'power',
+        free: 'power',
+        batteries: 'page:power',
         forecast: 'page:power',
         generators: 'power',
+        unpowered: 'machines',
+        idle: 'machines',
+        backed: 'machines',
+        extractors: 'machines',
+        problems: M.ORDER[0]?.key ?? 'machines',
         areas: M.ORDER[0]?.key ?? 'machines',
+        stopped: 'trains',
+        derailed: 'trains',
+        vehicles: 'page:trains',
+        sinkrate: 'page:sink',
+        coupons: 'page:sink',
+        coupon: 'page:sink',
+        tasks: 'page:work',
         players: 'map:players'
     };
+    const shown = favs.filter((id) => BODY[id]);
+    // Several figures can open the same thing; only the first of them is underlined.
+    const lit = shown.find((id) => (target[id] || id) === sel);
     const picker = (
-        <Flex vertical gap={8} style={{width: 240}}>
+        <Flex vertical gap={8} className="favpick">
             <Checkbox.Group value={favs} onChange={(v) => setFavs(FIGS.map(([k]) => k).filter((k) => v.includes(k)))}>
-                <Flex vertical gap={6}>{FIGS.map(([k, l]) => <Checkbox key={k} value={k}
-                                                                       disabled={!favs.includes(k) && favs.length >= FAV_MAX}>{l}</Checkbox>)}</Flex>
+                <div className="favcols">{FIG_GROUPS.map(([title, figs]) => <Flex vertical gap={6} key={title}>
+                    <Text type="secondary" style={{fontSize: 12}}>{title}</Text>
+                    {figs.map(([k, l]) => <Checkbox key={k} value={k} disabled={!favs.includes(k) && shown.length >= FAV_MAX}>{l}</Checkbox>)}
+                </Flex>)}</div>
             </Checkbox.Group>
             <Divider style={{margin: '4px 0'}}/>
             <Flex justify="space-between"><Button size="small" type="text"
                                                   onClick={() => setFavs(FAV_DEFAULT)}>Reset</Button><Text
-                type="secondary" style={{fontSize: 12}}>{favs.length} of {FAV_MAX}</Text></Flex>
+                type="secondary" style={{fontSize: 12}}>{shown.length} of {FAV_MAX}</Text></Flex>
         </Flex>
     );
     return (
-        <Figs items={favs.filter((id) => BODY[id]).map((id) => {
+        <Figs fit items={shown.map((id) => {
             const to = target[id] || id;
+            const [, label, icon] = FIGS.find(([k]) => k === id);
             return {
-                k: id, label: FIGS.find(([k]) => k === id)[1], ...BODY[id], on: sel === to, onClick: () => onSel(to),
+                k: id, label, icon: <Tabler name={icon} size={16}/>, ...BODY[id], on: lit === id, onClick: () => onSel(to),
                 menu: [[
                     {key: 'open', icon: <EyeOutlined/>, label: 'Open details'},
                     {key: 'remove', icon: <EyeInvisibleOutlined/>, label: 'Remove from favourites'},
@@ -565,8 +630,8 @@ export default function Dashboard({go}) {
     return (
         <div className="pgfill edge">
             <Band M={M} list={list}/>
-            <Figures M={M} sel={cur.startsWith('short-') ? 'supply' : cur}
-                     onSel={(id) => (id === 'page:power' ? go('power') : id === 'map:players' ? go('map') : pick(id))}/>
+            <Figures M={M} problems={list.length} sel={cur.startsWith('short-') ? 'supply' : cur}
+                     onSel={(id) => (id.startsWith('page:') ? go(id.slice(5)) : id === 'map:players' ? go('map') : pick(id))}/>
             {M.offline ?
                 <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Game not running"/></Card> :
                 <section id="detail-d" className="pgsplit" aria-label="Problems">
