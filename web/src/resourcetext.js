@@ -22,3 +22,12 @@ export function needLine(n) {
 export function taskText(line, where) {
     return where ? `${line} (${where})` : line;
 }
+
+/* The Work task of one plan target. Plans with the same name (unnamed ones become "Plan 1") are told apart by their file,
+   and by their place in it. `plans`: every plan on the page. */
+export function planTaskKey(p, item, plans) {
+    const same = plans.filter((x) => x.name === p.name);
+    if (same.length < 2) return `plan:${p.name}:${item}`;
+    const n = same.filter((x) => x.file === p.file).indexOf(p);
+    return `plan:${p.file}:${p.name}${n > 0 ? ` (${n + 1})` : ''}:${item}`;
+}

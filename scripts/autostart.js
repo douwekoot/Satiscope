@@ -33,7 +33,7 @@ if (cmd === 'install') {
         `CreateObject("WScript.Shell").Run "${line}", 0, False\r\n`;
     stopWatchers();
     rmSync(legacy, {force: true});
-    writeFileSync(target, vbs);
+    writeFileSync(target, `\uFEFF${vbs}`, 'utf16le'); // Windows Script Host reads UTF-8 as ANSI, which breaks accents in a path
     console.log(`Installed: ${target}`);
     // Start it now too, so it works without logging off.
     spawn('wscript.exe', [target], {detached: true, stdio: 'ignore', windowsHide: true}).unref();

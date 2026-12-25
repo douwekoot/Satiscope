@@ -21,6 +21,27 @@ export function worldOfStatus(status) {
 }
 
 /**
+ * Whether the watcher opens the map window with its companion. Not in a world where you ran Satiscope yourself: you
+ * closed that window. Another world or the next game start opens it again.
+ */
+export class WindowRule {
+    #world = null;
+
+    /** A companion that is not the watcher's own runs in this world. */
+    seen(world) {
+        this.#world = world;
+    }
+
+    reset() {
+        this.#world = null;
+    }
+
+    opens(world) {
+        return this.#world !== world;
+    }
+}
+
+/**
  * { session, companion }. `ownChild`: the watcher's own companion process is alive (it may still be starting, so a
  * closed port does not mean FRM is free). `askFrm`: async () => world name or null.
  */

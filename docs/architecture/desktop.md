@@ -4,19 +4,19 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
 
 - Minimap overlay: `src/overlay.js` (defaults, `cleanOverlaySettings`, `validHotkey`; settings key `overlay`, `POST /api/settings`, SSE `settings`). `electron/main.cjs` `watchOverlay` follows it and keeps a second small `BrowserWindow` (frameless, transparent, always on top at `screen-saver` level, not focusable, `setOpacity`, `setIgnoreMouseEvents` for click through, `setShape` with `electron/overlaywin.cjs` `circleRects` for the round frame) placed by `cornerPosition` on the chosen display; the hotkey is a `globalShortcut` that flips `enabled` through the companion. The window loads `#/overlay` (`web/src/pages/Overlay.jsx`, App.jsx renders it without the shell): the Map page's `MapCanvas` centred on the player at `size / viewM` px per metre, a facing arrow from `players[].rot` (FRM `location.rotation`, degrees clockwise from north: 0 when facing north, checked by hand in the game; the direction of turning is assumed clockwise), CSS rotation for Turn with player. A separate window; never hooks or injects into the game; exclusive fullscreen hides it (Windows). Settings page section Overlay. Not yet tried in a real Electron window.
 - `src/updater.js`: update check and install. `Updater` asks GitHub Releases (`updates` config: `enabled`, `auto` off,
-  `repo`, `checkHours`) for a newer `Satiscope-Setup-<version>.exe`, downloads it with its `.sha256` asset (refuses
+  `repo`, `checkHours`) for a newer `Satiscope-Setup-<version>.exe` of your stage or a steadier one, downloads it with its `.sha256` asset (refuses
   without or on mismatch), runs it silently (`/VERYSILENT ... /relaunch=1`). Token (fine-grained, Contents read, only
   while the repo is private) is stored with Windows DPAPI in `USER_DIR/update-token.dat` via `POST /api/update/token`,
   never returned or logged (`SATISCOPE_UPDATE_TOKEN` overrides). Public launch: make the repo public, nothing else
   changes. Not created under `--demo`/`--once`. Settings page Updates card, the update button in the rail (`RailFoot` in
   App.jsx).
 - `electron/quitscript.cjs`: the PowerShell behind Quit Satiscope completely. Compares full paths as plain text; never widen it to process names alone.
-- `src/watchsession.js`: the watcher asks a running companion which world is loaded, and FRM only when no companion runs.
+- `src/watchsession.js`: the watcher asks a running companion which world is loaded, and FRM only when no companion runs. `WindowRule`: no window in a world where you ran and closed Satiscope yourself.
 - `src/autostart.js` + `scripts/autostart.js`: start the companion while a world (or the configured `world`) is loaded,
   and open the
   map app with `--attach` (no own companion, shown inactive, quits ~15 s after the companion stops). `--no-app` skips
   it.
-  Under the installed app it runs as `Satiscope.exe --watch` (Electron as Node), logs to `USER_DIR/logs` and opens
+  Under the installed app it runs as `Satiscope.exe --watch` (Electron as Node), logs to `USER_DIR/logs` (`companion.log` starts anew above 5 MB) and opens
   `Satiscope.exe --attach` itself.
 - `electron/main.cjs`: desktop app (Electron, devDependency). Reuses a companion that answers `/api/status` on
   `--port`, else spawns `src/index.js` with the given flags via Electron's binary with
@@ -49,5 +49,5 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   GameUserSettings.ini, backed up, never while the game runs), firewall rule (UAC), world map.
   `.github/workflows/release.yml` builds it on GitHub (test artifact, or a draft release on a `v*` tag;
   `docs/versioning.md`). `src/deps.js` holds
-  the detection (Steam/Epic installs, mods, SMM) and the ini edit (`test/deps.test.js`). Never read or print other
+  the detection (Steam/Epic installs, Steam's folder from the registry, mods, SMM) and the ini edit (`test/deps.test.js`). Never read or print other
   entries of GameUserSettings.ini: it holds the FRM token.

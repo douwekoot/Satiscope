@@ -241,7 +241,12 @@ async function ensureCompanion() {
     const child = companion;
     const deadline = Date.now() + 30000;
     while (Date.now() < deadline) {
-        if (child.exitCode !== null) throw new Error(`The companion stopped while starting (code ${child.exitCode}). Is port ${PORT} taken?`);
+        if (child.exitCode !== null) {
+            // Another one (the autostart watcher's) may have taken the port just before ours: use that.
+            const other = await getStatus(5000);
+            if (other) return checkMode(other);
+            throw new Error(`The companion stopped while starting (code ${child.exitCode}). Is port ${PORT} taken?`);
+        }
         if (await getStatus(1000)) return;
         await new Promise((r) => setTimeout(r, 100));
     }
@@ -394,8 +399,9 @@ function openTarget(hash) {
 }
 
 function showAlerts(list) {
-    // A visible window shows the alert itself, as an Ant notification when it is not in front (web/src/App.jsx).
-    if (win && win.isVisible() && !win.isMinimized()) return;
+    // Only a window with focus shows the alert alone. Autostart opens it behind the game, where its own notification
+    // (web/src/App.jsx) is not seen until you switch back.
+    if (win && win.isVisible() && win.isFocused()) return;
     const t = toastFor(list);
     if (!t) return;
     const n = new Notification({title: t.title, body: t.body, icon: ICON});

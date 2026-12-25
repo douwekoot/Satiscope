@@ -15,6 +15,7 @@ import {usePins} from '../map/pins.jsx';
 import {useAreaIcons, useMapDetail} from '../map/areaicon.jsx';
 import {useNodeIcons} from '../map/nodeicons.js';
 import {useWorldBg} from '../map/worldbg.js';
+import {turnBetween} from '../map/zoom.js';
 import {LAYERS0} from '../shared.js';
 
 const NONE = new Set();
@@ -117,9 +118,10 @@ export default function OverlayView() {
             const a = 1 - Math.exp(-dt / 0.22);
             m.cur.x += (tx - m.cur.x) * a;
             m.cur.y += (ty - m.cur.y) * a;
-            const dr = ((m.s.r - m.rot + 540) % 360) - 180; // shortest way round
+            const dr = turnBetween(m.rot, m.s.r);
             m.rot += dr * (1 - Math.exp(-dt / 0.1));
-            canvas.current?.centerOn([m.cur.x, m.cur.y]);
+            const v = canvas.current?.view();
+            if (v && Math.hypot(v.cx - m.cur.x, v.cy - m.cur.y) * v.scale > 0.1) canvas.current.centerOn([m.cur.x, m.cur.y]); // a still player draws nothing
             if (mapEl.current) mapEl.current.style.transform = `rotate(${m.turn ? -m.rot : 0}deg)`;
             if (arrowEl.current) arrowEl.current.style.transform = `rotate(${m.turn ? 0 : m.rot}deg)`;
         };

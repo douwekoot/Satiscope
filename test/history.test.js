@@ -261,6 +261,39 @@ test('history: /api/settings reads and changes history (same-origin JSON only, v
     assert.equal((await request(a2.port, 'POST', '/api/settings', {history: {retentionDays: 7}})).status, 409);
 });
 
+test('history: turning it off with deleteStored deletes everything recorded and keeps the retention', async (t) => {
+    const store = new HistoryStore({now: () => T0});
+    const fill = () => {
+        store.insertRow(T0 - DAY, row(1), 'A');
+        store.insertRow(T0 - DAY + MIN, row(1), 'B');
+        store.insertItems(T0 - DAY, [{name: 'Iron Plate', made: 1, used: 1}], 'A');
+        store.log({events: [{t: T0 - DAY, kind: 'built', name: 'Smelter', ids: []}], visits: [{t: T0 - DAY, train: 't', name: 'T', route: 'r', stop: 's', travel: 1, wait: 1, load: 1}]}, 'A');
+    };
+    const left = () => ['samples', 'item_samples', 'events', 'visits'].map((x) => Number(store.db.prepare(`SELECT COUNT(*) AS n FROM ${x}`).get().n));
+    const srv = new CompanionServer({port: 0, history: store});
+    const {port} = await srv.listen();
+    srv.port = port;
+    t.after(() => srv.close());
+    const post = (history) => request(port, 'POST', '/api/settings', {history});
+    fill();
+
+    for (const bad of [{deleteStored: true}, {enabled: true, deleteStored: true}, {enabled: false, deleteStored: 1}]) {
+        assert.equal((await post(bad)).status, 400, JSON.stringify(bad));
+    }
+    assert.equal(store.opts.enabled, true);
+    assert.equal((await post({enabled: false})).status, 200);
+    assert.deepEqual(left(), [2, 1, 1, 1], 'off alone keeps what is stored');
+
+    const r = await post({enabled: false, deleteStored: true});
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json().history, {enabled: false, retentionDays: 30, sampleSeconds: 60});
+    assert.deepEqual(left(), [0, 0, 0, 0]);
+
+    await post({enabled: true});
+    assert.equal(store.active, true);
+    assert.equal(store.record(summary(), T0), true, 'it records again when switched on');
+});
+
 test('history: demo seed gives a plausible past with every metric', () => {
     const s = new HistoryStore({now: () => T0});
     seedDemoHistory(s, {days: 2, now: T0});

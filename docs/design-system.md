@@ -117,7 +117,7 @@ attention or stopped orange with a dark centre, no power or derailed red with a 
   a small link-style Button inside. Mark fixed is `message.success`, the rest `message.info`. Failures `message.error`
   with the reason.
 - Alerts while the window is not focused (fuse, batteries, derailed, storage full): Ant `notification`, bottom right,
-  with a Show action, stays until closed. Hidden or minimised window: Electron toast.
+  with a Show action, stays until closed. The desktop app shows an Electron toast as well.
 - Never mix the two. Never use `Modal.confirm` for something Undo can fix.
 
 ### 4.3 Details windows

@@ -7,9 +7,10 @@
 import {useState} from 'react';
 import {App as AntApp, Button, ColorPicker, Flex, Input, List, Modal, Popconfirm, Select, Space, Switch, Typography} from 'antd';
 import {DeleteOutlined, EditOutlined} from '@ant-design/icons';
-import {useStore} from '../store.js';
+import {readStore, useStore} from '../store.js';
+import {revertChanges} from '../undomerge.js';
 import {DRAW_COLORS} from './draw.jsx';
-import {NET_LAYERS, isReservedNetColor, networkOf, optOf, safeNetColor} from './netcore.js';
+import {NET_LAYERS, isReservedNetColor, networkOf, optOf, safeNetColor, partSeeds} from './netcore.js';
 import {canWriteBoard} from '../boardstore.js';
 
 export {NET_LAYERS, isReservedNetColor, linesInBox, networkOf, optOf, resolveNetworks, safeNetColor} from './netcore.js';
@@ -22,11 +23,13 @@ export function useNetworks(world) {
     return {
         nets: list, hidden, setHidden,
         save: (net) => setNets(list.some((n) => n.id === net.id) ? list.map((n) => (n.id === net.id ? net : n)) : [...list, net]),
+        /** Returns its undo, which keeps what changed since. */
         remove: (id) => {
-            setNets(list.filter((n) => n.id !== id));
+            const after = list.filter((n) => n.id !== id);
+            setNets(after);
             setHidden(hidden.filter((h) => h !== id));
+            return () => setNets(revertChanges(list, after, readStore(`sc-nets-${w}`, after)));
         },
-        restore: (net) => setNets([...list, net]),
         // One write: save the target and drop the merged network (two writes would each start from the old list).
         replace: (net, dropId) => setNets(list.filter((n) => n.id !== dropId || dropId === net.id).map((n) => (n.id === net.id ? net : n))
             .concat(list.some((n) => n.id === net.id) ? [] : [net])),
@@ -34,12 +37,12 @@ export function useNetworks(world) {
 }
 
 /** Fold one network into another saved network (same kind of line); the merged one, if saved on its own, is removed.
- An automatic target stays automatic: it takes seeds from the added lines, so both parts keep growing as you build.
+ An automatic target stays automatic: it takes seeds from every part of the added lines, so all parts keep growing as you build.
  A custom target (lines picked by hand) takes the added lines. Returns the saved target. */
-export function mergeInto(N, target, targetLines, addLines, mergedId = null) {
+export function mergeInto(N, {S, ctx}, target, targetLines, addLines, mergedId = null) {
     const add = addLines.map((l) => l.id ?? l);
     if (!target.custom) {
-        const next = {...target, seeds: [...new Set([...(target.seeds || []), ...add.slice(0, 6)])]};
+        const next = {...target, seeds: [...new Set([...(target.seeds || []), ...partSeeds(S, target.layer, addLines, optOf(target, ctx))])]};
         N.replace(next, mergedId);
         return next;
     }
@@ -137,7 +140,7 @@ function NetworkBlockEditor({S, line, ctx, N, resolved, onEdit}) {
                             options={others.map((n) => ({value: n.id, label: n.name || `${NET_LAYERS[n.layer]} network`}))}
                             onChange={(id) => {
                                 const t = resolved.find((n) => n.id === id);
-                                if (t) mergeInto(N, N.nets.find((n) => n.id === id) || t, t.lines, lines, mine?.id);
+                                if (t) mergeInto(N, {S, ctx}, N.nets.find((n) => n.id === id) || t, t.lines, lines, mine?.id);
                             }}/>
                 ) : null}
             </Flex>
@@ -174,12 +177,12 @@ export function NewNetwork({open, onClose, onStart}) {
 }
 
 /** The window that lists networks: rename, recolour, delete. */
-export function ManageNetworks({open, onClose, N, message, flyTo, resolved = []}) {
+export function ManageNetworks({open, onClose, N, S, ctx, message, flyTo, resolved = []}) {
     const [edit, setEdit] = useState(null); // { id, name, color }
     const linesOf = (id) => resolved.find((r) => r.id === id)?.lines || [];
     const merge = (target, fromId) => {
         const from = N.nets.find((x) => x.id === fromId);
-        mergeInto(N, target, linesOf(target.id), linesOf(fromId), fromId);
+        mergeInto(N, {S, ctx}, target, linesOf(target.id), linesOf(fromId), fromId);
         message?.success?.(`${from?.name || 'Network'} added to ${target.name || 'this network'}.`);
     };
     const save = () => {
@@ -188,14 +191,14 @@ export function ManageNetworks({open, onClose, N, message, flyTo, resolved = []}
         setEdit(null);
     };
     const del = (n) => {
-        N.remove(n.id);
+        const undo = N.remove(n.id);
         const mk = `net-del-${n.id}`;
         message?.info({
             key: mk,
             duration: 6,
             content: <span><b>Network removed.</b> {n.name || NET_LAYERS[n.layer]} <Button size="small" type="link"
                                                                                            onClick={() => {
-                                                                                               N.restore(n);
+                                                                                               undo();
                                                                                                message.destroy(mk);
                                                                                            }}>Undo</Button></span>
         });

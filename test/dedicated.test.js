@@ -8,7 +8,7 @@ import {readdir} from 'node:fs/promises';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
-import {cleanAddress, cleanToken, DedicatedApi, probeCertificate} from '../src/dedicated.js';
+import {cleanAddress, cleanToken, DedicatedApi, dpapiServerStore, probeCertificate} from '../src/dedicated.js';
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'sc-api-'));
 let tlsFiles = null;
@@ -95,4 +95,27 @@ test('addresses and tokens are checked', () => {
     for (const host of ['https://x', 'a/b', 'user@x', '']) assert.throws(() => cleanAddress({host}));
     assert.throws(() => cleanToken('a b'));
     assert.throws(() => cleanToken('a\nb'));
+});
+
+test('a token that cannot be decrypted does not start PowerShell on every poll', {skip: process.platform === 'win32' && 'uses a stand-in powershell.exe'}, (t) => {
+    const runs = path.join(dir, 'runs');
+    const file = path.join(dir, 'token.dat');
+    writeFileSync(path.join(dir, 'powershell.exe'), `#!/bin/sh\necho x >> '${runs}'\nexit 1\n`, {mode: 0o755});
+    writeFileSync(file, 'AAAA');
+    const {PATH} = process.env;
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    process.env.PATH = `${dir}:${PATH}`;
+    Object.defineProperty(process, 'platform', {...platform, value: 'win32'});
+    t.after(() => {
+        process.env.PATH = PATH;
+        Object.defineProperty(process, 'platform', platform);
+    });
+    t.mock.timers.enable({apis: ['Date'], now: 1e12});
+    const tokens = dpapiServerStore(file);
+    const count = () => readFileSync(runs, 'utf8').trim().split('\n').length;
+    for (let i = 0; i < 5; i++) assert.throws(() => tokens.get(), /connect again/);
+    assert.equal(count(), 1);
+    t.mock.timers.tick(11 * 60000);
+    assert.throws(() => tokens.get(), /connect again/);
+    assert.equal(count(), 2, 'a passing failure heals by itself');
 });

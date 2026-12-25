@@ -132,24 +132,26 @@ const PAGES = {
 };
 
 function useHashPage() {
-    const read = () => {
-        const k0 = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+    const pageOf = (hash) => {
+        const k0 = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
         const k = k0 === 'history' ? 'power' : k0; /* History became charts on Power and Overview */
         return TITLES[k] ? k : 'dashboard';
     };
     // The app opens on the page it was left on (an explicit link, like a toast click, wins).
-    const [page, setPage] = useState(() => {
+    // The whole hash is kept, not only the page: a link to the same page with another target must show at once too.
+    const [hash, setHash] = useState(() => {
         if (!window.location.hash.replace(/^#\/?/, '')) {
             const last = localStorage.getItem('sc-page');
             if (last && TITLES[last]) window.location.hash = `/${last}`;
         }
-        return read();
+        return window.location.hash;
     });
+    const page = pageOf(hash);
     useEffect(() => {
         if (page !== 'plugin') localStorage.setItem('sc-page', page); // a plugin page needs its id, which the hash carries
     }, [page]);
     useEffect(() => {
-        const f = () => setPage(read());
+        const f = () => setHash(window.location.hash);
         window.addEventListener('hashchange', f);
         return () => window.removeEventListener('hashchange', f);
     }, []);
@@ -254,8 +256,8 @@ function UpdatedNotice() {
 }
 
 // Alerts raised while the Satiscope window is not focused (fuse, batteries, derailed train, full storage) show as an
-// Ant notification with a Show action. In-app feedback uses messages instead. A minimised or hidden window gets
-// Electron's own Windows toast (electron/main.cjs).
+// Ant notification with a Show action. In-app feedback uses messages instead. While the window has
+// no focus, Electron also shows its own Windows toast (electron/main.cjs).
 const ALERT_PAGE = {
     fuse: 'power',
     batteryEmpty: 'power',
@@ -279,7 +281,8 @@ function useDesktopAlerts(go) {
         // A test alert (Settings, Send a test alert) shows here even when the window has focus, so it is never lost.
         const shown = document.hasFocus() ? list.filter((a) => a.test) : list;
         for (const a of shown) {
-            const key = `alert-${a.kind}-${Date.now()}`;
+            // One per problem, so a reminder replaces the older one. A test always shows as a new one.
+            const key = a.test ? `alert-test-${Date.now()}` : `alert-${a.key ?? a.kind}`;
             const page = ALERT_PAGE[a.kind] || 'dashboard';
             notification[a.test || a.kind === 'playerJoin' || a.kind === 'playerLeave' ? 'info' : a.kind === 'fuse' || a.kind === 'derailed' || a.kind === 'batteryEmpty' ? 'error' : 'warning']({
                 key, placement: 'bottomRight', duration: 0, title: a.title, description: a.body,

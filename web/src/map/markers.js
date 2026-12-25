@@ -4,6 +4,7 @@
 // Orange only marks selection and attention (stopped train); red only no power and derailed (docs/design-system.md 4.6).
 import {C} from '../theme.js';
 import {tablerPaths} from '../tabler.jsx';
+import {isStopped} from './zoom.js';
 
 const TAU = 6.2832;
 const halo = (ctx, w = 3) => {
@@ -125,9 +126,8 @@ function faceOf(id, xy) {
 }
 
 /** Train: moving = locomotive badge, parked = small square, stopped = orange pause flag §, derailed = red cross flag ‡.
- * A train from a save has no speed: drawn as parked, never as stopped. */
+ * A train from a save (no speed) or driven by hand is drawn as parked, never as stopped. */
 export function drawTrain(ctx, t, x, y) {
-    const stopped = !t.derailed && !t.speed && !t.docked && !t.saved;
     if (t.derailed) {
         flag(ctx, x, y, C.red, (hy) => {
             ctx.lineWidth = 2;
@@ -142,7 +142,7 @@ export function drawTrain(ctx, t, x, y) {
         mark(ctx, '‡', x + 9, y - 10, C.red);
         return [-9, 8];
     }
-    if (stopped) {
+    if (isStopped(t)) {
         flag(ctx, x, y, C.orange, (hy) => {
             ctx.fillStyle = C.ink;
             ctx.fillRect(x - 3, hy - 3.4, 2.2, 6.8);

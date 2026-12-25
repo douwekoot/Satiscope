@@ -91,7 +91,7 @@ import {TaskBlock, pinTaskCounts} from '../map/tasks.jsx';
 import {canWriteBoard} from '../boardstore.js';
 import {FloorsPanel} from '../map/floors.jsx';
 import {FlowBlock, FlowCauseCard, FlowCauses, FlowKey, FlowSwitch, beltItems, useFlow} from '../map/flow.jsx';
-import {pointsOf, samePick, wayOfGroup, wayOfMachine} from '../map/flowcore.js';
+import {livePick, pointsOf, samePick, wayOfGroup, wayOfMachine} from '../map/flowcore.js';
 
 const View3D = lazy(() => import('../map/View3D.jsx')); // three.js stays out of the main chunk
 import {
@@ -331,7 +331,7 @@ function infoOf(o, M, S) {
         };
     }
     if (o.kind === 'train') {
-        const st = o.derailed ? 'derailed' : o.saved ? 'saved' : o.speed > 0 ? 'moving' : o.docked ? 'docked' : 'stopped';
+        const st = o.derailed ? 'derailed' : o.saved ? 'saved' : o.speed > 0 ? 'moving' : o.docked ? 'docked' : o.manual ? 'saved' : 'stopped';
         const sev = {derailed: 'derailed', stopped: 'hatch', docked: 'docked', saved: 'docked', moving: 'producing'}[st];
         return {
             sev,
@@ -856,6 +856,8 @@ function ScaleBar({initial, setRef}) {
     </>;
 }
 
+const NONE = new Set(); // one empty set: a new one per render would draw the map again
+
 export default function MapPage({go}) {
     const screens = Grid.useBreakpoint();
     const narrow = !screens.lg;
@@ -878,6 +880,13 @@ export default function MapPage({go}) {
     const flt = useMemo(() => mergeFilters(fltRaw), [fltRaw]);
     const [savedView, setSavedView] = useStore('sc-map-view', null);
     const viewSave = useRef(0);
+    const viewNow = useRef(null);
+    viewNow.current = savedView;
+    const saveView = (v) => {
+        const n = {cx: Math.round(v.cx), cy: Math.round(v.cy), scale: +v.scale.toFixed(5)};
+        const o = viewNow.current;
+        if (o?.cx !== n.cx || o.cy !== n.cy || o.scale !== n.scale) setSavedView(n);
+    };
     const [pickedAt, setPicked] = useState(null);
     // Floors of a factory shown on the map (the rest is dimmed); kept while you pick machines inside that factory.
     const [floorPick, setFloorPick] = useState({area: null, ids: []});
@@ -975,7 +984,10 @@ export default function MapPage({go}) {
     const flowLayer = !guest && layers.includes('flow');
     const flowOn = flowLayer || view3d;
     const flow = useFlow(flowOn, M, world);
-    const picked = useMemo(() => samePick(flow.F, pickedAt), [flow.F, pickedAt]);
+    const picked = useMemo(() => samePick(flow.F, livePick(M, pickedAt)), [flow.F, M, pickedAt]);
+    useEffect(() => {
+        if (pickedAt && !livePick(M, pickedAt)) setPicked(null); // taken down or gone: its card closes
+    }, [M, pickedAt]);
     const flowUnit = flow.F && ['machine', 'extractor', 'generator'].includes(picked?.kind) ? flow.F.unitById.get(picked.id) ?? null : null;
     const flowWay = useMemo(() => {
         if (!flow.F || !picked) return null;
@@ -1038,6 +1050,11 @@ export default function MapPage({go}) {
         window.addEventListener('keydown', f);
         return () => window.removeEventListener('keydown', f);
     }, [placing]);
+    // Placing and picking lines work on the 2D map only.
+    useEffect(() => {
+        if (view3d && (placing || edit)) setView3d(false);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [view3d, placing, edit]);
     const showPins = () => {
         if (!layers.includes('pins')) setLayers([...layers, 'pins']);
     };
@@ -1257,7 +1274,7 @@ export default function MapPage({go}) {
         if (canWriteBoard() && initialShow.startsWith('newpin:')) {
             pinShown.current = true;
             setLinkTask(initialShow.slice(7));
-            setLinkTitle(decodeURIComponent(new URLSearchParams(window.location.hash.split('?')[1] || '').get('title') || ''));
+            setLinkTitle(new URLSearchParams(window.location.hash.split('?')[1] || '').get('title') || '');
             setPlacing('new');
             msg.info({key: 'pin-for-task', content: 'Click the map where the pin for this task goes (Esc to cancel)'});
             return;
@@ -1587,7 +1604,7 @@ export default function MapPage({go}) {
             </Tooltip>
             {guest ? null : <Segmented id="map-view" value={view3d ? '3d' : '2d'} aria-label="Map view"
                                        onChange={(v) => setView3d(v === '3d')}
-                                       options={[{value: '2d', label: '2D'}, {value: '3d', label: '3D'}]}/>}
+                                       options={[{value: '2d', label: '2D'}, {value: '3d', label: '3D', disabled: !!(placing || edit)}]}/>}
             <Button icon={showPanel ? <RightOutlined/> : <LeftOutlined/>} aria-expanded={showPanel}
                     style={{marginInlineStart: 'auto'}} onClick={() => setPanelOpen(!showPanel)}
                     onContextMenu={withContext([{key: 'reset', icon: <UndoOutlined/>, label: 'Reset layers'}],
@@ -1714,7 +1731,10 @@ export default function MapPage({go}) {
                                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading the 3D view"><Skeleton active/></div>}>
                                     <View3D ref={canvas} F={flow.F} M={M} flowWay={flowWay} floorIds={floorIds} ringIds={target ? target.ids : null}
                                             selId={picked?.id} onlyProblems={onlyProblems} onPick={setPicked} initialView={savedView}
-                                            onView={(v) => setSavedView({cx: Math.round(v.cx), cy: Math.round(v.cy), scale: +v.scale.toFixed(5)})}/>
+                                            onView={saveView} onFail={() => {
+                                                setView3d(false);
+                                                msg.warning({key: 'no-3d', content: 'The 3D view needs WebGL, which is off on this PC.'});
+                                            }}/>
                                 </Suspense>
                             ) : flow.state === 'error' ? (
                                 <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`The 3D view reads the newest save. ${flow.error ?? ''}`}/>
@@ -1737,16 +1757,12 @@ export default function MapPage({go}) {
                                 onPlace={onPlace} onContext={(x, y) => {
                                 ctxAt.current = [x, y];
                             }} onlyProblems={onlyProblems} problemIds={problemIds} bg={bg} mode={mode}
-                                       ringIds={target ? target.ids : new Set()} floorIds={floorIds} selId={picked?.id} onPick={setPicked}
+                                       ringIds={target ? target.ids : NONE} floorIds={floorIds} selId={picked?.id} onPick={setPicked}
                                        onUserPan={() => setFollow(false)}
                                        onView={(v) => {
                                            scaleEl.current?.(v.scale);
                                            clearTimeout(viewSave.current);
-                                           viewSave.current = setTimeout(() => setSavedView({
-                                               cx: Math.round(v.cx),
-                                               cy: Math.round(v.cy),
-                                               scale: +v.scale.toFixed(5)
-                                           }), 500);
+                                           viewSave.current = setTimeout(() => saveView(v), 500);
                                        }}
                                        anchor={pinForm ? {el: anchorEl, xy: [pinForm.pin.x, pinForm.pin.y]} : null}
                                        onHover={(x, y) => {
@@ -1801,7 +1817,7 @@ export default function MapPage({go}) {
                         });
                         showLayer(layer);
                     }}/>
-                    <ManageNetworks open={manageNets} onClose={() => setManageNets(false)} N={N} message={msg} resolved={resolvedNets}
+                    <ManageNetworks open={manageNets} onClose={() => setManageNets(false)} N={N} S={S} ctx={netCtx} message={msg} resolved={resolvedNets}
                                     flyTo={(n) => canvas.current?.flyTo([n.at], 25)}/>
                     <AreaIconModal area={iconArea} open={!!iconArea} onClose={() => setIconArea(null)} list={areaIcons}
                                    onSave={setAreaIcon} images={nodeIcons}/>

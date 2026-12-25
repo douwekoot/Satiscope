@@ -123,6 +123,30 @@ export function wayOfGroup(F, g) {
     return out;
 }
 
+const LISTS = {machine: 'machines', extractor: 'extractors', storage: 'storage', train: 'trains', vehicle: 'vehicles'};
+const NAMED = {player: ['players', 'player-'], station: ['stations', 'st-']};
+const PLACED = {generator: ['generators', 'gen-'], switch: ['switches', 'sw-']}; // their id is a place in the list, so they are found by position
+
+/**
+ * What is picked on the map, looked up again in the newest live data, so its card stays true. Null when it is gone.
+ * Badges, problems, lines and what only the save holds come back as they are.
+ */
+export function livePick(M, o) {
+    const found = (x, id = o.id) => (x ? {...x, id, kind: o.kind} : o.saved && o.kind !== 'train' ? o : null);
+    if (LISTS[o?.kind]) return found((M[LISTS[o.kind]] ?? []).find((x) => x.id === o.id));
+    const near = (x) => Math.hypot(x.xy[0] - o.xy[0], x.xy[1] - o.xy[1]);
+    if (NAMED[o?.kind]) {
+        const [list, pre] = NAMED[o.kind];
+        return found(M[list].filter((x) => pre + x.name === o.id).sort((a, b) => near(a) - near(b))[0]);
+    }
+    if (PLACED[o?.kind]) {
+        const [list, pre] = PLACED[o.kind];
+        const i = (M[list] ?? []).findIndex((x) => near(x) < 1);
+        return i < 0 ? null : found(M[list][i], pre + i);
+    }
+    return o;
+}
+
 /**
  * What is picked on the map, looked up again in a newer answer: causes and belts are known by their place in one answer
  * only. Null when it is gone or the layer is off; anything else picked comes back as it is.

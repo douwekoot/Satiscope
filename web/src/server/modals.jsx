@@ -161,7 +161,7 @@ export function ConfirmModal({s, q, onClose}) {
         title = `Delete ${r.name}?`;
         label = 'Delete';
         body = <p>Saved {when(r.time).toLowerCase()}. It is deleted from the server. A copy is kept on this PC.</p>;
-        go = () => run('delete-save', {key: r.key, confirm: true}, 'Save deleted from the server');
+        go = () => run('delete-save', {key: r.key, time: r.time, confirm: true}, 'Save deleted from the server');
     } else if (q.kind === 'start') {
         title = 'Start the server';
         label = 'Start';

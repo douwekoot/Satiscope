@@ -143,6 +143,7 @@ export function parseOptions(data) {
     };
 }
 
+const NO_WORLD = 'The server is on, but no world is loaded.';
 const clock = (t) => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
 const duration = (ms) => (ms < 3600000 ? `${Math.max(1, Math.round(ms / 60000))} min` : `${Math.floor(ms / 3600000)} h ${Math.round((ms % 3600000) / 60000)} min`);
 const weekStart = (t) => {
@@ -394,11 +395,19 @@ export class ServerWatch {
 
     // It answers again after a load or restart (right after the request it may still answer as before).
     #arrived(state, t) {
-        this.notice = null;
+        this.notice = state.running ? null : this.notice && NO_WORLD;
         const a = this.away;
         if (!a) return;
         const waited = t - a.since;
-        if (!(a.gap || waited >= (a.kind === 'load' ? 20000 : 60000)) || !state.running) return;
+        if (!(a.gap || waited >= (a.kind === 'load' ? 20000 : 60000))) return;
+        if (!state.running) {
+            if (waited <= AWAY_MS) return; // it may still be loading its world
+            this.notice = NO_WORLD;
+            this.log(NO_WORLD.replace(/\.$/, ''));
+            this.away = null;
+            this.listsAt = 0;
+            return;
+        }
         this.log(a.kind === 'restart' ? 'Server restarted' : a.kind === 'start' ? 'Server started' : `Loaded ${a.save}`);
         this.away = null;
         this.listsAt = 0;
@@ -562,8 +571,10 @@ export class ServerWatch {
             else if (!this.fired.has(key) && raise()) this.fired.add(key);
         };
         const r = this.reach();
-        if (this.fired.has('off') && r !== 'off' && o.back) this.#raise('back', 'Server is back', 'The server answers again.');
-        once('off', o.off && r === 'off' && this.failures >= 3, () => this.#raise('off', 'Server not reachable', 'Check that the server box is on and the Satisfactory container is running.'));
+        // Not while it is starting, restarting or blocked: that is not back yet.
+        if (this.fired.has('off') && (r === 'ok' || r === 'slow') && o.back) this.#raise('back', 'Server is back', 'The server answers again.');
+        const still = this.fired.has('off') && r !== 'ok' && r !== 'slow';
+        once('off', o.off && (still || (r === 'off' && this.failures >= 3)), () => this.#raise('off', 'Server not reachable', 'Check that the server box is on and the Satisfactory container is running.'));
         once('slow', o.slow && this.slowSince !== null && t - this.slowSince >= 60000, () => this.#raise('slow', 'Server running slow', `${this.state.tickRate} ticks per second.`));
         const full = r !== 'off' && !!this.state && this.state.playerLimit > 0 && this.state.players >= this.state.playerLimit;
         once('full', o.full && full, () => this.#raise('full', 'Server is full', `${this.state.players} of ${this.state.playerLimit} players connected.`));
@@ -637,12 +648,14 @@ export class ServerWatch {
     }
 
     async #loadSave(api, save, {saveFirst, players}) {
-        if (saveFirst !== false) {
+        // Without a loaded world there is nothing to save, and loading one is the way out.
+        if (saveFirst !== false && parseState(await api.call('QueryServerState'))?.running !== false) {
             await this.#saveWorld(api);
             await this.#confirmed(api, {confirm: true, players});
         }
         await api.call('LoadGame', {saveName: save.name, enableAdvancedGameSettings: false}, {timeoutMs: 30000});
         this.away = {kind: 'load', since: this.now(), save: save.name, gap: false};
+        this.notice = null;
         this.waiting = null;
         this.log(`Loading ${save.name}`);
     }
@@ -801,10 +814,14 @@ export class ServerWatch {
     }
 
     /** Deletes one save on the server, after a copy of it is on this PC. Never the newest save of the loaded world. */
-    deleteSave({key, confirm} = {}) {
+    deleteSave({key, time, confirm} = {}) {
         if (confirm !== true) throw new OpError('This needs to be confirmed', 400);
         return this.#lock('delete', async (api) => {
+            // The server reuses autosave names: the save there now must be the one you saw.
+            const seen = time ?? this.#serverSave(key).time;
+            this.sessions = parseSessions(await api.call('EnumerateSessions'), this.now());
             const save = this.#serverSave(key);
+            if (save.time !== seen) throw new OpError('The server has overwritten that save since. Check and confirm again.');
             if (this.newest()?.name === save.name && save.session === this.state?.session) throw new OpError('That is the newest save of the loaded world. Save again first or delete an older one.');
             await this.#copy(api, save, {keep: true});
             // Looked up after rotation: only a copy that is still there allows the delete.

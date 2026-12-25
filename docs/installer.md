@@ -39,6 +39,11 @@ remembered choices and the updater work without the screens.
 A step that fails never stops the installation. The world map and icons are always downloaded to the player's PC. The
 installer holds no game art.
 
+## Installing again
+
+A shortcut or automatic start you switch off is removed. An FRM address on another PC in the settings file stays, only its
+port changes.
+
 ## Another folder
 
 When the player picks another folder, Setup first uninstalls the old copy. Settings and history are in

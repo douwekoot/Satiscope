@@ -7,7 +7,7 @@ import {useWorkList} from '../workdata.js';
 import {useHistory} from '../history.jsx';
 import {useForecast, forecastClause} from '../forecast.jsx';
 import {TileKey, Tiles, useRows, useWide} from '../parts.jsx';
-import {headOf} from '../shared.js';
+import {headOf, trainState} from '../shared.js';
 import {C} from '../theme.js';
 
 const GAME = {used: '#e8923a', max: '#5bb5c8', cap: '#c8c8c8'};
@@ -43,7 +43,7 @@ function Spark({data, cap}) {
 }
 
 const vState = (v) => (v.state === 'nofuel' ? 'nofuel' : v.state === 'stuck' ? 'stopped' : v.state === 'moving' ? 'moving' : 'docked');
-const tState = (t) => (t.derailed ? 'derailed' : t.saved ? 'docked' : t.speed > 0 ? 'moving' : t.docked ? 'docked' : 'stopped');
+const tState = (t) => trainState(t).replace('saved', 'docked');
 
 /* M: the model; rows: one per factory (rowsOf in Overview.jsx); onAll opens the factory list, onOpen(f) a factory's window. */
 export default function OverviewCards({M, rows, saved, go, onAll, onOpen, menuOf}) {

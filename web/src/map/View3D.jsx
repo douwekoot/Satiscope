@@ -5,12 +5,13 @@
 // Buildings: the models taken from your own game (src/gamemodels.js, served from
 // %APPDATA%/Satiscope/assets/models) when there are any, else shapes drawn from boxes and cylinders (buildings3d.js).
 // One instanced mesh per building kind keeps a big factory smooth.
-import {forwardRef, useEffect, useImperativeHandle, useRef} from 'react';
+import {forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef} from 'react';
 import * as THREE from 'three';
 import {MapControls} from 'three/addons/controls/MapControls.js';
 import {C} from '../theme.js';
 import {STATE_COLOR, beltSegments, portSides, turnOf as turnFor, unitsOf} from './buildings3d.js';
 import {loadOf} from './flowcore.js';
+import {scaleFor} from './zoom.js';
 import {MODEL_BASE, modelOf, shapeOf} from './models.js';
 
 const DIM_BODY = '#3a3a40';
@@ -127,6 +128,7 @@ function createEngine(host, canvas, labels, handlers) {
     const ringMat = new THREE.MeshBasicMaterial({color: C.tealLit, side: THREE.DoubleSide, depthTest: false});
     const edgeMat = new THREE.LineBasicMaterial({color: C.line});
     const floorMat = new THREE.MeshBasicMaterial({color: '#5a5a63', transparent: true, opacity: 0.16, depthWrite: false});
+    const shared = new Set(); // shapes and models that outlive this view; they hold on to every renderer that drew them
     const boxes = new Map(); // a model's geometry -> its box and its plate
     const boxesOf = (own) => {
         if (!boxes.has(own)) {
@@ -161,6 +163,7 @@ function createEngine(host, canvas, labels, handlers) {
         for (const g of groups.values()) {
             const shape = g.own ? null : shapeOf(g.kind);
             const n = g.units.length;
+            for (const geo of g.own ? [g.own] : [shape.body, shape.state]) shared.add(geo);
             const body = instanced(g.own ?? shape.body, g.own ? modelMat : vertexMat, n);
             let plate;
             let reach;
@@ -378,7 +381,11 @@ function createEngine(host, canvas, labels, handlers) {
             if (initial?.scale) place(new THREE.Vector3(initial.cx, 0, initial.cy), initial.scale);
             else wholeMap();
         },
-        flyTo(points, zoom, beside) { fit(points.map(([x, y]) => [x, y, zOf(x, y)]), zoom ?? 12, beside); },
+        /** The same call as the 2D map's: `padM` metres stay free around the points. */
+        flyTo(points, padM = 40, beside) {
+            if (points.length) fit(points.map(([x, y]) => [x, y, zOf(x, y)]), scaleFor(points, padM, {w: S.size[0], h: S.size[1]}, beside), beside);
+        },
+        zoomTo([x, y], scale) { place(new THREE.Vector3(x, zOf(x, y), y), scale); },
         centerOn([x, y]) { place(new THREE.Vector3(x, controls.target.y, y), camera.zoom); },
         zoom(f) { place(controls.target.clone(), camera.zoom * f); handlers.onView?.(view()); },
         whole: wholeMap,
@@ -397,6 +404,7 @@ function createEngine(host, canvas, labels, handlers) {
             for (const b of boxes.values()) { b.box.dispose(); b.plate.dispose(); }
             for (const x of [vertexMat, modelMat, plainMat, beltMat, ringMat, edgeMat, floorMat, gaugeGeo, ringGeo]) x.dispose();
             controls.dispose();
+            for (const geo of shared) geo.dispose(); // uploaded again when next drawn
             renderer.dispose();
         },
     };
@@ -410,7 +418,7 @@ function createEngine(host, canvas, labels, handlers) {
     }
 }
 
-const View3D = forwardRef(function View3D({F, M, flowWay, floorIds, ringIds, selId, onlyProblems, onPick, onView, initialView}, ref) {
+const View3D = forwardRef(function View3D({F, M, flowWay, floorIds, ringIds, selId, onlyProblems, onPick, onView, onFail, initialView}, ref) {
     const host = useRef(null);
     const canvas = useRef(null);
     const names = useRef(null);
@@ -420,13 +428,21 @@ const View3D = forwardRef(function View3D({F, M, flowWay, floorIds, ringIds, sel
     useImperativeHandle(ref, () => ({
         flyTo: (...a) => engine.current?.flyTo(...a),
         centerOn: (...a) => engine.current?.centerOn(...a),
-        zoomTo: (...a) => engine.current?.flyTo(...a),
+        zoomTo: (...a) => engine.current?.zoomTo(...a),
         zoom: (f) => engine.current?.zoom(f),
         whole: () => engine.current?.whole(),
         view: () => engine.current?.view(),
     }));
-    useEffect(() => {
-        const e = createEngine(host.current, canvas.current, names.current, {onPick: (o) => handlers.current.onPick?.(o), onView: (v) => handlers.current.onView?.(v)});
+    // A layout effect: it is cleaned up while the canvas is still in the page, and only then do the controls find the
+    // listener they put on the document. A listener left behind keeps the whole view and its graphics context.
+    useLayoutEffect(() => {
+        let e;
+        try {
+            e = createEngine(host.current, canvas.current, names.current, {onPick: (o) => handlers.current.onPick?.(o), onView: (v) => handlers.current.onView?.(v)});
+        } catch {
+            onFail?.(); // no WebGL
+            return undefined;
+        }
         engine.current = e;
         window.__view3d = e; // browser tests
         e.data(F, M.areas);
