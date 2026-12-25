@@ -11,12 +11,12 @@ Solo, then Multiplayer, then Server, then public launch. The repo goes public sh
 - All development happens in the cloud. Douwe fetches and pulls `a1-test` when he wants to test locally. Antigravity is the exception: it keeps working on Douwe's PC.
 - All work goes on the `a1-test` branch. No feature branches or worktrees.
 - Every commit message names the model that did the work, for example `Co-Authored-By: Gemini <model name>`.
-- Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity does not wait and continues on a Claude model (Sonnet 5.5 unless the task needs more). Paid overages stay off.
-- Commit and push to `a1-test` once `npm test` and `npm run web:build` pass. `.claude/settings.json` allows `git push origin a1-test` and denies force pushes and pushes to other branches. Auto mode can still ask for Douwe's OK on a push, because its own classifier is separate from these rules. When it asks, Douwe approves once on the card in that thread. A cloud session that cannot push there pushes the `claude/` branch its environment requires and says which commit needs merging.
-- Library APIs: before code that depends on the exact API of Electron, Ant Design, React, Vite or another npm package in `package.json`, check Context7 (`resolve-library-id`, then `query-docs`) for the pinned version. Ask one concept at a time, at most 3 calls per question. If Context7 lacks the library or version, say so and use web search. Skip it for Satiscope's own code and for FRM and Satisfactory data.
+- Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity does not wait and continues on a Claude model (Sonnet 5.5 unless the task needs more). Paid overages stay off unless Douwe says so.
+- Commit and push to `a1-test` without asking once `npm test` and `npm run web:build` pass. `.claude/settings.json` allows `git push origin a1-test` and denies force pushes and pushes to other branches. Auto mode can still ask for Douwe's OK on a push, because its own classifier is separate from these rules. When it asks, Douwe approves once on the card in that thread. A cloud session that cannot push there pushes the `claude/` branch its environment requires and says which commit needs merging.
+- Library APIs: before writing code, config or review comments that depend on an exact API of Electron (IPC, preload, BrowserWindow security flags, packaging), Ant Design (ConfigProvider tokens, props, deprecations), React, Vite or another npm package in `package.json`, check it with Context7 (`resolve-library-id`, then `query-docs`). Read `package.json` first and target the pinned version. Ask one concept at a time, at most 3 calls per question. If Context7 lacks the library or version, say so and use web search. Never invent an API. Skip it for Satiscope's own code, for FRM endpoints and Satisfactory data (use the repo and the FRM reference files), and for plain language features and general design questions.
 - Bugs found while playing or testing go in `docs/bugs.md`.
 - The weekly untested-features routine is in `docs/test-slot.md`. No new feature thread starts until the last list is ticked.
-- Merges, releases, deletes and new public artifacts need Douwe's typed OK.
+- Merges (including into dev), releases, deletes, new public artifacts and anything else public need Douwe's typed OK.
 - Co-develop. When a choice is unsure, ask Douwe instead of guessing.
 - New pages and sections get a mock-up first. Once a mock-up is approved and ported, later mock-up changes are ported too.
 - Keep tasks small and in one code area. Run `npm test` and `npm run web:build` before reporting done.
@@ -26,9 +26,9 @@ Solo, then Multiplayer, then Server, then public launch. The repo goes public sh
 
 Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or model per task; otherwise this split applies.
 
-- AGY on Gemini 4 Neon and Hydrogen: UI, design, mock-ups, UI ports and new-feature design.
-- Claude: core, API, security, Multiplayer, data side, tests and merges. Anything that needs deep knowledge of the codebase and roadmap goes to Claude, since Neon and Hydrogen fell short there.
-- Claude models by task: Sonnet 5.5 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes and repeated packets. Opus 5.5 advises only, with one plan review per task for security, schema and core API changes.
+- AGY on Gemini 4 Neon and Hydrogen: UI, design, mock-ups, UI ports, new-feature design and small isolated features.
+- Claude: core, API, security, Multiplayer, data side, coupled work, tests, git and merges. Anything that needs deep knowledge of the codebase and roadmap goes to Claude, since Neon and Hydrogen fell short there.
+- Claude models by task: Sonnet 5.5 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes and repeated packets. Opus 5.5 advises only, with one plan review per task for security, schema and core API changes. A second consult needs Douwe's typed yes.
 - Review: Sonnet reviews AGY's changes to core code (`src/`, `electron/`, `scripts/`, `build/`, tests, API and security). Douwe checks AGY's UI diffs himself.
 - Tests: AGY runs `npm test` and `npm run web:build` (and `npm run test:e2e` for browser changes) after its changes and says in its report that they passed. Claude does the same for its own changes.
 - Tasks reach AGY through the workboard (`C:\Users\Douwe\Projects\workboard`), tagged by model.
@@ -37,11 +37,18 @@ Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or mo
 - Agents share the repo folder and stage only their own files. Never revert another agent's edits.
 - This repo's docs are the source of truth. Chat memory is not.
 
+## Cost
+
+- Usage is limited, so be cost-effective. Reuse context, keep briefs tight, read only the files the task needs and use few steps. No whole-repo reads, repeat lookups or extra mock-up variants.
+- Keep threads short. Start a new one when the task or code area changes, or after repeated failed attempts. Resolve finished threads at once.
+- Use the cheapest fitting model: Haiku for small fixes, AGY's Gemini for UI work, so usage moves off the Claude quota.
+- Keep the coordinator light. Keep memory and the repo docs current so a fresh coordinator can take over without loss, and don't repeat long context in posts.
+
 ## The game
 
 - Never close, pause, kill or crash Satisfactory while Douwe is playing.
 - Never query FRM directly beside the companion. Read the companion's API or the newest save.
-- Only `scripts/game.ps1` may control the game (status, launch, pause, resume, close), and never `close` while Douwe plays.
+- Only `scripts/game.ps1` may control the game (status, launch, pause, resume, close). Agents may run it themselves on Douwe's PC. Never `close` while Douwe plays, and never kill the game.
 
 ## Product rules
 
