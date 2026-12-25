@@ -46,7 +46,7 @@ Type: 13 px body, 12 px captions and labels, 20 px page title and 14 px card tit
 `font-variant-numeric: tabular-nums` (`.num`), right-aligned in tables.
 Shape: square corners everywhere. Only the side menus and the title bar buttons keep a radius (6), and round dots stay round. Controls 30 px high, 24 px when small.
 Spacing: 4, 8, 12, 16, 24 only. Cards are spaced boxes, each with its own border, 12 px apart and 24 px from the edge (12 px on a phone). Dashboard and Resources are the exceptions: they run edge to edge, their cards sharing borders.
-Motion: off (`motion: false`). Only exception: the 150 ms check pop on Mark fixed. Respect `prefers-reduced-motion`.
+Motion: off (`motion: false`). Exceptions: the 150 ms check pop on Mark fixed, and the pixel factory in the Dashboard band (belt, miner and smoke move in whole steps while machines are lit; still when paused or off). Respect `prefers-reduced-motion`.
 Colours of the in-game power graph (Consumption orange, Max consumption cyan, Capacity light grey) are the one sanctioned exception to the
 colour rules, inside that chart only.
 

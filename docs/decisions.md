@@ -28,6 +28,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - Dark only, Ant Design, Tabler icons for new icons. (2026-12-03)
 - The app follows the website: square corners, wide Roboto Flex titles, teal for selection and running, an orange band on the Dashboard when something has stopped. Sidebars and nav bars keep their grey and orange selection. (2026-12-22)
 - Storage is a view inside Resources, Transport is one list, Overview opens on six cards with the factory list behind All. (2026-12-22)
+- The Dashboard band's pixel factory is animated and follows the state: it moves while machines produce, and stands still when paused or the game is off. (2026-12-25)
 - The logo is Sunrise: a white sun behind a dark factory on flat orange, in 16 x 16 pixels. It replaces the roundel. Show it at 16, 32 or 48 px so its pixels stay sharp. (2026-12-24)
 - New pages get a mock-up first. Changes to a ported mock-up are ported too unless Douwe says mock-up only. (2026-12-03)
 - Copy: no taglines, no AI-sounding text, one sentence per string. (2026-12-02)
