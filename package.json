@@ -1,0 +1,103 @@
+{
+  "name": "satiscope",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Live companion for Satisfactory, reads through Ficsit Remote Monitoring mod",
+  "license": "MIT",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "prestart": "npm run web:build",
+    "start": "node src/index.js",
+    "predemo": "npm run web:build",
+    "demo": "node src/index.js --demo",
+    "app": "node scripts/dev-app.js",
+    "app:once": "node scripts/dev-name.js && electron .",
+    "app:icon": "node scripts/app-icon.js",
+    "preapp:build": "npm run web:build && npm run extractor:build",
+    "app:build": "electron-builder --win portable",
+    "preapp:installer": "npm run web:build && npm run extractor:build",
+    "app:installer": "node scripts/build-installer.js",
+    "app:installer-art": "node scripts/installer-art.js",
+    "app:shortcuts": "node scripts/app-shortcuts.js",
+    "watch": "node src/autostart.js",
+    "autostart:install": "node scripts/autostart.js install",
+    "autostart:uninstall": "node scripts/autostart.js uninstall",
+    "test": "node --test",
+    "pretest:e2e": "npm run web:build",
+    "test:e2e": "playwright test",
+    "web:build": "vite build --config web/vite.config.js",
+    "demo:site": "node scripts/build-demo-site.js",
+    "video": "node scripts/video/record.js",
+    "docs:site": "node scripts/build-docs-site.js",
+    "dev": "node scripts/dev.js",
+    "dev:demo": "node scripts/dev.js --demo",
+    "testing": "node scripts/dev.js --demo --demo-update",
+    "web:watch": "vite build --watch --config web/vite.config.js",
+    "map:bench": "node scripts/map-bench.js",
+    "map:fetch": "node scripts/fetch-map.js",
+    "map:extract": "node scripts/extract-map.js",
+    "buildings:extract": "node scripts/extract-buildings.js",
+    "extractor:build": "node scripts/build-extractor.js",
+    "model:extract": "node scripts/model-extract.js",
+    "flow:check": "node scripts/flow-check.js",
+    "flow:suggest": "node scripts/flow-suggest.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@etothepii/satisfactory-file-parser": "^4.1.2",
+    "three": "^0.181.2"
+  },
+  "devDependencies": {
+    "@ant-design/icons": "^6.3.4",
+    "@fontsource-variable/roboto-flex": "^5.3.2",
+    "@fontsource/roboto": "^5.3.0",
+    "@playwright/test": "^1.63.0",
+    "@tabler/icons": "^3.54.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "antd": "^6.7.0",
+    "dayjs": "^1.11.23",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "marked": "^18.4.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "resedit": "^1.7.2",
+    "vite": "^8.4.0"
+  },
+  "build": {
+    "appId": "local.satiscope",
+    "productName": "Satiscope",
+    "directories": {
+      "output": "dist"
+    },
+    "asar": false,
+    "extraResources": [
+      {
+        "from": "build/extractor",
+        "to": "extractor"
+      }
+    ],
+    "files": [
+      "electron/**",
+      "src/**",
+      "public/**",
+      "!public/assets/**",
+      "!public/models/**",
+      "scripts/setup.js",
+      "scripts/fetch-map.js",
+      "package.json",
+      "LICENSE",
+      "THIRD-PARTY-NOTICES.txt"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "electron/icon.ico"
+    },
+    "portable": {
+      "artifactName": "Satiscope-${version}-portable.exe"
+    }
+  }
+}

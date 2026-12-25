@@ -1,0 +1,1212 @@
+[
+  {
+    "ID": "Build_TrainStation_C_2146646808",
+    "Name": "Coal",
+    "ClassName": "Build_TrainStation_C",
+    "location": {
+      "x": 209279.03125,
+      "y": 180227.875,
+      "z": 12226.3486328125,
+      "rotation": 44.99999941751031,
+      "pitch": 0
+    },
+    "TransferRate": 0.23003646731376648,
+    "InflowRate": 0,
+    "OutflowRate": 0,
+    "CargoInventory": [
+      {
+        "ID": "Build_TrainPlatformEmpty_02_C_2146364534",
+        "Name": "Empty Platform With Catwalk",
+        "ClassName": "Build_TrainPlatformEmpty_02_C",
+        "location": {
+          "x": 210410.390625,
+          "y": 179096.5,
+          "z": 12226.3486328125,
+          "rotation": 224.99999941751037,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": -1,
+          "CircuitID": -1,
+          "FuseTriggered": false,
+          "PowerConsumed": 0,
+          "MaxPowerConsumed": 0
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Empty Platform",
+        "LoadingStatus": "Empty Platform",
+        "DockingStatus": "Empty Platform",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainPlatformEmpty_02_C_2146352541",
+        "Name": "Empty Platform With Catwalk",
+        "ClassName": "Build_TrainPlatformEmpty_02_C",
+        "location": {
+          "x": 211541.765625,
+          "y": 177965.125,
+          "z": 12226.3486328125,
+          "rotation": 44.99999941751031,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": -1,
+          "CircuitID": -1,
+          "FuseTriggered": false,
+          "PowerConsumed": 0,
+          "MaxPowerConsumed": 0
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Empty Platform",
+        "LoadingStatus": "Empty Platform",
+        "DockingStatus": "Empty Platform",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2146350103",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": 212673.140625,
+          "y": 176833.765625,
+          "z": 12226.3486328125,
+          "rotation": 224.99999941751037,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.23003646731376648,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Loading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Coal",
+            "ClassName": "Desc_Coal_C",
+            "Amount": 4800,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 50
+    }
+  },
+  {
+    "ID": "Build_TrainStation_C_2147206379",
+    "Name": "Quartz",
+    "ClassName": "Build_TrainStation_C",
+    "location": {
+      "x": 58050.47265625,
+      "y": 199704.53125,
+      "z": 9026.353515625,
+      "rotation": 0,
+      "pitch": 0
+    },
+    "TransferRate": 0.9041181802749634,
+    "InflowRate": 0,
+    "OutflowRate": 0,
+    "CargoInventory": [
+      {
+        "ID": "Build_TrainDockingStation_C_2147198964",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": 58050.47265625,
+          "y": 198104.53125,
+          "z": 9026.353515625,
+          "rotation": 0,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.9041181802749634,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Loading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Raw Quartz",
+            "ClassName": "Desc_RawQuartz_C",
+            "Amount": 4800,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 50
+    }
+  },
+  {
+    "ID": "Build_TrainStation_C_2146865245",
+    "Name": "Storage A",
+    "ClassName": "Build_TrainStation_C",
+    "location": {
+      "x": -39549.52734375,
+      "y": 174004.53125,
+      "z": 9026.3427734375,
+      "rotation": 270,
+      "pitch": 0
+    },
+    "TransferRate": 2.553760051727295,
+    "InflowRate": 0,
+    "OutflowRate": 0,
+    "CargoInventory": [
+      {
+        "ID": "Build_TrainDockingStation_C_2146872111",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -41149.52734375,
+          "y": 174004.53125,
+          "z": 9026.3427734375,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.9067373275756836,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Raw Quartz",
+            "ClassName": "Desc_RawQuartz_C",
+            "Amount": 4542,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2147160167",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -42749.52734375,
+          "y": 174004.53125,
+          "z": 9026.3427734375,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.4979407787322998,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Sulfur",
+            "ClassName": "Desc_Sulfur_C",
+            "Amount": 4778,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2147181731",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -44349.52734375,
+          "y": 174004.53125,
+          "z": 9026.3427734375,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.22842937707901,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Coal",
+            "ClassName": "Desc_Coal_C",
+            "Amount": 4740,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2147173914",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -45949.52734375,
+          "y": 174004.53125,
+          "z": 9026.3427734375,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.9206527471542358,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Iron Ore",
+            "ClassName": "Desc_OreIron_C",
+            "Amount": 4606,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2146887018",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -47549.52734375,
+          "y": 174004.53125,
+          "z": 9026.3427734375,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": []
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 50
+    }
+  },
+  {
+    "ID": "Build_TrainStation_C_2145923580",
+    "Name": "Sulfur",
+    "ClassName": "Build_TrainStation_C",
+    "location": {
+      "x": 91250.4765625,
+      "y": 218104.53125,
+      "z": 3426.349853515625,
+      "rotation": 270,
+      "pitch": 0
+    },
+    "TransferRate": 0.5089327692985535,
+    "InflowRate": 0,
+    "OutflowRate": 0,
+    "CargoInventory": [
+      {
+        "ID": "Build_TrainPlatformEmpty_02_C_2145919004",
+        "Name": "Empty Platform With Catwalk",
+        "ClassName": "Build_TrainPlatformEmpty_02_C",
+        "location": {
+          "x": 89650.4765625,
+          "y": 218104.53125,
+          "z": 3426.349853515625,
+          "rotation": 90,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": -1,
+          "CircuitID": -1,
+          "FuseTriggered": false,
+          "PowerConsumed": 0,
+          "MaxPowerConsumed": 0
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Empty Platform",
+        "LoadingStatus": "Empty Platform",
+        "DockingStatus": "Empty Platform",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2145915792",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": 88050.4765625,
+          "y": 218104.53125,
+          "z": 3426.349853515625,
+          "rotation": 90,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.5089327692985535,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Loading",
+        "LoadingStatus": "Loading",
+        "DockingStatus": "Idle Wait For Time",
+        "Inventory": [
+          {
+            "Name": "Sulfur",
+            "ClassName": "Desc_Sulfur_C",
+            "Amount": 4800,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 50
+    }
+  },
+  {
+    "ID": "Build_TrainStation_C_2146256128",
+    "Name": "Storage C",
+    "ClassName": "Build_TrainStation_C",
+    "location": {
+      "x": -38949.52734375,
+      "y": 162504.53125,
+      "z": 14226.34765625,
+      "rotation": 90,
+      "pitch": 0
+    },
+    "TransferRate": 4.295909404754639,
+    "InflowRate": 0,
+    "OutflowRate": 0,
+    "CargoInventory": [
+      {
+        "ID": "Build_TrainDockingStation_C_2146224980",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -37349.52734375,
+          "y": 162504.53125,
+          "z": 14226.34765625,
+          "rotation": 90,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 2.257645845413208,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2145743926",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -35749.52734375,
+          "y": 162504.53125,
+          "z": 14226.34765625,
+          "rotation": 90,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 1.5206177234649658,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Plastic",
+            "ClassName": "Desc_Plastic_C",
+            "Amount": 9596,
+            "MaxAmount": 200
+          }
+        ]
+      },
+      {
+        "ID": "Build_TrainDockingStationLiquid_C_2144176336",
+        "Name": "Fluid Freight Platform",
+        "ClassName": "Build_TrainDockingStationLiquid_C",
+        "location": {
+          "x": -34149.52734375,
+          "y": 162504.53125,
+          "z": 14226.34765625,
+          "rotation": 90,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.11520571261644363,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Heavy Oil Residue",
+            "ClassName": "Desc_HeavyOilResidue_C",
+            "Amount": 3200,
+            "MaxAmount": 3200
+          }
+        ]
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2146954752",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -32549.52734375,
+          "y": 162504.53125,
+          "z": 14226.34765625,
+          "rotation": 90,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.4024401903152466,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2146947640",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -30949.52734375,
+          "y": 162504.53125,
+          "z": 14226.34765625,
+          "rotation": 90,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": []
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 50
+    }
+  },
+  {
+    "ID": "Build_TrainStation_C_2145872871",
+    "Name": "Refinery",
+    "ClassName": "Build_TrainStation_C",
+    "location": {
+      "x": -223295.40625,
+      "y": 91564.2890625,
+      "z": -1594.594970703125,
+      "rotation": 110.0000005662111,
+      "pitch": 0
+    },
+    "TransferRate": 6.062672138214111,
+    "InflowRate": 0,
+    "OutflowRate": 0,
+    "CargoInventory": [
+      {
+        "ID": "Build_TrainDockingStation_C_2145861483",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -221791.90625,
+          "y": 92111.5234375,
+          "z": -1594.594970703125,
+          "rotation": 290.00000056621116,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 3.947554111480713,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Loading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Packaged Oil",
+            "ClassName": "Desc_PackagedOil_C",
+            "Amount": 4800,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2145856785",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -220288.390625,
+          "y": 92658.7578125,
+          "z": -1594.594970703125,
+          "rotation": 290.00000056621116,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 1.9998453855514526,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Loading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Plastic",
+            "ClassName": "Desc_Plastic_C",
+            "Amount": 9600,
+            "MaxAmount": 200
+          }
+        ]
+      },
+      {
+        "ID": "Build_TrainDockingStationLiquid_C_2144840293",
+        "Name": "Fluid Freight Platform",
+        "ClassName": "Build_TrainDockingStationLiquid_C",
+        "location": {
+          "x": -218784.890625,
+          "y": 93205.984375,
+          "z": -1594.594970703125,
+          "rotation": 110.0000005662111,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.11527258902788162,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Loading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Heavy Oil Residue",
+            "ClassName": "Desc_HeavyOilResidue_C",
+            "Amount": 3200,
+            "MaxAmount": 3200
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 50
+    }
+  },
+  {
+    "ID": "Build_TrainStation_C_2147087189",
+    "Name": "Iron",
+    "ClassName": "Build_TrainStation_C",
+    "location": {
+      "x": -69549.5234375,
+      "y": 270104.53125,
+      "z": 13026.3515625,
+      "rotation": 0,
+      "pitch": 0
+    },
+    "TransferRate": 1.2222187519073486,
+    "InflowRate": 0,
+    "OutflowRate": 0,
+    "CargoInventory": [
+      {
+        "ID": "Build_TrainPlatformEmpty_02_C_2147083546",
+        "Name": "Empty Platform With Catwalk",
+        "ClassName": "Build_TrainPlatformEmpty_02_C",
+        "location": {
+          "x": -69549.5234375,
+          "y": 268504.53125,
+          "z": 13026.3515625,
+          "rotation": 180,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": -1,
+          "CircuitID": -1,
+          "FuseTriggered": false,
+          "PowerConsumed": 0,
+          "MaxPowerConsumed": 0
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Empty Platform",
+        "LoadingStatus": "Empty Platform",
+        "DockingStatus": "Empty Platform",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainPlatformEmpty_02_C_2147082202",
+        "Name": "Empty Platform With Catwalk",
+        "ClassName": "Build_TrainPlatformEmpty_02_C",
+        "location": {
+          "x": -69549.5234375,
+          "y": 266904.53125,
+          "z": 13026.3515625,
+          "rotation": 0,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": -1,
+          "CircuitID": -1,
+          "FuseTriggered": false,
+          "PowerConsumed": 0,
+          "MaxPowerConsumed": 0
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Empty Platform",
+        "LoadingStatus": "Empty Platform",
+        "DockingStatus": "Empty Platform",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainPlatformEmpty_02_C_2147080612",
+        "Name": "Empty Platform With Catwalk",
+        "ClassName": "Build_TrainPlatformEmpty_02_C",
+        "location": {
+          "x": -69549.5234375,
+          "y": 265304.53125,
+          "z": 13026.3515625,
+          "rotation": 180,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": -1,
+          "CircuitID": -1,
+          "FuseTriggered": false,
+          "PowerConsumed": 0,
+          "MaxPowerConsumed": 0
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Empty Platform",
+        "LoadingStatus": "Empty Platform",
+        "DockingStatus": "Empty Platform",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2147077762",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -69549.5234375,
+          "y": 263704.53125,
+          "z": 13026.3515625,
+          "rotation": 180,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 1.2222187519073486,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Loading",
+        "LoadingStatus": "Loading",
+        "DockingStatus": "Idle Wait For Time",
+        "Inventory": [
+          {
+            "Name": "Iron Ore",
+            "ClassName": "Desc_OreIron_C",
+            "Amount": 4800,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 50
+    }
+  },
+  {
+    "ID": "Build_TrainStation_C_2146686935",
+    "Name": "Copper",
+    "ClassName": "Build_TrainStation_C",
+    "location": {
+      "x": 10050.4736328125,
+      "y": 162504.53125,
+      "z": 14226.3486328125,
+      "rotation": 90,
+      "pitch": 0
+    },
+    "TransferRate": 0.5211193561553955,
+    "InflowRate": 0,
+    "OutflowRate": 0,
+    "CargoInventory": [
+      {
+        "ID": "Build_TrainPlatformEmpty_C_2146495690",
+        "Name": "Empty Platform",
+        "ClassName": "Build_TrainPlatformEmpty_C",
+        "location": {
+          "x": 11650.4736328125,
+          "y": 162504.53125,
+          "z": 14226.3486328125,
+          "rotation": 90,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": -1,
+          "CircuitID": -1,
+          "FuseTriggered": false,
+          "PowerConsumed": 0,
+          "MaxPowerConsumed": 0
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Empty Platform",
+        "LoadingStatus": "Empty Platform",
+        "DockingStatus": "Empty Platform",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainPlatformEmpty_C_2146613773",
+        "Name": "Empty Platform",
+        "ClassName": "Build_TrainPlatformEmpty_C",
+        "location": {
+          "x": 13250.4736328125,
+          "y": 162504.53125,
+          "z": 14226.3486328125,
+          "rotation": 90,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": -1,
+          "CircuitID": -1,
+          "FuseTriggered": false,
+          "PowerConsumed": 0,
+          "MaxPowerConsumed": 0
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Empty Platform",
+        "LoadingStatus": "Empty Platform",
+        "DockingStatus": "Empty Platform",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainPlatformEmpty_C_2146610751",
+        "Name": "Empty Platform",
+        "ClassName": "Build_TrainPlatformEmpty_C",
+        "location": {
+          "x": 14850.4736328125,
+          "y": 162504.53125,
+          "z": 14226.3486328125,
+          "rotation": 90,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": -1,
+          "CircuitID": -1,
+          "FuseTriggered": false,
+          "PowerConsumed": 0,
+          "MaxPowerConsumed": 0
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Empty Platform",
+        "LoadingStatus": "Empty Platform",
+        "DockingStatus": "Empty Platform",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2146607507",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": 16450.474609375,
+          "y": 162504.53125,
+          "z": 14226.3486328125,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0.5211193561553955,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Loading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "Copper Ore",
+            "ClassName": "Desc_OreCopper_C",
+            "Amount": 4800,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 50
+    }
+  },
+  {
+    "ID": "Build_TrainStation_C_2147251838",
+    "Name": "Storage B",
+    "ClassName": "Build_TrainStation_C",
+    "location": {
+      "x": -47549.52734375,
+      "y": 173704.53125,
+      "z": 11426.34765625,
+      "rotation": 90,
+      "pitch": 0
+    },
+    "TransferRate": 2.2376697063446045,
+    "InflowRate": 0,
+    "OutflowRate": 0,
+    "CargoInventory": [
+      {
+        "ID": "Build_TrainDockingStation_C_2146415790",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -45949.52734375,
+          "y": 173704.53125,
+          "z": 11426.34765625,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 2.2376697063446045,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "SAM",
+            "ClassName": "Desc_SAM_C",
+            "Amount": 4750,
+            "MaxAmount": 100
+          }
+        ]
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2146418226",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -44349.52734375,
+          "y": 173704.53125,
+          "z": 11426.34765625,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2146421541",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -42749.52734375,
+          "y": 173704.53125,
+          "z": 11426.34765625,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2146422770",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -41149.52734375,
+          "y": 173704.53125,
+          "z": 11426.34765625,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": []
+      },
+      {
+        "ID": "Build_TrainDockingStation_C_2147259630",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -39549.52734375,
+          "y": 173704.53125,
+          "z": 11426.34765625,
+          "rotation": 270,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 0,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Unloading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": []
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 50
+    }
+  },
+  {
+    "ID": "Build_TrainStation_C_2147217496",
+    "Name": "SAM",
+    "ClassName": "Build_TrainStation_C",
+    "location": {
+      "x": -144543.125,
+      "y": -60914.37890625,
+      "z": 18540.271484375,
+      "rotation": 220.00000057762918,
+      "pitch": 0
+    },
+    "TransferRate": 1.492184042930603,
+    "InflowRate": 0,
+    "OutflowRate": 0,
+    "CargoInventory": [
+      {
+        "ID": "Build_TrainDockingStation_C_2147219739",
+        "Name": "Freight Platform",
+        "ClassName": "Build_TrainDockingStation_C",
+        "location": {
+          "x": -145571.578125,
+          "y": -59688.70703125,
+          "z": 18540.271484375,
+          "rotation": 40.00000057762912,
+          "pitch": 0
+        },
+        "PowerInfo": {
+          "CircuitGroupID": 0,
+          "CircuitID": 0,
+          "FuseTriggered": false,
+          "PowerConsumed": 0.10000000149011612,
+          "MaxPowerConsumed": 50
+        },
+        "TransferRate": 1.492184042930603,
+        "InflowRate": 0,
+        "OutflowRate": 0,
+        "LoadingMode": "Loading",
+        "LoadingStatus": "Idle",
+        "DockingStatus": "None",
+        "Inventory": [
+          {
+            "Name": "SAM",
+            "ClassName": "Desc_SAM_C",
+            "Amount": 4800,
+            "MaxAmount": 100
+          }
+        ]
+      }
+    ],
+    "PowerInfo": {
+      "CircuitGroupID": 0,
+      "CircuitID": 0,
+      "FuseTriggered": false,
+      "PowerConsumed": 0.10000000149011612,
+      "MaxPowerConsumed": 50
+    }
+  }
+]

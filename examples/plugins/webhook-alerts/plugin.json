@@ -1,0 +1,13 @@
+﻿{
+  "id": "webhook-alerts",
+  "name": "Webhook alerts",
+  "version": "0.1.0",
+  "api": 1,
+  "description": "Posts each alert to a webhook URL.",
+  "license": "MIT",
+  "permissions": ["read:status", "alerts:deliver", "net:hooks.example.com"],
+  "core": { "entry": "main.js" },
+  "settings": [
+    { "key": "path", "label": "Webhook path", "type": "string", "default": "/satiscope" }
+  ]
+}

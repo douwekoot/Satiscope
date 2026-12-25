@@ -1,0 +1,2502 @@
+/* Shell styles. Colours come from the Ant theme (theme.js); these variables only serve the few custom parts. */
+@import '@fontsource/roboto/latin-400.css';
+@import '@fontsource/roboto/latin-500.css';
+@import '@fontsource/roboto/latin-700.css';
+@import '@fontsource-variable/roboto-flex/wdth.css';
+
+:root {
+    --ground: #1a1a1c;
+    --surface: #202023;
+    --raised: #28282c;
+    --border: #303034;
+    --line: #6b6b70;
+    --text: #f5f5f5;
+    --text2: #d4d4d4;
+    --text3: #a3a3a3;
+    --text4: #8f8f94;
+    --orange: #ff6f00;
+    --orange-hover: #ff8326;
+    --teal: #3a8ea3;      /* selection and running (theme.js C.tealLit); side menus stay grey with orange */
+    --teal-deep: #1f5b69; /* C.teal */
+    --picked: #1b3a42;    /* a picked row */
+    --red: #ff4d4f;
+    --ink: #1d1d1d;
+    --vh: 100vh;
+    color-scheme: dark;
+}
+
+html, body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: Roboto, 'Segoe UI', system-ui, sans-serif;
+    font-size: 13px;
+}
+
+#root {
+    min-height: var(--vh);
+}
+
+/* Desktop app: custom title bar above the app. The page no longer scrolls; #root does, so sticky parts stay under the bar. */
+html.electron {
+    --vh: calc(100vh - 32px);
+    --titlebar-h: 32px;
+}
+
+html.electron, html.electron body {
+    height: 100vh;
+    overflow: hidden;
+}
+
+html.electron #frame {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+#titlebar {
+    flex: none;
+    box-sizing: border-box;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 4px 0 12px;
+    background: var(--ground);
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    font-size: 12px;
+    font-weight: 500;
+    user-select: none;
+    -webkit-app-region: drag;
+}
+
+/* The bar is only for the desktop app (main.jsx shows it); display:flex would otherwise beat the hidden attribute. */
+#titlebar[hidden] {
+    display: none;
+}
+
+#titlebar img {
+    display: block;
+}
+
+/* In the desktop app the name and logo live in the title bar only. */
+html.electron .sider .brand,
+html.electron .topbar .brand {
+    display: none;
+}
+
+#titlebar .tbname {
+    color: var(--text);
+    letter-spacing: 0.02em;
+}
+
+#titlebar .tbfill {
+    flex: 1;
+}
+
+/* Satiscope's own caption buttons: small rounded keys inset in the bar, not Windows' full-height blocks. Close turns
+   light on hover (no red: red means no power or derailed). */
+#titlebar .tbcaps {
+    display: flex;
+    gap: 2px;
+    -webkit-app-region: no-drag;
+}
+
+#titlebar .tbcaps button {
+    width: 30px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text3);
+    cursor: pointer;
+}
+
+#titlebar .tbcaps button:hover {
+    background: var(--raised);
+    color: var(--text);
+}
+
+#titlebar .tbcaps button:active {
+    background: var(--border);
+}
+
+#titlebar .tbcaps button:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: -2px;
+}
+
+#titlebar .tbcaps .tbclose:hover {
+    background: var(--text);
+    color: var(--ink);
+}
+
+html.electron #root {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    padding: 0 20px;
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--text);
+    flex: none;
+}
+
+/* Collapse control at the foot of the rail: a full-height bar with an icon and a label, plain Ant colours. */
+.sider .ant-layout-sider-trigger {
+    height: 44px;
+    line-height: 44px;
+    background: var(--surface);
+    color: var(--text2);
+    border-top: 1px solid var(--border);
+    text-align: left;
+    padding: 0 24px;
+}
+
+.sider .ant-layout-sider-trigger:hover {
+    background: var(--raised);
+    color: var(--text);
+}
+
+.sider .ant-layout-sider-trigger .sider-trigger {
+    height: 100%;
+    font-size: 14px;
+}
+
+.sider .ant-layout-sider-trigger .anticon {
+    font-size: 16px;
+}
+
+.ant-layout-sider-collapsed .sider-trigger {
+    padding: 0;
+}
+
+.ant-layout-sider-collapsed .brand {
+    padding: 0;
+    justify-content: center;
+}
+
+.sider {
+    border-right: 1px solid var(--border);
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.topbar .brand {
+    padding: 0 8px 0 0;
+}
+
+.content {
+    padding: 16px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.pagehead h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 28px;
+}
+
+.status .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.sub {
+    color: var(--text3);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.num {
+    font-variant-numeric: tabular-nums;
+}
+
+.ant-badge .ant-badge-count {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+@media (max-width: 767px) {
+    .content {
+        padding: 12px;
+    }
+
+    .pagehead h1 {
+        font-size: 20px;
+    }
+}
+
+/* Messages come in with a quiet 160 ms fade and a 4 px drop (theme.js components.Message times the rest). */
+.ant-message-notice-wrapper {
+    animation: sc-msg-in 0.16s ease-out both;
+}
+
+@keyframes sc-msg-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* Motion goes; state changes stay visible: the check-off tick and the message appear at once at full opacity. */
+    * {
+        transition: none !important;
+        animation: none !important;
+    }
+
+    .checkpop {
+        transform: none;
+        opacity: 1;
+    }
+}
+
+/* ---------- Dashboard (ported from the approved mock-up) ---------- */
+/* Settings > Display > Animations (motion.js). */
+.no-motion *, .no-motion *::before, .no-motion *::after {
+    transition: none !important;
+    animation: none !important;
+}
+
+.ref {
+    font-weight: 700;
+    margin-left: 4px;
+    font-size: 1.1em;
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.ktitle {
+    font-size: 12px;
+    color: var(--text3);
+}
+
+@keyframes checkpop {
+    0% {
+        transform: scale(.4);
+        opacity: .3;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.checkpop {
+    color: var(--text) !important;
+    animation: checkpop .15s ease-out;
+}
+
+.ant-btn.checking {
+    border-color: var(--text2) !important;
+}
+
+.ant-table-row.picked > td {
+    background: var(--picked) !important;
+}
+
+.ant-table-row.picked > td:first-child {
+    box-shadow: inset 3px 0 0 var(--teal);
+}
+
+#detail-d .plist {
+    border: 1px solid var(--border);
+    border-top: 0;
+    border-bottom: 0;
+    background: var(--surface);
+    padding: 4px 12px 8px;
+}
+
+#detail-d .plist:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+}
+
+.detail .sub {
+    margin-left: 4px;
+}
+
+.crop {
+    border: 1px solid var(--border);
+    overflow: hidden;
+    background: var(--ground);
+}
+
+.foot {
+    margin-top: 8px;
+}
+
+.dbody {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    align-items: flex-start;
+}
+
+.dbody > .dlead {
+    flex: 1 1 280px;
+}
+
+.dlead {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.dwhere {
+    color: var(--text3);
+    font-size: 12px;
+}
+
+.dact {
+    border-left: 2px solid var(--orange);
+    padding: 2px 0 2px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.dacttext {
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--text);
+}
+
+.facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+}
+
+.fact {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 96px;
+}
+
+.dlist {
+    margin-top: 16px;
+}
+
+.dlist .ant-list-item {
+    padding: 8px 8px;
+}
+
+.mrow {
+    cursor: pointer;
+}
+
+.mrow:hover, .mrow.picked {
+    background: var(--raised);
+}
+
+.detail .ant-card-head {
+    min-height: 40px;
+}
+
+.ant-splitter-bar {
+    cursor: col-resize;
+}
+
+/* Map tab: the existing map page fills the content area. */
+
+/* Power meter and stacked two-column sections */
+.meter .track {
+    position: relative;
+    height: 8px;
+    background: var(--raised);
+}
+
+.meter .fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--text2);
+}
+
+.meter .peak {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    background: var(--text);
+}
+
+.meter .scale {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text3);
+    margin-top: 6px;
+    height: 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+.meter .peaklabel {
+    position: absolute;
+    color: var(--text2);
+    white-space: nowrap;
+}
+
+/* Work page */
+.taskdone .tasktext {
+    color: var(--text3);
+    text-decoration: line-through;
+}
+
+.workgrid {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.projnav .ant-card-body {
+    padding: 4px;
+}
+
+.projnav .ant-menu-item {
+    padding-inline: 12px !important;
+}
+
+.taskrow {
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.taskrow .ant-list-item-action {
+    margin-inline-start: 8px;
+    flex: none;
+}
+
+.taskrow-main {
+    display: flex;
+    align-items: center;
+    gap: 8px 12px;
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.taskrow-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.taskrow-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px 8px;
+    font-size: 12px;
+    color: var(--text3);
+    min-width: 0;
+}
+
+.taskgrip {
+    color: var(--line);
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    cursor: grab;
+    opacity: 0.65;
+}
+
+.taskrow:hover .taskgrip {
+    opacity: 1;
+    color: var(--text3);
+}
+
+@media (max-width: 1120px) {
+    .taskrow-meta {
+        justify-content: flex-start;
+        padding-left: 36px;
+    }
+}
+
+.projnav .sysitem {
+    color: var(--text3);
+}
+
+.projnav .sysitem.ant-menu-item-selected {
+    color: var(--orange);
+}
+
+.ruletag {
+    color: var(--text3);
+    background: transparent;
+    border-style: dashed;
+}
+
+.taskrow:hover {
+    background: var(--raised);
+}
+
+@media (max-width: 767px) {
+    .workgrid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+}
+
+.taskgroup {
+    padding: 12px 0 4px;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Moving tasks: a dragged row fades; phases and projects that can take it get a dashed outline, the one under the
+   pointer the raised fill. The add line under each phase stays quiet until used. */
+.taskrow[draggable="true"] {
+    cursor: grab;
+}
+
+.taskrow.dragging {
+    opacity: .45;
+}
+
+.phasegroup.dropok {
+    outline: 1px dashed var(--line);
+    outline-offset: 2px;
+}
+
+.phasegroup.dropon, .projnav .ant-menu-item.dropon {
+    background: var(--raised);
+    outline: 1px dashed var(--text3);
+    outline-offset: 2px;
+}
+
+.phaseadd {
+    color: var(--text3);
+    margin: 4px 0 8px -7px;
+}
+
+.phaseadd-open {
+    margin: 6px 0 10px;
+    max-width: 420px;
+}
+
+.taskmenu {
+    color: var(--text3);
+}
+
+/* Map page: toolbar, then the map filling the rest of the window, details docked on the right. */
+.mapwrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.mapbar {
+    min-height: 32px;
+}
+
+/* The view switches and the panel button sit together at the right. */
+.mapbar-end {
+    margin-inline-start: auto;
+}
+
+.content.mappage {
+    padding: 12px 8px 8px;
+    gap: 10px;
+    height: var(--vh);
+    box-sizing: border-box;
+}
+
+/* The map runs nearly edge to edge, but its page head sits where every other page has it (16px 24px from the corner). */
+.content.mappage > .pagehead {
+    padding: 4px 16px 0;
+}
+
+@media (max-width: 767px) {
+    .content.mappage > .pagehead {
+        padding: 0 4px;
+    }
+}
+
+.content.mappage > .mapwrap {
+    flex: 1;
+    min-height: 0;
+}
+
+.content.mappage .mapstage {
+    height: auto;
+    min-height: 0;
+    flex: 1;
+}
+
+.mapstage {
+    display: flex;
+    gap: 8px;
+    height: calc(var(--vh) - 230px);
+    min-height: 520px;
+}
+
+.mapview {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    background: var(--ground);
+    min-height: 0;
+}
+
+.bigmap {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.bigmap:active {
+    cursor: grabbing;
+}
+
+/* Key and layers dock beside the map and scroll on their own. */
+.mapside {
+    width: 300px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.mapside-tabs {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.mapside-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+}
+
+@media (max-width: 960px) {
+    .content.mappage .mapstage {
+        flex-direction: column;
+    }
+
+    .mapview {
+        min-height: 260px;
+    }
+
+    .mapside {
+        width: 100%;
+        max-height: 45%;
+    }
+
+    .mapfloat {
+        width: min(340px, calc(100% - 68px));
+    }
+}
+
+@media (max-width: 600px) {
+    .mapfloat {
+        top: auto;
+        left: 8px;
+        right: 8px;
+        bottom: 52px;
+        width: auto;
+        max-width: none;
+        max-height: calc(100% - 64px);
+    }
+
+    .mapview.withinfo .mapfloat {
+        bottom: 52px;
+    }
+
+    .mapscale .sub {
+        display: none;
+    }
+}
+
+.keycount {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--orange);
+    color: var(--ink);
+}
+
+/* Predicted speed layer: the switch, the Causes tab and the card's parts. */
+.flowstate {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 4px;
+    margin: 2px 0 0 24px;
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.flowcount {
+    min-width: 56px;
+}
+
+.mapside .facts:has(.flowcount) {
+    gap: 8px 12px;
+}
+
+.flowsaved {
+    margin-left: 0;
+}
+
+.flowcauses {
+    margin: 0 -8px;
+}
+
+.flowcause {
+    display: flex;
+    gap: 12px;
+    padding: 8px;
+    border-top: 1px solid var(--border);
+}
+
+.flowname {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.flowhead {
+    margin-bottom: -8px;
+}
+
+.flowblock {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 12px 0;
+}
+
+.flowblock .dlist {
+    margin-top: 0;
+}
+
+.flowunit {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.flowstep {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--orange);
+    color: var(--ink);
+}
+
+.mapzoom {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+}
+
+.mapscale {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text2);
+    background: rgba(26, 26, 28, .8);
+    padding: 4px 8px;
+}
+
+.mapscale .bar {
+    height: 6px;
+    border: 1.5px solid var(--text2);
+    border-top: 0;
+}
+
+.mapinfo {
+    overflow-y: auto;
+    max-height: 100%;
+    background: var(--surface);
+}
+
+.mapfloat > .ant-card.mapinfo {
+    border: 1px solid var(--line);
+}
+
+.mapview.withinfo .mapfloat {
+    bottom: 56px;
+}
+
+.linedot {
+    display: inline-block;
+    width: 14px;
+    height: 3px;
+    flex: none;
+    margin-right: 2px;
+}
+
+.allnone {
+    display: inline-flex;
+    align-items: center;
+    color: var(--line);
+    font-size: 12px;
+}
+
+.allnone .ant-btn {
+    padding-inline: 6px;
+    color: var(--text2);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-size: 12px;
+}
+
+.fltlist .ant-checkbox-wrapper {
+    font-size: 13px;
+}
+
+.fltcollapse .ant-collapse-header {
+    padding: 6px 0 !important;
+}
+
+.fltcollapse .ant-collapse-body {
+    padding: 4px 0 8px 4px !important;
+}
+
+.mapinfo .dlead {
+    gap: 12px;
+}
+
+.collectopt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    vertical-align: -4px;
+}
+
+.nodedot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: none;
+    margin-right: 6px;
+    vertical-align: -1px;
+}
+
+.keygrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+    font-size: 12px;
+    color: var(--text2);
+}
+
+.nodekey {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+    font-size: 12px;
+    color: var(--text2);
+}
+
+@media (max-width: 960px) {
+    .mapstage {
+        height: 70vh;
+        min-height: 420px;
+    }
+}
+
+.mapbg {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 2;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 2px;
+}
+
+.bigmapwrap {
+    position: absolute;
+    inset: 0;
+}
+
+.bigmap {
+    outline-offset: -2px;
+}
+
+.bigmap.placing, .bigmap.placing:active {
+    cursor: crosshair;
+}
+
+.pinnote {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--text);
+}
+
+/* History page: hand-drawn SVG charts (chart.jsx) with a shared crosshair, and the power forecast */
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 12px;
+    color: var(--text2);
+    font-weight: 400;
+}
+
+.legend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tchart {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+.tchart:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
+.tchart svg {
+    display: block;
+    overflow: visible;
+}
+
+.tchart text {
+    fill: var(--text3);
+    font: 11px Roboto, 'Segoe UI', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.tchart text.lab {
+    fill: var(--text2);
+    font-size: 12px;
+}
+
+.ctip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    padding: 6px 8px;
+    font-size: 12px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ctipt {
+    color: var(--text3);
+    margin-bottom: 2px;
+}
+
+.ctiprow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--text2);
+}
+
+.ctiprow > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ctiprow b {
+    font-weight: 500;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.history .minor {
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* Power over time, in the look of the game's power graph (pages/Power.jsx). */
+.pgraph {
+    display: flex;
+    gap: 16px;
+    align-items: stretch;
+    flex-wrap: wrap;
+}
+
+.pmain {
+    flex: 1 1 420px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.graphpanel {
+    background: var(--ground);
+    border: 1px solid var(--border);
+    padding: 8px 8px 0;
+}
+
+.plegend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    font-size: 14px;
+}
+
+.plegend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.plegend i {
+    width: 12px;
+    height: 12px;
+    display: inline-block;
+}
+
+.gauge {
+    flex: 0 0 96px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.gauge .cells {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 64px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    background: var(--ground);
+}
+
+.gauge .cells i {
+    height: 28px;
+    background: var(--raised);
+    border: 1px solid var(--border);
+}
+
+.gauge .cells i.on {
+    background: var(--text3);
+    border-color: var(--text3);
+}
+
+.gauge .gpct {
+    font-size: 20px;
+    font-weight: 500;
+}
+
+.forecast .fval {
+    font-size: 20px;
+    line-height: 28px;
+}
+
+.forecast .fval small {
+    font-size: 12px;
+    color: var(--text3);
+    margin-left: 4px;
+}
+
+.ant-statistic.nowrap .ant-statistic-content {
+    white-space: nowrap;
+}
+
+/* Simple mode (pages/Simple.jsx): the page is exactly one window high, no scroll. The map takes the free space; a strip
+   under it holds the top problem, the next problems (as many rows as fit) and the figures. Below 900 px the strip
+   stacks the problem over Next and the figures. */
+.content.simple {
+    height: var(--vh);
+    box-sizing: border-box;
+    overflow: hidden;
+    gap: 12px;
+}
+
+.simple .pagehead h1 {
+    font-size: 20px;
+}
+
+.simplebody {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.simplewrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 12px;
+}
+
+.simplemain {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.simple-work {
+    flex: none;
+    width: clamp(260px, 22vw, 340px);
+}
+
+.simplework-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.simplework-group {
+    padding: 8px 0 4px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text3);
+}
+
+.simplework-group b {
+    font-weight: 500;
+    color: var(--text2);
+}
+
+.simplework-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    border-bottom: 1px solid var(--border);
+}
+
+.simplework-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    background: none;
+    border: 0;
+    padding: 4px 0;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.simplework-text:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
+.simplework-text .tasktext, .simplework-text .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.simplework-show {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 3;
+}
+
+@media (max-width: 899px) {
+    .simple-work, .simplework-show {
+        display: none;
+    }
+}
+
+.simplemap {
+    position: relative;
+    flex: 1;
+    min-height: 160px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    background: var(--ground);
+}
+
+.simplestrip {
+    flex: none;
+    height: clamp(196px, 30vh, 260px);
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(220px, 3fr);
+    gap: 12px;
+}
+
+.simplecell {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 12px 16px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.simplehead {
+    min-width: 0;
+    font-size: 14px;
+}
+
+.simplehead b {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.simple-where {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-left: 4px;
+}
+
+.simple-now .dact {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.simple-now .dacttext {
+    font-size: 20px;
+    line-height: 28px;
+}
+
+.simple-ok {
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+}
+
+.simplerows {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.simple-row {
+    height: 36px;
+    flex: none;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+    margin: 0 -8px;
+    cursor: pointer;
+}
+
+.simple-row:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+}
+
+.simple-rowtitle {
+    white-space: nowrap;
+    color: var(--text);
+}
+
+.simple-rowwhere {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-left: 0;
+}
+
+.simplemore {
+    padding-inline: 0;
+    align-self: flex-start;
+    height: auto;
+}
+
+.simple-figs {
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.simplepower {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.simple-figs b {
+    font-weight: 500;
+    font-size: 16px;
+}
+
+.simplefig {
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+}
+
+.simplefig-btn {
+    cursor: pointer;
+    padding: 4px 6px;
+    margin: 0 -6px;
+}
+
+.simplefig-btn:hover {
+    background: var(--raised);
+}
+
+.simplefig-btn:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+}
+
+@media (max-width: 899px) {
+    .simplestrip {
+        height: auto;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .simple-now {
+        grid-column: 1 / -1;
+    }
+
+    .simple-next {
+        height: 172px;
+    }
+}
+
+@media (max-width: 899px) and (max-height: 700px), (max-width: 520px) {
+    /* A small window: the figures give way so the map keeps some room. */
+    .simple-figs {
+        display: none;
+    }
+
+    .simplestrip {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Map overlays: the detail card floats over the left of the map while the zoom buttons stay top right; the pin form
+   sits next to its point (MapCanvas moves it with the view). Neither changes the canvas size. */
+.mapfloat {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: 360px;
+    max-width: calc(100% - 24px);
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+}
+
+.mapfloat > .ant-card {
+    pointer-events: auto;
+    max-height: 100%;
+    overflow-y: auto;
+    border-color: var(--line);
+}
+
+.mapanchor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 4;
+    width: 320px;
+    max-width: calc(100% - 16px);
+    will-change: transform;
+}
+
+.pinform {
+    border-color: var(--line);
+}
+
+.pinform .ant-card-actions {
+    background: var(--surface);
+}
+
+.pinform .ant-card-actions > li {
+    margin: 8px 0;
+}
+
+.pinform .ant-form-item {
+    margin-bottom: 12px;
+}
+
+/* Overview: one bar of machine states */
+
+.ovmbar {
+    display: flex;
+    width: 100%;
+    overflow: hidden;
+    background: var(--ground);
+    border: 1px solid var(--border);
+}
+
+.ovmbar > i {
+    display: block;
+    height: 100%;
+}
+
+.ovflows {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ovflows .ktitle {
+    min-width: 56px;
+}
+
+/* Factory doctor (doctor.jsx, pages/Doctor.jsx) */
+.docactbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.docarealink.ant-btn {
+    padding: 0;
+    height: auto;
+    font-size: 12px;
+    color: var(--text2);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.dcoverbox {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    background: var(--ground);
+}
+
+.dcover {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.dcover .ant-progress {
+    margin: 0;
+}
+
+.docfacts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+    gap: 8px;
+}
+
+.docfact {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    background: var(--ground);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.docfact-v {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.doclist-wrap:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+}
+
+.docfill {
+    border-top: 1px solid var(--border);
+}
+
+.docfill-head {
+    padding: 8px 12px 4px;
+    background: var(--raised);
+    border-bottom: 1px solid var(--border);
+}
+
+.docfill-row {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.docfill-row:last-child {
+    border-bottom: 0;
+}
+
+.dsect {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dsect-h {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text2);
+}
+
+.docadded.ant-btn {
+    color: var(--text3);
+    border-color: var(--border);
+    background: transparent;
+}
+
+.docadded.ant-btn:hover, .docadded.ant-btn:focus-visible {
+    color: var(--text2);
+    border-color: var(--line);
+}
+
+.chainstep {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.dsect .ant-timeline {
+    margin-top: 4px;
+}
+
+.fdiag {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+}
+
+.fdiag:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.fdiag-rule {
+    padding-left: 22px;
+    color: var(--text2);
+}
+
+/* Rail: pages on top, then the update (when available) and Settings above the collapse control. */
+.sider .ant-layout-sider-children {
+    display: flex;
+    flex-direction: column;
+    height: calc(var(--vh) - 44px);
+}
+
+.railbody {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.railfoot {
+    flex: none;
+    margin-top: auto;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+}
+
+/* Play Satisfactory sits just above the foot's separator; it takes over the foot's auto margin. */
+.railplay {
+    margin: auto 8px 8px;
+    width: calc(100% - 16px);
+    justify-content: flex-start;
+    flex: none;
+    padding-inline: 12px;
+}
+
+.railplay.ant-btn-primary:not(:disabled) {
+    background: var(--orange);
+    border-color: var(--orange);
+    color: var(--ink);
+}
+
+.railplay.ant-btn-primary:not(:disabled):hover {
+    background: var(--orange-hover);
+    border-color: var(--orange-hover);
+    color: var(--ink);
+}
+
+.railplay + .railfoot {
+    margin-top: 0;
+}
+
+/* Collapsed rail: a square centred on the same axis as the menu icons below it. */
+.ant-layout-sider-collapsed .railplay {
+    padding: 0;
+    justify-content: center;
+    width: 40px;
+    margin-inline: auto;
+}
+
+.railfoot .ant-menu-inline > .ant-menu-item {
+    margin-bottom: 0;
+}
+
+.restarting {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: var(--ground);
+    color: var(--text);
+}
+
+.railfoot .railupdate {
+    margin: 4px 8px 0;
+    width: calc(100% - 16px);
+    justify-content: flex-start;
+}
+
+.ant-layout-sider-collapsed .railupdate {
+    padding: 0;
+    justify-content: center;
+}
+
+.sider.ant-layout-sider {
+    position: sticky;
+    top: 0;
+    height: var(--vh);
+    align-self: flex-start;
+}
+
+.railfoot .railupdate {
+    padding-inline: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Settings: section list left, one section's rows right (pages/Settings.jsx). */
+.setlay {
+    display: grid;
+    grid-template-columns: 208px minmax(0, 720px);
+    gap: 24px;
+    align-items: start;
+}
+
+.setnav.ant-menu {
+    background: transparent;
+    border-inline-end: 0;
+    position: sticky;
+    top: 16px;
+}
+
+.setnav.ant-menu-horizontal {
+    grid-column: 1 / -1;
+    position: static;
+    border-bottom: 1px solid var(--border);
+}
+
+.setbody {
+    min-width: 0;
+}
+
+.setsec .sethead {
+    min-height: 40px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+.setsec .sethead h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+}
+
+.setrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 52px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.setrow > label {
+    flex: 1 1 auto;
+}
+
+.setrow.wide {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.setrow .setpath {
+    max-width: 420px;
+    overflow-wrap: anywhere;
+    text-align: right;
+}
+
+.settable {
+    margin-top: 16px;
+}
+
+@media (max-width: 767px) {
+    .setlay {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+}
+
+/* One line per row in narrow lists: long text is cut with an ellipsis and carries the full text as its tooltip. */
+.maptip {
+    position: absolute;
+    display: none;
+    pointer-events: none;
+    z-index: 3;
+    max-width: 360px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    padding: 2px 8px;
+    font-size: 12px;
+}
+
+.iconpick.ant-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+}
+
+.iconpick.ant-btn[aria-pressed="true"] {
+    border-color: var(--teal);
+    box-shadow: none;
+    outline: 1px solid var(--orange);
+}
+
+.iconswatch.ant-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    padding: 0;
+}
+
+.iconswatch.ant-btn[aria-pressed="true"] {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+}
+
+.setsub {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 16px 0 4px;
+}
+
+.setval {
+    min-width: 72px;
+    text-align: right;
+}
+
+.rubber {
+    position: absolute;
+    display: none;
+    border: 1.5px dashed var(--text);
+    background: rgba(245, 245, 245, .06);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.cut {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Floors block on the map's area card: the shown floors carry the selection mark (orange bar, like other selections). */
+.dlist .floor-on > td { background: var(--raised) !important; }
+.dlist .floor-on > td:first-child { box-shadow: inset 2px 0 0 var(--orange); }
+
+/* Factory window: the floors list is attached to its right edge (a panel, or a thin tab when hidden). */
+.withpanel {
+    position: relative;
+}
+
+.floorspanel-inline {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    pointer-events: auto;
+}
+
+.floorspanel-inline .dlist {
+    margin-top: 6px;
+}
+
+.floorspanel, .floorstab {
+    pointer-events: auto;
+    position: absolute;
+    left: 100%;
+    top: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 0;
+}
+
+.floorspanel {
+    width: 440px;
+    max-height: calc(100vh - 140px);
+    display: flex;
+    flex-direction: column;
+}
+
+.floorspanel .fphead {
+    padding: 8px 8px 0;
+}
+
+.floorspanel .fpbody {
+    overflow: auto;
+    padding: 0 12px 12px;
+}
+
+.floorstab {
+    width: 32px;
+    padding: 12px 0;
+    writing-mode: vertical-rl;
+    text-align: center;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.floorstab:hover {
+    background: var(--raised);
+    color: var(--text);
+}
+
+.floorstab:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: -2px;
+}
+
+/* Shown for the moment a page chunk loads (App.jsx Suspense): keeps the content area from collapsing. */
+.pageload {
+    min-height: 240px;
+}
+
+/* Touch: the small card buttons (size="small", 24 px) grow to the 32 px control height. */
+@media (pointer: coarse) {
+    .ant-btn.ant-btn-sm {
+        min-height: 32px;
+        min-width: 32px;
+    }
+}
+
+/* Problem lists: names wrap to two lines instead of being cut, and a folded run of repeats is one quiet link row. */
+
+.foldrow > td {
+    background: transparent !important;
+}
+
+.foldbtn.ant-btn {
+    padding-inline: 0;
+    height: auto;
+    color: var(--text3);
+}
+
+.foldbtn.ant-btn:hover {
+    color: var(--text);
+}
+
+/* World switching (worlds.jsx): a borderless line under the brand, and the link in the status line. */
+.sw {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    margin: 0 8px 4px;
+    padding: 4px 12px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text3);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+button.sw:hover {
+    background: var(--raised);
+}
+
+.sw:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 1px;
+}
+
+.swone {
+    cursor: default;
+}
+
+.swname {
+    flex: 1;
+    min-width: 0;
+    color: var(--text2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ant-layout-sider-collapsed .sw {
+    justify-content: center;
+    width: 40px;
+    margin-inline: auto;
+    padding: 8px 0;
+}
+
+.swtext {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 18px;
+}
+
+.swtext small {
+    color: var(--text3);
+    font-size: 12px;
+}
+
+.swcheck {
+    width: 14px;
+    flex: none;
+}
+
+.swmenu .ant-dropdown-menu {
+    min-width: 290px;
+}
+
+.swmenu .ant-dropdown-menu-title-content {
+    flex: 1;
+}
+
+/* The shown world in the switcher is orange (Douwe, 2026-12-25), not the teal selection colour. Antd's own
+   selected-item rule is three classes deep, so this one is four. */
+.swmenu.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-selected,
+.swmenu.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-selected .swcheck {
+    color: var(--orange);
+}
+
+.quietlink.ant-btn {
+    padding-inline: 4px;
+    font-size: 12px;
+    color: var(--text2);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+#detail-d .plist {
+    container-type: inline-size;
+}
+
+@container (max-width: 520px) {
+}
+
+@media (min-width: 1100px) {
+    .content.fitpage {
+        height: var(--vh);
+        box-sizing: border-box;
+    }
+}
+
+.doclist .ant-table-thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.dfold > .ant-collapse-item > .ant-collapse-header {
+    padding-inline: 0;
+}
+
+.dfold .ant-collapse-body {
+    padding-inline: 0 !important;
+}
+
+.ant-table-measure-row {
+    visibility: hidden;
+}
+
+.vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* Overview: one key row, then one row per factory. */
+.ovfactories .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 0;
+}
+
+.ovfactories .ant-card-extra {
+    margin-inline-start: 0;
+}
+
+.ovlegend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+    padding: 8px 16px;
+    background: var(--raised);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text2);
+}
+
+.ovlegend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ovrows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ovrow {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 220px) minmax(0, 1fr) 144px auto;
+    gap: 6px 16px;
+    align-items: center;
+    padding: 12px 16px;
+    cursor: pointer;
+}
+
+.ovrow + .ovrow {
+    border-top: 1px solid var(--border);
+}
+
+.ovrow:hover {
+    background: var(--raised);
+}
+
+.ovrow-red {
+    box-shadow: inset 2px 0 0 var(--red);
+}
+
+.ovrow-orange {
+    box-shadow: inset 2px 0 0 var(--orange);
+}
+
+.ovrow-name, .ovrow-main {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ovrule {
+    border-left: 2px solid var(--orange);
+    padding-left: 10px;
+    margin-bottom: 8px;
+    color: var(--text);
+    line-height: 20px;
+}
+
+.ovrow-stats {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    text-align: right;
+    min-width: 0;
+}
+
+.ovrow-stats .ovmbar {
+    width: 96px;
+}
+
+.ovrow-statline b {
+    font-weight: 500;
+    color: var(--text);
+}
+
+.ovrow-open.ant-btn {
+    color: var(--text3);
+}
+
+.ovboxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.ovbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    background: var(--ground);
+    font-size: 12px;
+    color: var(--text2);
+}
+
+.ovbox-more {
+    color: var(--text3);
+    border-style: dashed;
+}
+
+.ovbox-orange {
+    border-color: var(--orange);
+    color: var(--text);
+}
+
+.ovbox-red {
+    border-color: var(--red);
+    color: var(--text);
+}
+
+.ovbox-what {
+    color: var(--text3);
+}
+
+@media (max-width: 1099px) {
+    .ovlegend-col {
+        display: none;
+    }
+
+    .ovrow {
+        grid-template-columns: 18px minmax(0, 1fr) auto;
+    }
+
+    .ovrow-main {
+        grid-column: 2 / -1;
+    }
+
+    .ovrow-stats {
+        grid-column: 2;
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .ovrow-open.ant-btn {
+        grid-row: 1;
+        grid-column: 3;
+    }
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* ---------- Server ---------- */
+.sv-crumb { color: var(--text3); font-size: 18px; line-height: 28px; }
+.sv-tabhead { margin: 0; font-size: 16px; font-weight: 500; line-height: 28px; color: var(--text2); }
+.sv-pad { padding: 12px 16px; }
+.sv-strip { align-items: stretch; }
+.sv-cell { padding: 10px 16px; border-right: 1px solid var(--border); }
+.sv-acts { margin-left: auto; border-right: 0; }
+.sv-strip .sv-cell.sv-grow { flex: 1; }
+.sv-strip .sv-cell.sv-grow:last-child { border-right: 0; }
+.sv-waitrow { border-top: 1px solid var(--border); padding: 4px 8px 4px 16px; }
+.sv-cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: stretch; }
+.sv-cols.sv-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sv-min0 { min-width: 0; }
+.sv-kv { margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sv-kv > div { display: flex; justify-content: space-between; gap: 16px; }
+.sv-kv dt { color: var(--text2); }
+.sv-kv dd { margin: 0; text-align: right; }
+.sv-gap { margin-top: 12px; }
+.sv-foot { padding: 8px 12px; }
+
+/* Availability: slow is half height, not reachable is an outline, no figures is a low line. */
+.sv-avail { display: flex; align-items: flex-end; gap: 1px; height: 24px; }
+.sv-avail i { flex: 1; height: 100%; background: var(--text3); }
+.sv-avail i.slow { height: 50%; background: var(--orange); }
+.sv-avail i.off { background: transparent; border: 1px solid var(--orange); box-sizing: border-box; min-width: 3px; }
+.sv-avail i.none { height: 2px; background: var(--border); }
+.sv-avail.sv-key { display: inline-flex; width: 10px; height: 12px; margin-right: 8px; vertical-align: -1px; }
+
+.sv-connect { max-width: 520px; }
+.sv-howto { margin: 0 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.sv-fp { overflow-wrap: anywhere; }
+.sv-row { min-height: 36px; }
+.sv-sect.ant-typography { margin: 0 0 4px; font-size: 14px; }
+.sv-radios.ant-radio-group { display: flex; flex-direction: column; gap: 8px; }
+
+@media (max-width: 1100px) {
+    .sv-cols, .sv-cols.sv-three { grid-template-columns: minmax(0, 1fr); }
+    .sv-acts { margin-left: 0; }
+}
+
+.railinstall {
+    min-height: 24px;
+    min-width: 32px;
+}
+
+.railinstall.ant-btn-primary:not(:disabled) {
+    background: var(--orange);
+    border-color: var(--orange);
+    color: var(--ink);
+}
+
+.railinstall.ant-btn-primary:not(:disabled):hover {
+    background: var(--orange-hover);
+    border-color: var(--orange-hover);
+    color: var(--ink);
+}
+.restable th {
+    white-space: nowrap;
+}
+
+.tipcol {
+    border-bottom: 1px dotted var(--line);
+    cursor: help;
+}
+
+/* Minimap overlay window (#/overlay, web/src/pages/Overlay.jsx): the window is transparent, the round or square frame is CSS. */
+html.overlay, html.overlay body, html.overlay #root {
+    background: transparent;
+    height: 100vh;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.mmroot {
+    position: relative;
+    overflow: hidden;
+    background: #0d151c;
+    border: 1px solid rgba(255, 255, 255, .3);
+    user-select: none;
+}
+
+.mmroot.round {
+    border-radius: 50%;
+}
+
+.mmroot.square {
+    border-radius: 6px;
+}
+
+.mmmap {
+    position: absolute;
+    pointer-events: none;
+}
+
+.mmfacing {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    pointer-events: none;
+}
+
+.mmnone, .mmcell {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: #e6e6e6;
+    font-size: 11px;
+    text-shadow: 0 0 3px #000;
+    pointer-events: none;
+}
+
+.mmnone {
+    top: 50%;
+    margin-top: 14px;
+}
+
+.mmcell {
+    bottom: 7%;
+}
+
+.mmctl {
+    position: absolute;
+    right: 12%;
+    top: 14%;
+    opacity: 0;
+    transition: opacity .15s;
+}
+
+.mmroot.square .mmctl {
+    right: 6px;
+    top: 6px;
+}
+
+.mmroot:hover .mmctl, .mmctl:focus-within {
+    opacity: 1;
+}
+
+/* A tag with an icon: icon and text share one centred line (Tabler icons are plain svg, not .anticon). */
+.ant-tag:has(> svg, > .anticon) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ant-tag > svg {
+    vertical-align: 0 !important;
+    margin: 0 !important;
+}
+
+.ant-tag > svg + span, .ant-tag > .anticon + span {
+    margin-inline-start: 0;
+}
+
+/* The Map in 3D (map/View3D.jsx) */
+.view3d {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.view3d canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    outline-offset: -2px;
+}
+
+.view3d-names {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.view3d-name {
+    position: absolute;
+    left: 0;
+    top: 0;
+    padding: 0 6px;
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+    color: var(--text, #f5f5f5);
+    background: #202023;
+    border: 1px solid #303034;
+}
+
+/* Skip to content: on screen only while it has keyboard focus. */
+.skiplink.ant-btn {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 1100;
+    transform: translateY(-200%);
+}
+
+.skiplink.ant-btn:focus-visible {
+    transform: none;
+}
+
+.content:focus {
+    outline: none;
+}
+
+/* The app's frame is not text to copy: a drag or double click must not select it. */
+.ant-layout-sider, .pagehead, .pgtools, .ant-card-head, .ant-segmented, .ant-tabs-nav, .ant-statistic-title, th, .skiplink {
+    user-select: none;
+}
+
+/* A sortable column header shows keyboard focus with an outline, not only a colour. */
+.ant-table-thead > tr > th.ant-table-column-has-sorters:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: -2px;
+}
