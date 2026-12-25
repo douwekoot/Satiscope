@@ -180,7 +180,7 @@ Contributions are welcome. Open an issue or submit a pull request:
 
 <!-- SUPPORT -->
 
-Enjoying the app? [Buy me a coffee!](https://ko-fi.com/douwekoot)
+Enjoying the app? [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/douwekoot)
 
 <!-- LICENSE -->
 
