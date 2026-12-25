@@ -104,6 +104,24 @@
 
 .pgright {
     justify-content: flex-end;
+    background: var(--surface); /* the track below is the page's own ground, so it needs a lighter band */
+}
+
+/* A toolbar's buttons as one joined track, like the Items / Containers / Plans switch. They stay buttons. */
+.btntrack {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    background: var(--ground);
+}
+
+.btntrack .ant-btn {
+    height: 28px;
+    color: var(--text3);
+}
+
+.btntrack .ant-btn:hover, .btntrack .ant-btn:focus-visible {
+    color: var(--text) !important;
 }
 
 :is(.pgfill, .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),

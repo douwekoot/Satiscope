@@ -566,10 +566,12 @@ export default function Dashboard({go}) {
 
     return (
         <div className="pgfill">
-            <Flex className="pgtools pgright" gap={8}>
-                <Tooltip title="Only the problems and a few figures, for a window beside the game">
-                    <Button size="small" icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
-                </Tooltip>
+            <Flex className="pgtools pgright">
+                <div className="btntrack">
+                    <Tooltip title="Only the problems and a few figures, for a window beside the game">
+                        <Button type="text" icon={<CompressOutlined/>} onClick={() => setSimple(true)}>Simple</Button>
+                    </Tooltip>
+                </div>
             </Flex>
             <Band M={M} list={list}/>
             <Figures M={M} sel={cur.startsWith('short-') ? 'supply' : cur}

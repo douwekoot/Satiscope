@@ -717,14 +717,16 @@ export default function Overview({go}) {
     return (
         <div className={all ? 'stack' : 'pgfill'}>
             {all ? null : (
-                <Flex className="pgtools pgright" gap={8}>
-                    <Button size="small" onClick={() => go('flow')}>Flow</Button>
-                    {guest ? null : (
-                        <>
-                            <Button size="small" onClick={() => go('timeline')}>Timeline</Button>
-                            <Button size="small" ref={recapButton} onClick={() => setRecap(true)}>Recap</Button>
-                        </>
-                    )}
+                <Flex className="pgtools pgright">
+                    <div className="btntrack">
+                        <Button type="text" onClick={() => go('flow')}>Flow</Button>
+                        {guest ? null : (
+                            <>
+                                <Button type="text" onClick={() => go('timeline')}>Timeline</Button>
+                                <Button type="text" ref={recapButton} onClick={() => setRecap(true)}>Recap</Button>
+                            </>
+                        )}
+                    </div>
                 </Flex>
             )}
             {all ? listCard : <OverviewCards M={M} rows={rows} saved={saved} go={go} onAll={() => setAll(true)} onOpen={setOpen} menuOf={menuOf}/>}
