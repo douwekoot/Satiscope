@@ -1,7 +1,7 @@
 // Transport: trains, trucks, drones and the ports and stations they stop at, in one list with what needs attention first.
 // Trains read from a save are parked: a save holds no speeds. So is one that you left standing after driving it by hand.
 import {useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Segmented, Table} from 'antd';
+import {Button, Card, Empty, Flex, Segmented, Table, Tooltip} from 'antd';
 import {AimOutlined, EyeOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {withContext} from '../contextmenu.jsx';
@@ -13,6 +13,7 @@ import {useWide} from '../parts.jsx';
 import {useStore} from '../store.js';
 import {trainState} from '../shared.js';
 import Analytics from '../analytics.jsx';
+import {MapButton} from '../mapbutton.jsx';
 import {StopList, VSTATE, duration, fuelText, isDrone, portFuel, whatToDo} from '../vehicles.jsx';
 
 // [mark, label, order in the list]
@@ -80,7 +81,9 @@ export default function Transport({go}) {
     const views = guest ? null : <Segmented aria-label="Transport view" value={view} onChange={setView} options={[{value: 'list', label: 'List'}, {value: 'stats', label: 'Analytics'}]}/>;
     if (view === 'stats' && !guest) {
         const names = new Map([...M.trains.map((t) => [t.id, t.name]), ...M.vehicles.map((v) => [`${v.type === 'Drone' ? 'drone' : 'vehicle'}:${v.id}`, v.name])]);
-        return <Analytics views={views} names={names}/>;
+        // What is in the list now can be shown on the map, under the same ids the recorded trips use.
+        const targets = new Map(all.filter((x) => x.map).map((x) => [x.g === 'trains' ? x.train.id : `${x.kind === 'Drone' ? 'drone' : 'vehicle'}:${x.v.id}`, x.map]));
+        return <Analytics views={views} names={names} targets={targets} go={go}/>;
     }
     if (!all.length) {
         return (
@@ -114,6 +117,7 @@ export default function Transport({go}) {
                                onRow={(x) => ({
                                    tabIndex: 0, style: {cursor: 'pointer'}, onClick: () => setSel(x.key),
                                    onKeyDown: (e) => {
+                                       if (e.target !== e.currentTarget) return; // the row's own button
                                        if (e.key === 'Enter' || e.key === ' ') {
                                            e.preventDefault();
                                            setSel(x.key);
@@ -131,6 +135,9 @@ export default function Transport({go}) {
                                    {title: 'Next stop', dataIndex: 'to', ellipsis: true, render: (v) => v || <span className="sub">–</span>},
                                    {title: 'Speed', dataIndex: 'speed', width: 88, align: 'right', render: (v) => <span className="num">{kmh(v) ?? '–'}</span>},
                                    ...(wide ? [{title: 'Fuel', dataIndex: 'fuel', width: 158, ellipsis: true, align: 'right', render: (v) => <span className="num">{v || '–'}</span>}] : []),
+                                   {
+                                       title: '', key: 'map', width: 48, align: 'center', render: (_, x) => (x.map ? <MapButton name={x.name} onClick={() => go('map', x.map)}/> : null),
+                                   },
                                ]}/>
                     </Card>
                     {r ? (

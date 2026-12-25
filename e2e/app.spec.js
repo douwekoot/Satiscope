@@ -1116,6 +1116,9 @@ test('Transport lists trains, vehicles and stations together, flags a vehicle wi
     const row = (hasText) => page.getByRole('row').filter({hasText});
     await expect(row('Train 2')).toBeVisible();
     await expect(row('Truck 1').first()).toBeVisible();
+    await row('Train 2').getByRole('button', {name: 'Show Train 2 on map'}).click();
+    await expect(page).toHaveURL(/#\/map\?show=train-/);
+    await page.goBack();
     await row('No fuel').first().click();
     await expect(page.getByText('Out of fuel. Load fuel into it')).toBeVisible();
     await expect(page.getByText('Stops and station fuel')).toBeVisible();

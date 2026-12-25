@@ -7,6 +7,7 @@ import {DetailLead} from './common.jsx';
 import {LOG_RANGES, useLog} from './logdata.js';
 import {Figs} from './parts.jsx';
 import {useStore} from './store.js';
+import {MapButton} from './mapbutton.jsx';
 import {change, clock, trainStats} from './trainstats.js';
 
 const KINDS = {
@@ -40,7 +41,7 @@ const PARTS = [
 ];
 
 // `names`: train id to what the list calls it now, since older visits were recorded as "Train".
-export default function Analytics({names, views}) {
+export default function Analytics({names, views, targets, go}) {
     const [range, setRange] = useStore('sc-transport-range', '7');
     const {data: d, error} = useLog(range, load);
     const [kind, setKind] = useStore('sc-transport-kind', 'trains');
@@ -111,13 +112,17 @@ export default function Analytics({names, views}) {
                 <Flex key={k} align="center" gap={6} className="sub"><span style={{width: 12, height: 10, ...style}}/>{label}</Flex>))}</Flex>}>
                 <Flex vertical gap={8}>
                     {stats.trains.map((t) => (
-                        <Tooltip key={t.id} title={parts.map(([k, label]) => `${label} ${pct(t[k])}`).join(', ')}>
-                            <Flex align="center" gap={12} tabIndex={0}>
-                                <span style={{width: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{names.get(t.id) ?? gone.get(t.id) ?? t.name}</span>
-                                <Flex style={{flex: 1, height: 14}}>{parts.map(([k, , style]) => <div key={k} style={{width: `${t[k] * 100}%`, ...style}}/>)}</Flex>
-                                <span className="num sub" style={{width: 40, textAlign: 'right'}}>{pct(drones ? t.load : t.wait)}</span>
-                            </Flex>
-                        </Tooltip>
+                        <Flex key={t.id} align="center" gap={8}>
+                            <Tooltip title={parts.map(([k, label]) => `${label} ${pct(t[k])}`).join(', ')}>
+                                <Flex align="center" gap={12} tabIndex={0} style={{flex: 1, minWidth: 0}}>
+                                    <span style={{width: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{names.get(t.id) ?? gone.get(t.id) ?? t.name}</span>
+                                    <Flex style={{flex: 1, height: 14}}>{parts.map(([k, , style]) => <div key={k} style={{width: `${t[k] * 100}%`, ...style}}/>)}</Flex>
+                                    <span className="num sub" style={{width: 40, textAlign: 'right'}}>{pct(drones ? t.load : t.wait)}</span>
+                                </Flex>
+                            </Tooltip>
+                            {targets.has(t.id) ? <MapButton name={names.get(t.id) ?? t.name} onClick={() => go('map', targets.get(t.id))}/>
+                                : <span style={{width: 24, flex: 'none'}}/>}
+                        </Flex>
                     ))}
                 </Flex>
             </Card>
