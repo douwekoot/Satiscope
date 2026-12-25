@@ -55,6 +55,8 @@ Satiscope is a local [Satisfactory](https://www.satisfactorygame.com/) companion
 
 Compatible with any world and any mod list with FRM installed. Not affiliated with Coffee Stain Studios.
 
+[![Watch the Satiscope video](images/video.jpg)](https://youtu.be/ySl-VCi8t2w)
+
 ![Dashboard with the problem list and a map of the selected problem](images/screenshot.png)
 
 | Overview | Doctor | Map |

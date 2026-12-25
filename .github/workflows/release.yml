@@ -237,6 +237,42 @@ jobs:
         timeout-minutes: 10
         run: ./scripts/try-installer.ps1 -Setup (Get-Item dist\Satiscope-Setup-*.exe).FullName -Shots "$env:RUNNER_TEMP\shots"
 
+      # An update the way a player gets it: alpha 2 first, then this installer over it, into the folder alpha 2 chose.
+      - name: Try an update from alpha 2
+        shell: pwsh
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $mine = "$env:LOCALAPPDATA\Programs\Satiscope\unins000.exe"
+          if (Test-Path $mine) { Start-Process $mine -Wait -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' }
+          gh release download v0.1.0-alpha.2 --repo $env:GITHUB_REPOSITORY -p '*.exe' -D "$env:RUNNER_TEMP\old"
+          if ($LASTEXITCODE) { throw 'Alpha 2 could not be downloaded' }
+          $dir = "$env:RUNNER_TEMP\update"
+          $silent = '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/nosetup=1','/TASKS=""'
+          $old = (Get-Item "$env:RUNNER_TEMP\old\Satiscope-Setup-0.1.0-alpha.2.exe").FullName
+          $p = Start-Process $old -Wait -PassThru -ArgumentList ($silent + "/DIR=$dir")
+          if ($p.ExitCode -ne 0) { throw "Alpha 2 setup stopped with code $($p.ExitCode)" }
+          $config = "$env:APPDATA\Satiscope\config.json"
+          New-Item -ItemType Directory -Force (Split-Path $config) | Out-Null
+          Set-Content $config '{"world":"Kept world"}'
+          $p = Start-Process (Get-Item dist\Satiscope-Setup-*.exe).FullName -Wait -PassThru -ArgumentList $silent
+          if ($p.ExitCode -ne 0) { throw "Setup stopped with code $($p.ExitCode)" }
+          $new = (Get-Content "$dir\resources\app\package.json" -Raw | ConvertFrom-Json).version
+          if ($new -like '0.1.0-alpha*') { throw "The update left version $new" }
+          if ((Get-Content $config -Raw | ConvertFrom-Json).world -ne 'Kept world') { throw 'The update changed the settings' }
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          $c = Start-Process "$dir\Satiscope.exe" -PassThru -ArgumentList "`"$dir\resources\app\src\index.js`"",'--headless','--port','8194'
+          try {
+            foreach ($i in 1..30) {
+              Start-Sleep 1
+              try { Invoke-RestMethod http://127.0.0.1:8194/api/status | Out-Null; $ok = $true; break } catch { }
+            }
+            if (-not $ok) { throw 'The updated companion did not answer' }
+          } finally {
+            Stop-Process -Id $c.Id -Force -ErrorAction SilentlyContinue
+          }
+
       - uses: actions/upload-artifact@v6
         if: always()
         with:
