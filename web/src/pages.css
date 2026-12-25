@@ -1254,6 +1254,10 @@ button.fig:hover {
         flex: 1 1 10em;
     }
 
+    .linerow-v {
+        margin-left: auto;
+    }
+
     .content .ant-table-cell-ellipsis {
         overflow: visible;
         white-space: normal;

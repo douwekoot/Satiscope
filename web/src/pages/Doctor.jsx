@@ -174,8 +174,8 @@ function DiagTable({list, picked, onPick, onOpen, go, hid, done, userTasks, acti
                         ),
                         dataIndex: 'loss',
                         align: 'right',
-                        width: 190,
-                        render: (v) => <span className="num nowrap">{v}</span>,
+                        width: wide ? 190 : '34%', // a narrow window gives the problem's name the room
+                        render: (v) => <span className={wide ? 'num nowrap' : 'num'}>{v}</span>,
                     },
                     {
                         title: 'Arrives',
