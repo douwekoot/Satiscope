@@ -125,3 +125,15 @@ test('storage counts as full after two minutes, and a removal is its own event',
     for (let i = 0; i < 40; i++) events.push(...w.update({time: (t += 10 * S), live: live(['a'])}).events);
     assert.deepEqual(events.map((e) => [e.kind, e.delta]), [['removed', -1]]);
 });
+
+test('vehicles and drones get visits too, marked by kind; a drone counts no waiting', () => {
+    const w = new EventWatch();
+    let t = 0;
+    const visits = [];
+    const poll = (to, atStop) => visits.push(...w.update({time: (t += 10000), live: live(['a'], {vehicles: [
+        {id: 'v', type: 'Truck', name: 'Truck 1', stops: ['A', 'B'], nextName: to, docking: atStop, speed: atStop ? 0 : 40, auto: true},
+        {id: 'd', type: 'Drone', name: 'Drone 1', stops: ['A', 'B'], nextName: to, flying: !atStop, speed: 0, auto: true},
+    ]})}).visits);
+    for (const [to, atStop] of [['A', false], ['B', true], ['B', false], ['B', true], ['A', false]]) poll(to, atStop);
+    assert.deepEqual(visits.map((v) => [v.train, v.stop, v.travel, v.wait, v.load]), [['vehicle:v', 'B', 10, 0, 10], ['drone:d', 'B', 10, 0, 10]]);
+});

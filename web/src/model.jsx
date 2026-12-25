@@ -134,7 +134,7 @@ export function buildModel(live, status) {
     const stations = (live?.stations || []).map((s) => ({name: s.name, xy: [m(s.x), m(s.y)]}));
     const trains = (live?.trains || []).map((t, i) => ({
         id: t.id,
-        name: `Train ${i + 1}`,
+        name: t.name || `Train ${i + 1}`,
         to: t.to,
         speed: Math.abs(t.speed ?? 0), // negative in reverse
         docked: t.docked,

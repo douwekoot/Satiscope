@@ -114,7 +114,7 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 * **Flow** — What the factory moves per minute, now or with every machine at full speed, from raw items to finished ones, for the whole world or one factory. Pick an item to see what goes into it (Overview > Flow).
 * **Doctor** — Rule-based root-cause diagnosis for stalled or slow lines, with exact clock and rate fixes and *Add to Work*.
 * **Rebuild** — On an area's card on the Map, set machines, clocks and floors, see an automatic layout and what runs short, and compare it with the factory as built.
-* **Improvements, Timeline and train analytics** — Suggested changes ranked by gain (Doctor), what changed while you played (Overview), and waits and round trips per train route (Transport).
+* **Improvements, Timeline and transport analytics** — Suggested changes ranked by gain (Doctor), what changed while you played (Overview), and waits and round trips per train, vehicle and drone route (Transport).
 * **Map** — Interactive world map with zoom-based detail, search, layers, filters, collectibles (slugs, spheres, sloops, drop pods), custom pins, coloured networks, floor views, and a **Predicted speed** layer that simulates your newest save and shows what holds each machine back.
 * **Work** — Area-based factory tasks and elevator floor stacks. Optional local 3D models (`npm run model:extract`) open at `/model?f=<name>`.
 * **Power, Transport & Resources** — Live history charts, made and used per item, a recap of sessions and weeks, power forecast, trains, trucks and drones, resource usage, and container inventory.
