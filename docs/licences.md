@@ -59,5 +59,5 @@ free fan tool. Not read: the terms inside the press kit download, and the game's
 - Douwe asked on 2026-12-24 for the world map in the website's Map screenshot.
 - Douwe decided on 2026-12-24 that the demo site is published as it is, with the map and icons. Coffee Stain may ask
   for it to be taken down.
-- The "not affiliated with Coffee Stain Studios" line is in the README, on the website and on the Settings page of the
-  app and the demo.
+- The "not affiliated with Coffee Stain Studios" line is in the README and on the website (footer). It is not on the
+  Settings page: removed on 2026-12-25 (3c2d4bd).
