@@ -70,6 +70,12 @@
     gap: 12px;
 }
 
+/* Tags are labels, not text to select: an I-beam over one covers its tooltip. */
+.ant-tag:not(.ant-tag-checkable) {
+    cursor: default;
+    user-select: none;
+}
+
 /* ---- pages that fill the window ---- */
 .pgfill, .content > .stack:has(> .pgthree, > .pgsplit) {
     display: flex;
@@ -87,6 +93,10 @@
     padding: 8px 24px;
     border-bottom: 1px solid var(--border);
     flex: none;
+}
+
+.ovtools {
+    justify-content: flex-end;
 }
 
 :is(.pgfill, .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
