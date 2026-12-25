@@ -19,6 +19,10 @@
   <p align="center">
     A local companion for Satisfactory
     <br />
+    <a href="https://satiscope.app">Website</a>
+    &middot;
+    <a href="https://docs.satiscope.app">User guide</a>
+    &middot;
     <a href="https://github.com/douwekoot/Satiscope/releases">Releases</a>
     &middot;
     <a href="https://github.com/douwekoot/Satiscope/issues/new?labels=bug&template=bug-report---.md">Report Bug</a>
@@ -79,11 +83,11 @@ Compatible with any world and any mod list with FRM installed. Not affiliated wi
 
 ### Installer (recommended)
 
-Satiscope takes the machine models for the 3D map and the Rebuild page from your own game, in the background while the game is closed. The first time, it downloads the Oodle library that reads the game's files from [OodleUE](https://github.com/WorkingRobot/OodleUE).
-
 Download `Satiscope-Setup-<version>.exe` from [Releases](https://github.com/douwekoot/Satiscope/releases) and run it. Windows SmartScreen may warn because the installer isn't code-signed (*More info → Run anyway*).
 
-Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub for updates automatically (while the repo is private, add a read-only GitHub token in **Settings → Updates**). Animations stop while the window is not focused; change that in **Settings → Display**.
+Satiscope takes the machine models for the 3D map and the Rebuild page from your own game, in the background while the game is closed. The first time, it downloads the Oodle library that reads the game's files from [OodleUE](https://github.com/WorkingRobot/OodleUE).
+
+Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub for updates automatically. Animations stop while the window is not focused; change that in **Settings → Display**.
 
 ### From source
 
@@ -109,7 +113,7 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 
 ## Features
 
-* **Dashboard & Simple mode** — Up to 12 pinned figures, active problems with *Mark fixed* and *Snooze*, and a stripped **Simple** view sized for a second monitor.
+* **Dashboard & Simple mode** — Up to 12 pinned figures, active problems with *Mark fixed* and *Snooze*, and a stripped **Simple** view.
 * **Overview** — Factories, problems, power, transport, resources and work on one screen, with every factory one click away.
 * **Flow** — What the factory moves per minute, now or with every machine at full speed, from raw items to finished ones, for the whole world or one factory. Pick an item to see what goes into it (Overview > Flow).
 * **Doctor** — Rule-based root-cause diagnosis for stalled or slow lines, with exact clock and rate fixes and *Add to Work*.
@@ -118,11 +122,13 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 * **Map** — Interactive world map with zoom-based detail, search, layers, filters, collectibles (slugs, spheres, sloops, drop pods), custom pins, coloured networks, floor views, and a **Predicted speed** layer that simulates your newest save and shows what holds each machine back.
 * **Work** — Area-based factory tasks and elevator floor stacks. Optional local 3D models (`npm run model:extract`) open at `/model?f=<name>`.
 * **Power, Transport & Resources** — Live history charts, made and used per item, a recap of sessions and weeks, power forecast, trains, trucks and drones, resource usage, and container inventory.
+* **AWESOME Sink** — Points and the time to the next coupon.
 * **Server** — Monitor and control a Satisfactory dedicated server: status, uptime, players, mods, performance, saves, factory overview and admin.
   * **Live factory:** with FRM's web server running on the server, switch on the live reading in the server settings and pick the server's world. Allow port 8080 on the server only from your PC.
   * **Starting a stopped server:** Satiscope can run `docker start` or `systemctl start` on the host over SSH with your own key. Log in once by hand first. Docker rights amount to root, so use a dedicated key limited to that command (`restrict,command="docker start <name>"` in `authorized_keys`). For systemd the user needs passwordless `sudo` for that one command.
 * **Overlay & Alerts** — Always-on-top minimap overlay (`Ctrl+Alt+M`) and Windows notifications for tripped fuses, low batteries, derailed trains, full storage, or a player joining or leaving.
 * **Worlds & Backups** — Automatic world following and switching, local save backups with in-app **Restore**, moving a stuck player to the HUB or removing a ghost player in a copy of a save (Settings > Save repair), and local history.
+* **Plugins** — Add problems, alerts, tips or pages with folders you turn on in Settings ([`docs/plugins.md`](docs/plugins.md)).
 * **Security** — Binds to `127.0.0.1` only, uses read-only FRM endpoints without touching the FRM auth token, and runs Electron in a sandboxed window.
 
 ## Sharing with friends
@@ -157,7 +163,8 @@ Common CLI flags: `--port <n>`, `--host <url>`, `--interval <s>`, `--push` (live
 - [x] Work areas, Floor stack, and local 3D models
 - [x] Dedicated server monitoring and controls
 - [x] Desktop app, autostart, and minimap overlay
-- [ ] Satiscope game mod for high-rate player position and facing in the minimap overlay
+- [x] Sharing with friends in co-op
+- [x] Version 1.0
 
 Open [issues](https://github.com/douwekoot/Satiscope/issues) list proposed features and known problems.
 
@@ -170,6 +177,10 @@ Contributions are welcome. Open an issue or submit a pull request:
 1. Fork the repo and create a branch.
 2. Make your changes and run `npm test` (and `npm run test:e2e` for UI changes).
 3. Open a pull request.
+
+<!-- SUPPORT -->
+
+Enjoying the app? [Buy me a coffee!](https://ko-fi.com/douwekoot)
 
 <!-- LICENSE -->
 
