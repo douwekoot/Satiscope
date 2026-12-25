@@ -110,3 +110,18 @@ test('train visits are measured with a poll a minute when the watch is told so',
     for (const [to, docked] of [['A', false], ['B', true], ['B', false], ['A', true], ['A', false]]) poll(to, docked);
     assert.deepEqual(visits.map((v) => v.stop), ['B']);
 });
+
+test('storage counts as full after two minutes, and a removal is its own event', () => {
+    const w = new EventWatch();
+    let t = 0;
+    const full = [];
+    for (let i = 0; i < 6; i++) {
+        t += 30 * S;
+        full.push(w.update({time: t, live: live(['a', 'b']), health: {storageFullIds: ['s1']}}).events.map((e) => [e.kind, e.name, e.t]));
+    }
+    // First seen at 30 s, so it is full for two minutes at 150 s; the event is dated from the first sight.
+    assert.deepEqual(full, [[], [], [], [], [['full', 'Store', 30 * S]], []]);
+    const events = [];
+    for (let i = 0; i < 40; i++) events.push(...w.update({time: (t += 10 * S), live: live(['a'])}).events);
+    assert.deepEqual(events.map((e) => [e.kind, e.delta]), [['removed', -1]]);
+});

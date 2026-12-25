@@ -71,3 +71,14 @@ test('with a long poll interval time still counts', () => {
     assert.equal(r.stats.Ann.totalMs, 61000);
     assert.equal(r.events.length, 1);
 });
+
+test('today starts again at midnight, total does not; offline and unnamed players are not counted', () => {
+    const w = new PlayerWatch();
+    const before = new Date(2026, 0, 5, 23, 59, 40).getTime();
+    w.update('a', on('Ann'), before);
+    assert.equal(w.update('a', on('Ann'), before + 10000).stats.Ann.todayMs, 10000);
+    const r = w.update('a', [...on('Ann'), {Name: 'Gone', Online: false}, {Name: '', Online: true}, null], before + 30000);
+    assert.deepEqual(Object.keys(r.stats), ['Ann']);
+    assert.equal(r.stats.Ann.totalMs, 30000);
+    assert.equal(r.stats.Ann.todayMs, 20000);
+});

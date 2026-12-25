@@ -72,3 +72,18 @@ test('a task in a built-in phase comes back in it, so your own export adds nothi
     const odd = parseWork(JSON.stringify({format: 'satiscope-work', version: 1, tasks: [{text: 'x', phase: 'moon'}]}));
     assert.equal(mergeWork(empty, odd.data).state.userTasks[0].phase, 'own');
 });
+
+test('a work list takes text and lists up to their limits, and says when one is over', () => {
+    const file = (o) => JSON.stringify({format: 'satiscope-work', version: 1, ...o});
+    const task = (n) => 'x'.repeat(n);
+    assert.equal(parseWork(file({tasks: [task(500)]})).ok, true);
+    assert.match(parseWork(file({tasks: [task(501)]})).errors[0], /tasks\[0\]: the task is longer than 500/);
+    const projects = (n) => Array.from({length: n}, (_, i) => ({name: `P${i}`}));
+    assert.equal(parseWork(file({projects: projects(100)})).ok, true);
+    assert.match(parseWork(file({projects: projects(101)})).errors[0], /more than 100/);
+    assert.equal(parseWork(file({tasks: Array(5000).fill('t')})).ok, true);
+    const over = parseWork(file({tasks: Array(3000).fill('t'), projects: [{name: 'P', tasks: Array(2001).fill('t')}]}));
+    assert.equal(over.errors.filter((e) => /More than 5000 tasks/.test(e)).length, 1);
+    assert.match(parseWork(file({tasks: [{text: 'a', done: 'yes'}]})).errors[0], /"done" must be true or false/);
+    assert.equal(parseWork(file({tasks: [{text: 'a', subtasks: ['b']}]})).data.tasks[0].subtasks[0].done, false);
+});
