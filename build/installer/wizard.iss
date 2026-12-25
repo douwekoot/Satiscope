@@ -690,11 +690,14 @@ procedure DrawChoice(const Box: TBitmapButton; const Text: String; Fill, Border:
 var
   C: TCanvas;
   S: String;
-  Room: Integer;
+  I, Room: Integer;
 begin
   SolidBitmap(Box, Fill, Border);
   C := Box.Bitmap.Canvas;
   C.Font.Name := FontText;
+  { Our font only holds Western letters. }
+  for I := 1 to Length(Text) do
+    if (Ord(Text[I]) > 255) and (Pos(Text[I], #$2013#$2018#$2019#$201C#$201D#$2026) = 0) then C.Font.Name := 'Segoe UI';
   C.Font.Height := -Px(14);
   C.Font.Color := clText;
   C.Brush.Color := Fill;
