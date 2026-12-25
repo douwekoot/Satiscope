@@ -48,6 +48,7 @@ import {
 } from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
+import {HYDRO_NODES, nodesHere} from '../modnodes.js';
 import {useCompanion, useStaticLayers} from '../companion.jsx';
 import {RULES, buildModel, headingLabel, plural, stateLabel, trainWhere} from '../model.jsx';
 import {DetailLead, Mark, RefMark, fmt} from '../common.jsx';
@@ -55,13 +56,13 @@ import {useStore} from '../store.js';
 import {LAYERS0, duration} from '../shared.js';
 import MapCanvas, {
     FILTERS0,
-    NODE_HIDDEN0,
     PIPE_COLOR,
     PURITIES,
     RES,
     TUBE_COLOR,
     cellOf,
     filtersActive,
+    nodeResChanges,
     mergeFilters,
     prepStatic,
     problemIdsOf,
@@ -1414,7 +1415,9 @@ export default function MapPage({go}) {
     const collectCounts = useMemo(() => COLLECT_KINDS.filter((k) => S.collect.some((c) => c.type === k))
         .map((k) => [k, COLLECT[k].short, S.collect.filter((c) => c.type === k && !c.looted).length]), [S]);
     const nodeCounts = useMemo(() => countBy(S.nodes, 'type').filter(([r]) => RES[r] || true), [S]);
-    const fltN = (flt.nodes.res.filter((r) => !NODE_HIDDEN0.includes(r)).length + NODE_HIDDEN0.filter((r) => !flt.nodes.res.includes(r)).length) + flt.nodes.purity.length + (flt.nodes.miner !== 'all' ? 1 : 0);
+    const nodesPresent = useMemo(() => new Set(S.nodes.map((n) => n.type)), [S]);
+    const hasHydro = HYDRO_NODES.some((n) => nodesPresent.has(n));
+    const fltN = nodeResChanges(flt.nodes.res, nodesPresent) + flt.nodes.purity.length + (flt.nodes.miner !== 'all' ? 1 : 0);
     const unitCounts = useMemo(() => Object.fromEntries([['machines', M.machines], ['generators', M.generators], ['extractors', M.extractors]]
         .map(([k, list]) => [k, {state: countBy(list, 'state'), name: countBy(list, 'name')}])), [M]);
     const filterItems = [
@@ -1469,7 +1472,7 @@ export default function MapPage({go}) {
             };
         }),
     ];
-    const anyFilter = filtersActive(flt);
+    const anyFilter = filtersActive(flt, nodesPresent);
     const layerPanel = (
         <Flex vertical gap={12}>
             <Flex gap={8}><Button size="small" onClick={() => setLayers(LAYERS0)}>Reset layers</Button><Button
@@ -1548,9 +1551,9 @@ export default function MapPage({go}) {
             sev="tube"/>Hypertube</Flex>
             <Divider style={{margin: '2px 0'}}/>
             <div className="ktitle">Resource nodes</div>
-            <div className="nodekey">{Object.keys(RES).map((n) => <span key={n}><ResIcon n={n}/>{n}</span>)}</div>
+            <div className="nodekey">{nodesHere(Object.keys(RES), nodesPresent).map((n) => <span key={n}><ResIcon n={n}/>{n}</span>)}</div>
             <KeyGroup title="Node shape"
-                      items={[['solid', 'Solid'], ['liquid', 'Liquid'], ['gas', 'Gas'], ['geyser', 'Geyser, hydro']]}/>
+                      items={[['solid', 'Solid'], ['liquid', 'Liquid'], ['gas', 'Gas'], ['geyser', hasHydro ? 'Geyser, hydro' : 'Geyser']]}/>
             <KeyGroup title="Purity and miner"
                       items={[['impure', 'Impure'], ['normal', 'Normal'], ['pure', 'Pure'], ['miner', 'Miner built']]}/>
             <Divider style={{margin: '2px 0'}}/>

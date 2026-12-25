@@ -116,7 +116,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   pipes and hypertubes (with entrances; power poles are small squares from `POLE_MIN_SCALE` zoom, off by default,
   clickable; `prepStatic` keeps id, name and length of every line so a click finds the nearest line within 6 px) and the
   Layers panel's Filters (`FILTERS0`/`mergeFilters` in `MapCanvas.jsx`, saved as `sc-map-filters` as hidden lists; nodes
-  by resource, purity and miner, machines and generators by state and type; hydro sites hidden by default). Resource
+  by resource, purity and miner, machines and generators by state and type; hydro sites hidden by default; the key lists mod nodes only in a world that has them, `web/src/modnodes.js`). Resource
   nodes: colour per resource, shape per form, size per purity; FRM's `Name` is the resource (`NodeType` is only Node,
   Fracking Satellite, Geyser). Every marker, node, line and player opens a small card floating top left over the map
   (`MapInfo`, `.mapfloat`). Remembered: `sc-page` (last page), `sc-map-view`, `sc-map-only-problems`, `sc-map-filters`,

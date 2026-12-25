@@ -4,6 +4,7 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 
+- 2026-12-25 | Map | The key listed mod resources (water dam and turbine nodes, Thorium, Deanium) in worlds without them | fixed (this commit)
 - 2026-12-25 | Map | The Map page kept redrawing itself twice a second with nothing happening | fixed in the 2026-12-25 audit
 - 2026-12-25 | Map | Add pin on map crashed the Map when the task title held a "%" | fixed in the 2026-12-25 audit
 - 2026-12-25 | Map | Choosing 3D on a PC without WebGL locked you out of the Map | fixed in the 2026-12-25 audit

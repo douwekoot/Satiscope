@@ -28,6 +28,7 @@ import {COLLECT_FILTER0, collectFilterCount, collectShown, drawCollectible, prep
 import {drawAreaIcon, iconFor} from './areaicons.js';
 import {flowDetail, flowPlan} from './flowcore.js';
 import {drawFlowBelts, drawFlowMarks, drawFlowWay, drawGauge} from './flowdraw.js';
+import {HYDRO_NODES, nodesHere} from '../modnodes.js';
 
 export const WORLD = {x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750};
 const WW = WORLD.x1 - WORLD.x0;
@@ -94,7 +95,7 @@ export const RES_CODE = {
     'Water Turbine Node': 'Tb',
 };
 // Hydro sites are hundreds of points; they start hidden (Layers, Resource nodes).
-export const NODE_HIDDEN0 = ['Water Dam Node', 'Water Turbine Node'];
+export const NODE_HIDDEN0 = HYDRO_NODES;
 export const PIPE_COLOR = '#5f93b8';
 export const TUBE_COLOR = '#a58fd0';
 export const PURITIES = ['Pure', 'Normal', 'Impure'];
@@ -205,7 +206,8 @@ export const mergeFilters = (f) => ({
 });
 export const nodeShown = (n, f) => !f.nodes.res.includes(n.type) && !f.nodes.purity.includes(n.purity) && (f.nodes.miner === 'all' || (f.nodes.miner === 'used') === n.used);
 export const unitShown = (o, f) => !f.state.includes(o.state) && !f.type.includes(o.name);
-export const filtersActive = (f) => f.nodes.res.length !== NODE_HIDDEN0.length || f.nodes.res.some((r) => !NODE_HIDDEN0.includes(r)) || f.nodes.purity.length > 0 || f.nodes.miner !== 'all'
+export const nodeResChanges = (res, present) => nodesHere(res, present).filter((r) => !NODE_HIDDEN0.includes(r)).length + nodesHere(NODE_HIDDEN0, present).filter((r) => !res.includes(r)).length;
+export const filtersActive = (f, present) => nodeResChanges(f.nodes.res, present) > 0 || f.nodes.purity.length > 0 || f.nodes.miner !== 'all'
     || f.machines.state.length > 0 || f.machines.type.length > 0 || f.generators.state.length > 0 || f.generators.type.length > 0 || f.extractors.state.length > 0 || f.extractors.type.length > 0
     || collectFilterCount(f.collect) > 0;
 
