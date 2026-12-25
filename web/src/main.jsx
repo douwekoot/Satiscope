@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import App from './App.jsx';
 import logoUrl from '../logo.svg';
 import {tablerPaths} from './tabler.jsx';
+import './notitles.js';
 
 createRoot(document.getElementById('root')).render(<StrictMode><App/></StrictMode>);
 
@@ -17,9 +18,9 @@ if (/Electron\//.test(navigator.userAgent) && !window.location.hash.startsWith('
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${tablerPaths(name).map((d) => `<path d="${d}"/>`).join('')}</svg>`;
     bar.innerHTML = `<img src="${logoUrl}" width="16" height="16" alt=""/><span class="tbname">Satiscope</span><span class="tbfill"></span>
         <div class="tbcaps">
-            <button type="button" data-act="minimize" aria-label="Minimise" title="Minimise">${icon('minus')}</button>
-            <button type="button" data-act="maximize" aria-label="Maximise" title="Maximise">${icon('square')}</button>
-            <button type="button" data-act="close" class="tbclose" aria-label="Close" title="Close">${icon('x')}</button>
+            <button type="button" data-act="minimize" aria-label="Minimise">${icon('minus')}</button>
+            <button type="button" data-act="maximize" aria-label="Maximise">${icon('square')}</button>
+            <button type="button" data-act="close" class="tbclose" aria-label="Close">${icon('x')}</button>
         </div>`;
     const act = (a) => window.location.assign(`/__window/${a}`);
     bar.querySelectorAll('button[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act)));
@@ -32,7 +33,6 @@ if (/Electron\//.test(navigator.userAgent) && !window.location.hash.startsWith('
         const max = window.outerWidth >= screen.availWidth && window.outerHeight >= screen.availHeight;
         maxBtn.innerHTML = icon(max ? 'squares' : 'square');
         maxBtn.setAttribute('aria-label', max ? 'Restore' : 'Maximise');
-        maxBtn.title = max ? 'Restore' : 'Maximise';
     };
     window.addEventListener('resize', sync);
     sync();
