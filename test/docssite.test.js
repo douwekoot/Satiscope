@@ -9,7 +9,7 @@ test('docs site: title, heading ids and links between the docs files', () => {
     assert.ok(!html.includes('<h1'));
     assert.match(html, /<h2 id="alerts-and-overlay">/);
     assert.match(html, /href="sharing#security"/);
-    assert.match(html, /href="https:\/\/github\.com\/douwekoot\/Satiscope\/blob\/dev\/docs\/plugins\.md"/);
+    assert.match(html, /href="https:\/\/github\.com\/douwekoot\/Satiscope\/blob\/main\/docs\/plugins\.md"/);
     assert.match(html, /href="https:\/\/example\.com"/);
     assert.match(html, /<div class="table" tabindex="0"><table>/);
 });

@@ -4,15 +4,15 @@
   },
   "permissions": {
     "allow": [
-      "Bash(git push origin a1-test)",
-      "Bash(git push -u origin a1-test)"
+      "Bash(git push origin dev)",
+      "Bash(git push -u origin dev)"
     ],
     "deny": [
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(git push --force-with-lease:*)",
       "Bash(git push origin main:*)",
-      "Bash(git push origin dev:*)"
+      "Bash(git push origin --delete:*)"
     ]
   }
 }

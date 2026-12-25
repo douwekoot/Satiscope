@@ -5,32 +5,27 @@ In order. Each step marked **Douwe** needs the owner. Version 1.0.0 and its rele
 
 ## Branches
 
-Waits for Douwe's go. `main` holds releases and is the default branch. Daily work moves to `dev`.
+Done (2026-12-25): `main` holds releases and is the default branch. Daily work is on `dev`. The personal email addresses
+and the `.provenmap` folder are out of the history of branches and tags. Old pull requests still show them, which the
+owner accepts.
 
-1. **Douwe:** make the last edits, then say go.
-2. Claude: fresh backup of all branches and tags, checked by restoring it.
-3. Claude: make `main` from `a1-test`, with the personal email addresses and the `.provenmap` folder taken out of history.
-4. Claude: restart `dev` as one commit that `main` contains, and delete every other branch.
-5. Claude: point the plugin list (`src/plugins/host.js`) and the docs site links at `main`, and update the agent docs.
-6. **Douwe:** decide what to do about old commits that pull requests keep reachable. Only a new repository or GitHub
-   Support removes them.
-7. **Douwe:** revoke the ProvenMap key.
+1. **Douwe:** revoke both ProvenMap values, the token and the API secret.
 
 ## Going public
 
-8. Claude: retake the screenshots in `images/`, film the video ([`video.md`](video.md)) and build the installer.
-9. **Douwe:** test on Windows.
-10. **Douwe:** turn on multi-factor authentication on GitHub and make the repository public.
-11. Claude: push the `v1.0.0` tag. **Douwe:** check the installer and publish the draft release. It is not signed.
-12. **Douwe:** upload the video to YouTube and Ko-fi. Claude adds the link to the README.
-13. The website comes last. **Douwe** works on `site/`, Claude retakes its screenshots, then **Douwe** publishes the
+2. Claude: check that the screenshots and video still match, and build the installer.
+3. **Douwe:** test on Windows.
+4. **Douwe:** turn on multi-factor authentication on GitHub and make the repository public.
+5. Claude: push the `v1.0.0` tag. **Douwe:** check the installer and publish the draft release. It is not signed.
+6. **Douwe:** upload the video to YouTube and Ko-fi. Claude adds the link to the README.
+7. The website comes last. **Douwe** works on `site/`, Claude retakes its screenshots, then **Douwe** publishes the
     site, demo and docs site ([`website.md`](website.md)). DNS is set.
-14. **Douwe:** announce it.
+8. **Douwe:** announce it.
 
 ## Signing
 
-15. Claude: add the code signing policy to the README ([`code-signing.md`](code-signing.md)).
-16. **Douwe:** send the SignPath application, then create the project, token and variable. The next release is signed.
+9. Claude: add the code signing policy to the README ([`code-signing.md`](code-signing.md)).
+10. **Douwe:** send the SignPath application, then create the project, token and variable. The next release is signed.
 
 ## What was checked (2026-12-24)
 

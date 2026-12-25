@@ -7,7 +7,7 @@ import {Marked} from 'marked';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist', 'docs-site');
-const REPO = 'https://github.com/douwekoot/Satiscope/blob/dev/docs/';
+const REPO = 'https://github.com/douwekoot/Satiscope/blob/main/docs/';
 
 /** The pages, in the order of the side menu. The first one is the start page. */
 const PAGES = [

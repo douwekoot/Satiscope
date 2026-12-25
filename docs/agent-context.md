@@ -8,11 +8,11 @@ Solo, then Multiplayer, then Server, then public launch. The repo goes public sh
 
 ## Working rules
 
-- All development happens in the cloud. Douwe fetches and pulls `a1-test` when he wants to test locally. Antigravity is the exception: it keeps working on Douwe's PC.
-- All work goes on the `a1-test` branch. No feature branches or worktrees.
+- All development happens in the cloud. Douwe fetches and pulls `dev` when he wants to test locally. Antigravity is the exception: it keeps working on Douwe's PC.
+- All work goes on the `dev` branch. `main` is the default branch and only gets releases. No feature branches or worktrees.
 - Every commit message names the model that did the work, for example `Co-Authored-By: Gemini <model name>`.
 - Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity does not wait and continues on a Claude model (Sonnet 5.5 unless the task needs more). Paid overages stay off unless Douwe says so.
-- Commit and push to `a1-test` without asking once `npm test` and `npm run web:build` pass. `.claude/settings.json` allows `git push origin a1-test` and denies force pushes and pushes to other branches. Auto mode can still ask for Douwe's OK on a push, because its own classifier is separate from these rules. When it asks, Douwe approves once on the card in that thread. A cloud session that cannot push there pushes the `claude/` branch its environment requires and says which commit needs merging.
+- Commit and push to `dev` without asking once `npm test` and `npm run web:build` pass. `.claude/settings.json` allows `git push origin dev` and denies force pushes and pushes to other branches. Auto mode can still ask for Douwe's OK on a push, because its own classifier is separate from these rules. When it asks, Douwe approves once on the card in that thread. A cloud session that cannot push there pushes the `claude/` branch its environment requires and says which commit needs merging.
 - Library APIs: before writing code, config or review comments that depend on an exact API of Electron (IPC, preload, BrowserWindow security flags, packaging), Ant Design (ConfigProvider tokens, props, deprecations), React, Vite or another npm package in `package.json`, check it with Context7 (`resolve-library-id`, then `query-docs`). Read `package.json` first and target the pinned version. Ask one concept at a time, at most 3 calls per question. If Context7 lacks the library or version, say so and use web search. Never invent an API. Skip it for Satiscope's own code, for FRM endpoints and Satisfactory data (use the repo and the FRM reference files), and for plain language features and general design questions.
 - Bugs found while playing or testing go in `docs/bugs.md`.
 - The weekly untested-features routine is in `docs/test-slot.md`. No new feature thread starts until the last list is ticked.

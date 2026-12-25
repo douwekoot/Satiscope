@@ -1,7 +1,7 @@
 name: Installer
 
 # Builds the Windows installer. Nothing is published:
-# - push to a1-test, dev or main that changes the packaging: a test installer as a build artifact
+# - push to dev or main that changes the packaging: a test installer as a build artifact
 # - run by hand (the button appears once this file is on the default branch): the same
 # - a v* tag: the release installer, attached to a draft release that you publish yourself
 #
@@ -10,7 +10,7 @@ name: Installer
 on:
   workflow_dispatch:
   push:
-    branches: [ a1-test, dev, main ]
+    branches: [ dev, main ]
     tags: [ 'v*' ]
     paths:
       - .github/workflows/release.yml

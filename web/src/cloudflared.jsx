@@ -6,7 +6,7 @@ import {Tabler} from './tabler.jsx';
 import {C} from './theme.js';
 
 const NO_ANSWER = 'No answer from the companion. Check that it is running.';
-export const SHARE_GUIDE = 'https://github.com/douwekoot/Satiscope/blob/a1-test/docs/sharing.md';
+export const SHARE_GUIDE = 'https://github.com/douwekoot/Satiscope/blob/main/docs/sharing.md';
 
 const post = (url, body) => fetch(url, {
     method: 'POST',

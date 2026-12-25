@@ -111,7 +111,7 @@ changing a module, read its entry in the matching file.**
   hero-plus-cards layouts. The `/tips` and `/model` pages in `public/` still use the older amber look.
 - Icons: Ant Design Icons stay for every icon already in use; new icons come from Tabler Icons (`@tabler/icons-react`, a
   devDependency like the other bundled libraries). Never swap an existing icon for a Tabler one.
-- Git: work directly on `a1-test`; no feature branches or worktrees (Douwe, 2026-12-12). Commit and push to `a1-test` without asking once `npm test` and `npm run web:build` pass. Releases, merges into dev and anything public need Douwe's OK. `.impeccable/` local state (mocks, review,
+- Git: work directly on `dev`; no feature branches or worktrees (Douwe, 2026-12-12). `main` is the default branch and only gets releases (2026-12-25). Commit and push to `dev` without asking once `npm test` and `npm run web:build` pass. Releases, merges into `main` and anything public need Douwe's OK. `.impeccable/` local state (mocks, review,
   audit, questions, caches, `config.local.json`) is ignored by Impeccable's own `.gitignore` files.
 
 - **FRM access:** every FRM request goes through `source.fetch`, or it can crash the game. Never cancel a queued one.

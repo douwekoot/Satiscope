@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {folderChecksum, pathPermission, settingValues, validateManifest, validPermission} from './manifest.js';
 
 const CHILD = fileURLToPath(new URL('./child.js', import.meta.url));
-export const CURATED_URL = 'https://raw.githubusercontent.com/douwekoot/Satiscope/dev/plugins/curated.json';
+export const CURATED_URL = 'https://raw.githubusercontent.com/douwekoot/Satiscope/main/plugins/curated.json';
 const DAY = 24 * 3600 * 1000;
 const MAX_ASKS = 16; // requests one plugin may have open at once
 const LOG_LINES = 60; // per plugin and minute

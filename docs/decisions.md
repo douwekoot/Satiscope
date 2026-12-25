@@ -49,7 +49,8 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 
 ## Process
 
-- All work goes on `a1-test`. No feature branches or worktrees. (2026-12-12)
+- All work goes on `dev`. No feature branches or worktrees. (2026-12-12)
+- `main` is the default branch and only gets releases. (2026-12-25)
 - Merges, releases, deletes and new public artifacts need Douwe's typed OK.
 - Alpha 3 is released only once Multiplayer is done. (2026-12-12)
 - cloudflared installs with one click from a built-in system plugin. Without it, the Multiplayer tab says the plugin is not installed and offers the button. (2026-12-13)

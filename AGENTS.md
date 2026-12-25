@@ -15,7 +15,7 @@ Before changing anything, read the root [`CLAUDE.md`](CLAUDE.md) and follow its 
 - Run the most relevant existing tests, builds, or checks for the changes. Prefer focused validation; use broader checks when needed to establish confidence.
 - Summarize what changed and which checks ran, including any failures or checks that could not be run.
 - Antigravity reply style: see Who does what in [`docs/agent-context.md`](docs/agent-context.md).
-- Commit and push to `a1-test` without asking once `npm test` and `npm run web:build` pass. Releases, merges into dev and anything public need Douwe's OK.
+- Daily work goes on `dev`; `main` holds releases. Commit and push to `dev` without asking once `npm test` and `npm run web:build` pass. Releases, merges into `main` and anything public need Douwe's OK.
 
 ## Project docs
 
