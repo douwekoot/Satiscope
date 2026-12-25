@@ -4,6 +4,10 @@ import {checkNeeds, resourcesOf, whereItem} from '../../src/resources.js';
 import {cleanPlans, comparePlans, sftData, sftPlans} from '../../src/sftplan.js';
 import {querySeries} from './series.js';
 
+// Each visit starts fresh: drop what the app saved in this browser last time.
+localStorage.clear();
+sessionStorage.clear();
+
 const OFF = 'Not available in the online demo';
 const realFetch = window.fetch.bind(window);
 const DAY = 86400000;
@@ -107,7 +111,7 @@ async function readPlans(text) {
     return sftPlans(parsed);
 }
 
-// The buttons. Changes last until the page is reloaded.
+// The buttons. Changes last until the page is reloaded, like everything else in the demo.
 async function act(data, p, body) {
     const common = data.common;
     const share = (next) => json((common.share = next));
