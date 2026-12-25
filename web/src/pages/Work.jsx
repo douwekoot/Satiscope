@@ -379,14 +379,13 @@ export default function Work({go}) {
     const [newText, setNewText] = useState('');
     const [phaseModal, setPhaseModal] = useState(null);
     const [phaseForm] = Form.useForm();
-    const [scope, setScope] = useStore('sc-work-scope', 'all');
+    const [savedScope, setScope] = useStore('sc-work-scope', 'all');
+    // A project that is not there (deleted, or the board of this world is still loading) shows All tasks; the choice stays.
+    const scope = ['all', 'none', 'rules'].includes(savedScope) || projects.some((p) => p.id === savedScope) ? savedScope : 'all';
     const [group, setGroup] = useStore('sc-work-group', 'phase');
     useEffect(() => {
         if (scope !== 'all' && group === 'project') setGroup('phase');
     }, [scope, group]);
-    useEffect(() => { // a remembered project that was deleted since falls back to All tasks
-        if (!['all', 'none', 'rules'].includes(scope) && !projects.some((p) => p.id === scope)) setScope('all');
-    }, [scope, projects]);
     const [showDone, setShowDone] = useStore('sc-work-show-done', false);
     const [who, setWho] = useState(null); // tasks of one person ('' = nobody's), null = everyone's
     const [showSug, setShowSug] = useStore('sc-work-show-suggested', true); // the rule-based suggestions, until switched off

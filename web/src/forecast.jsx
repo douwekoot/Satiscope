@@ -40,9 +40,15 @@ export function useForecast() {
     if (noForecast) return null;
     if (!d) return d;
     if (!(d.power.capacityMW > 0) || d.power.headroomMW == null) return null;
-    // Paused: the factory is frozen, so a countdown would mean nothing.
-    return state === 'paused' ? {...d, power: {...d.power, minutesToLimit: null}} : d;
+    return state === 'paused' ? pausedForecast(d) : d;
 }
+
+/* Paused: the factory is frozen, so a countdown or advice to plan ahead would mean nothing. At the limit stays. */
+const pausedForecast = (d) => ({
+    ...d,
+    power: {...d.power, paused: true, minutesToLimit: null, trendMWPerHour: 0, level: d.power.headroomMW > 0 ? 'ok' : d.power.level},
+    battery: d.battery && {...d.battery, minutesLeft: null, minutesToFull: null},
+});
 
 /* Free power as a figure: "1,250 MW free (23%)". */
 export function headroomText(p) {
@@ -71,6 +77,7 @@ export const LEVEL = {
 
 export function limitText(p) {
     if (p.headroomMW <= 0) return 'At the limit';
+    if (p.paused) return 'Paused';
     const d = duration(p.minutesToLimit);
     return d || 'Not on this trend';
 }
@@ -123,7 +130,7 @@ export default function ForecastCard({lead}) {
                     <Flex align="center" gap={8}>
                         <lv.Icon style={{color: lv.color}} aria-hidden="true"/>
                         <b>Power forecast</b>
-                        <span className="sub">{lv.label}</span>
+                        <span className="sub">{p.paused ? 'Paused' : lv.label}</span>
                     </Flex>
                     <span className="num" style={{color: C.text2}}>{forecastClause(f)}</span>
                 </Flex>
@@ -166,7 +173,7 @@ export function forecastFig(f) {
     if (!f?.power) return {value: '–', sub: f === false ? 'not available' : null};
     const m = f.power.minutesToLimit;
     if (f.power.headroomMW <= 0) return {value: 'At limit'};
-    const lim = m == null ? 'No limit' : m < 60 ? `${Math.round(m)} min`
+    const lim = f.power.paused ? 'Paused' : m == null ? 'No limit' : m < 60 ? `${Math.round(m)} min`
         : m < 600 ? `${Math.floor(m / 60)} h${Math.round(m % 60) ? ` ${Math.round(m % 60)}` : ''}` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
     return {value: lim, sub: [m != null ? 'to limit' : null, batteryText(f.battery, true)].filter(Boolean).join(', ') || null};
 }

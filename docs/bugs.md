@@ -4,6 +4,69 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 
+- 2026-12-25 | Map | The Map page kept redrawing itself twice a second with nothing happening | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | Add pin on map crashed the Map when the task title held a "%" | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | Choosing 3D on a PC without WebGL locked you out of the Map | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | An open card kept showing what was true at the click | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | Undo after deleting a pin did nothing once you left the Map | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | Undo of a removed network or category made it twice | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | A network added to another one could lose part of its lines | fixed in the 2026-12-25 audit
+- 2026-12-25 | 3D Map | Every visit to the 3D view kept graphics memory in use | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | With Predicted speed on, clicking belts into a network saved nothing usable | fixed in the 2026-12-25 audit
+- 2026-12-25 | 3D Map | Pin, Draw and network editing asked for a click that 3D ignored | fixed in the 2026-12-25 audit: the map switches to 2D
+- 2026-12-25 | 3D Map | Go to player zoomed in far too close, and Zoom in on a badge did nothing | fixed in the 2026-12-25 audit
+- 2026-12-25 | Minimap | Pins added or removed on the Map did not reach the minimap | fixed in the 2026-12-25 audit
+- 2026-12-25 | Minimap | The turning minimap could spin a full circle back | fixed in the 2026-12-25 audit
+- 2026-12-25 | Minimap | The minimap kept repainting while the player stood still | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | Clicking just above a small drawn area opened it although no name showed there | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | Next nearest could skip collectibles after you picked one up | fixed in the 2026-12-25 audit
+- 2026-12-25 | Server | Deleting an autosave could delete a newer save the server had just written under the same name | fixed in the 2026-12-25 audit
+- 2026-12-25 | Server | A server that came back without a loaded world stayed "Restarting" and blocked Load | fixed in the 2026-12-25 audit
+- 2026-12-25 | Desktop | The game was not found when Steam itself is outside Program Files | fixed in the 2026-12-25 audit
+- 2026-12-25 | Installer | Shortcuts and automatic start you switched off stayed after installing again | fixed in the 2026-12-25 audit, not run on Windows
+- 2026-12-25 | Desktop | No Windows notification while the Satiscope window was behind the game | fixed in the 2026-12-25 audit, not run on Windows
+- 2026-12-25 | Updates | Stable versions were offered alphas and betas | fixed in the 2026-12-25 audit
+- 2026-12-25 | Desktop | Opening Satiscope just as autostart did could end in an error about the port | fixed in the 2026-12-25 audit, not run on Windows
+- 2026-12-25 | Server | "Server is back" was sent while the server was still down or blocked | fixed in the 2026-12-25 audit
+- 2026-12-25 | Server | A server token that can't be decrypted froze the companion every 10 seconds | fixed in the 2026-12-25 audit
+- 2026-12-25 | Installer | Installing again reset an FRM address on another PC | fixed in the 2026-12-25 audit in part: host stays; world, window and map port still come from the installer's memory
+- 2026-12-25 | Updates | GitHub's request limit was shown as a private repo | fixed in the 2026-12-25 audit
+- 2026-12-25 | Desktop | Closing Satiscope while playing opened a new window | fixed in the 2026-12-25 audit
+- 2026-12-25 | Installer | The installer said FRM's port was blocked when the rule had failed | fixed in the 2026-12-25 audit, not run on Windows
+- 2026-12-25 | Desktop | Autostart from source did not work with an accent in the path | fixed in the 2026-12-25 audit
+- 2026-12-25 | Desktop | companion.log grew without limit | fixed in the 2026-12-25 audit
+- 2026-12-25 | Dashboard | The detail kept saying "Train stopped" or "No power" after the problem was over | fixed in the 2026-12-25 audit
+- 2026-12-25 | Problems | Undo on one hidden problem also brought back the ones hidden after it | fixed in the 2026-12-25 audit
+- 2026-12-25 | Work | Switching world while Work was open forgot the picked project | fixed in the 2026-12-25 audit
+- 2026-12-25 | Overview | A world with many factories and generators made Overview slow on every update | fixed in the 2026-12-25 audit
+- 2026-12-25 | App | After an update, Try again on a page that would not load did nothing | fixed in the 2026-12-25 audit
+- 2026-12-25 | Dashboard | The band said "Running" while paused and "Game closed" while another world was on screen | fixed in the 2026-12-25 audit
+- 2026-12-25 | Trains | A train left standing after driving it by hand was listed as stopped | fixed in the 2026-12-25 audit
+- 2026-12-25 | Charts | The first piece of a line could run over the axis labels | fixed in the 2026-12-25 audit
+- 2026-12-25 | Containers | Only 8 kinds of items per container were listed and found | fixed in the 2026-12-25 audit
+- 2026-12-25 | Overlay settings | The switch did not follow the hotkey, and Reset could flip the overlay | fixed in the 2026-12-25 audit
+- 2026-12-25 | Overlay settings | Some hotkeys, such as Ctrl+Shift+1, could not be recorded | fixed in the 2026-12-25 audit
+- 2026-12-25 | Timeline | A derailment marker said "Fuse tripped" | fixed in the 2026-12-25 audit
+- 2026-12-25 | Charts | Day labels were a day early after the clocks went forward | fixed in the 2026-12-25 audit
+- 2026-12-25 | Item icons | An icon that failed once stayed away until a reload | fixed in the 2026-12-25 audit
+- 2026-12-25 | Power forecast | While paused it still said to plan more power and counted the batteries down | fixed in the 2026-12-25 audit
+- 2026-12-25 | Plans | Two plans with the same name shared their Work tasks | fixed in the 2026-12-25 audit
+- 2026-12-25 | Online demo | Every alert was repeated every 8 seconds | fixed in the 2026-12-25 audit
+- 2026-12-25 | Recap | It said a fuse was restored while it was still out | fixed in the 2026-12-25 audit
+- 2026-12-25 | Recap | The power graph was empty with a longer sample interval | fixed in the 2026-12-25 audit
+- 2026-12-25 | Recap | It said no item changed when there was nothing to compare | fixed in the 2026-12-25 audit
+- 2026-12-25 | Recap | It gave the wrong reason for having no history | fixed in the 2026-12-25 audit
+- 2026-12-25 | History settings | "Turn off and delete" did not delete the stored history | fixed in the 2026-12-25 audit
+- 2026-12-25 | Alerts | Two alerts of the same kind at the same moment showed as one | fixed in the 2026-12-25 audit (a reminder now replaces the older notification)
+- 2026-12-25 | Resources | Plans did not open from Containers and closed by itself after opening one item | fixed in the 2026-12-25 audit
+- 2026-12-25 | Resources > Plans | With large plan files the browser storage filled up and other data stopped being saved, without a message | fixed in the 2026-12-25 audit (only the plans are kept, and a failed save is reported)
+- 2026-12-25 | Power | Picking a network changed the Production figure of the whole grid | fixed in the 2026-12-25 audit
+- 2026-12-25 | Rail | Going from one plugin page to another did nothing for some seconds | fixed in the 2026-12-25 audit
+- 2026-12-25 | Server > Performance | A tick rate above 30 was drawn outside the chart | fixed in the 2026-12-25 audit
+- 2026-12-25 | Resources, Plans | A shortage that came back after its task was ticked could not be added to Work again | fixed in the 2026-12-25 audit
+- 2026-12-25 | Resources | Check a build kept its first answer while the factory changed | fixed in the 2026-12-25 audit
+- 2026-12-25 | Settings > Save repair | A save written while the page was open was missing, and an older one stayed picked | fixed in the 2026-12-25 audit
+- 2026-12-25 | Map | A floor name could also show on another factory's floor within 300 m | fixed in the 2026-12-25 audit
 - 2026-12-25 | Core | After switching worlds through the main menu, alerts, tips and rates of the old world carried over | fixed in the 2026-12-25 audit
 - 2026-12-25 | Core | Closing the game during a poll emptied the map and the last known state | fixed in the 2026-12-25 audit
 - 2026-12-25 | Core | FRM could get two requests at once when a dedicated server runs at the same address | fixed in the 2026-12-25 audit

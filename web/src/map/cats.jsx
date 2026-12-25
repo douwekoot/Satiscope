@@ -4,7 +4,8 @@
 import {useState} from 'react';
 import {Button, Flex, Input, List, Modal, Popconfirm, Select, Space, Typography} from 'antd';
 import {DeleteOutlined, EditOutlined} from '@ant-design/icons';
-import {useStore} from '../store.js';
+import {readStore, useStore} from '../store.js';
+import {revertChanges} from '../undomerge.js';
 import {canWriteBoard} from '../boardstore.js';
 
 export const NO_CAT = 'none';
@@ -46,17 +47,19 @@ export function useCategories(world) {
             save({cats: cats.map((c) => (c.id === id ? {...c, name: n} : c))});
             return true;
         },
+        /** Returns its undo, which keeps what changed since. */
         remove: (id) => {
-            save({
+            const after = {
                 cats: cats.filter((c) => c.id !== id),
                 of: Object.fromEntries(Object.entries(of).filter(([, v]) => v !== id))
-            });
+            };
+            setData(after);
             setHiddenList(hiddenList.filter((h) => h !== id));
+            return () => {
+                const now = readStore(`sc-cats-${w}`, after);
+                setData({cats: revertChanges(cats, after.cats, now.cats), of: revertChanges(of, after.of, now.of)});
+            };
         },
-        restore: (cat, entries) => {
-            save({cats: [...cats, cat], of: {...of, ...Object.fromEntries(entries.map((k) => [k, cat.id]))}});
-        },
-        keysOf: (id) => Object.entries(of).filter(([, v]) => v === id).map(([k]) => k),
     };
 }
 
@@ -110,14 +113,13 @@ export function ManageCategories({open, onClose, C, message}) {
         if (C.add(name)) setName(''); else message?.warning('Give it a name that is not used yet.');
     };
     const del = (c) => {
-        const entries = C.keysOf(c.id);
-        C.remove(c.id);
+        const undo = C.remove(c.id);
         const mk = `cat-del-${c.id}`;
         message?.info({
             key: mk,
             duration: 6,
             content: <span><b>Category deleted.</b> {c.name} <Button size="small" type="link" onClick={() => {
-                C.restore(c, entries);
+                undo();
                 message.destroy(mk);
             }}>Undo</Button></span>
         });

@@ -117,7 +117,7 @@ attention or stopped orange with a dark centre, no power or derailed red with a 
   a small link-style Button inside. Mark fixed is `message.success`, the rest `message.info`. Failures `message.error`
   with the reason.
 - Alerts while the window is not focused (fuse, batteries, derailed, storage full): Ant `notification`, bottom right,
-  with a Show action, stays until closed. Hidden or minimised window: Electron toast.
+  with a Show action, stays until closed. The desktop app shows an Electron toast as well.
 - Never mix the two. Never use `Modal.confirm` for something Undo can fix.
 
 ### 4.3 Details windows
@@ -207,7 +207,7 @@ with a mark and words), then Open details. It has search, Problems only and New 
 
 ### 4.7 Pages
 
-Full width, no maximum. Page head: title left, status line and buttons right, the buttons as full-height blocks. From
+Full width, no maximum. Page head: title left, status line and Refresh right; a page's own buttons go in a `.pgtools` row below it. From
 1100 px a page is one window high: its columns fill the window and scroll inside their card; narrower it stacks and the
 page scrolls. Dashboard order: status band, figure strip, problem list beside its detail. Transport is one list of
 trains, vehicles, ports and stations. Resources has two views, Items and Containers (`#/storage`); there is no Storage

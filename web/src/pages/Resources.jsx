@@ -11,6 +11,7 @@ import {needLine, shortLine, taskText} from '../resourcetext.js';
 import {useStore} from '../store.js';
 import {useWhere} from '../usewhere.js';
 import {canWriteBoard} from '../boardstore.js';
+import {addTasks, isOpenTask} from '../addtasks.js';
 import {ItemIcon} from '../itemicon.jsx';
 import {C} from '../theme.js';
 import {Figs} from '../parts.jsx';
@@ -42,8 +43,8 @@ function useBook() {
     return book;
 }
 
-/* The shortfall check for the needs listed, asked of the server. */
-function useCheck(needs, area, floor) {
+/* The shortfall check for the needs listed, asked of the server; again when `tick` changes (the live data). */
+function useCheck(needs, area, floor, tick) {
     const [res, setRes] = useState(null);
     const qs = useMemo(() => {
         const p = new URLSearchParams();
@@ -64,7 +65,7 @@ function useCheck(needs, area, floor) {
             on = false;
             clearTimeout(t);
         };
-    }, [qs]);
+    }, [qs, tick]);
     return res;
 }
 
@@ -119,16 +120,18 @@ export default function Resources({go}) {
     const {live, status, guest} = useCompanion();
     const fullIds = new Set(status?.health?.storageFullIds || []);
     const book = useBook();
-    const [plansOpen, setPlansOpen] = useState(false);
+    const show = new URLSearchParams(window.location.hash.split('?')[1] || '').get('show');
+    const plansOpen = show === 'plans' && !guest; // #/resources?show=plans; in the address, since a new address opens the page anew
     const [scope, setScope] = useStore('sc-res-area', undefined);
     const [filter, setFilter] = useStore('sc-res-filter', 'all');
     const [q, setQ] = useState('');
-    const [pick, setPick] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show')?.match(/^item:(.+)/)?.[1] ?? null);
+    const [pick, setPick] = useState(() => show?.match(/^item:(.+)/)?.[1] ?? null);
     // #/storage (the former Storage page) opens the containers; #/resources the items.
     const view = /^#\/storage/.test(window.location.hash) ? 'containers' : 'items';
     const [needs, setNeeds] = useStore('sc-res-check', []);
     const [where, setWhere] = useStore('sc-res-where', {area: undefined, floor: undefined});
     const [tasks, setTasks] = useStore('sc-work-user', []);
+    const [done, setDone] = useStore('sc-work-done', {});
 
     const area = book ? book.areas.find((a) => a.id === scope) : null;
     const items = area ? area.items : book?.items ?? [];
@@ -142,7 +145,7 @@ export default function Resources({go}) {
     const where_ = useWhere(selected?.name, book);
 
     const checkArea = book?.areas.find((a) => a.id === where.area);
-    const check = useCheck(needs, where.area, where.floor);
+    const check = useCheck(needs, where.area, where.floor, book);
     const whereText = checkArea ? [checkArea.name, checkArea.floors.find((f) => f.id === where.floor)?.name
         || (where.floor != null ? `Floor ${checkArea.floors.find((f) => f.id === where.floor)?.number}` : '')].filter(Boolean).join(', ') : 'Whole world';
 
@@ -157,10 +160,14 @@ export default function Resources({go}) {
     const setNeed = (i, patch) => setNeeds(needs.map((n, j) => (j === i ? {...n, ...patch} : n)));
     const shortNeeds = check?.needs?.filter((n) => !n.ok) ?? [];
     const taskKey = (n) => `res:${where.area ?? 'world'}:${where.floor ?? ''}:${n.kind}:${n.name}`;
-    const allAdded = shortNeeds.length > 0 && shortNeeds.every((n) => tasks.some((t) => t.key === taskKey(n)));
-    const addToWork = () => setTasks([...tasks, ...shortNeeds.filter((n) => !tasks.some((t) => t.key === taskKey(n))).map((n) => ({
-        key: taskKey(n), text: taskText(needLine(n), where.area ? whereText : ''), phase: 'fix', project: 'none', area: where.area ?? null,
-    }))]);
+    const allAdded = shortNeeds.length > 0 && shortNeeds.every((n) => isOpenTask(tasks, done, taskKey(n)));
+    const addToWork = () => {
+        const next = addTasks(tasks, done, shortNeeds.map((n) => ({
+            key: taskKey(n), text: taskText(needLine(n), where.area ? whereText : ''), phase: 'fix', project: 'none', area: where.area ?? null,
+        })));
+        setTasks(next.tasks);
+        setDone(next.done);
+    };
 
     const num = (v) => <span className="num">{v}</span>;
     const tipCol = (label, tip) => (
@@ -290,7 +297,7 @@ export default function Resources({go}) {
                 {k: 'i', label: 'In containers', value: fmt(stock)},
                 {k: 'c', label: 'Containers full', value: (live?.storage || []).filter((x) => fullIds.has(x.id)).length, of: ` / ${(live?.storage || []).length}`},
             ]} extra={<Segmented aria-label="View" value={plansOpen ? 'plans' : view}
-                                 onChange={(v) => { setPlansOpen(v === 'plans'); go(v === 'containers' ? 'storage' : 'resources'); }}
+                                 onChange={(v) => go(v === 'containers' ? 'storage' : 'resources', v === 'plans' ? 'plans' : undefined)}
                                  options={[{value: 'items', label: 'Items'}, {value: 'containers', label: 'Containers'}, ...(guest ? [] : [{value: 'plans', label: 'Plans'}])]}/>}/>
             {plansOpen ? <Plans/> : view === 'containers' ? <Containers go={go}/> : (
                 <div className="pgsplit">

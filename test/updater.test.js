@@ -211,3 +211,23 @@ test('compareVersions: each part decides in turn, and numbers sort before words 
     assert.equal(cleanUpdateSettings({checkHours: 168}).checkHours, 168);
     for (const bad of [0, 169]) assert.throws(() => cleanUpdateSettings({checkHours: bad}), /checkHours/);
 });
+
+test('check offers your own stage or a steadier one, never an earlier one', async () => {
+    const offered = async (version, ...list) => (await new Updater({}, {
+        version, logFile: null, tokenStore: store(), fetchFn: fakeFetch(list.map((v) => release(v))),
+    }).check()).latest?.version ?? null;
+    assert.equal(await offered('0.1.0', '0.1.1-alpha.1', '0.1.1-beta.1'), null);
+    assert.equal(await offered('0.1.0', '0.2.0-alpha.1', '0.1.1'), '0.1.1');
+    assert.equal(await offered('0.1.0-beta.1', '0.2.0-alpha.1', '0.1.0-beta.2'), '0.1.0-beta.2');
+    assert.equal(await offered('0.1.0-beta.1', '0.1.0'), '0.1.0');
+    assert.equal(await offered('0.1.0-alpha.5', '0.1.0-beta.1'), '0.1.0-beta.1');
+});
+
+test('the request limit of GitHub is not called a private repo', async () => {
+    const error = async (status, headers) => (await new Updater({}, {
+        version: '0.1.0', logFile: null, tokenStore: store(), fetchFn: async () => new Response('', {status, headers}),
+    }).check()).error;
+    assert.match(await error(403, {'x-ratelimit-remaining': '0'}), /busy/);
+    assert.match(await error(429), /busy/);
+    assert.match(await error(403), /private/);
+});

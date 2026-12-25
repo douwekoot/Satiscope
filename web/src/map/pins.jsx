@@ -1,7 +1,7 @@
 // Map pins: the player's own marks on the Map tab (a title, a note and a kind), per world, in localStorage
 // `sc-pins-<world>` (no server write). The canvas draws them (drawPins), this file holds the store, the glyphs, the
 // add/edit form, the detail card and export/import.
-import {useEffect, useState} from 'react';
+import {useMemo} from 'react';
 import {App as AntApp, Button, Card, Flex, Form, Input, Popconfirm, Select, Tag} from 'antd';
 import {AimOutlined, CheckOutlined, CloseOutlined, DeleteOutlined, EditOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
@@ -10,6 +10,8 @@ import {fmt} from '../common.jsx';
 import {cellOf} from './MapCanvas.jsx';
 import {tablerPaths} from '../tabler.jsx';
 import {canWriteBoard} from '../boardstore.js';
+import {readStore, useStore} from '../store.js';
+import {plateShown} from './zoom.js';
 
 export const PIN_KINDS = ['Note', 'To build', 'Resource', 'Danger', 'Base'];
 const SHAPE_IDS = ['rect', 'ellipse', 'line', 'arrow', 'text']; // map drawings (map/draw.jsx) are pins with a `shape`
@@ -112,6 +114,11 @@ export function drawPins(ctx, pins, {sx, sy, inView, scale, sel, ring, tasks = {
     }
 }
 
+const plateWidth = (ctx, p, tasks) => {
+    ctx.font = '500 12px Roboto, sans-serif';
+    return ctx.measureText(p.title + (tasks?.[p.id] ? `  ${tasks[p.id]}` : '')).width;
+};
+
 /** An area you drew: a dashed rectangle with its name on a plate at the top left corner. */
 function drawAreaPin(ctx, p, {sx, sy, sel, ring, tasks, rings, quiet}) {
     const x0 = sx(p.box[0]);
@@ -129,13 +136,11 @@ function drawAreaPin(ctx, p, {sx, sy, sel, ring, tasks, rings, quiet}) {
     ctx.strokeStyle = on ? C.orange : C.text;
     ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
     ctx.restore();
-    if (quiet && !on) return;
-    ctx.font = '500 12px Roboto, sans-serif';
+    const w = plateWidth(ctx, p, tasks);
     ctx.textBaseline = 'middle';
     const n = tasks?.[p.id] ? `  ${tasks[p.id]}` : '';
-    const w = ctx.measureText(p.title + n).width;
     // A plate wider than its box covers whatever is around the box: zoomed out it waits until it fits (or the area is picked).
-    if (!on && w + 10 > x1 - x0) return;
+    if (!plateShown(w, x1 - x0, {on, quiet})) return;
     ctx.fillStyle = C.ground;
     ctx.globalAlpha = 0.92;
     ctx.beginPath();
@@ -146,13 +151,14 @@ function drawAreaPin(ctx, p, {sx, sy, sel, ring, tasks, rings, quiet}) {
     ctx.fillText(p.title + n, x0 + 5, y0 - 9);
 }
 
-/** Does a click at screen (px, py) hit this area pin: its name plate or a 6 px band around its edge. */
-export function hitAreaPin(p, px, py, {sx, sy, quiet}) {
+/** Does a click at screen (px, py) hit this area pin: its name plate (when drawn) or a 6 px band around its edge. `on`: picked or ringed. */
+export function hitAreaPin(ctx, p, px, py, {sx, sy, on, quiet, tasks}) {
     const x0 = sx(p.box[0]);
     const y0 = sy(p.box[1]);
     const x1 = sx(p.box[2]);
     const y1 = sy(p.box[3]);
-    const inPlate = !quiet && px >= x0 && px <= x0 + Math.max(60, p.title.length * 7 + 14) && py >= y0 - 18 && py <= y0;
+    const w = plateWidth(ctx, p, tasks);
+    const inPlate = px >= x0 && px <= x0 + w + 10 && py >= y0 - 18 && py <= y0 && plateShown(w, x1 - x0, {on, quiet});
     const inOuter = px >= x0 - 6 && px <= x1 + 6 && py >= y0 - 6 && py <= y1 + 6;
     const inInner = px > x0 + 6 && px < x1 - 6 && py > y0 + 6 && py < y1 - 6;
     return inPlate || (inOuter && !inInner);
@@ -212,32 +218,19 @@ export function cleanPin(p) {
     };
 }
 
-const read = (key) => {
-    try {
-        const v = JSON.parse(localStorage.getItem(key));
-        return Array.isArray(v) ? v.map(cleanPin).filter(Boolean) : [];
-    } catch {
-        return [];
-    }
-};
+const clean = (v) => (Array.isArray(v) ? v.map(cleanPin).filter(Boolean) : []);
+const unsaved = new Map(); // storage full or blocked: the pins of this session
 
-/** Pins of one world. setPins takes a list or a function of the current list, and saves at once. */
+/** Pins of one world. setPins takes a list or a function of the stored list, and saves at once, also after the page is gone (Undo). */
 export function usePins(world) {
     const key = pinsKey(world);
-    const [state, setState] = useState(() => ({key, pins: read(key)}));
-    useEffect(() => {
-        if (state.key !== key) setState({key, pins: read(key)});
-    }, [key, state.key]);
-    const pins = state.key === key ? state.pins : read(key);
-    const setPins = (f) => setState((s) => {
-        const base = s.key === key ? s.pins : read(key);
-        const next = typeof f === 'function' ? f(base) : f;
-        try {
-            localStorage.setItem(key, JSON.stringify(next));
-        } catch { /* storage full or blocked: keep it for this session */
-        }
-        return {key, pins: next};
-    });
+    const [stored, setStored] = useStore(key, []);
+    const pins = useMemo(() => clean(stored), [stored]);
+    const setPins = (f) => {
+        const next = typeof f === 'function' ? f(unsaved.get(key) ?? clean(readStore(key, []))) : f;
+        setStored(next);
+        if (JSON.stringify(readStore(key, null)) === JSON.stringify(next)) unsaved.delete(key); else unsaved.set(key, next);
+    };
     return [pins, setPins];
 }
 

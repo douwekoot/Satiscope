@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DETAIL0, bandOf, cellSize, gridGroups, levelOf, mapProblems, mergeDetail, placeClear, planOf} from '../web/src/map/zoom.js';
+import {DETAIL0, bandOf, cellSize, gridGroups, isStopped, levelOf, mapProblems, mergeDetail, placeClear, planOf, plateShown, scaleFor, turnBetween} from '../web/src/map/zoom.js';
 
 const machine = (id, x, y, extra) => ({id, name: 'Smelter', state: 'producing', area: 'A1', xy: [x, y], ...extra});
 const model = (over) => {
@@ -150,4 +150,31 @@ test('placeClear finds the nearest spot that every obstacle leaves free, as chec
 test('a train from a save is parked, not stopped', () => {
     const m = {...model(), trains: [{id: 't1', name: 'Train 1', speed: 0, docked: false, saved: true, xy: [0, 0]}, {id: 't2', name: 'Train 2', speed: 0, docked: false, xy: [9, 9]}]};
     assert.deepEqual(mapProblems(m, DETAIL0.problems).filter((p) => p.type === 'stopped').map((p) => p.ids[0]), ['t2']);
+});
+
+test('a train driven by hand that stands still is parked, not stopped', () => {
+    const t = {speed: 0, docked: false, derailed: false};
+    assert.equal(isStopped(t), true);
+    assert.equal(isStopped({...t, manual: true}), false);
+});
+
+test('fitting points: the padding is metres around them, never tighter than 150 x 100 m', () => {
+    assert.equal(scaleFor([[0, 0]], 60, {w: 1500, h: 1200}), 10);
+    assert.equal(scaleFor([[0, 0], [880, 0]], 60, {w: 1500, h: 900}, {left: 400, right: 100}), 1);
+    assert.equal(scaleFor([[0, 0], [0, 180]], 10, {w: 3000, h: 450}, {bottom: 50}), 2);
+});
+
+test('the name plate of a drawn area shows only when it fits, or the area is picked', () => {
+    assert.equal(plateShown(100, 110, {}), true);
+    assert.equal(plateShown(100, 109, {}), false);
+    assert.equal(plateShown(100, 500, {quiet: true}), false);
+    assert.equal(plateShown(100, 20, {on: true, quiet: true}), true);
+});
+
+test('turning takes the shortest way round after any number of full turns', () => {
+    assert.equal(turnBetween(350, 10), 20);
+    assert.equal(turnBetween(10, 350), -20);
+    assert.equal(turnBetween(630, 0), 90);
+    assert.equal(turnBetween(1440 + 90, 80), -10);
+    assert.equal(turnBetween(-730, 0), 10);
 });

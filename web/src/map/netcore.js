@@ -235,6 +235,17 @@ export function networkOf(S, layer, lineId, opt) {
     return i == null ? [] : c.comps[i];
 }
 
+/** Seeds that bring back all these lines: the first few of every connected part. */
+export function partSeeds(S, layer, lines, opt) {
+    const {of} = components(S, layer, opt);
+    const n = new Map(); // part -> seeds taken
+    return lines.filter((l) => {
+        const part = of.get(l.id);
+        n.set(part, (n.get(part) ?? 0) + 1);
+        return n.get(part) <= 6;
+    }).map((l) => l.id);
+}
+
 export const mid = (lines) => {
     let best = lines[0];
     for (const l of lines) if (l.len > best.len) best = l;

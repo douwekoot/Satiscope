@@ -9,7 +9,7 @@ import {FlowRunner} from '../src/flowrun.js';
 import {createDemoFlow, demoFlowModel} from '../src/demoflow.js';
 import {RecipeBook} from '../src/recipes.js';
 import {CompanionServer} from '../src/server.js';
-import {causeGroups, flowPlan, loadOf, pointsOf, prepFlow, samePick, wayOfGroup, wayOfMachine} from '../web/src/map/flowcore.js';
+import {causeGroups, flowPlan, livePick, loadOf, pointsOf, prepFlow, samePick, wayOfGroup, wayOfMachine} from '../web/src/map/flowcore.js';
 import {saveOf} from './helpers/savefactory.js';
 
 const demoView = () => {
@@ -212,4 +212,25 @@ test('machines carry building class, height and turn, and belts carry a height p
     const withZ = v.belts.filter((b) => b.z);
     assert.ok(withZ.length > 0);
     for (const b of withZ) assert.equal(b.z.length, b.p.length / 2);
+});
+
+test('what is picked follows the live data, and is gone when it is gone', () => {
+    const M = {
+        machines: [{id: 'm1', state: 'unpowered', xy: [0, 0]}], extractors: [], storage: [], vehicles: [],
+        trains: [{id: 't1', speed: 80, xy: [5, 5]}],
+        generators: [{id: 'g2', load: 40, xy: [90, 0]}, {id: 'g1', load: 10, xy: [50, 0]}],
+        players: [{name: 'Ada', hp: 50, xy: [3, 3]}],
+        stations: [{name: 'Coal', xy: [900, 0]}, {name: 'Coal', xy: [10, 0]}],
+        switches: [{id: 'sw-0', on: false, xy: [7, 7]}],
+    };
+    assert.deepEqual(livePick(M, {id: 'm1', kind: 'machine', state: 'blocked', xy: [0, 0]}), {id: 'm1', kind: 'machine', state: 'unpowered', xy: [0, 0]});
+    assert.equal(livePick(M, {id: 't1', kind: 'train', speed: 0, xy: [0, 0]}).speed, 80);
+    assert.equal(livePick(M, {id: 'player-Ada', kind: 'player', hp: 100, xy: [0, 0]}).hp, 50);
+    const gen = livePick(M, {id: 'gen-0', kind: 'generator', load: 0, xy: [50, 0]});
+    assert.deepEqual([gen.id, gen.load], ['gen-1', 10], 'found by place, not by its number in the list');
+    assert.equal(livePick(M, {id: 'sw-0', kind: 'switch', on: true, xy: [7, 7]}).on, false);
+    assert.deepEqual(livePick(M, {id: 'st-Coal', kind: 'station', xy: [10, 0]}).xy, [10, 0]);
+    assert.equal(livePick(M, {id: 'm2', kind: 'machine', xy: [0, 0]}), null);
+    const others = [null, {id: 'm9', kind: 'machine', saved: true, xy: [0, 0]}, {id: 'c1', kind: 'cluster', items: []}, {id: 'b1', kind: 'line'}];
+    for (const o of others) assert.equal(livePick(M, o), o);
 });

@@ -147,7 +147,7 @@ Notifications. Two kinds, never mixed. In-app feedback (Mark fixed, Snooze, Hide
 message API, at most 3 stacked, about 6 seconds, with Undo as a small link-style Button inside the message (message has
 no action slot). Mark fixed is message.success, the others message.info. Alerts raised while the Satiscope window is not
 focused (fuse blown, batteries low or empty, train derailed, storage full) use the Ant notification API at the bottom
-right with a "Show" action, and stay until closed. A minimised or hidden window gets Electron's Windows toast instead.
+right with a "Show" action, and stay until closed. Windows shows Electron's toast as well.
 
 Work page. Projects on the left (All tasks, your projects, Uncategorised, then Suggested for rule tasks, set apart by a
 divider), the task list on the right. One row above the list: a small add-task input in a Space.Compact with an "Add"

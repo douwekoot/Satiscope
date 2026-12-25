@@ -619,6 +619,17 @@ html.electron #root {
     min-height: 32px;
 }
 
+/* The view switches sit at the right, inside the map's edge; the panel button keeps to the side panel. */
+.mapbar-end {
+    margin-inline-start: auto;
+}
+
+@media (min-width: 961px) {
+    .mapbar-panel.open {
+        width: 281px; /* panel 300px less the bar's 24px padding, plus 5px so the switches line up with the zoom buttons */
+    }
+}
+
 .content.mappage {
     padding: 12px 8px 8px;
     gap: 10px;
@@ -2046,6 +2057,13 @@ button.sw:hover {
 
 .swmenu .ant-dropdown-menu-title-content {
     flex: 1;
+}
+
+/* The shown world in the switcher is orange (Douwe, 2026-12-25), not the teal selection colour. Antd's own
+   selected-item rule is three classes deep, so this one is four. */
+.swmenu.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-selected,
+.swmenu.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-selected .swcheck {
+    color: var(--orange);
 }
 
 .quietlink.ant-btn {

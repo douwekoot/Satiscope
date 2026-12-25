@@ -95,6 +95,19 @@ async function step(id, name, fn, failed) {
 }
 
 // ---- settings ----
+// A host on another PC, set by hand, stays: the installer only asks for the port.
+function withPort(host, port) {
+    try {
+        const url = new URL(host);
+        if (/^https?:$/.test(url.protocol)) {
+            url.port = port;
+            return url.href.replace(/\/$/, '');
+        }
+    } catch { /* none yet, or not an address */
+    }
+    return `http://127.0.0.1:${port}`;
+}
+
 function writeSettings() {
     const file = opts.config ? path.resolve(opts.config) : path.join(USER_DIR, 'config.json');
     let cfg = {};
@@ -112,7 +125,7 @@ function writeSettings() {
     const world = opts.world ?? process.env.SATISCOPE_SETUP_WORLD;
     if (opts.app !== undefined) cfg.app = opts.app !== '0';
     if (world !== undefined) cfg.world = world.trim() || null;
-    if (opts['frm-port']) cfg.host = `http://127.0.0.1:${portOf(opts['frm-port'], 8080)}`;
+    if (opts['frm-port']) cfg.host = withPort(cfg.host, portOf(opts['frm-port'], 8080));
     if (opts.port) cfg.port = portOf(opts.port, 8091);
     mkdirSync(path.dirname(file), {recursive: true});
     writeFileSync(file, `${JSON.stringify(cfg, null, 2)}\n`);
@@ -221,9 +234,9 @@ function firewall() {
     if (ps(`if (Get-NetFirewallRule -DisplayName ${psLit(name)} -ErrorAction SilentlyContinue) { 'yes' }`) === 'yes') {
         return log(`Firewall: "${name}" already exists.`);
     }
-    const rule = `New-NetFirewallRule -DisplayName ${psLit(name)} -Direction Inbound -Protocol TCP -LocalPort ${port} -Action Block`;
-    // Elevated child (UAC prompt); declining it throws, which step() reports.
-    ps(`Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-Command',${psLit(rule)}`);
+    const rule = `New-NetFirewallRule -DisplayName ${psLit(name)} -Direction Inbound -Protocol TCP -LocalPort ${port} -Action Block -ErrorAction Stop`;
+    // Elevated child (UAC prompt); declining it or a rule that could not be made throws, which step() reports.
+    ps(`$ErrorActionPreference = 'Stop'; $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile','-Command',${psLit(rule)}; exit $p.ExitCode`);
     log(`Firewall: "${name}" added.`);
 }
 
@@ -241,5 +254,5 @@ if (opts.map) {
 }
 if (opts.firewall) {
     await step('firewall', 'Firewall', firewall,
-        warn('FRM\'s port isn\'t blocked', 'Windows didn\'t get administrator permission. Run this installer again to block it.'));
+        warn('FRM\'s port isn\'t blocked', 'Windows didn\'t add the firewall rule. Run this installer again to block it.'));
 }

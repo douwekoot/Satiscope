@@ -15,6 +15,28 @@ const read = (key, init) => {
     }
 };
 
+let onFail = () => {};
+/** `fn(text)` tells the user that something could not be kept in this browser. */
+export const onStoreFail = (fn) => {
+    onFail = fn;
+};
+const failed = new Set(); // keys whose last write failed: said once, until one works again
+
+/** Keep a value in the browser. A full or blocked storage is reported, not swallowed. */
+export function saveLocal(key, value) {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+        failed.delete(key);
+    } catch {
+        if (failed.has(key)) return;
+        failed.add(key);
+        onFail('This could not be saved in the browser.');
+    }
+}
+
+/** What a store holds right now, for an Undo that comes after the page has moved on. */
+export const readStore = (name, init) => read(storeKey(name), init);
+
 export function useStore(name, init) {
     const key = storeKey(name); // some stores are kept per world (worldscope.js)
     const onBoardKey = BOARD_KEYS.includes(name); // the Work data: on the host's board while the companion has one (boardstore.js)
@@ -55,10 +77,7 @@ export function useStore(name, init) {
         if (onBoardKey && boardActive()) {
             if (!boardSet(name, n)) return;
         } else {
-            try {
-                localStorage.setItem(key, JSON.stringify(n));
-            } catch { /* ignore */
-            }
+            saveLocal(key, n);
         }
         listeners.forEach((f) => f(key, me.current, n));
     }];

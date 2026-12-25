@@ -73,6 +73,23 @@ function Press($name) {
   [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
 }
 
+# A save with only a header, so the world list has something to show.
+function FakeSave($file, $world) {
+  $dir = "$env:LOCALAPPDATA\FactoryGame\Saved\SaveGames\1"
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  $w = New-Object System.IO.BinaryWriter ([System.IO.File]::Create("$dir\$file.sav"))
+  foreach ($n in 14, 52, 1) { $w.Write([int]$n) }
+  foreach ($s in $file, 'Persistent_Level', '', $world) {
+    if ($s -match '[^\x00-\xff]') { $w.Write([int](-$s.Length - 1)); $w.Write([System.Text.Encoding]::Unicode.GetBytes("$s`0")) }
+    else { $w.Write([int]($s.Length + 1)); $w.Write([System.Text.Encoding]::GetEncoding(28591).GetBytes("$s`0")) }
+  }
+  $w.Write((New-Object byte[] 64))
+  $w.Close()
+}
+$omega = [string][char]0x03A9 + ' world'
+FakeSave 'one' 'First world'
+FakeSave 'two' $omega
+
 $p = Start-Process $Setup -PassThru -ArgumentList '/NORESTART', "/LOG=$Shots\setup.log"
 $win = Window
 [Win]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle) | Out-Null
@@ -88,6 +105,12 @@ Press 'Next'
 WaitText 'Choose your world' 10
 Start-Sleep 1
 Shot '3-world' $win
+Press 'Start with: Any world'
+Start-Sleep 1
+Shot '3-world-list' $win
+Press $omega
+Start-Sleep 1
+Shot '3-world-chosen' $win
 Press 'Install'
 WaitText 'Installing Satiscope' 20
 $shot = 0
@@ -105,3 +128,5 @@ if (-not $p.WaitForExit(30000)) { Shot 'stuck' $null; throw 'The installer did n
 if ($p.ExitCode -ne 0) { throw "Setup stopped with code $($p.ExitCode)" }
 if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Satiscope\Satiscope.exe")) { throw 'Satiscope is not installed' }
 if (-not (Test-Path "$env:APPDATA\Satiscope\config.json")) { throw 'The settings were not saved' }
+$world = (Get-Content "$env:APPDATA\Satiscope\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json).world
+if ($world -ne $omega) { throw "The settings hold the world '$world'" }

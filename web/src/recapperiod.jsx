@@ -80,6 +80,7 @@ export default function Period({kind, sessions}) {
         .filter((i) => i.made != null && i.prevMade != null && Math.abs(i.made - i.prevMade) >= 1)
         .sort((a, b) => Math.abs(b.made - b.prevMade) - Math.abs(a.made - a.prevMade))
         .slice(0, ITEMS_SHOWN);
+    const noItems = !res.items.some((i) => i.made != null) || !res.items.some((i) => i.prevMade != null);
     const most = Math.max(1, ...res.days.map((d) => d.activeMs));
     const num = (v) => <span className="num">{v}</span>;
 
@@ -107,7 +108,7 @@ export default function Period({kind, sessions}) {
                 <div>
                     <div className="ktitle" style={{marginBottom: 6}}>Items made per minute, average</div>
                     <Table size="small" pagination={false} rowKey="name" dataSource={items}
-                           locale={{emptyText: 'No item changed by 1/min or more.'}}
+                           locale={{emptyText: noItems ? 'No item history for one of these periods.' : 'No item changed by 1/min or more.'}}
                            columns={[
                                {title: 'Item', dataIndex: 'name', render: (v) => <><ItemIcon name={v}/>{v}</>},
                                {title: 'Before', dataIndex: 'prevMade', align: 'right', render: (v) => num(fmt(Math.round(v)))},

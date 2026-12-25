@@ -23,7 +23,7 @@ import {
     drawLineProblem,
     drawProblemBadge
 } from './markers.js';
-import {bandOf, isStopped, planOf, textStays} from './zoom.js';
+import {bandOf, isStopped, planOf, scaleFor, textStays} from './zoom.js';
 import {COLLECT_FILTER0, collectFilterCount, collectShown, drawCollectible, prepCollect} from './collect.jsx';
 import {drawAreaIcon, iconFor} from './areaicons.js';
 import {flowDetail, flowPlan} from './flowcore.js';
@@ -506,7 +506,8 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
         lineLayer(s.cablesHigh, 1, 2.2, C.text, [9, 4], true);
     }
     if (L.has('rails')) lineLayer(s.rails, 0.9, 2, C.text3, [7, 3], true);
-    if (L.has('belts') && !flow && fineLines(P, plan, 'belts')) lineLayer(s.belts, 0.7, 1.4, C.text2, null, true);
+    const belts = flow && P.edit?.layer !== 'belts' ? null : s.belts; // while you pick belts for a network, the belts themselves show
+    if (L.has('belts') && belts && fineLines(P, plan, 'belts')) lineLayer(belts, 0.7, 1.4, C.text2, null, true);
     if (L.has('hypertubes')) lineLayer(s.hypertubes, 0.95, 2.4, TUBE_COLOR, [1, 3.5], true);
     // networks you coloured: their lines again, thicker and in the chosen colour, with the name once on the longest line
     if (nets?.length) {
@@ -550,7 +551,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
     hiLine(sel && s.lineById?.get(sel));
     if (flow) {
         const t = {sx, sy, casing: md !== 'dark', alpha: flowWay ? 0.35 : 0.9, boxInView: (b) => b[2] >= vx0 && b[0] <= vx1 && b[3] >= vy0 && b[1] <= vy1};
-        if (plan?.band !== 'overview') drawFlowBelts(ctx, flow, t);
+        if (plan?.band !== 'overview' && !belts) drawFlowBelts(ctx, flow, t);
         if (flowWay) drawFlowWay(ctx, flow, flowWay, t);
         const mine = sel && String(sel).startsWith('flow-') ? flow.belts[+String(sel).slice(5)] : null;
         if (mine) drawFlowWay(ctx, flow, {belts: [mine.i], pipes: [], trains: []}, t);
@@ -972,9 +973,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         const xs = pts.map((p) => p[0]);
         const ys = pts.map((p) => p[1]);
         // Fit the targets' box plus padding, but never tighter than 150 x 100 m, so a single target keeps its belts and neighbours around it.
-        const bw = Math.max(Math.max(...xs) - Math.min(...xs) + 2 * padM, 150);
-        const bh = Math.max(Math.max(...ys) - Math.min(...ys) + 2 * padM, 100);
-        const scale = Math.min((size.current.w - left - right) / bw, (size.current.h - bottom) / bh, MAX_SCALE);
+        const scale = Math.min(scaleFor(pts, padM, size.current, {left, right, bottom}), MAX_SCALE);
         view.current = {
             cx: (Math.max(...xs) + Math.min(...xs)) / 2 - (left - right) / 2 / scale,
             cy: (Math.max(...ys) + Math.min(...ys)) / 2 + bottom / 2 / scale,
@@ -1263,7 +1262,8 @@ const MapCanvas = forwardRef(function MapCanvas({
             for (const p of pl) {
                 if (p.shape || (p.box && props.current.areaHidden?.has(p.id))) continue;
                 if (p.box) {
-                    if (hitAreaPin(p, px, py, {sx: toX, sy: toY, quiet: quiet && props.current.selId !== p.id}) && 100 < pd) {
+                    const on = props.current.selId === p.id || !!props.current.pinRings?.has(p.id);
+                    if (hitAreaPin(measure, p, px, py, {sx: toX, sy: toY, on, quiet, tasks: props.current.pinTasks}) && 100 < pd) {
                         pb = p;
                     }
                     continue;
@@ -1321,7 +1321,7 @@ const MapCanvas = forwardRef(function MapCanvas({
             const tol = 6 / v.scale;
             let ld = Infinity;
             for (const layer of ['pipes', 'hypertubes', 'belts', 'rails', 'cables']) {
-                const own = F && layer === 'belts'; // the layer draws every belt itself
+                const own = F && layer === 'belts' && props.current.edit?.layer !== 'belts'; // the layer draws every belt itself
                 if (!L.has(layer) && !own) continue;
                 // lines left out at this zoom are not clickable; high-voltage lines stay
                 const drawn = own ? (plan?.band === 'overview' ? [] : F.belts) : layer === 'rails' || layer === 'hypertubes' || fineLines(props.current, plan, layer) ? s[layer] : layer === 'cables' ? s.cablesHigh : [];

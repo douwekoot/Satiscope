@@ -192,20 +192,26 @@ export class DedicatedApi {
     }
 }
 
+const TOKEN_RETRY_MS = 10 * 60000;
+
 /**
  * The stored connection: { host, port, fingerprint, token }, DPAPI-protected. Decrypted once and kept in memory.
  * Methods: get() -> object|null, set(object|null), has().
  */
 export function dpapiServerStore(file = USER_DIR && path.join(USER_DIR, 'server-token.dat')) {
     let cached;
+    let failedAt = null; // decrypting blocks the companion, so after a failure it waits TOKEN_RETRY_MS
     return {
         has: () => !!file && existsSync(file),
         get() {
             if (cached !== undefined) return cached;
             if (!file || !existsSync(file) || process.platform !== 'win32') return (cached = null);
             try {
+                if (failedAt !== null && Date.now() - failedAt < TOKEN_RETRY_MS) throw new Error('failed before');
+                failedAt = null;
                 return (cached = JSON.parse(dpapiUnprotect(readFileSync(file, 'utf8'))));
             } catch {
+                failedAt ??= Date.now();
                 throw new Error('The stored server token cannot be read; connect again');
             }
         },
