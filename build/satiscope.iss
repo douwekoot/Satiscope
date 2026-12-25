@@ -280,7 +280,11 @@ procedure DeinitializeSetup;
 var
   ResultCode: Integer;
 begin
-  if not WizardSilent then LoadFonts(False);
+  if not WizardSilent then
+  begin
+    StopTimer;
+    LoadFonts(False);
+  end;
   if Relaunch and (not InstallDone) and FileExists(ExpandConstant('{app}\Satiscope.exe')) then
     Exec(ExpandConstant('{app}\Satiscope.exe'), '--updated', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
