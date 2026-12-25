@@ -8,7 +8,9 @@
 [![MIT License][license-shield]][license-url] -->
 
 <!-- PROJECT LOGO -->
-<br />
+<p align="right">
+  <a href="https://ko-fi.com/douwekoot"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
+</p>
 <div align="center">
   <a href="https://github.com/douwekoot/Satiscope">
     <img src="electron/icon.png" alt="Logo" width="80" height="80">
