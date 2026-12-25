@@ -168,6 +168,14 @@ function spotOn(src, x0, y0, index, {within = Infinity, crossings = true} = {}) 
     return best;
 }
 
+/**
+ * Where a name goes: the first of its `spots` that hits no earlier name and no mark. Only a name with `pri` 4 or more
+ * (no power, derailed) covers a mark when every spot would. null: leave it out, hovering still shows it.
+ */
+export function nameSpot(spots, pri, hitsName, hitsMark) {
+    return spots.find((s) => !hitsName(s) && !hitsMark(s)) ?? (pri >= 4 ? spots.find((s) => !hitsName(s)) : undefined) ?? null;
+}
+
 /** Nearest spot to `pt` that sits at least `d` world units from every `[qx, qy, d]` in `obs` (a list, or Obstacles). */
 export function placeClear(pt, obstacles) {
     const [x0, y0] = pt;

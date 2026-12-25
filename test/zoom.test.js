@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DETAIL0, bandOf, cellSize, gridGroups, isStopped, levelOf, mapProblems, mergeDetail, placeClear, planOf, plateShown, scaleFor, turnBetween} from '../web/src/map/zoom.js';
+import {DETAIL0, bandOf, cellSize, gridGroups, isStopped, levelOf, mapProblems, mergeDetail, nameSpot, placeClear, planOf, plateShown, scaleFor, turnBetween} from '../web/src/map/zoom.js';
 
 const machine = (id, x, y, extra) => ({id, name: 'Smelter', state: 'producing', area: 'A1', xy: [x, y], ...extra});
 const model = (over) => {
@@ -177,4 +177,13 @@ test('turning takes the shortest way round after any number of full turns', () =
     assert.equal(turnBetween(630, 0), 90);
     assert.equal(turnBetween(1440 + 90, 80), -10);
     assert.equal(turnBetween(-730, 0), 10);
+});
+
+test('a name takes a spot clear of names and marks, and only an important one covers a mark', () => {
+    const names = (s) => s === 'taken';
+    const marks = (s) => s === 'marked';
+    assert.equal(nameSpot(['taken', 'marked', 'free'], 3, names, marks), 'free');
+    assert.equal(nameSpot(['taken', 'marked'], 4, names, marks), 'marked');
+    assert.equal(nameSpot(['taken', 'marked'], 3, names, marks), null);
+    assert.equal(nameSpot(['taken'], 4, names, marks), null);
 });

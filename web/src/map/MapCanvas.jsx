@@ -23,7 +23,7 @@ import {
     drawLineProblem,
     drawProblemBadge
 } from './markers.js';
-import {bandOf, isStopped, planOf, scaleFor, textStays} from './zoom.js';
+import {bandOf, isStopped, nameSpot, planOf, scaleFor, textStays} from './zoom.js';
 import {COLLECT_FILTER0, collectFilterCount, collectShown, drawCollectible, prepCollect} from './collect.jsx';
 import {drawAreaIcon, iconFor} from './areaicons.js';
 import {flowDetail, flowPlan} from './flowcore.js';
@@ -411,7 +411,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
     // Names are collected while drawing and placed at the end, most important first (problem, area, station, machine);
     // one that would cover a mark or an earlier name tries its next position, else it is left out (hover shows it).
     const names = [];
-    const blocked = new BoxGrid(); // boxes of marks that only a problem's name may cover
+    const blocked = new BoxGrid(); // boxes of marks that only a no power or derailed name may cover
     const block = (x, y, r) => blocked.add([x - r, y - r, x + r, y + r]);
     const name = (pri, text, spots, extra) => names.push({pri, text, spots, ...extra});
     const label = (text, x, y) => name(3, text, [[x, y]], {font: '500 11px Roboto, sans-serif'});
@@ -805,17 +805,28 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
         }
         ctx.globalAlpha = 1;
     };
-    // A problem's name tries the right, left, above and below of its mark, and no power / derailed names go first, so a
-    // crowd of marks loses the quiet names instead of stacking them on top of each other.
+    // A problem's name tries the sides and corners of its mark, and no power / derailed names go first, so a
+    // crowd of marks loses the quiet names instead of drawing them over each other or over a mark.
     for (const k of marks) {
         if (k.list.length !== 1) continue;
         const p = k.list[0];
         // Four full containers would be four identical "Storage full" labels: the ring says it, the words come with detail.
         if (p.type === 'full' && plan?.band !== 'detail') continue;
         const dy = p.unit ? 8 : 0;
-        name(p.red ? 4 : 3, p.title, [[k.x + 16, k.y + dy], [k.x - 16, k.y + dy, 'right'], [k.x, k.y - 24, 'center'], [k.x, k.y + 26, 'center']], {font: '500 11px Roboto, sans-serif'});
+        name(p.red ? 4 : 3, p.title, [[k.x + 16, k.y + dy], [k.x - 16, k.y + dy, 'right'], [k.x, k.y - 24, 'center'], [k.x, k.y + 26, 'center'],
+            [k.x + 12, k.y - 18], [k.x - 12, k.y - 18, 'right'], [k.x + 12, k.y + 20], [k.x - 12, k.y + 20, 'right']], {font: '500 11px Roboto, sans-serif'});
     }
-    // Place the names. A problem's name may cover marks, so only other names stop it.
+    if (L.has('players')) {
+        for (const p of m.players.filter((q) => q.online && inView(q.xy))) {
+            const x = sx(p.xy[0]);
+            const y = sy(p.xy[1]);
+            block(x, y, 10);
+            if (v.scale > 0.1) {
+                name(3.2, p.name, [[x + 12, y], [x - 12, y, 'right'], [x, y - 18, 'center'], [x, y + 19, 'center']], {font: '500 11px Roboto, sans-serif'});
+            }
+        }
+    }
+    // Place the names, each clear of marks where it can be (nameSpot).
     const taken = new BoxGrid();
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -825,11 +836,14 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
         ctx.font = font;
         const wd = textWidth(ctx, n.text);
         const subW = n.sub ? textWidth(ctx, n.sub) * 0.92 : 0;
-        for (const [ax, y, align] of n.spots) {
+        const places = n.spots.map(([ax, y, align]) => {
             const x = align === 'right' ? ax - wd : align === 'center' ? ax - wd / 2 : ax;
-            const b = [x - 2, y - 8, x + wd + subW + 2, y + 8];
-            if (taken.hits(b) || (n.pri < 3 && blocked.hits(b))) continue;
-            taken.add(b);
+            return {x, y, b: [x - 2, y - 8, x + wd + subW + 2, y + 8]};
+        });
+        const place = nameSpot(places, n.pri, (p) => taken.hits(p.b), (p) => blocked.hits(p.b));
+        if (place) {
+            const {x, y} = place;
+            taken.add(place.b);
             ctx.globalAlpha = n.alpha ?? 1;
             ctx.lineWidth = 3.5;
             ctx.strokeStyle = C.ground;
@@ -843,7 +857,6 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
                 ctx.fillText(n.sub, x + wd, y);
             }
             ctx.globalAlpha = 1;
-            break;
         }
     }
     if (L.has('players')) {
@@ -853,16 +866,6 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
             const y = sy(p.xy[1]);
             drawPlayer(ctx, p, x, y);
             if (sel === `player-${p.name}`) selRing(x, y, 14);
-            if (v.scale > 0.1) {
-                ctx.font = '500 11px Roboto, sans-serif';
-                ctx.textBaseline = 'middle';
-                ctx.lineJoin = 'round';
-                ctx.lineWidth = 3.5;
-                ctx.strokeStyle = C.ground;
-                ctx.strokeText(p.name, x + 12, y);
-                ctx.fillStyle = C.text;
-                ctx.fillText(p.name, x + 12, y);
-            }
         }
     }
     if (L.has('pins') && pinList.length) drawPins(ctx, pinList.filter((p) => !p.shape && !areaHidden?.has(p.id)), {
