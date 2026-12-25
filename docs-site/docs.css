@@ -20,7 +20,9 @@ h1{position:relative;font-weight:640;font-stretch:125%;font-size:clamp(35px,4vw,
 .side{position:sticky;top:49px;align-self:start;max-height:calc(100vh - 49px);overflow:auto;padding:40px 24px 40px 0;font-size:16px;line-height:1.4}
 .side a{display:block;padding:7px 0;text-decoration:none;color:var(--t2)}.side a:hover{color:var(--text)}
 .side>a{font-weight:600;color:var(--text)}.side>a[aria-current]::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;background:var(--orange)}
-.side ul{list-style:none;padding:0 0 12px 20px}.side li a{font-size:15px;padding:5px 0}
+.side ul{list-style:none;padding:0 0 12px 20px}.side li a{position:relative;font-size:15px;padding:5px 0}
+.side li a[aria-current]{color:var(--text)}.side li a[aria-current]::before{content:"";position:absolute;left:-20px;top:calc(50% - 5px);width:10px;height:10px;background:var(--orange)}
+@media(min-width:901px){.side>a:has(+ul [aria-current])::before{visibility:hidden}}
 main{border:solid var(--border);border-width:0 1px;padding:40px 40px 72px}
 main>*{max-width:44em}
 main>*+*{margin-top:16px}

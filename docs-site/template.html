@@ -11,7 +11,7 @@
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
 <meta property="og:image" content="https://satiscope.app/img/link-preview.png">
-<link rel="stylesheet" href="docs.css">
+<link rel="stylesheet" href="docs.css?v={{css}}">
 </head><body>
 <a class="skip" href="#content">Skip to content</a>
 <header class="bar"><a class="logo" href="https://satiscope.app/" aria-label="Satiscope website">{{logo}}<span>Satiscope</span></a><nav aria-label="Project"><a href="./" aria-current="true">Docs</a><a href="https://github.com/douwekoot/Satiscope">Source</a><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a></header>
@@ -21,4 +21,32 @@
 {{body}}
 </main></div>
 <footer><span>Open source under the MIT licence. Not affiliated with Coffee Stain Studios.</span><nav aria-label="Project links"><a href="./">Docs</a><a href="https://github.com/douwekoot/Satiscope">Source</a><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav></footer>
+<script>
+// The side menu's square follows the chapter being read.
+(() => {
+    const links = [...document.querySelectorAll('.side li a')];
+    const heads = links.map((a) => document.getElementById(a.hash.slice(1)));
+    let picked = null; // a clicked or linked chapter holds until the page scrolls on
+    const mark = () => {
+        if (picked && Math.abs(scrollY - picked.y) > 2) picked = null;
+        // The reading line sits under the bar and slides down over the last screenful, so short closing chapters get their turn.
+        const max = document.documentElement.scrollHeight - innerHeight, zone = Math.min(max, innerHeight);
+        const end = zone > 0 ? Math.max(0, 1 - (max - scrollY) / zone) : 0;
+        const low = heads.length ? heads.at(-1).getBoundingClientRect().top + scrollY - max : 0; // where the last one stops
+        const line = 120 + end * Math.max(0, low - 120);
+        const at = picked ? picked.i : heads.findLastIndex((h) => h.getBoundingClientRect().top <= line);
+        links.forEach((a, i) => i === at ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current'));
+    };
+    const pick = () => {
+        const i = links.findIndex((a) => a.hash === location.hash);
+        picked = i < 0 ? null : {i, y: scrollY};
+        mark();
+    };
+    addEventListener('scroll', mark, {passive: true});
+    addEventListener('resize', mark);
+    addEventListener('hashchange', pick);
+    addEventListener('load', () => requestAnimationFrame(pick));
+    links.forEach((a) => a.addEventListener('click', () => setTimeout(pick)));
+})();
+</script>
 </body></html>
