@@ -16,7 +16,7 @@ const NAME = 'Cloudflare Tunnel';
 const DESCRIPTION = 'Gives friends an address for your shared game, using Cloudflare’s cloudflared program.';
 
 /** Authenticode status and signer of a file, as Windows sees it. */
-function signatureOf(file) {
+export function signatureOf(file) {
     // The path goes in through the environment, so it is never part of the script's text.
     const script = '$s = Get-AuthenticodeSignature -LiteralPath $env:SATISCOPE_SIGNED_FILE; "$($s.Status)|$($s.SignerCertificate.Subject)"';
     const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
