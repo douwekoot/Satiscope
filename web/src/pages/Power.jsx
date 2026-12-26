@@ -1,7 +1,7 @@
 // Power: live power grid figures (Consumption, Max consumption, Production, Capacity), forecast, in-game style
 // power-over-time graph with battery gauge, generator & area consumption breakdown, and power switches.
 import {useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Modal, Space, Table, Tag, Tooltip} from 'antd';
+import {Alert, Button, Card, Empty, Flex, Modal, Space, Table, Tag, Tooltip} from 'antd';
 import {AimOutlined, BuildOutlined, EyeOutlined} from '@ant-design/icons';
 import {withContext} from '../contextmenu.jsx';
 import {C} from '../theme.js';
@@ -314,13 +314,15 @@ export default function Power({go}) {
     const {live, status} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const p = M.power;
+    // A save is one moment: what was drawn then, with no fuse state and no history.
+    const saved = fromSave(status) || Boolean(status?.world?.away && status.world.from !== 'live');
 
     if (!p) {
         return (
             <Card size="small">
                 <Empty
                     image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description={fromSave(status) ? 'Live data only. Power needs the Ficsit Remote Monitoring mod.' : 'No power data yet.'}
+                    description={saved ? 'No power circuits in this save.' : 'No power data yet.'}
                 />
             </Card>
         );
@@ -415,36 +417,38 @@ export default function Power({go}) {
                 {k: 'm', label: 'Max consumption', value: `${fmt(p.peak)} MW`, sub: p.peak > p.cap ? <span style={{color: C.orange}}>{fmt(p.peak - p.cap)} MW above capacity</span> : null},
                 {k: 'p', label: 'Production', value: `${fmt(Math.round(totalProdMW))} MW`, sub: `${running(M.generators)} of ${M.generators.length} generators`},
                 {k: 'c', label: 'Capacity', value: `${fmt(p.cap)} MW`, sub: `${fmt(freeMW)} MW free`},
-                ...(fc?.power ? [{k: 'f', label: 'Limit in', value: limitText(fc.power)}] : []),
-                ...(fc?.battery && fc.battery.state !== 'none' ? [{k: 'b', label: 'Batteries', value: `${fmt(fc.battery.pct)}%`}] : []),
+                ...(!saved && fc?.power ? [{k: 'f', label: 'Limit in', value: limitText(fc.power)}] : []),
+                ...(!saved && fc?.battery && fc.battery.state !== 'none' ? [{k: 'b', label: 'Batteries', value: `${fmt(fc.battery.pct)}%`}] : []),
             ]}/>
-            {fc?.power && fc.power.level !== 'ok' ? <ForecastCard/> : null}
+            {!saved && fc?.power && fc.power.level !== 'ok' ? <ForecastCard/> : null}
 
-            <Card
-                size="small"
-                className="pwgridcard"
-                title={(
-                    <Flex align="center" gap={8}>
-                        <span>Power over time</span>
-                        {p.fuse ? (
-                            <Flex align="center" gap={4} style={{color: C.red, fontWeight: 400}}>
-                                <Mark sev="red" size={10}/>Fuse tripped †
-                            </Flex>
-                        ) : null}
-                    </Flex>
-                )}
-                extra={<RangePick range={range} setRange={setRange}/>}
-            >
-                <HistoryGate res={res} range={range} go={go}>
-                    <PowerGraph
-                        data={res.data}
-                        info={res.info}
-                        hover={hover}
-                        setHover={setHover}
-                        now={{used: p.used, max: p.peak, cap: p.cap}}
-                    />
-                </HistoryGate>
-            </Card>
+            {saved ? <Alert type="info" showIcon={false} message="Power figures are from the save. Fuses and history need the Ficsit Remote Monitoring mod."/> : (
+                <Card
+                    size="small"
+                    className="pwgridcard"
+                    title={(
+                        <Flex align="center" gap={8}>
+                            <span>Power over time</span>
+                            {p.fuse ? (
+                                <Flex align="center" gap={4} style={{color: C.red, fontWeight: 400}}>
+                                    <Mark sev="red" size={10}/>Fuse tripped †
+                                </Flex>
+                            ) : null}
+                        </Flex>
+                    )}
+                    extra={<RangePick range={range} setRange={setRange}/>}
+                >
+                    <HistoryGate res={res} range={range} go={go}>
+                        <PowerGraph
+                            data={res.data}
+                            info={res.info}
+                            hover={hover}
+                            setHover={setHover}
+                            now={{used: p.used, max: p.peak, cap: p.cap}}
+                        />
+                    </HistoryGate>
+                </Card>
+            )}
 
             <div className="pgthree">
                 <Card

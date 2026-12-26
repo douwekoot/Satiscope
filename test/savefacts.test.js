@@ -154,3 +154,41 @@ test('frmFromSave: generators follow their clock, Somersloops raise the output o
     assert.equal(saveFacts(smelter).machines[0].boost, 2);
     assert.equal(saveFacts(OBJECTS).machines[0].boost, 1);
 });
+
+test('frmFromSave: power circuits, with closed switches joined and batteries covering a shortfall', async () => {
+    const {frmFromSave} = await import('../src/savesource.js');
+    const circuit = (n, ...owners) => ({
+        typePath: '/Script/FactoryGame.FGPowerCircuit',
+        instanceName: `${P}CircuitSubsystem.FGPowerCircuit_${n}`,
+        properties: {mCircuitID: {value: n}, mComponents: {values: owners.map((o) => ({pathName: `${P}${o}.PowerConnection`}))}},
+    });
+    const info = (owner, props) => ({
+        typePath: '/Script/FactoryGame.FGPowerInfoComponent',
+        instanceName: `${P}${owner}.powerInfo`,
+        properties: Object.fromEntries(Object.entries(props).map(([k, value]) => [k, {value}])),
+    });
+    const build = (cls, n, properties = {}) => ({typePath: `/Game/X/${cls}.${cls}_C`, instanceName: `${P}${cls}_C_${n}`, transform: at(0, 0, 0), properties});
+    const facts = saveFacts([
+        build('Build_GeneratorCoal', 1), info('Build_GeneratorCoal_C_1', {mDynamicProductionCapacity: 75}),
+        build('Build_PowerSwitch', 1, {mIsSwitchOn: {value: true}}),
+        build('Build_PowerStorageMk1', 1, {mPowerStore: {value: 50}}),
+        build('Build_ConstructorMk1', 1, {mCurrentPotential: {value: 2}}), info('Build_ConstructorMk1_C_1', {mTargetConsumption: 90}),
+        build('Build_SmelterMk1', 1), info('Build_SmelterMk1_C_1', {mTargetConsumption: 0.1}),
+        circuit(3, 'Build_GeneratorCoal_C_1', 'Build_PowerSwitch_C_1', 'Build_PowerStorageMk1_C_1'),
+        circuit(7, 'Build_PowerSwitch_C_1', 'Build_ConstructorMk1_C_1'),
+        circuit(9, 'Build_SmelterMk1_C_1'),
+    ]);
+    const book = new RecipeBook();
+    book.buildings.set('Build_ConstructorMk1_C', {name: 'Constructor', mw: 4});
+    book.buildings.set('Build_SmelterMk1_C', {name: 'Smelter', mw: 4});
+    const d = frmFromSave({facts}, book);
+    const [main, dead] = d.getPower;
+    assert.deepEqual([main.CircuitGroupID, main.AssociatedCircuits, main.PowerCapacity, main.PowerConsumed], [3, [3, 7], 75, 90]);
+    assert.deepEqual([main.BatteryPercent, main.BatteryOutput, main.BatteryTimeEmpty], [50, 15, '03:20:00']);
+    assert.equal(main.PowerMaxConsumed, 90); // what it drew beats the estimate of 4 MW at 200% (10 MW)
+    assert.deepEqual([dead.PowerCapacity, dead.PowerConsumed, dead.PowerMaxConsumed], [0, 0, 4]);
+    const c = d.getFactory.find((m) => m.ID === 'Build_ConstructorMk1_C_1').PowerInfo;
+    assert.deepEqual([c.CircuitID, c.CircuitGroupID, c.PowerConsumed], [7, 3, 90]);
+    assert.equal(d.getGenerators[0].LoadPercentage, 100);
+    assert.deepEqual([d.getSwitches[0].Primary, d.getSwitches[0].Secondary], [3, 7]);
+});

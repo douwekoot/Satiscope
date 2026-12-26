@@ -691,11 +691,11 @@ export class CompanionServer {
         const live = liveLayers(data);
         // With a history the data is live FRM data from the dedicated server, so nothing is left out.
         if (!history) {
-            // A save has no power figures or circuits: leave them out rather than show 0 MW.
+            // A machine on no circuit has no power figures: leave them out rather than show 0 MW.
             for (const m of [...live.factories, ...live.extractors]) {
+                if (m.circuit !== undefined) continue;
                 delete m.mw;
                 delete m.maxMw;
-                delete m.circuit;
             }
             for (const t of live.trains) t.saved = true;
         }

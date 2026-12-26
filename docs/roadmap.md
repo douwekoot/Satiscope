@@ -10,6 +10,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done.
 - New app (React, Ant Design): Dashboard, Overview, Doctor, Map, Work, Power, Transport, Storage, Settings, Multiplayer, Server, Resources.
 - Headless core, saved history and charts, power forecast, Windows alerts, save backups and in-app restore.
 - Save fallback (map without the game), world switching, minimap overlay, Server tab (tried on a real server).
+- Power figures, circuits, batteries and switch sides from a save, without the mod.
 - Map pins, drawings, area categories, network colours and editing, power network filter, area preview box.
 - Resources page, item search, Work needs list, follow player, chart gaps, update restart countdown.
 - AWESOME Sink page (`src/sink.js`) and exploration map layer.

@@ -4,7 +4,7 @@
 // Class and item names stay as the game's class names (Recipe_IngotIron_C, Desc_OreIron_C); turning them into rates
 // and display names is the recipe book's job.
 
-import {gridCauses} from './powercause.js';
+import {Union, gridCauses} from './powercause.js';
 
 const SHORT = /^Persistent_Level:PersistentLevel\./;
 const short = (p) => String(p ?? '').replace(SHORT, '');
@@ -67,22 +67,38 @@ export function productivityOf(o) {
 /**
  * Which buildings have power, from the save's circuits: { has(id), gridOf(id), cause(id) } (cause: src/powercause.js,
  * null when powered). Closed power switches join circuits. Null when the save lists no circuits. Fuses are not worked out.
+ * Also circuitOf(id) and switchSides(id) (the game's circuit numbers) and grids: per set of joined circuits
+ * { id, circuits, capacityMW, batteries, storedMWh, loads: [{ id, cls, mw, clock, boost, paused }] }. A load's mw is what
+ * it drew when the game saved.
  */
 export function savePower(objects) {
     const circuitOf = new Map(); // building -> [circuit]
     const feeders = [];
     const switchObjects = [];
+    const numberOf = new Map(); // circuit object -> the game's circuit number
+    const infos = []; // [owner, MW drawn, MW made]
+    const batteries = new Map(); // id -> stored MWh
+    const buildings = new Map(); // id -> object
     for (const o of objects) {
         const cls = clsOf(o.typePath) ?? '';
         const id = short(o.instanceName);
-        if (cls === 'FGPowerCircuit') for (const c of vals(o, 'mComponents') ?? []) {
-            const b = short(c?.pathName);
-            const at = b.slice(0, b.lastIndexOf('.'));
-            (circuitOf.get(at) ?? circuitOf.set(at, []).get(at)).push(id);
-        }
-        else if (cls === 'FGPowerInfoComponent' && (fin(val(o, 'mBaseProduction')) > 0 || fin(val(o, 'mDynamicProductionCapacity')) > 0)) feeders.push(id.slice(0, id.lastIndexOf('.')));
-        else if (/^Build_PowerStorage/i.test(cls)) feeders.push(id);
-        else if (SWITCH.test(cls)) switchObjects.push(o);
+        if (cls.startsWith('Build_')) buildings.set(id, o);
+        if (cls === 'FGPowerCircuit') {
+            numberOf.set(id, fin(val(o, 'mCircuitID')) ?? numberOf.size);
+            for (const c of vals(o, 'mComponents') ?? []) {
+                const b = short(c?.pathName);
+                const at = b.slice(0, b.lastIndexOf('.'));
+                (circuitOf.get(at) ?? circuitOf.set(at, []).get(at)).push(id);
+            }
+        } else if (cls === 'FGPowerInfoComponent') {
+            const owner = id.slice(0, id.lastIndexOf('.'));
+            const made = (fin(val(o, 'mBaseProduction')) ?? 0) + (fin(val(o, 'mDynamicProductionCapacity')) ?? 0);
+            infos.push([owner, fin(val(o, 'mTargetConsumption')) ?? 0, made]);
+            if (made > 0) feeders.push(owner);
+        } else if (/^Build_PowerStorage/i.test(cls)) {
+            feeders.push(id);
+            batteries.set(id, fin(val(o, 'mPowerStore')) ?? 0);
+        } else if (SWITCH.test(cls)) switchObjects.push(o);
     }
     if (!circuitOf.size) return null;
     const switches = switchObjects.map((o) => {
@@ -96,7 +112,45 @@ export function savePower(objects) {
         const causes = own.map(why);
         return causes.includes(null) ? null : causes.find((c) => c.why === 'switch') ?? causes[0];
     };
+    const joined = new Union();
+    for (const s of switches) if (s.on && s.a != null && s.b != null) joined.join(s.a, s.b);
+    const byRoot = new Map();
+    for (const [c, n] of numberOf) {
+        const root = joined.find(c);
+        const g = byRoot.get(root) ?? byRoot.set(root, {id: n, circuits: [], capacityMW: 0, batteries: 0, storedMWh: 0, loads: []}).get(root);
+        g.id = Math.min(g.id, n);
+        g.circuits.push(n);
+    }
+    const gridAt = (id) => {
+        const c = circuitOf.get(id)?.[0];
+        return c == null ? null : byRoot.get(joined.find(c));
+    };
+    for (const [id, stored] of batteries) {
+        const g = gridAt(id);
+        if (g) Object.assign(g, {batteries: g.batteries + 1, storedMWh: g.storedMWh + stored});
+    }
+    for (const [id, mw, made] of infos) {
+        const g = gridAt(id);
+        if (!g) continue;
+        g.capacityMW += made;
+        const o = buildings.get(id);
+        if (mw > 0 || (o && kindOf(clsOf(o.typePath)) !== 'generator')) g.loads.push({
+            id,
+            cls: o ? clsOf(o.typePath) : null,
+            mw,
+            clock: fin(val(o, 'mCurrentPotential')) ?? 1,
+            boost: fin(val(o, 'mCurrentProductionBoost')) ?? 1,
+            paused: isOn(o, 'mIsProductionPaused'),
+        });
+    }
+    const circuit = (id) => numberOf.get(circuitOf.get(id)?.[0]) ?? null;
     return {
+        grids: [...byRoot.values()],
+        circuitOf: circuit,
+        gridNumber: (id) => gridAt(id)?.id ?? null,
+        // How much each building feeds in right now, in MW.
+        madeBy: new Map(infos.filter(([, , made]) => made > 0).map(([id, , made]) => [id, made])),
+        switchSides: (id) => (circuitOf.get(id) ?? []).map((c) => numberOf.get(c)),
         has: (id) => !cause(id),
         gridOf: (id) => circuitOf.get(id)?.[0] ?? null,
         cause,
@@ -125,8 +179,11 @@ export function saveFacts(objects) {
             const producing = isOn(o, 'mIsProducing');
             // A Resource Well Extractor is powered through its pressurizer.
             const noPower = kind === 'generator' || paused || producing || /^Build_FrackingExtractor/i.test(cls) ? null : power?.cause(id);
+            const circuit = power?.circuitOf(id);
             out.machines.push({
                 id, cls, kind, ...at,
+                ...(circuit != null ? {circuit, grid: power.gridNumber(id)} : {}),
+                ...(circuit != null && kind === 'generator' ? {madeMW: power.madeBy.get(id) ?? 0} : {}),
                 ...(noPower ? {noPower} : {}),
                 recipe: clsOf(val(o, 'mCurrentRecipe')?.pathName),
                 clock: fin(val(o, 'mCurrentPotential')) ?? 1,
@@ -150,6 +207,7 @@ export function saveFacts(objects) {
                 tag: String(val(o, 'mBuildingTag') ?? ''),
                 on: isOn(o, 'mIsSwitchOn'),
                 priority: /Priority/i.test(cls) ? fin(val(o, 'mPriority')) ?? 0 : null,
+                sides: power?.switchSides(id) ?? [],
             });
         } else if (/^Build_Elevator_C$/.test(cls)) {
             const at = where(o);
@@ -168,6 +226,7 @@ export function saveFacts(objects) {
             if (station) out.stations.push({id: station, name: String(name?.value ?? name ?? '')});
         }
     }
+    out.grids = power?.grids ?? [];
     for (const s of out.stations) Object.assign(s, stationAt.get(s.id) ?? {});
     return out;
 }

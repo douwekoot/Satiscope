@@ -18,8 +18,8 @@ world loads.
 
 The top left shows which world you are looking at. Click it to switch worlds.
 
-When the game is closed, Satiscope shows the last known state or reads your newest save. A save has no power figures
-and no alerts.
+When the game is closed, Satiscope shows the last known state or reads your newest save. Power figures from a save
+are those of the moment it was made. A save has no fuse state, power history or alerts.
 
 A machine without power says why: no wire, a power switch that is off, or a circuit that nothing feeds. Without the mod
 this comes from your newest save.
@@ -84,5 +84,5 @@ To remove Satiscope, use **Installed apps** in Windows Settings. Your settings, 
 |---------------------------------|----------------------------------------------------------------------------------|
 | No live data while you play     | A world is loaded, FRM is installed and its web server is on (port 8080).         |
 | No world map behind the markers | Run the installer again while you are online.                                     |
-| Power figures are missing       | The data comes from a save. Start the game.                                       |
+| Fuses or power history missing  | The data comes from a save. They need the mod and the running game.               |
 | No notifications                | Satiscope is running and its window is not in front.                              |

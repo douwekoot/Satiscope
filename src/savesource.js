@@ -1,7 +1,7 @@
 // The save as a data source: answers the FRM endpoints the companion polls, in FRM's own shapes, from the newest save.
 // So the map, areas, floors, the stock list and the item table run on a save exactly as they do on live FRM data.
-// What a save cannot know is left out rather than guessed: power use and circuits, train speeds, and the rate of any
-// recipe or extractor the recipe book does not know. Rates are estimates: each machine's full rate at its clock times
+// What a save cannot know is left out rather than guessed: fuse state, train speeds, and the rate of any recipe or
+// extractor the recipe book does not know. Power figures are what the game had when it saved. Rates are estimates: each machine's full rate at its clock times
 // the share of its last measured window (about 5 minutes before the save) that it spent producing.
 //
 // Pure: frmFromSave(save) takes the cached parse from save.js (facts, live positions, header) and a RecipeBook.
@@ -9,6 +9,13 @@
 import {niceName} from './save.js';
 
 const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
+const CLOCK_EXPONENT = Math.log2(2.5); // the game's power curve over clock speed
+const BATTERY_MWH = 100;
+const BATTERY_CHARGE_MW = 100; // most a Power Storage takes in
+const hms = (hours) => {
+    const s = Math.round(hours * 3600);
+    return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
+};
 const loc = (p) => ({x: p.x, y: p.y, z: p.z ?? 0});
 
 /**
@@ -32,12 +39,55 @@ export function frmFromSave(save, book) {
         return [...by.values()].map((e) => ({...e, Amount: round(e.Amount)}));
     };
 
+    // A load's full draw: the building at its clock and Somersloops. Buildings the book has no figure for keep what they drew.
+    const fullDraw = (l) => {
+        const mw = book.buildings.get(l.cls)?.mw ?? 0;
+        return l.paused || /^Build_Generator/i.test(l.cls) ? l.mw : Math.max(l.mw, mw * l.clock ** CLOCK_EXPONENT * l.boost ** 2);
+    };
+    const drawn = new Map(); // building id -> { now, max } MW
+    const getPower = [];
+    for (const g of facts.grids ?? []) {
+        const dead = !(g.capacityMW > 0 || g.storedMWh > 0);
+        let used = 0;
+        let max = 0;
+        for (const l of g.loads) {
+            const d = {now: dead ? 0 : l.mw, max: fullDraw(l)};
+            drawn.set(l.id, d);
+            used += d.now;
+            max += d.max;
+        }
+        if (!(g.capacityMW > 0 || max > 0 || g.batteries > 0)) continue; // bare poles
+        const room = g.batteries * BATTERY_MWH - g.storedMWh;
+        const charging = room > 0.5 ? Math.max(0, Math.min(g.capacityMW - used, g.batteries * BATTERY_CHARGE_MW)) : 0;
+        const draining = g.storedMWh > 0 ? Math.max(0, used - g.capacityMW) : 0;
+        getPower.push({
+            CircuitGroupID: g.id,
+            AssociatedCircuits: g.circuits,
+            PowerProduction: round(g.capacityMW), // generators run flat out, as the game's graph shows
+            PowerCapacity: round(g.capacityMW),
+            PowerConsumed: round(used),
+            PowerMaxConsumed: round(max),
+            BatteryCapacity: g.batteries * BATTERY_MWH,
+            BatteryPercent: g.batteries ? round((g.storedMWh / (g.batteries * BATTERY_MWH)) * 100, 1) : 0,
+            BatteryInput: round(charging),
+            BatteryOutput: round(draining),
+            BatteryTimeEmpty: draining > 0 ? hms(g.storedMWh / draining) : '00:00:00',
+            FuseTriggered: false, // not in the save
+        });
+    }
+    const powerInfo = (m) => (m.circuit == null || /^Build_FrackingExtractor/i.test(m.cls) ? {} : {
+        PowerInfo: {
+            CircuitID: m.circuit, CircuitGroupID: m.grid, fromSave: true,
+            PowerConsumed: round(drawn.get(m.id)?.now ?? 0), MaxPowerConsumed: round(drawn.get(m.id)?.max ?? 0),
+        },
+    });
+
     const getFactory = [];
     const getExtractor = [];
     const getGenerators = [];
     for (const m of facts.machines) {
         const prod = m.productivity ?? 0;
-        const base = {ID: m.id, Name: building(m.cls), ClassName: m.cls, location: loc(m), ...(m.noPower ? {NoPower: m.noPower} : {})};
+        const base = {ID: m.id, Name: building(m.cls), ClassName: m.cls, location: loc(m), ...(m.noPower ? {NoPower: m.noPower} : {}), ...powerInfo(m)};
         if (m.kind === 'factory') {
             const r = m.recipe ? book.rates(m.recipe, m.clock) : null;
             // Rates learned from live data were measured with the boost in them.
@@ -76,10 +126,14 @@ export function frmFromSave(save, book) {
             // Fuel and water a generator burns count as used, as FRM's item table counts them.
             const burn = book.burn(m.cls, m.fuel).map(([n, v]) => [n, v * m.clock]);
             for (const [n, v] of burn) Object.assign(stat(n), {used: stat(n).used + v * prod, maxUsed: stat(n).maxUsed + v});
+            // On a circuit the save says what each feeds in (nothing without fuel). Geothermal and water power vary and
+            // have no nameplate figure in the docs, so theirs is what they made at the save.
+            const nameplate = (book.buildings.get(m.cls)?.mw ?? 0) * m.clock;
+            const cap = nameplate || (m.madeMW ?? 0);
             getGenerators.push({
                 ...base,
-                LoadPercentage: round(prod * 100, 1),
-                ProductionCapacity: round((book.buildings.get(m.cls)?.mw ?? 0) * m.clock),
+                LoadPercentage: round(m.madeMW === undefined || !cap ? prod * 100 : Math.min(100, (m.madeMW / cap) * 100), 1),
+                ProductionCapacity: round(cap),
                 FuelResource: m.fuel ? book.itemName(m.fuel) ?? m.fuel : null,
                 Burned: burn.map(([n, v]) => [n, round(v * prod), round(v)]), // not a FRM field: FRM gives no fuel rate
                 IsPaused: m.paused,
@@ -100,7 +154,7 @@ export function frmFromSave(save, book) {
 
     const live = save?.live ?? {};
     return {
-        getFactory, getExtractor, getGenerators, getProdStats,
+        getFactory, getExtractor, getGenerators, getProdStats, getPower,
         getStorageInv: facts.storage.map((s) => ({
             ID: s.id, Name: building(s.cls), ClassName: s.cls, location: loc(s),
             Inventory: inv(s.stacks), Slots: s.stacks.length, SlotsUsed: s.stacks.filter((x) => x.item).length,
@@ -108,6 +162,7 @@ export function frmFromSave(save, book) {
         getSwitches: facts.switches.map((s) => ({
             ID: s.id, Name: building(s.cls), ClassName: s.cls, location: loc(s),
             SwitchTag: s.tag, IsOn: s.on, Priority: s.priority ?? -1,
+            Primary: s.sides?.[0] ?? -1, Secondary: s.sides?.[1] ?? -1,
         })),
         getElevators: facts.elevators.map((e) => ({
             ID: e.id, Name: 'Personnel Elevator', location: loc(e),

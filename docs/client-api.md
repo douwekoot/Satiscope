@@ -16,7 +16,8 @@ Run the core alone with `npm start -- --headless` (no per-poll console summary, 
 - The data is a snapshot of the last poll (default every 30 s). Offline: `status.online` is false and the data
   falls back to the newest save (`status.save`): `live` then holds the save's machines (recipe, clock, productivity
   over the last measured window), storage contents, switches, elevator floors and stations, with areas and floors, and
-  `health.items` holds estimated rates; power figures, train speeds, tips, alerts and `live.doctor` stay live-only.
+  `health.items` holds estimated rates; train speeds, fuse state, tips, alerts and `live.doctor` stay live-only.
+  Power figures (`health.power`, machine `circuit`, `mw`, `maxMw`) are what the game had when it saved.
 
 ## Share port
 

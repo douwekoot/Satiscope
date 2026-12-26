@@ -67,7 +67,7 @@ export function markPower(data) {
     const why = fed.length && switches.some((s) => !s.on) ? gridCauses(switches, fed) : null;
     for (const m of [...arr(data?.getFactory), ...arr(data?.getExtractor)]) {
         const pi = m?.PowerInfo;
-        if (!pi) continue; // a save: savesource.js has set it
+        if (!pi || pi.fromSave) continue; // a save: savesource.js has set NoPower
         delete m.NoPower;
         if (pi.CircuitID === -1 || pi.CircuitGroupID === -1) m.NoPower = {why: 'wire'};
         else if (why && !m.IsProducing && !m.IsPaused) {
