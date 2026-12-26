@@ -130,6 +130,31 @@ test('install verifies the SHA-256 and launches the installer silently', async (
     await assert.rejects(nosum.install(), /sha256/);
 });
 
+test('a signed app only installs an update signed by the same signer', async () => {
+    const run = async (mine, theirs) => {
+        const dir = mkdtempSync(path.join(tmpdir(), 'upd-'));
+        let launched = false;
+        const u = new Updater({}, {
+            version: '0.1.0-alpha.1', logFile: null, tokenStore: store(), dir, canInstall: true, exe: 'mine.exe',
+            signature: async (f) => (f === 'mine.exe' ? mine : theirs),
+            launch: () => {
+                launched = true;
+            },
+            fetchFn: fakeFetch([release('0.1.0-alpha.2')])
+        });
+        await u.check();
+        await u.install().catch((e) => assert.match(e.message, /not signed like this app/));
+        return launched;
+    };
+    const signed = {status: 'Valid', subject: 'CN=SignPath Foundation'};
+    const unsigned = {status: 'NotSigned', subject: ''};
+    assert.equal(await run(signed, signed), true);
+    assert.equal(await run(signed, unsigned), false);
+    assert.equal(await run(signed, {status: 'Valid', subject: 'CN=Someone Else'}), false);
+    assert.equal(await run(signed, {...signed, status: 'HashMismatch'}), false);
+    assert.equal(await run(unsigned, unsigned), true);
+});
+
 test('install refuses outside the installed app; setToken validates', async () => {
     const u = new Updater({}, {
         version: '0.1.0',

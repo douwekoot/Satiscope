@@ -185,6 +185,9 @@ test('forecast: /api/forecast, 503 without history, settings round trip', async 
     assert.equal((await request(addr.port, 'GET', '/api/forecast')).json().power.windowMin, 30);
     assert.equal((await request(addr.port, 'POST', '/api/settings', {forecast: {warnMinutes: 999}})).status, 400);
     assert.equal((await request(addr.port, 'POST', '/api/settings', {forecast: {windowMin: 1}})).status, 400);
+    const repo = await request(addr.port, 'POST', '/api/settings', {updates: {repo: 'someone/else'}});
+    assert.equal(repo.status, 400);
+    assert.match(repo.json().error, /config file/);
 });
 
 test('forecast: warn and watch start under their minutes, and capacity is over only below zero', () => {

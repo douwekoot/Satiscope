@@ -48,12 +48,14 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 10.0.x
 
@@ -100,14 +102,14 @@ jobs:
           cp dist/win-unpacked/Satiscope.exe dist/win-unpacked/resources/extractor/BuildingExport.exe dist/sign/uninstaller/*.e32 dist/sign/unsigned/
       - if: env.SIGN == 'true'
         id: app-files
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: unsigned-app-files
           path: dist/sign/unsigned
           if-no-files-found: error
           retention-days: 1
       - if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -125,14 +127,14 @@ jobs:
           node scripts/build-installer.js --signed dist/sign/uninstaller
       - if: env.SIGN == 'true'
         id: installer
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: unsigned-installer
           path: dist/Satiscope-Setup-*.exe
           if-no-files-found: error
           retention-days: 1
       - if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -273,7 +275,7 @@ jobs:
             Stop-Process -Id $c.Id -Force -ErrorAction SilentlyContinue
           }
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: installer-pictures
@@ -287,7 +289,7 @@ jobs:
           cd dist
           for f in Satiscope-Setup-*.exe; do sha256sum "$f" > "$f.sha256"; done
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Satiscope-Setup-${{ steps.version.outputs.version }}
           path: |
@@ -297,19 +299,38 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  # A signed record on GitHub that this file was built by this workflow from this commit (SECURITY.md). Its own job,
+  # so that nothing installed from npm or NuGet runs with the right to sign one.
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: Satiscope-Setup-${{ needs.build.outputs.version }}
+      - uses: actions/attest@v4
+        with:
+          subject-path: Satiscope-Setup-*.exe
+
   draft:
     # Draft releases are invisible to the updater until you publish them.
     if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    needs: [ build, attest ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           sparse-checkout: docs/release-notes
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: Satiscope-Setup-${{ needs.build.outputs.version }}
       - env:

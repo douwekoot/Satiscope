@@ -71,7 +71,7 @@ Example: stable `0.1.2` is current. `0.1.3-alpha.4` is ready for public beta, so
 `.github/workflows/release.yml` builds the installer on GitHub. It never publishes a release.
 
 - Push a `v<version>` tag that matches `package.json`. The workflow makes a draft release with the installer and its
-  `.sha256`. You write the notes and press Publish. The updater does not see drafts.
+  `.sha256`, with a build attestation (SECURITY.md). You write the notes and press Publish. The updater does not see drafts.
 - A push to `dev` or `main` that changes the packaging builds a `+dev.<sha>` test installer. It is kept 7 days as a build
   artifact.
 

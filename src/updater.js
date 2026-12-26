@@ -1,7 +1,8 @@
 // Update check and install for the packaged Windows app (installed by the Inno Setup installer).
 // The companion asks GitHub Releases for the newest release of `repo`, offers it, and on request downloads its
 // Satiscope-Setup-<version>.exe, checks the SHA-256 from the release's Satiscope-Setup-<version>.exe.sha256 asset
-// and runs it silently (the installer keeps the tick boxes and settings from the last install, closes the running
+// and, when the installed app is
+// code-signed, that the download is validly signed by the same signer, then runs it silently (the installer keeps the tick boxes and settings from the last install, closes the running
 // app and starts the new one).
 // Private repo: a read-only GitHub token (fine-grained, Contents: read) is kept encrypted with Windows' own
 // protection (DPAPI, current user only) in USER_DIR/update-token.dat, set through POST /api/update/token. A public
@@ -24,6 +25,7 @@ import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import path from 'node:path';
 import {ROOT, USER_DIR} from './config.js';
+import {signatureOf} from './cloudflared.js';
 
 export const UPDATE_DEFAULTS = {
     enabled: true, // look for new versions now and then
@@ -136,6 +138,7 @@ export class Updater {
     /**
      * opts: enabled, auto, repo, checkHours (UPDATE_DEFAULTS)
      * deps: version (default: package.json), tokenStore, fetchFn, dir (download folder), launch(file, args), log(line),
+     *       signature, exe (the installed Satiscope.exe, whose signer an update must match)
      *       packaged (false: check and download only; installing needs the installed app)
      */
     constructor(opts = {}, deps = {}) {
@@ -168,6 +171,9 @@ export class Updater {
         };
         // Installed app: Satiscope.exe sits two folders above the app files (resources/app).
         this.canInstall = deps.canInstall ?? (process.platform === 'win32' && existsSync(path.join(ROOT, '..', '..', 'Satiscope.exe')));
+        this.exe = deps.exe ?? path.join(ROOT, '..', '..', 'Satiscope.exe');
+        this.signature = deps.signature ?? (async (file) => (process.platform === 'win32' && existsSync(file)
+            ? signatureOf(file) : {status: 'NotSigned', subject: ''}));
         this.state = {checkedAt: null, error: null, latest: null, busy: null};
         this.timer = null;
         this.emit = () => this.onChange();
@@ -319,6 +325,7 @@ export class Updater {
                 rmSync(file, {force: true});
                 throw new Error('The downloaded installer does not match its SHA-256; deleted it');
             }
+            await this.#checkSigner(file);
             this.log(`Update ${rel.version} downloaded and verified; installing`);
             this.state.busy = 'installing';
             this.emit();
@@ -335,6 +342,17 @@ export class Updater {
             this.emit();
             throw e;
         }
+    }
+
+    // The .sha256 comes from the same release as the installer, so it only catches a damaged download. A signed app
+    // also wants the same signer, which someone who can only edit releases cannot fake. Unsigned builds skip this.
+    async #checkSigner(file) {
+        const mine = await this.signature(this.exe);
+        if (mine.status === 'NotSigned') return;
+        const theirs = await this.signature(file);
+        if (theirs.status === 'Valid' && theirs.subject === mine.subject) return;
+        rmSync(file, {force: true});
+        throw new Error('The downloaded installer is not signed like this app; deleted it. Get it from the releases page.');
     }
 
     // The installer closes this app when it works. Anything else (it could not start, it exited with an error, it exited

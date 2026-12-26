@@ -870,7 +870,11 @@ export class CompanionServer {
             }
             if ('overlay' in body) overlayChange = cleanOverlaySettings(body.overlay);
             if ('backups' in body) backups = cleanBackupSettings(body.backups);
-            if ('updates' in body) updates = cleanUpdateSettings(body.updates);
+            if ('updates' in body) {
+                updates = cleanUpdateSettings(body.updates);
+                // Where installers come from is not changeable over HTTP (a plugin process can reach this port).
+                if ('repo' in updates) throw new Error('updates.repo can only be set in the config file');
+            }
         } catch (e) {
             return json(res, {error: e.message}, 400);
         }

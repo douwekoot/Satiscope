@@ -1,0 +1,32 @@
+# Weekly update pull requests into dev. GitHub reads this file from main, so it works after the next release.
+# The cooldown skips versions published in the last week, which is when a hijacked package is usually caught.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        patterns: [ '*' ]
+        update-types: [ minor, patch ]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: [ '*' ]
+  - package-ecosystem: nuget
+    directories: [ /tools/building-export, /tools/map-extract ]
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
