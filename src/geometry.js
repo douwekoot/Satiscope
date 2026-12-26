@@ -131,7 +131,7 @@ function collectibles(d) {
 // Machine state for the map, matching analysis.js: producing | paused | blocked | idle | unpowered | off.
 function machineState(m) {
     const pi = m.PowerInfo;
-    if (pi && (pi.CircuitID === -1 || pi.CircuitGroupID === -1)) return 'unpowered';
+    if (m.NoPower || (pi && (pi.CircuitID === -1 || pi.CircuitGroupID === -1))) return 'unpowered';
     if (m.IsPaused) return 'paused';
     if (m.IsProducing || num(m.Productivity) > 0) return 'producing';
     if (!m.IsConfigured) return 'off';
@@ -153,6 +153,7 @@ const machineExtra = (m) => ({
     mw: Math.round(num(m.PowerInfo?.PowerConsumed) * 10) / 10,
     maxMw: Math.round(num(m.PowerInfo?.MaxPowerConsumed) * 10) / 10,
     outputs: names(m.production),
+    ...(machineState(m) === 'unpowered' ? {noPower: m.NoPower ?? {why: 'wire'}} : {}),
 });
 
 /** Live layers: refreshed each poll. */

@@ -146,7 +146,7 @@ test('doctor: backed up lines say how much is taken and how many machines to pau
     const [d] = diagnoses;
     assert.equal(d.kind, 'blocked');
     assert.equal(d.sev, 'blocked');
-    assert.equal(d.rule, 'Only 15 /min of Concrete is taken. Pause 3 of 4 Constructors, or send the rest to an AWESOME Sink.');
+    assert.equal(d.rule, 'Everything after this line is full: only 15 /min of Concrete is taken. Pause 3 of 4 Constructors, or send the rest to an AWESOME Sink.');
     assert.equal(d.loss, '45 /min not used');
 });
 

@@ -21,6 +21,9 @@ The top left shows which world you are looking at. Click it to switch worlds.
 When the game is closed, Satiscope shows the last known state or reads your newest save. A save has no power figures
 and no alerts.
 
+A machine without power says why: no wire, a power switch that is off, or a circuit that nothing feeds. Without the mod
+this comes from your newest save.
+
 ## Pages
 
 | Page         | Use it to                                                            |

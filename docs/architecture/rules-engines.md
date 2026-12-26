@@ -47,7 +47,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   First run on four older saves of the same world: 9.3, 6.4, 2.7 and 4.7 points off, against 31 to 38 for the best simple
   guess. Checked there: smart splitter rules, valves, tanks, liquid platforms,
   train platforms (one that no train used for an hour is `idle`: it gives nothing and only fills up), power circuits (a
-  circuit without a generator, across closed switches, is `unpowered`), and mod belts and pipes, which are known by their
+  circuit without a generator, across closed switches, is `unpowered`; `src/powercause.js` names the cause: wire, switch or
+  source, also used for save and live `NoPower`), and mod belts and pipes, which are known by their
   ports, not their names. Not seen yet: priority mergers. Limits: belts with mixed items through plain splitters are an
   average; vehicles are assumed to keep up (stations are one pool per kind); liquid is shared evenly within a network (no
   head lift, no pressure), while the game favours some machines; a line that ran dry just before the save still measures its

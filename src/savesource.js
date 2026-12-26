@@ -37,7 +37,7 @@ export function frmFromSave(save, book) {
     const getGenerators = [];
     for (const m of facts.machines) {
         const prod = m.productivity ?? 0;
-        const base = {ID: m.id, Name: building(m.cls), ClassName: m.cls, location: loc(m)};
+        const base = {ID: m.id, Name: building(m.cls), ClassName: m.cls, location: loc(m), ...(m.noPower ? {NoPower: m.noPower} : {})};
         if (m.kind === 'factory') {
             const r = m.recipe ? book.rates(m.recipe, m.clock) : null;
             // Rates learned from live data were measured with the boost in them.

@@ -18,6 +18,15 @@ function groupBy(list, keyFn) {
     return m;
 }
 
+// The one cause the machines share, else a general check.
+function powerAdvice(ms) {
+    const all = (why) => ms.every((m) => m.noPower?.why === why);
+    if (all('wire')) return 'no wire is connected';
+    if (all('switch') && ms.every((m) => m.noPower.name === ms[0].noPower.name)) return `the power switch “${ms[0].noPower.name}” is off`;
+    if (all('source')) return 'nothing feeds the circuit';
+    return 'check the wires and power switches';
+}
+
 function machineTips(list, state, minPolls, severity) {
     const tips = [];
     const groups = groupBy(
@@ -32,7 +41,7 @@ function machineTips(list, state, minPolls, severity) {
         const text =
             state === 'idle'
                 ? `${label}${what} ${n === 1 ? 'is' : 'are'} idle: check input supply.`
-                : `${label}${what} ${n === 1 ? 'has' : 'have'} no power: check the connection and circuit.`;
+                : `${label}${what} ${n === 1 ? 'has' : 'have'} no power: ${powerAdvice(ms)}.`;
         tips.push({topic: `machine:${state}:${recipe || name}`, text, severity, count: n, label: `${label}${what}`});
     }
     return tips;

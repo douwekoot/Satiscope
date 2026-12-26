@@ -106,6 +106,7 @@ function factoryStats(f, M, onlyIds = null, genAreaOf = null) {
     const attn = diags.find((d) => d.sev !== 'blocked');
     const starved = !!attn || f.areas.some((id) => M.issues.some((i) => i.key === 'starved-' + id));
     const unpowered = by('unpowered');
+    const unpoweredList = allUnits.filter((x) => x.state === 'unpowered');
     const st = unpowered ? 'red' : starved ? 'orange' : allUnits.length && !by('producing') ? 'idle' : 'producing';
     const prodUnits = [...ms, ...exs];
     const pct = prodUnits.length
@@ -117,7 +118,7 @@ function factoryStats(f, M, onlyIds = null, genAreaOf = null) {
     const genCap = Math.round(gens.reduce((s, g) => s + (g.cap || 0), 0));
     return {
         rule: st === 'red'
-            ? RULES.noPower(unpowered)
+            ? RULES.noPower(unpoweredList)
             : st === 'orange'
                 ? (attn?.rule || f.areas.map((id) => M.issues.find((i) => i.key === 'starved-' + id)).find(Boolean)?.rule || null)
                 : null,
@@ -136,6 +137,7 @@ function factoryStats(f, M, onlyIds = null, genAreaOf = null) {
         blocked: by('blocked'),
         idle: by('idle'),
         unpowered,
+        unpoweredList,
         st,
         pct,
         mw: as.reduce((s, a) => s + (a.mw || 0), 0),
@@ -198,7 +200,7 @@ function FactoryModal({f, M, onClose, onDelete, go, saved = false}) {
         />
     );
     const leadRule = s.unpowered
-        ? RULES.noPower(s.unpowered)
+        ? RULES.noPower(s.unpoweredList)
         : s.rule || (s.st === 'idle' && s.n ? RULES.idle : null);
     const leadSev = s.unpowered ? 'red' : s.st === 'orange' ? 'orange' : 'blocked';
     const topDiag = s.diags.find((d) => d.sev !== 'blocked') || s.diags[0];
@@ -277,7 +279,7 @@ function FactoryModal({f, M, onClose, onDelete, go, saved = false}) {
                 </div>
                 <div>
                     <div className="ktitle" style={{marginBottom: 6}}>Diagnosis</div>
-                    <DiagnosisList list={s.diags} unpowered={s.unpowered} onOpen={(key) => {
+                    <DiagnosisList list={s.diags} unpowered={s.unpoweredList} onOpen={(key) => {
                         onClose();
                         go('doctor', key);
                     }}/>
@@ -475,7 +477,7 @@ function rowsOf(M, custom) {
             hasMachines: s.ms.length + s.exs.length > 0,
             boxes: boxesOf(us),
             rule: st === 'red'
-                ? RULES.noPower(unp)
+                ? RULES.noPower(s.unpowered ? s.unpoweredList : unp)
                 : st === 'orange'
                     ? s.rule
                     : st === 'blocked'

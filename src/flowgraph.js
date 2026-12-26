@@ -6,7 +6,8 @@
 // Items are the game's class names (Desc_IronIngot_C). Rates are per minute; fluids in m³.
 // Everything the model has to assume or cannot read is listed in `report`, so a wrong prediction can be traced.
 
-import {stacksOf, productivityOf, isOn} from './savefacts.js';
+import {stacksOf, productivityOf, isOn, savePower} from './savefacts.js';
+import {Union} from './powercause.js';
 import {BELTS, PIPES} from './doctor.js';
 import {WASTE} from './fuel.js';
 
@@ -87,63 +88,6 @@ function prioritiesOf(o) {
         out[`Input${i + 1}`] = named ? {low: 0, medium: 1, normal: 1, high: 2}[named] : num(raw);
     });
     return out;
-}
-
-class Union {
-    constructor() {
-        this.parent = new Map();
-    }
-
-    find(a) {
-        if (!this.parent.has(a)) this.parent.set(a, a);
-        let r = a;
-        while (this.parent.get(r) !== r) r = this.parent.get(r);
-        while (a !== r) {
-            const n = this.parent.get(a);
-            this.parent.set(a, r);
-            a = n;
-        }
-        return r;
-    }
-
-    join(a, b) {
-        const x = this.find(a);
-        const y = this.find(b);
-        if (x !== y) this.parent.set(x, y);
-    }
-}
-
-/**
- * Which buildings are on a circuit that something feeds, { has(id), gridOf(id) }. Closed power switches join circuits.
- * Null when the save lists no circuits. Overloaded circuits (fuse) are not worked out.
- */
-function poweredBy(objects) {
-    const circuitOf = new Map(); // building -> [circuit]
-    const joined = new Union();
-    const feeds = [];
-    const switches = [];
-    for (const o of objects) {
-        const cls = clsOf(o.typePath) ?? '';
-        const id = short(o.instanceName);
-        if (cls === 'FGPowerCircuit') for (const c of list(o, 'mComponents')) {
-            const b = short(c?.pathName);
-            const at = b.slice(0, b.lastIndexOf('.'));
-            (circuitOf.get(at) ?? circuitOf.set(at, []).get(at)).push(id);
-        }
-        else if (cls === 'FGPowerInfoComponent' && (num(val(o, 'mBaseProduction')) > 0 || num(val(o, 'mDynamicProductionCapacity')) > 0)) feeds.push(id.slice(0, id.lastIndexOf('.')));
-        else if (/^Build_PowerStorage/i.test(cls)) feeds.push(id);
-        else if (/^Build_(Priority)?PowerSwitch/i.test(cls) && isOn(o, 'mIsSwitchOn')) switches.push(id);
-    }
-    if (!circuitOf.size) return null;
-    for (const id of switches) {
-        const [a, b] = circuitOf.get(id) ?? [];
-        if (a && b) joined.join(a, b);
-    }
-    const fed = new Set(feeds.flatMap((id) => circuitOf.get(id) ?? []).map((c) => joined.find(c)));
-    return {
-        has: (id) => (circuitOf.get(id) ?? []).some((c) => fed.has(joined.find(c))),
-        gridOf: (id) => (circuitOf.has(id) ? joined.find(circuitOf.get(id)[0]) : null),
-    };
 }
 
 /**
@@ -240,7 +184,7 @@ export function flowGraph(objects, book) {
 
     // ---- nodes ----
     const nodes = new Map();
-    const powered = poweredBy(objects);
+    const powered = savePower(objects);
     const amount = (cls, n) => book.amount(cls, n);
     const nameToCls = new Map([...book.items].map(([cls, i]) => [i.name, cls]));
     const add = (o, id, cls, kind, more) => {
@@ -286,7 +230,10 @@ export function flowGraph(objects, book) {
             const plugged = !/^Build_FrackingExtractor/i.test(cls) || wired.has(id) || (powered?.gridOf(id) ?? null) !== null;
             if (!off && kind !== 'generator' && plugged && (powered ? !powered.has(id) : wired.get(id) === false)) off = 'unpowered';
             const node = add(o, id, cls, kind, {in: [], out: [], off, clock, boost, measured: productivityOf(o)});
-            if (off === 'unpowered') node.grid = powered?.gridOf(id) ?? null;
+            if (off === 'unpowered') {
+                node.grid = powered?.gridOf(id) ?? null;
+                node.noPower = powered?.cause(id) ?? {why: 'wire'};
+            }
             if (kind === 'machine') {
                 const recipe = clsOf(ref(o, 'mCurrentRecipe'));
                 node.recipe = recipe;

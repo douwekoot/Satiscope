@@ -21,6 +21,7 @@ import {BACKUP_DEFAULTS, cleanBackupSettings} from './backups.js';
 import {RepairRefused} from './repairservice.js';
 import {UPDATE_DEFAULTS, cleanUpdateSettings} from './updater.js';
 import {Doctor} from './doctor.js';
+import {markPower} from './powercause.js';
 import {analyze, formatSummary, healthOf} from './analysis.js';
 import {RecipeBook} from './recipes.js';
 import {IconStore} from './icons.js';
@@ -682,6 +683,7 @@ export class CompanionServer {
     }
 
     dataBundle(data, s, save, history = null) {
+        markPower(data);
         const summary = analyze(history ?? [{time: s.time, durationMs: 0, data, errors: {}}]);
         const session = [].concat(data.getSessionInfo ?? [])[0]; // FRM answers a list here, a save one object
         const world = session?.SessionName?.trim() || null;

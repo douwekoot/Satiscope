@@ -70,7 +70,7 @@ export function tierOf(rate, fluid, tierPct = DOCTOR_DEFAULTS.tierPct) {
 const slotOf = (list, name) => arr(list).find((s) => s && s.Name === name);
 const isOff = (m) => {
     const pi = m.PowerInfo;
-    return (pi && (pi.CircuitID === -1 || pi.CircuitGroupID === -1)) || m.IsPaused || !m.IsConfigured;
+    return m.NoPower || (pi && (pi.CircuitID === -1 || pi.CircuitGroupID === -1)) || m.IsPaused || !m.IsConfigured;
 };
 
 /** Smallest area whose box (cm, padded 2 m) holds the point. */
@@ -284,10 +284,10 @@ export function diagnose(data = {}, areas = [], opts = {}) {
                     slotSide: 'out',
                     loss: `${fmt(made - taken)} ${u} not used`,
                     rule: taken < 0.05
-                        ? `Nothing takes ${item}. Connect the output, pause ${ms.length === 1 ? `the ${name}` : 'the line'}, or send it to an AWESOME Sink.`
+                        ? `Nothing takes ${item}: the storage and belts after it are full, or the output is not connected. Pause ${ms.length === 1 ? `the ${name}` : 'the line'} or send it to an AWESOME Sink.`
                         : pause > 0
-                            ? `Only ${fmt(taken)} ${u} of ${item} is taken. Pause ${pause} of ${machines(ms.length, name)}, or send the rest to an AWESOME Sink.`
-                            : `Only ${fmt(taken)} ${u} of ${item} is taken. Set ${allOf(ms.length, name)} to ${pct(setClock)}, or send the rest to an AWESOME Sink.`,
+                            ? `Everything after this line is full: only ${fmt(taken)} ${u} of ${item} is taken. Pause ${pause} of ${machines(ms.length, name)}, or send the rest to an AWESOME Sink.`
+                            : `Everything after this line is full: only ${fmt(taken)} ${u} of ${item} is taken. Set ${allOf(ms.length, name)} to ${pct(setClock)}, or send the rest to an AWESOME Sink.`,
                     fixes: [
                         taken < 0.05 ? [`Pause ${ms.length === 1 ? `the ${name}` : `all ${machines(ms.length, name)}`}.`, 'Less Consumption. Nothing is lost.', `${ms.length} on`, '0 on']
                             : pause > 0 ? [`Pause ${pause} of ${machines(ms.length, name)}.`, 'Less Consumption. Nothing is lost.', `${ms.length} on`, `${keep} on`] : [`Set ${allOf(ms.length, name)} to ${pct(setClock)}.`, 'Less Consumption. Nothing is lost.', pct(clock), pct(setClock)],

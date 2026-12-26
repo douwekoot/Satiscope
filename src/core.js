@@ -12,6 +12,7 @@ import {FRM_INSTALL_URI, findGameDirs, smmInstalled} from './deps.js';
 import {FrmSource} from './source.js';
 import {blameEndpoint} from './blame.js';
 import {analyze, compactSnapshot, formatSummary, healthOf} from './analysis.js';
+import {markPower} from './powercause.js';
 import {TipEngine} from './tips.js';
 import {CompanionServer} from './server.js';
 import {loadSaveLayers, loadWireNets} from './save.js';
@@ -374,6 +375,7 @@ export async function startCore(o = {}) {
     let watchedWorld = null; // the world those two have restored
     const demoLines = demo ? await import('./demolines.js') : null;
     const onSnapshot = (snap, hist) => {
+        markPower(snap.data);
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
         const name = [].concat(snap.data.getSessionInfo ?? [])[0]?.SessionName?.trim() || null;
         if (name && lastWorld && name !== lastWorld) {

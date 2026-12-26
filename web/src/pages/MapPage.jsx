@@ -240,7 +240,7 @@ function infoOf(o, M, S) {
             mark: np ? '†' : null,
             title: o.name,
             where: `${o.recipe || 'No recipe'} · ${o.area ? M.areaName(o.area) : 'Outside any area'} · ${cell}`,
-            rule: np ? RULES.machineNoPower : o.state === 'blocked' ? 'Output is full. Take items out or add a belt to storage.' : null,
+            rule: np ? RULES.machineNoPower(o) : o.state === 'blocked' ? 'Output is full: nothing after it takes more. Take items out or add storage.' : null,
             items: [{key: 's', label: 'State', children: stateLabel(o.state)}, {
                 key: 'p',
                 label: 'Productive',
@@ -259,7 +259,7 @@ function infoOf(o, M, S) {
             mark: np ? '†' : null,
             title: o.name,
             where: `${o.recipe || 'Extractor'} · ${cell}`,
-            rule: np ? RULES.machineNoPower : null,
+            rule: np ? RULES.machineNoPower(o) : null,
             items: [{key: 's', label: 'State', children: stateLabel(o.state)}, ...(o.maxRate ? [{
                 key: 'o',
                 label: 'Output',

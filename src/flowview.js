@@ -112,7 +112,7 @@ function wording(root, {item, stuck, belt, last, off, ends}) {
                 : [`Nothing takes ${item}`, `Nothing takes ${item} from this ${last.building}.`];
         case 'off':
             return root.reason === 'unpowered'
-                ? [`${off.building} without power`, `This ${off.building} (${off.name}) has no power.`]
+                ? [`${off.building} without power`, `This ${off.building} (${off.name}) has no power: ${off.noPower?.why === 'switch' ? `the power switch “${off.noPower.name}” is off` : off.noPower?.why === 'source' ? 'nothing feeds its circuit' : 'no wire is connected'}.`]
                 : [`${off.building}: ${root.reason}`, `This ${off.building} is off: ${root.reason}.`];
         case 'taken':
             return [`Enough ${item}`, `Everything that takes ${item} has enough.`];
@@ -183,6 +183,7 @@ export function viewOf(model, book, lineOf, heightsOf = () => null) {
         const n = nodes.get(id);
         const m = machines[id];
         m.cause = key;
+        if (n.noPower) machines[id].noPower = n.noPower;
         m.state = n.off === 'unpowered' ? 'unpowered' : n.off ? 'off' : FINE.has(root.kind) ? 'waiting' : r.rate >= FULL ? 'full' : 'slow';
         if (path.length < 2) continue;
         const up = r.limit?.side === 'in';

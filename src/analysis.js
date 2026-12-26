@@ -60,7 +60,7 @@ const outputFull = (m) =>
 // Classify a machine: 'unpowered' | 'paused' | 'producing' | 'blocked' | 'idle' | null (unconfigured).
 function machineState(m) {
     const pi = m.PowerInfo;
-    if (pi && (pi.CircuitID === -1 || pi.CircuitGroupID === -1)) return 'unpowered';
+    if (m.NoPower || (pi && (pi.CircuitID === -1 || pi.CircuitGroupID === -1))) return 'unpowered';
     if (m.IsPaused) return 'paused';
     if (m.IsProducing || num(m.Productivity) > 0) return 'producing';
     if (!m.IsConfigured) return null;
@@ -93,7 +93,7 @@ export function compactSnapshot(snap) {
     const data = {getStorageInv, getTrains};
     if (getFactory !== undefined) {
         data.getFactory = arr(getFactory).map((m) => m && {
-            ID: m.ID, IsPaused: m.IsPaused, IsProducing: m.IsProducing, IsConfigured: m.IsConfigured, Productivity: m.Productivity,
+            ID: m.ID, NoPower: m.NoPower, IsPaused: m.IsPaused, IsProducing: m.IsProducing, IsConfigured: m.IsConfigured, Productivity: m.Productivity,
             PowerInfo: m.PowerInfo && {CircuitID: m.PowerInfo.CircuitID, CircuitGroupID: m.PowerInfo.CircuitGroupID},
             OutputInventory: arr(m.OutputInventory).map((i) => i && {Amount: i.Amount, MaxAmount: i.MaxAmount}),
         });
@@ -145,7 +145,7 @@ export function analyze(history, opts = {}) {
         const polls = machinePolls(state);
         return states
             .filter(([, s]) => s === state)
-            .map(([m]) => ({id: m.ID, name: m.Name, recipe: m.Recipe, polls: polls(m.ID)}));
+            .map(([m]) => ({id: m.ID, name: m.Name, recipe: m.Recipe, polls: polls(m.ID), ...(state === 'unpowered' ? {noPower: m.NoPower ?? {why: 'wire'}} : {})}));
     };
 
     const trainKey = (t) => t.ID ?? t.Name;

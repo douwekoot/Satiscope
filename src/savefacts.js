@@ -4,6 +4,8 @@
 // Class and item names stay as the game's class names (Recipe_IngotIron_C, Desc_OreIron_C); turning them into rates
 // and display names is the recipe book's job.
 
+import {gridCauses} from './powercause.js';
+
 const SHORT = /^Persistent_Level:PersistentLevel\./;
 const short = (p) => String(p ?? '').replace(SHORT, '');
 const clsOf = (path) => {
@@ -62,6 +64,45 @@ export function productivityOf(o) {
     return null;
 }
 
+/**
+ * Which buildings have power, from the save's circuits: { has(id), gridOf(id), cause(id) } (cause: src/powercause.js,
+ * null when powered). Closed power switches join circuits. Null when the save lists no circuits. Fuses are not worked out.
+ */
+export function savePower(objects) {
+    const circuitOf = new Map(); // building -> [circuit]
+    const feeders = [];
+    const switchObjects = [];
+    for (const o of objects) {
+        const cls = clsOf(o.typePath) ?? '';
+        const id = short(o.instanceName);
+        if (cls === 'FGPowerCircuit') for (const c of vals(o, 'mComponents') ?? []) {
+            const b = short(c?.pathName);
+            const at = b.slice(0, b.lastIndexOf('.'));
+            (circuitOf.get(at) ?? circuitOf.set(at, []).get(at)).push(id);
+        }
+        else if (cls === 'FGPowerInfoComponent' && (fin(val(o, 'mBaseProduction')) > 0 || fin(val(o, 'mDynamicProductionCapacity')) > 0)) feeders.push(id.slice(0, id.lastIndexOf('.')));
+        else if (/^Build_PowerStorage/i.test(cls)) feeders.push(id);
+        else if (SWITCH.test(cls)) switchObjects.push(o);
+    }
+    if (!circuitOf.size) return null;
+    const switches = switchObjects.map((o) => {
+        const [a, b] = circuitOf.get(short(o.instanceName)) ?? [];
+        return {a, b, on: isOn(o, 'mIsSwitchOn'), name: String(val(o, 'mBuildingTag') ?? '')};
+    });
+    const why = gridCauses(switches, feeders.flatMap((id) => circuitOf.get(id) ?? []));
+    const cause = (id) => {
+        const own = circuitOf.get(id);
+        if (!own) return {why: 'wire'};
+        const causes = own.map(why);
+        return causes.includes(null) ? null : causes.find((c) => c.why === 'switch') ?? causes[0];
+    };
+    return {
+        has: (id) => !cause(id),
+        gridOf: (id) => circuitOf.get(id)?.[0] ?? null,
+        cause,
+    };
+}
+
 export function saveFacts(objects) {
     const byName = new Map();
     for (const o of objects) {
@@ -71,6 +112,7 @@ export function saveFacts(objects) {
     const ref = (o, k) => byName.get(val(o, k)?.pathName);
     const out = {machines: [], storage: [], switches: [], elevators: [], stations: []};
     const stationAt = new Map();
+    const power = savePower(objects);
     for (const o of objects) {
         const cls = clsOf(o.typePath);
         if (!cls?.startsWith('Build_') && !cls?.startsWith('FG')) continue;
@@ -79,14 +121,19 @@ export function saveFacts(objects) {
         if (kind) {
             const at = where(o);
             if (!at) continue;
+            const paused = isOn(o, 'mIsProductionPaused');
+            const producing = isOn(o, 'mIsProducing');
+            // A Resource Well Extractor is powered through its pressurizer.
+            const noPower = kind === 'generator' || paused || producing || /^Build_FrackingExtractor/i.test(cls) ? null : power?.cause(id);
             out.machines.push({
                 id, cls, kind, ...at,
+                ...(noPower ? {noPower} : {}),
                 recipe: clsOf(val(o, 'mCurrentRecipe')?.pathName),
                 clock: fin(val(o, 'mCurrentPotential')) ?? 1,
                 boost: fin(val(o, 'mCurrentProductionBoost')) ?? 1, // Somersloops: more output from the same input
                 productivity: productivityOf(o),
-                producing: isOn(o, 'mIsProducing'),
-                paused: isOn(o, 'mIsProductionPaused'),
+                producing,
+                paused,
                 fuel: clsOf(val(o, 'mCurrentFuelClass')?.pathName),
                 input: stacksOf(ref(o, 'mInputInventory') ?? ref(o, 'mFuelInventory')),
                 output: stacksOf(ref(o, 'mOutputInventory')),

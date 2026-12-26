@@ -58,7 +58,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   (per machine recipe, clock, productivity over the last measured window, inventories; storage stacks; switches;
   elevator floor names; station names), so `server.js` `#applySave` runs the live pipeline (liveLayers, areasOf, stock,
   analyze, healthOf) on it. Rates: full rate at the clock × productivity, an estimate; generators count fuel and water
-  burned; raw resources are left out of `getProdStats` while any extractor's rate is unknown. No power figures, train
+  burned; raw resources are left out of `getProdStats` while any extractor's rate is unknown. Machines without power carry `NoPower`
+  (`src/powercause.js`: no wire, a power switch that is off, or a circuit nothing feeds). No power figures, train
   speeds (trains carry `saved`, drawn as parked), tips, alerts, history or doctor from a save. `src/recipes.js`
   `RecipeBook`: recipe rates, item and building names, stack sizes, generator burn, read at runtime from the installed
   game's `CommunityResources/Docs/en-US.json` (UTF-16, found via `deps.js` `findGameDirs`; nothing committed), plus

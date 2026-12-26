@@ -486,9 +486,9 @@ export function DiagDetail({d, onPick, go, actions}) {
 }
 
 /* The Diagnosis part of a factory window: one row per diagnosis in the factory's areas. */
-export function DiagnosisList({list, unpowered = 0, onOpen}) {
+export function DiagnosisList({list, unpowered = [], onOpen}) {
     // The Doctor leaves machines without power to the power pages, so an empty list alone does not mean all is well.
-    if (!list.length && unpowered) return <Flex align="center" gap={8}><Mark sev="red" size={10}/><span>{RULES.noPower(unpowered)}</span></Flex>;
+    if (!list.length && unpowered.length) return <Flex align="center" gap={8}><Mark sev="red" size={10}/><span>{RULES.noPower(unpowered)}</span></Flex>;
     if (!list.length) return <div className="sub">No problems in this factory.</div>;
     return (
         <div className="fdiag-list">

@@ -22,8 +22,23 @@ export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /* The "What to do" sentences, one place for every page (Dashboard, Trains, Map). Rule-based, plain words. */
 export const RULES = {
-    noPower: (n) => `${plural(n, 'machine', 'machines')} without power: connect or remove.`,
-    machineNoPower: 'Connect it to a power pole or remove it.',
+    // `list`: machines without power, each with `noPower` (src/powercause.js); or only how many.
+    noPower: (list) => {
+        if (!Array.isArray(list)) return `${plural(list, 'machine', 'machines')} without power: check wires and power switches.`;
+        const by = new Map();
+        for (const x of list) {
+            const {why = 'wire', name} = x.noPower || {};
+            const k = why === 'switch' ? `switch ${name}` : why;
+            (by.get(k) ?? by.set(k, {why, name, n: 0}).get(k)).n++;
+        }
+        return [...by.values()].map(({why, name, n}) => `${plural(n, 'machine', 'machines')}: ${
+            why === 'switch' ? `power switch “${name}” is off. Turn it on in the game.`
+                : why === 'source' ? 'nothing feeds the circuit. Add generators or connect it to the grid.'
+                    : 'no wire. Connect to a power pole or remove.'}`).join(' ');
+    },
+    machineNoPower: (x) => (x.noPower?.why === 'switch' ? `Power switch “${x.noPower.name}” is off. Turn it on in the game.`
+        : x.noPower?.why === 'source' ? 'Nothing feeds its circuit. Add generators or connect it to the grid.'
+            : 'No wire. Connect it to a power pole or remove it.'),
     derailed: 'Off the track. Re-rail it or rebuild the track.',
     stopped: 'Stopped between stations. Check the track and signals.',
     backedUp: (n) => `${plural(n, 'machine', 'machines')} backed up: free the output belt.`,
@@ -61,6 +76,7 @@ export function buildModel(live, status) {
         recipe: f.recipe,
         state: f.state,
         circuit: f.circuit,
+        noPower: f.noPower,
         mw: f.mw,
         maxMw: f.maxMw,
         speed: f.speed,
@@ -79,6 +95,7 @@ export function buildModel(live, status) {
         recipe: e.recipe,
         state: e.state,
         circuit: e.circuit,
+        noPower: e.noPower,
         mw: e.mw,
         maxMw: e.maxMw,
         prod: e.productivity,
@@ -287,7 +304,7 @@ export function buildModel(live, status) {
             value: plural(un.length, 'machine', 'machines'),
             area: a.id,
             machines: un,
-            rule: RULES.noPower(un.length),
+            rule: RULES.noPower(un),
         })),
         ...trains.filter((t) => t.derailed).map((t) => ({
             key: 'train-' + t.id,
@@ -484,8 +501,8 @@ export function selection(sel, M) {
                 key: 'm',
                 label: 'Without power',
                 children: `${ms.length} of ${plural(a.machines, 'machine', 'machines')}`
-            }, {key: 'c', label: 'Circuit', children: 'None'}],
-            rule: RULES.noPower(ms.length)
+            }, ...(ms.every((x) => (x.noPower?.why ?? 'wire') === 'wire') ? [{key: 'c', label: 'Circuit', children: 'None'}] : [])],
+            rule: RULES.noPower(ms)
         };
     }
     if (sel.startsWith('starved-')) {
@@ -514,7 +531,7 @@ export function selection(sel, M) {
             where: `${S.producing} of ${S.machines} producing`,
             byType: true,
             machines: un.length ? un : null,
-            rule: un.length ? `${plural(un.length, 'machine', 'machines')} without power in ${plural(new Set(un.map((x) => x.area)).size, 'area', 'areas')}: connect or remove.` : null,
+            rule: un.length ? RULES.noPower(un) : null,
             ruleSev: 'red'
         };
     }

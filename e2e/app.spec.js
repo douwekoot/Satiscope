@@ -345,7 +345,7 @@ test('a factory without power says so in its window, also under Diagnosis', asyn
     await openApp(page, '#/overview');
     await page.locator('.facgrid').getByRole('button', {name: /Concrete factory/}).click();
     const win = page.locator('.ant-modal');
-    await expect(win).toContainText('2 machines without power');
+    await expect(win).toContainText('2 machines: no wire');
     await expect(win.getByText('No problems in this factory')).toHaveCount(0);
 });
 
