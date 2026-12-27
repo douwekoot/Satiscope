@@ -12,7 +12,7 @@ The demo keeps nothing between visits: a refresh clears what it saved in the bro
   in `docs-site/`. Add a page in `GROUPS` in `scripts/build-docs-site.js`.
 - The Releases page (`docs-site/releases.html`, `releases.js`) comes from the same build but is not a docs page: it has
   no docs menu and the docs search skips it. Each full release is a band, orange for the latest and teal for older ones, with
-  the pre-releases before it in columns below. The latest pre-release is purple. Versions like 1.2.1 get no picture. It is made from the published GitHub releases, whose texts are the files in
+  the pre-releases before it in columns below. The latest pre-release is purple and has a picture too. Versions like 1.2.1 get no picture. It is made from the published GitHub releases, whose texts are the files in
   `docs/release-notes/`. The page asks GitHub again in the browser, so a new version shows before the next build. The
   workflow passes `GITHUB_TOKEN` to the build, for GitHub's higher limit of requests.
 - `<!-- search: words -->` under a heading in those pages adds words the docs search also finds it by.

@@ -56,14 +56,14 @@ const distance = (id, height, p, from = 0) => `<svg class="far" aria-hidden="tru
     + `${FAR.map(block(p, height, 'far')).join('')}${NEAR.map(block(p, height, 'near')).join('')}</pattern><rect width="100%" height="100%" fill="url(#far-${id})"/></svg>`;
 
 const smelter = [[0, 2, 9, 9], [1, 11, 2, 3], [4, 0, 1, 2], [2, 4, 5, 3, 'lit']];
-const rack = [[0, 0, 7, 15], [1, 12, 5, 1, 'lit'], [1, 9, 5, 1, 'near'], [1, 6, 5, 1, 'lit'], [1, 3, 5, 1, 'near']];
+const rack = [[0, 0, 7, 15], [1, 12, 5, 1, 'lit'], [1, 9, 5, 1, 'cut'], [1, 6, 5, 1, 'lit'], [1, 3, 5, 1, 'cut']];
 const pioneer = [[0, 0, 1, 3], [2, 0, 1, 3], [0, 3, 3, 4], [0, 7, 3, 3], [1, 8, 2, 1, 'lit']];
 const pylon = [[0, 0, 2, 6], [6, 0, 2, 6], [1, 6, 2, 5], [5, 6, 2, 5], [3, 11, 2, 7], [-3, 15, 14, 1], [-1, 12, 10, 1]];
 /** The machines in front: [width in blocks, blocks]. */
 const SMELTERS = [48, [0, 13, 26, 39].flatMap((x) => at(x, smelter))];
 const MACHINES = [
     SMELTERS,
-    [40, [...TANKS, [31, 2, 5, 2], [35, 0, 2, 4], [4, 4, 6, 2, 'near'], [21, 4, 6, 2, 'near']]],
+    [40, [...TANKS, [31, 2, 5, 2], [35, 0, 2, 4], [4, 4, 6, 2, 'cut'], [21, 4, 6, 2, 'cut']]],
     [40, [...rack, ...at(9, rack), ...at(18, rack), ...at(30, pioneer), ...at(35, pioneer)]],
     [42, [[0, 0, 13, 6], [4, 6, 5, 7], [1, 13, 11, 1], ...at(18, smelter), ...at(31, smelter)]],
     [40, [...at(3, pylon), ...at(27, pylon), [13, 14.4, 5, .5], [18, 13.8, 6, .5]]],
@@ -91,7 +91,7 @@ export const html = (list) => {
     const order = (r) => list.length - 1 - list.indexOf(r);
     const scene = (r) => {
         if (r === latest) return `<div class="scene">${distance(r.id, 230, 7)}${machines(SMELTERS, 7)}</div>`;
-        if (!r.id.endsWith('-0')) return ''; // 1.2.1 is a small one: no picture
+        if (r !== newest && (r.test || !r.id.endsWith('-0'))) return ''; // nor for a small one like 1.2.1
         return `<div class="scene">${distance(r.id, 92, 4, (40 * order(r)) % REPEAT)}${machines(MACHINES[order(r) % MACHINES.length], 4)}</div>`;
     };
     const groups = [];
@@ -101,5 +101,5 @@ export const html = (list) => {
         else groups.push({pre: [r]});
     }
     return groups.map(({full, pre}) => (full ? release(full, full === latest ? ' full latest' : ' full prev', scene(full)) : '')
-        + (pre.length ? `<div class="pre${pre.length < 3 ? ` n${pre.length}` : ''}">${pre.map((r) => release(r, r === newest ? ' newest' : '')).join('\n')}</div>` : '')).join('\n');
+        + (pre.length ? `<div class="pre${pre.length < 3 ? ` n${pre.length}` : ''}">${pre.map((r) => release(r, r === newest ? ' newest' : '', scene(r))).join('\n')}</div>` : '')).join('\n');
 };
