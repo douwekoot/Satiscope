@@ -4,7 +4,7 @@ Rules that every agent (Claude, Antigravity, others) follows. CLAUDE.md holds th
 
 ## Roadmap order
 
-Solo, then Multiplayer, then Server, then public launch. The repo goes public shortly before the first stable release.
+Solo, Multiplayer, Server and public launch are done. 1.0.0 is released and the repo is public since 2026-12-25. What comes next is in `docs/roadmap.md`.
 
 ## Working rules
 
@@ -84,6 +84,7 @@ Co-op in Satisfactory is peer to peer, so data exists only while the host plays.
 - In-game map pins.
 - Our own mod to replace FRM (`docs/satiscope-mod.md`), until much later.
 - Faster FRM polling, WebSocket push and a live minimap, until the FRM crash fix (issue 337) is released.
+- Accounts and cloud sync between devices.
 - A relay or offline sync for Multiplayer.
 - Second-monitor layouts and pop-out windows.
 - Phone UI.

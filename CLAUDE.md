@@ -22,7 +22,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `docs/design-system.md`                            | **Read before any UI work in `web/`.** The design system rulebook: tokens, component rules, patterns, writing rules, do and don't, checklist. Also available as the `satiscope-design` skill.      |
 | `PRODUCT.md`                                       | Users, purpose, constraints and product principles (Impeccable product context).                                                                                                                   |
 | `services/link-directory/README.md` | The link directory service on Google Cloud Run: how it runs, its limits. |
-| `docs/website.md` | The public website (`site/`, satiscope.app): what is done and the launch steps. |
+| `docs/website.md` | The public website (`site/`, satiscope.app): how it is published and what was done at launch. |
 | `docs/satiscope-mod.md` | Parked plan for our own SML mod (replaces FRM): design, order, build setup. |
 | `docs/installer.md` | The Windows installer: our own screens on Inno Setup, the game setup steps, how it is tested. Update with `build/installer/` and `scripts/setup.js`. |
 | `docs/video.md` | The launch video: how to film it again, add a scene, publish it. |
@@ -34,7 +34,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `docs/user-guide.md`                               | Short guide for players. Keep it in step with the README. Common problems are in `docs/troubleshooting.md`.                                                                                                                                         |
 | `DESIGN.md`                                        | Design system map: tokens, named rules, do's and don'ts (compact; read first). Dark, Ant Design, Roboto with Roboto Flex titles, orange for attention, teal for selection.                                               |
 | `docs/design-language.md`                          | Full design language: tokens, status icons, layout, component patterns, open points.                                                                                                               |
-| `.impeccable/design-full.md`                       | Old (amber, Archivo) design detail, stale until regenerated. Full design system: every section and component in detail (section view, work areas, 3D page). Edit component and layout detail here. |
+| `.impeccable/design-full.md`                       | Component and layout detail; edit that here. Written 2026-11-28, so its colours, type and corners predate the 2026-12-22 redesign: `DESIGN.md` wins. The old amber, Archivo look is only its appendix. |
 | `.impeccable/design.json`, `.impeccable/surfaces/` | Machine-readable design tokens and the map surface's direction contract.                                                                                                                           |
 | `docs/design-references.md`                        | Redesign references: Ant Design components and its agent tools (MCP server in `.mcp.json`, CLI, llms.txt), ficsit.app colours and the antd theme, Impeccable for audits, banned clichés.           |
 
@@ -53,7 +53,7 @@ npm run web:watch          # rebuild public/app on every change while working on
 npm run dev                # web:watch plus the companion (scripts/dev.js): edit, press F5, no restart; dev:demo uses the recorded data; flags pass through
 npm run testing            # dev:demo plus --demo-update (a made-up newer release shows the rail update button); for the testing branch
 npm run map:bench          # times dragging, zooming and polls of the Map page on a made-up big factory (--machines, --zoom, --profile, --shots; build first)
-npm run demo:site          # public demo as static files in dist/demo-site (app + web/demo/shim.js: replays a recorded round of --demo-alerts and answers the buttons in the browser); not published anywhere. Fetches the game art into the built site only. A new app /api call or game image path needs a look there
+npm run demo:site          # public demo as static files in dist/demo-site (app + web/demo/shim.js: replays a recorded round of --demo-alerts and answers the buttons in the browser); the website workflow publishes it at satiscope.app/demo/. Fetches the game art into the built site only. A new app /api call or game image path needs a look there
 npm run video              # films the launch video from dist/demo-site into dist/video (docs/video.md); scenes in scripts/video/scenes.js, the music (a CC0 track) and computed sound effects in sound.js; run demo:site first; -- --sound redoes only the sound
 npm run docs:site          # docs.satiscope.app as static files in dist/docs-site, from the user pages in docs/ (GROUPS in scripts/build-docs-site.js)
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
@@ -85,7 +85,7 @@ changing a module, read its entry in the matching file.**
 | `docs/architecture/core.md` | `src/`: frm, source, frmsocket, frmgate (FRM access), poller, config, worlds, backups, savesource, save, geometry, laststate, game, server, core, index, history, eventlog, icons, demo; `e2e/` |
 | `docs/architecture/rules-engines.md` | `src/`: analysis, tips, alerts, areas, areaids, levels, simulator, rebuild suggestions, saverepair, model (3D), forecast, resources, sftplan, vehicles, sink, doctor |
 | `docs/architecture/server-sharing-plugins.md` | dedicated server, players, sharing and tunnel, Work board, Discord, plugins |
-| `docs/architecture/web.md` | `web/` (React + Ant Design), the map and its layers, Rebuild, Flow and Predicted speed pages, `public/` (tips and 3D model pages), `site/`, `docs-site/`, map performance |
+| `docs/architecture/web.md` | `web/` (React + Ant Design), the map and its layers (Predicted speed is one), Rebuild and Flow pages, `public/` (tips and 3D model pages), `site/`, `docs-site/`, map performance |
 | `docs/architecture/desktop.md` | `electron/`, minimap overlay, autostart watcher, updater, installer, signing |
 
 ## Rules (don't re-ask, don't break)

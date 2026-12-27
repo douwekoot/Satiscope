@@ -1,7 +1,7 @@
 # Public launch
 
-In order. Each step marked **Douwe** needs the owner. Version 1.0.0 and its release notes
-([`release-notes/1.0.0.md`](release-notes/1.0.0.md)) are ready.
+Launched on 2026-12-25 with version 1.0.0 ([`release-notes/1.0.0.md`](release-notes/1.0.0.md)). The steps are kept as a
+record. Still open: announcing it (step 8) and SignPath's answer (step 10). [`roadmap.md`](roadmap.md) has the current state.
 
 ## Branches
 

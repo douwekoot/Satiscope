@@ -7,7 +7,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done.
 ## Done
 
 - Step 0: branch cleanup, CI on pull requests, no AI tip pass, demo mode, browser tests.
-- New app (React, Ant Design): Dashboard, Overview, Doctor, Map, Work, Power, Transport, Storage, Settings, Multiplayer, Server, Resources.
+- New app (React, Ant Design): Dashboard, Overview, Doctor, Map, Work, Power, Transport, Resources (with Storage as a view in it), Settings, Multiplayer, Server.
 - Headless core, saved history and charts, power forecast, Windows alerts, save backups and in-app restore.
 - Save fallback (map without the game), world switching, minimap overlay, Server tab (tried on a real server).
 - Power figures, circuits, batteries and switch sides from a save, without the mod.

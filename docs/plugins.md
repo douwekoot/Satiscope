@@ -249,7 +249,7 @@ To get the checksum of a plugin folder:
 node -e "import('./src/plugins/manifest.js').then(m => console.log(m.folderChecksum(process.argv[1])))" path/to/plugin
 ```
 
-The curated list is empty until the repo is public.
+The curated list is still empty.
 
 ## Known limits
 

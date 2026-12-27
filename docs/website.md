@@ -1,7 +1,8 @@
 # Website
 
 `satiscope.app` serves `site/`, one static page on GitHub Pages, and the demo at `/demo/`. `docs.satiscope.app` serves the
-user guide and the pages linked from it. Nothing goes online before public launch.
+user guide and the pages linked from it. All are live since 2026-12-25.
+Publishing a change needs Douwe's OK: run the Website workflow, which builds from `main`.
 
 `/join/` passes friends on to a host's tunnel (`docs/sharing.md`). It loads nothing from other sites and must stay that way.
 
@@ -30,9 +31,9 @@ on `www` and on `docs`.
 
 The free year ends in December 2027. Renewal is about $27 a year.
 
-## At launch
+## Launch steps
 
-In order:
+Done on 2026-12-25. Kept as a record:
 
 1. Make the repo public (see the launch items in `docs/roadmap.md`). Until then, Pages needs GitHub Pro.
 2. Check the game art points in [`licences.md`](licences.md), for the demo site above all.
@@ -45,13 +46,13 @@ In order:
 8. When the certificate is ready (up to 24 hours), tick Enforce HTTPS. GitHub issues and renews it; no bought
    certificate is needed.
 
-## Docs site at launch
+## Docs site
 
 GitHub Pages allows one custom domain per repository, so the docs have a second, small public repository.
 
 The repository [`douwekoot/satiscope-docs`](https://github.com/douwekoot/satiscope-docs) exists and is public since 2026-12-24.
 It holds a readme, the licence and `.github/workflows/docs.yml`, which checks out this repository and runs `npm run docs:site`.
-The workflow runs only by hand and fails until this repository is public.
+The workflow runs only by hand. Steps 1 to 3 were done on 2026-12-25; step 4 is still open.
 
 1. In satiscope-docs, Settings > Pages: set Source to GitHub Actions. Run the Docs workflow.
 2. Set Custom domain to `docs.satiscope.app`.

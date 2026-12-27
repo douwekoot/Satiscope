@@ -1,7 +1,7 @@
 # Satiscope design language
 
-Status: agreed in draft with Douwe on 2026-11-28, drawn from mock-up direction D. Open points are in section 8b. The
-shipped map still uses the older look.
+Status: agreed in draft with Douwe on 2026-11-28, drawn from mock-up direction D. Open points are in section 8b. Only the
+`/tips` and `/model` pages still use the older look.
 
 ## 1. Principles
 

@@ -13,7 +13,7 @@ The display form is the short name people see: the sidebar update button (`Updat
 |-----------------|----------|--------------------------|
 | `0.1.0-alpha.2` | `0.1-a2` | Alpha, private testers   |
 | `0.1.0-beta.1`  | `0.1-b1` | Beta, public             |
-| `0.1.0`         | `0.1`    | First stable             |
+| `0.1.0`         | `0.1`    | Stable                   |
 | `0.1.1`         | `0.1.1`  | Patch on the stable line |
 | `0.1.2`         | `0.1.2`  | Patch on the stable line |
 | `0.2.0-alpha.1` | `0.2-a1` | Next line, alpha         |
@@ -83,13 +83,10 @@ Example: stable `0.1.2` is current. `0.1.3-alpha.4` is ready for public beta, so
 
 ## Roadmap
 
-- Solo is the first line, `0.1`: alpha testing, then public beta `0.1-b1`, then `0.1`.
-- Multiplayer and Server are the next lines (`0.2`, `0.3`), unless Douwe decides otherwise.
-- Public launch is `1.0`.
+- The public launch was `1.0`, on 2026-12-25, straight after `0.1-a2`. It holds Solo, Multiplayer and Server.
 - Solo, Multiplayer and Server are product stages, tracked in the docs, not in the version.
 
 ## Open points
 
-- The Solo line number and the Multiplayer and Server lines: to confirm with Douwe.
 - The Windows installer's version resource maps the stage to the fourth number (`scripts/build-installer.js`). Check it
   still fits the stored form.

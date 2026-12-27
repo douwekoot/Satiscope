@@ -46,8 +46,9 @@ spacing:
 
 Status: target design, agreed in draft with Douwe on 2026-11-28 (direction D). Source of truth for the proposal and open
 points: `docs/design-language.md`. Token and rule summary: `DESIGN.md`. This file holds the component and layout detail.
-The shipped map and sheets in `public/` still use the older look, which is kept at the end of this file as "Appendix:
-shipped look (legacy)" until they are migrated.
+It predates the redesign of 2026-12-22 (teal for selection, square corners, Roboto Flex titles): where they differ,
+`DESIGN.md` wins. Only `/tips` and `/model` in `public/` still use the older look, kept at the end of this file as
+"Appendix: shipped look (legacy)".
 
 ## Overview
 

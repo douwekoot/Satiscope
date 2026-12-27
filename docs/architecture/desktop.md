@@ -8,8 +8,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   without or on mismatch; a code-signed app also refuses an installer without the same valid signer; `repo` can't be
   changed over HTTP), runs it silently (`/VERYSILENT ... /relaunch=1`). Token (fine-grained, Contents read, only
   while the repo is private) is stored with Windows DPAPI in `USER_DIR/update-token.dat` via `POST /api/update/token`,
-  never returned or logged (`SATISCOPE_UPDATE_TOKEN` overrides). Public launch: make the repo public, nothing else
-  changes. Not created under `--demo`/`--once`. Settings page Updates card, the update button in the rail (`RailFoot` in
+  never returned or logged (`SATISCOPE_UPDATE_TOKEN` overrides). The repo is public
+  since 2026-12-25, so no token is needed. Not created under `--demo`/`--once`. Settings page Updates card, the update button in the rail (`RailFoot` in
   App.jsx).
 - `electron/sharedwin.cjs`: a friend's factory in its own window, the only page the app loads that is not from this PC. The
   rules are at the top of the file. `main.cjs` gets the link from `satiscope://` (registered by the installer, one argument
