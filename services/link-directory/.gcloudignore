@@ -1,5 +1,6 @@
-# Uploaded as it is, with node_modules: the free tier builds nothing. Without this file .gitignore would leave it out.
+# Uploaded as it is, with node_modules: deployed with --no-build, so Google builds nothing. Without this file .gitignore would leave it out.
 .gitignore
 .gcloudignore
 firestore.rules
 README.md
+setup.sh

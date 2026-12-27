@@ -27,7 +27,7 @@
         try {
             var slot = b64(await sha('satiscope-link-v1|slot|' + t)).slice(0, 16);
             var r = await fetch(DIRECTORY + '/v1/' + h + '/' + slot, {signal: AbortSignal.timeout(10000), referrerPolicy: 'no-referrer'});
-            if (r.status === 404) { // revoked, expired or replaced: the old address must not get the token
+            if (r.status === 404 && (await r.json()).gone === true) { // revoked, expired or replaced: the old address must not get the token
                 bad.textContent = 'This link no longer works. Ask the host for a new one.';
                 return;
             }

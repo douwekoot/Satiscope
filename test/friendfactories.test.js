@@ -23,7 +23,8 @@ function world() {
         const u = new URL(url);
         if (u.origin === DIR) {
             const r = await handleDirectory('GET', u.pathname, undefined, store);
-            return r.body ? Response.json(r.body) : new Response(null, {status: r.status});
+            if (w.hosting404) return new Response('<h1>Not Found</h1>', {status: 404});
+            return r.body ? Response.json(r.body, {status: r.status}) : new Response(null, {status: r.status});
         }
         w.asked.push(u.host);
         if (!w.up.has(u.host)) throw new Error('no such host');
@@ -76,6 +77,10 @@ test('friend factories: a saved one is found at the next address, after a restar
     now += 60000;
     assert.deepEqual(await ff.open(item.id), {id: item.id, name: 'Kim world', state: 'closed'});
     await w.publish('two.trycloudflare.com', []); // revoked
+    now += 60000;
+    w.hosting404 = true; // the service itself is away
+    assert.equal((await ff.checked())[0].state, 'closed');
+    w.hosting404 = false;
     now += 60000;
     assert.equal((await ff.checked())[0].state, 'gone');
     ff.remove(item.id);

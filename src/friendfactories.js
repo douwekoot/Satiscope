@@ -78,7 +78,7 @@ export class FriendFactories {
         if (!this.directory || !i.h) return true;
         try {
             const r = await this.fetch(`${this.directory}/v1/${i.h}/${i.id}`, {redirect: 'error', signal: AbortSignal.timeout(10000)});
-            if (r.status === 404) return false;
+            if (r.status === 404) return (await smallJson(r))?.gone !== true; // any other 404 is the hosting, not the host
             if (!r.ok) return true;
             const e = readEntry(i.h, await this.#token(i), await smallJson(r));
             if (e.seq > (i.seq ?? 0)) Object.assign(i, e); // never back to an earlier address

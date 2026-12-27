@@ -1,7 +1,7 @@
 // The link directory: where a host publishes its current tunnel address, so a friend link keeps working when the
 // address changes (docs/sharing.md). It stores only addresses, each encrypted with a key that only the friend's link
-// gives, and signed by the host. No factory data ever goes there. The service itself is not chosen yet:
-// handleDirectory() is its logic over any key-value store, and nothing is published while DIRECTORY is null.
+// gives, and signed by the host. No factory data ever goes there. The service is
+// services/link-directory; handleDirectory() is its logic. Nothing is published while DIRECTORY is null.
 import {createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign, verify} from 'node:crypto';
 
 export const DIRECTORY = null; // 'https://…' once a service exists; site/join/join.js holds the same address
@@ -84,7 +84,8 @@ export async function handleDirectory(method, path, body, store) {
     if (method === 'GET' && slot) {
         const r = await store.get(id);
         const e = r && Object.hasOwn(r.entries, slot) ? r.entries[slot] : null;
-        return e ? {status: 200, body: {pub: r.pub, seq: r.seq, iv: e.iv, ct: e.ct, sig: e.sig}} : {status: 404};
+        return e ? {status: 200, body: {pub: r.pub, seq: r.seq, iv: e.iv, ct: e.ct, sig: e.sig}}
+            : {status: 404, body: {gone: true}}; // the body tells it from a 404 of the hosting itself
     }
     if (method === 'PUT' && !slot) {
         if (typeof body !== 'string' || body.length > MAX_RECORD_BYTES) return {status: 413};
