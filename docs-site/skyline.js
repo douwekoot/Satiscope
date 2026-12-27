@@ -21,6 +21,8 @@ const wagon = (x) => [x, [[0, 1, 14, 4], [1, 0, 3, 1], [10, 0, 3, 1], [1, 5, 3, 
 const engine = (x) => [x, [[0, 1, 15, 6], [8, 7, 6, 4], [9, 7, 4, 3, LIT], [1, 0, 3, 1], [11, 0, 3, 1], [15, 1, 1, 2]]];
 const rack = (x) => [x, [[0, 0, 7, 15], [1, 12, 5, 1, LIT], [1, 9, 5, 1, NEAR], [1, 6, 5, 1, LIT], [1, 3, 5, 1, NEAR]]];
 const pioneer = (x) => [x, [[0, 0, 1, 3], [2, 0, 1, 3], [0, 3, 3, 4], [0, 7, 3, 3], [1, 8, 2, 1, LIT]]];
+// The crates from the website's purple section
+const crate = (x, y = 0) => [x, [[0, y, 9, 8, '#ff8a2b'], [0, y + 4, 9, 1], [3, y + 3, 3, 3]]];
 
 const FRONT = {
     plant: [smelter(50), smelter(37), smelter(24), smelter(11)],
@@ -30,6 +32,7 @@ const FRONT = {
     server: [rack(40), rack(31), rack(22), rack(13)],
     friends: [smelter(52), pioneer(38), pioneer(32), pioneer(26), smelter(12)],
     stock: [container(54), container(40), container(47, 5), container(24), container(10)],
+    crates: [crate(63), crate(47), crate(37), crate(42, 8), crate(21), crate(11)], // the Releases page, on purple
 };
 
 export const SCENES = Object.keys(FRONT);
@@ -38,6 +41,7 @@ export function skyline(scene) {
     if (!FRONT[scene]) throw new Error(`No docs scene ${scene}`);
     const rects = ([x, blocks], fill) => blocks.map(([dx, y, w, h, own]) =>
         `<path fill="${own ?? fill}" d="M${+(W - x * P + dx * P).toFixed(1)} ${+(H - LEDGE - (y + h) * P).toFixed(1)}h${w * P}v${+(h * P).toFixed(1)}h${-w * P}z"/>`).join('');
+    const back = scene === 'crates' ? {[FAR]: '#544371', [NEAR]: '#5e4c7d'} : {};
     return `<svg class="skyline" aria-hidden="true" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges">`
-        + BACK.map(([fill, ...shape]) => rects(shape, fill)).join('') + FRONT[scene].map((shape) => rects(shape, INK)).join('') + '</svg>';
+        + BACK.map(([fill, ...shape]) => rects(shape, back[fill] ?? fill)).join('') + FRONT[scene].map((shape) => rects(shape, INK)).join('') + '</svg>';
 }

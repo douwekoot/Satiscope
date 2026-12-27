@@ -4,8 +4,7 @@
 const SKIP = new Set('a an and are can cannot do does for from how i in is it my of on or the to what when where which why with you your'.split(' '));
 
 const plain = (s) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
-// A version such as 1.0.0 or 0.1-a2 is one word.
-const split = (s) => plain(s).match(/\d+(?:\.\d+)+(?:-[a-z]+\d*)?|(?!v\d+\.)[a-z0-9]+/g) ?? [];
+const split = (s) => plain(s).match(/[a-z0-9]+/g) ?? [];
 
 /** The words of a query that say something, or all of them when none does. */
 export function terms(query) {
@@ -52,7 +51,7 @@ export function search(index, query, max = 12) {
 
 /** `text` cut around the first match, as [part, isMatch] pairs. */
 export function snippet(text, query, size = 150) {
-    const asked = terms(query).map((t) => (t.length > 3 ? t.replace(/s$/, '') : t).replaceAll('.', '\\.'));
+    const asked = terms(query).map((t) => (t.length > 3 ? t.replace(/s$/, '') : t));
     if (!asked.length) return [[text.slice(0, size), false]];
     const find = () => new RegExp(`\\b(?:${asked.join('|')})[a-z0-9]*`, 'gi');
     const at = Math.max(0, text.search(find()));

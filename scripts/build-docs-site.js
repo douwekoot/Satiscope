@@ -111,15 +111,12 @@ export const searchIndex = (pages) => pages.flatMap((p) => p.sections.filter((s)
 /** Every page, rendered: {source, path, scene, description, title, heads, sections, html}. */
 export const loadPages = (options) => Promise.all(PAGES.map(async (p) => ({...p, ...render(await readFile(path.join(ROOT, 'docs', p.source), 'utf8'), options)})));
 
-/** The Releases page from GitHub's answer. An empty list gives a page that says where the versions are. */
+/** What the Releases page shows, from GitHub's answer. Without versions it says where they are. */
 export function releasesPage(answer) {
     const list = rel.releases(answer);
-    const plain = (s) => s.replace(/<(?:\/(?:p|li|h3)|br)>/g, ' ').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (_, c) => ({amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'"}[c])).replace(/\s+/g, ' ').trim();
     return {
-        path: 'releases', scene: 'stock', title: 'Releases', description: 'Every version of Satiscope, what changed and the download.',
-        heads: list.map((r) => ({id: r.id, text: r.name})),
-        sections: list.map((r) => ({id: r.id, title: r.name, words: `release version changelog changes ${r.id}`, text: plain(r.notes)})),
-        html: rel.html(list) || `<p>The versions could not be loaded. They are on <a href="${RELEASES}">GitHub</a>.</p>`,
+        path: 'releases', scene: 'crates', title: 'Releases', description: 'Every version of Satiscope, what changed and the download.',
+        html: rel.html(list) || `<p class="notes">The versions could not be loaded. They are on <a href="${RELEASES}">GitHub</a>.</p>`,
         stamp: rel.stamp(list),
     };
 }
@@ -134,7 +131,7 @@ async function fetchReleases() {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return await r.json();
     } catch (e) {
-        console.warn(`No releases from GitHub (${e.message}). They are missing from the search, and the page loads them in the browser.`);
+        console.warn(`No releases from GitHub (${e.message}). The Releases page loads them in the browser.`);
         return [];
     }
 }
@@ -150,42 +147,37 @@ async function build() {
         'docs.js': await read('docs-site', 'docs.js'),
         'search.js': await read('docs-site', 'search.js'),
         'releases.js': await read('docs-site', 'releases.js'),
-        'search.json': JSON.stringify(searchIndex([...pages, versions])),
+        'search.json': JSON.stringify(searchIndex(pages)),
     };
     // The addresses change with the contents, so a saved copy never meets a newer page.
     const v = createHash('sha256').update(Object.values(files).join('\0')).digest('hex').slice(0, 8);
-    files['docs.js'] = files['docs.js'].replace("'./search.js'", `'./search.js?v=${v}'`).replace("'./releases.js'", `'./releases.js?v=${v}'`)
-        .replace("'search.json'", `'search.json?v=${v}'`);
+    files['docs.js'] = files['docs.js'].replace("'./search.js'", `'./search.js?v=${v}'`).replace("'search.json'", `'search.json?v=${v}'`);
     await rm(OUT, {recursive: true, force: true});
     await mkdir(OUT, {recursive: true});
     for (const [name, text] of Object.entries(files)) await writeFile(path.join(OUT, name), text);
 
     const titled = GROUPS.map((g) => ({...g, pages: g.pages.map((p) => pages.find((x) => x.source === p.source))}));
     const link = (p, more = '') => `<a href="${p.path || './'}"${more}>${escape(p.title)}</a>`;
-    const fill = (page, values) => {
+    const fill = (page, values, layout = template) => {
         const all = {
             v, logo, title: escape(page.title), description: escape(page.description), path: page.path, body: page.html, skyline: skyline(page.scene),
             nav: titled.map((g, i) => `<p id="group${i}">${g.title}</p><ul aria-labelledby="group${i}">${
                 g.pages.map((p) => `<li>${link(p, p === page ? ' aria-current="page"' : '')}</li>`).join('')}</ul>`).join('\n'),
-            data: '', inDocs: ' aria-current="true"', inReleases: '',
             ...values,
         };
-        return template.replace(/\{\{(\w+)\}\}/g, (_, k) => all[k]);
+        return layout.replace(/\{\{(\w+)\}\}/g, (_, k) => all[k]);
     };
-    const contents = (items, more = '') => `<nav class="toc" aria-labelledby="toc"${more}><details open><summary id="toc">On this page</summary><ul>${items}</ul></details></nav>`;
     for (const [i, page] of pages.entries()) {
         const step = (p, name, word) => (p ? `<a class="${name}" rel="${name}" href="${p.path || './'}"><span>${word}</span> ${escape(p.title)}</a>` : '');
         await writeFile(path.join(OUT, page.path ? `${page.path}.html` : 'index.html'), fill(page, {
-            toc: contents(page.heads.map((x) => `<li><a href="#${x.id}">${escape(x.text)}</a></li>`).join('')),
+            toc: `<nav class="toc" aria-labelledby="toc"><details open><summary id="toc">On this page</summary><ul>${
+                page.heads.map((x) => `<li><a href="#${x.id}">${escape(x.text)}</a></li>`).join('')}</ul></details></nav>`,
             end: `<nav class="steps" aria-label="Previous and next page">${step(pages[i - 1], 'prev', 'Previous')}${step(pages[i + 1], 'next', 'Next')}</nav>`
                 + `<p class="edit"><a href="${REPO}${page.source}">This page on GitHub</a></p>`,
         }));
     }
-    await writeFile(path.join(OUT, 'releases.html'), fill(versions, {
-        toc: contents(versions.heads.map((x) => `<li><a href="#${x.id}">${escape(x.text)}</a></li>`).join(''), versions.heads.length ? '' : ' hidden'),
-        end: `<p class="edit"><a href="${RELEASES}">Releases on GitHub</a></p>`,
-        data: ` data-releases="${escape(versions.stamp)}"`, inDocs: '', inReleases: ' aria-current="page"',
-    }));
+    // Not a docs page: it has a layout of its own.
+    await writeFile(path.join(OUT, 'releases.html'), fill(versions, {stamp: escape(versions.stamp)}, await read('docs-site', 'releases.html')));
     // GitHub Pages answers any unknown address with 404.html, so its own addresses start at the root.
     const lost = {
         title: 'Page not found', description: 'This page does not exist.', path: '', scene: 'fault',

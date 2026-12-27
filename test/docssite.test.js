@@ -69,7 +69,6 @@ test('docs search: finds the section people mean', async () => {
 
 test('docs search: words, typing mistakes and snippets', () => {
     assert.deepEqual(terms('How do I share?'), ['share']);
-    assert.deepEqual(terms('v1.0.0 or 0.1-a2'), ['1.0.0', '0.1-a2']);
     assert.deepEqual(terms('what is it'), ['what', 'is', 'it']);
     assert.ok(near('doctor', 'docotr') && near('doctor', 'docter') && near('doctor', 'doctors') && near('doctor', 'dotor'));
     assert.ok(!near('doctor', 'dokter'));
@@ -86,13 +85,12 @@ test('docs site: the Releases page lists published versions, newest first', () =
         assets: [{name: 'S.exe', size: 154990075, browser_download_url: `https://github.com/x/${tag}.exe`}], ...more,
     });
     const page = releasesPage([release('v0.1.0-alpha.2', '10', {prerelease: true}), release('v2.0.0', '30', {draft: true, published_at: null}), release('v1.0.0', '25', {name: '<1.0.0>'})]);
-    assert.deepEqual(page.heads, [{id: 'v1-0-0', text: '<1.0.0>'}, {id: 'v0-1-0-alpha-2', text: '0.1.0-alpha.2'}]);
+    assert.deepEqual([...page.html.matchAll(/<h2 id="([^"]*)"/g)].map((m) => m[1]), ['v1-0-0', 'v0-1-0-alpha-2']);
     assert.match(page.html, /<h2 id="v1-0-0">&lt;1\.0\.0&gt;<\/h2>/);
-    assert.match(page.html, /25 December 2026<\/time><\/p>\n<h3>New<\/h3>/);
+    assert.match(page.html, /25 December 2026<\/time><\/p>/);
+    assert.match(page.html, /<div class="notes"><h3>New<\/h3>/);
     assert.match(page.html, /10 December 2026<\/time>, test version/);
     assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0\.exe">Download for Windows<\/a> \(155 MB\)/);
-    assert.equal(page.sections[0].text, 'New Notes & more.');
-    assert.equal(search(searchIndex([page]), 'changelog 1.0.0')[0].url, 'releases#v1-0-0');
     assert.match(releasesPage([]).html, /They are on <a href="https:\/\/github\.com/);
 });
 

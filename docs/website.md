@@ -9,10 +9,10 @@ The demo keeps nothing between visits: a refresh clears what it saved in the bro
 
 - `npm run docs:site` builds the docs into `dist/docs-site` from the user pages in `docs/`. The layout is
   in `docs-site/`. Add a page in `GROUPS` in `scripts/build-docs-site.js`.
-- The Releases page (`docs-site/releases.js`) is made from the published GitHub releases: the text of each release is its
-  file in `docs/release-notes/`. The build puts them in the page and the search. The page asks GitHub again in the
-  browser, so a new version shows before the next build, but the search finds it only after one. When GitHub refuses
-  the build, set `GITHUB_TOKEN` in the workflow for a higher limit.
+- The Releases page (`docs-site/releases.html`, `releases.js`) comes from the same build but is not a docs page: it has
+  no docs menu, its band is purple and the docs search skips it. It is made from the published GitHub releases, whose texts are the files in
+  `docs/release-notes/`. The page asks GitHub again in the browser, so a new version shows before the next build. The
+  workflow passes `GITHUB_TOKEN` to the build, for GitHub's higher limit of requests.
 - `<!-- search: words -->` under a heading in those pages adds words the docs search also finds it by.
 - `<!-- join page on -->` … `<!-- join page end -->` holds text back while `JOIN_PAGE` in `src/share.js` is null. `off` is
   for text it replaces, and `<!-- join page row -->` at the end of a table row does the same for that row. Publish the docs

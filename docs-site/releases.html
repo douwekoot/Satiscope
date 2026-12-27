@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>{{title}} · Satiscope</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="https://docs.satiscope.app/{{path}}">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#4a3a66">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://docs.satiscope.app/{{path}}">
+<meta property="og:site_name" content="Satiscope">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="https://satiscope.app/img/link-preview.png">
+<link rel="stylesheet" href="docs.css?v={{v}}">
+<script type="module">
+// Versions published since this page was built. Without an answer from GitHub the page stays as it was built.
+import {API, HEADERS, releases, stamp, html} from './releases.js?v={{v}}';
+const box = document.querySelector('.releases');
+const r = await fetch(API, {headers: HEADERS, signal: AbortSignal.timeout(10000)}).catch(() => null);
+const list = r?.ok ? releases(await r.json()) : [];
+if (list.length && stamp(list) !== box.dataset.stamp) {
+    box.innerHTML = html(list);
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+}
+</script>
+</head><body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><a class="logo" href="https://satiscope.app/" aria-label="Satiscope website">{{logo}}<span>Satiscope</span></a>
+<nav aria-label="Project"><a href="./">Docs</a><a href="https://github.com/douwekoot/Satiscope">Source</a><a href="releases" aria-current="page">Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a></header>
+<div class="cols solo"><main id="content" tabindex="-1">
+<div class="band">{{skyline}}<h1>{{title}}</h1></div>
+<div class="releases" data-stamp="{{stamp}}">
+{{body}}
+</div></main></div>
+<footer><span>Open source under the MIT licence. Not affiliated with Coffee Stain Studios.</span><nav aria-label="Project links"><a href="./">Docs</a><a href="https://github.com/douwekoot/Satiscope">Source</a><a href="releases">Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a><a href="code-signing">Code signing policy</a></nav></footer>
+</body></html>

@@ -1,5 +1,5 @@
 // The Releases page, made from the published GitHub releases. The build writes them into the page, and the page asks
-// GitHub again (docs.js), so a version published after the last build shows up too.
+// GitHub again, so a version published after the last build shows up too.
 // The notes come from GitHub as HTML that it has already cleaned.
 
 export const API = 'https://api.github.com/repos/douwekoot/Satiscope/releases?per_page=100';
@@ -35,10 +35,9 @@ export const html = (list) => list.map((r) => {
         r.sum && `<a href="${escape(r.sum)}">SHA-256 checksum</a>`,
         `<a href="${escape(r.url)}">View on GitHub</a>`,
     ].filter(Boolean);
-    return `<div class="head"><h2 id="${r.id}">${escape(r.name)}</h2><a href="#${r.id}" aria-label="Link to ${escape(r.name)}"><span aria-hidden="true">#</span></a></div>
+    return `<section class="release" aria-labelledby="${r.id}"><div>
+<div class="head"><h2 id="${r.id}">${escape(r.name)}</h2><a href="#${r.id}" aria-label="Link to ${escape(r.name)}"><span aria-hidden="true">#</span></a></div>
 <p class="when"><time datetime="${escape(r.date)}">${date(r.date)}</time>${r.test ? ', test version' : ''}</p>
-${r.notes}
-<ul class="files" aria-label="Files of ${escape(r.name)}">${links.map((l) => `<li>${l}</li>`).join('')}</ul>`;
+<ul>${links.map((l) => `<li>${l}</li>`).join('')}</ul></div>
+<div class="notes">${r.notes}</div></section>`;
 }).join('\n');
-
-export const toc = (list) => list.map((r) => `<li><a href="#${r.id}">${escape(r.name)}</a></li>`).join('');
