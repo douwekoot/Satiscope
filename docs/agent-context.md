@@ -68,8 +68,8 @@ Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or mo
 
 Full rules are in `DESIGN.md`, `docs/design-language.md` and `docs/design-system.md`. In short:
 
-- Real Ant Design components, dark only, Roboto.
-- Orange marks selection and attention only. Red is for no power and derailed.
+- Real Ant Design components, dark only, Roboto with Roboto Flex titles, square corners.
+- Orange marks attention, teal marks selection and running. Side menus, brand and title bar stay grey and orange. Red is for no power and derailed.
 - Game terms for labels (Consumption, Capacity, Production).
 - Tabler icons for new icons. Existing icons stay.
 - Detail views are centred windows, not drawers.
