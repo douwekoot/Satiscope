@@ -97,6 +97,45 @@ test('directory: a link opened once still opens after a day, a never opened one 
     await gate.stop();
 });
 
+test('directory: a fourth device waits while three are in use, and an address change frees them', async () => {
+    let t = Date.now();
+    const gate = new ShareGate({host: {}, protect: null, opts: {port: 0}, now: () => t, joinPage: 'https://satiscope.app/join/', directory: URL_, fetch: service().fetch});
+    await gate.start();
+    gate.setAddress('http://127.0.0.1:1');
+    const tok = (await gate.createInvite({name: 'Kim'})).link.split('t=').pop();
+    for (let i = 0; i < 3; i++) assert.equal(await fetchShare(gate.port, tok), 200);
+    assert.equal(await fetchShare(gate.port, tok), 409);
+    t += 61000;
+    assert.equal(await fetchShare(gate.port, tok), 200, 'one was not used for a minute');
+    for (const s of gate.sessions.values()) Object.assign(s, {host: 'old.trycloudflare.com', lastSeen: t});
+    assert.equal(await fetchShare(gate.port, tok), 200, 'cookies of an earlier address are of no use');
+    await gate.stop();
+});
+
+test('directory: an unchanged address is written again after a day, and a failed write is tried again', async () => {
+    let t = Date.now();
+    const dir = service();
+    let puts = 0;
+    const fetch = (u, o) => (puts++, dir.fetch(u, o));
+    const gate = new ShareGate({host: {}, protect: null, now: () => t, joinPage: 'https://satiscope.app/join/', directory: URL_, fetch});
+    gate.setAddress('https://first-name.trycloudflare.com');
+    await gate.createInvite({name: 'Kim'});
+    await gate.publish();
+    await gate.publish();
+    assert.equal(puts, 1);
+    t += 25 * 3600000;
+    await gate.publish();
+    assert.equal(puts, 2);
+    dir.down = true;
+    gate.setAddress('https://second-name.trycloudflare.com');
+    await gate.publish();
+    assert.match(gate.info().directoryError, /friend links/);
+    dir.down = false;
+    await gate.publish();
+    assert.equal(gate.info().directoryError, null);
+    await gate.close();
+});
+
 /** POST /share/redeem with the Host and Origin of the set address. */
 const fetchShare = (port, tok) => new Promise((resolve, reject) => {
     const req = http.request({host: '127.0.0.1', port, path: '/share/redeem', method: 'POST', headers: {Host: '127.0.0.1:1', Origin: 'http://127.0.0.1:1', 'Content-Type': 'application/json'}},

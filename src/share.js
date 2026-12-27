@@ -46,6 +46,7 @@ const EXPIRED = 'This invite has expired. Revoke it and add the friend again.';
 const OPEN_BY_MS = DAY; // an invite link must be opened within 24 h of being made (or renewed)
 const MAX_INVITES = 20;
 const MAX_SESSIONS = 3; // per invite; the oldest is dropped
+const IN_USE_MS = 60000; // a session seen this recently is open somewhere (the app asks every 3 s)
 const MAX_STREAMS = 3; // per session (per address for guests)
 const MAX_INFLIGHT = 150; // below a quick tunnel's 200
 const GUEST_INFLIGHT = 75; // guests (no invite link) never crowd out friends
@@ -106,7 +107,7 @@ const JOIN_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><m
 const JOIN_JS = `(function(){var t=new URLSearchParams(location.hash.slice(1)).get('t');history.replaceState(null,'','/join');`
     + `var m=document.getElementById('m');if(!t){m.textContent='This link is incomplete.';return;}`
     + `fetch('/share/redeem',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({t:t})})`
-    + `.then(function(r){if(r.ok){location.replace('/');}else{throw 0;}})`
+    + `.then(function(r){if(r.ok){location.replace('/');}else if(r.status===409){m.textContent='This link is open on 3 devices. Close Satiscope on one of them, wait a minute and open the link again.';}else{throw 0;}})`
     + `.catch(function(){m.textContent='This link does not work. Ask the host for a new one.';});})();`;
 
 // What a friend may load from the app's files (the page itself, its bundle, the world map and item icons, the map worker).
@@ -153,6 +154,9 @@ export class ShareGate {
         this.publishing = null;
         this.publishAgain = false;
         this.published = ''; // what the directory holds, to skip a write that changes nothing
+        this.publishedAt = 0;
+        this.publishFails = 0;
+        this.keyFails = 0;
         this.publishError = null;
         this.lastTo = null; // the last tunnel host: a revoke with the tunnel off still has an address to publish
         this.protect = protect; // encrypts invite tokens so a link can be copied again; null = kept in memory only
@@ -187,7 +191,7 @@ export class ShareGate {
         try {
             const raw = JSON.parse(readFileSync(this.file, 'utf8'));
             for (const i of raw.invites || []) this.invites.set(i.id, i);
-            for (const s of raw.sessions || []) this.sessions.set(s.hash, {inviteId: s.inviteId, createdAt: s.createdAt, lastSeen: s.lastSeen || 0});
+            for (const s of raw.sessions || []) this.sessions.set(s.hash, {inviteId: s.inviteId, createdAt: s.createdAt, lastSeen: s.lastSeen || 0, host: s.host});
             this.savedKey = raw.hostKey ?? null;
             this.seq = raw.seq || 0;
             this.lastTo = raw.lastTo ?? null;
@@ -205,7 +209,7 @@ export class ShareGate {
                 version: 1,
                 address: this.manual ? {url: this.manual.url, host: this.manual.host} : null,
                 invites: [...this.invites.values()],
-                sessions: [...this.sessions].map(([hash, s]) => ({hash, inviteId: s.inviteId, createdAt: s.createdAt, lastSeen: s.lastSeen})),
+                sessions: [...this.sessions].map(([hash, s]) => ({hash, inviteId: s.inviteId, createdAt: s.createdAt, lastSeen: s.lastSeen, host: s.host})),
                 hostKey: this.savedKey, seq: this.seq, lastTo: this.lastTo,
             }), {mode: 0o600});
             renameSync(tmp, this.file);
@@ -361,7 +365,9 @@ export class ShareGate {
             try {
                 this.keys = hostKeys({pub: this.savedKey.pub, secret: await this.unprotect(this.savedKey.enc)});
                 return;
-            } catch { /* unreadable: a new key, and links made with the old one use their own address */
+            } catch {
+                // One failed read must not cost every friend their link: a new key only when it stays unreadable.
+                if (++this.keyFails < 3) return;
             }
         }
         const keys = hostKeys();
@@ -392,19 +398,23 @@ export class ShareGate {
     async #publishOnce() {
         const a = this.address;
         if (a && FORWARDABLE.test(a.host)) this.lastTo = a.host;
-        if (!this.lastTo || (!this.invites.size && !this.published)) return;
+        if (!this.lastTo || (!this.invites.size && !this.seq)) return; // seq: something was published once
         try {
             await this.#hostKey();
+            if (!this.keys) throw new Error('key');
             const live = [...this.invites.values()].filter((i) => i.slot && this.now() <= i.expiresAt);
             const what = `${this.lastTo}|${live.map((i) => i.slot).sort().join(',')}`;
-            if (what === this.published) return;
+            // Written again once a day, since the directory drops a record nobody renews for 30 days.
+            if (what === this.published && this.now() - this.publishedAt < DAY) return;
             for (let tries = 0; tries < 2; tries++) {
                 this.seq = Math.max(this.seq + 1, this.now());
                 const record = buildRecord(this.keys, this.seq, live.map((i) => ({slot: i.slot, key: i.linkKey})), this.lastTo);
                 const r = await this.fetch(`${this.directory}/v1/${this.keys.id}`, {method: 'PUT', body: JSON.stringify(record), signal: AbortSignal.timeout(10000)});
                 if (r.ok) {
                     this.published = what;
+                    this.publishedAt = this.now();
                     this.publishError = null;
+                    this.publishFails = 0;
                     this.#save();
                     return;
                 }
@@ -413,8 +423,8 @@ export class ShareGate {
             }
             throw new Error('refused');
         } catch {
-            this.publishError = 'The link directory did not answer. Old links may not reach this address.';
-            this.retryTimer = setTimeout(() => this.publish(), 60000);
+            this.publishError = 'Could not update the friend links. Links made at an earlier address may not work yet.';
+            this.retryTimer = setTimeout(() => this.publish(), Math.min(3600000, 60000 * 2 ** this.publishFails++));
             this.retryTimer.unref?.();
         }
     }
@@ -456,6 +466,7 @@ export class ShareGate {
         this.http = srv;
         this.port = srv.address().port;
         this.#armAutoOff();
+        this.publish(); // an address set by hand is there already
         this.pushTimer = setInterval(() => this.#pushState(), 2000);
         this.beatTimer = setInterval(() => this.#beat(), 20000);
         this.sweepTimer = setInterval(() => this.#sweep(), 600000);
@@ -496,6 +507,7 @@ export class ShareGate {
     }
 
     async close() {
+        clearTimeout(this.retryTimer);
         await this.tunnel?.stop();
         await this.stop();
     }
@@ -762,17 +774,20 @@ export class ShareGate {
                 const old = this.#session(req); // the same device opening its link again takes its own place
                 if (old?.invite.id === inv.id) this.sessions.delete(old.hash);
             }
-            const used = this.directory ? (s) => s.lastSeen || s.createdAt : (s) => s.createdAt;
-            const mine = [...this.sessions].filter(([, s]) => s.inviteId === inv.id).sort((a, c) => used(a[1]) - used(c[1]));
+            // With lasting links, a leaked one must not push out a friend who is looking at the factory. A cookie from
+            // an earlier address is never sent again, so those sessions go first.
+            const host = this.address.host;
+            const mine = [...this.sessions].filter(([, x]) => x.inviteId === inv.id);
+            const gone = ([, x]) => (x.host && x.host !== host ? 0 : 1);
+            const busy = ([, x]) => gone([0, x]) && t - x.lastSeen < IN_USE_MS;
+            mine.sort((a, c) => (this.directory ? gone(a) - gone(c) || a[1].lastSeen - c[1].lastSeen : 0) || a[1].createdAt - c[1].createdAt);
             while (mine.length >= MAX_SESSIONS) {
-                // With lasting links, a leaked one must not push out a friend who has the page open.
-                const at = this.directory ? mine.findIndex(([h]) => ![...this.streams].some((s) => s.hash === h)) : 0;
-                if (at < 0) return fixed(res, 403, 'This link is open on too many devices');
-                const [[h]] = mine.splice(at, 1);
+                if (this.directory && busy(mine[0])) return fixed(res, 409, 'This link is open on too many devices');
+                const [h] = mine.shift();
                 this.sessions.delete(h);
                 for (const s of [...this.streams]) if (s.hash === h) this.#closeStream(s);
             }
-            this.sessions.set(sha(tok), {inviteId: inv.id, createdAt: t, lastSeen: t});
+            this.sessions.set(sha(tok), {inviteId: inv.id, createdAt: t, lastSeen: t, host});
             inv.openedAt ??= t;
             inv.tokenOpened = true;
             inv.lastSeen = t;
