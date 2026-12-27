@@ -36,7 +36,7 @@ async function make({share = {}, board = null, health = {world: 'World A'}} = {}
     const srv = new CompanionServer({
         port: 0,
         fetchFn: async () => [],
-        share: {opts: {port: 0}, board, now: () => clock.t, ...share},
+        share: {opts: {port: 0}, board, now: () => clock.t, joinPage: null, ...share}, // null: no contact with the live link service
     });
     const addr = await srv.listen();
     srv.port = addr.port;
