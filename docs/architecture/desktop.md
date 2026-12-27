@@ -4,13 +4,14 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
 
 - Minimap overlay: `src/overlay.js` (defaults, `cleanOverlaySettings`, `validHotkey`; settings key `overlay`, `POST /api/settings`, SSE `settings`). `electron/main.cjs` `watchOverlay` follows it and keeps a second small `BrowserWindow` (frameless, transparent, always on top at `screen-saver` level, not focusable, `setOpacity`, `setIgnoreMouseEvents` for click through, `setShape` with `electron/overlaywin.cjs` `circleRects` for the round frame) placed by `cornerPosition` on the chosen display; the hotkey is a `globalShortcut` that flips `enabled` through the companion. The window loads `#/overlay` (`web/src/pages/Overlay.jsx`, App.jsx renders it without the shell): the Map page's `MapCanvas` centred on the player at `size / viewM` px per metre, a facing arrow from `players[].rot` (FRM `location.rotation`, degrees clockwise from north: 0 when facing north, checked by hand in the game; the direction of turning is assumed clockwise), CSS rotation for Turn with player. A separate window; never hooks or injects into the game; exclusive fullscreen hides it (Windows). Settings page section Overlay. Not yet tried in a real Electron window.
 - `src/updater.js`: update check and install. `Updater` asks GitHub Releases (`updates` config: `enabled`, `auto` off,
-  `repo`, `checkHours`) for a newer `Satiscope-Setup-<version>.exe` of your stage or a steadier one, downloads it with its `.sha256` asset (refuses
+  `repo`, `checkHours`, `channel`) for a newer `Satiscope-Setup-<version>.exe` that `channel` allows (`stable`, `beta`, `alpha`; null = the
+  stage you run, see `docs/versioning.md`), downloads it with its `.sha256` asset (refuses
   without or on mismatch; a code-signed app also refuses an installer without the same valid signer; `repo` can't be
   changed over HTTP), runs it silently (`/VERYSILENT ... /relaunch=1`). Token (fine-grained, Contents read, only
   while the repo is private) is stored with Windows DPAPI in `USER_DIR/update-token.dat` via `POST /api/update/token`,
   never returned or logged (`SATISCOPE_UPDATE_TOKEN` overrides). The repo is public
   since 2026-12-25, so no token is needed. Not created under `--demo`/`--once`. Settings page Updates card, the update button in the rail (`RailFoot` in
-  App.jsx).
+  App.jsx). A change of channel drops a found version it no longer allows, stops its download before the installer runs, and looks again without installing.
 - `electron/sharedwin.cjs`: a friend's factory in its own window, the only page the app loads that is not from this PC. The
   rules are at the top of the file. `main.cjs` gets the link from `satiscope://` (registered by the installer, one argument
   after `--`), asks before it is added, and opens factories picked in the world switcher (`/__window/shared/<id>`).

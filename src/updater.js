@@ -32,7 +32,11 @@ export const UPDATE_DEFAULTS = {
     auto: false, // install a found update without asking (off: Settings and the app offer it, you approve)
     repo: 'douwekoot/Satiscope', // owner/name of the GitHub repo whose Releases hold the installers
     checkHours: 6,
+    channel: null, // least steady stage to offer: 'stable', 'beta' or 'alpha'; null (never chosen) = the stage you run
 };
+
+// Least to most steady (docs/versioning.md). A channel offers its own stage and every steadier one.
+const STAGES = ['alpha', 'beta', 'stable'];
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
@@ -54,6 +58,10 @@ export function cleanUpdateSettings(v) {
         const n = Number(v.checkHours);
         if (!Number.isFinite(n) || n < 1 || n > 168) throw new Error('updates.checkHours must be 1 to 168');
         out.checkHours = Math.round(n);
+    }
+    if ('channel' in v) {
+        if (!STAGES.includes(v.channel)) throw new Error(`updates.channel must be one of ${STAGES.join(', ')}`);
+        out.channel = v.channel;
     }
     return out;
 }
@@ -86,10 +94,14 @@ export function compareVersions(a, b) {
     return 0;
 }
 
-// Alphas are for private testers and betas are public (docs/versioning.md): you get your own stage or a steadier one.
 const stageOf = (v) => {
-    const pre = parseVersion(v).pre[0];
-    return pre === undefined ? 2 : pre === 'beta' || pre === 'rc' ? 1 : 0;
+    const pre = parseVersion(v)?.pre[0];
+    return pre === undefined ? 'stable' : pre === 'beta' || pre === 'rc' ? 'beta' : 'alpha';
+};
+/** The stage of a GitHub release. A plain version still marked pre-release on GitHub counts as a beta. */
+const releaseStage = (r, version) => {
+    const stage = stageOf(version);
+    return stage === 'stable' && r.prerelease ? 'beta' : stage;
 };
 
 // ---- token, encrypted for the current Windows user ----
@@ -136,7 +148,7 @@ export function dpapiTokenStore(file = USER_DIR && path.join(USER_DIR, 'update-t
 
 export class Updater {
     /**
-     * opts: enabled, auto, repo, checkHours (UPDATE_DEFAULTS)
+     * opts: enabled, auto, repo, checkHours, channel (UPDATE_DEFAULTS)
      * deps: version (default: package.json), tokenStore, fetchFn, dir (download folder), launch(file, args), log(line),
      *       signature, exe (the installed Satiscope.exe, whose signer an update must match)
      *       packaged (false: check and download only; installing needs the installed app)
@@ -185,9 +197,26 @@ export class Updater {
         this.onChange = fn;
     }
 
+    /** The least steady stage offered. Without a choice (or with a wrong one in the config file): the stage you run. */
+    get channel() {
+        return STAGES.includes(this.opts.channel) ? this.opts.channel : stageOf(this.version);
+    }
+
+    #offers(stage) {
+        return STAGES.indexOf(stage) >= STAGES.indexOf(this.channel);
+    }
+
     setOptions(o) {
+        const before = this.channel;
         this.opts = {...this.opts, ...o};
         this.#schedule();
+        if (this.channel === before) return;
+        // A found version that is no longer wanted goes at once, also when it is being downloaded (see install()).
+        if (this.state.latest && !this.#offers(this.state.latest.stage)) this.state.latest = null;
+        this.emit();
+        // Only look: with `auto` on, the next regular check installs, so a click in Settings never restarts the app.
+        if (this.opts.enabled) this.check({install: false}).catch(() => {
+        });
     }
 
     /** What the API shows. No secrets: only whether a token is stored. */
@@ -195,6 +224,8 @@ export class Updater {
         const s = this.state;
         return {
             current: this.version,
+            stage: stageOf(this.version),
+            channel: this.channel,
             available: !!s.latest,
             latest: s.latest && {
                 version: s.latest.version,
@@ -239,12 +270,12 @@ export class Updater {
     }
 
     /** Looks for a release newer than the running version. Resolves with info(); sets state.error instead of throwing. */
-    async check() {
+    async check({install = this.opts.auto} = {}) {
         if (this.state.busy) return this.info(); // checking, downloading or installing: leave it alone
         this.state.busy = 'checking';
         this.emit();
         try {
-            const res = await this.fetchFn(`https://api.github.com/repos/${this.opts.repo}/releases?per_page=20`, {
+            const res = await this.fetchFn(`https://api.github.com/repos/${this.opts.repo}/releases?per_page=100`, {
                 headers: this.#headers('application/vnd.github+json'), signal: AbortSignal.timeout(20000),
             });
             if (res.status === 429 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0')) {
@@ -262,11 +293,13 @@ export class Updater {
                 const version = String(r.tag_name ?? '').replace(/^v/, '');
                 const exe = (r.assets ?? []).find((a) => a.name === `Satiscope-Setup-${version}.exe`);
                 if (!exe || compareVersions(version, this.version) !== 1) continue;
-                if (stageOf(version) < stageOf(this.version)) continue;
+                const stage = releaseStage(r, version);
+                if (!this.#offers(stage)) continue;
                 if (best && compareVersions(version, best.version) !== 1) continue;
                 const sum = (r.assets ?? []).find((a) => a.name === `${exe.name}.sha256`);
                 best = {
                     version,
+                    stage,
                     notes: String(r.body ?? '').slice(0, 2000),
                     page: r.html_url,
                     size: exe.size,
@@ -286,7 +319,7 @@ export class Updater {
             this.state.busy = null;
             this.emit();
         }
-        if (this.state.latest && this.opts.auto && this.canInstall) this.install().catch(() => {
+        if (this.state.latest && install && this.canInstall) this.install().catch(() => {
         });
         return this.info();
     }
@@ -326,6 +359,10 @@ export class Updater {
                 throw new Error('The downloaded installer does not match its SHA-256; deleted it');
             }
             await this.#checkSigner(file);
+            if (this.state.latest !== rel) {
+                rmSync(file, {force: true});
+                throw new Error(`Stopped: Settings no longer allows ${rel.version}`);
+            }
             this.log(`Update ${rel.version} downloaded and verified; installing`);
             this.state.busy = 'installing';
             this.emit();
@@ -409,6 +446,7 @@ export class DemoUpdater extends Updater {
         });
         this.state.latest = {
             version: nextAlpha(this.version),
+            stage: stageOf(nextAlpha(this.version)),
             page: 'https://github.com/douwekoot/Satiscope/releases',
             size: 96 * 1024 * 1024,
             published: new Date().toISOString(),
@@ -429,6 +467,7 @@ export class DemoUpdater extends Updater {
 
     async install() {
         if (this.state.busy) throw new Error(`Busy: ${this.state.busy}`);
+        const {version} = this.state.latest;
         const step = (busy, ms) => new Promise((r) => {
             this.state.busy = busy;
             this.emit();
@@ -436,7 +475,7 @@ export class DemoUpdater extends Updater {
         });
         // Plays a successful install: progress, a short restart, then this "app" is the new version and no update is left.
         step('downloading', this.stepMs).then(() => step('installing', this.stepMs)).then(() => step('restarting', this.stepMs * 0.8)).then(() => {
-            this.version = this.state.latest.version;
+            this.version = version;
             this.state.latest = null;
             this.state.busy = null;
             this.emit();

@@ -62,6 +62,7 @@ Waiting on others:
 On dev, not released:
 
 - Everything after 1.0.0, including the release chain hardening.
+- Pre-releases (beta, or beta and alpha) as a choice in Settings > Updates.
 - Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`), also without an end date. Built and tested with the live link service. Switched off until the join page is live, with the next release.
 - Website redesign. On hold: Douwe may add to it first.
 - Docs redesign with search, a Troubleshooting page and grouped pages. Goes live after the next release, when Douwe says publish. The privacy lines on friend links appear by themselves once `JOIN_PAGE` is set.

@@ -1309,3 +1309,27 @@ test('Animations stop when the window loses focus, or always', async ({page}) =>
     await focus(false);
     await expect(html).not.toHaveClass(/no-motion/);
 });
+
+test('Settings > Updates offers pre-releases only after a choice, and says what a beta waits for', async ({page}) => {
+    const update = {current: '1.1.0-beta.1', stage: 'beta', channel: 'beta', available: false, latest: null, checkedAt: Date.now(), error: null, busy: null, tokenSet: false, canInstall: true};
+    const updates = {enabled: true, auto: false, repo: 'a/b', checkHours: 6, channel: null};
+    const posted = [];
+    await page.route('**/api/update', (r) => r.fulfill({json: update}));
+    await page.route('**/api/settings', async (r) => {
+        if (r.request().method() !== 'POST') return r.fulfill({json: {...await (await r.fetch()).json(), updates}});
+        posted.push(r.request().postDataJSON());
+        Object.assign(updates, posted.at(-1).updates);
+        update.channel = updates.channel;
+        return r.fulfill({json: {updates, saved: true}});
+    });
+    await page.addInitScript(() => localStorage.setItem('sc-settings-section', 'updates'));
+    await page.goto('/#/settings');
+    const pre = page.getByRole('radiogroup', {name: 'Pre-releases'});
+    await expect(pre.getByRole('radio', {name: 'Beta', exact: true})).toBeChecked();
+    await expect(page.getByText(/^Up to date \(/)).toBeVisible();
+    await pre.getByText('None', {exact: true}).click();
+    await expect(pre.getByRole('radio', {name: 'None'})).toBeChecked();
+    expect(posted).toEqual([{updates: {channel: 'stable'}}]);
+    await page.reload();
+    await expect(page.getByText(/^Waiting for the next full release \(/)).toBeVisible();
+});

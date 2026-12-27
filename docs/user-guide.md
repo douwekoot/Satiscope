@@ -95,10 +95,13 @@ figures, resource nodes and collectibles. **Settings > Cache** clears it.
 Options without a place in the app are in the [settings file](settings-file.md).
 
 ## Updates and removal
-<!-- search: uninstall delete remove upgrade version -->
+<!-- search: uninstall delete remove upgrade version beta alpha pre-release test -->
 
 Satiscope looks for a new version every 6 hours. **Settings > Updates** can turn that off, look now, or install updates
 without asking.
+
+**Pre-releases** in the same place adds beta versions, or beta and alpha versions, to the updates you are offered. They
+come out earlier and are less tested. If you choose **None** while you run one, you keep it until the next full release.
 
 To remove Satiscope, use **Installed apps** in Windows Settings. Your settings, history and backups stay in
 `%APPDATA%\Satiscope`.

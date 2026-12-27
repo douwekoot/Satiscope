@@ -32,11 +32,24 @@ Tags use the stored form with a `v` prefix: `v0.1.0-alpha.2`. The existing `v0.1
 
 ## Stages
 
-- **Alpha** (`a`): private. Testers only.
-- **Beta** (`b`): public. Anyone can install it.
+- **Alpha** (`a`): early and least tested. Offered only to people who choose **Beta and alpha**.
+- **Beta** (`b`): nearly done. Offered only to people who choose **Beta** or **Beta and alpha**.
 - **Stable**: the full release, no suffix.
 
-The updater offers only the stage you run or a steadier one: stable gets stable, beta gets beta and stable, alpha gets all.
+**Settings > Updates > Pre-releases** decides what the updater offers (`updates.channel`):
+
+| Choice             | `channel` | Offers                  |
+|--------------------|-----------|-------------------------|
+| **None**           | `stable`  | Full releases           |
+| **Beta**           | `beta`    | Betas and full releases |
+| **Beta and alpha** | `alpha`   | Everything              |
+
+- Without a choice, the channel is the stage you run. So a full release gets full releases only, and a beta you
+  installed yourself keeps getting betas.
+- The updater never goes back to an older version. Choose **None** on a beta and it stays until a newer full release.
+- 1.0.0 and older don't have the setting. They offer the stage you run or a steadier one.
+- A release with a plain number that is marked pre-release on GitHub counts as a beta.
+- Every stage gets the same checksum and signer checks. Once the app is signed, alphas and betas must be signed too.
 
 ## Version lines
 

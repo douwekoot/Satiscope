@@ -24,7 +24,7 @@ export const DEFAULTS = {
     history: {enabled: true, retentionDays: 30, sampleSeconds: 60}, // saved metrics for graphs (src/history.js); retentionDays 0 = off
     forecast: {windowMin: 60, watchMinutes: 240, warnMinutes: 60}, // power outlook thresholds (src/forecast.js)
     server: {}, // dedicated server: host, port, fingerprint, backups, alerts; see src/serverwatch.js SERVER_DEFAULTS
-    updates: {}, // update check and install: enabled, auto, repo, checkHours; see src/updater.js UPDATE_DEFAULTS
+    updates: {}, // update check and install: enabled, auto, repo, checkHours, channel; see src/updater.js UPDATE_DEFAULTS
     share: {}, // sharing with friends: port, autoOffHours, showInventory, expiryDays, cloudflared; see src/share.js SHARE_DEFAULTS
     backups: {}, // local save backups: enabled, intervalMin, keep, dir; see src/backups.js BACKUP_DEFAULTS
     plugins: {}, // plugins: checkList (fetch the curated list), items per plugin id (enabled, granted, settings); see src/plugins/host.js

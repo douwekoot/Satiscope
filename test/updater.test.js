@@ -248,6 +248,100 @@ test('check offers your own stage or a steadier one, never an earlier one', asyn
     assert.equal(await offered('0.1.0-alpha.5', '0.1.0-beta.1'), '0.1.0-beta.1');
 });
 
+const mkUpdater = (opts, version, list, deps = {}) => new Updater(opts, {
+    version, logFile: null, tokenStore: store(), canInstall: true, fetchFn: fakeFetch(list), ...deps,
+});
+const settled = () => new Promise((r) => setTimeout(r, 20));
+
+test('the chosen channel decides what is offered, whatever you run', async () => {
+    const all = ['1.0.0', '1.1.0-alpha.1', '1.1.0-beta.1', '1.2.0-alpha.1'];
+    const offered = async (channel, version, list = all) =>
+        (await mkUpdater({channel}, version, list.map((v) => release(v))).check()).latest?.version ?? null;
+    assert.equal(await offered('stable', '1.0.0'), null);
+    assert.equal(await offered('beta', '1.0.0'), '1.1.0-beta.1');
+    assert.equal(await offered('alpha', '1.0.0'), '1.2.0-alpha.1');
+    // Opted out while running a beta: never back to 1.0.0, only on to the next full release.
+    assert.equal(await offered('stable', '1.1.0-beta.1'), null);
+    assert.equal(await offered('stable', '1.1.0-beta.1', [...all, '1.0.1', '1.1.0-beta.2']), null);
+    assert.equal(await offered('stable', '1.1.0-beta.1', [...all, '1.1.0-beta.2', '1.1.0']), '1.1.0');
+    // A choice outlives the full release: a beta user on 1.1.0 is offered the next beta.
+    assert.equal(await offered('beta', '1.1.0', [...all, '1.2.0-beta.1']), '1.2.0-beta.1');
+});
+
+test('without a choice, or with a wrong one in the config file, the channel is the stage you run', () => {
+    for (const channel of [null, undefined, 'nightly']) {
+        assert.equal(mkUpdater({channel}, '1.0.0', []).info().channel, 'stable');
+        assert.equal(mkUpdater({channel}, '1.1.0-beta.1', []).info().channel, 'beta');
+        assert.equal(mkUpdater({channel}, '1.1.0-alpha.1+dev.abc', []).info().channel, 'alpha');
+    }
+    assert.deepEqual(cleanUpdateSettings({channel: 'beta'}), {channel: 'beta'});
+    for (const bad of ['nightly', null, 1]) assert.throws(() => cleanUpdateSettings({channel: bad}), /channel/);
+});
+
+test('a plain version still marked pre-release on GitHub is not offered as a full release', async () => {
+    const list = [{...release('1.1.0'), prerelease: true}];
+    assert.equal((await mkUpdater({}, '1.0.0', list).check()).available, false);
+    assert.equal((await mkUpdater({channel: 'beta'}, '1.0.0', list).check()).latest.version, '1.1.0');
+});
+
+test('opting in looks at once but never installs from the click; opting out drops the found version', async () => {
+    let launched = 0;
+    const u = mkUpdater({auto: true, channel: 'stable'}, '1.0.0', [release('1.1.0-beta.1')], {
+        dir: mkdtempSync(path.join(tmpdir(), 'upd-')), launch: () => {
+            launched++;
+        }
+    });
+    u.setOptions({channel: 'beta'});
+    await settled();
+    assert.equal(u.info().latest.version, '1.1.0-beta.1');
+    assert.equal(launched, 0);
+    u.setOptions({channel: 'stable'});
+    assert.equal(u.info().available, false);
+    await settled();
+    assert.equal(u.info().available, false);
+    await assert.rejects(u.install(), /No update/);
+    u.stop();
+});
+
+test('opting out during a download stops before the installer runs', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'upd-'));
+    let launched = false;
+    const u = mkUpdater({channel: 'beta'}, '1.0.0', [release('1.1.0-beta.1')], {
+        dir, launch: () => {
+            launched = true;
+        }
+    });
+    await u.check();
+    const p = u.install();
+    u.setOptions({channel: 'stable'});
+    await assert.rejects(p, /no longer allows/);
+    assert.equal(launched, false);
+    assert.equal(existsSync(path.join(dir, 'Satiscope-Setup-1.1.0-beta.1.exe')), false);
+    u.stop();
+});
+
+test('the checksum and signer checks hold for every stage', async () => {
+    const signed = {status: 'Valid', subject: 'CN=SignPath Foundation'};
+    for (const [channel, version] of [['stable', '1.1.0'], ['beta', '1.1.0-beta.1'], ['alpha', '1.1.0-alpha.1']]) {
+        let launched = false;
+        const mk = async (rel, fetchOpts, theirs) => {
+            const u = mkUpdater({channel}, '1.0.0', [], {
+                dir: mkdtempSync(path.join(tmpdir(), 'upd-')), exe: 'mine.exe', fetchFn: fakeFetch([rel], fetchOpts),
+                signature: async (f) => (f === 'mine.exe' ? signed : theirs), launch: () => {
+                    launched = true;
+                }
+            });
+            await u.check();
+            assert.equal(u.info().latest.version, version);
+            return u.install();
+        };
+        await assert.rejects(mk(release(version), {badSum: true}, signed), /does not match/);
+        await assert.rejects(mk(release(version, {sums: false}), {}, signed), /sha256/);
+        await assert.rejects(mk(release(version), {}, {status: 'NotSigned', subject: ''}), /not signed like this app/);
+        assert.equal(launched, false, version);
+    }
+});
+
 test('the request limit of GitHub is not called a private repo', async () => {
     const error = async (status, headers) => (await new Updater({}, {
         version: '0.1.0', logFile: null, tokenStore: store(), fetchFn: async () => new Response('', {status, headers}),

@@ -62,6 +62,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - `main` is the default branch and only gets releases. (2026-12-25)
 - Merges, releases, deletes and new public artifacts need Douwe's typed OK.
 - 1.0.0 was released on 2026-12-25, straight after 0.1-a2. There was no alpha 3. (2026-12-25)
+- Pre-releases are opt-in in Settings > Updates, for betas or for betas and alphas. Turning it off never downgrades. (2026-12-27)
 - cloudflared installs with one click from a built-in system plugin. Without it, the Multiplayer tab says the plugin is not installed and offers the button. (2026-12-13)
 - Signing: use SignPath Foundation. Fallback is a Certum open source certificate, since Azure is not usable. (2026-12-12) The repo is public and the application is sent; 1.0.0 is not signed. (2026-12-25)
 - The installer has its own screens on top of Inno Setup. The world map and icons are always downloaded, without an option. (2026-12-24)

@@ -247,6 +247,18 @@ function AlertsSection() {
     );
 }
 
+const CHANNELS = [
+    {value: 'stable', label: 'None'},
+    {value: 'beta', label: 'Beta'},
+    {value: 'alpha', label: 'Beta and alpha'},
+];
+
+/* You run a less steady version than you chose: it stays until a newer version of the chosen kind is out. */
+function waitingFor({stage, channel}) {
+    if (channel === 'stable' && stage !== 'stable') return 'full release';
+    return channel === 'beta' && stage === 'alpha' ? 'beta or full release' : null;
+}
+
 /* Updates: look for a newer version on GitHub Releases (src/updater.js). Installing works only in the installed app. */
 function UpdatesSection() {
     const {message} = AntApp.useApp();
@@ -281,7 +293,7 @@ function UpdatesSection() {
             : update.busy === 'installing' ? 'Installing.'
                 : update.error ? update.error
                     : update.available ? `Version ${update.latest.version} is available.`
-                        : update.checkedAt ? `Up to date (${when(update.checkedAt)})` : 'Not checked yet.';
+                        : update.checkedAt ? `${waitingFor(update) ? `Waiting for the next ${waitingFor(update)}` : 'Up to date'} (${when(update.checkedAt)})` : 'Not checked yet.';
 
     const actions = [
         <Button key="check" size="small" icon={<SyncOutlined/>} loading={busy === 'check' || update.busy === 'checking'}
@@ -306,6 +318,10 @@ function UpdatesSection() {
                        onChange={(enabled) => save({enabled})}/>
             <SwitchRow id="upd-auto" label="Install updates without asking" checked={o.auto}
                        disabled={!o.enabled || !update.canInstall} onChange={(auto) => save({auto})}/>
+            <Row id="upd-channel" label="Pre-releases">
+                <Segmented id="upd-channel" aria-label="Pre-releases" size="small" value={o.channel ?? update.channel}
+                           options={CHANNELS} disabled={working} onChange={(channel) => save({channel})}/>
+            </Row>
             <Row id="upd-token" label="GitHub token (read-only)" wide>
                 <Flex gap={8}>
                     <Input.Password id="upd-token" value={token} autoComplete="off"
