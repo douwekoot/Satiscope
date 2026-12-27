@@ -59,9 +59,7 @@ p{text-wrap:pretty}
 .item{scroll-margin-top:49px;display:grid;grid-template-columns:var(--cols);gap:24px var(--gap);padding:0 var(--g);margin:104px 0 0;align-items:start}
 .item p{margin-top:12px;max-width:34em}
 .item.wide figcaption{grid-column:1/-1;display:grid;grid-template-columns:var(--cols);gap:0 var(--gap);align-items:baseline}.item.wide figcaption p{margin:0}.item.wide img{grid-column:1/-1}
-.item.bleed{padding:0;row-gap:32px}.item.bleed figcaption{padding:0 var(--g)}
-/* the Map's two shots, zoomed in and zoomed out: side by side, below each other on narrow windows */
-body{--shot:min(34.6vw,800px)}#map img,.map-world{width:calc(50% - 6px);height:var(--shot);object-fit:cover}.map-world{margin:calc(var(--shot)*-1) 0 0 auto}
+.item.bleed{padding:0;row-gap:32px}.item.bleed figcaption{padding:0 var(--g)}#map img{height:clamp(380px,37vw,760px);object-fit:cover}
 .sub+.item{margin-top:40px}
 .teal .belt{margin-top:112px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);padding:40px var(--g) 0}.pair figure{display:flex;flex-direction:column;gap:28px}.pair p{margin-top:12px;max-width:34em}.pair img{margin-top:auto}
@@ -72,11 +70,11 @@ dl div{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,7fr);gap:4px 32
 dt{font-weight:600}dd{color:var(--t2);max-width:42em}dd a{color:var(--text)}
 #get .copy{padding-top:80px;display:flex;flex-wrap:wrap;gap:24px 40px;align-items:center;justify-content:space-between}#get .row{margin:0}#get .scene{margin-top:56px}
 .foot{padding:32px var(--g);color:var(--t2);font-size:14px;display:flex;flex-wrap:wrap;gap:12px 32px}.foot nav{display:flex;flex-wrap:wrap;gap:8px 28px;margin-left:auto}
-@media(max-width:1000px){body{--shot:clamp(420px,69vw,692px)}#map img,.map-world{width:100%}.map-world{margin:12px 0 0}body{--gap:40px;--cols:minmax(0,1fr)}.item.wide figcaption{row-gap:12px}.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){body{--gap:40px;--cols:minmax(0,1fr)}.item.wide figcaption{row-gap:12px}.pair{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
 body{--top:clamp(540px,88svh,720px);--g:20px;font-size:16px}.bar{height:52px}.bar a{padding:0 14px}.bar .logo{padding-left:14px}.logo span{display:none}.bar nav,.bar nav a{border:0}.bar nav a{padding:0 9px}
 #top{min-height:var(--top);padding-top:52px}.copy{padding-top:28px}h1{font-size:10vw}.sentence{font-size:17px;margin-top:12px}
-.intro,.purple .intro{padding:64px var(--g) 36px}.item{margin-top:64px;row-gap:20px}.teal .intro{padding-bottom:0}.sub{font-size:17px;padding:12px var(--g) 36px;min-height:0}.sub+.item{margin-top:32px}.item p,.pair p{margin-top:8px}
+.intro,.purple .intro{padding:64px var(--g) 36px}.item{margin-top:64px;row-gap:20px}.teal .intro{padding-bottom:0}.sub{font-size:17px;padding:12px var(--g) 36px;min-height:0}.sub+.item{margin-top:32px}.item p,.pair p{margin-top:8px}#map img{height:340px;object-position:27% 50%}
 /* the diagram keeps a readable size and scrolls sideways */
 .scroll{grid-column:1/-1;overflow-x:auto;margin:0 calc(var(--g)*-1);padding:0 var(--g)}.scroll img{width:860px;max-width:none}.bleed .scroll{margin:0;padding:0}
 .teal .belt,.purple .belt{margin-top:64px}.pair{padding-top:32px;gap:56px}.pair figure{gap:20px}
@@ -95,7 +93,6 @@ body{--top:clamp(540px,88svh,720px);--g:20px;font-size:16px}.bar{height:52px}.ba
 <p class="sub">Satiscope reads your game while you play and shows what runs, what stopped and why.</p>
 <figure class="item wide bleed" id="dashboard"><figcaption><h3>Dashboard</h3><p>You get a notification when a fuse trips or a train derails. The list shows what each problem costs you, and opening one shows how to fix it.</p></figcaption><div class="scroll" tabindex="0" role="region" aria-label="The Dashboard page"><img loading="lazy" decoding="async" src="img/dashboard-full.webp" width="2880" height="1600" alt="The Dashboard page: three machines without power in the orange band, the problem list, and the selected problem with its machines on a small map"></div></figure>
 <figure class="item wide bleed" id="map"><figcaption><h3>Map</h3><p>Areas, machines, trains, belts, pipes, power lines and customizable networks with your own pins and drawings.</p></figcaption><img loading="lazy" decoding="async" src="img/map-close.webp" width="2880" height="1050" alt="The map with factory areas, rail lines between stations and a stopped train"></figure>
-<img class="map-world" loading="lazy" decoding="async" src="img/map-world.webp" width="1820" height="1260" alt="The map zoomed out: eight factories across the world, joined by rail and power lines, with trains on the way">
 <figure class="item" id="doctor"><figcaption><h3>Doctor</h3><p>Satiscope traces a starved or backed-up line to its cause and works out the rate to add or the clock to set. Inefficiency is humanity's greatest sin!</p></figcaption><img loading="lazy" decoding="async" src="img/diagnosis.webp" width="1384" height="920" alt="A diagnosis: 25.1 Copper Ore per minute runs 1 of 3 Smelters, with two fixes to pick from"></figure>
 <figure class="item wide" id="overview"><figcaption><h3>Overview</h3><p>Rates from ore to end product, for the whole world or a specific factory.</p></figcaption><div class="scroll" tabindex="0" role="region" aria-label="Flow diagram"><img loading="lazy" decoding="async" src="img/flow-close.webp" width="2632" height="1040" alt="A diagram of items from ore to end product with Copper Ingot picked"></div></figure>
 <figure class="item" id="timeline"><figcaption><h3>Timeline</h3><p>Fuse trips, derailed trains, full storage and new machines, with the time and the place.</p></figcaption><img loading="lazy" decoding="async" src="img/events.webp" width="1584" height="548" alt="A list of events: a derailed train, tripped fuses, new machines and a full storage"></figure>
@@ -130,9 +127,10 @@ const still=matchMedia('(prefers-reduced-motion:reduce)').matches,$=(q)=>documen
 const r=(x,y,w,h,f='currentColor')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
 const mob=()=>innerWidth<=760;
 let W,U,ore,smoke=[],train,seen=new Set(),clock=3,last=0;
-// The factory behind the belt, on a pixel grid of p. Every shape: x from the right edge, then blocks [dx, bottom, w, h].
+// The skylines behind the belt and the train, on a pixel grid of p. Every shape: x from the right edge, then blocks [dx, bottom, w, h].
 const FAR='#f36500',NEAR='#e65c00';
-const sky=(by,p)=>[
+const sky=(l,by,p)=>l.map(([f,x,b])=>b.map(([dx,y,w,h])=>r(W-(x-dx)*p,by-(y+h)*p,w*p+.5,h*p+.5,f)).join('')).join('');
+const plant=()=>[
  [FAR,150,[[0,0,30,9],[2,9,6,3],[12,9,6,3],[22,9,6,3]]],            // hall with a sawtooth roof
  [FAR,112,[[0,0,3,30],[-1,28,5,2],[7,0,3,24],[6,22,5,2],[-3,0,16,6]]], // two chimneys
  [FAR,mob()?16:86,[[0,0,26,4],[3,4,20,4],[7,8,12,6],[10,14,6,16],[12,30,2,160],[8,26,10,2]]], // the elevator, its cable leaves the picture
@@ -140,10 +138,18 @@ const sky=(by,p)=>[
  [FAR,14,[[0,0,18,18],[3,18,3,10],[2,27,5,1],[11,18,3,6]]],
  [NEAR,136,[[0,0,12,5],[12,0,20,3],[30,0,2,12],[26,11,10,1]]],
  [NEAR,70,[[0,0,22,6],[4,6,4,3],[14,6,4,3]]],
- [NEAR,32,[[0,0,30,4],[6,4,18,3]]]].map(([f,x,b])=>b.map(([dx,y,w,h])=>r(W-(x-dx)*p,by-(y+h)*p,w*p+.5,h*p+.5,f)).join('')).join('');
+ [NEAR,32,[[0,0,30,4],[6,4,18,3]]]];
+// The depot the train runs through: a power line all along, a crane over containers, silos and a station roof.
+const PYLON=[[-3,0,2,8],[3,0,2,8],[-2,8,2,7],[2,8,2,7],[0,15,2,11],[-6,22,14,1],[-4,18,10,1]],WIRE=[[8,21.4,5,.5],[13,20.7,7,.5],[20,20.2,10,.5],[30,20.7,7,.5],[37,21.4,5,.5]];
+const depot=(n)=>[
+ ...Array.from({length:Math.ceil(n/48)+1},(_,i)=>[FAR,i*48+30,[...PYLON,...WIRE]]),
+ [FAR,mob()?200:n*.93,[[0,0,20,6],[2,6,16,6],[4,12,12,7],[3,19,14,2]]], // cooling tower
+ [NEAR,mob()?72:n*.76,[[0,0,2,17],[26,0,2,17],[-5,17,40,2],[9,14,5,3],[11,9,1,5],[4,0,9,4],[14,0,9,4],[8,4,9,4]]], // crane and containers
+ [NEAR,mob()?200:n*.5,[[0,0,8,19],[1,19,6,1],[10,0,8,19],[11,19,6,1],[20,0,8,14],[21,14,6,1],[8,16,2,1],[18,11,2,1]]], // silos
+ [NEAR,mob()?28:n*.29,[[0,0,2,12],[14,0,2,12],[28,0,2,12],[42,0,2,12],[-3,12,50,2],[1,14,42,1],[19,15,6,4]]]]; // station roof
 function belt(){const m=mob(),G=Math.max(40,(W-1728)/2),sw=m?W*.17:U*1.3,gap=m?W*.04:U*.7,x0=m?W-(sw+gap)*4+gap*.2:W-G-(sw+gap)*4+gap,by=U*(m?2.5:2.55),sh=sw*1.05,b=m?12:U*.22,H=by+(m?b:U*.7),p=m?W/78:Math.max(8,W/165);
  const mi=m?W*.03:G,mw=m?W*.13:U*1.7,mh=m?sh*1.75:sh*1.4,z=m?11:U*.28,g=m?52:U*.75;
- let o=sky(by,p)+r(0,by,W,b);smoke=[];
+ let o=sky(plant(),by,p)+r(0,by,W,b);smoke=[];
  if(!m)for(let x=U*.45;x<W;x+=U)o+=r(x,by+b,U*.1,U*.5);
  for(let i=0;i<4;i++){const x=x0+i*(sw+gap),y=by-sh-U*.42;o+=r(x+sw*.42,by-U*.42,sw*.16,U*.42)+r(x,y,sw,sh)+r(x+sw*.12,y-sh*.34,sw*.2,sh*.36)+r(x+sw*.24,y+sh*.4,sw*.52,sh*.36,'#ffd9b8');
   for(let k=0;k<3;k++){o+=`<rect class="sm" fill="currentColor"/>`;smoke.push([x+sw*.14,y-sh*.4,sw*.16,k])}}
@@ -151,7 +157,7 @@ function belt(){const m=mob(),G=Math.max(40,(W-1728)/2),sw=m?W*.17:U*1.3,gap=m?W
  o+='<g id="ore">';for(let x=mi+mw-z;x<W+g;x+=g)o+=r(x,by-z,z,z,'#7a2f12');o+='</g>';
  o+=r(mi,by-mh*.45,mw,mh*.45)+r(mi+mw*.3,by-mh,mw*.4,mh*.6)+r(mi+mw*.1,by-mh,mw*.8,mh*.07);
  const v=$('#top .scene');draw(v,H,o);ore={e:$('#ore'),g};smoke=[...v.querySelectorAll('.sm')].map((e,i)=>[e,...smoke[i]])}
-function rail(){const m=mob(),H=U*(m?2.1:2.6),y=H-U*.55,st=m?18:U*.4,s=m?W*.24:U*2.3,hh=s*.46;let o=r(0,y+(m?14:22),W,U,'#1a1a1c')+r(0,y,W,m?6:10);
+function rail(){const m=mob(),H=U*(m?2.1:2.6),y=H-U*.55,st=m?18:U*.4,s=m?W*.24:U*2.3,hh=s*.46,p=m?W/70:Math.min(8,Math.max(7,W/185));let o=sky(depot(W/p),y,p)+r(0,y+(m?14:22),W,U,'#1a1a1c')+r(0,y,W,m?6:10);
  for(let x=0;x<W;x+=st)o+=r(x,y+(m?6:10),st*.45,m?8:12);
  const wh=x=>r(x+s*.1,0,s*.2,s*.08)+r(x+s*.7,0,s*.2,s*.08),q=s*.2;
  const crate=x=>r(x,-hh*.55-q,q,q,'#ffd9b8')+r(x,-hh*.55-q*.65,q,q*.2)+r(x+q*.4,-hh*.55-q*.75,q*.2,q*.4);
