@@ -20,8 +20,8 @@
 @font-face{font-family:"Roboto Flex";font-style:normal;font-weight:100 1000;font-stretch:25% 151%;font-display:swap;src:url(fonts/roboto-flex-latin-ext-standard-normal.woff2) format("woff2");unicode-range:U+0100-024F,U+0259,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20CF,U+2C60-2C7F,U+A720-A7FF}
 :root{color-scheme:dark;--ground:#1a1a1c;--raised:#28282c;--border:#303034;--text:#f5f5f5;--t2:#d4d4d4;--orange:#ff6f00;--ink:#1d1d1d;--teal:#1f5b69;--purple:#4a3a66}
 *{box-sizing:border-box;min-width:0;margin:0}
-/* --g is the page margin: 40 px, with content at most 1520 px wide. Text sits in the left column of --cols on every row. */
-body{--g:max(40px,calc((100vw - 1520px)/2));--cols:minmax(0,4fr) minmax(0,8fr);--gap:64px;background:var(--ground);color:var(--text);font:400 17px/1.5 "Roboto Flex",Roboto,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+/* --g is the page margin: 40 px, with content at most 1728 px wide. Text sits in the left column of --cols on every row. */
+body{--g:max(40px,calc((100vw - 1728px)/2));--cols:minmax(0,4fr) minmax(0,8fr);--gap:64px;background:var(--ground);color:var(--text);font:400 17px/1.5 "Roboto Flex",Roboto,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
 img{display:block;width:100%;height:auto;background:#1f1f22}
 :focus-visible{outline:3px solid var(--text);outline-offset:3px}
@@ -33,16 +33,16 @@ p{text-wrap:pretty}
 .bar{position:fixed;z-index:5;inset:0 0 auto;height:49px;border-bottom:1px solid var(--border);display:flex;background:var(--ground);font-size:15px}
 .bar a{display:flex;align-items:center;padding:0 18px;text-decoration:none}
 .logo{gap:10px;font-weight:600;font-size:16px}.logo svg{width:32px;height:32px}
-.bar nav{display:flex;margin-left:auto}.bar nav a{color:var(--t2)}.bar nav a:hover{color:var(--text);background:var(--raised)}
+.bar nav{display:flex;margin-left:auto;border-left:1px solid var(--border)}.bar nav a{color:var(--t2);border-right:1px solid var(--border)}.bar nav a:hover{color:var(--text);background:var(--raised)}
 .bar .dl{background:var(--text);color:var(--ink);font-weight:600}.bar .dl:hover{background:#fff}
 .orange{background:var(--orange);color:var(--ink);overflow:hidden}.orange :focus-visible{outline-color:var(--ink)}
-.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;font-size:16px;font-weight:600;text-decoration:none;background:var(--ink);color:var(--text)}.btn:hover{background:#000}
 .btn.s{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}.btn.s:hover{background:var(--ink);color:var(--text)}
-#top{position:relative;min-height:clamp(640px,88vh,820px);padding-top:49px;display:flex;flex-direction:column}
-.copy{position:relative;z-index:1;padding:clamp(48px,11vh,112px) var(--g) 0}
+#top{position:relative;min-height:clamp(660px,84vh,800px);padding-top:49px;display:flex;flex-direction:column}
+.copy{position:relative;z-index:1;padding:clamp(48px,11vh,120px) var(--g) 0}
 .sentence{font-size:19px;line-height:1.4;margin-top:16px}
-.ledge{height:36px;background:var(--ink)}
+.ledge{height:50px;background:var(--ground)}
 .scene{display:block;width:100%;margin-top:auto;overflow:visible}
 /* The belt under a section carries what the factory has made so far: ingots, then crates. The train takes them away. */
 .belt{height:40px;overflow:hidden;border-bottom:12px solid var(--ink)}
@@ -53,7 +53,7 @@ p{text-wrap:pretty}
 .teal p,.purple p{color:var(--soft)}
 /* one pixel per tile, drawn by the script; the colour below it is enough without */
 .teal,.purple{position:relative;isolation:isolate;overflow:clip}.tiles{position:absolute;z-index:-1;left:0;top:0;width:100%;image-rendering:pixelated}
-.intro{padding:112px var(--g) 0}
+.intro{padding:160px var(--g) 0}.purple .intro{padding-top:120px}
 .item{scroll-margin-top:49px;display:grid;grid-template-columns:var(--cols);gap:24px var(--gap);padding:0 var(--g);margin:104px 0 0;align-items:start}
 .item p{margin-top:12px;max-width:34em}
 .item.wide figcaption{grid-column:1/-1;display:grid;grid-template-columns:var(--cols);gap:0 var(--gap);align-items:baseline}.item.wide figcaption p{margin:0}.item.wide img{grid-column:1/-1}
@@ -70,16 +70,16 @@ dt{font-weight:600}dd{color:var(--t2);max-width:42em}dd a{color:var(--text)}
 .foot{padding:32px var(--g);color:var(--t2);font-size:14px;display:flex;flex-wrap:wrap;gap:12px 32px}.foot nav{display:flex;flex-wrap:wrap;gap:8px 28px;margin-left:auto}
 @media(max-width:1000px){body{--gap:40px;--cols:minmax(0,1fr)}.item.wide figcaption{row-gap:12px}.pair{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
-body{--g:20px;font-size:16px}.bar{height:52px}.bar a{padding:0 14px}.bar .logo{padding-left:14px}.logo span{display:none}.bar nav a{padding:0 9px}
-#top{min-height:clamp(540px,88svh,720px);padding-top:52px}.copy{padding-top:32px}h1{font-size:10vw}.sentence{font-size:17px;margin-top:12px}
-.intro{padding-top:64px}.item{margin-top:64px;row-gap:20px}.intro+.item{margin-top:40px}.item p,.pair p{margin-top:8px}#map img{height:340px;object-position:36% 60%}
+body{--g:20px;font-size:16px}.bar{height:52px}.bar a{padding:0 14px}.bar .logo{padding-left:14px}.logo span{display:none}.bar nav,.bar nav a{border:0}.bar nav a{padding:0 9px}
+#top{min-height:clamp(540px,88svh,720px);padding-top:52px}.copy{padding-top:28px}h1{font-size:10vw}.sentence{font-size:17px;margin-top:12px}
+.intro,.purple .intro{padding-top:64px}.item{margin-top:64px;row-gap:20px}.intro+.item{margin-top:40px}.item p,.pair p{margin-top:8px}#map img{height:340px;object-position:36% 60%}
 /* the diagram keeps a readable size and scrolls sideways */
 .scroll{grid-column:1/-1;overflow-x:auto;margin:0 calc(var(--g)*-1);padding:0 var(--g)}.scroll img{width:860px;max-width:none}.bleed .scroll{margin:0;padding:0}
 .teal .belt,.purple .belt{margin-top:64px}.pair{padding-top:40px;gap:56px}.pair figure{gap:20px}
 .part{padding-top:64px}.part:last-child{padding-bottom:72px}dl div{grid-template-columns:minmax(0,1fr)}#get .copy{padding-top:56px}.foot nav{margin:0}}
 @media(min-width:761px){.scroll{grid-column:1/-1}
 /* the whole-page shots stay a bit smaller than the page, so one fits on a laptop screen */
-#dashboard .scroll,#resources .scroll{padding:0 var(--g)}#dashboard img,#resources img{width:88%;margin-left:auto}}
+#dashboard .scroll,#resources .scroll{padding:0 var(--g)}#dashboard img,#resources img{width:88%;max-width:1340px;margin-left:auto}}
 @media(max-width:400px){.bar a{padding:0 10px}.bar .logo{padding:0 8px 0 10px}.bar nav a{padding:0 6px;font-size:14px}}
 .teal .belt{--item:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 28' shape-rendering='crispEdges'><path fill='%23ffb37a' d='M20 14h24v7H20z'/><path fill='%23e8923a' d='M13 21h38v7H13z'/></svg>")}.purple .belt{--item:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 28' shape-rendering='crispEdges'><path fill='%23ff8a2b' d='M16 2h32v26H16z'/><path fill='%231d1d1d' d='M16 12h32v5H16zM29 9h6v11h-6z'/></svg>")}
 </style></head><body>
@@ -123,7 +123,7 @@ body{--g:20px;font-size:16px}.bar{height:52px}.bar a{padding:0 14px}.bar .logo{p
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches,$=(q)=>document.querySelector(q);
 const r=(x,y,w,h,f='currentColor')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
 const mob=()=>innerWidth<=760;
-let W,U,items=[],smoke=[],train,seen=new Set(),clock=3,last=0;
+let W,U,ore,smoke=[],train,seen=new Set(),clock=3,last=0;
 // The factory behind the belt, on a pixel grid of p. Every shape: x from the right edge, then blocks [dx, bottom, w, h].
 const FAR='#f36500',NEAR='#e65c00';
 const sky=(by,p)=>[
@@ -135,16 +135,16 @@ const sky=(by,p)=>[
  [NEAR,136,[[0,0,12,5],[12,0,20,3],[30,0,2,12],[26,11,10,1]]],
  [NEAR,70,[[0,0,22,6],[4,6,4,3],[14,6,4,3]]],
  [NEAR,32,[[0,0,30,4],[6,4,18,3]]]].map(([f,x,b])=>b.map(([dx,y,w,h])=>r(W-(x-dx)*p,by-(y+h)*p,w*p+.5,h*p+.5,f)).join('')).join('');
-function belt(){const m=mob(),G=Math.max(40,(W-1520)/2),sw=m?W*.17:U*1.3,gap=m?W*.04:U*.7,x0=m?W-(sw+gap)*4+gap*.2:W-G-(sw+gap)*4+gap,by=U*2.55,sh=sw*1.05,b=m?12:U*.22,p=m?W/78:Math.max(8,W/165);
- const mi=m?W*.03:G,mw=m?W*.13:U*1.7,mh=m?sh*1.75:sh*1.4,z=m?11:Math.round(U*.28);
- let o=sky(by,p);smoke=[];items=[];const mach=[];
- o+=r(0,by,W,U*3,'#1d1d1d');
- o+=r(mi,by-mh*.45,mw,mh*.45)+r(mi+mw*.3,by-mh,mw*.4,mh*.6)+r(mi+mw*.1,by-mh,mw*.8,mh*.07);
- for(let i=0;i<4;i++){const x=x0+i*(sw+gap),y=by-sh-U*.42;mach.push(x+sw/2);o+=r(x+sw*.42,by-U*.42,sw*.16,U*.42)+r(x,y,sw,sh)+r(x+sw*.12,y-sh*.34,sw*.2,sh*.36)+r(x+sw*.24,y+sh*.4,sw*.52,sh*.36,'#ffd9b8');
+function belt(){const m=mob(),G=Math.max(40,(W-1728)/2),sw=m?W*.17:U*1.3,gap=m?W*.04:U*.7,x0=m?W-(sw+gap)*4+gap*.2:W-G-(sw+gap)*4+gap,by=U*(m?2.5:2.55),sh=sw*1.05,b=m?12:U*.22,H=by+(m?b:U*.7),p=m?W/78:Math.max(8,W/165);
+ const mi=m?W*.03:G,mw=m?W*.13:U*1.7,mh=m?sh*1.75:sh*1.4,z=m?11:U*.28,g=m?52:U*.75;
+ let o=sky(by,p)+r(0,by,W,b);smoke=[];
+ if(!m)for(let x=U*.45;x<W;x+=U)o+=r(x,by+b,U*.1,U*.5);
+ for(let i=0;i<4;i++){const x=x0+i*(sw+gap),y=by-sh-U*.42;o+=r(x+sw*.42,by-U*.42,sw*.16,U*.42)+r(x,y,sw,sh)+r(x+sw*.12,y-sh*.34,sw*.2,sh*.36)+r(x+sw*.24,y+sh*.4,sw*.52,sh*.36,'#ffd9b8');
   for(let k=0;k<3;k++){o+=`<rect class="sm" fill="currentColor"/>`;smoke.push([x+sw*.14,y-sh*.4,sw*.16,k])}}
- // ore leaves the miner; each machine smelts every fourth piece
- const g=m?46:U*1.1,n=Math.ceil((W-mi-mw)/g/4)*4+4;for(let i=0;i<n;i++)o+=`<g class="it"><rect y="${-z}" width="${z}" height="${z}" fill="#7a2f12"/><g><rect x="${-z*.25}" y="${-z*.5}" width="${z*1.5}" height="${z*.5}" fill="#ffd9b8"/><rect y="${-z}" width="${z}" height="${z*.5}" fill="#fff1e3"/></g></g>`;
- const v=$('#top .scene');draw(v,by+b,o);items=[...v.querySelectorAll('.it')].map((e,i)=>({e,x:-i*g,m:mach[i%4]}));items.from=mi+mw-z;items.span=n*g;items.y=by;smoke=[...v.querySelectorAll('.sm')].map((e,i)=>[e,...smoke[i]])}
+ // the ore comes out from behind the miner
+ o+='<g id="ore">';for(let x=mi+mw-z;x<W+g;x+=g)o+=r(x,by-z,z,z,'#7a2f12');o+='</g>';
+ o+=r(mi,by-mh*.45,mw,mh*.45)+r(mi+mw*.3,by-mh,mw*.4,mh*.6)+r(mi+mw*.1,by-mh,mw*.8,mh*.07);
+ const v=$('#top .scene');draw(v,H,o);ore={e:$('#ore'),g};smoke=[...v.querySelectorAll('.sm')].map((e,i)=>[e,...smoke[i]])}
 function rail(){const m=mob(),H=U*(m?2.1:2.6),y=H-U*.55,st=m?18:U*.4,s=m?W*.24:U*2.3,hh=s*.46;let o=r(0,y+(m?14:22),W,U,'#1a1a1c')+r(0,y,W,m?6:10);
  for(let x=0;x<W;x+=st)o+=r(x,y+(m?6:10),st*.45,m?8:12);
  const wh=x=>r(x+s*.1,0,s*.2,s*.08)+r(x+s*.7,0,s*.2,s*.08),q=s*.2;
@@ -154,7 +154,7 @@ function rail(){const m=mob(),H=U*(m?2.1:2.6),y=H-U*.55,st=m?18:U*.4,s=m?W*.24:U
  draw($('#get .scene'),y+(m?14:22),o);train={e:$('#tr'),y:y-s*.08,l:s*3.3}}
 function draw(v,H,o){v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.style.height=H+'px';v.innerHTML=o}
 function frame(t){
- if(seen.has('top')){const d=t*(mob()?40:75);for(const i of items){const x=items.from+((d+i.x)%items.span+items.span)%items.span;i.e.setAttribute('transform',`translate(${x} ${items.y})`);const k=i.e.children;k[0].style.display=x<i.m?'':'none';k[1].style.display=x<i.m?'none':''}
+ if(seen.has('top')){ore.e.setAttribute('transform',`translate(${t*(mob()?40:75)%ore.g} 0)`);
   for(const[e,x,y,z,k]of smoke){const a=(t*.5+k/3+x*.013)%1,w=z*(.8+a*.7);e.setAttribute('x',x+(k%2?z*.3:-z*.1));e.setAttribute('y',y-w-a*z*3.4);e.setAttribute('width',w);e.setAttribute('height',w);e.setAttribute('opacity',a<.55?.55:.28)}}
  if(seen.has('get')){const X=still?W*.6:(W*.62+(t-3)*W*.1)%(W+train.l)-train.l*.02;train.e.setAttribute('transform',`translate(${X} ${train.y})`)}}
 function loop(n){if(n-last>33){clock+=Math.min(.1,(n-last)/1000);last=n;frame(clock)}if(seen.size)requestAnimationFrame(loop);else last=0}
