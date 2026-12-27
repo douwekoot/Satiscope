@@ -25,7 +25,7 @@ function service() {
 /** The address the join page's button gets for a link, with the directory switched on. */
 async function open(link, dir, {agent = 'Linux', storage = new Map()} = {}) {
     const els = {to: {}, go: {addEventListener: (_, f) => (els.go.click = f)}, app: {hidden: true}, bad: {hidden: false}, ok: {hidden: true}};
-    await vm.runInNewContext(page.replace("var DIRECTORY = '';", `var DIRECTORY = '${URL_}';`), {
+    await vm.runInNewContext(page.replace(/var DIRECTORY = '[^']*';/, `var DIRECTORY = '${URL_}';`), {
         URLSearchParams, TextEncoder, TextDecoder, Uint8Array, crypto: globalThis.crypto, atob, btoa, AbortSignal, fetch: dir.fetch,
         location: {hash: new URL(link).hash, pathname: '/join/'},
         history: {replaceState() {}}, navigator: {userAgent: agent},

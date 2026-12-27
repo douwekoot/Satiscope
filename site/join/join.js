@@ -3,7 +3,7 @@
 // accepted, and the friend has to press the button, because anyone can make a tunnel.
 // With a link directory (src/directory.js) the host's current address is looked up first.
 (async function () {
-    var DIRECTORY = ''; // the same address as src/directory.js; also add it to connect-src in index.html
+    var DIRECTORY = 'https://satiscope-links-j4wzfm7m3a-ez.a.run.app'; // the same address as src/directory.js; also add it to connect-src in index.html
     var q = new URLSearchParams(location.hash.slice(1));
     var to = q.get('to') || '';
     var t = q.get('t') || '';

@@ -19,7 +19,7 @@ async function open(hash, {source = code, fetch} = {}) {
 }
 
 const link = async (url) => {
-    const gate = new ShareGate({host: {}, protect: null, joinPage: 'https://satiscope.app/join/'});
+    const gate = new ShareGate({host: {}, protect: null, joinPage: 'https://satiscope.app/join/', directory: null});
     gate.setAddress(url);
     return (await gate.createInvite({name: 'Kim'})).link;
 };

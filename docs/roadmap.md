@@ -61,7 +61,7 @@ Waiting on others:
 On dev, not released:
 
 - Everything after 1.0.0, including the release chain hardening.
-- Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`). Built, switched off until the link service is online and the join page is live.
+- Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`). Built and tested with the live link service. Switched off until the join page is live, with the next release.
 - Website redesign. Not live until Douwe says publish.
 
 Unproven:

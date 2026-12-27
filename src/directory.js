@@ -1,10 +1,10 @@
 // The link directory: where a host publishes its current tunnel address, so a friend link keeps working when the
 // address changes (docs/sharing.md). It stores only addresses, each encrypted with a key that only the friend's link
 // gives, and signed by the host. No factory data ever goes there. The service is
-// services/link-directory; handleDirectory() is its logic. Nothing is published while DIRECTORY is null.
+// services/link-directory; handleDirectory() is its logic. Nothing is published while JOIN_PAGE in src/share.js is null.
 import {createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign, verify} from 'node:crypto';
 
-export const DIRECTORY = null; // 'https://…' once a service exists; site/join/join.js holds the same address
+export const DIRECTORY = 'https://satiscope-links-j4wzfm7m3a-ez.a.run.app'; // site/join/join.js holds the same address
 
 // The only hosts a friend link may lead to. site/join/join.js holds the same rule.
 export const TUNNEL_HOST = /^(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(?::(?:8443|10000))?)$/;

@@ -91,12 +91,12 @@ A friend link for a Cloudflare or Tailscale tunnel can go to `satiscope.app/join
 
 - The tunnel address and the token are after the `#`, so the website never receives them.
 - The page opens only `trycloudflare.com` and `ts.net` addresses. Another address gets a direct link.
-- The tunnel still carries the data. A new tunnel address still needs a new link.
+- The tunnel still carries the data.
 - To turn it on, publish the website with `site/join/`, then set `JOIN_PAGE` in `src/share.js`.
 
 ### Links that follow a new address
 
-Not on yet: it waits until the service is online.
+Not on yet: the service is online, but new links wait for the join page.
 
 The host publishes its current tunnel address to a small directory (`src/directory.js`). A satiscope.app link looks it up, so it keeps working when the address changes.
 
@@ -106,11 +106,11 @@ The host publishes its current tunnel address to a small directory (`src/directo
 - A link must be opened within 24 hours the first time. After that it works until it expires or is revoked, because a new address has no cookie.
 - A fourth device waits while three are in use. A device that was not used for a minute gives up its place.
 - The service is `services/link-directory/`, on Google Cloud Run. Its limits are in its README.
-- To turn it on, set `DIRECTORY` in `src/directory.js`, its copy in the service folder and `site/join/join.js`, and add it to `connect-src` on the join page.
+- Its address is `DIRECTORY` in `src/directory.js`, its copy in the service folder and `site/join/join.js`, and `connect-src` on the join page. It comes on together with `JOIN_PAGE`.
 
 ### Opening a link in the app
 
-This comes on with the directory. It needs the installed Windows app.
+This comes on with the links above. It needs the installed Windows app.
 
 - The link opens the factory in the browser. The first time, a window there offers to open it in Satiscope. The join page keeps an **Open in app** button for later.
 - Satiscope shows the address and asks before it adds the factory.
