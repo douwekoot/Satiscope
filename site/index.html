@@ -51,8 +51,9 @@ p{text-wrap:pretty}
 @media(prefers-reduced-motion:reduce){.belt::before{animation:none}}
 .teal{background:var(--teal);--soft:#d9e6e9}.purple{background:var(--purple);--soft:#ded8ea}
 .teal p,.purple p{color:var(--soft)}
-/* tiles and the factory plan, one pixel per cell, drawn by the script; the colour below is enough without */
+/* tiles (one pixel per cell) and the factory skylines, drawn by the script; the colour below is enough without */
 .teal,.purple{position:relative;isolation:isolate;overflow:clip}.tiles{position:absolute;z-index:-1;left:0;top:0;width:100%;image-rendering:pixelated}
+.plant{position:absolute;z-index:-1;left:0;top:0;width:100%;height:100%;overflow:hidden;shape-rendering:crispEdges}.plant path{fill:none;stroke:#62a3ae;animation:run 3s linear infinite}@keyframes run{to{stroke-dashoffset:var(--to)}}@media(prefers-reduced-motion:reduce){.plant path{animation:none}}
 .intro{padding:160px var(--g) 80px;border-bottom:1px solid rgba(245,245,245,.16)}.purple .intro{padding:120px var(--g) 64px}
 /* the line keeps a fixed spot, 356 px into the section, with one or two lines of text above it */
 .sub{padding:16px var(--g) 80px;border-bottom:1px solid rgba(245,245,245,.16);font-size:18px;line-height:1.5;min-height:151px}.teal .intro{padding-bottom:0;border:0}.intro h2{line-height:1}
@@ -171,30 +172,57 @@ function frame(t){
  if(seen.has('get')){const X=still?W*.6:(W*.62+(t-3)*W*.1)%(W+train.l)-train.l*.02;train.e.setAttribute('transform',`translate(${X} ${train.y})`)}}
 function loop(n){if(n-last>33){clock+=Math.min(.1,(n-last)/1000);last=n;frame(clock)}if(seen.size)requestAnimationFrame(loop);else last=0}
 function size(){W=document.documentElement.clientWidth;U=mob()?W/6:W/Math.round(W/64);belt();rail();const s=seen;seen=new Set(['top','get']);frame(clock);seen=s}
-// Behind the purple section: tiles, the bright ones to the right, clear of the heading. Behind the teal one: the factory from above.
+// Behind the purple section: tiles, the bright ones to the right, clear of the heading.
 const PAL=['#4a3a66','#4a3a66','#4a3a66','#524170','#443460','#5a487b'];
 const hash=(i,j)=>{const n=Math.sin(i*12.9+j*78.2+75.4)*43758.5;return n-Math.floor(n)};
-const back=['teal','purple'].map(c=>{const s=$('.'+c),v=document.createElement('canvas');v.className='tiles';v.setAttribute('aria-hidden','true');s.prepend(v);return{s,v}});
+// Behind the teal one: a factory seen from the side, one floor per feature, each with its own machines. They only fill the space the text and screenshots leave.
+// Shapes: width, height, then blocks [x, bottom, w, h, lit].
+const HALL=[24,12,[[0,0,24,9],[2,9,5,3],[10,9,5,3],[18,9,5,3],[3,3,3,2,1],[9,3,3,2,1],[15,3,3,2,1]]],
+STACKS=[16,28,[[0,0,16,6],[2,6,4,20],[1,24,6,2],[10,6,4,14],[9,18,6,2],[7,2,2,2,1]]],
+CRANE=[32,38,[[2,0,6,2],[4,2,2,30],[0,32,32,2],[4,34,2,4],[0,29,4,3],[26,24,1,8],[23,19,7,5]]],
+MAST=[16,25,[[4,0,2,8],[10,0,2,8],[5,8,2,7],[9,8,2,7],[7,15,2,10],[1,22,14,1],[3,18,10,1]]],
+SMELT=[12,17,[[0,0,12,11],[1,11,2,6],[3,3,6,3,1]]],
+TOWER=[20,30,[[1,0,6,24],[2,24,4,3],[3,27,2,3],[0,8,8,1],[0,16,8,1],[12,0,4,16],[11,16,6,2],[7,12,5,2],[13,18,2,6],[3,19,2,2,1]]],
+TANK=[16,15,[[1,0,14,12],[2,12,12,1],[4,13,8,2]]],
+SILOS=[18,23,[[0,0,8,19],[1,19,6,2],[10,0,8,19],[11,19,6,2],[8,14,2,2],[3,21,12,2],[3,5,2,8,1],[13,5,2,8,1]]],
+BOXES=[20,10,[[0,0,9,5],[11,0,9,5],[5,5,9,5]]],
+TRAIN=[34,11,[[0,1,11,7],[6,8,4,3],[7,5,2,2,1],[12,1,10,5],[23,1,10,5],[1,0,3,1],[7,0,3,1],[13,0,3,1],[18,0,3,1],[24,0,3,1],[29,0,3,1]]],
+SIGNAL=[4,20,[[1,0,1,15],[0,15,3,5],[1,17,1,1,1]]];
+const YARD={see:[CRANE,STACKS,HALL,TANK,TOWER],dashboard:[MAST,SMELT,MAST,STACKS],map:[HALL,BOXES,TANK],doctor:[TOWER,TANK,STACKS],overview:[SMELT,SMELT,HALL,STACKS],timeline:[SIGNAL,TRAIN,HALL],resources:[SILOS,BOXES,TANK]};
+function works(v,s){
+ const m=mob(),p=m?W/78:Math.max(8,W/165),top=s.getBoundingClientRect().top,H=s.offsetHeight,G=Math.max(mob()?20:40,(W-1728)/2);
+ const box=e=>{const q=e.getBoundingClientRect?e.getBoundingClientRect():e;return{l:q.left,r:q.right,t:q.top-top,b:q.bottom-top}};
+ // what nothing may stand behind: every line of text and every screenshot
+ const solid=[...s.querySelectorAll('h2,h3,p,img')].flatMap(e=>{if(e.tagName==='IMG')return[box(e)];const g=document.createRange();g.selectNodeContents(e);return[...g.getClientRects()].map(box)});
+ const items=[...s.querySelectorAll('.item')];
+ // a floor is the line its machines stand on: the divider under the heading, then below each feature
+ const floors=[['see',box(s.querySelector('.sub')).b],...items.map((e,i)=>[e.id,items[i+1]?box(items[i+1]).t-24:box(s.querySelector('.belt')).t-32])];
+ let o='',up=0;
+ floors.forEach(([id,y],n)=>{
+  const room=(a,b)=>{let c=y-up-16;for(const q of solid)if(q.r+24>a&&q.l-24<b&&q.t<y&&q.b>up)c=Math.min(c,y-q.b-24);return c};
+  const yard=YARD[id]||[HALL];
+  // two rows: big faint shapes behind, smaller dark ones in front
+  for(const[fill,lit,max,min,skip]of[['#1a4f5d','#27687a',2.1*p,.6*p,0],['#143f4b','#3b8593',1.15*p,.45*p,1]]){
+   let x=skip?p*5:-p*3,k=skip;
+   while(x<W){let put=false;
+    for(let t=0;t<yard.length&&!put;t++){const[w,h,blocks]=yard[(k+t)%yard.length];
+     for(let z=max;z>=min;z*=.86){if(h*z<=room(x,x+w*z)){
+       o+=blocks.map(([dx,dy,bw,bh,on])=>r(x+dx*z,y-(dy+bh)*z,bw*z+.5,bh*z+.5,on?lit:fill)).join('');
+       x+=(w+(skip?9:3))*z;k+=t+1;put=true;break}}}
+    if(!put)x+=p*2}}
+  // the floor and its belt; the belts run in turns, and a lift carries on to the next floor
+  const dir=n%2?1:-1,t=Math.max(8,p*.8);
+  o+=r(0,y,W,t,'#10353f')+`<path style="--to:${dir*t*8}px" stroke-width="${t/2}" stroke-dasharray="${t} ${t*3}" d="M0 ${y+t/2}H${W}"/>`;
+  if(n+1<floors.length){const X=dir>0?W-G/2:G/2,Y=floors[n+1][1];o+=r(X-t,y+t,t*2,Y-y-t,'#10353f')+`<path style="--to:${-t*8}px" stroke-width="${t/2}" stroke-dasharray="${t} ${t*3}" d="M${X} ${y+t}V${Y}"/>`}
+  up=y+t});
+ v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.innerHTML=o}
+const tiled=$('.purple'),canvas=document.createElement('canvas');canvas.className='tiles';canvas.setAttribute('aria-hidden','true');tiled.prepend(canvas);
+const yard=document.createElementNS('http://www.w3.org/2000/svg','svg');yard.setAttribute('class','plant');yard.setAttribute('aria-hidden','true');$('.teal').prepend(yard);
 function tiles(c,n,m){for(let j=0;j<m;j++)for(let i=0;i<n;i++){const q=hash(i,j);c.fillStyle=PAL[Math.floor((i>n*.6?q:q*.72)*6)];c.fillRect(i,j,1,1)}}
-// One belt runs down the margins and crosses over between the features. Rows of machines fill the empty space beside the screenshots.
-function plan(c,n,m,u,s){
- const SLAB='#1c5563',BELT='#266673',ITEM='#1f5b69',UNIT='#184d5a',top=s.getBoundingClientRect().top,cell=v=>Math.round(v/u),b=(f,x,y,w,h)=>{c.fillStyle=f;c.fillRect(x,y,w,h)};
- const run=(x0,y0,x1,y1)=>{const x=Math.min(x0,x1),y=Math.min(y0,y1),w=Math.abs(x1-x0),h=Math.abs(y1-y0);b(BELT,x-1,y-1,w+3,h+3);for(let k=2;k<Math.max(w,h)-1;k+=5)b(ITEM,w?x+k:x,w?y:y+k,1,1)};
- // machines between a belt that feeds them and one that empties them, both from the belt at x = from
- const row=(x,y,k,from)=>{b(SLAB,x-3,y-7,k*13+3,22);for(const d of[-4,11])run(from,y+d,from<x?x+k*13-8:x+4,y+d);for(let i=0;i<k;i++){const X=x+i*13;b(BELT,X+4,y-3,1,14);b(UNIT,X,y,9,8);b(SLAB,X+2,y+2,3,3)}};
- const g=cell(parseFloat(getComputedStyle(s.querySelector('.intro')).paddingLeft)),L=Math.max(1,(g>>1)-1),R=n-L-1,box=e=>{const r=e.getBoundingClientRect();return{x:cell(r.left),y:cell(r.top-top),b:cell(r.bottom-top)}};
- const items=[...s.querySelectorAll('.item')].map(e=>({all:box(e),cap:box(e.querySelector('figcaption').lastElementChild),img:box(e.querySelector('img'))}));
- let x=R,y=-2;const rows=[];
- items.forEach((e,i)=>{const w=e.img.x-g-6,k=Math.min(4,Math.floor(w/13)),end=Math.max(e.all.b,e.img.b);
-  if(k>1)for(let q=e.img.b-13,f=0;f<2&&q-9>e.cap.b+4;q-=26,f++)rows.push([g+3,q,k]);
-  const next=items[i+1]?Math.round((end+items[i+1].all.y)/2):m+2;run(x,y,x,next);
-  const last=rows.at(-1);if(x===R&&last&&last[1]>e.cap.y)run(L,last[1]-4,L,next);
-  y=next;if(items[i+1]){const to=x===R?L:R;run(x,y,to,y);x=to}});
- for(const[a,q,k]of rows)row(a,q,k,L);
- if(!mob()){const k=Math.min(6,Math.floor(n*.36/13));row(n-g-k*13+4,16,k,R)}}
-function backs(){for(const{s,v}of back){const teal=s.id==='see',u=teal?U/(mob()?12:8):U,n=Math.ceil(W/u),m=Math.ceil(s.offsetHeight/u);if(v.width===n&&v.height===m&&v.style.height===m*u+'px')continue;
- v.width=n;v.height=m;v.style.cssText=`width:${n*u}px;height:${m*u}px`;const c=v.getContext('2d');teal?plan(c,n,m,u,s):tiles(c,n,m)}}
-size();const grown=new ResizeObserver(backs);back.forEach(t=>grown.observe(t.s));let w=W;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size()}});
+function backs(){works(yard,$('.teal'));
+ const n=Math.ceil(W/U),m=Math.ceil(tiled.offsetHeight/U);if(canvas.width===n&&canvas.height===m&&canvas.style.height===m*U+'px')return;
+ canvas.width=n;canvas.height=m;canvas.style.cssText=`width:${n*U}px;height:${m*U}px`;tiles(canvas.getContext('2d'),n,m)}
+size();const grown=new ResizeObserver(backs);[$('.teal'),tiled].forEach(e=>grown.observe(e));document.fonts.ready.then(backs);let w=W;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size();backs()}});
 // moves only while on screen
 if(!still){const o=new IntersectionObserver(l=>{const idle=!seen.size;for(const e of l)seen[e.isIntersecting?'add':'delete'](e.target.id);if(idle&&seen.size)requestAnimationFrame(loop)});['#top','#get'].forEach(q=>o.observe($(q)))}
 }</script></body></html>
