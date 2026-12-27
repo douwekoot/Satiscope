@@ -87,13 +87,22 @@ test('docs site: the Releases page lists published versions, newest first', () =
             {name: 'S.exe.sha256', size: 64, browser_download_url: `https://github.com/x/${tag}.sha256`},
         ], ...more,
     });
-    const page = releasesPage([release('v0.1.0-alpha.2', '10', {prerelease: true}), release('v2.0.0', '30', {draft: true, published_at: null}), release('v1.0.0', '25', {name: '<1.0.0>'})]);
-    assert.deepEqual([...page.html.matchAll(/<h2 id="([^"]*)"/g)].map((m) => m[1]), ['v1-0-0', 'v0-1-0-alpha-2']);
+    const page = releasesPage([
+        release('v0.1.0-alpha.2', '10', {prerelease: true}),
+        release('v2.0.0', '30', {draft: true, published_at: null}),
+        release('v0.9.0', '20'),
+        release('v1.0.0', '25', {name: '<1.0.0>'}),
+    ]);
+    assert.deepEqual([...page.html.matchAll(/<h2 id="([^"]*)"/g)].map((m) => m[1]), ['v1-0-0', 'v0-9-0', 'v0-1-0-alpha-2']);
+    assert.match(page.html, /<section class="release latest" aria-labelledby="v1-0-0">/);
+    assert.match(page.html, /<section class="release prev" aria-labelledby="v0-9-0">/);
+    assert.match(page.html, /<section class="release" aria-labelledby="v0-1-0-alpha-2">/);
     assert.match(page.html, /<h2 id="v1-0-0">&lt;1\.0\.0&gt;<\/h2>/);
     assert.match(page.html, /25 December 2026<\/time><\/p>/);
     assert.match(page.html, /<div class="notes"><h3>New<\/h3>/);
-    assert.match(page.html, /10 December 2026<\/time> <span class="pre">test version<\/span>/);
+    assert.match(page.html, /10 December 2026<\/time>, pre-release<\/p>/);
     assert.match(page.html, /<a class="get main" href="https:\/\/github\.com\/x\/v1\.0\.0\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
+    assert.match(page.html, /<a class="get" href="https:\/\/github\.com\/x\/v0\.9\.0\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
     assert.match(page.html, /<a class="get" href="https:\/\/github\.com\/x\/v0\.1\.0-alpha\.2\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
     assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0\.sha256">SHA-256 checksum<\/a>/);
     assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0">View on GitHub<\/a>/);
