@@ -69,8 +69,8 @@ p{text-wrap:pretty}
 .part h2{font-size:28px}
 dl div{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,7fr);gap:4px 32px;padding:10px 0}dl div:first-child{padding-top:3px}
 dt{font-weight:600}dd{color:var(--t2);max-width:42em}dd a{color:var(--text)}
-#get .copy{padding-top:80px;display:flex;flex-wrap:wrap;gap:24px 40px;align-items:center;justify-content:space-between}#get .row{margin:0}#get .scene{margin-top:56px}
-.foot{padding:32px var(--g);color:var(--t2);font-size:14px;display:flex;flex-wrap:wrap;gap:12px 32px}.foot nav{display:flex;flex-wrap:wrap;gap:8px 28px;margin-left:auto}
+#get .copy{padding-top:80px;display:flex;flex-wrap:wrap;gap:24px 40px;align-items:center;justify-content:space-between}#get .row{margin:0}#get h2{line-height:1.02}#get .sentence{line-height:23.8px}#get .scene{margin-top:40px}
+.foot{padding:236px var(--g) 32px;color:var(--t2);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 32px}.foot nav{display:flex;flex-wrap:wrap;gap:8px 28px;margin-left:auto}
 @media(max-width:1000px){body{--gap:40px;--cols:minmax(0,1fr)}.item.wide figcaption{row-gap:12px}.pair{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
 body{--top:clamp(540px,88svh,720px);--g:20px;font-size:16px}.bar{height:52px}.bar a{padding:0 14px}.bar .logo{padding-left:14px}.logo span{display:none}.bar nav,.bar nav a{border:0}.bar nav a{padding:0 9px}
@@ -79,7 +79,7 @@ body{--top:clamp(540px,88svh,720px);--g:20px;font-size:16px}.bar{height:52px}.ba
 /* the diagram keeps a readable size and scrolls sideways */
 .scroll{grid-column:1/-1;overflow-x:auto;margin:0 calc(var(--g)*-1);padding:0 var(--g)}.scroll img{width:860px;max-width:none}.bleed .scroll{margin:0;padding:0}
 .teal .belt,.purple .belt{margin-top:64px}.pair{padding-top:32px;gap:56px}.pair figure{gap:20px}
-.part{padding-top:64px}.part:last-child{padding-bottom:72px}dl div{grid-template-columns:minmax(0,1fr)}#get .copy{padding-top:56px}.foot nav{margin:0}}
+.part{padding-top:64px}.part:last-child{padding-bottom:72px}dl div{grid-template-columns:minmax(0,1fr)}#get .copy{padding-top:48px;display:block}#get .row{margin-top:18px}.foot nav{margin:0}}
 @media(min-width:761px){.scroll{grid-column:1/-1}
 /* the whole-page shots stay a bit smaller than the page, so one fits on a laptop screen */
 #dashboard .scroll,#resources .scroll{padding:0 var(--g)}#dashboard img,#resources img{width:88%;max-width:1340px;margin-left:auto}}
@@ -162,13 +162,15 @@ function belt(){const m=mob(),G=Math.max(40,(W-1728)/2),sw=m?W*.17:U*1.3,gap=m?W
  o+='<g id="ore">';for(let x=mi+mw-z;x<W+g;x+=g)o+=r(x,by-z,z,z,'#7a2f12');o+='</g>';
  o+=r(mi,by-mh*.45,mw,mh*.45)+r(mi+mw*.3,by-mh,mw*.4,mh*.6)+r(mi+mw*.1,by-mh,mw*.8,mh*.07);
  const v=$('#top .scene');draw(v,H,o);ore={e:$('#ore'),g};smoke=[...v.querySelectorAll('.sm')].map((e,i)=>[e,...smoke[i]])}
-function rail(){const m=mob(),H=U*(m?2.1:2.6),y=H-U*.55,st=m?18:U*.4,s=m?W*.24:U*2.3,hh=s*.46,low=Math.max(...words($('#get .scene'),y+(m?14:22)).map(q=>q.b)),p=Math.min(m?W/70:Math.min(8,Math.max(7,W/185)),(y-low)/21);let o=sky(depot(W/p),y,p)+r(0,y+(m?14:22),W,U,'#1a1a1c')+r(0,y,W,m?6:10);
+function rail(){const m=mob(),H=U*(m?2.1:2.55),y=H-U*.55,st=m?18:U*.4,s=m?W*.24:U*2.3,hh=s*.46,low=Math.max(...words($('#get .scene'),y+(m?14:22)).map(q=>q.b)),p=Math.min(m?W/70:Math.min(8,Math.max(7,W/185)),(y-low)/21);let o=sky(depot(W/p),y,p)+r(0,y+(m?14:22),W,U,'#1a1a1c')+r(0,y,W,m?6:10);
  for(let x=0;x<W;x+=st)o+=r(x,y+(m?6:10),st*.45,m?8:12);
  const wh=x=>r(x+s*.1,0,s*.2,s*.08)+r(x+s*.7,0,s*.2,s*.08),q=s*.2;
  const crate=x=>r(x,-hh*.55-q,q,q,'#ffd9b8')+r(x,-hh*.55-q*.65,q,q*.2)+r(x+q*.4,-hh*.55-q*.75,q*.2,q*.4);
  const car=x=>[.08,.4,.72].map(i=>crate(x+s*i)).join('')+r(x,-hh*.55,s,hh*.55)+wh(x);
  o+=`<g id="tr">${r(0,-hh,s,hh)+r(s*.52,-hh*1.42,s*.36,hh*.45)+r(s*.62,-hh*1.26,s*.2,hh*.3,'#ffd9b8')+r(s,-hh*.3,s*.07,hh*.3)+wh(0)+car(-s*1.08)+car(-s*2.16)}</g>`;
- draw($('#get .scene'),y+(m?14:22),o);train={e:$('#tr'),y:y-s*.08,l:s*3.3}}
+ draw($('#get .scene'),y+(m?14:22),o);train={e:$('#tr'),y:y-s*.08,l:s*3.3};
+ // room between the rail and the links below it
+ $('.foot').style.paddingTop=U*(m?3.55:3.6)+(m?14:6)+'px'}
 function draw(v,H,o){v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.style.height=H+'px';v.innerHTML=o}
 function frame(t){
  if(seen.has('top')){ore.e.setAttribute('transform',`translate(${t*(mob()?40:75)%ore.g} 0)`);
