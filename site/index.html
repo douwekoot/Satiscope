@@ -51,6 +51,8 @@ p{text-wrap:pretty}
 @media(prefers-reduced-motion:reduce){.belt::before{animation:none}}
 .teal{background:var(--teal);--soft:#d9e6e9}.purple{background:var(--purple);--soft:#ded8ea}
 .teal p,.purple p{color:var(--soft)}
+/* one pixel per tile, drawn by the script; the colour below it is enough without */
+.teal,.purple{position:relative;isolation:isolate;overflow:clip}.tiles{position:absolute;z-index:-1;left:0;top:0;width:100%;image-rendering:pixelated}
 .intro{padding:112px var(--g) 0}
 .item{scroll-margin-top:49px;display:grid;grid-template-columns:var(--cols);gap:24px var(--gap);padding:0 var(--g);margin:104px 0 0;align-items:start}
 .item p{margin-top:12px;max-width:34em}
@@ -75,7 +77,9 @@ body{--g:20px;font-size:16px}.bar{height:52px}.bar a{padding:0 14px}.bar .logo{p
 .scroll{grid-column:1/-1;overflow-x:auto;margin:0 calc(var(--g)*-1);padding:0 var(--g)}.scroll img{width:860px;max-width:none}.bleed .scroll{margin:0;padding:0}
 .teal .belt,.purple .belt{margin-top:64px}.pair{padding-top:40px;gap:56px}.pair figure{gap:20px}
 .part{padding-top:64px}.part:last-child{padding-bottom:72px}dl div{grid-template-columns:minmax(0,1fr)}#get .copy{padding-top:56px}.foot nav{margin:0}}
-@media(min-width:761px){.scroll{grid-column:1/-1}}
+@media(min-width:761px){.scroll{grid-column:1/-1}
+/* the whole-page shots stay a bit smaller than the page, so one fits on a laptop screen */
+#dashboard .scroll,#resources .scroll{padding:0 var(--g)}#dashboard img,#resources img{width:88%;margin-left:auto}}
 @media(max-width:400px){.bar a{padding:0 10px}.bar .logo{padding:0 8px 0 10px}.bar nav a{padding:0 6px;font-size:14px}}
 .teal .belt{--item:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 28' shape-rendering='crispEdges'><path fill='%23ffb37a' d='M20 14h24v7H20z'/><path fill='%23e8923a' d='M13 21h38v7H13z'/></svg>")}.purple .belt{--item:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 28' shape-rendering='crispEdges'><path fill='%23ff8a2b' d='M16 2h32v26H16z'/><path fill='%231d1d1d' d='M16 12h32v5H16zM29 9h6v11h-6z'/></svg>")}
 </style></head><body>
@@ -155,7 +159,13 @@ function frame(t){
  if(seen.has('get')){const X=still?W*.6:(W*.62+(t-3)*W*.1)%(W+train.l)-train.l*.02;train.e.setAttribute('transform',`translate(${X} ${train.y})`)}}
 function loop(n){if(n-last>33){clock+=Math.min(.1,(n-last)/1000);last=n;frame(clock)}if(seen.size)requestAnimationFrame(loop);else last=0}
 function size(){W=document.documentElement.clientWidth;U=mob()?W/6:W/Math.round(W/64);belt();rail();const s=seen;seen=new Set(['top','get']);frame(clock);seen=s}
-size();let w=W;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size()}});
+// The tiles behind the teal and purple sections. Bright ones keep to the right, clear of the headings.
+const PAL={teal:['#1f5b69','#1f5b69','#1f5b69','#24636f','#1b5361','#2b6d7b'],purple:['#4a3a66','#4a3a66','#4a3a66','#524170','#443460','#5a487b']};
+const hash=(i,j,s)=>{const n=Math.sin(i*12.9+j*78.2+s*37.7)*43758.5;return n-Math.floor(n)};
+const tiled=Object.keys(PAL).map((c,k)=>{const s=$('.'+c),v=document.createElement('canvas');v.className='tiles';v.setAttribute('aria-hidden','true');s.prepend(v);return{s,v,p:PAL[c],k:k+1}});
+function tiles(){for(const{s,v,p,k}of tiled){const n=Math.round(W/U),m=Math.ceil(s.offsetHeight/U);if(v.width===n&&v.height===m&&v.style.height===m*U+'px')continue;
+ v.width=n;v.height=m;v.style.height=m*U+'px';const c=v.getContext('2d');for(let j=0;j<m;j++)for(let i=0;i<n;i++){const q=hash(i,j,k);c.fillStyle=p[Math.floor((i>n*.6?q:q*.72)*6)];c.fillRect(i,j,1,1)}}}
+size();const grown=new ResizeObserver(tiles);tiled.forEach(t=>grown.observe(t.s));let w=W;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size()}});
 // moves only while on screen
 if(!still){const o=new IntersectionObserver(l=>{const idle=!seen.size;for(const e of l)seen[e.isIntersecting?'add':'delete'](e.target.id);if(idle&&seen.size)requestAnimationFrame(loop)});['#top','#get'].forEach(q=>o.observe($(q)))}
 }</script></body></html>
