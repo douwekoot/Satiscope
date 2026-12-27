@@ -34,8 +34,8 @@ export const SHARE_DEFAULTS = {
     cloudflared: null, // path to cloudflared when it is not on the PATH; settings file only, it names a program to run
 };
 
-// The website page that passes friends on to a tunnel (site/join/). null until that page is live, so links stay direct.
-export const JOIN_PAGE = null;
+// The website page that passes friends on to a tunnel (site/join/). null: links go straight to the tunnel.
+export const JOIN_PAGE = 'https://satiscope.app/join/';
 const SCOPES = ['read', 'board'];
 const COOKIE = '__Host-sc_share';
 const DAY = 86400000;

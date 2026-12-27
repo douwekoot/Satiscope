@@ -49,6 +49,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done.
 - Code signing policy page, and the SignPath application sent.
 - Reason shown when a machine has no power or is backed up.
 - Release chain hardened: build attestation, pinned actions, updater signer check, `SECURITY.md`.
+- Online since 2026-12-27: the website redesign, the Releases page (satiscope.app/releases) and the join page for friend links.
 - Testing on 2026-12-27: all four tests passed (repaired save loads in the game, power from a save, machine without power, full line).
 
 ## Open
@@ -61,12 +62,10 @@ Waiting on others:
 
 On dev, not released:
 
-- Everything after 1.0.0, including the release chain hardening.
+- Everything after 1.0.0, including the release chain hardening. On main since 2026-12-27.
 - Pre-releases (beta, or beta and alpha) as a choice in Settings > Updates.
-- Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`), also without an end date. Built and tested with the live link service. Switched off until the join page is live, with the next release.
-- Website redesign. On hold: Douwe may add to it first.
-- Docs redesign with search, a Troubleshooting page and grouped pages. Goes live after the next release, when Douwe says publish. The privacy lines on friend links appear by themselves once `JOIN_PAGE` is set.
-- Releases page at satiscope.app/releases, made from the GitHub releases. Goes live with the website.
+- Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`), also without an end date. Built and tested with the live link service and join page. Switched on for 1.1.
+- Docs redesign with search, a Troubleshooting page and grouped pages. Goes live after the 1.1 release.
 
 Unproven:
 
@@ -84,11 +83,10 @@ Other:
 
 1. Announce the release (Douwe).
 2. Fix what players report.
-3. Publish the website redesign with the join page and the Releases page, when Douwe says so.
-4. Next release, with friend links switched on. Signed if SignPath has approved.
-5. Publish the new docs, after the website.
-6. Linux and Steam Deck.
-7. Prometheus endpoint.
+3. Release 1.1, with friend links switched on.
+4. Publish the new docs, after the release.
+5. Linux and Steam Deck.
+6. Prometheus endpoint.
 
 ## Roadmap rows
 
@@ -127,7 +125,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Measured-flow Sankey | Done as Overview > Flow |
 | Phone view | Not started, parked |
 | Linux and Steam Deck | After launch |
-| Shared live map | Done, co-op untried. Lasting links built, switched off |
+| Shared live map | Done, co-op untried. Lasting links switched on for 1.1 |
 | Shared task board | Done, co-op untried |
 | Per-player stats | Done, co-op untried |
 | Discord alerts | Done, webhook untried |

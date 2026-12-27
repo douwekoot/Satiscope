@@ -77,7 +77,7 @@ Full rules are in `DESIGN.md`, `docs/design-language.md` and `docs/design-system
 
 ## Multiplayer in brief
 
-Co-op in Satisfactory is peer to peer, so data exists only while the host plays. The host shares a read-only view through a separate share port (off by default), with one revocable invite link per friend, over a Cloudflare quick tunnel (polling, no SSE) or Tailscale. Anyone with the address can view; editing the shared Work board needs an invite that allows it, or the host's Editor switch. Friend links can go through `satiscope.app/join/` and a small link service on Google Cloud, which holds only encrypted tunnel addresses, so they survive a new tunnel address. This is built but off until `JOIN_PAGE` in `src/share.js` is set. Details: `docs/sharing.md`.
+Co-op in Satisfactory is peer to peer, so data exists only while the host plays. The host shares a read-only view through a separate share port (off by default), with one revocable invite link per friend, over a Cloudflare quick tunnel (polling, no SSE) or Tailscale. Anyone with the address can view; editing the shared Work board needs an invite that allows it, or the host's Editor switch. Friend links go through `satiscope.app/join/` and a small link service on Google Cloud, which holds only encrypted tunnel addresses, so they survive a new tunnel address. `JOIN_PAGE` in `src/share.js` switches this on. Details: `docs/sharing.md`.
 
 ## Parked, do not plan
 
