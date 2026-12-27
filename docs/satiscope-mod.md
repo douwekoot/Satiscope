@@ -1,6 +1,6 @@
 # Satiscope mod
 
-Our own SML mod, to replace Ficsit Remote Monitoring (FRM) as the live data source (Douwe, 2026-12-27). Status: planned, nothing built. FRM stays supported until the mod is proven. Publishing it anywhere needs Douwe's OK.
+Our own SML mod, to replace Ficsit Remote Monitoring (FRM) as the live data source (Douwe, 2026-12-27). Status: the local server is written in `mod/SatiscopeLink/`, never compiled. Build tools are not installed yet (Douwe, "Not now", 2026-12-27). FRM stays supported until the mod is proven. Publishing it anywhere needs Douwe's OK.
 
 ## Plan
 
@@ -19,7 +19,7 @@ Our own SML mod, to replace Ficsit Remote Monitoring (FRM) as the live data sour
 
 ### Order
 
-1. Set up the build on the home PC and build the empty starter mod.
+1. Set up the build on the home PC and build the mod. It goes in the starter project's `Mods/` folder.
 2. Gate: `netstat` shows the port on 127.0.0.1 only, a LAN request fails, the `Host` check works, and pause and world reload are safe. If loopback cannot be forced, use an own TCP listener.
 3. Field list per endpoint with units. Record missing fixtures through the companion, never beside it. Add a contract test.
 4. `getSessionInfo`, `getPower`, sliced `getFactory` on a large save; compare with FRM and the save.

@@ -1,0 +1,19 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "0.1.0",
+    "SemVersion": "0.1.0",
+    "GameVersion": ">=520140",
+    "FriendlyName": "Satiscope Link",
+    "Description": "Gives the Satiscope companion on this PC live factory data.",
+    "Category": "Modding",
+    "CreatedBy": "Douwe",
+    "CanContainContent": false,
+    "RequiredOnRemote": false,
+    "Modules": [
+        { "Name": "SatiscopeLink", "Type": "Runtime", "LoadingPhase": "PostDefault" }
+    ],
+    "Plugins": [
+        { "Name": "SML", "Enabled": true, "SemVersion": "^3.12.1" }
+    ]
+}
