@@ -10,7 +10,7 @@ Every release, also a patch, beta or alpha, gets `docs/release-notes/<version>.m
 
 ## Changed
 
-- What works differently. What it did before
+- What works differently now
 
 ## Fixed
 
@@ -41,6 +41,7 @@ The installer is not code-signed, so Windows SmartScreen may warn. Choose **More
 
 - One line per change, two short sentences at most, no full stop at the end. The most important change comes first.
 - Write what a player sees, in plain words. Name pages and settings as the app does, in bold: **Settings > Updates**.
+- Say what it does now. Leave out how it was before, unless players have to act on it.
 - Only what players notice. Leave out code, tests, docs and the website.
 - No taglines, thanks or adjectives such as "improved" without saying what changed.
 - Check each line against the code, not only the commit messages.
