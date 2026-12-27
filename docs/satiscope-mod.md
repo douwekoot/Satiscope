@@ -1,6 +1,6 @@
 # Satiscope mod
 
-Our own SML mod, to replace Ficsit Remote Monitoring (FRM) as the live data source (Douwe, 2026-12-27). Status: the local server is written in `mod/SatiscopeLink/`, never compiled. Build tools are not installed yet (Douwe, "Not now", 2026-12-27). FRM stays supported until the mod is proven. Publishing it anywhere needs Douwe's OK.
+Our own SML mod, to replace Ficsit Remote Monitoring (FRM) as the live data source (Douwe, 2026-12-27). Status: **parked until much later (Douwe, 2026-12-27). Do not plan or build it.** The local server is written in `mod/SatiscopeLink/`, never compiled. Build tools are not installed. FRM stays supported until the mod is proven. Publishing it anywhere needs Douwe's OK.
 
 ## Plan
 

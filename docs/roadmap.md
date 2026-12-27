@@ -69,7 +69,6 @@ Other:
 
 ## Next
 
-0. Our own mod to replace FRM (`docs/satiscope-mod.md`): first code written, never compiled; waits on the build setup on the home PC.
 1. Announce the release (Douwe).
 2. Fix what players report.
 3. Set up SignPath once approved, so the next release is signed.
@@ -135,6 +134,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 ## Parked
 
 - Phone view and in-game pins.
+- Our own mod to replace FRM, until much later (`docs/satiscope-mod.md`).
 - Languages other than English.
 - Live push, faster polling and a live minimap: blocked on FRM issue 337.
 - Scrapped: trend tips and switch reset from the map.

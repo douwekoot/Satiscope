@@ -82,6 +82,7 @@ Co-op in Satisfactory is peer to peer, so data exists only while the host plays.
 ## Parked, do not plan
 
 - In-game map pins.
+- Our own mod to replace FRM (`docs/satiscope-mod.md`), until much later.
 - Faster FRM polling, WebSocket push and a live minimap, until the FRM crash fix (issue 337) is released.
 - A relay or offline sync for Multiplayer.
 - Second-monitor layouts and pop-out windows.

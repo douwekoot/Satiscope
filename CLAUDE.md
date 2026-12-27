@@ -22,7 +22,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `docs/design-system.md`                            | **Read before any UI work in `web/`.** The design system rulebook: tokens, component rules, patterns, writing rules, do and don't, checklist. Also available as the `satiscope-design` skill.      |
 | `PRODUCT.md`                                       | Users, purpose, constraints and product principles (Impeccable product context).                                                                                                                   |
 | `docs/website.md` | The public website (`site/`, satiscope.app): what is done and the launch steps. |
-| `docs/satiscope-mod.md` | Plan for our own SML mod (replaces FRM): design, order, build setup. Claude only. |
+| `docs/satiscope-mod.md` | Parked plan for our own SML mod (replaces FRM): design, order, build setup. |
 | `docs/installer.md` | The Windows installer: our own screens on Inno Setup, the game setup steps, how it is tested. Update with `build/installer/` and `scripts/setup.js`. |
 | `docs/video.md` | The launch video: how to film it again, add a scene, publish it. |
 | `docs/versioning.md`                               | Version numbers: SemVer stored form and short display form (`0.1-a2`, `0.1-b1`, `0.1`), when they go up, release tags, dev build tags, the demo fake update.                                       |
