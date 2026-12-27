@@ -115,7 +115,7 @@ export const loadPages = (options) => Promise.all(PAGES.map(async (p) => ({...p,
 export function releasesPage(answer) {
     const list = rel.releases(answer);
     return {
-        path: 'releases', scene: 'crates', title: 'Releases', description: 'Every version of Satiscope, what changed and the download.',
+        path: 'releases', title: 'Releases', description: 'Every version of Satiscope, what changed and the download.',
         html: rel.html(list) || `<p class="notes">The versions could not be loaded. They are on <a href="${RELEASES}">GitHub</a>.</p>`,
         stamp: rel.stamp(list),
     };
@@ -160,7 +160,7 @@ async function build() {
     const link = (p, more = '') => `<a href="${p.path || './'}"${more}>${escape(p.title)}</a>`;
     const fill = (page, values, layout = template) => {
         const all = {
-            v, logo, title: escape(page.title), description: escape(page.description), path: page.path, body: page.html, skyline: skyline(page.scene),
+            v, logo, title: escape(page.title), description: escape(page.description), path: page.path, body: page.html, skyline: page.scene && skyline(page.scene),
             nav: titled.map((g, i) => `<p id="group${i}">${g.title}</p><ul aria-labelledby="group${i}">${
                 g.pages.map((p) => `<li>${link(p, p === page ? ' aria-current="page"' : '')}</li>`).join('')}</ul>`).join('\n'),
             ...values,

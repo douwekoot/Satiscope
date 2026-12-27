@@ -95,19 +95,28 @@ test('docs site: the Releases page lists published versions, newest first', () =
         release('v1.0.0', '25', {name: '<1.0.0>'}),
     ]);
     assert.deepEqual([...page.html.matchAll(/<h2 id="([^"]*)"/g)].map((m) => m[1]), ['v1-0-0', 'v0-9-0', 'v0-1-0-alpha-2']);
-    assert.match(page.html, /<section class="release latest" aria-labelledby="v1-0-0">/);
-    assert.match(page.html, /<section class="release prev" aria-labelledby="v0-9-0">/);
-    assert.match(page.html, /<section class="release" aria-labelledby="v0-1-0-alpha-2">/);
+    assert.match(page.html, /<section class="release full latest" aria-labelledby="v1-0-0">/);
+    assert.match(page.html, /<section class="release full prev" aria-labelledby="v0-9-0">/);
+    assert.match(page.html, /<section class="release newest" aria-labelledby="v0-1-0-alpha-2">/);
+    assert.equal(page.html.match(/class="scene"/g).length, 2);
     assert.match(page.html, /<h2 id="v1-0-0">&lt;1\.0\.0&gt;<\/h2>/);
     assert.match(page.html, /25 December 2026<\/time><\/p>/);
     assert.match(page.html, /<div class="notes"><h3>New<\/h3>/);
     assert.match(page.html, /10 December 2026<\/time>, pre-release<\/p>/);
-    assert.match(page.html, /<a class="get main" href="https:\/\/github\.com\/x\/v1\.0\.0\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
+    assert.match(page.html, /<a class="get" href="https:\/\/github\.com\/x\/v1\.0\.0\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
     assert.match(page.html, /<a class="get" href="https:\/\/github\.com\/x\/v0\.9\.0\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
     assert.match(page.html, /<a class="get" href="https:\/\/github\.com\/x\/v0\.1\.0-alpha\.2\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
     assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0\.sha256">SHA-256 checksum<\/a>/);
     assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0">View on GitHub<\/a>/);
     assert.match(releasesPage([]).html, /They are on <a href="https:\/\/github\.com/);
+});
+
+test('docs site: pre-releases stand under the full release after them, and only the latest is marked', () => {
+    const page = releasesPage([
+        ['v1.2.0-beta.1', true, '09'], ['v1.1.1', false, '08'], ['v1.1.0', false, '07'], ['v1.1.0-beta.2', true, '06'], ['v1.1.0-beta.1', true, '05'],
+    ].map(([tag_name, prerelease, day]) => ({tag_name, prerelease, published_at: `2027-01-${day}T10:00:00Z`, html_url: 'https://github.com/x', assets: []})));
+    const shape = [...page.html.matchAll(/class="(pre[^"]*|release[^"]*|scene)"/g)].map((m) => m[1]);
+    assert.deepEqual(shape, ['pre n1', 'release newest', 'release full latest', 'scene', 'release full prev', 'scene', 'pre n2', 'release', 'release']);
 });
 
 test('docs site: the Releases page notices a changed text of the same length', () => {
