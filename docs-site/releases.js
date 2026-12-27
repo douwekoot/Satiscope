@@ -26,8 +26,10 @@ export const releases = (answer) => answer.filter((r) => !r.draft && r.published
         };
     });
 
+const sum = (s) => [...s].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) | 0, 0);
+
 /** Changes when a version is added or edited. */
-export const stamp = (list) => list.map((r) => [r.id, r.name, +r.test, r.setup?.url, r.notes.length].join(' ')).join('|');
+export const stamp = (list) => list.map((r) => [r.id, r.name, +r.test, r.setup?.url, sum(r.notes)].join(' ')).join('|');
 
 export const html = (list) => {
     const latest = list.find((r) => !r.test);

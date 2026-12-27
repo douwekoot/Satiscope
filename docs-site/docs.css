@@ -94,11 +94,12 @@ html:has(dialog[open]){overflow:hidden;scrollbar-gutter:stable}
 .release .get.main{background:var(--text);border-color:var(--text);color:var(--ink)}
 .release .get.main:hover{background:#fff;border-color:#fff}
 .release .get.main :last-child{color:#4a4a4f;font-weight:500}
-.release .links{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px}
-.release .when+.links{margin-top:18px}.release .links li{margin:0}
+.release .links{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:8px;font-size:14px}
+.release .when+.links{margin-top:18px}.release .links li{margin:0}.release .links a{display:inline-block;padding:2px 0}
 .release .links a{color:var(--t2)}.release .links a:hover{color:var(--text)}
-.release>.notes{border-left:1px solid var(--rule);padding:47px 0 48px 44px;max-width:calc(44em + 44px)}
+.release>.notes{border-left:1px solid var(--rule);padding:47px 0 48px 40px;max-width:calc(44em + 40px);overflow-wrap:anywhere}
 .notes>*+*{margin-top:16px}.notes h3:not(:first-child){margin-top:28px}.notes h3+*{margin-top:8px}
+.notes pre{white-space:pre-wrap}.notes img{max-width:100%;height:auto}
 
 @media(max-width:1100px){
 .cols{grid-template:"band band" var(--band) "side toc" auto "side main" 1fr/var(--menu) minmax(0,1fr)}
@@ -114,7 +115,7 @@ main>.band{top:52px;padding-bottom:0;align-items:start;padding-top:24px}h1{font-
 .toc{border-left:0;margin:0 calc(var(--g)*-1);padding:12px var(--g)}.toc summary{padding:8px 0}.toc a{padding:9px 12px}
 main{border:0;padding:28px 0 40px}td:first-child{min-width:7.5em}th,td{padding-right:16px}footer nav{margin:0}
 body:has(.solo) .bar nav{display:flex}body:has(.solo) .bar nav a:nth-child(even){display:none}
-.cols.solo{padding-top:52px}.release{grid-template-columns:minmax(0,1fr);gap:22px;padding:32px var(--g)}.release .meta{position:static;padding:0}.release .get{max-width:300px}.release>.notes{border-left:0;padding:0;max-width:none}
+.cols.solo{padding-top:52px}.release{grid-template-columns:minmax(0,1fr);gap:22px;padding:32px var(--g)}.release .meta{position:static;padding:0}.release .get{max-width:300px}.release>.notes{border-left:0;padding:0;max-width:none}.release>.notes:empty{display:none}
 dialog{inset:0;translate:none;width:100%;max-width:none;height:100dvh;max-height:none;border:0}}
 @media(forced-colors:active){.side a[aria-current],.toc a[aria-current]{border-left:4px solid Highlight}mark{color:inherit}}
 @media print{.bar,.side,.toc,.steps,.edit,footer,.head a{display:none!important}body{color:#000;background:none}.cols{display:block;padding:0}main>.band{position:static;height:auto;padding:0;background:none}.skyline{display:none}main{border:0}.release.latest,.release.prev,.release .get.main{background:none}.release .get.main{border-color:#000}h1,h2,h3,strong,a,code,td:first-child,.release .get :last-child{color:#000!important}}

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {joinParts, loadPages, releasesPage, render, searchIndex} from '../scripts/build-docs-site.js';
 import {near, search, snippet, terms} from '../docs-site/search.js';
+import {stamp} from '../docs-site/releases.js';
 import {SCENES, skyline} from '../docs-site/skyline.js';
 
 test('docs site: title, heading ids and links between the docs files', () => {
@@ -107,6 +108,11 @@ test('docs site: the Releases page lists published versions, newest first', () =
     assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0\.sha256">SHA-256 checksum<\/a>/);
     assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0">View on GitHub<\/a>/);
     assert.match(releasesPage([]).html, /They are on <a href="https:\/\/github\.com/);
+});
+
+test('docs site: the Releases page notices a changed text of the same length', () => {
+    const list = (notes) => [{id: 'v1', name: '1', test: false, notes}];
+    assert.notEqual(stamp(list('<p>One fix</p>')), stamp(list('<p>Two fix</p>')));
 });
 
 test('docs site: every picture draws', () => {
