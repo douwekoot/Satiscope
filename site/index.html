@@ -55,12 +55,12 @@ p{text-wrap:pretty}
 .teal,.purple{position:relative;isolation:isolate;overflow:clip}.tiles{position:absolute;z-index:-1;left:0;top:0;width:100%;image-rendering:pixelated}
 .intro{padding:160px var(--g) 80px;border-bottom:1px solid rgba(245,245,245,.16)}.purple .intro{padding:120px var(--g) 64px}
 /* the line sits at the bottom of the window or below it, so no screenshot shows before scrolling */
-.teal .intro{min-height:min(calc(100vh - var(--top)),600px)}
+.sub{padding:16px var(--g) 80px;border-bottom:1px solid rgba(245,245,245,.16);font-size:19px;line-height:1.45;min-height:min(calc(100vh - var(--top) - 208px),392px)}.teal .intro{padding-bottom:0;border:0}
 .item{scroll-margin-top:49px;display:grid;grid-template-columns:var(--cols);gap:24px var(--gap);padding:0 var(--g);margin:104px 0 0;align-items:start}
 .item p{margin-top:12px;max-width:34em}
 .item.wide figcaption{grid-column:1/-1;display:grid;grid-template-columns:var(--cols);gap:0 var(--gap);align-items:baseline}.item.wide figcaption p{margin:0}.item.wide img{grid-column:1/-1}
 .item.bleed{padding:0;row-gap:32px}.item.bleed figcaption{padding:0 var(--g)}#map img{height:clamp(380px,37vw,760px);object-fit:cover;object-position:45% 60%}
-.intro+.item{margin-top:40px}
+.sub+.item{margin-top:40px}
 .teal .belt{margin-top:112px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);padding:40px var(--g) 0}.pair figure{display:flex;flex-direction:column;gap:28px}.pair p{margin-top:12px;max-width:34em}.pair img{margin-top:auto}
 .purple .belt{margin-top:104px}
@@ -74,7 +74,7 @@ dt{font-weight:600}dd{color:var(--t2);max-width:42em}dd a{color:var(--text)}
 @media(max-width:760px){
 body{--top:clamp(540px,88svh,720px);--g:20px;font-size:16px}.bar{height:52px}.bar a{padding:0 14px}.bar .logo{padding-left:14px}.logo span{display:none}.bar nav,.bar nav a{border:0}.bar nav a{padding:0 9px}
 #top{min-height:var(--top);padding-top:52px}.copy{padding-top:28px}h1{font-size:10vw}.sentence{font-size:17px;margin-top:12px}
-.intro,.purple .intro{padding:64px var(--g) 36px}.item{margin-top:64px;row-gap:20px}.intro+.item{margin-top:32px}.item p,.pair p{margin-top:8px}#map img{height:340px;object-position:36% 60%}
+.intro,.purple .intro{padding:64px var(--g) 36px}.item{margin-top:64px;row-gap:20px}.teal .intro{padding-bottom:0}.sub{font-size:17px;padding:12px var(--g) 36px;min-height:0}.sub+.item{margin-top:32px}.item p,.pair p{margin-top:8px}#map img{height:340px;object-position:36% 60%}
 /* the diagram keeps a readable size and scrolls sideways */
 .scroll{grid-column:1/-1;overflow-x:auto;margin:0 calc(var(--g)*-1);padding:0 var(--g)}.scroll img{width:860px;max-width:none}.bleed .scroll{margin:0;padding:0}
 .teal .belt,.purple .belt{margin-top:64px}.pair{padding-top:32px;gap:56px}.pair figure{gap:20px}
@@ -90,6 +90,7 @@ body{--top:clamp(540px,88svh,720px);--g:20px;font-size:16px}.bar{height:52px}.ba
 <section class="orange" id="top"><div class="copy"><h1>Keep track<br>of your factory</h1><p class="sentence">Satiscope is a companion app for Satisfactory.</p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a><a class="btn s" href="https://satiscope.app/demo/">Try the demo</a></div></div><svg class="scene" aria-hidden="true"></svg><div class="ledge"></div></section>
 <section class="teal" id="see" aria-labelledby="about-heading">
 <header class="intro"><h2 id="about-heading">Some features</h2></header>
+<p class="sub">Satiscope reads your game while you play and shows what runs, what stopped and why.</p>
 <figure class="item wide bleed" id="dashboard"><figcaption><h3>Dashboard</h3><p>You get a notification when a fuse trips or a train derails. The list shows what each problem costs you, and opening one shows how to fix it.</p></figcaption><div class="scroll" tabindex="0" role="region" aria-label="The Dashboard page"><img loading="lazy" decoding="async" src="img/dashboard-full.webp" width="2880" height="1600" alt="The Dashboard page: three machines without power in the orange band, the problem list, and the selected problem with its machines on a small map"></div></figure>
 <figure class="item wide bleed" id="map"><figcaption><h3>Map</h3><p>Areas, machines, trains, belts, pipes, power lines and customizable networks with your own pins and drawings.</p></figcaption><img loading="lazy" decoding="async" src="img/map-close.webp" width="2880" height="1050" alt="The map with factory areas, rail lines between stations and a stopped train"></figure>
 <figure class="item" id="doctor"><figcaption><h3>Doctor</h3><p>Satiscope traces a starved or backed-up line to its cause and works out the rate to add or the clock to set. Inefficiency is humanity's greatest sin!</p></figcaption><img loading="lazy" decoding="async" src="img/diagnosis.webp" width="1384" height="920" alt="A diagnosis: 25.1 Copper Ore per minute runs 1 of 3 Smelters, with two fixes to pick from"></figure>
