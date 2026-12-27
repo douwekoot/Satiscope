@@ -33,6 +33,11 @@ export const SHARE_DEFAULTS = {
     cloudflared: null, // path to cloudflared when it is not on the PATH; settings file only, it names a program to run
 };
 
+// The website page that passes friends on to a tunnel (site/join/). null until that page is live, so links stay direct.
+export const JOIN_PAGE = null;
+// Addresses the page accepts. site/join/join.js holds the same rule.
+const FORWARDABLE = /^(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(?::(?:8443|10000))?)$/;
+
 const SCOPES = ['read', 'board'];
 const COOKIE = '__Host-sc_share';
 const DAY = 86400000;
@@ -123,7 +128,7 @@ export class ShareGate {
      * @param tunnel optional Tunnel (src/tunnel.js)
      */
     constructor({host, file = null, opts = {}, version = null, board = null, saveOptions = null, tunnel = null, discord = null, now = Date.now,
-                    protect = process.platform === 'win32' ? dpapiProtectAsync : null, unprotect = dpapiUnprotectAsync}) {
+                    protect = process.platform === 'win32' ? dpapiProtectAsync : null, unprotect = dpapiUnprotectAsync, joinPage = JOIN_PAGE}) {
         this.host = host;
         this.file = file;
         try {
@@ -137,6 +142,7 @@ export class ShareGate {
         this.tunnel = tunnel;
         this.discord = discord; // DiscordHook (src/discord.js): alerts to the host's channel
         this.now = now;
+        this.joinPage = joinPage;
         this.protect = protect; // encrypts invite tokens so a link can be copied again; null = kept in memory only
         this.unprotect = unprotect;
         this.tokens = new Map(); // invite id -> token, this run only
@@ -240,6 +246,8 @@ export class ShareGate {
     }
 
     #link(tok) {
+        const a = this.address;
+        if (this.joinPage && a?.url.startsWith('https:') && FORWARDABLE.test(a.host)) return `${this.joinPage}#to=${a.host}&t=${tok}`;
         return `${this.address?.url ?? ''}/join#t=${tok}`;
     }
 

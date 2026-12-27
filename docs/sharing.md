@@ -83,6 +83,17 @@ ZeroTier's free plan allows 10 devices, so it is not recommended.
 
 Copy link gives the same link again and opens it for another 24 hours. Make new link replaces it, and the old link stops working.
 
+### Links through satiscope.app
+
+Not on yet: it waits until the page is live.
+
+A friend link for a Cloudflare or Tailscale tunnel can go to `satiscope.app/join/` first. The page shows the tunnel address, and the friend presses **Open factory**.
+
+- The tunnel address and the token are after the `#`, so the website never receives them.
+- The page opens only `trycloudflare.com` and `ts.net` addresses. Another address gets a direct link.
+- The tunnel still carries the data. A new tunnel address still needs a new link.
+- To turn it on, publish the website with `site/join/`, then set `JOIN_PAGE` in `src/share.js`.
+
 ## Revoking a friend
 
 Revoke removes the friend's link and ends their open sessions. Reloading then shows what anyone with the address sees.

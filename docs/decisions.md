@@ -48,6 +48,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - Transport is a Cloudflare quick tunnel first (polling, no SSE), Tailscale as the stable option. (2026-12-12)
 - The Work page is the shared board, stored on the host. Friends edit only with the board scope. (2026-12-12)
 - Discord webhook is in v1, host side only. (2026-12-12)
+- Friend links may go through `satiscope.app/join/`, which passes them on to the tunnel. No relay and no tunnel replacement. (2026-12-27)
 
 ## Process
 

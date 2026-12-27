@@ -3,6 +3,8 @@
 `satiscope.app` serves `site/`, one static page on GitHub Pages, and the demo at `/demo/`. `docs.satiscope.app` serves the
 user guide and the pages linked from it. Nothing goes online before public launch.
 
+`/join/` passes friends on to a host's tunnel (`docs/sharing.md`). It loads nothing from other sites and must stay that way.
+
 The demo keeps nothing between visits: a refresh clears what it saved in the browser (`web/demo/shim.js`).
 
 - `npm run docs:site` builds the docs into `dist/docs-site` from the user pages in `docs/`. The layout is
