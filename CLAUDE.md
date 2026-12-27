@@ -57,6 +57,7 @@ npm run map:bench          # times dragging, zooming and polls of the Map page o
 npm run demo:site          # public demo as static files in dist/demo-site (app + web/demo/shim.js: replays a recorded round of --demo-alerts and answers the buttons in the browser); the website workflow publishes it at satiscope.app/demo/. Fetches the game art into the built site only. A new app /api call or game image path needs a look there
 npm run video              # films the launch video from dist/demo-site into dist/video (docs/video.md); scenes in scripts/video/scenes.js, the music (a CC0 track) and computed sound effects in sound.js; run demo:site first; -- --sound redoes only the sound
 npm run docs:site          # docs.satiscope.app as static files in dist/docs-site, from the user pages in docs/ (GROUPS in scripts/build-docs-site.js)
+npm run website            # satiscope.app as static files in dist/website: site/ with the GitHub releases written into the Releases page; -- --serve shows it at http://127.0.0.1:8141/
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run buildings:extract  # real building models from the installed game's Paks into %APPDATA%/Satiscope/assets/models (.NET 10 SDK; docs/3d-view.md)

@@ -30,6 +30,7 @@
     "demo:site": "node scripts/build-demo-site.js",
     "video": "node scripts/video/record.js",
     "docs:site": "node scripts/build-docs-site.js",
+    "website": "node scripts/build-website.js",
     "dev": "node scripts/dev.js",
     "dev:demo": "node scripts/dev.js --demo",
     "testing": "node scripts/dev.js --demo --demo-update",

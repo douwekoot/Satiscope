@@ -66,7 +66,7 @@ On dev, not released:
 - Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`), also without an end date. Built and tested with the live link service. Switched off until the join page is live, with the next release.
 - Website redesign. On hold: Douwe may add to it first.
 - Docs redesign with search, a Troubleshooting page and grouped pages. Goes live after the next release, when Douwe says publish. The privacy lines on friend links appear by themselves once `JOIN_PAGE` is set.
-- Releases page at docs.satiscope.app/releases, made from the GitHub releases. Goes live with the docs.
+- Releases page at satiscope.app/releases, made from the GitHub releases. Goes live with the website.
 
 Unproven:
 
@@ -84,9 +84,9 @@ Other:
 
 1. Announce the release (Douwe).
 2. Fix what players report.
-3. Publish the website redesign with the join page, when Douwe says so.
+3. Publish the website redesign with the join page and the Releases page, when Douwe says so.
 4. Next release, with friend links switched on. Signed if SignPath has approved.
-5. Publish the new docs and the Releases page.
+5. Publish the new docs, after the website.
 6. Linux and Steam Deck.
 7. Prometheus endpoint.
 

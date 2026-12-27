@@ -1,6 +1,6 @@
 # Website
 
-`satiscope.app` serves `site/`, one static page on GitHub Pages, and the demo at `/demo/`. `docs.satiscope.app` serves the
+`satiscope.app` serves `site/` from GitHub Pages: the home page, the Releases page at `/releases`, and the demo at `/demo/`. `docs.satiscope.app` serves the
 user guide and the pages linked from it. All are live since 2026-12-25.
 Publishing a change needs Douwe's OK: run the Website workflow, which builds from `main`.
 
@@ -10,11 +10,14 @@ The demo keeps nothing between visits: a refresh clears what it saved in the bro
 
 - `npm run docs:site` builds the docs into `dist/docs-site` from the user pages in `docs/`. The layout is
   in `docs-site/`. Add a page in `GROUPS` in `scripts/build-docs-site.js`.
-- The Releases page (`docs-site/releases.html`, `releases.js`) comes from the same build but is not a docs page: it has
-  no docs menu and the docs search skips it. Each full release is a band, orange for the latest and teal for older ones, with
-  the pre-releases before it in columns below. The latest pre-release is purple and has a picture too. Versions like 1.2.1 get no picture. It is made from the published GitHub releases, whose texts are the files in
-  `docs/release-notes/`. The page asks GitHub again in the browser, so a new version shows before the next build. The
-  workflow passes `GITHUB_TOKEN` to the build, for GitHub's higher limit of requests.
+- `npm run website` builds the website without the demo into `dist/website`. `npm run website -- --serve` also shows it at
+  `http://127.0.0.1:8141/`.
+- The Releases page (`site/releases.html`, `.css`, `.js`) is made from the published GitHub releases, whose texts are the
+  files in `docs/release-notes/`. `scripts/build-website.js` writes them into the page. The page asks GitHub again in the
+  browser, so a new version shows before the next build. The workflow passes `GITHUB_TOKEN`, for GitHub's higher limit.
+  Each full release is a band, orange for the latest and teal for older ones, with the pre-releases before it in columns
+  below. The latest pre-release is purple. Versions like 1.2.1 get no picture.
+- The docs link to `satiscope.app/releases`, so publish the website before the docs.
 - `<!-- search: words -->` under a heading in those pages adds words the docs search also finds it by.
 - `<!-- join page on -->` … `<!-- join page end -->` holds text back while `JOIN_PAGE` in `src/share.js` is null. `off` is
   for text it replaces, and `<!-- join page row -->` at the end of a table row does the same for that row. Publish the docs

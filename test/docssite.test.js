@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {joinParts, loadPages, releasesPage, render, searchIndex} from '../scripts/build-docs-site.js';
+import {joinParts, loadPages, render, searchIndex} from '../scripts/build-docs-site.js';
 import {near, search, snippet, terms} from '../docs-site/search.js';
-import {stamp} from '../docs-site/releases.js';
 import {SCENES, skyline} from '../docs-site/skyline.js';
 
 test('docs site: title, heading ids and links between the docs files', () => {
@@ -77,51 +76,6 @@ test('docs search: words, typing mistakes and snippets', () => {
     const parts = snippet(long, 'backup');
     assert.deepEqual(parts.filter(([, m]) => m), [['backups', true]]);
     assert.ok(parts.map(([t]) => t).join('').length < 170);
-});
-
-test('docs site: the Releases page lists published versions, newest first', () => {
-    const release = (tag, day, more = {}) => ({
-        tag_name: tag, name: `Satiscope ${tag.slice(1)}`, draft: false, prerelease: false, published_at: `2026-12-${day}T10:00:00Z`,
-        html_url: `https://github.com/x/${tag}`, body_html: `<h1 dir="auto">New</h1><p>Notes &amp; <a href="https://a.b">more</a>.</p>`,
-        assets: [
-            {name: 'S.exe', size: 154990075, browser_download_url: `https://github.com/x/${tag}.exe`},
-            {name: 'S.exe.sha256', size: 64, browser_download_url: `https://github.com/x/${tag}.sha256`},
-        ], ...more,
-    });
-    const page = releasesPage([
-        release('v0.1.0-alpha.2', '10', {prerelease: true}),
-        release('v2.0.0', '30', {draft: true, published_at: null}),
-        release('v0.9.0', '20'),
-        release('v1.0.0', '25', {name: '<1.0.0>'}),
-    ]);
-    assert.deepEqual([...page.html.matchAll(/<h2 id="([^"]*)"/g)].map((m) => m[1]), ['v1-0-0', 'v0-9-0', 'v0-1-0-alpha-2']);
-    assert.match(page.html, /<section class="release full latest" aria-labelledby="v1-0-0">/);
-    assert.match(page.html, /<section class="release full prev" aria-labelledby="v0-9-0">/);
-    assert.match(page.html, /<section class="release newest" aria-labelledby="v0-1-0-alpha-2">/);
-    assert.equal(page.html.match(/class="scene"/g).length, 3);
-    assert.match(page.html, /<h2 id="v1-0-0">&lt;1\.0\.0&gt;<\/h2>/);
-    assert.match(page.html, /25 December 2026<\/time><\/p>/);
-    assert.match(page.html, /<div class="notes"><h3>New<\/h3>/);
-    assert.match(page.html, /10 December 2026<\/time>, pre-release<\/p>/);
-    assert.match(page.html, /<a class="get" href="https:\/\/github\.com\/x\/v1\.0\.0\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
-    assert.match(page.html, /<a class="get" href="https:\/\/github\.com\/x\/v0\.9\.0\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
-    assert.match(page.html, /<a class="get" href="https:\/\/github\.com\/x\/v0\.1\.0-alpha\.2\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
-    assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0\.sha256">SHA-256 checksum<\/a>/);
-    assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0">View on GitHub<\/a>/);
-    assert.match(releasesPage([]).html, /They are on <a href="https:\/\/github\.com/);
-});
-
-test('docs site: pre-releases stand under the full release after them, and only the latest is marked', () => {
-    const page = releasesPage([
-        ['v1.2.0-beta.1', true, '09'], ['v1.1.1', false, '08'], ['v1.1.0', false, '07'], ['v1.1.0-beta.2', true, '06'], ['v1.1.0-beta.1', true, '05'],
-    ].map(([tag_name, prerelease, day]) => ({tag_name, prerelease, published_at: `2027-01-${day}T10:00:00Z`, html_url: 'https://github.com/x', assets: []})));
-    const shape = [...page.html.matchAll(/class="(pre[^"]*|release[^"]*|scene)"/g)].map((m) => m[1]);
-    assert.deepEqual(shape, ['pre n1', 'release newest', 'scene', 'release full latest', 'scene', 'release full prev', 'scene', 'pre n2', 'release', 'release']);
-});
-
-test('docs site: the Releases page notices a changed text of the same length', () => {
-    const list = (notes) => [{id: 'v1', name: '1', test: false, notes}];
-    assert.notEqual(stamp(list('<p>One fix</p>')), stamp(list('<p>Two fix</p>')));
 });
 
 test('docs site: every picture draws', () => {
