@@ -16,6 +16,7 @@ Before changing anything, read the root [`CLAUDE.md`](CLAUDE.md) and follow its 
 - Summarize what changed and which checks ran, including any failures or checks that could not be run.
 - Antigravity reply style: see Who does what in [`docs/agent-context.md`](docs/agent-context.md).
 - Daily work goes on `dev`; `main` holds releases. Commit and push to `dev` without asking once `npm test` and `npm run web:build` pass. Releases, merges into `main` and anything public need Douwe's OK.
+- Changelogs follow `docs/release-notes/TEMPLATE.md`, one file per version in that folder.
 
 ## Project docs
 

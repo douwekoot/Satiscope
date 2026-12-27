@@ -27,6 +27,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `docs/installer.md` | The Windows installer: our own screens on Inno Setup, the game setup steps, how it is tested. Update with `build/installer/` and `scripts/setup.js`. |
 | `docs/video.md` | The launch video: how to film it again, add a scene, publish it. |
 | `docs/versioning.md`                               | Version numbers: SemVer stored form and short display form (`0.1-a2`, `0.1-b1`, `0.1`), when they go up, release tags, dev build tags, the demo fake update.                                       |
+| `docs/release-notes/TEMPLATE.md` | **Read before writing a changelog.** Headings, how to write a line, closing text. One file per version beside it. |
 | `docs/work-list-format.md`                         | The `.stsc` work list file format (export/import of the Work page, `web/src/workfile.js`). Update with it.                                                                                         |
 | `docs/plugins.md` | The plugin system: manifest, permissions, safety, API, pages, curated list. Update with `src/plugins/`. |
 | `docs/client-api.md`                               | The client API: every `/api/*` endpoint, SSE events, settings, history. Update with `src/server.js`.                                                                                               |
