@@ -18,11 +18,11 @@
 <header class="bar"><a class="logo" href="https://satiscope.app/" aria-label="Satiscope website">{{logo}}<span>Satiscope</span></a>
 <button class="menu" type="button" popovertarget="side">Menu</button>
 <button class="find" type="button" aria-haspopup="dialog" aria-keyshortcuts="/ Control+K" hidden><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path fill="none" stroke="currentColor" stroke-width="2" d="M11 6.5a4.5 4.5 0 1 1-9 0a4.5 4.5 0 0 1 9 0zM10 10l4.5 4.5"/></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button>
-<nav aria-label="Project"><a href="./"{{inDocs}}>Docs</a><a href="https://github.com/douwekoot/Satiscope">Source</a><a href="releases"{{inReleases}}>Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a></header>
+<nav aria-label="Project"><a href="./" aria-current="true">Docs</a><a href="https://github.com/douwekoot/Satiscope">Source</a><a href="releases">Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a></header>
 <div class="cols">
 <nav class="side" id="side" popover aria-label="Docs pages">{{nav}}</nav>
 {{toc}}<script>if (matchMedia('(max-width:1100px)').matches) document.querySelector('.toc details')?.removeAttribute('open')</script>
-<main id="content" tabindex="-1"{{data}}>
+<main id="content" tabindex="-1">
 <div class="band">{{skyline}}<h1>{{title}}</h1></div>
 {{body}}
 {{end}}
