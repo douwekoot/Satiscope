@@ -1,6 +1,6 @@
 # Roadmap
 
-Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-25 against dev, after the 1.0.0 release.
+Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-27 against dev.
 
 Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done.
 
@@ -47,6 +47,9 @@ Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done.
 - Released: 1.0.0 on 2026-12-25, not code-signed.
 - Online: satiscope.app with the demo, docs.satiscope.app and the launch video.
 - Code signing policy page, and the SignPath application sent.
+- Reason shown when a machine has no power or is backed up.
+- Release chain hardened: build attestation, pinned actions, updater signer check, `SECURITY.md`.
+- Testing on 2026-12-27: all four tests passed (repaired save loads in the game, power from a save, machine without power, full line).
 
 ## Open
 
@@ -55,9 +58,16 @@ Waiting on others:
 - SignPath's answer on code signing. If refused: a Certum open source certificate.
 - The ficsit.app Tools page listing ([smr-frontend pull request 262](https://github.com/satisfactorymodding/smr-frontend/pull/262)).
 
+On dev, not released:
+
+- Everything after 1.0.0, including the release chain hardening.
+- Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`). Built, switched off until the link service is online and the join page is live.
+- Website redesign. Not live until Douwe says publish.
+
 Unproven:
 
-- Loading a repaired save in the game. Save repair is experimental until then.
+- Friend links in the app on a real Windows install and through a real tunnel.
+- Moving a stuck player to the HUB. The repaired save tested on 2026-12-27 had a ghost player removed.
 - Co-op features are left to users.
 
 Other:
@@ -71,10 +81,11 @@ Other:
 
 1. Announce the release (Douwe).
 2. Fix what players report.
-3. Set up SignPath once approved, so the next release is signed.
-4. Load a repaired save in the game.
-5. Linux and Steam Deck.
-6. Prometheus endpoint.
+3. Put the link service for friend links online.
+4. Publish the website redesign.
+5. Next release, with friend links switched on. Signed if SignPath has approved.
+6. Linux and Steam Deck.
+7. Prometheus endpoint.
 
 ## Roadmap rows
 
@@ -109,11 +120,11 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Rebuild architect | Done: Rebuild page and Doctor suggestions, untried |
 | Recaps | Done |
 | Switch reset from the map | Scrapped (2026-12-23) |
-| Small save repairs | Done, experimental: loading a repaired save untried |
+| Small save repairs | Done, experimental: ghost removal tested in the game, moving a player untried |
 | Measured-flow Sankey | Done as Overview > Flow |
 | Phone view | Not started, parked |
 | Linux and Steam Deck | After launch |
-| Shared live map | Done, co-op untried |
+| Shared live map | Done, co-op untried. Lasting links built, switched off |
 | Shared task board | Done, co-op untried |
 | Per-player stats | Done, co-op untried |
 | Discord alerts | Done, webhook untried |
@@ -125,7 +136,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Server settings | Done |
 | Uptime alerts | Done |
 | Release pipeline and auto-update | Done, signing waits on SignPath |
-| Project website | Done, live |
+| Project website | Done, live. Redesign on dev |
 | Public demo site | Done, live |
 | Launch README and screenshots | Done, with video |
 | Languages | Parked: English only |
