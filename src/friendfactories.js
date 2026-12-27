@@ -73,18 +73,19 @@ export class FriendFactories {
         return this.tokens.get(i.id);
     }
 
-    // Where the host is now. 'gone': the host removed this link. A directory that is down leaves the last address.
+    // Where the host is now. 'gone': the host removed this link. 'closed': no address is known, because the host has not
+    // shared for 30 days. A directory that is down leaves the last address, and null.
     async #resolve(i) {
-        if (!this.directory || !i.h) return true;
+        if (!this.directory || !i.h) return null;
         try {
             const r = await this.fetch(`${this.directory}/v1/${i.h}/${i.id}`, {redirect: 'error', signal: AbortSignal.timeout(10000)});
-            if (r.status === 404) return (await smallJson(r))?.gone !== true; // any other 404 is the hosting, not the host
-            if (!r.ok) return true;
+            if (r.status === 404) return {true: 'gone', false: 'closed'}[(await smallJson(r))?.gone] ?? null; // any other 404 is the hosting
+            if (!r.ok) return null;
             const e = readEntry(i.h, await this.#token(i), await smallJson(r));
             if (e.seq > (i.seq ?? 0)) Object.assign(i, e); // never back to an earlier address
         } catch { /* down, or not the host's own record */
         }
-        return true;
+        return null;
     }
 
     /** Look where one factory is and whether its host shares right now. */
@@ -93,9 +94,9 @@ export class FriendFactories {
         const last = this.states.get(id);
         if (!i || (last && this.now() - last.at < FRESH_MS)) return last?.state ?? null;
         const before = JSON.stringify(i);
-        let state = 'closed';
-        if (!await this.#resolve(i)) state = 'gone';
-        else {
+        let state = await this.#resolve(i);
+        if (!state) {
+            state = 'closed';
             try {
                 const r = await this.fetch(`https://${i.to}/share/me`, {redirect: 'error', signal: AbortSignal.timeout(6000)});
                 const me = r.ok ? await smallJson(r) : null;

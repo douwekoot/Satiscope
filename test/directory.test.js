@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
 import vm from 'node:vm';
 import http from 'node:http';
 import {DIRECTORY, buildRecord, handleDirectory, hostKeys, keyOf, slotOf} from '../src/directory.js';
@@ -114,6 +116,41 @@ test('directory: a link opened once still opens after a day, a never opened one 
     t += 2 * 86400000;
     assert.equal(await redeem(used), 200);
     assert.equal(await redeem(unused), 403);
+    await gate.stop();
+});
+
+test('directory: a link without an end date works again after a long break, on a new address and after a restart', async (c) => {
+    let t = Date.now();
+    const dir = service();
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'share-')), 'share.json');
+    const xor = {protect: async (s) => Buffer.from(s).toString('base64'), unprotect: async (s) => Buffer.from(s, 'base64').toString()};
+    const make = () => new ShareGate({host: {}, file, ...xor, opts: {port: 0}, now: () => t, joinPage: 'https://satiscope.app/join/', directory: URL_, fetch: dir.fetch});
+    let gate = make();
+    c.after(() => gate.stop());
+    await gate.start();
+    gate.setAddress('https://first-name.trycloudflare.com');
+    const {id, link} = await gate.createInvite({name: 'Kim', days: 0});
+    await gate.publish();
+    gate.setAddress('http://127.0.0.1:1');
+    assert.equal(await fetchShare(gate.port, link.split('t=').pop()), 200);
+    await gate.stop();
+
+    t += 200 * 86400000;
+    dir.records.clear(); // not renewed for 30 days
+    assert.equal(await open(link, dir), null);
+    assert.match(open.last.bad.textContent, /not sharing right now/);
+
+    gate = make();
+    await gate.start();
+    gate.setAddress('https://later-name.trycloudflare.com');
+    await gate.publish();
+    assert.equal(await open(link, dir), 'later-name.trycloudflare.com');
+    gate.setAddress('http://127.0.0.1:1');
+    assert.equal(await fetchShare(gate.port, link.split('t=').pop()), 200);
+    gate.revoke(id);
+    await gate.publish();
+    assert.equal(await open(link, dir), null);
+    assert.match(open.last.bad.textContent, /no longer works/);
     await gate.stop();
 });
 

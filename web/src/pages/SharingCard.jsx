@@ -53,6 +53,7 @@ const ago = (t, now) => {
     return h < 24 ? `${h} h ago` : new Date(t).toLocaleDateString([], {dateStyle: 'medium'});
 };
 const left = (t, now) => {
+    if (t === null) return 'No end date';
     const ms = t - now;
     if (ms < 864e5) return `in ${Math.max(1, Math.round(ms / 36e5))} h`;
     const d = Math.round(ms / 864e5);
@@ -155,7 +156,7 @@ function AddFriend({expiryDays, onClose, onMade, copy}) {
                     <Flex vertical gap={4} style={{marginBottom: 16}}>
                         <Typography.Text type="secondary">Link works for</Typography.Text>
                         <Select value={days} style={{width: 160}} onChange={setDays}
-                                options={DAYS.map((d) => ({value: d, label: `${d} ${d === 1 ? 'day' : 'days'}`}))}/>
+                                options={[...DAYS.map((d) => ({value: d, label: `${d} ${d === 1 ? 'day' : 'days'}`})), {value: 0, label: 'No end date'}]}/>
                     </Flex>
                     <Flex justify="flex-end" gap={8} style={{marginTop: 20}}>
                         <Button type="text" onClick={onClose}>Cancel</Button>

@@ -85,7 +85,7 @@ export async function handleDirectory(method, path, body, store) {
         const r = await store.get(id);
         const e = r && Object.hasOwn(r.entries, slot) ? r.entries[slot] : null;
         return e ? {status: 200, body: {pub: r.pub, seq: r.seq, iv: e.iv, ct: e.ct, sig: e.sig}}
-            : {status: 404, body: {gone: true}}; // the body tells it from a 404 of the hosting itself
+            : {status: 404, body: {gone: !!r}}; // gone: the host removed this link. No record: a host who has not shared for 30 days
     }
     if (method === 'PUT' && !slot) {
         if (typeof body !== 'string' || body.length > MAX_RECORD_BYTES) return {status: 413};

@@ -134,7 +134,7 @@ if [ "$open" != true ]; then
     ok 'The service refuses strangers'
 fi
 # This answer needs the daily count: without it the service answers 500.
-works() { [ "$(curl -s -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$URL$PROBE")" = '{"gone":true}' ]; }
+works() { [ "$(curl -s -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$URL$PROBE")" = '{"gone":false}' ]; }
 again 18 works || stop 'The service does not answer as it should.'
 api "https://firestore.googleapis.com/v1/projects/$P/databases/(default)/documents/limits/read" | jq -e '.fields.used' >/dev/null || stop 'The daily limit is not being counted.'
 ok 'The service works and counts its daily limit'
@@ -149,7 +149,7 @@ if [ "$open" != true ]; then
 fi
 
 step 'From the internet'
-public() { [ "$(curl -s "$URL$PROBE")" = '{"gone":true}' ]; }
+public() { [ "$(curl -s "$URL$PROBE")" = '{"gone":false}' ]; }
 sleep "${WAIT:-10}"
 again 12 public || stop 'The service does not answer from the internet.'
 ok 'It answers'

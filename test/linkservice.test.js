@@ -57,7 +57,7 @@ test('link service: stores, serves from memory, and forgets a record after 30 da
     time += 31 * 86400000;
     const gone = await s.get(keys);
     assert.equal(gone.status, 404);
-    assert.deepEqual(await gone.json(), {gone: true});
+    assert.deepEqual(await gone.json(), {gone: false}, 'not removed by the host, only not renewed');
 });
 
 test('link service: one address makes only a few new hosts a day', async (t) => {

@@ -56,11 +56,14 @@ address** too. Tailscale's own invite links last up to 30 days.
 
 1. Press **Add friend** and enter a name of up to 40 characters. "Guest" and "Host" are taken.
 2. Choose **View**, or **View and edit Work**.
-3. Choose how many days the link is valid: 1, 3, 7, 14 or 30. The default is 7.
+3. Choose how long the link works: 1, 3, 7, 14 or 30 days, or **No end date**. The default is 7 days.
 4. Send the link. It must be opened within 24 hours.
 
 **Copy link** gives the same link again and opens it for another 24 hours. **Make new link** replaces it, and the old link
-stops working. Friends who already have the factory open stay signed in.
+stops working. Friends who already have the factory open stay signed in, except on a link without an end date.
+
+A link without an end date works until you revoke it. It still opens your factory only while you share. Anyone who gets
+hold of it can use it too, so give each friend their own link and revoke the ones you no longer need.
 
 You can have 20 friend links at a time. Revoke one to make room.
 
@@ -117,7 +120,7 @@ it. Its request logs are off. Google runs the servers, under its own
 
 - Revoking or replacing a link removes that link's address from the record.
 - The whole record is deleted 30 days after Satiscope last updated it. Satiscope updates it at least once a day while you
-  share.
+  share. After a longer break the record is made again when you share, and links without an end date work again.
 
 The website never receives the address or the key in a link. They are after the `#`, which browsers don't send.
 
@@ -192,6 +195,9 @@ To shut them out completely, stop sharing.
 
 - **Sharing stopped:** your PC gives no answer. Sharing or Satiscope is off, or the connection dropped. The page comes back
   by itself once your PC answers again.
+<!-- join page on -->
+- **The host is not sharing right now:** you have not shared for 30 days. The same link works again once you do.
+<!-- join page end -->
 - **This link no longer works:** the link was revoked, has expired or was opened on too many devices.
 
 <!-- join page off -->

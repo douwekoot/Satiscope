@@ -40,6 +40,9 @@ const SCOPES = ['read', 'board'];
 const COOKIE = '__Host-sc_share';
 const DAY = 86400000;
 const EXPIRED = 'This invite has expired. Revoke it and add the friend again.';
+const COOKIE_DAYS = 400; // browsers keep no cookie longer, so no session either
+// expiresAt null: no end date. Anything else that is not a date in the future counts as expired.
+const isExpired = (inv, t) => inv.expiresAt !== null && !(t <= inv.expiresAt);
 const OPEN_BY_MS = DAY; // an invite link must be opened within 24 h of being made (or renewed)
 const MAX_INVITES = 20;
 const MAX_SESSIONS = 3; // per invite; the oldest is dropped
@@ -238,7 +241,7 @@ export class ShareGate {
             discord: this.discord?.info() ?? null,
             invites: [...this.invites.values()].map((i) => ({
                 id: i.id, name: i.name, scope: i.scope, createdAt: i.createdAt, expiresAt: i.expiresAt,
-                opened: !!i.openedAt, lastSeen: i.lastSeen, expired: t > i.expiresAt,
+                opened: !!i.openedAt, lastSeen: i.lastSeen, expired: isExpired(i, t),
                 online: live.has(i.id) || (i.lastSeen && t - i.lastSeen < 60000),
             })),
         };
@@ -288,12 +291,12 @@ export class ShareGate {
         if (/^(guest|host)$/i.test(n)) throw new RangeError('Pick another name');
         if (!SCOPES.includes(scope)) throw new RangeError('Access must be read or board');
         const d = days === undefined ? this.opts.expiryDays : days;
-        if (!Number.isInteger(d) || d < 1 || d > 30) throw new RangeError('Days must be 1 to 30');
+        if (!Number.isInteger(d) || d < 0 || d > 30) throw new RangeError('Days must be 1 to 30, or 0 for no end date');
         if (this.invites.size >= MAX_INVITES) throw new RangeError('Revoke an invite first');
         const t = this.now();
         const tok = token();
         const inv = {
-            id: randomBytes(6).toString('hex'), name: n, scope, tokenHash: sha(tok), createdAt: t, expiresAt: t + d * DAY,
+            id: randomBytes(6).toString('hex'), name: n, scope, tokenHash: sha(tok), createdAt: t, expiresAt: d ? t + d * DAY : null,
             openBy: t + OPEN_BY_MS, openedAt: null, lastSeen: null,
         };
         this.invites.set(inv.id, inv);
@@ -328,7 +331,7 @@ export class ShareGate {
     async link(id) {
         const inv = this.invites.get(id);
         if (!inv) throw new RangeError('Unknown invite');
-        if (this.now() > inv.expiresAt) throw new RangeError(EXPIRED);
+        if (isExpired(inv, this.now())) throw new RangeError(EXPIRED);
         if (!this.address) throw new RangeError('Start a tunnel or set an address first');
         let tok = this.tokens.get(id);
         if (!tok && inv.tokenEnc) {
@@ -350,12 +353,16 @@ export class ShareGate {
         return {id, link: this.#link(tok)};
     }
 
-    /** A new link for the same friend. The old link stops working; sessions that are already open stay. */
+    /**
+     * A new link for the same friend. The old link stops working. Sessions that are already open stay, except without an
+     * end date: nothing else would ever end the session of someone who got hold of the old link.
+     */
     async rotate(id) {
         const inv = this.invites.get(id);
         if (!inv) throw new RangeError('Unknown invite');
-        if (this.now() > inv.expiresAt) throw new RangeError(EXPIRED);
+        if (isExpired(inv, this.now())) throw new RangeError(EXPIRED);
         const tok = token();
+        if (inv.expiresAt === null) this.#signOut(id);
         inv.tokenHash = sha(tok);
         inv.openBy = this.now() + OPEN_BY_MS;
         await this.#keep(inv, tok);
@@ -408,7 +415,7 @@ export class ShareGate {
         try {
             await this.#hostKey();
             if (!this.keys) throw new Error('key');
-            const live = [...this.invites.values()].filter((i) => i.slot && this.now() <= i.expiresAt);
+            const live = [...this.invites.values()].filter((i) => i.slot && !isExpired(i, this.now()));
             const what = `${this.lastTo}|${live.map((i) => i.slot).sort().join(',')}`;
             // Written again once a day, since the directory drops a record nobody renews for 30 days.
             if (what === this.published && this.now() - this.publishedAt < DAY) return;
@@ -444,10 +451,14 @@ export class ShareGate {
     revoke(id) {
         if (!this.invites.delete(id)) throw new RangeError('Unknown invite');
         this.tokens.delete(id);
-        for (const [h, s] of this.sessions) if (s.inviteId === id) this.sessions.delete(h);
-        for (const s of [...this.streams]) if (s.inviteId === id) this.#closeStream(s);
+        this.#signOut(id);
         this.#save();
         this.publish();
+    }
+
+    #signOut(id) {
+        for (const [h, s] of this.sessions) if (s.inviteId === id) this.sessions.delete(h);
+        for (const s of [...this.streams]) if (s.inviteId === id) this.#closeStream(s);
     }
 
     setOptions(patch) {
@@ -595,7 +606,7 @@ export class ShareGate {
         for (const [k, b] of this.buckets) if (t - b.at > 120000) this.buckets.delete(k);
         for (const [h, s] of this.sessions) {
             const i = this.invites.get(s.inviteId);
-            if (!i || t > i.expiresAt) this.sessions.delete(h);
+            if (!i || isExpired(i, t) || t - s.createdAt > COOKIE_DAYS * DAY) this.sessions.delete(h);
         }
         this.publish(); // drops invites that expired
     }
@@ -613,11 +624,11 @@ export class ShareGate {
         const s = this.sessions.get(hash);
         if (!s) return null;
         const inv = this.invites.get(s.inviteId);
-        if (!inv || this.now() > inv.expiresAt) {
+        const t = this.now();
+        if (!inv || isExpired(inv, t) || t - s.createdAt > COOKIE_DAYS * DAY) {
             this.sessions.delete(hash);
             return null;
         }
-        const t = this.now();
         s.lastSeen = t;
         if (!inv.lastSeen || t - inv.lastSeen > 15000) inv.lastSeen = t;
         return {hash, invite: inv};
@@ -774,7 +785,7 @@ export class ShareGate {
             // With the directory a link is opened again after the address changed (a new origin has no cookie), so
             // the 24 h then limits only the first opening of each token.
             const late = !(this.directory && inv?.tokenOpened) && t > inv?.openBy;
-            if (!inv || t > inv.expiresAt || late) return fixed(res, 403, 'This link does not work');
+            if (!inv || isExpired(inv, t) || late) return fixed(res, 403, 'This link does not work');
             const tok = token();
             if (this.directory) {
                 const old = this.#session(req); // the same device opening its link again takes its own place
@@ -798,7 +809,7 @@ export class ShareGate {
             inv.tokenOpened = true;
             inv.lastSeen = t;
             this.#save();
-            const maxAge = Math.max(60, Math.floor((inv.expiresAt - t) / 1000));
+            const maxAge = Math.max(60, Math.floor(inv.expiresAt === null ? COOKIE_DAYS * DAY / 1000 : (inv.expiresAt - t) / 1000));
             res.writeHead(200, {
                 'Content-Type': 'application/json; charset=utf-8',
                 'Set-Cookie': `${COOKIE}=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
@@ -1006,7 +1017,7 @@ export class ShareGate {
     #beat() {
         for (const s of [...this.streams]) {
             const inv = s.guest ? null : this.invites.get(s.inviteId);
-            if (!s.guest && (!inv || this.now() > inv.expiresAt)) this.#closeStream(s); // expired while it was open
+            if (!s.guest && (!inv || isExpired(inv, this.now()))) this.#closeStream(s); // expired while it was open
             else this.#write(s, ': ping\n\n');
         }
     }

@@ -45,13 +45,13 @@ async function make({share = {}, board = null, health = {world: 'World A'}} = {}
     await srv.share.start();
     srv.share.setAddress(ORIGIN);
     const gate = srv.share;
-    const friend = async ({scope = 'read', name = 'Kim'} = {}) => {
-        const inv = await gate.createInvite({name, scope});
+    const friend = async ({scope = 'read', name = 'Kim', days} = {}) => {
+        const inv = await gate.createInvite({name, scope, days});
         const tok = inv.link.split('#t=')[1];
         const r = await rq(gate.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN}, body: {t: tok}});
         assert.equal(r.status, 200, r.body);
         const cookie = r.headers['set-cookie'][0].split(';')[0];
-        return {inv, tok, cookie, get: (p, extra = {}) => rq(gate.port, {path: p, headers: {Cookie: cookie, ...extra}})};
+        return {inv, tok, cookie, setCookie: r.headers['set-cookie'][0], get: (p, extra = {}) => rq(gate.port, {path: p, headers: {Cookie: cookie, ...extra}})};
     };
     return {srv, gate, clock, friend};
 }
@@ -167,6 +167,42 @@ test('share: a renewed link works again, an expired invite stops its session', a
     assert.equal((await f.get('/api/status')).status, 200, 'the open session stays');
     clock.t += 8 * 86400000;
     assert.equal((await f.get('/api/status')).status, 401, 'expired with the invite');
+});
+
+test('share: a link without an end date keeps working until it is revoked', async (t) => {
+    const {srv, gate, clock, friend} = await make();
+    t.after(() => srv.close());
+    await assert.rejects(gate.createInvite({name: 'Kim', days: null}), RangeError);
+    await assert.rejects(gate.createInvite({name: 'Kim', days: -1}), RangeError);
+    assert.throws(() => cleanShareSettings({expiryDays: 0}), RangeError, 'never the default');
+    const f = await friend({days: 0});
+    assert.match(f.setCookie, /Max-Age=34560000$/);
+    assert.deepEqual(gate.info().invites.map((i) => [i.expiresAt, i.expired]), [[null, false]]);
+    clock.t += 399 * 86400000;
+    assert.equal((await f.get('/api/status')).status, 200);
+    clock.t += 2 * 86400000;
+    assert.equal((await f.get('/api/status')).status, 401, 'the browser has dropped the cookie by now, so a copy of it ends too');
+    const again = (await gate.link(f.inv.id)).link.split('#t=')[1];
+    assert.equal(again, f.tok, 'the same link');
+    const r = await rq(gate.port, {method: 'POST', path: '/share/redeem', headers: {...J, Origin: ORIGIN}, body: {t: again}});
+    const cookie = r.headers['set-cookie'][0].split(';')[0];
+    const status = () => rq(gate.port, {path: '/api/status', headers: {Cookie: cookie}}).then((x) => x.status);
+    assert.equal(await status(), 200);
+    await gate.rotate(f.inv.id);
+    assert.equal(await status(), 401, 'a new link ends what the old one opened');
+    gate.revoke(f.inv.id);
+    assert.equal(gate.info().invites.length, 0);
+});
+
+test('share: an invite whose end date cannot be read counts as expired', async (t) => {
+    const {srv, gate, friend} = await make();
+    t.after(() => srv.close());
+    const f = await friend();
+    for (const bad of [undefined, NaN, 'never', false]) {
+        gate.invites.get(f.inv.id).expiresAt = bad;
+        assert.equal(gate.info().invites[0].expired, true, String(bad));
+    }
+    assert.equal((await f.get('/api/status')).status, 401);
 });
 
 test('share: at most 3 sessions per invite, the oldest is dropped', async (t) => {

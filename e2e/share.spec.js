@@ -98,6 +98,26 @@ test('revoking ends a friend at once', async ({browser}) => {
     await ctx.close();
 });
 
+test('a friend can get a link without an end date', async ({page}) => {
+    await page.goto('/#/settings');
+    await page.getByRole('menuitem', {name: 'Sharing'}).click();
+    await page.getByRole('button', {name: 'Add friend'}).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByRole('textbox').fill('Forever');
+    await dlg.locator('.ant-select').click();
+    await page.locator('.ant-select-item-option', {hasText: 'No end date'}).click();
+    if (process.env.SHOTS) await page.screenshot({path: `${process.env.SHOTS}/no-end-date-form.png`});
+    await dlg.getByRole('button', {name: 'Create link'}).click();
+    await expect(dlg.getByLabel('Friend link')).toHaveValue(/#t=/);
+    await dlg.getByRole('button', {name: 'Done'}).click();
+    const row = page.getByRole('row', {name: /Forever/});
+    await expect(row).toContainText('No end date');
+    if (process.env.SHOTS) await row.locator('xpath=ancestor::table').screenshot({path: `${process.env.SHOTS}/no-end-date-list.png`});
+    await row.getByRole('button', {name: 'Actions for Forever'}).click();
+    await page.getByRole('menuitem', {name: 'Revoke'}).click();
+    await expect(row).toHaveCount(0);
+});
+
 test('a friend whose link was revoked sees This link no longer works, without Try again', async ({browser}) => {
     const created = await (await host('/api/share/invite', {name: 'Revoked', scope: 'read', days: 1})).json();
     const ctx = await browser.newContext();

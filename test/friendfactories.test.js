@@ -19,6 +19,7 @@ function world() {
     const store = {get: async (id) => records.get(id), put: async (id, r) => records.set(id, r)};
     w.publish = async (to, tokens = [T]) => handleDirectory('PUT', `/v1/${keys.id}`,
         JSON.stringify(buildRecord(keys, ++w.seq, tokens.map((t) => ({slot: slotOf(t), key: keyOf(t)})), to)), store);
+    w.forget = () => records.clear();
     w.fetch = async (url) => {
         const u = new URL(url);
         if (u.origin === DIR) {
@@ -83,6 +84,11 @@ test('friend factories: a saved one is found at the next address, after a restar
     w.hosting404 = false;
     now += 60000;
     assert.equal((await ff.checked())[0].state, 'gone');
+    w.forget(); // the host has not shared for 30 days
+    w.asked.length = 0;
+    now += 60000;
+    assert.equal((await ff.checked())[0].state, 'closed');
+    assert.deepEqual(w.asked, [], 'an address nobody vouches for is not asked');
     ff.remove(item.id);
     assert.deepEqual(make().list(), []);
 });

@@ -173,7 +173,8 @@ async function act(data, p, body) {
         case '/api/share/options':
             return share({...common.share, options: {...common.share.options, ...body}});
         case '/api/share/invite': {
-            const invite = {...data.share.invite.info.invites.at(-1), id: Math.random().toString(16).slice(2, 14), name: body.name, scope: body.scope};
+            const invite = {...data.share.invite.info.invites.at(-1), id: Math.random().toString(16).slice(2, 14), name: body.name, scope: body.scope,
+                expiresAt: body.days ? Date.now() + body.days * 86400000 : null};
             common.share = {...common.share, invites: [...common.share.invites, invite]};
             return json({id: invite.id, link: data.share.invite.link, info: common.share});
         }

@@ -27,9 +27,13 @@
         try {
             var slot = b64(await sha('satiscope-link-v1|slot|' + t)).slice(0, 16);
             var r = await fetch(DIRECTORY + '/v1/' + h + '/' + slot, {signal: AbortSignal.timeout(10000), referrerPolicy: 'no-referrer'});
-            if (r.status === 404 && (await r.json()).gone === true) { // revoked, expired or replaced: the old address must not get the token
-                bad.textContent = 'This link no longer works. Ask the host for a new one.';
-                return;
+            if (r.status === 404) {
+                var gone = (await r.json()).gone;
+                if (typeof gone === 'boolean') { // the old address must not get the token
+                    bad.textContent = gone ? 'This link no longer works. Ask the host for a new one.' // revoked, expired or replaced
+                        : 'The host is not sharing right now. Open this link again when they are.'; // not for 30 days
+                    return;
+                }
             }
             if (r.ok) {
                 var e = await r.json();

@@ -50,6 +50,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - Discord webhook is in v1, host side only. (2026-12-12)
 - Friend links may go through `satiscope.app/join/`, which passes them on to the tunnel. No relay and no tunnel replacement. (2026-12-27)
 - Links follow the host to a new address through a small directory on Google Cloud Run, in its own project with a spend cap of 1 euro a month. It holds only encrypted addresses. (2026-12-27)
+- A friend link can have no end date. 7 days stays the default. (2026-12-27)
 - A link opens in the browser and offers the app. In the app a friend's factory opens in a closed-off window and stays in the world switcher. (2026-12-27)
 
 ## Process
