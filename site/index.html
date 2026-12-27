@@ -176,24 +176,24 @@ function size(){W=document.documentElement.clientWidth;U=mob()?W/6:W/Math.round(
 const PAL=['#4a3a66','#4a3a66','#4a3a66','#524170','#443460','#5a487b'];
 const hash=(i,j)=>{const n=Math.sin(i*12.9+j*78.2+75.4)*43758.5;return n-Math.floor(n)};
 // Behind the teal one: underground. Rock layers that darken on the way down, with a few ore veins where no text or screenshot is.
-const ROCK=['#1a515e','#164752','#123d47','#0f343d'],DEPTH=[.19,.4,.66,.84];
+const ROCK=['#225f6e','#1d5866','#1a515e','#164752','#123d47','#0f343d'],DEPTH=[0,0,.19,.4,.66,.84];
 function rock(v,s){
  const m=mob(),top=s.getBoundingClientRect().top,H=s.offsetHeight,from=s.querySelector('.sub').getBoundingClientRect().bottom-top,step=m?150:320;
  // each layer's upper edge is a few long straight faces, uneven in length and slope
- let o=ROCK.map((fill,n)=>{const y=from+(H-from)*DEPTH[n];let d=`M0 ${H}`,x=0,k=0;
-  while(x<W+step){d+=`L${x} ${y+(hash(n+2,k)-.5)*(m?60:170)}`;x+=step*(.4+hash(k,n+5)*1.3);k++}
+ let o=ROCK.map((fill,n)=>{const y=n<2?from*[.34,.74][n]:from+(H-from)*DEPTH[n],rise=n<2?from*[.3,.34][n]:0;let d=`M0 ${H}`,x=0,k=0;
+  while(x<W+step*2){d+=`L${x} ${y+rise*(.5-x/W)+(hash(n+2,k)-.5)*(m?60:n<2?90:170)}`;x+=step*(.4+hash(k,n+5)*1.3);k++}
   return`<path fill="${fill}" d="${d}L${x} ${H}Z"/>`}).join('');
  const solid=[...s.querySelectorAll('h2,h3,p,img')].flatMap(e=>{if(e.tagName==='IMG')return[e.getBoundingClientRect()];const g=document.createRange();g.selectNodeContents(e);return[...g.getClientRects()]});
  // a vein is a short slanting run of angular lumps, placed well apart from the others
- const veins=[],want=Math.round(W*H/(m?120000:800000));
- for(let t=0;veins.length<want&&t<600;t++){
-  const size=(m?9:17)*(.7+hash(t,3)*.9),n=3+Math.floor(hash(t,4)*4),slope=(hash(t,5)-.5)*1.4,w=n*size*2.3,h=Math.abs(slope)*w+size*3;
-  const x=hash(t,1)*(W-w),y=from+40+hash(t,2)*(H-from-h-80),far=(m?150:460)*(.7+hash(t,6)*.8);
+ const veins=[],want=Math.round(W*H/(m?120000:800000)),high=m?0:2;
+ for(let t=0;veins.length<want+high&&t<700;t++){const up=veins.length<high;
+  const size=(m?9:up?12:17)*(.7+hash(t,3)*.9),n=3+Math.floor(hash(t,4)*4),slope=(hash(t,5)-.5)*1.4,w=n*size*2.3,h=Math.abs(slope)*w+size*3;
+  const x=up?W*(.52+hash(t,1)*.42):hash(t,1)*(W-w),y=up?60+hash(t,2)*(from-h-110):from+40+hash(t,2)*(H-from-h-80),far=(m?150:460)*(.7+hash(t,6)*.8);
   if(solid.some(q=>q.right+36>x&&q.left-36<x+w&&q.bottom-top+36>y&&q.top-top-36<y+h)||veins.some(([a,b])=>Math.hypot(a-x,b-y)<far))continue;
   veins.push([x,y]);
   const base=y+(slope<0?h-size*1.5:size*1.5);
   for(let i=0;i<n;i++){const z=size*(.45+hash(t,i+9)*.75),cx=x+size+i*size*2.3,cy=base+slope*i*size*2.3+(hash(i,t)-.5)*size;
-   o+=`<path fill="${hash(t+i,8)<.3?'#4a95a3':'#2b7080'}" d="M${cx-z} ${cy}L${cx-z*.3} ${cy-z*.8}L${cx+z*.8} ${cy-z*.45}L${cx+z} ${cy+z*.35}L${cx+z*.1} ${cy+z*.75}Z"/>`}}
+   o+=`<path fill="${!up&&hash(t+i,8)<.3?'#4a95a3':'#2b7080'}" d="M${cx-z} ${cy}L${cx-z*.3} ${cy-z*.8}L${cx+z*.8} ${cy-z*.45}L${cx+z} ${cy+z*.35}L${cx+z*.1} ${cy+z*.75}Z"/>`}}
  v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.innerHTML=o}
 const tiled=$('.purple'),canvas=document.createElement('canvas');canvas.className='tiles';canvas.setAttribute('aria-hidden','true');tiled.prepend(canvas);
 const ground=document.createElementNS('http://www.w3.org/2000/svg','svg');ground.setAttribute('class','rock');ground.setAttribute('aria-hidden','true');$('.teal').prepend(ground);
