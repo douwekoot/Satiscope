@@ -8,7 +8,7 @@ it points to hold the detail.
 | Token values in code                           | `web/src/theme.js` (`C`, `themeConfig`). Never hard-code a colour in a component. |
 | Token names and named rules, compact           | `DESIGN.md`                                                                       |
 | Layout, page patterns, status table, decisions | `docs/design-language.md`                                                         |
-| Ant Design tooling, ficsit.app palette         | `docs/design-references.md`                                                       |
+| Ant Design tooling, banned clichés             | `docs/design-references.md`                                                       |
 | This file                                      | Component rules, patterns, writing rules, do and don't, checklist                 |
 
 If two sources disagree, `theme.js` wins for values and `docs/design-language.md` wins for patterns. Fix the other one

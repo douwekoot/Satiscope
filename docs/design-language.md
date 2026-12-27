@@ -238,26 +238,3 @@ Arrow-key paging does not fire inside inputs.
    error, grey info and success); alerts while the window is not focused are an Ant notification.
 9. The Map background is drawn from our own game data (grid, terrain tint, resource nodes), in a colour and a dark
    version with a toggle. It gets its own mock-up first.
-
-## 8b. Still open
-
-- Top bar favourites: how many fit before it wraps? Default set: Power, Machines, Items short, Trains, Storage full.
-  Copy the exact edit interaction from mock-up v23 into section 5.
-
-## 9. Gaps in direction D
-
-- Only the dashboard and map are drawn. Work, Trains, Power, Storage, Multiplayer and Server pages are placeholders.
-- No mobile or phone layout. The phone view is an approved feature.
-- No form for the control actions (FRM token) and no confirm pattern for risky actions.
-- Chart pattern: drafted for the History page (section 5); not yet reviewed against mock-up D.
-- No alert history pattern (the Notification and message rules above cover live feedback only).
-- No keyboard map of shortcuts, no focus order spec.- Copy rules (tone, number and unit formats, naming) are only
-  implied. Proposed: sentence case, "No power" not "Unpowered", units after the number with a space.
-- Second-monitor layout: built as the Dashboard's Simple mode (section 4).
-
-## 10. Next steps
-
-1. Douwe reviews this draft and answers the open points.
-2. Rewrite `DESIGN.md` (tokens and named rules) and `CLAUDE.md` design line to match.
-3. Move component and layout detail into `.impeccable/design-full.md`.
-4. Fill the gaps in order: Work page, Trains and Power pages, charts, phone view.

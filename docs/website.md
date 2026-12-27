@@ -35,21 +35,6 @@ on `www` and on `docs`.
 
 The free year ends in December 2027. Renewal is about $27 a year.
 
-## Launch steps
-
-Done on 2026-12-25. Kept as a record:
-
-1. Make the repo public (see the launch items in `docs/roadmap.md`). Until then, Pages needs GitHub Pro.
-2. Check the game art points in [`licences.md`](licences.md), for the demo site above all.
-3. In `site/index.html`: retake the screenshots if the app changed, check the links, and remove the SmartScreen line if the
-   installer is signed. Publish a full release first, for the Download buttons.
-4. Check that `site/` and `.github/workflows/site.yml` are on `main`, the default branch. The workflow builds the demo itself.
-5. Repo Settings > Pages: set Source to GitHub Actions.
-6. Actions > Website > Run workflow.
-7. Repo Settings > Pages: set Custom domain to `satiscope.app` and save.
-8. When the certificate is ready (up to 24 hours), tick Enforce HTTPS. GitHub issues and renews it; no bought
-   certificate is needed.
-
 ## Docs site
 
 GitHub Pages allows one custom domain per repository, so the docs have a second, small public repository.

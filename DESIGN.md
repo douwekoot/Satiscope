@@ -53,7 +53,7 @@ Status: this is the target design, agreed in draft with Douwe on 2026-11-28 and 
 still use the older amber and Archivo look. Full proposal with patterns and open points:
 `docs/design-language.md`. Mock-up: https://claude.ai/artifact/7S4i6hoqYvjyn3qphsn5ZM (direction D).
 `.impeccable/design-full.md` holds the component and layout detail from 2026-11-28. Where its colours, type or corners differ,
-this file wins. Its appendix keeps the old look. `.impeccable/design.json` has the teal and the square corners.
+this file wins. `.impeccable/design.json` has the teal and the square corners.
 
 Name: Satiscope
 Colors: ground #1a1a1c, surface #202023, raised #28282c, border #303034, line #6b6b70, text #f5f5f5 / #d4d4d4 / #a3a3a3,

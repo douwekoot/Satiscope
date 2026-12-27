@@ -35,9 +35,9 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `docs/user-guide.md`                               | Short guide for players. Keep it in step with the README. Common problems are in `docs/troubleshooting.md`.                                                                                                                                         |
 | `DESIGN.md`                                        | Design system map: tokens, named rules, do's and don'ts (compact; read first). Dark, Ant Design, Roboto with Roboto Flex titles, orange for attention, teal for selection.                                               |
 | `docs/design-language.md`                          | Full design language: tokens, status icons, layout, component patterns, open points.                                                                                                               |
-| `.impeccable/design-full.md`                       | Component and layout detail; edit that here. Written 2026-11-28, so its colours, type and corners predate the 2026-12-22 redesign: `DESIGN.md` wins. The old amber, Archivo look is only its appendix. |
-| `.impeccable/design.json`, `.impeccable/surfaces/` | Machine-readable design tokens and the map surface's direction contract.                                                                                                                           |
-| `docs/design-references.md`                        | Redesign references: Ant Design components and its agent tools (MCP server in `.mcp.json`, CLI, llms.txt), ficsit.app colours and the antd theme, Impeccable for audits, banned clichés.           |
+| `.impeccable/design-full.md`                       | Component and layout detail; edit that here. Written 2026-11-28, so its colours, type and corners predate the 2026-12-22 redesign: `DESIGN.md` wins. |
+| `.impeccable/design.json` | Machine-readable design tokens.                                                                                                                           |
+| `docs/design-references.md`                        | Ant Design agent tools (MCP server in `.mcp.json`, CLI, llms.txt), Impeccable for audits, banned clichés.           |
 
 ## Commands
 
