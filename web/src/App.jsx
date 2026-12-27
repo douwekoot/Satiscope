@@ -40,6 +40,7 @@ import {C, themeConfig} from './theme.js';
 import {ServerHead, TABS as SERVER_TABS, useServerTab} from './server/shared.jsx';
 import {CompanionProvider, useCompanion, useRestartCountdown} from './companion.jsx';
 import GuestNote from './guestbar.jsx';
+import AppOffer from './appoffer.jsx';
 import ShareBanner from './sharebanner.jsx';
 import {NoSaves, noWorlds, postWorld, StatusLine, WorldsModal, WorldSwitcher} from './worlds.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -519,7 +520,7 @@ function Shell() {
                 </Flex>
             </Flex>
             <UpdatedNotice/>
-            {guest ? null : <ShareBanner/>}
+            {guest ? <AppOffer/> : <ShareBanner/>}
             {OV_PAGES.includes(page) && !empty ? <OverviewTabs page={page} guest={guest} go={go}/> : null}
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>

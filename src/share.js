@@ -24,7 +24,7 @@ import {forecastOf} from './forecast.js';
 import {boardEvent} from './board.js';
 import {MAX_BODY_BYTES} from './boardlimits.js';
 import {dpapiProtectAsync, dpapiUnprotectAsync} from './updater.js';
-import {DIRECTORY, buildRecord, hostKeys, keyOf, slotOf} from './directory.js';
+import {DIRECTORY, TUNNEL_HOST, buildRecord, hostKeys, keyOf, slotOf} from './directory.js';
 
 export const SHARE_DEFAULTS = {
     port: 8092, // the share listener (127.0.0.1)
@@ -36,9 +36,6 @@ export const SHARE_DEFAULTS = {
 
 // The website page that passes friends on to a tunnel (site/join/). null until that page is live, so links stay direct.
 export const JOIN_PAGE = null;
-// Addresses the page accepts. site/join/join.js holds the same rule.
-const FORWARDABLE = /^(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(?::(?:8443|10000))?)$/;
-
 const SCOPES = ['read', 'board'];
 const COOKIE = '__Host-sc_share';
 const DAY = 86400000;
@@ -62,7 +59,7 @@ export const ROUTES = {
         '/api/history', '/api/history/info', '/api/events', '/api/board', '/app/assets'],
     deny: ['/api/history/sessions', '/api/history/events', '/api/history/trains', '/api/history/items', '/api/history/recap', '/api/settings', '/api/floors/name', '/api/backups', '/api/backups/now', '/api/backups/restore', '/api/cache/clear', '/api/repair', '/api/areas/edit', '/api/plans/import',
         '/api/alerts/test', '/api/game/launch', '/api/game/quit', '/api/stop', '/api/update', '/api/update/check', '/api/update/install', '/api/update/token', '/api/models',
-        '/api/refresh', '/api/flow', '/api/suggest', '/api/recipes', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/plugins', '/api/system/cloudflared', '/tips', '/model', '/app', '/'],
+        '/api/refresh', '/api/flow', '/api/suggest', '/api/recipes', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/api/friend-factories', '/plugins', '/api/system/cloudflared', '/tips', '/model', '/app', '/'],
 };
 
 /** Check and clean the options (POST /api/share/options, config key share). Throws RangeError on a bad value. */
@@ -104,10 +101,13 @@ function jsonReply(res, data, code = 200) {
 const JOIN_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<title>Satiscope</title></head><body style="margin:0;background:#1a1a1c;color:#d4d4d4;font:14px Roboto,system-ui,sans-serif">'
     + '<p id="m" style="padding:24px">Opening your link.</p><script src="/share/join.js"></script></body></html>';
-const JOIN_JS = `(function(){var t=new URLSearchParams(location.hash.slice(1)).get('t');history.replaceState(null,'','/join');`
+// app=1 comes from the website's join page, once per host: the app then offers to open the factory in Satiscope
+// (web/src/appoffer.jsx). The link waits in this tab only until the page has read it.
+const JOIN_JS = `(function(){var q=new URLSearchParams(location.hash.slice(1)),t=q.get('t');history.replaceState(null,'','/join');`
     + `var m=document.getElementById('m');if(!t){m.textContent='This link is incomplete.';return;}`
     + `fetch('/share/redeem',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({t:t})})`
-    + `.then(function(r){if(r.ok){location.replace('/');}else if(r.status===409){m.textContent='This link is open on 3 devices. Close Satiscope on one of them, wait a minute and open the link again.';}else{throw 0;}})`
+    + `.then(function(r){if(r.ok){if(q.get('app')==='1'){try{sessionStorage.setItem('satiscope.offer',JSON.stringify({h:q.get('h'),t:t}));}catch(e){}}location.replace('/');}`
+    + `else if(r.status===409){m.textContent='This link is open on 3 devices. Close Satiscope on one of them, wait a minute and open the link again.';}else{throw 0;}})`
     + `.catch(function(){m.textContent='This link does not work. Ask the host for a new one.';});})();`;
 
 // What a friend may load from the app's files (the page itself, its bundle, the world map and item icons, the map worker).
@@ -234,7 +234,7 @@ export class ShareGate {
             guestAccess: this.guestAccess,
             directoryError: this.publishError,
             options: {...this.opts},
-            tunnel: this.tunnel?.info() ?? null,
+            tunnel: this.#tunnelInfo(),
             discord: this.discord?.info() ?? null,
             invites: [...this.invites.values()].map((i) => ({
                 id: i.id, name: i.name, scope: i.scope, createdAt: i.createdAt, expiresAt: i.expiresAt,
@@ -242,6 +242,12 @@ export class ShareGate {
                 online: live.has(i.id) || (i.lastSeen && t - i.lastSeen < 60000),
             })),
         };
+    }
+
+    #tunnelInfo() {
+        const t = this.tunnel?.info() ?? null;
+        // Lasting links follow to the next address by themselves.
+        return this.directory && t?.message ? {...t, message: t.message.replace(' and send friends a new link', '')} : t;
     }
 
     /** Set the address friends use (the tunnel's URL). Only https, or http on a loopback name for tests. */
@@ -269,7 +275,7 @@ export class ShareGate {
 
     #link(tok) {
         const a = this.address;
-        if (this.joinPage && a?.url.startsWith('https:') && FORWARDABLE.test(a.host)) {
+        if (this.joinPage && a?.url.startsWith('https:') && TUNNEL_HOST.test(a.host)) {
             const h = this.directory && this.keys ? `h=${this.keys.id}&` : '';
             return `${this.joinPage}#${h}to=${a.host}&t=${tok}`;
         }
@@ -397,7 +403,7 @@ export class ShareGate {
 
     async #publishOnce() {
         const a = this.address;
-        if (a && FORWARDABLE.test(a.host)) this.lastTo = a.host;
+        if (a && TUNNEL_HOST.test(a.host)) this.lastTo = a.host;
         if (!this.lastTo || (!this.invites.size && !this.seq)) return; // seq: something was published once
         try {
             await this.#hostKey();

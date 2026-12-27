@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import http from 'node:http';
 import {DIRECTORY, buildRecord, handleDirectory, hostKeys, keyOf, slotOf} from '../src/directory.js';
 import {ShareGate} from '../src/share.js';
+import {parseLink} from '../src/friendfactories.js';
 
 const page = readFileSync(new URL('../site/join/join.js', import.meta.url), 'utf8');
 const URL_ = 'https://dir.example';
@@ -22,14 +23,16 @@ function service() {
 }
 
 /** The address the join page's button gets for a link, with the directory switched on. */
-async function open(link, dir) {
-    const els = {to: {}, go: {}, bad: {hidden: false}, ok: {hidden: true}};
+async function open(link, dir, {agent = 'Linux', storage = new Map()} = {}) {
+    const els = {to: {}, go: {addEventListener: (_, f) => (els.go.click = f)}, app: {hidden: true}, bad: {hidden: false}, ok: {hidden: true}};
     await vm.runInNewContext(page.replace("var DIRECTORY = '';", `var DIRECTORY = '${URL_}';`), {
         URLSearchParams, TextEncoder, TextDecoder, Uint8Array, crypto: globalThis.crypto, atob, btoa, AbortSignal, fetch: dir.fetch,
         location: {hash: new URL(link).hash, pathname: '/join/'},
-        history: {replaceState() {}},
+        history: {replaceState() {}}, navigator: {userAgent: agent},
+        localStorage: {getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v)},
         document: {getElementById: (id) => els[id]},
     });
+    open.last = els;
     return els.ok.hidden ? null : new URL(els.go.href).host;
 }
 
@@ -62,6 +65,23 @@ test('directory: when it is down the link uses the address it carries', async ()
     const {link} = await host(dir);
     dir.down = true;
     assert.equal(await open(link, dir), 'first-name.trycloudflare.com');
+});
+
+test('join page: on Windows it offers the app, and the factory page asks only the first time', async () => {
+    const dir = service();
+    const {link} = await host(dir);
+    await open(link, dir);
+    assert.ok(open.last.app.hidden);
+    const pc = {agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', storage: new Map()};
+    await open(link, dir, pc);
+    assert.match(open.last.go.href, /&app=1$/);
+    const saved = parseLink(open.last.app.href);
+    assert.equal(saved.to, 'first-name.trycloudflare.com');
+    assert.ok(link.endsWith(saved.t));
+    open.last.go.click();
+    await open(link, dir, pc);
+    assert.doesNotMatch(open.last.go.href, /app=1/);
+    assert.equal(open.last.app.hidden, false);
 });
 
 test('directory: only the host can change its record, and never back to an older one', async () => {

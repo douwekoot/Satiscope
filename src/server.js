@@ -131,6 +131,7 @@ export class CompanionServer {
                     dedicated = null, // ServerWatch (src/serverwatch.js): the Server page and /api/server
                     board = null, // BoardStore (src/board.js): the Work data on the host, GET/POST /api/board
                     share = null, // { file, opts, saveOptions, tunnel, board }: sharing with friends (src/share.js); null = not available
+                    friendFactories = null, // FriendFactories (src/friendfactories.js): factories friends share with you
                     cloudflared = null, // CloudflaredInstaller (src/cloudflared.js): /api/system/cloudflared; null = not available
                     plugins = null, // PluginHost (src/plugins/host.js): /api/plugins, /plugins/..., alert delivery; null = no plugins
                 } = {}) {
@@ -206,6 +207,7 @@ export class CompanionServer {
         this.areaCtx = null;
         this.worlds = worlds ? new WorldViews(this, worlds) : null;
         this.board = board;
+        this.friendFactories = friendFactories; // src/friendfactories.js
         this.share = share ? new ShareGate({host: this, version: VERSION, board, ...share}) : null;
     }
 
@@ -1234,6 +1236,9 @@ export class CompanionServer {
         if (this.board && p === '/api/board') return this.#boardRoute(req, res);
         if (this.share && (p === '/api/share' || p.startsWith('/api/share/'))) {
             return this.share.hostRoutes(p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
+        }
+        if (this.friendFactories && (p === '/api/friend-factories' || p.startsWith('/api/friend-factories/'))) {
+            return this.friendFactories.routes(p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
         if (this.dedicated && (p === '/api/server' || p.startsWith('/api/server/'))) {
             return serverRoutes(this.dedicated, p, req, res, {url, allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});

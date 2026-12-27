@@ -8,6 +8,7 @@ import {Tabler} from './tabler.jsx';
 import {C} from './theme.js';
 import {seenAt} from './common.jsx';
 import {gameState, useCompanion} from './companion.jsx';
+import {friendState, useFriendFactories} from './friendfactories.jsx';
 import {forgetWorldStores, worldCounts} from './worldscope.js';
 
 const STAY_MS = 30 * 60000; // how long "Stay on <previous>" is offered after the app followed you to another world
@@ -46,11 +47,12 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
     const post = useWorldPost();
     const [open, setOpen] = useState(false);
     const world = status?.world;
+    const friends = useFriendFactories(!!world);
     if (!world) return null;
     const {shown, playing, followed, source} = world;
     const list = world.list.filter((w) => !w.hidden || w.name === shown || w.name === playing)
         .sort((a, b) => rank(a, playing) - rank(b, playing));
-    if (!shown && !list.some((w) => !w.placeholder)) return null;
+    if (!shown && !friends.items.length && !list.some((w) => !w.placeholder)) return null;
     const name = shown ? labelOf(world, shown) : 'Choose world';
     const icon = shown && shown === playing ? 'device-gamepad-2' : source === 'wait' ? 'hourglass' : shown ? 'device-floppy' : 'world';
     const body = (
@@ -60,7 +62,7 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
         </>
     );
     // One world: its name, nothing to switch.
-    if (shown && world.list.length < 2) return <div className="sw swone" title={collapsed ? name : undefined}>{body}</div>;
+    if (shown && world.list.length < 2 && !friends.items.length) return <div className="sw swone" title={collapsed ? name : undefined}>{body}</div>;
     const items = [
         {
             type: 'group', label: 'Worlds', children: list.map((w) => ({
@@ -75,6 +77,14 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
                 ),
             })),
         },
+        ...(friends.items.length ? [{
+            type: 'group', label: 'Shared with you', children: friends.items.map((f) => ({
+                key: `f:${f.id}`,
+                icon: <Tabler name={friendState(f).icon} size={16}/>,
+                disabled: f.state === 'closed' || f.state === 'gone',
+                label: <span className="swtext"><span>{f.name}</span><small>{friendState(f).text}</small></span>,
+            })),
+        }] : []),
         {type: 'divider'},
         {
             key: 'follow', disabled: !shown && !world.pick, label: (
@@ -87,7 +97,11 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
     ];
     return (
         <Dropdown trigger={['click']} open={open} placement="bottomLeft" classNames={{root: 'swmenu'}}
-                  onOpenChange={(o, info) => (info.source === 'trigger' || !o ? setOpen(o) : null)}
+                  onOpenChange={(o, info) => {
+                      if (info.source !== 'trigger' && o) return;
+                      setOpen(o);
+                      if (o && friends.items.length) friends.check();
+                  }}
                   menu={{
                       items, selectedKeys: shown ? [`w:${shown}`] : [], onClick: ({key}) => {
                           if (key === 'follow') return follow(world, post, !!world.pick);
@@ -96,8 +110,9 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
                               onPick?.();
                               return onWorlds();
                           }
-                          const w = key.slice(2);
                           onPick?.();
+                          if (key.startsWith('f:')) return friends.open(friends.items.find((f) => f.id === key.slice(2)));
+                          const w = key.slice(2);
                           // Choosing the world being played (or last played) goes back to following the game.
                           return post('view', {world: w === (playing ?? followed) ? null : w});
                       },
@@ -222,6 +237,41 @@ function shownFrom(w, playing) {
     return `${w.name === playing ? 'Autosave' : 'Save'} ${seenAt(w.from.time)}`;
 }
 
+/* Factories friends share with you, under your own worlds. */
+function FriendTable({friends, onOpened}) {
+    const {modal} = AntApp.useApp();
+    const remove = (f) => modal.confirm({
+        title: `Remove ${f.name}?`, content: 'You need the link from your friend to add it again.',
+        okText: 'Remove', okButtonProps: {danger: true}, centered: true, onOk: () => friends.remove(f),
+    });
+    return (
+        <>
+            <Typography.Title level={3} style={{fontSize: 14, margin: '20px 0 8px'}}>Shared with you</Typography.Title>
+            <Table size="small" pagination={false} rowKey="id" dataSource={friends.items} scroll={{x: 'max-content'}} columns={[
+                {title: 'Factory', key: 'name', render: (_, f) => <><b>{f.name}</b><div className="sub">{f.host}</div></>},
+                {
+                    title: 'Status', key: 'state', render: (_, f) => (
+                        <Flex gap={6} align="center"><Tabler name={friendState(f).icon} size={14}/>{friendState(f).text}</Flex>
+                    ),
+                },
+                {title: 'Added', key: 'added', render: (_, f) => seenAt(f.addedAt)},
+                {
+                    title: <span className="sr-only">Actions</span>, key: 'actions', align: 'right', render: (_, f) => (
+                        <Flex gap={4} justify="flex-end">
+                            <Button size="small" disabled={f.state === 'closed' || f.state === 'gone'} aria-label={`Open ${f.name}`}
+                                    onClick={() => {
+                                        friends.open(f);
+                                        onOpened();
+                                    }}>Open</Button>
+                            <Button size="small" type="text" aria-label={`Remove ${f.name}`} onClick={() => remove(f)}>Remove</Button>
+                        </Flex>
+                    ),
+                },
+            ]}/>
+        </>
+    );
+}
+
 export function WorldsModal({open, onClose}) {
     const {status} = useCompanion();
     const {modal, message} = AntApp.useApp();
@@ -229,6 +279,8 @@ export function WorldsModal({open, onClose}) {
     const [rows, setRows] = useState(null);
     const [rename, setRename] = useState(null); // { name, label }
     const world = status?.world;
+    const friends = useFriendFactories(open && !!world);
+    const {check} = friends;
     // The list changes with the status (a new save, a switch, a rename); the counts are read again with it.
     const stamp = world ? JSON.stringify([world.shown, world.playing, world.list]) : '';
     const load = useCallback(() => fetch('/api/worlds').then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
@@ -236,6 +288,9 @@ export function WorldsModal({open, onClose}) {
     useEffect(() => {
         if (open) load();
     }, [open, stamp, load]);
+    useEffect(() => {
+        if (open) check();
+    }, [open, check]);
     if (!world) return null;
     const {shown, playing, followed} = world;
 
@@ -307,6 +362,7 @@ export function WorldsModal({open, onClose}) {
             }>
                 <Table size="small" pagination={false} rowKey="name" loading={!rows} dataSource={rows ?? []} columns={columns}
                        scroll={{x: 'max-content'}}/>
+                {friends.items.length ? <FriendTable friends={friends} onOpened={onClose}/> : null}
             </Modal>
             <Modal open={!!rename} title="Rename in Satiscope" centered okText="Rename" onOk={submitRename} onCancel={() => setRename(null)}>
                 <Input aria-label="Name" value={rename?.label ?? ''} maxLength={60} placeholder={rename?.name}

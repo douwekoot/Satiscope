@@ -67,3 +67,41 @@ test('the dedicated server world opens from the Server page', async ({page}) => 
     await expect(switcher(page)).toHaveText('Home server');
     await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
 });
+
+const FRIENDS = [
+    {id: 'aaaaaaaaaaaaaaaa', name: 'Kim world', host: 'quiet-river.trycloudflare.com', addedAt: Date.now() - 864e5, state: null},
+    {id: 'bbbbbbbbbbbbbbbb', name: 'Desert base', host: 'pc.tail1234.ts.net', addedAt: Date.now() - 5 * 864e5, state: null},
+    {id: 'cccccccccccccccc', name: 'Old factory', host: 'last-week.trycloudflare.com', addedAt: Date.now() - 9 * 864e5, state: null},
+];
+
+test('factories friends share are in the switcher and the Worlds window, with whether they can be opened', async ({page, context}) => {
+    let items = FRIENDS;
+    const states = ['open', 'closed', 'gone'];
+    const asked = [];
+    await context.route('**/api/friend-factories**', (r) => {
+        const p = new URL(r.request().url()).pathname.split('/').at(-1);
+        if (p !== 'friend-factories') asked.push(p);
+        if (p === 'remove') items = items.filter((f) => f.id !== r.request().postDataJSON().id);
+        if (p === 'open') return r.fulfill({json: {id: items[0].id, name: items[0].name, state: 'open', url: 'https://quiet-river.trycloudflare.com/join#t=x'}});
+        return r.fulfill({json: {items: items.map((f) => ({...f, state: p === 'friend-factories' ? null : states[FRIENDS.findIndex((x) => x.id === f.id)]}))}});
+    });
+    await context.route('https://quiet-river.trycloudflare.com/**', (r) => r.fulfill({contentType: 'text/html', body: 'friend'}));
+    await page.goto('/');
+    await page.getByRole('button', {name: /Switch world$/}).click();
+    const menu = page.getByRole('menu').filter({hasText: 'Shared with you'});
+    await expect(menu.getByRole('menuitem', {name: 'Kim world Shared now'})).toBeVisible();
+    await expect(menu.getByRole('menuitem', {name: 'Desert base Not shared right now'})).toHaveAttribute('aria-disabled', 'true');
+    await expect(menu.getByRole('menuitem', {name: 'Old factory Link no longer works'})).toHaveAttribute('aria-disabled', 'true');
+    const tab = context.waitForEvent('page');
+    await menu.getByRole('menuitem', {name: 'Kim world Shared now'}).click();
+    await expect(await tab).toHaveURL(/^https:\/\/quiet-river\.trycloudflare\.com\/join/);
+
+    await page.bringToFront();
+    await page.getByRole('button', {name: /Switch world$/}).click();
+    await page.getByRole('menuitem', {name: 'All worlds…'}).click();
+    await page.getByRole('button', {name: 'Remove Old factory'}).click();
+    await page.getByRole('dialog', {name: 'Remove Old factory?'}).getByRole('button', {name: 'Remove'}).click();
+    await expect(page.getByRole('button', {name: 'Remove Old factory'})).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Open Desert base'})).toBeDisabled();
+    expect(asked).toContain('open');
+});

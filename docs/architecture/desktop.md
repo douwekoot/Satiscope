@@ -11,6 +11,10 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   never returned or logged (`SATISCOPE_UPDATE_TOKEN` overrides). Public launch: make the repo public, nothing else
   changes. Not created under `--demo`/`--once`. Settings page Updates card, the update button in the rail (`RailFoot` in
   App.jsx).
+- `electron/sharedwin.cjs`: a friend's factory in its own window, the only page the app loads that is not from this PC. The
+  rules are at the top of the file. `main.cjs` gets the link from `satiscope://` (registered by the installer, one argument
+  after `--`), asks before it is added, and opens factories picked in the world switcher (`/__window/shared/<id>`).
+  Handlers are chosen in `web-contents-created`: friend pages get these rules and none of the app's own.
 - `electron/quitscript.cjs`: the PowerShell behind Quit Satiscope completely. Compares full paths as plain text; never widen it to process names alone.
 - `src/watchsession.js`: the watcher asks a running companion which world is loaded, and FRM only when no companion runs. `WindowRule`: no window in a world where you ran and closed Satiscope yourself.
 - `src/autostart.js` + `scripts/autostart.js`: start the companion while a world (or the configured `world`) is loaded,

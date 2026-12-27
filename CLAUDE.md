@@ -21,6 +21,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `docs/sharing.md`                                  | Sharing with friends: tunnels, invites, what friends can see and do. Update with `src/share.js` and `src/tunnel.js`. The bare address is public: guests read, and write the board only while the host picked Editor.                                                                                |
 | `docs/design-system.md`                            | **Read before any UI work in `web/`.** The design system rulebook: tokens, component rules, patterns, writing rules, do and don't, checklist. Also available as the `satiscope-design` skill.      |
 | `PRODUCT.md`                                       | Users, purpose, constraints and product principles (Impeccable product context).                                                                                                                   |
+| `services/link-directory/README.md` | The link directory service on Google Cloud Run: how it runs, its limits. |
 | `docs/website.md` | The public website (`site/`, satiscope.app): what is done and the launch steps. |
 | `docs/satiscope-mod.md` | Parked plan for our own SML mod (replaces FRM): design, order, build setup. |
 | `docs/installer.md` | The Windows installer: our own screens on Inno Setup, the game setup steps, how it is tested. Update with `build/installer/` and `scripts/setup.js`. |
@@ -96,7 +97,8 @@ changing a module, read its entry in the matching file.**
   preload, no permissions. The window is frameless (`frame: false`): `web/src/main.jsx` draws the title bar and
   caption buttons, which navigate to `/__window/minimize|maximize|close`; `harden()` in `electron/main.cjs` cancels that
   navigation and acts (no preload, no IPC). Only `http://127.0.0.1:<port>` loads in app windows; other http (s) links go to
-  `shell.openExternal`, everything else is dropped. Don't add a preload or IPC without a clear need.
+  `shell.openExternal`, everything else is dropped. Don't add a preload or IPC without a clear need. One exception (Douwe,
+  2026-12-27): a friend's shared factory opens in its own closed-off window, by the rules at the top of `electron/sharedwin.cjs`. Don't weaken them.
 - **No AI in the product.** Tips and advice are rule-based only. Don't add or pitch LLM features.
 - **3D models:** slugs are area names lowercased with dashes (`slugOf`). three.js is served from node_modules by a
   fixed list in `src/server.js` (`VENDOR`), never from a CDN. Rebuild designs must pass `balance` in `npm test`.

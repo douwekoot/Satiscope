@@ -252,6 +252,7 @@ async function answer(url, init) {
     const key = p.replace(/^\/api\//, '') + (p === '/api/repair' ? url.search : '');
     if (key === 'refresh') return json({ok: true});
     if (key in shown) return json(shown[key]);
+    if (key.startsWith('friend-factories')) return json({items: []});
     return key in data.common ? json(data.common[key]) : json({error: OFF}, 404);
 }
 

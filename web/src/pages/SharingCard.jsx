@@ -18,7 +18,8 @@ import {
     Tag,
     Typography
 } from 'antd';
-import {BorderOutlined, CheckCircleFilled, CopyOutlined, EllipsisOutlined} from '@ant-design/icons';
+import {BorderOutlined, CheckCircleFilled, CopyOutlined, EllipsisOutlined, ExclamationCircleFilled} from '@ant-design/icons';
+import {C} from '../theme.js';
 import {
     CloudflaredConfirmModal,
     CloudflaredInstallButton,
@@ -349,6 +350,11 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
                             <Typography.Text strong>Friends</Typography.Text>
                             <Button type="primary" onClick={() => setAddOpen(true)}>Add friend</Button>
                         </Flex>
+                        {info.directoryError ? (
+                            <Flex gap={6} align="center" role="status" style={{marginBottom: 8}}>
+                                <ExclamationCircleFilled style={{color: C.orange}} aria-hidden="true"/>{info.directoryError}
+                            </Flex>
+                        ) : null}
                         <Table size="small" rowKey="id" pagination={false} scroll={{x: 'max-content'}} dataSource={info.invites || []}
                                locale={{emptyText: 'No friends yet.'}}
                                columns={[
