@@ -70,7 +70,7 @@ p{text-wrap:pretty}
 dl div{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,7fr);gap:4px 32px;padding:10px 0}dl div:first-child{padding-top:3px}
 dt{font-weight:600}dd{color:var(--t2);max-width:42em}dd a{color:var(--text)}
 #get .copy{padding-top:80px;display:flex;flex-wrap:wrap;gap:24px 40px;align-items:center;justify-content:space-between}#get .row{margin:0}#get h2{line-height:1.02}#get .sentence{line-height:23.8px}#get .scene{margin-top:40px}
-.foot{padding:28px var(--g) 32px;color:var(--t2);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 32px}.foot nav{display:flex;flex-wrap:wrap;gap:8px 28px;margin-left:auto}
+.foot{padding:92px var(--g) 32px;color:var(--t2);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 32px}.foot nav{display:flex;flex-wrap:wrap;gap:8px 28px;margin-left:auto}
 @media(max-width:1000px){body{--gap:40px;--cols:minmax(0,1fr)}.item.wide figcaption{row-gap:12px}.pair{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
 body{--top:clamp(540px,88svh,720px);--g:20px;font-size:16px}.bar{height:52px}.bar a{padding:0 14px}.bar .logo{padding-left:14px}.logo span{display:none}.bar nav,.bar nav a{border:0}.bar nav a{padding:0 9px}
@@ -152,6 +152,13 @@ const depot=(n)=>[
  [NEAR,mob()?72:n*.76,[[0,0,2,17],[26,0,2,17],[-5,17,40,2],[9,14,5,3],[11,9,1,5],[4,0,9,4],[14,0,9,4],[8,4,9,4]]], // crane and containers
  [NEAR,mob()?200:n*.5,[[0,0,8,19],[1,19,6,1],[10,0,8,19],[11,19,6,1],[20,0,8,14],[21,14,6,1],[8,16,2,1],[18,11,2,1]]], // silos
  [NEAR,mob()?28:n*.29,[[0,0,2,12],[14,0,2,12],[28,0,2,12],[42,0,2,12],[-3,12,50,2],[1,14,42,1],[19,15,6,4]]]]; // station roof
+// Under the rail: it runs on a bridge, h blocks high, with the yard's ground below.
+const under=(n,h)=>[
+ [FAR,mob()?66:n*.9,[[0,0,13,6],[14,0,13,6],[6,6,13,6]]], // containers
+ [FAR,mob()?22:n*.66,[[0,2,14,8],[15,2,6,6],[21,2,3,3],[2,0,3,3],[9,0,3,3],[17,0,3,3]]], // truck
+ [FAR,mob()?200:n*.45,[[0,0,9,11],[1,11,7,1],[11,0,9,11],[12,11,7,1],[20,3,16,2],[35,0,2,5],[27,5,2,2],[26,7,4,1]]], // tanks and a pipe
+ [FAR,mob()?200:n*.17,[[0,0,13,6],[14,0,13,6],[14,6,13,6],[31,0,13,6]]],
+ ...Array.from({length:Math.ceil(n/46)+1},(_,i)=>[NEAR,i*46+12,[[0,0,3,h],[-1,0,5,1],[-2,h-2,7,2],[-4,h-1,11,1]]])]; // bridge piers
 function belt(){const m=mob(),G=Math.max(40,(W-1728)/2),sw=m?W*.17:U*1.3,gap=m?W*.04:U*.7,x0=m?W-(sw+gap)*4+gap*.2:W-G-(sw+gap)*4+gap,by=U*(m?2.5:2.55),sh=sw*1.05,b=m?12:U*.22,H=by+(m?b:U*.7),p=m?W/78:Math.max(8,W/165);
  const mi=m?W*.03:G,mw=m?W*.13:U*1.7,mh=m?sh*1.75:sh*1.4,z=m?11:U*.28,g=m?52:U*.75;
  let o=sky(plant(),by,p,words($('#top .scene'),H))+r(0,by,W,b);smoke=[];
@@ -162,14 +169,14 @@ function belt(){const m=mob(),G=Math.max(40,(W-1728)/2),sw=m?W*.17:U*1.3,gap=m?W
  o+='<g id="ore">';for(let x=mi+mw-z;x<W+g;x+=g)o+=r(x,by-z,z,z,'#7a2f12');o+='</g>';
  o+=r(mi,by-mh*.45,mw,mh*.45)+r(mi+mw*.3,by-mh,mw*.4,mh*.6)+r(mi+mw*.1,by-mh,mw*.8,mh*.07);
  const v=$('#top .scene');draw(v,H,o);ore={e:$('#ore'),g};smoke=[...v.querySelectorAll('.sm')].map((e,i)=>[e,...smoke[i]])}
-function rail(){const m=mob(),y=U*(m?1.55:2),H=y+U*(m?2.55:3.6),st=m?18:U*.4,s=m?W*.24:U*2.3,hh=s*.46,low=Math.max(...words($('#get .scene'),H).map(q=>q.b)),p=Math.min(m?W/70:Math.min(8,Math.max(7,W/185)),(y-low)/21);let o=sky(depot(W/p),y,p)+r(0,y,W,m?6:10);
+function rail(){const m=mob(),y=U*(m?1.55:2),H=y+U*(m?2.55:2.6),st=m?18:U*.4,s=m?W*.24:U*2.3,hh=s*.46,low=Math.max(...words($('#get .scene'),H).map(q=>q.b)),p=Math.min(m?W/70:Math.min(8,Math.max(7,W/185)),(y-low)/21);const deck=y+(m?14:22);let o=sky(depot(W/p),y,p)+sky(under(W/p,(H-deck)/p-1),H,p)+r(0,deck,W,p+.5,NEAR)+r(0,y,W,m?6:10);
  for(let x=0;x<W;x+=st)o+=r(x,y+(m?6:10),st*.45,m?8:12);
  const wh=x=>r(x+s*.1,0,s*.2,s*.08)+r(x+s*.7,0,s*.2,s*.08),q=s*.2;
  const crate=x=>r(x,-hh*.55-q,q,q,'#ffd9b8')+r(x,-hh*.55-q*.65,q,q*.2)+r(x+q*.4,-hh*.55-q*.75,q*.2,q*.4);
  const car=x=>[.08,.4,.72].map(i=>crate(x+s*i)).join('')+r(x,-hh*.55,s,hh*.55)+wh(x);
  o+=`<g id="tr">${r(0,-hh,s,hh)+r(s*.52,-hh*1.42,s*.36,hh*.45)+r(s*.62,-hh*1.26,s*.2,hh*.3,'#ffd9b8')+r(s,-hh*.3,s*.07,hh*.3)+wh(0)+car(-s*1.08)+car(-s*2.16)}</g>`;
  draw($('#get .scene'),H,o);train={e:$('#tr'),y:y-s*.08,l:s*3.3};
- $('.foot').style.paddingTop=(m?U:0)+28+'px'}
+ $('.foot').style.paddingTop=U+28+'px'}
 function draw(v,H,o){v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.style.height=H+'px';v.innerHTML=o}
 function frame(t){
  if(seen.has('top')){ore.e.setAttribute('transform',`translate(${t*(mob()?40:75)%ore.g} 0)`);
