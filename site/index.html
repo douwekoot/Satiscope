@@ -51,9 +51,9 @@ p{text-wrap:pretty}
 @media(prefers-reduced-motion:reduce){.belt::before{animation:none}}
 .teal{background:var(--teal);--soft:#d9e6e9}.purple{background:var(--purple);--soft:#ded8ea}
 .teal p,.purple p{color:var(--soft)}
-/* tiles (one pixel per cell) and the factory skylines, drawn by the script; the colour below is enough without */
+/* tiles (one pixel per cell) and the rock layers, drawn by the script; the colour below is enough without */
 .teal,.purple{position:relative;isolation:isolate;overflow:clip}.tiles{position:absolute;z-index:-1;left:0;top:0;width:100%;image-rendering:pixelated}
-.plant{position:absolute;z-index:-1;left:0;top:0;width:100%;height:100%;overflow:hidden;shape-rendering:crispEdges}.plant path{fill:none;stroke:#3d8492;animation:run 9s linear infinite}@keyframes run{to{stroke-dashoffset:var(--to)}}@media(prefers-reduced-motion:reduce){.plant path{animation:none}}
+.rock{position:absolute;z-index:-1;left:0;top:0;width:100%;height:100%;overflow:hidden}
 .intro{padding:160px var(--g) 80px;border-bottom:1px solid rgba(245,245,245,.16)}.purple .intro{padding:120px var(--g) 64px}
 /* the line keeps a fixed spot, 356 px into the section, with one or two lines of text above it */
 .sub{padding:16px var(--g) 80px;border-bottom:1px solid rgba(245,245,245,.16);font-size:18px;line-height:1.5;min-height:151px}.teal .intro{padding-bottom:0;border:0}.intro h2{line-height:1}
@@ -175,49 +175,30 @@ function size(){W=document.documentElement.clientWidth;U=mob()?W/6:W/Math.round(
 // Behind the purple section: tiles, the bright ones to the right, clear of the heading.
 const PAL=['#4a3a66','#4a3a66','#4a3a66','#524170','#443460','#5a487b'];
 const hash=(i,j)=>{const n=Math.sin(i*12.9+j*78.2+75.4)*43758.5;return n-Math.floor(n)};
-// Behind the teal one: a factory seen from the side, one floor per feature, with a few of its own buildings spread along it, only where text and screenshots leave room.
-// Shapes: width, height, then blocks [x, bottom, w, h, lit].
-const HALL=[24,12,[[0,0,24,9],[2,9,5,3],[10,9,5,3],[18,9,5,3],[3,3,3,2,1],[9,3,3,2,1],[15,3,3,2,1]]],
-STACKS=[16,28,[[0,0,16,6],[2,6,4,20],[1,24,6,2],[10,6,4,14],[9,18,6,2],[7,2,2,2,1]]],
-CRANE=[32,38,[[2,0,6,2],[4,2,2,30],[0,32,32,2],[4,34,2,4],[0,29,4,3],[26,24,1,8],[23,19,7,5]]],
-MAST=[16,25,[[4,0,2,8],[10,0,2,8],[5,8,2,7],[9,8,2,7],[7,15,2,10],[1,22,14,1],[3,18,10,1]]],
-SMELT=[12,17,[[0,0,12,11],[1,11,2,6],[3,3,6,3,1]]],
-TOWER=[20,30,[[1,0,6,24],[2,24,4,3],[3,27,2,3],[0,8,8,1],[0,16,8,1],[12,0,4,16],[11,16,6,2],[7,12,5,2],[13,18,2,6],[3,19,2,2,1]]],
-TANK=[16,15,[[1,0,14,12],[2,12,12,1],[4,13,8,2]]],
-SILOS=[18,23,[[0,0,8,19],[1,19,6,2],[10,0,8,19],[11,19,6,2],[8,14,2,2],[3,21,12,2],[3,5,2,8,1],[13,5,2,8,1]]],
-BOXES=[20,10,[[0,0,9,5],[11,0,9,5],[5,5,9,5]]],
-TRAIN=[34,11,[[0,1,11,7],[6,8,4,3],[7,5,2,2,1],[12,1,10,5],[23,1,10,5],[1,0,3,1],[7,0,3,1],[13,0,3,1],[18,0,3,1],[24,0,3,1],[29,0,3,1]]],
-SIGNAL=[4,20,[[1,0,1,15],[0,15,3,5],[1,17,1,1,1]]];
-const YARD={see:[CRANE,STACKS,HALL,TANK,TOWER],dashboard:[MAST,SMELT,MAST,STACKS],map:[HALL,BOXES,TANK],doctor:[TOWER,TANK,STACKS],overview:[SMELT,SMELT,HALL,STACKS],timeline:[SIGNAL,TRAIN,HALL],resources:[SILOS,BOXES,TANK]};
-function works(v,s){
- const m=mob(),p=m?W/78:Math.max(8,W/165),top=s.getBoundingClientRect().top,H=s.offsetHeight,G=Math.max(mob()?20:40,(W-1728)/2);
- const box=e=>{const q=e.getBoundingClientRect?e.getBoundingClientRect():e;return{l:q.left,r:q.right,t:q.top-top,b:q.bottom-top}};
- // what nothing may stand behind: every line of text and every screenshot
- const solid=[...s.querySelectorAll('h2,h3,p,img')].flatMap(e=>{if(e.tagName==='IMG')return[box(e)];const g=document.createRange();g.selectNodeContents(e);return[...g.getClientRects()].map(box)});
- const items=[...s.querySelectorAll('.item')];
- // a floor is the line its machines stand on: the divider under the heading, then below each feature
- const floors=[['see',box(s.querySelector('.sub')).b],...items.map((e,i)=>[e.id,items[i+1]?box(items[i+1]).t-24:box(s.querySelector('.belt')).t-32])];
- let o='',up=0;
- floors.forEach(([id,y],n)=>{
-  const room=(a,b)=>{let c=y-up-16;for(const q of solid)if(q.r+24>a&&q.l-24<b&&q.t<y&&q.b>up)c=Math.min(c,y-q.b-24);return c};
-  const yard=YARD[id]||[HALL];
-  // a few buildings, far apart at uneven distances, some near and some far away
-  let x=p*(hash(n,1)*16-4),k=0;
-  while(x<W){const q=hash(n,k),far=hash(k,n+7)<.55,[fill,lit]=far?['#1b5360','#27687a']:['#174955','#2f7381'];let put=0;
-   for(let a=0;a<yard.length&&!put;a++){const[w,h,blocks]=yard[(k+a)%yard.length];
-    for(let z=(.8+q*1.1)*p;z>=.55*p;z*=.86)if(h*z<=room(x,x+w*z)){
-     o+=blocks.map(([dx,dy,bw,bh,on])=>on&&q<.55?'':r(x+dx*z,y-(dy+bh)*z,bw*z+.5,bh*z+.5,on&&!far?lit:fill)).join('');put=w*z;break}}
-   x+=put?put+p*(7+hash(k,n+3)*24):p*3;k++}
-  // the floor; on every other one a belt creeps along
-  const t=Math.max(5,p*.4);
-  o+=r(0,y,W,t,'#184c58');
-  if(n%2)o+=`<path style="--to:${t*12}px" stroke-width="${t/2}" stroke-dasharray="${t} ${t*11}" d="M0 ${y+t/2}H${W}"/>`;
-  up=y+t});
+// Behind the teal one: underground. Rock layers that darken on the way down, with a few ore veins where no text or screenshot is.
+const ROCK=['#1a515e','#164752','#123d47','#0f343d'],DEPTH=[.19,.4,.66,.84];
+function rock(v,s){
+ const m=mob(),top=s.getBoundingClientRect().top,H=s.offsetHeight,from=s.querySelector('.sub').getBoundingClientRect().bottom-top,step=m?150:320;
+ // each layer's upper edge is a few long straight faces, uneven in length and slope
+ let o=ROCK.map((fill,n)=>{const y=from+(H-from)*DEPTH[n];let d=`M0 ${H}`,x=0,k=0;
+  while(x<W+step){d+=`L${x} ${y+(hash(n+2,k)-.5)*(m?60:170)}`;x+=step*(.4+hash(k,n+5)*1.3);k++}
+  return`<path fill="${fill}" d="${d}L${x} ${H}Z"/>`}).join('');
+ const solid=[...s.querySelectorAll('h2,h3,p,img')].flatMap(e=>{if(e.tagName==='IMG')return[e.getBoundingClientRect()];const g=document.createRange();g.selectNodeContents(e);return[...g.getClientRects()]});
+ // a vein is a short slanting run of angular lumps, placed well apart from the others
+ const veins=[],want=Math.round(W*H/(m?120000:800000));
+ for(let t=0;veins.length<want&&t<600;t++){
+  const size=(m?9:17)*(.7+hash(t,3)*.9),n=3+Math.floor(hash(t,4)*4),slope=(hash(t,5)-.5)*1.4,w=n*size*2.3,h=Math.abs(slope)*w+size*3;
+  const x=hash(t,1)*(W-w),y=from+40+hash(t,2)*(H-from-h-80),far=(m?150:460)*(.7+hash(t,6)*.8);
+  if(solid.some(q=>q.right+36>x&&q.left-36<x+w&&q.bottom-top+36>y&&q.top-top-36<y+h)||veins.some(([a,b])=>Math.hypot(a-x,b-y)<far))continue;
+  veins.push([x,y]);
+  const base=y+(slope<0?h-size*1.5:size*1.5);
+  for(let i=0;i<n;i++){const z=size*(.45+hash(t,i+9)*.75),cx=x+size+i*size*2.3,cy=base+slope*i*size*2.3+(hash(i,t)-.5)*size;
+   o+=`<path fill="${hash(t+i,8)<.3?'#4a95a3':'#2b7080'}" d="M${cx-z} ${cy}L${cx-z*.3} ${cy-z*.8}L${cx+z*.8} ${cy-z*.45}L${cx+z} ${cy+z*.35}L${cx+z*.1} ${cy+z*.75}Z"/>`}}
  v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.innerHTML=o}
 const tiled=$('.purple'),canvas=document.createElement('canvas');canvas.className='tiles';canvas.setAttribute('aria-hidden','true');tiled.prepend(canvas);
-const yard=document.createElementNS('http://www.w3.org/2000/svg','svg');yard.setAttribute('class','plant');yard.setAttribute('aria-hidden','true');$('.teal').prepend(yard);
+const ground=document.createElementNS('http://www.w3.org/2000/svg','svg');ground.setAttribute('class','rock');ground.setAttribute('aria-hidden','true');$('.teal').prepend(ground);
 function tiles(c,n,m){for(let j=0;j<m;j++)for(let i=0;i<n;i++){const q=hash(i,j);c.fillStyle=PAL[Math.floor((i>n*.6?q:q*.72)*6)];c.fillRect(i,j,1,1)}}
-function backs(){works(yard,$('.teal'));
+function backs(){rock(ground,$('.teal'));
  const n=Math.ceil(W/U),m=Math.ceil(tiled.offsetHeight/U);if(canvas.width===n&&canvas.height===m&&canvas.style.height===m*U+'px')return;
  canvas.width=n;canvas.height=m;canvas.style.cssText=`width:${n*U}px;height:${m*U}px`;tiles(canvas.getContext('2d'),n,m)}
 size();const grown=new ResizeObserver(backs);[$('.teal'),tiled].forEach(e=>grown.observe(e));document.fonts.ready.then(backs);let w=W;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size();backs()}});
