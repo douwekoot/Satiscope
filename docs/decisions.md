@@ -15,7 +15,8 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - Audience: Douwe first, public later. Divisions: Solo, Multiplayer, Server, built in that order. (2026-11-28)
 - Stack: Electron and Node. Don't propose Tauri or a Rust rewrite unless installer size becomes a launch problem. (2026-11-28)
 - One headless Node core with an HTTP API. Electron, browser and phone are thin clients. (2026-11-28)
-- FRM resilience: one FRM adapter, the save as fallback, bugs reported upstream. No own companion mod. (2026-12-01)
+- FRM resilience: one FRM adapter, the save as fallback, bugs reported upstream. (2026-12-01)
+- Satiscope gets its own SML mod, which replaces FRM once proven: `docs/satiscope-mod.md`. Replaces "no own companion mod". (2026-12-27)
 - Save writing: small repairs are allowed, dangerous operations need Douwe's explicit OK, and the save is always backed up first.
 - New user-facing options get the recommended value as default and a control in the app, not only in the config file. (2026-11-28)
 - The README stays short and user-facing and keeps its template headings. Developer detail goes to a wiki later. (2026-11-30)
@@ -58,7 +59,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - The installer has its own screens on top of Inno Setup. The world map and icons are always downloaded, without an option. (2026-12-24)
 - The live planner is a link to Satisfactory Tools, not built in Satiscope. (2026-12-14)
 - Plans made in Satisfactory Tools can be imported from its `.sft` export and compared with what the factory makes (plan versus reality). Satiscope has no planner or solver of its own. (2026-12-23)
-- In-game pins and an own SML mod are parked. (2026-12-10)
+- In-game pins are parked. (2026-12-10)
 - Faster FRM polling and WebSocket push wait for the upstream crash fix (issue 337). (2026-12-12) Push is off by default in code, config and installer since the crash of 2026-12-22 (FRM 1.5.6, a client connecting at FRM start); the fix is merged upstream (PR 339) but not released. Turn it back on once a release has it.
 - Antigravity (Neon, Hydrogen) does UI, design and mock-ups. Claude does core, API, security, Multiplayer, data side, tests and merges. See `docs/agent-context.md`. (2026-12-13)
 - Sonnet reviews Antigravity's core changes. Douwe checks its UI diffs. Antigravity runs tests and build after its changes. (2026-12-13)
