@@ -87,7 +87,7 @@ Copy link gives the same link again and opens it for another 24 hours. Make new 
 
 Not on yet: it waits until the page is live.
 
-A friend link for a Cloudflare or Tailscale tunnel can go to `satiscope.app/join/` first. The page shows the tunnel address, and the friend presses **Open factory**.
+A friend link for a Cloudflare or Tailscale tunnel can go to `satiscope.app/join/` first. The page shows the tunnel address, and the friend presses **View factory**.
 
 - The tunnel address and the token are after the `#`, so the website never receives them.
 - The page opens only `trycloudflare.com` and `ts.net` addresses. Another address gets a direct link.
