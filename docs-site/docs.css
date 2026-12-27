@@ -50,6 +50,8 @@ h3{font-stretch:110%;font-size:20px;line-height:1.3;letter-spacing:-.01em}
 .head a{color:var(--t3);text-decoration:none;padding:0 6px;opacity:0}.head:hover a,.head a:focus-visible{opacity:1}.head a:hover{color:var(--text)}
 @media(hover:none){.head a{opacity:1}}
 strong{color:var(--text);font-weight:600}
+.when{color:var(--t3);font-size:16px}main>.head+.when{margin-top:6px}
+main>.files{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:20px}main>.files li{margin:0}
 main ul,main ol{padding-left:24px}main li+li{margin-top:6px}li::marker{color:var(--t3)}
 code{font:500 .92em/1.4 ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--text);background:var(--raised);padding:2px 6px;overflow-wrap:anywhere}
 pre{background:var(--raised);padding:16px;overflow:auto}pre code{padding:0;background:none}

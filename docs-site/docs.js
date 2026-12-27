@@ -90,8 +90,12 @@ addEventListener('resize', measure);
 document.fonts.ready.then(measure);
 
 /* "On this page" marks the chapter being read */
-const links = [...document.querySelectorAll('.toc a')];
-const heads = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+let links, heads;
+const collect = () => {
+    links = [...document.querySelectorAll('.toc a')];
+    heads = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+    links.forEach((a) => a.addEventListener('click', () => setTimeout(pick)));
+};
 let picked = null; // a clicked or linked chapter holds until the page scrolls on
 const mark = () => {
     if (picked && Math.abs(scrollY - picked.y) > 2) picked = null;
@@ -112,4 +116,24 @@ addEventListener('scroll', mark, {passive: true});
 addEventListener('resize', mark);
 addEventListener('hashchange', pick);
 addEventListener('load', () => requestAnimationFrame(pick));
-links.forEach((a) => a.addEventListener('click', () => setTimeout(pick)));
+collect();
+
+/* Releases: versions published since this page was built. Without an answer from GitHub the page stays as it was built. */
+const main = document.querySelector('main[data-releases]');
+if (main) {
+    try {
+        const {API, HEADERS, releases, stamp, html, toc} = await import('./releases.js');
+        const r = await fetch(API, {headers: HEADERS, signal: AbortSignal.timeout(10000)});
+        const list = r.ok ? releases(await r.json()) : [];
+        if (list.length && stamp(list) !== main.dataset.releases) {
+            main.querySelectorAll(':scope > :not(.band, .edit)').forEach((e) => e.remove());
+            main.querySelector('.band').insertAdjacentHTML('afterend', html(list));
+            document.querySelector('.toc ul').innerHTML = toc(list);
+            document.querySelector('.toc').hidden = false;
+            collect();
+            document.getElementById(location.hash.slice(1))?.scrollIntoView();
+            pick();
+        }
+    } catch { /* offline, or GitHub's limit of requests */
+    }
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {joinParts, loadPages, render, searchIndex} from '../scripts/build-docs-site.js';
+import {joinParts, loadPages, releasesPage, render, searchIndex} from '../scripts/build-docs-site.js';
 import {near, search, snippet, terms} from '../docs-site/search.js';
 import {SCENES, skyline} from '../docs-site/skyline.js';
 
@@ -69,6 +69,7 @@ test('docs search: finds the section people mean', async () => {
 
 test('docs search: words, typing mistakes and snippets', () => {
     assert.deepEqual(terms('How do I share?'), ['share']);
+    assert.deepEqual(terms('v1.0.0 or 0.1-a2'), ['1.0.0', '0.1-a2']);
     assert.deepEqual(terms('what is it'), ['what', 'is', 'it']);
     assert.ok(near('doctor', 'docotr') && near('doctor', 'docter') && near('doctor', 'doctors') && near('doctor', 'dotor'));
     assert.ok(!near('doctor', 'dokter'));
@@ -76,6 +77,23 @@ test('docs search: words, typing mistakes and snippets', () => {
     const parts = snippet(long, 'backup');
     assert.deepEqual(parts.filter(([, m]) => m), [['backups', true]]);
     assert.ok(parts.map(([t]) => t).join('').length < 170);
+});
+
+test('docs site: the Releases page lists published versions, newest first', () => {
+    const release = (tag, day, more = {}) => ({
+        tag_name: tag, name: `Satiscope ${tag.slice(1)}`, draft: false, prerelease: false, published_at: `2026-12-${day}T10:00:00Z`,
+        html_url: `https://github.com/x/${tag}`, body_html: `<h1 dir="auto">New</h1><p>Notes &amp; <a href="https://a.b">more</a>.</p>`,
+        assets: [{name: 'S.exe', size: 154990075, browser_download_url: `https://github.com/x/${tag}.exe`}], ...more,
+    });
+    const page = releasesPage([release('v0.1.0-alpha.2', '10', {prerelease: true}), release('v2.0.0', '30', {draft: true, published_at: null}), release('v1.0.0', '25', {name: '<1.0.0>'})]);
+    assert.deepEqual(page.heads, [{id: 'v1-0-0', text: '<1.0.0>'}, {id: 'v0-1-0-alpha-2', text: '0.1.0-alpha.2'}]);
+    assert.match(page.html, /<h2 id="v1-0-0">&lt;1\.0\.0&gt;<\/h2>/);
+    assert.match(page.html, /25 December 2026<\/time><\/p>\n<h3>New<\/h3>/);
+    assert.match(page.html, /10 December 2026<\/time>, test version/);
+    assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0\.exe">Download for Windows<\/a> \(155 MB\)/);
+    assert.equal(page.sections[0].text, 'New Notes & more.');
+    assert.equal(search(searchIndex([page]), 'changelog 1.0.0')[0].url, 'releases#v1-0-0');
+    assert.match(releasesPage([]).html, /They are on <a href="https:\/\/github\.com/);
 });
 
 test('docs site: every picture draws', () => {
