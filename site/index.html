@@ -130,7 +130,11 @@ const mob=()=>innerWidth<=760;
 let W,U,ore,smoke=[],train,seen=new Set(),clock=3,last=0;
 // The skylines behind the belt and the train, on a pixel grid of p. Every shape: x from the right edge, then blocks [dx, bottom, w, h].
 const FAR='#f36500',NEAR='#e65c00';
-const sky=(l,by,p)=>l.map(([f,x,b])=>b.map(([dx,y,w,h])=>r(W-(x-dx)*p,by-(y+h)*p,w*p+.5,h*p+.5,f)).join('')).join('');
+// The words and buttons above a skyline, measured from the top of its picture.
+const AIR=28;
+const words=(v,H)=>{v.style.height=H+'px';const top=v.getBoundingClientRect().top;return[...v.parentElement.querySelectorAll('h1,h2,p,.btn')].flatMap(e=>{const g=document.createRange();g.selectNodeContents(e);return e.matches('.btn')?[e.getBoundingClientRect()]:[...g.getClientRects()]}).map(q=>({l:q.left-AIR,r:q.right+AIR,b:q.bottom-top+AIR}))};
+// A building that comes too close to the words is drawn smaller, or left out when that would make it tiny.
+const sky=(l,by,p,near=[])=>l.map(([f,x,b])=>{for(let z=p;z>p*.4;z-=p*.05){const a=b.map(([dx,y,w,h])=>[W-x*p+dx*z,by-(y+h)*z,w*z+.5,h*z+.5]);if(!a.some(([X,Y,w])=>near.some(q=>X<q.r&&X+w>q.l&&Y<q.b)))return a.map(q=>r(...q,f)).join('')}return''}).join('');
 const plant=()=>[
  [FAR,150,[[0,0,30,9],[2,9,6,3],[12,9,6,3],[22,9,6,3]]],            // hall with a sawtooth roof
  [FAR,112,[[0,0,3,30],[-1,28,5,2],[7,0,3,24],[6,22,5,2],[-3,0,16,6]]], // two chimneys
@@ -141,7 +145,7 @@ const plant=()=>[
  [NEAR,70,[[0,0,22,6],[4,6,4,3],[14,6,4,3]]],
  [NEAR,32,[[0,0,30,4],[6,4,18,3]]]];
 // The depot the train runs through: a power line all along, a crane over containers, silos and a station roof.
-const PYLON=[[-3,0,2,8],[3,0,2,8],[-2,8,2,7],[2,8,2,7],[0,15,2,11],[-6,22,14,1],[-4,18,10,1]],WIRE=[[8,21.4,5,.5],[13,20.7,7,.5],[20,20.2,10,.5],[30,20.7,7,.5],[37,21.4,5,.5]];
+const PYLON=[[-3,0,2,6],[3,0,2,6],[-2,6,2,5],[2,6,2,5],[0,11,2,10],[-6,17,14,1],[-4,13,10,1]],WIRE=[[8,16.4,5,.5],[13,15.7,7,.5],[20,15.2,10,.5],[30,15.7,7,.5],[37,16.4,5,.5]];
 const depot=(n)=>[
  ...Array.from({length:Math.ceil(n/48)+1},(_,i)=>[FAR,i*48+30,[...PYLON,...WIRE]]),
  [FAR,mob()?200:n*.93,[[0,0,20,6],[2,6,16,6],[4,12,12,7],[3,19,14,2]]], // cooling tower
@@ -150,7 +154,7 @@ const depot=(n)=>[
  [NEAR,mob()?28:n*.29,[[0,0,2,12],[14,0,2,12],[28,0,2,12],[42,0,2,12],[-3,12,50,2],[1,14,42,1],[19,15,6,4]]]]; // station roof
 function belt(){const m=mob(),G=Math.max(40,(W-1728)/2),sw=m?W*.17:U*1.3,gap=m?W*.04:U*.7,x0=m?W-(sw+gap)*4+gap*.2:W-G-(sw+gap)*4+gap,by=U*(m?2.5:2.55),sh=sw*1.05,b=m?12:U*.22,H=by+(m?b:U*.7),p=m?W/78:Math.max(8,W/165);
  const mi=m?W*.03:G,mw=m?W*.13:U*1.7,mh=m?sh*1.75:sh*1.4,z=m?11:U*.28,g=m?52:U*.75;
- let o=sky(plant(),by,p)+r(0,by,W,b);smoke=[];
+ let o=sky(plant(),by,p,words($('#top .scene'),H))+r(0,by,W,b);smoke=[];
  if(!m)for(let x=U*.45;x<W;x+=U)o+=r(x,by+b,U*.1,U*.5);
  for(let i=0;i<4;i++){const x=x0+i*(sw+gap),y=by-sh-U*.42;o+=r(x+sw*.42,by-U*.42,sw*.16,U*.42)+r(x,y,sw,sh)+r(x+sw*.12,y-sh*.34,sw*.2,sh*.36)+r(x+sw*.24,y+sh*.4,sw*.52,sh*.36,'#ffd9b8');
   for(let k=0;k<3;k++){o+=`<rect class="sm" fill="currentColor"/>`;smoke.push([x+sw*.14,y-sh*.4,sw*.16,k])}}
@@ -158,7 +162,7 @@ function belt(){const m=mob(),G=Math.max(40,(W-1728)/2),sw=m?W*.17:U*1.3,gap=m?W
  o+='<g id="ore">';for(let x=mi+mw-z;x<W+g;x+=g)o+=r(x,by-z,z,z,'#7a2f12');o+='</g>';
  o+=r(mi,by-mh*.45,mw,mh*.45)+r(mi+mw*.3,by-mh,mw*.4,mh*.6)+r(mi+mw*.1,by-mh,mw*.8,mh*.07);
  const v=$('#top .scene');draw(v,H,o);ore={e:$('#ore'),g};smoke=[...v.querySelectorAll('.sm')].map((e,i)=>[e,...smoke[i]])}
-function rail(){const m=mob(),H=U*(m?2.1:2.6),y=H-U*.55,st=m?18:U*.4,s=m?W*.24:U*2.3,hh=s*.46,p=m?W/70:Math.min(8,Math.max(7,W/185));let o=sky(depot(W/p),y,p)+r(0,y+(m?14:22),W,U,'#1a1a1c')+r(0,y,W,m?6:10);
+function rail(){const m=mob(),H=U*(m?2.1:2.6),y=H-U*.55,st=m?18:U*.4,s=m?W*.24:U*2.3,hh=s*.46,low=Math.max(...words($('#get .scene'),y+(m?14:22)).map(q=>q.b)),p=Math.min(m?W/70:Math.min(8,Math.max(7,W/185)),(y-low)/21);let o=sky(depot(W/p),y,p)+r(0,y+(m?14:22),W,U,'#1a1a1c')+r(0,y,W,m?6:10);
  for(let x=0;x<W;x+=st)o+=r(x,y+(m?6:10),st*.45,m?8:12);
  const wh=x=>r(x+s*.1,0,s*.2,s*.08)+r(x+s*.7,0,s*.2,s*.08),q=s*.2;
  const crate=x=>r(x,-hh*.55-q,q,q,'#ffd9b8')+r(x,-hh*.55-q*.65,q,q*.2)+r(x+q*.4,-hh*.55-q*.75,q*.2,q*.4);
@@ -201,7 +205,7 @@ function tiles(c,n,m){for(let j=0;j<m;j++)for(let i=0;i<n;i++){const q=hash(i,j)
 function backs(){rock(ground,$('.teal'));
  const n=Math.ceil(W/U),m=Math.ceil(tiled.offsetHeight/U);if(canvas.width===n&&canvas.height===m&&canvas.style.height===m*U+'px')return;
  canvas.width=n;canvas.height=m;canvas.style.cssText=`width:${n*U}px;height:${m*U}px`;tiles(canvas.getContext('2d'),n,m)}
-size();const grown=new ResizeObserver(backs);[$('.teal'),tiled].forEach(e=>grown.observe(e));document.fonts.ready.then(backs);let w=W;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size();backs()}});
+size();const grown=new ResizeObserver(backs);[$('.teal'),tiled].forEach(e=>grown.observe(e));document.fonts.ready.then(()=>{size();backs()});let w=W;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size();backs()}});
 // moves only while on screen
 if(!still){const o=new IntersectionObserver(l=>{const idle=!seen.size;for(const e of l)seen[e.isIntersecting?'add':'delete'](e.target.id);if(idle&&seen.size)requestAnimationFrame(loop)});['#top','#get'].forEach(q=>o.observe($(q)))}
 }</script></body></html>
