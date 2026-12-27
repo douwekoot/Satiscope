@@ -59,7 +59,9 @@ p{text-wrap:pretty}
 .item{scroll-margin-top:49px;display:grid;grid-template-columns:var(--cols);gap:24px var(--gap);padding:0 var(--g);margin:104px 0 0;align-items:start}
 .item p{margin-top:12px;max-width:34em}
 .item.wide figcaption{grid-column:1/-1;display:grid;grid-template-columns:var(--cols);gap:0 var(--gap);align-items:baseline}.item.wide figcaption p{margin:0}.item.wide img{grid-column:1/-1}
-.item.bleed{padding:0;row-gap:32px}.item.bleed figcaption{padding:0 var(--g)}#map img{height:clamp(380px,37vw,760px);object-fit:cover;object-position:45% 60%}
+.item.bleed{padding:0;row-gap:32px}.item.bleed figcaption{padding:0 var(--g)}
+/* the Map's two shots, zoomed in and zoomed out: side by side, below each other on narrow windows */
+body{--shot:min(34.6vw,800px)}#map img,.map-world{width:calc(50% - 6px);height:var(--shot);object-fit:cover}.map-world{margin:calc(var(--shot)*-1) 0 0 auto}
 .sub+.item{margin-top:40px}
 .teal .belt{margin-top:112px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);padding:40px var(--g) 0}.pair figure{display:flex;flex-direction:column;gap:28px}.pair p{margin-top:12px;max-width:34em}.pair img{margin-top:auto}
@@ -70,11 +72,11 @@ dl div{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,7fr);gap:4px 32
 dt{font-weight:600}dd{color:var(--t2);max-width:42em}dd a{color:var(--text)}
 #get .copy{padding-top:80px;display:flex;flex-wrap:wrap;gap:24px 40px;align-items:center;justify-content:space-between}#get .row{margin:0}#get .scene{margin-top:56px}
 .foot{padding:32px var(--g);color:var(--t2);font-size:14px;display:flex;flex-wrap:wrap;gap:12px 32px}.foot nav{display:flex;flex-wrap:wrap;gap:8px 28px;margin-left:auto}
-@media(max-width:1000px){body{--gap:40px;--cols:minmax(0,1fr)}.item.wide figcaption{row-gap:12px}.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){body{--shot:clamp(420px,69vw,692px)}#map img,.map-world{width:100%}.map-world{margin:12px 0 0}body{--gap:40px;--cols:minmax(0,1fr)}.item.wide figcaption{row-gap:12px}.pair{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
 body{--top:clamp(540px,88svh,720px);--g:20px;font-size:16px}.bar{height:52px}.bar a{padding:0 14px}.bar .logo{padding-left:14px}.logo span{display:none}.bar nav,.bar nav a{border:0}.bar nav a{padding:0 9px}
 #top{min-height:var(--top);padding-top:52px}.copy{padding-top:28px}h1{font-size:10vw}.sentence{font-size:17px;margin-top:12px}
-.intro,.purple .intro{padding:64px var(--g) 36px}.item{margin-top:64px;row-gap:20px}.teal .intro{padding-bottom:0}.sub{font-size:17px;padding:12px var(--g) 36px;min-height:0}.sub+.item{margin-top:32px}.item p,.pair p{margin-top:8px}#map img{height:340px;object-position:36% 60%}
+.intro,.purple .intro{padding:64px var(--g) 36px}.item{margin-top:64px;row-gap:20px}.teal .intro{padding-bottom:0}.sub{font-size:17px;padding:12px var(--g) 36px;min-height:0}.sub+.item{margin-top:32px}.item p,.pair p{margin-top:8px}
 /* the diagram keeps a readable size and scrolls sideways */
 .scroll{grid-column:1/-1;overflow-x:auto;margin:0 calc(var(--g)*-1);padding:0 var(--g)}.scroll img{width:860px;max-width:none}.bleed .scroll{margin:0;padding:0}
 .teal .belt,.purple .belt{margin-top:64px}.pair{padding-top:32px;gap:56px}.pair figure{gap:20px}
@@ -93,6 +95,7 @@ body{--top:clamp(540px,88svh,720px);--g:20px;font-size:16px}.bar{height:52px}.ba
 <p class="sub">Satiscope reads your game while you play and shows what runs, what stopped and why.</p>
 <figure class="item wide bleed" id="dashboard"><figcaption><h3>Dashboard</h3><p>You get a notification when a fuse trips or a train derails. The list shows what each problem costs you, and opening one shows how to fix it.</p></figcaption><div class="scroll" tabindex="0" role="region" aria-label="The Dashboard page"><img loading="lazy" decoding="async" src="img/dashboard-full.webp" width="2880" height="1600" alt="The Dashboard page: three machines without power in the orange band, the problem list, and the selected problem with its machines on a small map"></div></figure>
 <figure class="item wide bleed" id="map"><figcaption><h3>Map</h3><p>Areas, machines, trains, belts, pipes, power lines and customizable networks with your own pins and drawings.</p></figcaption><img loading="lazy" decoding="async" src="img/map-close.webp" width="2880" height="1050" alt="The map with factory areas, rail lines between stations and a stopped train"></figure>
+<img class="map-world" loading="lazy" decoding="async" src="img/map-world.webp" width="1820" height="1260" alt="The map zoomed out: eight factories across the world, joined by rail and power lines, with trains on the way">
 <figure class="item" id="doctor"><figcaption><h3>Doctor</h3><p>Satiscope traces a starved or backed-up line to its cause and works out the rate to add or the clock to set. Inefficiency is humanity's greatest sin!</p></figcaption><img loading="lazy" decoding="async" src="img/diagnosis.webp" width="1384" height="920" alt="A diagnosis: 25.1 Copper Ore per minute runs 1 of 3 Smelters, with two fixes to pick from"></figure>
 <figure class="item wide" id="overview"><figcaption><h3>Overview</h3><p>Rates from ore to end product, for the whole world or a specific factory.</p></figcaption><div class="scroll" tabindex="0" role="region" aria-label="Flow diagram"><img loading="lazy" decoding="async" src="img/flow-close.webp" width="2632" height="1040" alt="A diagram of items from ore to end product with Copper Ingot picked"></div></figure>
 <figure class="item" id="timeline"><figcaption><h3>Timeline</h3><p>Fuse trips, derailed trains, full storage and new machines, with the time and the place.</p></figcaption><img loading="lazy" decoding="async" src="img/events.webp" width="1584" height="548" alt="A list of events: a derailed train, tripped fuses, new machines and a full storage"></figure>
