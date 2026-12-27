@@ -82,15 +82,21 @@ test('docs site: the Releases page lists published versions, newest first', () =
     const release = (tag, day, more = {}) => ({
         tag_name: tag, name: `Satiscope ${tag.slice(1)}`, draft: false, prerelease: false, published_at: `2026-12-${day}T10:00:00Z`,
         html_url: `https://github.com/x/${tag}`, body_html: `<h1 dir="auto">New</h1><p>Notes &amp; <a href="https://a.b">more</a>.</p>`,
-        assets: [{name: 'S.exe', size: 154990075, browser_download_url: `https://github.com/x/${tag}.exe`}], ...more,
+        assets: [
+            {name: 'S.exe', size: 154990075, browser_download_url: `https://github.com/x/${tag}.exe`},
+            {name: 'S.exe.sha256', size: 64, browser_download_url: `https://github.com/x/${tag}.sha256`},
+        ], ...more,
     });
     const page = releasesPage([release('v0.1.0-alpha.2', '10', {prerelease: true}), release('v2.0.0', '30', {draft: true, published_at: null}), release('v1.0.0', '25', {name: '<1.0.0>'})]);
     assert.deepEqual([...page.html.matchAll(/<h2 id="([^"]*)"/g)].map((m) => m[1]), ['v1-0-0', 'v0-1-0-alpha-2']);
     assert.match(page.html, /<h2 id="v1-0-0">&lt;1\.0\.0&gt;<\/h2>/);
     assert.match(page.html, /25 December 2026<\/time><\/p>/);
     assert.match(page.html, /<div class="notes"><h3>New<\/h3>/);
-    assert.match(page.html, /10 December 2026<\/time>, test version/);
-    assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0\.exe">Download for Windows<\/a> \(155 MB\)/);
+    assert.match(page.html, /10 December 2026<\/time> <span class="pre">test version<\/span>/);
+    assert.match(page.html, /<a class="get main" href="https:\/\/github\.com\/x\/v1\.0\.0\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
+    assert.match(page.html, /<a class="get" href="https:\/\/github\.com\/x\/v0\.1\.0-alpha\.2\.exe"><span>Download for Windows<\/span> <span>155 MB<\/span><\/a>/);
+    assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0\.sha256">SHA-256 checksum<\/a>/);
+    assert.match(page.html, /<a href="https:\/\/github\.com\/x\/v1\.0\.0">View on GitHub<\/a>/);
     assert.match(releasesPage([]).html, /They are on <a href="https:\/\/github\.com/);
 });
 

@@ -42,8 +42,8 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g
 
 /** Keep the parts that belong to links through satiscope.app only once those are on, and the parts they replace until then. */
 export function joinParts(md, on) {
-    return md.replace(/<!-- join page (on|off) -->\n([\s\S]*?)<!-- join page end -->\n/g, (_, when, part) => ((when === 'on') === on ? part : ''))
-        .replace(/^.*<!-- join page row -->.*\n/gm, (row) => (on ? row.replace(' <!-- join page row -->', '') : ''));
+    return md.replace(/<!-- join page (on|off) -->\r?\n([\s\S]*?)<!-- join page end -->\r?\n/g, (_, when, part) => ((when === 'on') === on ? part : ''))
+        .replace(/^.*<!-- join page row -->.*\r?\n/gm, (row) => (on ? row.replace(' <!-- join page row -->', '') : ''));
 }
 
 /** The words in a token, without the markup. */

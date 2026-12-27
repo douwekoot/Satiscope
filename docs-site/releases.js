@@ -27,17 +27,20 @@ export const releases = (answer) => answer.filter((r) => !r.draft && r.published
     });
 
 /** Changes when a version is added or edited. */
-export const stamp = (list) => list.map((r) => [r.id, r.name, r.setup?.url, r.notes.length].join(' ')).join('|');
+export const stamp = (list) => list.map((r) => [r.id, r.name, +r.test, r.setup?.url, r.notes.length].join(' ')).join('|');
 
-export const html = (list) => list.map((r) => {
-    const links = [
-        r.setup && `<a href="${escape(r.setup.url)}">Download for Windows</a> (${r.setup.mb} MB)`,
-        r.sum && `<a href="${escape(r.sum)}">SHA-256 checksum</a>`,
-        `<a href="${escape(r.url)}">View on GitHub</a>`,
-    ].filter(Boolean);
-    return `<section class="release" aria-labelledby="${r.id}"><div>
+export const html = (list) => {
+    const current = list.find((r) => !r.test) ?? list[0];
+    return list.map((r) => {
+        const get = r.setup && `<a class="get${r === current ? ' main' : ''}" href="${escape(r.setup.url)}"><span>Download for Windows</span> <span>${r.setup.mb} MB</span></a>`;
+        const links = [
+            r.sum && `<a href="${escape(r.sum)}">SHA-256 checksum</a>`,
+            `<a href="${escape(r.url)}">View on GitHub</a>`,
+        ].filter(Boolean);
+        return `<section class="release${r.test ? ' test' : ''}" aria-labelledby="${r.id}"><div class="meta">
 <div class="head"><h2 id="${r.id}">${escape(r.name)}</h2><a href="#${r.id}" aria-label="Link to ${escape(r.name)}"><span aria-hidden="true">#</span></a></div>
-<p class="when"><time datetime="${escape(r.date)}">${date(r.date)}</time>${r.test ? ', test version' : ''}</p>
-<ul>${links.map((l) => `<li>${l}</li>`).join('')}</ul></div>
+<p class="when"><time datetime="${escape(r.date)}">${date(r.date)}</time>${r.test ? ' <span class="pre">test version</span>' : ''}</p>
+${get ? `${get}\n` : ''}<ul class="links">${links.map((l) => `<li>${l}</li>`).join('')}</ul></div>
 <div class="notes">${r.notes}</div></section>`;
-}).join('\n');
+    }).join('\n');
+};
