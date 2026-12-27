@@ -52,7 +52,7 @@ test('the pages open from the rail', async ({page}) => {
     const errors = await openApp(page);
     for (const name of ['Transport', 'Power', 'Work']) {
         await page.getByRole('menuitem', {name}).click();
-        await expect(page.getByRole('heading', {name})).toBeVisible();
+        await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
     }
     await page.getByRole('menuitem', {name: 'Map'}).click();
     await expect(page.locator('canvas.bigmap')).toBeVisible();

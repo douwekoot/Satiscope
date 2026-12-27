@@ -422,3 +422,21 @@ test('a friend sees Sharing stopped with Try again when the host turns sharing o
     await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
     await ctx.close();
 });
+
+test('a link from satiscope.app offers the app once, on top of the factory', async ({browser}) => {
+    const link = await invite('Offer', 'read');
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.goto(`${link}&h=${'b'.repeat(22)}&app=1`);
+    const box = page.getByRole('dialog', {name: 'Open this factory in the Satiscope app?'});
+    await expect(box).toBeVisible({timeout: 15000});
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeAttached(); // the factory is open behind it
+    await expect(box.getByRole('link', {name: 'Open in app'})).toHaveAttribute('href', new RegExp(`^satiscope://join#h=b{22}&to=127\\.0\\.0\\.1:8194&t=${link.split('#t=')[1]}$`));
+    await expect(box.getByRole('link', {name: 'Download Satiscope'})).toBeVisible();
+    await box.getByRole('button', {name: 'Stay in browser'}).click();
+    await expect(box).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
+    await expect(box).toHaveCount(0);
+    await ctx.close();
+});

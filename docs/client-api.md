@@ -26,7 +26,7 @@ Sharing with friends (`docs/sharing.md`) adds a second listener on `127.0.0.1:80
 Routes on the share port:
 
 - Open to anyone with the link: `GET /join` (the redeem page), `GET /share/join.js`, and `POST /share/redeem` (JSON `{t}` from the link's fragment; same origin; sets the cookie).
-- `POST /share/redeem` answers `{ok, name, scope}`, or `403` for a link that is unknown, expired or not opened in time.
+- `POST /share/redeem` answers `{ok, name, scope}`, or `403` for a link that is unknown, expired or not opened in time. With the link directory on, `409` when the link is open on three devices.
 - `GET /share/me`: `{name, scope, world, shared}`, plus `general: true` without a friend session.
 - Without a session cookie every friend route answers as a guest (name Guest, scope from the host's choice). A cookie that no longer matches gets `401`, and loading `/` drops it.
 - Read from the followed world, same paths as the main port: `/api/status`, `/api/live`, `/api/static`, `/api/doctor`, `/api/alerts`, `/api/tips`, `/api/forecast`, `/api/resources`, `/api/history`, `/api/history/info`, `/api/events` (SSE; `only=` takes `live,status,static,alerts,tips,board`; not through a Cloudflare quick tunnel). They differ from the main port in places: `/api/status` adds `shared: true`, has no `world`, empties `sources` and `summary`, sets `game` to null and gives `save` as `{time, world}` only; `/api/resources` has no `where` and takes at most 10 `need` and 10 `rate` with names up to 80 characters; `/api/history` covers the last hour when `from` is left out, needs `from` before `to`, and answers an unknown metric with `400`.
@@ -49,6 +49,14 @@ Host routes on the main port: `GET /api/share` returns `{guestAccess, on, port, 
 - `POST /api/share/options`: any of `showInventory`, `autoOffHours` (0 to 72), `expiryDays` (1 to 30), `port`. `cloudflared` names a program to run, so it is set in the settings file only and `400` here.
 - `POST /api/share/discord`: `{url}` sets the Discord webhook, `{url: null}` removes it. `409` without Discord support, `400` for a bad address.
 - `POST /api/share/tunnel`: `{action: start|stop|check}`. `409` when sharing is off or no tunnel program is set up. `tunnel` in `GET /api/share` is `{state: stopped|starting|running|notfound|error, found, url, message}`.
+
+Factories friends share with you (`src/friendfactories.js`). An item is `{id, name, host, addedAt, state}`; `state` is `open`, `closed` (not shared now), `gone` (the link was removed) or `null` (not checked yet). The POST routes take same-origin JSON.
+
+- `GET /api/friend-factories`: `{items}` with the last known states. `GET /api/friend-factories/status` asks every host first, at most every 10 seconds.
+- `POST /api/friend-factories/preview` `{link}`: `{id, host, known, name}`, saves nothing. `400` when it is not a friend link.
+- `POST /api/friend-factories/add` `{link}`: the saved item.
+- `POST /api/friend-factories/open` `{id}`: `{id, name, state}`, plus `{host, url}` while it is `open`. The address holds the friend's key; the app and the browser tab need it to open the factory.
+- `POST /api/friend-factories/remove` `{id}`: `{items}`.
 
 The system plugin that installs cloudflared (host only, the POST routes take same-Origin JSON):
 

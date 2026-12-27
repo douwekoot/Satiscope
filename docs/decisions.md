@@ -49,6 +49,8 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - The Work page is the shared board, stored on the host. Friends edit only with the board scope. (2026-12-12)
 - Discord webhook is in v1, host side only. (2026-12-12)
 - Friend links may go through `satiscope.app/join/`, which passes them on to the tunnel. No relay and no tunnel replacement. (2026-12-27)
+- Links follow the host to a new address through a small directory on Google's free app hosting. It holds only encrypted addresses. (2026-12-27)
+- A link opens in the browser and offers the app. In the app a friend's factory opens in a closed-off window and stays in the world switcher. (2026-12-27)
 
 ## Process
 

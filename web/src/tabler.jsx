@@ -56,10 +56,14 @@ import icPackageOff from '@tabler/icons/outline/package-off.svg?raw';
 import icPackages from '@tabler/icons/outline/packages.svg?raw';
 import icTrain from '@tabler/icons/outline/train.svg?raw';
 import icTruck from '@tabler/icons/outline/truck.svg?raw';
+import worldShare from '@tabler/icons/outline/world-share.svg?raw';
+import linkOff from '@tabler/icons/outline/link-off.svg?raw';
 import icTicket from '@tabler/icons/outline/ticket.svg?raw';
 
 export const hasTabler = (name) => Object.prototype.hasOwnProperty.call(RAW, name);
 const RAW = {
+    'world-share': worldShare,
+    'link-off': linkOff,
     'arrow-bar-to-right': icArrowBarToRight,
     'gauge': icGauge,
     'battery-2': icBattery2,

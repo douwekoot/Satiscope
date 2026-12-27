@@ -12,13 +12,16 @@
 // "app": false in the settings: no window. The map opens in the default browser and a tray icon stays while this
 // app runs the companion (attached: the tray icon offers the map instead of opening anything over the game).
 // Security: the renderer is sandboxed (contextIsolation, no nodeIntegration, sandbox, no preload). Only pages on
-// http://127.0.0.1:<port> load in the app; http(s) links elsewhere open in the default browser. The app never
+// http://127.0.0.1:<port> load in the app; http(s) links elsewhere open in the default browser. The one exception is a
+// friend's factory, in a closed-off window of its own (sharedwin.cjs). It comes from a satiscope:// link, which the
+// installer registers, or from the world switcher. The app never
 // reads the FRM token; the companion stays bound to 127.0.0.1.
 'use strict';
 const {app, BrowserWindow, Menu, Tray, Notification, shell, dialog, screen, session, globalShortcut} = require('electron');
 const {toastFor, SseParser} = require('./notify.cjs');
 const {cornerPosition, circleRects} = require('./overlaywin.cjs');
 const {quitCommand} = require('./quitscript.cjs');
+const {SharedWindows, linkIn} = require('./sharedwin.cjs');
 const {spawn} = require('node:child_process');
 const {parseArgs} = require('node:util');
 const http = require('node:http');
@@ -93,7 +96,8 @@ function fixDevShortcut() {
 
 // Everything after `electron .` except --attach is for the companion. Only --port is read here (to know where to look).
 // --updated comes from the installer's "Run Satiscope" after an update; it isn't a companion flag.
-const rawArgs = process.argv.slice(app.isPackaged ? 1 : 2).filter((a) => a !== '.' && a !== '--updated');
+const rawArgs = process.argv.slice(app.isPackaged ? 1 : 2).filter((a) => a !== '.' && a !== '--updated' && a !== '--' && !/^satiscope:/i.test(a));
+const startLink = linkIn(process.argv); // opened from a friend link; never logged, it holds their key
 const ATTACH = rawArgs.includes('--attach');
 const userArgs = rawArgs.filter((a) => a !== '--attach');
 const companionArgs = userArgs;
@@ -375,6 +379,14 @@ function harden(contents) {
             else w.close();
             return;
         }
+        // A friend's factory picked in the world switcher (web/src/worlds.jsx), or removed there.
+        const [, what, id] = (isLocal(url) && /^\/__window\/(shared|unshared)\/([\w-]{16})$/.exec(new URL(url).pathname)) || [];
+        if (what) {
+            e.preventDefault();
+            if (what === 'shared') openShared(id);
+            else shared.forget(id).catch(() => {});
+            return;
+        }
         if (isLocal(url)) return;
         e.preventDefault();
         openOutside(url);
@@ -413,6 +425,65 @@ function harden(contents) {
                 e.preventDefault();
             }
         });
+    }
+}
+
+// ---- factories friends share (src/friendfactories.js keeps them, sharedwin.cjs shows them) ----
+const shared = new SharedWindows({BrowserWindow, session}, {
+    icon: ICON, background: INK, webPreferences: WEB_PREFS,
+    onFail: (name) => tellShared(`${name} did not load.`, 'The connection to the host dropped. Try again later.'),
+});
+
+function tellShared(message, detail) {
+    const box = {type: 'info', title: TITLE, message, detail, buttons: ['OK'], noLink: true};
+    return win ? dialog.showMessageBox(win, box) : dialog.showMessageBox(box);
+}
+
+/** POST to the companion's own API, as its page would. */
+async function askCompanion(route, body) {
+    const r = await fetch(`${ORIGIN}/api/friend-factories/${route}`, {
+        method: 'POST', headers: {'Content-Type': 'application/json', Origin: ORIGIN}, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Something went wrong');
+    return d;
+}
+
+async function openShared(id) {
+    try {
+        const f = await askCompanion('open', {id});
+        const name = f.name === 'Shared factory' ? 'This factory' : f.name; // never reached yet, so its name is unknown
+        if (f.state === 'gone') await tellShared('This link no longer works.', 'Ask the host for a new one.');
+        else if (f.state !== 'open') await tellShared(`${name} is not shared right now.`, 'You can open it from the world switcher when the host shares it again.');
+        else if (USE_WINDOW) shared.open(f);
+        else openOutside(f.url);
+    } catch (e) {
+        await tellShared('Could not open the shared factory.', e.message);
+    }
+}
+
+let asking = false; // any website can open satiscope:// links: one question at a time
+async function handleLink(link) {
+    if (!link || asking) return;
+    asking = true;
+    try {
+        const f = await askCompanion('preview', {link});
+        if (!f.known) {
+            const box = {
+                type: 'question', title: TITLE, noLink: true, defaultId: 1, cancelId: 1,
+                message: 'Add this shared factory?',
+                detail: `It is shared from ${f.host}. Add it only if you know who sent the link.`,
+                buttons: ['Add and open', 'Cancel'],
+            };
+            const {response} = win ? await dialog.showMessageBox(win, box) : await dialog.showMessageBox(box);
+            if (response !== 0) return;
+            await askCompanion('add', {link});
+        }
+        await openShared(f.id);
+    } catch (e) {
+        await tellShared('Could not add the shared factory.', e.message);
+    } finally {
+        asking = false;
     }
 }
 
@@ -648,7 +719,8 @@ async function browserMode() {
         followCompanion();
         return;
     }
-    openInBrowser();
+    if (startLink) await handleLink(startLink);
+    else openInBrowser();
     if (companion) {
         createTray(true);
         listenForAlerts();
@@ -690,13 +762,15 @@ if (!app.requestSingleInstanceLock()) {
     app.quit();
 } else {
     app.setAppUserModelId(APP_ID);
-    app.on('second-instance', () => {
-        if (!USE_WINDOW) return openInBrowser();
+    app.on('second-instance', (_e, argv) => {
+        const link = linkIn(argv);
+        if (!USE_WINDOW) return link ? handleLink(link) : openInBrowser();
         if (!win) return;
         if (win.isMinimized()) win.restore();
         win.focus();
+        handleLink(link);
     });
-    app.on('web-contents-created', (_e, contents) => harden(contents));
+    app.on('web-contents-created', (_e, contents) => (shared.owns(contents) ? shared.harden(contents) : harden(contents)));
     app.whenReady().then(async () => {
         Menu.setApplicationMenu(null);
         fixDevShortcut();
@@ -731,6 +805,7 @@ if (!app.requestSingleInstanceLock()) {
         watchOverlay();
         watchSource();
         createWindowTray();
+        handleLink(startLink);
         if (ATTACH) followCompanion();
     });
     // Closing the map closes the app (and the companion, if this app started it).

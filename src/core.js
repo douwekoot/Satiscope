@@ -23,6 +23,7 @@ import {SaveBackups, DemoBackups} from './backups.js';
 import {SaveRepair, DemoSaveRepair} from './repairservice.js';
 import {DEFAULTS, USER_DIR, historyFile, saveSetting} from './config.js';
 import {Tunnel} from './tunnel.js';
+import {FriendFactories} from './friendfactories.js';
 import {CloudflaredInstaller, DemoCloudflared} from './cloudflared.js';
 import {BoardStore} from './board.js';
 import {DiscordHook} from './discord.js';
@@ -253,6 +254,7 @@ export async function startCore(o = {}) {
                 saveOptions: demo || !settingsFile ? null : (s) => saveSetting(settingsFile, 'share', s),
                 tunnel: new Tunnel({command: o.share?.cloudflared, resolve: () => cloudflared.verifiedPath()}),
             },
+            friendFactories: new FriendFactories({file: demo || !USER_DIR ? null : path.join(USER_DIR, 'friend-factories.json')}),
             worlds,
             saveDir: saveDir ?? null,
             port,

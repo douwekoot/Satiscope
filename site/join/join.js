@@ -46,7 +46,23 @@
         }
     }
     document.getElementById('to').textContent = to;
-    document.getElementById('go').href = 'https://' + to + '/join#t=' + t;
+    var go = document.getElementById('go');
+    go.href = 'https://' + to + '/join#t=' + t;
+    // The app is for Windows. The factory's page offers it by itself the first time (web/src/appoffer.jsx); the
+    // button here stays for later, when the app is installed after all.
+    if (DIRECTORY && /^[\w-]{22}$/.test(h) && /Windows NT/.test(navigator.userAgent)) {
+        var app = document.getElementById('app');
+        app.href = 'satiscope://join#h=' + h + '&to=' + to + '&t=' + t;
+        app.hidden = false;
+        try {
+            var seen = 'satiscope-offered-' + h;
+            if (!localStorage.getItem(seen)) {
+                go.href += '&h=' + h + '&app=1';
+                go.addEventListener('click', function () { localStorage.setItem(seen, '1'); });
+            }
+        } catch (e) { /* no storage: no offer, the button is there */
+        }
+    }
     bad.hidden = true;
     document.getElementById('ok').hidden = false;
 })();

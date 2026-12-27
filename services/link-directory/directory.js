@@ -2,9 +2,12 @@
 // address changes (docs/sharing.md). It stores only addresses, each encrypted with a key that only the friend's link
 // gives, and signed by the host. No factory data ever goes there. The service itself is not chosen yet:
 // handleDirectory() is its logic over any key-value store, and nothing is published while DIRECTORY is null.
-import {createCipheriv, createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign, verify} from 'node:crypto';
+import {createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign, verify} from 'node:crypto';
 
 export const DIRECTORY = null; // 'https://…' once a service exists; site/join/join.js holds the same address
+
+// The only hosts a friend link may lead to. site/join/join.js holds the same rule.
+export const TUNNEL_HOST = /^(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(?::(?:8443|10000))?)$/;
 
 const MAX_ENTRIES = 20;
 export const MAX_RECORD_BYTES = 12 * 1024;
@@ -53,6 +56,20 @@ export function verifyRecord(id, r) {
     } catch {
         return false;
     }
+}
+
+/** One friend's entry, as the service returned it: {to, seq}. Throws unless the host `id` made it for this token. */
+export function readEntry(id, token, e) {
+    const slot = slotOf(token);
+    if (hostIdOf(e.pub) !== id || !Number.isSafeInteger(e.seq)) throw new Error('host');
+    const key = createPublicKey({key: {kty: 'OKP', crv: 'Ed25519', x: e.pub}, format: 'jwk'});
+    if (!verify(null, entryText(id, slot, e.seq, e), key, Buffer.from(e.sig, 'base64url'))) throw new Error('signature');
+    const ct = Buffer.from(e.ct, 'base64url');
+    const plain = createDecipheriv('aes-256-gcm', Buffer.from(keyOf(token), 'base64url'), Buffer.from(e.iv, 'base64url'), {authTagLength: 16})
+        .setAAD(Buffer.from(`${id}|${slot}|${e.seq}`)).setAuthTag(ct.subarray(-16));
+    const {to} = JSON.parse(Buffer.concat([plain.update(ct.subarray(0, -16)), plain.final()]).toString('utf8'));
+    if (!TUNNEL_HOST.test(to)) throw new Error('address');
+    return {to, seq: e.seq};
 }
 
 /**
