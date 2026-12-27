@@ -15,6 +15,7 @@ Signed files are built from [the public source](https://github.com/douwekoot/Sat
 request is approved by hand.
 
 ## Privacy
+<!-- search: telemetry tracking data connections internet -->
 
 Satiscope has no telemetry and no account. It reads the Ficsit Remote Monitoring mod on your own PC, or at the address
 you set. It also makes these connections:
@@ -29,6 +30,8 @@ you set. It also makes these connections:
 | You share your factory | Cloudflare or Tailscale | Friends see your factory through the tunnel. See [sharing](sharing.md). |
 | You turn on the plugin list | GitHub | The list of plugins, once a day. |
 | You turn on a plugin | The addresses you approve for it | What the plugin does. |
+| You share your factory with friend links | Satiscope's link service on Google Cloud | Keeping the links working when the tunnel's address changes. See [what it stores](sharing.md#what-the-link-service-stores). <!-- join page row --> |
+| You open a friend's link | satiscope.app and the link service | Finding the friend's current address. <!-- join page row --> |
 | You add a Discord webhook | Discord | Sending alerts. |
 | You add a dedicated server | Your server | Watching and managing it. |
 
@@ -38,5 +41,6 @@ Privacy policies of these services:
 [Tailscale](https://tailscale.com/privacy-policy), [Discord](https://discord.com/privacy).
 
 ## Uninstalling
+<!-- search: remove delete -->
 
 Windows Settings > Apps > Satiscope > Uninstall.

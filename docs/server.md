@@ -3,6 +3,7 @@
 The **Server** page watches and manages a Satisfactory dedicated server.
 
 ## Connect
+<!-- search: token api certificate -->
 
 1. Open **Server** and enter the server's address and port (7777 unless you changed it).
 2. In Satisfactory, open Server Manager, pick your server and run `server.GenerateAPIToken` in its console. Paste the
@@ -24,12 +25,14 @@ The token is stored encrypted for your Windows user.
 Loading a save, restarting and deleting ask you to confirm. Turning on Advanced Game Settings disables achievements.
 
 ## Live factory
+<!-- search: frm mod firewall -->
 
 Without FRM on the server, the factory comes from its newest save. For live figures, install Ficsit Remote Monitoring on
 the server, start its web server and turn the live reading on in the server settings. Allow port 8080 on the server only
 from your PC.
 
 ## Starting a stopped server
+<!-- search: ssh docker systemd linux -->
 
 Satiscope can start a Docker container or a systemd service over SSH, with your own key.
 

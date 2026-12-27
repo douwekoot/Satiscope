@@ -8,7 +8,11 @@ user guide and the pages linked from it. Nothing goes online before public launc
 The demo keeps nothing between visits: a refresh clears what it saved in the browser (`web/demo/shim.js`).
 
 - `npm run docs:site` builds the docs into `dist/docs-site` from the user pages in `docs/`. The layout is
-  in `docs-site/`. Add a page in `PAGES` in `scripts/build-docs-site.js`.
+  in `docs-site/`. Add a page in `GROUPS` in `scripts/build-docs-site.js`.
+- `<!-- search: words -->` under a heading in those pages adds words the docs search also finds it by.
+- `<!-- join page on -->` … `<!-- join page end -->` holds text back while `JOIN_PAGE` in `src/share.js` is null. `off` is
+  for text it replaces, and `<!-- join page row -->` at the end of a table row does the same for that row. Publish the docs
+  after the release that sets `JOIN_PAGE`, and the text appears by itself.
 - The Download buttons open `releases/latest/download/Satiscope-Setup.exe`. The release workflow adds that file to every
   release, and GitHub only counts full releases, not alphas and betas. **Without a full release the buttons give a 404.**
 - `site/img/link-preview.png` (1200 x 630) is the picture Discord and others show for a link. It repeats the headline and

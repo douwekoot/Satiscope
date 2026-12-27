@@ -1,0 +1,60 @@
+# Troubleshooting
+<!-- search: problem error help broken not working fix -->
+
+## Windows blocks the installer
+<!-- search: smartscreen unknown publisher virus unsigned protected your pc -->
+
+The installer isn't code-signed. If Windows SmartScreen appears, choose **More info**, then **Run anyway**. To check the
+download first, see [SECURITY.md](https://github.com/douwekoot/Satiscope/blob/main/SECURITY.md).
+
+## No live data while you play
+<!-- search: frm ficsit remote monitoring mod port 8080 offline connection empty web server -->
+
+Check that:
+
+1. A world is loaded.
+2. The Ficsit Remote Monitoring (FRM) mod is installed.
+3. FRM's web server is on, at port 8080.
+
+Running the installer again with the game boxes ticked sets up the mod and its web server.
+
+## No world map behind the markers
+<!-- search: black background missing image -->
+
+Run the installer again while you are online.
+
+## Fuses or power history are missing
+<!-- search: electricity graph save -->
+
+The data comes from a save. Fuses and power history need the mod and the running game. Collectibles do too.
+
+## No notifications
+<!-- search: alerts windows sound popup -->
+
+Notifications only show while Satiscope is running and its window is not in front. Turn each kind on or off in
+**Settings > Alerts**.
+
+## The minimap overlay doesn't show
+<!-- search: fullscreen borderless ctrl alt m -->
+
+Press `Ctrl+Alt+M`. Set the game to windowed or borderless, because the overlay can't show over exclusive fullscreen.
+
+## The Doctor doesn't list a slow line
+<!-- search: missing diagnosis -->
+
+A line has to be slow for two minutes before the Doctor lists it.
+
+## A friend can't open the link
+<!-- search: sharing invite expired sharing stopped no longer works -->
+
+- A new link must be opened within 24 hours. **Copy link** opens it for another 24 hours.
+- Sharing turns itself off after 4 hours by default, and it is off after a restart.
+<!-- join page off -->
+- A new Cloudflare quick tunnel has a new address, so friends need a new link.
+<!-- join page end -->
+
+See [Sharing with friends](sharing.md#what-a-friend-sees-when-it-ends).
+
+## Something else
+
+Report it on [GitHub](https://github.com/douwekoot/Satiscope/issues).

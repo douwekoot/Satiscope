@@ -1,6 +1,7 @@
 # Power, transport and resources
 
 ## Overview
+<!-- search: flow timeline recap factories -->
 
 Six cards show factories, problems, power, transport, resources and work. Click a factory to see its machines and
 diagnoses. Three more views open from the top:
@@ -11,16 +12,19 @@ diagnoses. Three more views open from the top:
 - **Recap** sums up a session, the time you were away or a week.
 
 ## Power
+<!-- search: electricity battery fuse generator -->
 
 Consumption, capacity and batteries over time, the generators and the consumption per area. Picking networks in the table narrows the generators and areas to
 them. A warning shows when the trend will reach the limit.
 
 ## Transport
+<!-- search: trains trucks drones vehicles -->
 
 Trains, trucks, drones and their stations in one list, with state, next stop and speed. **Analytics** shows waits and
 round trips per train route.
 
 ## Resources
+<!-- search: items storage containers plans planner -->
 
 What you make and use per item, and what is in your containers. **Containers** shows which are full, empty or unchanged.
 
@@ -28,9 +32,11 @@ What you make and use per item, and what is in your containers. **Containers** s
 turns the gaps into Work tasks.
 
 ## AWESOME Sink
+<!-- search: coupon points tickets -->
 
 Points per minute and the time until the next coupon.
 
 ## What is saved
+<!-- search: history days retention -->
 
 Satiscope keeps history for 30 days while it runs. Change this in **Settings > History**.

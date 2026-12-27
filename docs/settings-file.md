@@ -3,6 +3,7 @@
 Most settings are on the **Settings** page. A few are only in the settings file.
 
 ## Settings file
+<!-- search: config json options port -->
 
 `%APPDATA%\Satiscope\config.json`. Every key is optional. Restart Satiscope after editing it.
 [The example file](../companion.config.example.json) lists them all.
@@ -23,6 +24,7 @@ Most settings are on the **Settings** page. A few are only in the settings file.
 | `share.cloudflared`  | Your own `cloudflared` program.                                  |
 
 ## Your files
+<!-- search: appdata folder move new pc transfer data -->
 
 Everything is in `%APPDATA%\Satiscope`: settings, history, backups, the last known state and plugins. Copy that folder to
 keep it.

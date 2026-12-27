@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {render} from '../scripts/build-docs-site.js';
+import {joinParts, loadPages, render, searchIndex} from '../scripts/build-docs-site.js';
+import {near, search, snippet, terms} from '../docs-site/search.js';
+import {SCENES, skyline} from '../docs-site/skyline.js';
 
 test('docs site: title, heading ids and links between the docs files', () => {
     const {title, heads, html} = render('# Guide\n\nSee [sharing](sharing.md#security), [plugins](plugins.md) and [web](https://example.com).\n\n## Alerts and overlay\n\n| A | B |\n|---|---|\n| 1 | 2 |\n');
@@ -11,5 +13,72 @@ test('docs site: title, heading ids and links between the docs files', () => {
     assert.match(html, /href="sharing#security"/);
     assert.match(html, /href="https:\/\/github\.com\/douwekoot\/Satiscope\/blob\/main\/docs\/plugins\.md"/);
     assert.match(html, /href="https:\/\/example\.com"/);
-    assert.match(html, /<div class="table" tabindex="0"><table>/);
+    assert.match(html, /<div class="table" role="region" aria-label="Table: Alerts and overlay" tabindex="0"><table>/);
+});
+
+test('docs site: search words and comments stay off the page', () => {
+    const {html, sections} = render('# Guide\n<!-- search: manual -->\n\nHello.\n\n## Removal\n<!-- search: uninstall -->\n\nUse **Installed apps**.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n');
+    assert.ok(!html.includes('<!--') && !html.includes('uninstall'));
+    assert.deepEqual(sections, [
+        {id: '', title: 'Guide', words: 'manual', text: 'Hello.'},
+        {id: 'removal', title: 'Removal', words: 'uninstall', text: 'Use Installed apps. 1: 2'},
+    ]);
+});
+
+test('docs site: parts about links through satiscope.app wait for JOIN_PAGE', async () => {
+    const md = 'a\n<!-- join page on -->\nnew\n<!-- join page end -->\n<!-- join page off -->\nold\n<!-- join page end -->\n| row <!-- join page row --> |\n';
+    assert.equal(joinParts(md, false), 'a\nold\n');
+    assert.equal(joinParts(md, true), 'a\nnew\n| row |\n');
+    const all = async (joinPage) => JSON.stringify(await loadPages({joinPage}));
+    const [off, on] = [await all(false), await all(true)];
+    for (const text of ['link service', 'satiscope.app/join', 'Open in app']) {
+        assert.ok(!off.includes(text), `${text} is on the docs site too early`);
+        assert.ok(on.includes(text), text);
+    }
+    assert.ok(!(off + on).includes('-->'), 'a marker was not understood');
+});
+
+test('docs site: every link to a docs page or heading leads somewhere', async () => {
+    for (const joinPage of [false, true]) {
+        const pages = await loadPages({joinPage});
+        const known = new Set(pages.flatMap((p) => p.sections.map((s) => `${p.path}#${s.id}`)));
+        for (const p of pages) {
+            for (const [, href] of p.html.matchAll(/href="([^"]*)"/g)) {
+                if (/^[a-z]+:/.test(href)) continue;
+                const [file, hash = ''] = href.replace('./', '').split('#');
+                assert.ok(known.has(`${href.startsWith('#') ? p.path : file}#${hash}`), `${p.source}: ${href}`);
+            }
+        }
+    }
+});
+
+test('docs search: finds the section people mean', async () => {
+    const index = searchIndex(await loadPages({joinPage: true}));
+    const first = (q) => search(index, q)[0]?.title;
+    assert.deepEqual(search(index, 'how do I uninstall').slice(0, 2).map((e) => e.title).sort(), ['Uninstalling', 'Updates and removal']);
+    assert.equal(first('smartscreen'), 'Windows blocks the installer');
+    assert.equal(first('backups'), 'Backups');
+    assert.equal(first('dashbord'), 'Dashboard');
+    assert.equal(first('minimap'), 'The minimap overlay doesn\'t show');
+    assert.equal(first('cloudflare'), 'Cloudflare quick tunnel');
+    assert.match(first('privacy'), /Privacy/);
+    assert.equal(first('what does the link service store'), 'What the link service stores');
+    assert.deepEqual(search(index, 'xqzvw'), []);
+    assert.deepEqual(search(index, '  ?'), []);
+});
+
+test('docs search: words, typing mistakes and snippets', () => {
+    assert.deepEqual(terms('How do I share?'), ['share']);
+    assert.deepEqual(terms('what is it'), ['what', 'is', 'it']);
+    assert.ok(near('doctor', 'docotr') && near('doctor', 'docter') && near('doctor', 'doctors') && near('doctor', 'dotor'));
+    assert.ok(!near('doctor', 'dokter'));
+    const long = `${'word '.repeat(60)}then backups are kept ${'more '.repeat(60)}`;
+    const parts = snippet(long, 'backup');
+    assert.deepEqual(parts.filter(([, m]) => m), [['backups', true]]);
+    assert.ok(parts.map(([t]) => t).join('').length < 170);
+});
+
+test('docs site: every picture draws', () => {
+    for (const scene of SCENES) assert.ok(!/NaN|undefined/.test(skyline(scene)), scene);
+    assert.throws(() => skyline('nope'));
 });

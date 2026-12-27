@@ -1,44 +1,93 @@
 // `npm run docs:site`: docs.satiscope.app as static files in dist/docs-site, made from the Markdown in docs/ with
 // docs-site/template.html. Fonts and icon come from site/, so the docs and the website stay alike.
+// Comments in the Markdown steer it (docs/website.md): extra search words, and parts that wait for JOIN_PAGE.
 import {createHash} from 'node:crypto';
 import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Marked} from 'marked';
+import {skyline} from '../docs-site/skyline.js';
+import {JOIN_PAGE} from '../src/share.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist', 'docs-site');
 const REPO = 'https://github.com/douwekoot/Satiscope/blob/main/docs/';
 
-/** The pages, in the order of the side menu. The first one is the start page. */
-const PAGES = [
-    {source: 'user-guide.md', path: '', file: 'index.html', description: 'How to install and use Satiscope.'},
-    {source: 'problems.md', path: 'problems', file: 'problems.html', description: 'The Dashboard, the Doctor, Work and Rebuild.'},
-    {source: 'map.md', path: 'map', file: 'map.html', description: 'Layers, pins, areas, networks and 3D.'},
-    {source: 'factory-pages.md', path: 'factory-pages', file: 'factory-pages.html', description: 'Overview, Power, Transport, Resources and the AWESOME Sink.'},
-    {source: 'server.md', path: 'server', file: 'server.html', description: 'Watch and manage a dedicated server.'},
-    {source: 'sharing.md', path: 'sharing', file: 'sharing.html', description: 'Show your factory to friends while you play.'},
-    {source: 'settings-file.md', path: 'settings-file', file: 'settings-file.html', description: 'Settings that are only in the file, and where your data is.'},
-    {source: 'code-signing-policy.md', path: 'code-signing', file: 'code-signing.html', description: 'Who signs Satiscope and what it connects to.'},
+/** The side menu: groups of pages, in order. The first page is the start page. `scene` is the picture behind the title. */
+const GROUPS = [
+    {title: 'Start here', pages: [
+        {source: 'user-guide.md', path: '', scene: 'plant', description: 'How to install and use Satiscope.'},
+        {source: 'troubleshooting.md', path: 'troubleshooting', scene: 'fault', description: 'Common problems and what to check.'},
+    ]},
+    {title: 'In the app', pages: [
+        {source: 'problems.md', path: 'problems', scene: 'fault', description: 'The Dashboard, the Doctor, Work and Rebuild.'},
+        {source: 'map.md', path: 'map', scene: 'grid', description: 'Layers, pins, areas, networks and 3D.'},
+        {source: 'factory-pages.md', path: 'factory-pages', scene: 'train', description: 'Overview, Power, Transport, Resources and the AWESOME Sink.'},
+    ]},
+    {title: 'With others', pages: [
+        {source: 'sharing.md', path: 'sharing', scene: 'friends', description: 'Show your factory to friends while you play.'},
+        {source: 'server.md', path: 'server', scene: 'server', description: 'Watch and manage a dedicated server.'},
+    ]},
+    {title: 'Reference', pages: [
+        {source: 'settings-file.md', path: 'settings-file', scene: 'stock', description: 'Settings that are only in the file, and where your data is.'},
+        {source: 'code-signing-policy.md', path: 'code-signing', scene: 'stock', description: 'Who signs Satiscope and what it connects to.'},
+    ]},
 ];
+const PAGES = GROUPS.flatMap((g) => g.pages);
 
 const escape = (s) => s.replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** One Markdown file as { title, heads, html }: the first heading becomes the page title, the others get an id. */
-export function render(md) {
+/** Keep the parts that belong to links through satiscope.app only once those are on, and the parts they replace until then. */
+export function joinParts(md, on) {
+    return md.replace(/<!-- join page (on|off) -->\n([\s\S]*?)<!-- join page end -->\n/g, (_, when, part) => ((when === 'on') === on ? part : ''))
+        .replace(/^.*<!-- join page row -->.*\n/gm, (row) => (on ? row.replace(' <!-- join page row -->', '') : ''));
+}
+
+/** The words in a token, without the markup. */
+function textOf(t) {
+    if (t.type === 'table') return t.rows.map((r) => r.map(textOf).join(': ')).join('. ');
+    if (t.type === 'list') return t.items.map(textOf).join(' ');
+    if (t.type === 'html') return '';
+    return t.tokens ? t.tokens.map(textOf).join('') : (t.text ?? '').replace(/\s+/g, ' ');
+}
+
+/**
+ * One Markdown file as { title, heads, sections, html }: the first heading becomes the page title, the others get an id.
+ * `sections` is the text per heading, for the search.
+ */
+export function render(md, {joinPage = !!JOIN_PAGE} = {}) {
     const marked = new Marked();
-    const tokens = marked.lexer(md);
+    const tokens = marked.lexer(joinParts(md, joinPage));
     const first = tokens.findIndex((t) => t.type === 'heading' && t.depth === 1);
     if (first < 0) throw new Error('A docs page needs a # heading');
     const title = tokens[first].text;
     tokens.splice(first, 1);
     const heads = tokens.filter((t) => t.type === 'heading' && t.depth === 2).map((t) => ({id: slug(t.text), text: t.text}));
+    const sections = [{id: '', title, words: '', text: ''}];
+    for (const t of tokens) {
+        const at = sections.at(-1);
+        if (t.type === 'heading') sections.push({id: slug(t.text), title: t.text, words: '', text: ''});
+        else if (t.type === 'html') at.words += /<!-- search: (.*?) -->/.exec(t.text)?.[1] ?? '';
+        else at.text = `${at.text} ${textOf(t)}`.trim();
+    }
+    const ids = sections.map((s) => s.id);
+    if (new Set(ids).size < ids.length) throw new Error(`${title} has the same heading twice`);
+    let under = title;
     marked.use({
         renderer: {
             heading({tokens: inline, depth, text}) {
-                return `<h${depth} id="${slug(text)}">${this.parser.parseInline(inline)}</h${depth}>\n`;
+                const id = slug(text);
+                under = text;
+                return `<div class="head"><h${depth} id="${id}">${this.parser.parseInline(inline)}</h${depth}>`
+                    + `<a href="#${id}" aria-label="Link to ${escape(text)}"><span aria-hidden="true">#</span></a></div>\n`;
             },
+            table(token) {
+                const cells = (row, tag, more = '') => row.map((c) => `<${tag}${more}>${this.parser.parseInline(c.tokens)}</${tag}>`).join('');
+                return `<div class="table" role="region" aria-label="Table: ${escape(under)}" tabindex="0"><table><thead><tr>${cells(token.header, 'th', ' scope="col"')}</tr></thead>`
+                    + `<tbody>${token.rows.map((r) => `<tr>${cells(r, 'td')}</tr>`).join('')}</tbody></table></div>\n`;
+            },
+            html: () => '',
         },
         // Links between the files in docs/ go to the page here, or to the file on GitHub when it has no page.
         walkTokens(t) {
@@ -49,41 +98,63 @@ export function render(md) {
         },
     });
     marked.walkTokens(tokens, marked.defaults.walkTokens);
-    const html = marked.parser(tokens).replaceAll('<table>', '<div class="table" tabindex="0"><table>').replaceAll('</table>', '</table></div>');
-    return {title, heads, html};
+    return {title, heads, sections, html: marked.parser(tokens)};
 }
 
-/** The orange squares behind the title, as on the website. */
-function tiles() {
-    const colours = ['#ff6f00', '#ff6f00', '#ff6f00', '#ff7c14', '#f76a00', '#ff8a2b'];
-    const h = (i, j) => {
-        const n = Math.sin(i * 12.9 + j * 78.2) * 43758.5;
-        return n - Math.floor(n);
-    };
-    let out = '';
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 24; i++) out += `<i style="background:${colours[Math.floor((i > 14 ? h(i, j) : h(i, j) * 0.72) * 6)]}"></i>`;
-    return out;
-}
+/** What the search looks through: one entry per section that has text. */
+export const searchIndex = (pages) => pages.flatMap((p) => p.sections.filter((s) => s.text).map((s) => ({
+    url: (p.path || './') + (s.id ? `#${s.id}` : ''), page: p.title, title: s.title, words: s.words, text: s.text,
+})));
+
+/** Every page, rendered: {source, path, scene, description, title, heads, sections, html}. */
+export const loadPages = (options) => Promise.all(PAGES.map(async (p) => ({...p, ...render(await readFile(path.join(ROOT, 'docs', p.source), 'utf8'), options)})));
 
 async function build() {
     const read = (...p) => readFile(path.join(ROOT, ...p), 'utf8');
     const template = await read('docs-site', 'template.html');
     const logo = (await read('site', 'favicon.svg')).trim().replace('<svg ', '<svg aria-hidden="true" ');
-    // The stylesheet's address changes with its contents, so a saved copy never meets a newer page.
-    const css = createHash('sha256').update(await read('docs-site', 'docs.css')).digest('hex').slice(0, 8);
+    const pages = await loadPages();
+    const files = {
+        'docs.css': await read('docs-site', 'docs.css'),
+        'docs.js': await read('docs-site', 'docs.js'),
+        'search.js': await read('docs-site', 'search.js'),
+        'search.json': JSON.stringify(searchIndex(pages)),
+    };
+    // The addresses change with the contents, so a saved copy never meets a newer page.
+    const v = createHash('sha256').update(Object.values(files).join('\0')).digest('hex').slice(0, 8);
+    files['docs.js'] = files['docs.js'].replace("'./search.js'", `'./search.js?v=${v}'`).replace("'search.json'", `'search.json?v=${v}'`);
     await rm(OUT, {recursive: true, force: true});
     await mkdir(OUT, {recursive: true});
-    const pages = await Promise.all(PAGES.map(async (p) => ({...p, ...render(await read('docs', p.source))})));
-    for (const page of pages) {
-        const nav = pages.map((p) => {
-            const here = p === page;
-            const heads = here ? `<ul>${p.heads.map((x) => `<li><a href="#${x.id}">${escape(x.text)}</a></li>`).join('')}</ul>` : '';
-            return `<a href="${p.path || './'}"${here ? ' aria-current="page"' : ''}>${escape(p.title)}</a>${heads}`;
-        }).join('\n');
-        const values = {...page, title: escape(page.title), description: escape(page.description), body: page.html, logo, nav, css, tiles: tiles()};
-        await writeFile(path.join(OUT, page.file), template.replace(/\{\{(\w+)\}\}/g, (_, k) => values[k]));
+    for (const [name, text] of Object.entries(files)) await writeFile(path.join(OUT, name), text);
+
+    const titled = GROUPS.map((g) => ({...g, pages: g.pages.map((p) => pages.find((x) => x.source === p.source))}));
+    const link = (p, more = '') => `<a href="${p.path || './'}"${more}>${escape(p.title)}</a>`;
+    const fill = (page, values) => {
+        const all = {
+            v, logo, title: escape(page.title), description: escape(page.description), path: page.path, body: page.html, skyline: skyline(page.scene),
+            nav: titled.map((g, i) => `<p id="group${i}">${g.title}</p><ul aria-labelledby="group${i}">${
+                g.pages.map((p) => `<li>${link(p, p === page ? ' aria-current="page"' : '')}</li>`).join('')}</ul>`).join('\n'),
+            ...values,
+        };
+        return template.replace(/\{\{(\w+)\}\}/g, (_, k) => all[k]);
+    };
+    for (const [i, page] of pages.entries()) {
+        const step = (p, name, word) => (p ? `<a class="${name}" rel="${name}" href="${p.path || './'}"><span>${word}</span> ${escape(p.title)}</a>` : '');
+        await writeFile(path.join(OUT, page.path ? `${page.path}.html` : 'index.html'), fill(page, {
+            toc: `<nav class="toc" aria-labelledby="toc"><details open><summary id="toc">On this page</summary><ul>${
+                page.heads.map((x) => `<li><a href="#${x.id}">${escape(x.text)}</a></li>`).join('')}</ul></details></nav>`,
+            end: `<nav class="steps" aria-label="Previous and next page">${step(pages[i - 1], 'prev', 'Previous')}${step(pages[i + 1], 'next', 'Next')}</nav>`
+                + `<p class="edit"><a href="${REPO}${page.source}">This page on GitHub</a></p>`,
+        }));
     }
-    await cp(path.join(ROOT, 'docs-site', 'docs.css'), path.join(OUT, 'docs.css'));
+    // GitHub Pages answers any unknown address with 404.html, so its own addresses start at the root.
+    const lost = {
+        title: 'Page not found', description: 'This page does not exist.', path: '', scene: 'fault',
+        html: `<p>There is no page at this address. Search the docs, or pick a page:</p><ul>${pages.map((p) => `<li>${link(p)}</li>`).join('')}</ul>`,
+    };
+    await writeFile(path.join(OUT, '404.html'), fill(lost, {toc: '', end: ''})
+        .replace('<link rel="canonical" href="https://docs.satiscope.app/">', '<meta name="robots" content="noindex">')
+        .replace(/(href|src)="(?!https?:|#|\/)(?:\.\/)?/g, '$1="/'));
     await cp(path.join(ROOT, 'site', 'favicon.svg'), path.join(OUT, 'favicon.svg'));
     await cp(path.join(ROOT, 'site', 'fonts'), path.join(OUT, 'fonts'), {recursive: true});
     console.log(`${pages.length} pages in ${path.relative(ROOT, OUT)}`);
