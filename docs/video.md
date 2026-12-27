@@ -1,7 +1,7 @@
 # Launch video
 
-About 55 seconds, 1920 x 1080, with music and sound effects, for Ko-fi. It shows the real app on the demo data. The opening, the closing and the
-headings come from the website (`site/index.html`), so film it again after the website changes.
+About 55 seconds, 1920 x 1080, with music and sound effects, for Ko-fi. It shows the real app on the demo data. The opening and the
+closing come from the website (`site/index.html`), so film it again after the website changes.
 
 ## Filming
 
@@ -20,7 +20,7 @@ It needs ffmpeg on the PATH and Playwright's Chromium. The result is not committ
 The scenes are in `scripts/video/scenes.js`, in order. To add one, add an entry with a name, a heading, a page and what the
 camera and mouse do. The names in the strip follow by themselves, so film all scenes after adding, renaming or moving one.
 
-Headings that are on the website stay word for word the same. "Plan a rebuild" and "satiscope.app" are the only texts that are not on it.
+The headings are the ones the website had when the video was first filmed. The website now shows page names instead (Dashboard, Map, Doctor).
 
 ## Game models
 

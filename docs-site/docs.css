@@ -1,6 +1,6 @@
 @font-face{font-family:"Roboto Flex";font-style:normal;font-weight:100 1000;font-stretch:25% 151%;font-display:swap;src:url(fonts/roboto-flex-latin-standard-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
 @font-face{font-family:"Roboto Flex";font-style:normal;font-weight:100 1000;font-stretch:25% 151%;font-display:swap;src:url(fonts/roboto-flex-latin-ext-standard-normal.woff2) format("woff2");unicode-range:U+0100-024F,U+0259,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20CF,U+2C60-2C7F,U+A720-A7FF}
-/* The website's look (site/index.html): same bar, tiles, margins and 25/75 split. */
+/* The website's look (site/index.html): same bar and colours; the tiles and the 25/75 split are the first website's. */
 :root{color-scheme:dark;--ground:#1a1a1c;--raised:#28282c;--border:#303034;--line:#6b6b70;--text:#f5f5f5;--t2:#d4d4d4;--t3:#a3a3a3;--orange:#ff6f00;--ink:#1d1d1d}
 *{box-sizing:border-box;min-width:0;margin:0}
 html{scroll-padding-top:73px}

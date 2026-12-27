@@ -1,7 +1,7 @@
 // The scenes of the launch video, in order. To add one, add an entry; `npm run video` numbers, cuts and joins them.
 //
 // name    label in the strip; also the name for --only. `strip: false` fills the picture without the strip.
-// title   heading in the strip. Headings that are on the website are copied from it word for word.
+// title   heading in the strip. The headings come from the website of the first film.
 // page    where it starts: a page of the demo site (`#/doctor`), or a file under /site/.
 // cover   colour of the tiles that close it (teal unless it says orange); the next scene opens from the same tiles.
 // sharp   how many pixels the page draws per app pixel (2); more for a scene that goes closer.
@@ -14,10 +14,9 @@
 const only = (id, css) => async (s) => {
     await s.app.locator('body').evaluate((body, [keep, extra]) => {
         const st = document.createElement('style');
-        st.textContent = `.bar,.how,.end,#see,main>div,.row{display:none!important}.stage{display:none!important}
-            #${keep}{display:flex!important;min-height:100vh!important;height:100vh}${extra}`;
+        st.textContent = `.bar,.row,footer,main>*{display:none!important}
+            #${keep}{display:flex!important;flex-direction:column;min-height:100vh!important;height:100vh}${extra}`;
         document.head.append(st);
-        window.dispatchEvent(new Event('load')); // draws the tiles again for the new height
     }, [id, css]);
 };
 
@@ -114,7 +113,7 @@ export const scenes = [
         name: 'End', strip: false, page: '/site/index.html', ready: '#get h2',
         prepare: async (s) => {
             await only('get', `#get .copy{display:block;padding-top:120px}#get h2{font-size:72px}#get .sentence{font-size:26px;margin-top:22px}
-                #get .scene{margin-top:auto}#get .how{display:block!important}`)(s);
+                #get .scene{margin-top:auto}#get .how{padding:14px var(--g);background:var(--ground);color:var(--t2);font-size:15px}`)(s);
             await s.app.locator('#get').evaluate((get) => {
                 // The address stands out like the website's dark button.
                 const link = get.querySelector('.sentence');

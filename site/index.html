@@ -18,126 +18,84 @@
 <style>
 @font-face{font-family:"Roboto Flex";font-style:normal;font-weight:100 1000;font-stretch:25% 151%;font-display:swap;src:url(fonts/roboto-flex-latin-standard-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
 @font-face{font-family:"Roboto Flex";font-style:normal;font-weight:100 1000;font-stretch:25% 151%;font-display:swap;src:url(fonts/roboto-flex-latin-ext-standard-normal.woff2) format("woff2");unicode-range:U+0100-024F,U+0259,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20CF,U+2C60-2C7F,U+A720-A7FF}
-:root{color-scheme:dark;--ground:#1a1a1c;--surface:#202023;--raised:#28282c;--border:#303034;--line:#6b6b70;--text:#f5f5f5;--t2:#d4d4d4;--t3:#a3a3a3;--orange:#ff6f00;--red:#ff4d4f;--ink:#1d1d1d}
+:root{color-scheme:dark;--ground:#1a1a1c;--raised:#28282c;--border:#303034;--text:#f5f5f5;--t2:#d4d4d4;--orange:#ff6f00;--ink:#1d1d1d;--teal:#1f5b69;--purple:#4a3a66}
 *{box-sizing:border-box;min-width:0;margin:0}
-/* --g is the page margin: 40 px, with content at most 1728 px wide. Rows split 25/75, as the rail and the main column */
-body{--g:max(40px,calc((100vw - 1728px)/2));--rule:rgba(245,245,245,.16)}
-html{scroll-padding-top:0}
-body{background:var(--ground);color:var(--text);font:400 16px/1.5 "Roboto Flex",Roboto,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+/* --g is the page margin: 40 px, with content at most 1520 px wide. Text sits in the left column of --cols on every row. */
+body{--g:max(40px,calc((100vw - 1520px)/2));--cols:minmax(0,4fr) minmax(0,8fr);--gap:64px;background:var(--ground);color:var(--text);font:400 17px/1.5 "Roboto Flex",Roboto,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
+img{display:block;width:100%;height:auto;background:#1f1f22}
 :focus-visible{outline:3px solid var(--text);outline-offset:3px}
-.bar{position:fixed;z-index:5;left:0;right:0;top:0;height:49px;border-bottom:1px solid var(--border);display:flex;align-items:stretch;background:var(--ground);color:var(--text);font-size:15px}
-.bar>a,.bar>div{display:flex;align-items:center;padding:0 18px;text-decoration:none}
+h1,h2,h3{font-weight:640;font-stretch:125%;font-variation-settings:"wdth" 125;letter-spacing:-.03em;line-height:1.04;text-wrap:balance}
+h1{font-size:clamp(35px,5vw,72px);letter-spacing:-.035em;line-height:1}
+h2{font-size:clamp(30px,3.4vw,46px)}
+h3{font-size:clamp(22px,1.9vw,28px);font-stretch:112%;font-variation-settings:"wdth" 112;letter-spacing:-.02em;line-height:1.2}
+p{text-wrap:pretty}
+.bar{position:fixed;z-index:5;inset:0 0 auto;height:49px;border-bottom:1px solid var(--border);display:flex;background:var(--ground);font-size:15px}
+.bar a{display:flex;align-items:center;padding:0 18px;text-decoration:none}
 .logo{gap:10px;font-weight:600;font-size:16px}.logo svg{width:32px;height:32px}
+.bar nav{display:flex;margin-left:auto}.bar nav a{color:var(--t2)}.bar nav a:hover{color:var(--text);background:var(--raised)}
 .bar .dl{background:var(--text);color:var(--ink);font-weight:600}.bar .dl:hover{background:#fff}
-.stage{--fg:var(--ink);position:relative;min-height:clamp(660px,84vh,800px);padding:49px 0 0;overflow:hidden;display:flex;flex-direction:column;color:var(--fg)}
-.tiles{position:absolute;inset:0;z-index:0;display:grid;grid-template-columns:repeat(var(--n),1fr);align-content:start}
-.tiles i{aspect-ratio:1;background:var(--a)}
-.copy{position:relative;z-index:1;padding:clamp(48px,11vh,120px) var(--g) 0}
-.scene{overflow:visible;position:relative;z-index:1;margin-top:auto;display:block;width:100%}
-.how{position:relative;z-index:1;background:var(--ground);color:var(--t2);padding:14px var(--g);font-size:15px}
-.how p{text-wrap:pretty}.how b{color:var(--text);font-weight:600}
-/* rest */
-.rest{padding:96px 40px 0;max-width:1320px}
-h2.big{font-weight:640;font-stretch:125%;font-variation-settings:"wdth" 125;font-size:clamp(30px,3.4vw,46px);line-height:1.02;letter-spacing:-.03em}
-dl{margin-top:44px;border-top:1px solid var(--line)}
-dl div{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:8px 40px;padding:20px 0;border-bottom:1px solid var(--border)}
-dt{font-weight:600;font-size:24px;line-height:1.25}dd{color:var(--t2);max-width:40em}
-.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;font-size:16px;font-weight:600;text-decoration:none;background:var(--text);color:var(--ink)}.btn:hover{background:#fff}
-.end{position:relative;overflow:hidden}
-.end .tiles{position:relative;inset:auto}
-.end .foot{padding:28px var(--g) 32px;color:var(--t2);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 32px}
-
-.bar nav{display:flex;margin-left:auto;border-left:1px solid var(--border)}.bar nav a{border-right:1px solid var(--border);display:flex;align-items:center;padding:0 18px;text-decoration:none;color:var(--t2)}.bar nav a:hover{color:var(--text);background:var(--raised)}
-h1,h2.big{font-weight:640;font-stretch:125%;font-variation-settings:"wdth" 125;letter-spacing:-.035em;line-height:1}
-h1{font-size:clamp(35px,5vw,72px);}
+.orange{background:var(--orange);color:var(--ink);overflow:hidden}.orange :focus-visible{outline-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;font-size:16px;font-weight:600;text-decoration:none;background:var(--ink);color:var(--text)}.btn:hover{background:#000}
+.btn.s{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}.btn.s:hover{background:var(--ink);color:var(--text)}
+#top{position:relative;min-height:clamp(640px,88vh,820px);padding-top:49px;display:flex;flex-direction:column}
+.copy{position:relative;z-index:1;padding:clamp(48px,11vh,112px) var(--g) 0}
 .sentence{font-size:19px;line-height:1.4;margin-top:16px}
-.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
-[data-c=orange]>.tiles{background:#ff6f00}[data-c=teal]>.tiles{background:#1f5b69}[data-c=purple]>.tiles{background:#4a3a66}
-.stage .btn{background:var(--ink);color:var(--text)}.stage .btn:hover{background:#000}
-.stage .btn.s{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}.stage .btn.s:hover{background:var(--ink);color:var(--text)}
-.stage :focus-visible{outline-color:var(--ink)}
-.how.bare{height:50px}
-#see,#together{padding-top:0;min-height:0;overflow:clip}h2.big{text-wrap:balance}
-#see,#together{color:#f5f5f5}
-.see{position:relative;z-index:1;padding-top:160px}
-.see header{padding:0 var(--g)}.see header p{font-size:18px;line-height:1.5;margin:16px 0 0;max-width:36em;color:#d9e6e9;text-wrap:balance}
-.rows{margin-top:80px;border-top:1px solid var(--rule);padding:0 var(--g);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
-.toc{position:sticky;top:89px;align-self:start;margin:40px 0;width:228px;max-width:calc(100% - 24px);border:1px solid var(--rule);background:#1f5b69}
-.toc a{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 16px;text-decoration:none;color:#d9e6e9}.toc a+a{border-top:1px solid var(--rule)}.toc a:hover,.toc a[aria-current]{color:#f5f5f5}
-.toc a[aria-current]{font-weight:600}.toc a[aria-current]::after{content:"";width:10px;height:10px;background:var(--orange)}
-.main{border:solid var(--rule);border-width:0 1px;padding-bottom:40px}
-.shot{scroll-margin-top:49px;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,7fr);gap:40px;padding:40px;align-items:start;border-bottom:1px solid var(--rule)}
-.shot:nth-child(even){grid-template-columns:minmax(0,7fr) minmax(0,3fr)}.shot:nth-child(even) figcaption{order:1}
-.shot h3{font-weight:640;font-stretch:112%;font-variation-settings:"wdth" 112;font-size:clamp(22px,1.8vw,28px);line-height:1.22;letter-spacing:-.02em;text-wrap:balance}
-.shot figcaption p{margin-top:12px;font-size:16px;line-height:1.5;color:#d9e6e9;text-wrap:pretty}
-.shot img{display:block;width:100%;height:auto;background:var(--ground)}
-.half{padding:40px;display:flex;flex-direction:column;gap:32px}.halves{margin-top:64px;padding:0 var(--g);border-top:1px solid var(--rule);display:grid;grid-template-columns:1fr 1fr}.half{border-left:1px solid var(--rule)}.half:last-child{border-right:1px solid var(--rule)}
-.half h3{font-weight:640;font-stretch:112%;font-variation-settings:"wdth" 112;font-size:clamp(22px,1.8vw,28px);line-height:1.22;letter-spacing:-.02em}
-.half p{margin-top:12px;max-width:34em;color:#ded8ea;text-wrap:pretty}.half picture{margin-top:auto}.half img{display:block;width:100%;height:auto;background:var(--ground)}
-#together .see{padding-top:120px}#together .how{margin-top:0}
-.part{border-top:1px solid var(--border);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);padding:0 var(--g)}.part:first-child{margin-top:80px}.part:last-child{margin-bottom:80px;border-bottom:1px solid var(--border)}
-.part>h2{padding:40px 24px 40px 0}.part>:last-child{border:solid var(--border);border-width:0 1px;padding:40px}
-.part h2.big{font-size:26px;line-height:1.12;text-wrap:balance}
-.part dl{margin:0}.part dl div:first-child{padding-top:0}.part dl div:last-child{padding-bottom:0;border-bottom:0}.part dl div{grid-template-columns:minmax(0,3fr) minmax(0,7fr)}.part dl div{padding:11px 0}.part dt{font-size:16px;line-height:1.5}
-.part .text{font-size:17px;line-height:1.5;color:var(--t2);max-width:38em;text-wrap:pretty}.part .text a{color:var(--text)}
-code{font:inherit;font-weight:600;color:var(--text);white-space:nowrap}
-#get{min-height:0;padding-top:0}#get .copy{padding-top:80px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 40px;align-items:center}#get .copy .row{grid-column:2;grid-row:1/3;margin:0}#get .sentence{font-size:17px;max-width:36em;text-wrap:pretty}#get .scene{margin-top:40px}
-.end nav{display:flex;gap:28px;margin-left:auto}
-@media(max-width:1080px) and (min-width:761px){.rows{grid-template-columns:minmax(0,1fr)}.toc{display:none}.part{grid-template-columns:minmax(0,1fr) minmax(0,2.4fr)}}
+.ledge{height:36px;background:var(--ink)}
+.scene{display:block;width:100%;margin-top:auto;overflow:visible}
+/* The belt under a section carries what the factory has made so far: ingots, then crates. The train takes them away. */
+.belt{height:40px;overflow:hidden;border-bottom:12px solid var(--ink)}
+.belt::before{content:"";display:block;height:28px;width:calc(100% + 96px);margin-left:-96px;background:var(--item) 0 100%/96px 28px repeat-x;animation:belt 2.4s linear infinite}
+@keyframes belt{to{transform:translateX(96px)}}
+@media(prefers-reduced-motion:reduce){.belt::before{animation:none}}
+.teal{background:var(--teal);--soft:#d9e6e9}.purple{background:var(--purple);--soft:#ded8ea}
+.teal p,.purple p{color:var(--soft)}
+.intro{padding:112px var(--g) 0}
+.item{scroll-margin-top:49px;display:grid;grid-template-columns:var(--cols);gap:24px var(--gap);padding:0 var(--g);margin:104px 0 0;align-items:start}
+.item p{margin-top:12px;max-width:34em}
+.item.wide figcaption{grid-column:1/-1;display:grid;grid-template-columns:var(--cols);gap:0 var(--gap);align-items:baseline}.item.wide figcaption p{margin:0}.item.wide img{grid-column:1/-1}
+.item.bleed{padding:0;row-gap:32px}.item.bleed figcaption{padding:0 var(--g)}#map img{height:clamp(380px,37vw,760px);object-fit:cover;object-position:45% 60%}
+.intro+.item{margin-top:64px}
+.teal .belt{margin-top:112px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);padding:64px var(--g) 0}.pair figure{display:flex;flex-direction:column;gap:28px}.pair p{margin-top:12px;max-width:34em}.pair img{margin-top:auto}
+.purple .belt{margin-top:104px}
+.part{display:grid;grid-template-columns:var(--cols);gap:24px var(--gap);padding:96px var(--g) 0}.part:last-child{padding-bottom:112px}
+.part h2{font-size:28px}
+dl div{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,7fr);gap:4px 32px;padding:10px 0}dl div:first-child{padding-top:3px}
+dt{font-weight:600}dd{color:var(--t2);max-width:42em}dd a{color:var(--text)}
+#get .copy{padding-top:80px;display:flex;flex-wrap:wrap;gap:24px 40px;align-items:center;justify-content:space-between}#get .row{margin:0}#get .scene{margin-top:56px}
+.foot{padding:32px var(--g);color:var(--t2);font-size:14px;display:flex;flex-wrap:wrap;gap:12px 32px}.foot nav{display:flex;flex-wrap:wrap;gap:8px 28px;margin-left:auto}
+@media(max-width:1000px){body{--gap:40px;--cols:minmax(0,1fr)}.item.wide figcaption{row-gap:12px}.pair{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
-.toc{display:none}
-body{--g:20px}.bar{height:52px;padding:0}.bar>.logo{padding-left:14px}.stage{padding-top:52px}
-.bar>a,.bar>div{padding:0 14px}.logo span{display:none}.bar nav{border:0}.bar nav a{border:0;padding:0 9px;font-size:15px}
-#top{min-height:clamp(540px,88svh,720px)}.copy{padding:28px var(--g) 0}h1{font-size:10vw}.sentence,.see header p,#get .sentence{font-size:17px;margin-top:12px}.row{margin-top:18px}.btn{min-height:48px}
-.how{padding:16px 20px;font-size:16px}
-.see{padding-top:64px}.see header{text-align:left}.see header p{margin-left:0}.rows{margin-top:36px;padding:0;grid-template-columns:minmax(0,1fr)}.main{border-width:0;padding:0}.shot,.shot:nth-child(even){grid-template-columns:minmax(0,1fr)}.shot:nth-child(even) figcaption{order:0}.shot{padding:32px var(--g);gap:16px}.shot:last-child{border:0}.shot figcaption p{margin-top:6px}
-.halves{margin-top:36px;padding:0;grid-template-columns:minmax(0,1fr)}.half,.half:last-child{border-width:0;padding:32px var(--g);gap:16px}.half+.half{border-top:1px solid var(--rule)}.half p{margin-top:6px}#together .see{padding-top:64px}
-.part{grid-template-columns:minmax(0,1fr);padding:40px var(--g)}.part:first-child{margin-top:0;border-top:0}.part:last-child{margin-bottom:0}.part>h2{padding:0 0 18px}.part>:last-child{border:0;padding:0}.part dl div{grid-template-columns:minmax(0,1fr)}
-#get .copy{padding-top:48px;display:block}#get .copy .row{margin-top:18px}.end .foot{padding:28px 20px 32px}.end nav{margin:0}}
-@media(max-width:400px){.bar>a{padding:0 10px}.bar>.logo{padding:0 8px 0 10px}.bar nav a{padding:0 6px;font-size:14px}}
+body{--g:20px;font-size:16px}.bar{height:52px}.bar a{padding:0 14px}.bar .logo{padding-left:14px}.logo span{display:none}.bar nav a{padding:0 9px}
+#top{min-height:clamp(540px,88svh,720px);padding-top:52px}.copy{padding-top:32px}h1{font-size:10vw}.sentence{font-size:17px;margin-top:12px}
+.intro{padding-top:64px}.item{margin-top:64px;row-gap:20px}.intro+.item{margin-top:40px}.item p,.pair p{margin-top:8px}#map img{height:340px;object-position:36% 60%}
+/* the diagram keeps a readable size and scrolls sideways */
+.scroll{grid-column:1/-1;overflow-x:auto;margin:0 calc(var(--g)*-1);padding:0 var(--g)}.scroll img{width:860px;max-width:none}.bleed .scroll{margin:0;padding:0}
+.teal .belt,.purple .belt{margin-top:64px}.pair{padding-top:40px;gap:56px}.pair figure{gap:20px}
+.part{padding-top:64px}.part:last-child{padding-bottom:72px}dl div{grid-template-columns:minmax(0,1fr)}#get .copy{padding-top:56px}.foot nav{margin:0}}
+@media(min-width:761px){.scroll{grid-column:1/-1}}
+@media(max-width:400px){.bar a{padding:0 10px}.bar .logo{padding:0 8px 0 10px}.bar nav a{padding:0 6px;font-size:14px}}
+.teal .belt{--item:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 28' shape-rendering='crispEdges'><path fill='%23ffb37a' d='M20 14h24v7H20z'/><path fill='%23e8923a' d='M13 21h38v7H13z'/></svg>")}.purple .belt{--item:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 28' shape-rendering='crispEdges'><path fill='%23ff8a2b' d='M16 2h32v26H16z'/><path fill='%231d1d1d' d='M16 12h32v5H16zM29 9h6v11h-6z'/></svg>")}
 </style></head><body>
 <header class="bar"><a class="logo" href="#top" aria-label="Satiscope"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#ff6f00" d="M0 0h16v16H0z"/><path fill="#f5f5f5" d="M6 1h6v1h-6zM5 2h8v1h-8zM4 3h10v1h-10zM4 4h10v1h-10zM4 5h4v1h-4zM10 5h3v1h-3zM4 6h4v1h-4zM10 6h3v1h-3zM4 7h3v1h-3zM10 7h2v1h-2zM4 8h2v1h-2zM10 8h1v1h-1z"/><path fill="#1d1d1d" d="M2 3h2v1h-2zM2 4h2v1h-2zM2 5h2v1h-2zM8 5h2v1h-2zM13 5h2v1h-2zM2 6h2v1h-2zM8 6h2v1h-2zM13 6h2v1h-2zM2 7h2v1h-2zM7 7h3v1h-3zM12 7h3v1h-3zM2 8h2v1h-2zM6 8h4v1h-4zM11 8h4v1h-4zM1 9h14v1h-14zM1 10h14v1h-14zM1 11h2v1h-2zM5 11h2v1h-2zM9 11h2v1h-2zM13 11h2v1h-2zM1 12h2v1h-2zM5 12h2v1h-2zM9 12h2v1h-2zM13 12h2v1h-2zM1 13h14v1h-14z"/><path fill="#ffd9b8" d="M3 11h2v1h-2zM7 11h2v1h-2zM11 11h2v1h-2zM3 12h2v1h-2zM7 12h2v1h-2zM11 12h2v1h-2z"/></svg><span>Satiscope</span></a><nav aria-label="Project"><a href="https://docs.satiscope.app">Docs</a><a href="https://github.com/douwekoot/Satiscope">Source</a><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a></nav><a class="dl" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a></header>
 <main>
-<section class="stage" id="top" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h1>Keep track<br>of your factory</h1><p class="sentence">Satiscope is a companion app for Satisfactory.</p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a><a class="btn s" href="https://satiscope.app/demo/">Try the demo</a></div></div><svg class="scene" aria-hidden="true"></svg><div class="how bare"></div></section>
-<section class="stage" id="see" data-c="teal" aria-labelledby="about-heading"><div class="tiles" aria-hidden="true"></div><div class="see"><header>
-   <h2 class="big" id="about-heading" >See what your factory needs</h2>
-   <p>Satiscope pulls live data from your game as you play, keeping track of your factory's performance and identifying issues before they become major problems.</p>
-  </header>
-<div class="rows"><nav class="toc" id="toc" aria-label="Pages of the app"><a href="#dashboard">Dashboard</a><a href="#map">Map</a><a href="#doctor">Doctor</a><a href="#flow">Flow</a><a href="#timeline">Timeline</a></nav><div class="main"><figure class="shot" id="dashboard"><figcaption>
-    <h3>Problems come first</h3>
-    <p>When an issue appears, the app notifies you instantly and provides actionable fixes.</p>
-   </figcaption><picture><img src="img/dashboard.webp" width="1664" height="1020" alt="The Satiscope dashboard: a list of ten problems, with two machines without power selected and shown on a small map"></picture></figure>
-<figure class="shot" id="map"><figcaption>
-    <h3>Everything on one map</h3>
-    <p>Areas, machines, trains, belts, pipes, power lines and customizable networks with your own pins and drawings.</p>
-   </figcaption><picture><img loading="lazy" decoding="async" src="img/map.webp" width="1664" height="1020" alt="The Satiscope map with factory areas, rail lines between stations, a stopped train and the map key"></picture></figure>
-<figure class="shot" id="doctor"><figcaption>
-    <h3>Doctor gives the numbers</h3>
-    <p>Satiscope traces a starved or backed-up line to its cause and works out the rate to add or the clock to set. Inefficiency is humanity's greatest sin!</p>
-   </figcaption><picture><img loading="lazy" decoding="async" src="img/doctor.webp" width="1664" height="1020" alt="The Doctor page: four diagnoses, with three Smelters starved of Copper Ore selected, the rate that arrives, the rate needed and the fixes"></picture></figure>
-<figure class="shot" id="flow"><figcaption>
-    <h3>Follow every item</h3>
-    <p>Rates from ore to end product, for the whole world or a specific factory.</p>
-   </figcaption><picture><img loading="lazy" decoding="async" src="img/flow.webp" width="1664" height="1020" alt="The Flow page, a diagram of items from ore to end product with Copper Ingot picked"></picture></figure>
-<figure class="shot" id="timeline"><figcaption>
-    <h3>See what happened</h3>
-    <p>Fuse trips, derailed trains, full storage and new machines, with the time and the place.</p>
-   </figcaption><picture><img loading="lazy" decoding="async" src="img/timeline.webp" width="1664" height="1020" alt="The Timeline page with machines over time and a list of events"></picture></figure></div></div>
-</div></section>
-<section class="stage" id="together" data-c="purple" aria-labelledby="together-heading"><div class="tiles" aria-hidden="true"></div><div class="see"><header>
-   <h2 class="big" id="together-heading">Build with friends!</h2>
-  </header>
-<div class="halves"><figure class="half" id="multiplayer"><figcaption>
-    <h3>Multiplayer</h3>
-    <p>Friends open your factory in their browser through a link. You choose who can only look and who can edit the work list.</p>
-   </figcaption><picture><img loading="lazy" decoding="async" src="img/multiplayer.webp" width="1664" height="1020" alt="The Multiplayer page: sharing is on, with two friends, their access and when their links expire"></picture></figure>
-<figure class="half" id="server"><figcaption>
-    <h3>Server</h3>
-    <p>Follow uptime, tick rate and players on a dedicated server. Save, load and restart it from the app, and keep backups on your PC.</p>
-   </figcaption><picture><img loading="lazy" decoding="async" src="img/server.webp" width="1664" height="1020" alt="The Server page: a running server with two of four players, its tick rate, uptime and mods"></picture></figure></div>
-</div><div class="how"><p></p></div></section>
-<div><section class="part">   <h2 class="big">Also in the app</h2>
+<section class="orange" id="top"><div class="copy"><h1>Keep track<br>of your factory</h1><p class="sentence">Satiscope is a companion app for Satisfactory.</p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a><a class="btn s" href="https://satiscope.app/demo/">Try the demo</a></div></div><svg class="scene" aria-hidden="true"></svg><div class="ledge"></div></section>
+<section class="teal" id="see" aria-labelledby="about-heading">
+<header class="intro"><h2 id="about-heading">Some features</h2></header>
+<figure class="item wide bleed" id="dashboard"><figcaption><h3>Dashboard</h3><p>You get a notification when a fuse trips or a train derails. The list shows what each problem costs you, and opening one shows how to fix it.</p></figcaption><div class="scroll" tabindex="0" role="region" aria-label="The Dashboard page"><img loading="lazy" decoding="async" src="img/dashboard-full.webp" width="2880" height="1600" alt="The Dashboard page: three machines without power in the orange band, the problem list, and the selected problem with its machines on a small map"></div></figure>
+<figure class="item wide bleed" id="map"><figcaption><h3>Map</h3><p>Areas, machines, trains, belts, pipes, power lines and customizable networks with your own pins and drawings.</p></figcaption><img loading="lazy" decoding="async" src="img/map-close.webp" width="2880" height="1050" alt="The map with factory areas, rail lines between stations and a stopped train"></figure>
+<figure class="item" id="doctor"><figcaption><h3>Doctor</h3><p>Satiscope traces a starved or backed-up line to its cause and works out the rate to add or the clock to set. Inefficiency is humanity's greatest sin!</p></figcaption><img loading="lazy" decoding="async" src="img/diagnosis.webp" width="1384" height="920" alt="A diagnosis: 25.1 Copper Ore per minute runs 1 of 3 Smelters, with two fixes to pick from"></figure>
+<figure class="item wide" id="overview"><figcaption><h3>Overview</h3><p>Rates from ore to end product, for the whole world or a specific factory.</p></figcaption><div class="scroll" tabindex="0" role="region" aria-label="Flow diagram"><img loading="lazy" decoding="async" src="img/flow-close.webp" width="2632" height="1040" alt="A diagram of items from ore to end product with Copper Ingot picked"></div></figure>
+<figure class="item" id="timeline"><figcaption><h3>Timeline</h3><p>Fuse trips, derailed trains, full storage and new machines, with the time and the place.</p></figcaption><img loading="lazy" decoding="async" src="img/events.webp" width="1584" height="548" alt="A list of events: a derailed train, tripped fuses, new machines and a full storage"></figure>
+<figure class="item wide bleed" id="resources"><figcaption><h3>Resources</h3><p>What you make, use and store of every item, and what runs short when all machines work at full speed.</p></figcaption><div class="scroll" tabindex="0" role="region" aria-label="The Resources page"><img loading="lazy" decoding="async" src="img/resources-full.webp" width="2880" height="1600" alt="The Resources page: a table of items made, used and stored, with Iron Ore selected and its use per factory"></div></figure>
+<div class="belt" aria-hidden="true"></div></section>
+<section class="purple" id="together" aria-labelledby="together-heading"><header class="intro"><h2 id="together-heading">Build with friends!</h2></header><div class="pair">
+<figure id="multiplayer"><figcaption><h3>Multiplayer</h3><p>Friends open your factory in their browser through a link. You choose who can only look and who can edit the work list.</p></figcaption><img loading="lazy" decoding="async" src="img/friends.webp" width="1300" height="316" alt="Two friends with their access and when their links expire"></figure>
+<figure id="server"><figcaption><h3>Server</h3><p>Follow uptime, tick rate and players on a dedicated server. Save, load and restart it from the app, and keep backups on your PC.</p></figcaption><img loading="lazy" decoding="async" src="img/uptime.webp" width="1472" height="358" alt="The next autosave and backup, and the uptime of the last 24 hours"></figure>
+</div><div class="belt" aria-hidden="true"></div></section>
+<div><section class="part">   <h2>Also in the app</h2>
    <dl>
     <div><dt>Transport and storage</dt><dd>Every vehicle and container, with item balances per world, area and floor.</dd></div>
     <div><dt>Power</dt><dd>Consumption, capacity and batteries over time, with a forecast of when you reach the limit.</dd></div>
@@ -146,49 +104,58 @@ body{--g:20px}.bar{height:52px;padding:0}.bar>.logo{padding-left:14px}.stage{pad
     <div><dt>Minimap overlay</dt><dd>An optional small map on top of the game, centred on you.</dd></div>
     <div><dt>Save backups</dt><dd>Rotating copies of your three most recently played worlds.</dd></div>
     <div><dt>Offline support</dt><dd>Satiscope keeps working when the game is closed.</dd></div>
-   </dl></section>
-<section class="part">   <h2 class="big">Requirements</h2>
+   </dl></section><section class="part">   <h2>Requirements</h2>
    <dl>
     <div><dt>Platform</dt><dd>Windows 10/11</dd></div>
     <div><dt>Game</dt><dd>Satisfactory 1.0 or later</dd></div>
     <div><dt>Mods</dt><dd><a class="link" href="https://ficsit.app/mod/FicsitRemoteMonitoring">Ficsit Remote Monitoring</a> is heavily recommended. The installer can set it up through SMM. Satiscope is compatible with any mod list.</dd></div>
     <div><dt>Firewall</dt><dd>The mod listens on all network interfaces. The installer can add a Windows Firewall rule that blocks port 8080 inbound.</dd></div>
-    <div><dt>From source</dt><dd>Node.js 22.13 or later <code></code>  <code></code> </dd></div>
-   </dl></section>
-</div>
-<section class="stage" id="get" data-c="orange"><div class="tiles" aria-hidden="true"></div><div class="copy"><h2 class="big">Download Satiscope</h2><p class="sentence">Enjoying the app? <a href="https://ko-fi.com/douwekoot" target="_blank" rel="noopener">Buy me a coffee!</a></p><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a></div></div><svg class="scene" aria-hidden="true"></svg></section>
+    <div><dt>From source</dt><dd>Node.js 22.13 or later</dd></div>
+   </dl></section></div>
+<section class="orange" id="get"><div class="copy"><div><h2>Download Satiscope</h2><p class="sentence">Enjoying the app? <a href="https://ko-fi.com/douwekoot" target="_blank" rel="noopener">Buy me a coffee!</a></p></div><div class="row"><a class="btn" href="https://github.com/douwekoot/Satiscope/releases/latest/download/Satiscope-Setup.exe">Download</a></div></div><svg class="scene" aria-hidden="true"></svg></section>
 </main>
-<footer class="end"><div class="tiles" id="endtiles" aria-hidden="true"></div><div class="foot"><span>Open source under the MIT licence. Not affiliated with Coffee Stain Studios.</span><nav aria-label="Project links"><a href="https://docs.satiscope.app">Docs</a><a href="https://github.com/douwekoot/Satiscope">Source</a><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a><a href="https://docs.satiscope.app/code-signing">Code signing policy</a></nav></div></footer>
+<footer><div class="foot"><span>Open source under the MIT licence. Not affiliated with Coffee Stain Studios.</span><nav aria-label="Project links"><a href="https://docs.satiscope.app">Docs</a><a href="https://github.com/douwekoot/Satiscope">Source</a><a href="https://github.com/douwekoot/Satiscope/releases">Releases</a><a href="https://github.com/douwekoot/Satiscope/issues">Issues</a><a href="https://docs.satiscope.app/code-signing">Code signing policy</a></nav></div></footer>
 <script>{
-const stages=[...document.querySelectorAll('.stage')],still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const PAL={orange:['#ff6f00','#ff6f00','#ff6f00','#ff7c14','#f76a00','#ff8a2b'],purple:['#4a3a66','#4a3a66','#4a3a66','#524170','#443460','#5a487b'],teal:['#1f5b69','#1f5b69','#1f5b69','#24636f','#1b5361','#2b6d7b']};
-const h=(i,j,s)=>{const n=Math.sin(i*12.9+j*78.2+s*37.7)*43758.5;return n-Math.floor(n)};
-const mob=()=>innerWidth<=760;let TS;
-function tiles(){const n=mob()?6:Math.round(document.documentElement.clientWidth/64);TS=document.documentElement.clientWidth/n;stages.forEach((s,k)=>{const t=s.firstElementChild,m=Math.ceil(s.offsetHeight/TS)+1;t.style.setProperty('--n',n);let o='';for(let j=0;j<m;j++)for(let i=0;i<n;i++){/* bright tiles keep to the right edge, clear of the text */const q=h(i,j,k);o+=`<i style="--a:${PAL[s.dataset.c][Math.floor((i>n*.6?q:q*.72)*6)]}"></i>`}t.innerHTML=o});
- const e=document.getElementById('endtiles');e.style.setProperty('--n',n);let o='';for(let j=0;j<3;j++)for(let i=0;i<n;i++)o+=`<i style="--a:${h(i,j,9)<[.3,.6,.86][j]?'transparent':PAL.orange[Math.floor(h(j,i,4)*6)]}"></i>`;e.innerHTML=o}
-/* scenes: u is one grid tile */
-const r=(x,y,w,hh,f='currentColor',x2='')=>`<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${f}" ${x2}/>`;
-const S={
-belt(W,u,ok){const m=mob(),G=Math.max(40,(W-1728)/2),sw=m?W*.17:u*1.3,gap=m?W*.04:u*.7,x0=m?W-(sw+gap)*4+gap*.2:W-G-(sw+gap)*4+gap,by=u*(m?2.5:2.55),sh=sw*1.05,b=m?12:u*.22,H=by+u*(m?.55:.7);let o='';
- const mi=m?W*.03:G,mw=m?W*.13:u*1.7,mh=m?sh*1.75:sh*1.4;o+=r(mi,by-mh*.45,mw,mh*.45)+r(mi+mw*.3,by-mh,mw*.4,mh*.6)+r(mi+mw*.1,by-mh,mw*.8,mh*.07);
- o+=r(0,by,W,b)+(m?'':Array.from({length:Math.ceil(W/u)+1},(_,i)=>r(i*u+u*.45,by+b,u*.1,u*.5)).join(''));
- for(let i=0;i<4;i++){const x=x0+i*(sw+gap),y=by-sh-u*.42,on=true;o+=r(x+sw*.42,by-u*.42,sw*.16,u*.42);if(on)o+=r(x,y,sw,sh)+r(x+sw*.12,y-sh*.34,sw*.2,sh*.36)+r(x+sw*.24,y+sh*.4,sw*.52,sh*.36,ok?'#e8923a':'#ffd9b8')+`<g class="sm" data-x="${x+sw*.14}" data-y="${y-sh*.4}" data-s="${sw*.16}"></g>`;else o+=`<rect x="${x+2}" y="${y+2}" width="${sw-4}" height="${sh-4}" fill="none" stroke="currentColor" stroke-width="${m?2.5:4}" stroke-dasharray="${m?'7 5':'14 10'}"/>`}
- return[H,o+`<g id="ore" data-x="${mi+mw}" data-y="${by}" data-s="${m?11:u*.28}" data-g="${m?(ok?26:52):(ok?u*.75:u*1.5)}" data-v="${ok?2:1}"></g>`]},
-train(W,u,ok){const m=mob(),H=u*(m?2.1:2.6),y=H-u*(m?.55:.6),gx=m?W*.62:u*11,gw=m?W*.14:u*1.8;let o='';const rail=(a,b)=>{let q=r(a,y,b-a,m?6:10);const st=m?18:u*.4;for(let x=Math.ceil(a/st)*st;x<b-st*.5;x+=st)q+=r(x,y+(m?6:10),st*.45,m?8:14);return q};
- o+=rail(0,W);
- const s=m?W*.2:u*2.3,hh=s*.46,car=(x,k)=>k?r(x,-hh,s,hh)+[.12,.3,.48,.66,.84].map(i=>r(x+s*i,-hh*.8,s*.035,hh*.6,ok?'#6b6b70':'#ff8a2b')).join('')+r(x+s*.1,0,s*.2,s*.08)+r(x+s*.7,0,s*.2,s*.08):r(x,-hh,s,hh,ok?'currentColor':'currentColor')+r(x+s*.52,-hh*1.42,s*.36,hh*.45)+r(x+s*.62,-hh*1.26,s*.2,hh*.3,ok?'#5bb5c8':'#ffd9b8')+r(x+s,-hh*.3,s*.07,hh*.3)+r(x+s*.1,0,s*.2,s*.08)+r(x+s*.7,0,s*.2,s*.08);
- const x=gx-s*1.12;o+=`<g id="tr" data-x="${x}" data-l="${s*3.3}" transform="translate(${x} ${y-s*.08})" data-y="${y-s*.08}">${car(0,0)}${car(-s*1.08,1)}${car(-s*2.16,2)}</g>`;
- return[H,o]}};
-const DRAW={top:'belt',get:'train'};
-let clock=3,last=0;
-function scene(s){const v=s.querySelector('.scene');if(!v)return;const W=document.documentElement.clientWidth,[H,o]=S[DRAW[s.id]](W,TS,false);v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.style.height=H+'px';v.innerHTML=o;frame(clock)}
-function frame(t){const W=innerWidth,o=document.getElementById('ore');if(o){const{x,y,s:z,g}=o.dataset,G=+g/2,off=(t*(mob()?40:75))%G;let q='';for(let a=+x-(+z)+off;a<W;a+=G)if(a>x-z*.2)q+=r(a,y-z,z,z,'#7a2f12');o.innerHTML=q}
- for(const m of document.querySelectorAll('.sm')){const{x,y,s:z}=m.dataset;let q='';for(let k=0;k<3;k++){const a=(t*.5+k/3+x*.013)%1,w=z*(.8+a*.7);q+=r(+x+(k%2?z*.3:-z*.1),y-w-a*z*3.4,w,w,'currentColor',`opacity="${a<.55?.55:.28}"`)}m.innerHTML=q}
- const tr=document.getElementById('tr');if(tr){const{x,y,l}=tr.dataset,span=W+(+l)+80,X=still?+x:(+x+(t-3)*W*.13+(+l)*.7)%span-(+l)*.32;tr.setAttribute('transform',`translate(${X} ${y})`)}}
-function loop(n){if(n-last>33){clock+=Math.min(.1,(n-last)/1000);last=n;frame(clock)}requestAnimationFrame(loop)}
-function size(){tiles();stages.forEach(scene);tiles()}
-const tl=[...document.querySelectorAll('#toc a')],rows=tl.map(a=>document.querySelector(a.hash));
-function spy(){let k=0;rows.forEach((x,i)=>{if(x.getBoundingClientRect().top<innerHeight*.45)k=i});tl.forEach((a,i)=>i===k?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))}
-addEventListener('scroll',spy,{passive:true});spy();
-let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size()}});size();document.fonts?.ready.then(size);addEventListener('load',size);if(!still)requestAnimationFrame(loop);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches,$=(q)=>document.querySelector(q);
+const r=(x,y,w,h,f='currentColor')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+const mob=()=>innerWidth<=760;
+let W,U,items=[],smoke=[],train,seen=new Set(),clock=3,last=0;
+// The factory behind the belt, on a pixel grid of p. Every shape: x from the right edge, then blocks [dx, bottom, w, h].
+const FAR='#f36500',NEAR='#e65c00';
+const sky=(by,p)=>[
+ [FAR,150,[[0,0,30,9],[2,9,6,3],[12,9,6,3],[22,9,6,3]]],            // hall with a sawtooth roof
+ [FAR,112,[[0,0,3,30],[-1,28,5,2],[7,0,3,24],[6,22,5,2],[-3,0,16,6]]], // two chimneys
+ [FAR,mob()?16:86,[[0,0,26,4],[3,4,20,4],[7,8,12,6],[10,14,6,16],[12,30,2,160],[8,26,10,2]]], // the elevator, its cable leaves the picture
+ [FAR,50,[[0,0,14,12],[1,12,12,1],[3,13,8,1],[17,0,14,12],[18,12,12,1],[20,13,8,1]]], // tanks
+ [FAR,14,[[0,0,18,18],[3,18,3,10],[2,27,5,1],[11,18,3,6]]],
+ [NEAR,136,[[0,0,12,5],[12,0,20,3],[30,0,2,12],[26,11,10,1]]],
+ [NEAR,70,[[0,0,22,6],[4,6,4,3],[14,6,4,3]]],
+ [NEAR,32,[[0,0,30,4],[6,4,18,3]]]].map(([f,x,b])=>b.map(([dx,y,w,h])=>r(W-(x-dx)*p,by-(y+h)*p,w*p+.5,h*p+.5,f)).join('')).join('');
+function belt(){const m=mob(),G=Math.max(40,(W-1520)/2),sw=m?W*.17:U*1.3,gap=m?W*.04:U*.7,x0=m?W-(sw+gap)*4+gap*.2:W-G-(sw+gap)*4+gap,by=U*2.55,sh=sw*1.05,b=m?12:U*.22,p=m?W/78:Math.max(8,W/165);
+ const mi=m?W*.03:G,mw=m?W*.13:U*1.7,mh=m?sh*1.75:sh*1.4,z=m?11:Math.round(U*.28);
+ let o=sky(by,p);smoke=[];items=[];const mach=[];
+ o+=r(0,by,W,U*3,'#1d1d1d');
+ o+=r(mi,by-mh*.45,mw,mh*.45)+r(mi+mw*.3,by-mh,mw*.4,mh*.6)+r(mi+mw*.1,by-mh,mw*.8,mh*.07);
+ for(let i=0;i<4;i++){const x=x0+i*(sw+gap),y=by-sh-U*.42;mach.push(x+sw/2);o+=r(x+sw*.42,by-U*.42,sw*.16,U*.42)+r(x,y,sw,sh)+r(x+sw*.12,y-sh*.34,sw*.2,sh*.36)+r(x+sw*.24,y+sh*.4,sw*.52,sh*.36,'#ffd9b8');
+  for(let k=0;k<3;k++){o+=`<rect class="sm" fill="currentColor"/>`;smoke.push([x+sw*.14,y-sh*.4,sw*.16,k])}}
+ // ore leaves the miner; each machine smelts every fourth piece
+ const g=m?46:U*1.1,n=Math.ceil((W-mi-mw)/g/4)*4+4;for(let i=0;i<n;i++)o+=`<g class="it"><rect y="${-z}" width="${z}" height="${z}" fill="#7a2f12"/><g><rect x="${-z*.25}" y="${-z*.5}" width="${z*1.5}" height="${z*.5}" fill="#ffd9b8"/><rect y="${-z}" width="${z}" height="${z*.5}" fill="#fff1e3"/></g></g>`;
+ const v=$('#top .scene');draw(v,by+b,o);items=[...v.querySelectorAll('.it')].map((e,i)=>({e,x:-i*g,m:mach[i%4]}));items.from=mi+mw-z;items.span=n*g;items.y=by;smoke=[...v.querySelectorAll('.sm')].map((e,i)=>[e,...smoke[i]])}
+function rail(){const m=mob(),H=U*(m?2.1:2.6),y=H-U*.55,st=m?18:U*.4,s=m?W*.24:U*2.3,hh=s*.46;let o=r(0,y+(m?14:22),W,U,'#1a1a1c')+r(0,y,W,m?6:10);
+ for(let x=0;x<W;x+=st)o+=r(x,y+(m?6:10),st*.45,m?8:12);
+ const wh=x=>r(x+s*.1,0,s*.2,s*.08)+r(x+s*.7,0,s*.2,s*.08),q=s*.2;
+ const crate=x=>r(x,-hh*.55-q,q,q,'#ffd9b8')+r(x,-hh*.55-q*.65,q,q*.2)+r(x+q*.4,-hh*.55-q*.75,q*.2,q*.4);
+ const car=x=>[.08,.4,.72].map(i=>crate(x+s*i)).join('')+r(x,-hh*.55,s,hh*.55)+wh(x);
+ o+=`<g id="tr">${r(0,-hh,s,hh)+r(s*.52,-hh*1.42,s*.36,hh*.45)+r(s*.62,-hh*1.26,s*.2,hh*.3,'#ffd9b8')+r(s,-hh*.3,s*.07,hh*.3)+wh(0)+car(-s*1.08)+car(-s*2.16)}</g>`;
+ draw($('#get .scene'),y+(m?14:22),o);train={e:$('#tr'),y:y-s*.08,l:s*3.3}}
+function draw(v,H,o){v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.style.height=H+'px';v.innerHTML=o}
+function frame(t){
+ if(seen.has('top')){const d=t*(mob()?40:75);for(const i of items){const x=items.from+((d+i.x)%items.span+items.span)%items.span;i.e.setAttribute('transform',`translate(${x} ${items.y})`);const k=i.e.children;k[0].style.display=x<i.m?'':'none';k[1].style.display=x<i.m?'none':''}
+  for(const[e,x,y,z,k]of smoke){const a=(t*.5+k/3+x*.013)%1,w=z*(.8+a*.7);e.setAttribute('x',x+(k%2?z*.3:-z*.1));e.setAttribute('y',y-w-a*z*3.4);e.setAttribute('width',w);e.setAttribute('height',w);e.setAttribute('opacity',a<.55?.55:.28)}}
+ if(seen.has('get')){const X=still?W*.6:(W*.62+(t-3)*W*.1)%(W+train.l)-train.l*.02;train.e.setAttribute('transform',`translate(${X} ${train.y})`)}}
+function loop(n){if(n-last>33){clock+=Math.min(.1,(n-last)/1000);last=n;frame(clock)}if(seen.size)requestAnimationFrame(loop);else last=0}
+function size(){W=document.documentElement.clientWidth;U=mob()?W/6:W/Math.round(W/64);belt();rail();const s=seen;seen=new Set(['top','get']);frame(clock);seen=s}
+size();let w=W;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size()}});
+// moves only while on screen
+if(!still){const o=new IntersectionObserver(l=>{const idle=!seen.size;for(const e of l)seen[e.isIntersecting?'add':'delete'](e.target.id);if(idle&&seen.size)requestAnimationFrame(loop)});['#top','#get'].forEach(q=>o.observe($(q)))}
 }</script></body></html>
