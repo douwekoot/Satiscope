@@ -99,8 +99,7 @@ test('revoking ends a friend at once', async ({browser}) => {
 });
 
 test('a friend can get a link without an end date', async ({page}) => {
-    await page.goto('/#/settings');
-    await page.getByRole('menuitem', {name: 'Sharing'}).click();
+    await page.goto('/#/mp');
     await page.getByRole('button', {name: 'Add friend'}).click();
     const dlg = page.getByRole('dialog');
     await dlg.getByRole('textbox').fill('Forever');
@@ -206,11 +205,13 @@ test('a view-only friend sees Work without edit controls; a board friend keeps t
     await host('/api/board', {set: {'sc-work-user': {rev: after.keys?.['sc-work-user']?.rev ?? 0, value: []}}});
 });
 
-test('the host sees the Sharing card with the friends', async ({page}) => {
-    await page.goto('/#/settings');
-    await page.getByText('Sharing', {exact: true}).first().click();
+test('the host sees the Sharing card with the friends on the Multiplayer page, not in Settings', async ({page}) => {
+    await page.goto('/#/mp');
     await expect(page.getByText('Share with friends')).toBeVisible();
     await expect(page.locator('.sharebanner')).toContainText(/Shar(ing|e)/);
+    await page.goto('/#/settings');
+    await expect(page.getByRole('menuitem', {name: 'Backups'})).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: 'Sharing'})).toHaveCount(0);
     if (process.env.SHOTS) {
         await page.setViewportSize({width: 1440, height: 900});
         for (const p of ['dashboard', 'map', 'settings']) {
@@ -222,28 +223,57 @@ test('the host sees the Sharing card with the friends', async ({page}) => {
     }
 });
 
-test('Multiplayer tab installs and removes the plugin through the demo API, and Settings > Sharing has the same install button', async ({page}) => {
+test('the host copies the link for everyone: the plain address, when it can have no lasting link', async ({page, context}) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/#/mp');
+    await page.getByRole('button', {name: 'Copy link for everyone'}).click();
+    await expect(page.getByText('Link copied')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SHARE);
+    await expect(page.getByRole('button', {name: 'Actions for the link for everyone'})).toHaveCount(0);
+});
+
+test('the host replaces the lasting link for everyone', async ({page, context}) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const info = {...await (await api.get('/api/share')).json(), lastingGuestLink: true};
+    const asked = [];
+    await page.route('**/api/share', (r) => r.fulfill({json: info}));
+    await page.route('**/api/share/tunnel', (r) => r.fulfill({json: info}));
+    await page.route(/\/api\/share\/(link|rotate)$/, (r) => {
+        const what = new URL(r.request().url()).pathname.split('/').at(-1);
+        asked.push([what, r.request().postDataJSON().id]);
+        return r.fulfill({json: {id: 'everyone', link: `https://satiscope.app/join/#t=${what}`, info}});
+    });
+    await page.goto('/#/mp');
+    await page.getByRole('button', {name: 'Copy link for everyone'}).click();
+    await expect(page.getByText('Link copied')).toBeVisible();
+    await page.getByRole('button', {name: 'Actions for the link for everyone'}).click();
+    await page.getByRole('menuitem', {name: 'Make new link'}).click();
+    await expect(page.getByText('New link copied. The old one no longer works.')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://satiscope.app/join/#t=rotate');
+    expect(asked).toEqual([['link', 'everyone'], ['rotate', 'everyone']]);
+});
+
+test('the Sharing card installs and removes the tunnel program through the demo API', async ({page}) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     let tunnelChecks = 0;
     // Keep tunnel.found false so the test does not depend on whether cloudflared is on PATH on this PC.
-    await page.route('**/api/share', async (route) => {
+    const notFound = async (route) => {
         const res = await route.fetch();
         const json = await res.json();
         await route.fulfill({response: res, json: {...json, tunnel: {...(json.tunnel || {}), found: false, state: 'notfound'}}});
-    });
-    await page.route('**/api/share/tunnel', async (route) => {
-        const body = route.request().postDataJSON?.() || {};
-        if (body.action === 'check') tunnelChecks += 1;
-        const res = await route.fetch();
-        const json = await res.json();
-        await route.fulfill({response: res, json: {...json, tunnel: {...(json.tunnel || {}), found: false, state: 'notfound'}}});
+    };
+    await page.route('**/api/share', notFound);
+    await page.route('**/api/share/tunnel', (route) => {
+        if (route.request().postDataJSON?.()?.action === 'check') tunnelChecks += 1;
+        return notFound(route);
     });
 
     await page.goto('/#/dashboard');
     await page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Multiplayer'}).click();
     await expect(page.getByRole('heading', {name: 'Multiplayer', exact: true, level: 1})).toBeVisible();
-    await expect(page.getByText("Multiplayer plugin hasn't been installed")).toBeVisible();
+    await expect(page.getByText('cloudflared was not found on this PC.')).toBeVisible();
+    await expect(page.getByLabel('Use another address')).toBeVisible(); // sharing works without it
 
     const beforeChecks = tunnelChecks;
     await page.getByRole('button', {name: 'Install Cloudflare Tunnel'}).click();
@@ -253,41 +283,19 @@ test('Multiplayer tab installs and removes the plugin through the demo API, and 
     await expect(dlg).toContainText('github.com/cloudflare/cloudflared');
     await dlg.getByRole('button', {name: 'Install'}).click();
 
-    await expect(page.getByText('Share with friends')).toBeVisible();
-    await expect(page.getByText('Installed', {exact: true})).toBeVisible();
-    await expect(page.getByText('2026.1.0', {exact: true})).toBeVisible();
+    await expect(page.getByText('Cloudflare Tunnel 2026.1.0, 55 MB')).toBeVisible();
+    await expect(page.getByText('cloudflared was not found on this PC.')).toHaveCount(0);
     expect(tunnelChecks).toBeGreaterThan(beforeChecks);
 
-    // Remove with confirmation returns the Multiplayer tab to the missing-plugin state.
-    await page.getByRole('button', {name: 'Remove'}).last().click();
+    await page.getByRole('button', {name: 'Remove', exact: true}).click();
     const rmDlg = page.getByRole('dialog');
     await expect(rmDlg).toContainText('Remove Cloudflare Tunnel?');
     await rmDlg.getByRole('button', {name: 'Remove'}).click();
-    await expect(page.getByText("Multiplayer plugin hasn't been installed")).toBeVisible();
-
-    // Settings > Sharing tunnel row has the same install button when cloudflared is missing.
-    await page.goto('/#/settings');
-    await page.getByRole('menuitem', {name: 'Sharing'}).click();
-    await expect(page.getByText('cloudflared was not found on this PC.')).toBeVisible();
-    const checksBeforeSettings = tunnelChecks;
-    await page.getByRole('button', {name: 'Install Cloudflare Tunnel'}).click();
-    const sDlg = page.getByRole('dialog');
-    await expect(sDlg).toContainText('2026.1.0');
-    await expect(sDlg).toContainText('55 MB');
-    await expect(sDlg).toContainText('github.com/cloudflare/cloudflared');
-    await sDlg.getByRole('button', {name: 'Install'}).click();
-
-    await expect(page.getByText('cloudflared was not found on this PC.')).toHaveCount(0);
-    expect(tunnelChecks).toBeGreaterThan(checksBeforeSettings);
-
-    // Clean up: remove via Settings > Sharing so DemoCloudflared stays clean.
-    await page.getByRole('button', {name: 'Remove'}).first().click();
-    await page.getByRole('dialog').getByRole('button', {name: 'Remove'}).click();
     await expect(page.getByText('cloudflared was not found on this PC.')).toBeVisible();
     expect(errors).toEqual([]);
 });
 
-test('Multiplayer tab shows downloading progress, failed error text, self-installed cloudflared and unsupported state', async ({page}) => {
+test('the Sharing card shows downloading progress, failed error text, self-installed cloudflared and unsupported state', async ({page}) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const basePlugin = {
@@ -338,7 +346,7 @@ test('Multiplayer tab shows downloading progress, failed error text, self-instal
     });
 
     await page.goto('/#/mp');
-    await expect(page.getByText("Multiplayer plugin hasn't been installed")).toBeVisible();
+    await expect(page.getByText('cloudflared was not found on this PC.')).toBeVisible();
     await page.getByRole('button', {name: 'Install Cloudflare Tunnel'}).click();
     const dlg = page.getByRole('dialog');
     await expect(dlg).toContainText('2026.2.0');
@@ -347,13 +355,15 @@ test('Multiplayer tab shows downloading progress, failed error text, self-instal
     await dlg.getByRole('button', {name: 'Install'}).click();
 
     await expect(page.getByText(/Downloading Cloudflare Tunnel/)).toBeVisible();
-    await expect(page.getByText('Share with friends')).toBeVisible({timeout: 10000});
+    await expect(page.getByText('Cloudflare Tunnel 2026.2.0, 60 MB')).toBeVisible({timeout: 10000});
+    await expect(page.getByRole('button', {name: 'Start tunnel'})).toHaveCount(0); // sharing is off
     expect(tunnelCheckedAfterInstall).toBe(true);
 
     // 2. Failed download shows error text and keeps the install button
     await page.unrouteAll({behavior: 'ignoreErrors'});
     let failState = {...basePlugin};
     await page.route('**/api/share', (r) => r.fulfill({json: baseShare}));
+    await page.route('**/api/share/tunnel', (r) => r.fulfill({json: baseShare}));
     await page.route('**/api/system/cloudflared', (r) => {
         if (failState.busy === 'downloading') {
             failState = {...failState, busy: null, progress: null, error: 'The download does not match the release checksum'};
@@ -370,35 +380,29 @@ test('Multiplayer tab shows downloading progress, failed error text, self-instal
     });
 
     await page.reload();
-    await expect(page.getByText("Multiplayer plugin hasn't been installed")).toBeVisible();
+    await expect(page.getByText('cloudflared was not found on this PC.')).toBeVisible();
     await page.getByRole('button', {name: 'Install Cloudflare Tunnel'}).click();
     await page.getByRole('dialog').getByRole('button', {name: 'Install'}).click();
     await expect(page.getByRole('alert')).toContainText('The download does not match the release checksum', {timeout: 10000});
     await expect(page.getByRole('button', {name: 'Install Cloudflare Tunnel'})).toBeVisible();
 
-    // 3. supported=false hides the install button on Multiplayer and Settings > Sharing
+    // 3. supported=false hides the install button and leaves the guide
     await page.unrouteAll({behavior: 'ignoreErrors'});
     await page.route('**/api/share', (r) => r.fulfill({json: {...baseShare, on: true}}));
     await page.route('**/api/share/tunnel', (r) => r.fulfill({json: {...baseShare, on: true}}));
     await page.route('**/api/system/cloudflared', (r) => r.fulfill({json: {...basePlugin, supported: false}}));
 
     await page.reload();
-    await expect(page.getByText("Multiplayer plugin hasn't been installed")).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Install Cloudflare Tunnel'})).toHaveCount(0);
-    await expect(page.getByRole('link', {name: 'Open setup guide'})).toBeVisible();
-
-    await page.goto('/#/settings');
-    await page.getByRole('menuitem', {name: 'Sharing'}).click();
     await expect(page.getByText('cloudflared was not found on this PC.')).toBeVisible();
     await expect(page.getByRole('button', {name: 'Install Cloudflare Tunnel'})).toHaveCount(0);
+    await expect(page.getByRole('link', {name: 'Open setup guide'})).toBeVisible();
 
     // 4. Self-installed cloudflared (tunnel.found=true, installed=null) satisfies the prerequisite with no Remove button
     await page.unrouteAll({behavior: 'ignoreErrors'});
     await page.route('**/api/share', (r) => r.fulfill({json: {...baseShare, tunnel: {state: 'stopped', found: true, url: null, message: null}}}));
     await page.route('**/api/system/cloudflared', (r) => r.fulfill({json: basePlugin}));
 
-    await page.goto('/#/mp');
-    await expect(page.getByText('Share with friends')).toBeVisible();
+    await page.reload();
     await expect(page.getByText('Using cloudflared installed on this PC.')).toBeVisible();
     await expect(page.getByRole('button', {name: 'Remove'})).toHaveCount(0);
     expect(errors).toEqual([]);

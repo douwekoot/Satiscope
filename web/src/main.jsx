@@ -16,7 +16,9 @@ if (/Electron\//.test(navigator.userAgent) && !window.location.hash.startsWith('
     bar.hidden = false;
     const icon = (name) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${tablerPaths(name).map((d) => `<path d="${d}"/>`).join('')}</svg>`;
-    bar.innerHTML = `<img src="${logoUrl}" width="16" height="16" alt=""/><span class="tbname">Satiscope</span><span class="tbfill"></span>
+    bar.innerHTML = `<img src="${logoUrl}" width="16" height="16" alt=""/><span class="tbname">Satiscope</span>
+        <button type="button" class="tbback" aria-keyshortcuts="Alt+ArrowLeft" hidden>${icon('arrow-left')}Back to your factory</button>
+        <span class="tbshared" role="status"><b></b><span></span></span><span class="tbfill"></span>
         <div class="tbcaps">
             <button type="button" data-act="minimize" aria-label="Minimise">${icon('minus')}</button>
             <button type="button" data-act="maximize" aria-label="Maximise">${icon('square')}</button>
@@ -27,6 +29,20 @@ if (/Electron\//.test(navigator.userAgent) && !window.location.hash.startsWith('
     bar.addEventListener('dblclick', (e) => {
         if (!e.target.closest('button')) act('maximize');
     });
+    // A friend's factory lies over the app, below this bar (electron/sharedwin.cjs). The bar says whose it is and where
+    // it comes from. Both are a stranger's words: text only, never HTML.
+    const back = bar.querySelector('.tbback');
+    const [sharedName, sharedHost] = bar.querySelector('.tbshared').children;
+    back.addEventListener('click', () => act('leave'));
+    const shared = () => {
+        const view = window.satiscopeShared?.view;
+        document.documentElement.classList.toggle('sharedopen', !!view);
+        back.hidden = !view;
+        sharedName.textContent = view?.name ?? '';
+        sharedHost.textContent = view?.host ?? '';
+    };
+    window.addEventListener('satiscope-shared', shared);
+    shared();
     // Maximised fills the work area: show the restore icon then.
     const maxBtn = bar.querySelector('[data-act="maximize"]');
     const sync = () => {

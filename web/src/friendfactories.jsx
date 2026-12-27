@@ -1,9 +1,12 @@
 // Factories friends share with you (src/friendfactories.js): saved by the desktop app from a friend's link, listed in
-// the world switcher and the Worlds window. In the app they open in a window of their own, in a browser in a new tab.
+// the world switcher and the Worlds window. In the app they open below the title bar (sharedview.jsx), in a browser in a
+// new tab.
 import {useCallback, useEffect, useState} from 'react';
 import {App as AntApp} from 'antd';
 
 const inApp = /Electron\//.test(navigator.userAgent);
+
+export const OPENING = 'shared-opening'; // the message while the app looks a factory up
 
 export const FRIEND_STATE = {
     open: {icon: 'world-share', text: 'Shared now'},
@@ -28,11 +31,17 @@ export function useFriendFactories(enabled) {
     useEffect(() => {
         if (!enabled) return;
         load();
-        window.addEventListener('focus', load); // the app may have added one from a link
-        return () => window.removeEventListener('focus', load);
+        const events = ['focus', 'satiscope-shared']; // the app may have added one from a link
+        for (const e of events) window.addEventListener(e, load);
+        return () => {
+            for (const e of events) window.removeEventListener(e, load);
+        };
     }, [enabled, load]);
     const open = useCallback(async (f) => {
-        if (inApp) return window.location.assign(`/__window/shared/${f.id}`); // electron/main.cjs catches it
+        if (inApp) {
+            message.loading({key: OPENING, content: `Opening ${f.name}`, duration: 0});
+            return window.location.assign(`/__window/shared/${f.id}`); // electron/main.cjs catches it
+        }
         const tab = window.open('', '_blank'); // now, while the click still counts
         try {
             const d = await call('/open', {id: f.id});

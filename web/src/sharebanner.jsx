@@ -1,4 +1,4 @@
-// Host banner: a thin strip under the page head while sharing is on (Sharing card in Settings). Reads GET /api/share every 10 s.
+// Host banner: a thin strip under the page head while sharing is on (Sharing card on the Multiplayer page). Reads GET /api/share every 10 s.
 import {useEffect, useState} from 'react';
 import {App as AntApp, Button} from 'antd';
 import {ShareAltOutlined} from '@ant-design/icons';

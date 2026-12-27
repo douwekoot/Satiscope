@@ -15,7 +15,7 @@ Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done.
 - Resources page, item search, Work needs list, follow player, chart gaps, update restart countdown.
 - AWESOME Sink page (`src/sink.js`) and exploration map layer.
 - Multiplayer wave A (`docs/sharing.md`): share port, invite links, Work board on the host, friend view, Discord webhook, Sharing card.
-- Multiplayer tab with one-click Cloudflare Tunnel plugin install and remove (also in Settings > Sharing).
+- Multiplayer tab with all sharing controls and one-click Cloudflare Tunnel install and remove. Settings has no Sharing section since 1.1.
 - View-only friends see no Work edit controls.
 - Sharing card layout fixed at 960 and 1440 px.
 - A friend whose host stopped sharing or rejects the link sees a card instead of a stale page.
@@ -64,7 +64,7 @@ On dev, not released:
 
 - Everything after 1.0.0, including the release chain hardening. On main since 2026-12-27.
 - Pre-releases (beta, or beta and alpha) as a choice in Settings > Updates.
-- Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`), also without an end date. Built and tested with the live link service and join page. Switched on for 1.1.
+- Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`), also without an end date, and one link for everyone. Built and tested with the live link service and join page. Switched on for 1.1.
 - Docs redesign with search, a Troubleshooting page and grouped pages. Goes live after the 1.1 release.
 
 Unproven:

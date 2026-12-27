@@ -7,10 +7,9 @@ from your PC and only updates while your game runs.
 ## Turning it on
 <!-- search: enable start tunnel stop share -->
 
-1. Open **Settings > Sharing** and turn on **Share with friends**. The **Multiplayer** page has the same controls once
-   the Cloudflare program is installed.
+1. Open the **Multiplayer** page and turn on **Share with friends**.
 2. Press **Start tunnel**, or [set up another tunnel](#picking-a-tunnel). It carries friends' requests to your PC.
-3. [Add a friend](#adding-a-friend) and send them the link.
+3. [Add a friend](#adding-a-friend) and send them the link, or use [one link for everyone](#anyone-with-the-link).
 
 Sharing is off at every start, so turn it on again after a restart. While it is on, a strip at the top of the app says so
 and has a **Stop sharing** button.
@@ -27,10 +26,10 @@ and has a **Stop sharing** button.
 ### Cloudflare quick tunnel
 <!-- search: cloudflared download remove uninstall -->
 
-Satiscope starts `cloudflared` with one button. If it is not on your PC, install it on the **Multiplayer**
-page or in **Settings > Sharing**.
+Satiscope starts `cloudflared` with one button. If it is not on your PC, press **Install
+Cloudflare Tunnel** on the **Multiplayer** page.
 
-- **Check** asks GitHub for the newest release and shows its version and size. Nothing is downloaded until you confirm.
+- Satiscope asks GitHub for the newest release and shows its version and size. Nothing is downloaded until you confirm.
 - The program comes from `github.com/cloudflare/cloudflared`. Its size, SHA-256 checksum and Cloudflare's signature are
   checked before it is kept.
 - It is stored in `%APPDATA%\Satiscope\system\cloudflared` and only runs when you start a tunnel.
@@ -41,8 +40,8 @@ Friends see changes every 3 seconds, because this tunnel has no live stream.
 ### Tailscale Funnel
 
 Funnel gives a free public address on port 443, 8443 or 10000. Point it at `http://127.0.0.1:8092`, then enter the
-address in **Settings > Sharing**, under **Use another address**. While a
-quick tunnel runs, its address is used and that field is hidden.
+address on the **Multiplayer** page, under **Use another address**. While a quick tunnel runs, its address is used and
+that field is hidden.
 
 A Funnel address is listed in public certificate logs, so strangers can find it.
 
@@ -65,7 +64,7 @@ stops working. Friends who already have the factory open stay signed in, except 
 A link without an end date works until you revoke it. It still opens your factory only while you share. Anyone who gets
 hold of it can use it too, so give each friend their own link and revoke the ones you no longer need.
 
-You can have 20 friend links at a time. Revoke one to make room.
+You can have 19 friend links at a time. Revoke one to make room.
 
 A link can open on 3 devices.
 <!-- join page off -->
@@ -82,7 +81,9 @@ A fourth device waits while three are in use. A device that was not used for a m
 A friend link for a Cloudflare or Tailscale tunnel goes to `satiscope.app/join/` first. The page shows the tunnel address,
 and the friend presses **View factory**. The tunnel still carries the data.
 
-The link keeps working when your tunnel gets a new address, until it expires or you revoke it. It looks up the current
+The [link for everyone](#anyone-with-the-link) works the same way.
+
+A link keeps working when your tunnel gets a new address, until it expires or you revoke it. It looks up the current
 address in a small link service, run by Satiscope's developer on Google Cloud. Sharing still has to be on, and your game
 running, for the friend to see anything new.
 
@@ -98,7 +99,7 @@ spending limit it stays off until the next month.
 - **A factory saved in the app:** the app tries the last address it knew.
 
 Friends who already have your factory open notice nothing while your tunnel stays the same. The Sharing card shows
-"Could not update the friend links" when Satiscope can't reach the service. It tries again by itself, at least once an
+"Could not update the satiscope.app links" when Satiscope can't reach the service. It tries again by itself, at least once an
 hour.
 
 ### What the link service stores
@@ -106,7 +107,8 @@ hour.
 
 One record per host, and no factory data:
 
-- Your tunnel's address, encrypted separately for each friend link. The key is made from the link, so the service can't
+- Your tunnel's address, encrypted separately for each friend link, and for the link for everyone once you have copied it.
+  The key is made from the link, so the service can't
   read the address.
 - A public key, which shows that only you can change the record.
 - A counter that goes up with every change.
@@ -134,8 +136,9 @@ This needs the installed Windows app.
 - Satiscope shows the address and asks before it adds the factory. It holds up to 30.
 - Added factories are in the world switcher under **Shared with you**. Each one says **Shared now**, **Not shared right
   now** or **Link no longer works**. **All worlds** can remove them.
-- A factory opens in a window of its own, which loads only the friend's address and can't download files. Export a Work
-  list from the browser instead.
+- A factory opens inside the Satiscope window. The title bar shows its address. **Back to your factory**
+  is beside it.
+- That view loads only the friend's address and can't download files. Export a Work list from the browser instead.
 <!-- join page end -->
 
 ## What friends see
@@ -163,16 +166,22 @@ them.
 - Launch or quit the game, or stop Satiscope.
 - Change the work list, unless their link has **View and edit Work**.
 
-## Anyone with the address
-<!-- search: guest viewer editor public without link -->
+## Anyone with the link
+<!-- search: guest viewer editor public everyone address without friend link -->
 
-The tunnel's address opens the factory too, without a friend link. These visitors are guests. The first visit shows a page
-that says some features need a friend link.
+**Copy link** at **Anyone with the link** gives one link for everybody. The tunnel's address itself opens the factory too.
+These visitors are guests. The first visit shows a page that says some features need a friend link.
 
-- In the Sharing card, pick **Viewer** (default) or **Editor**. Editor lets guests change the Work list, signed Guest.
+- Pick **Viewer** (default) or **Editor**. Editor lets guests change the Work list, signed Guest.
 - Editor goes back to Viewer when sharing stops.
 - Switching to Editor makes a copy of the Work list first.
 - Guests never get inventories or plugin data. They see at most a day of history.
+<!-- join page on -->
+- For a Cloudflare or Tailscale tunnel the link goes through satiscope.app and follows your tunnel to a new address. It has
+  no end date.
+- **Make new link** stops the old one. Someone who knows your tunnel's current address still gets in until that address
+  changes.
+<!-- join page end -->
 
 ## Players and tasks
 <!-- search: play time online joined left assign -->
@@ -187,7 +196,7 @@ holds up to 500 tasks and 100 projects. A longer list stays in your own browser.
 ## Revoking a friend
 <!-- search: remove block kick access -->
 
-**Revoke** removes the friend's link and ends their open sessions. Reloading then shows what anyone with the address sees.
+**Revoke** removes the friend's link and ends their open sessions. Reloading then shows what anyone with the link sees.
 To shut them out completely, stop sharing.
 
 ## What a friend sees when it ends

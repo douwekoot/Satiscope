@@ -13,15 +13,15 @@
 // app runs the companion (attached: the tray icon offers the map instead of opening anything over the game).
 // Security: the renderer is sandboxed (contextIsolation, no nodeIntegration, sandbox, no preload). Only pages on
 // http://127.0.0.1:<port> load in the app; http(s) links elsewhere open in the default browser. The one exception is a
-// friend's factory, in a closed-off window of its own (sharedwin.cjs). It comes from a satiscope:// link, which the
+// friend's factory, in a closed-off view below the title bar (sharedwin.cjs). It comes from a satiscope:// link, which the
 // installer registers, or from the world switcher. The app never
 // reads the FRM token; the companion stays bound to 127.0.0.1.
 'use strict';
-const {app, BrowserWindow, Menu, Tray, Notification, shell, dialog, screen, session, globalShortcut} = require('electron');
+const {app, BrowserWindow, WebContentsView, Menu, Tray, Notification, shell, dialog, screen, session, globalShortcut} = require('electron');
 const {toastFor, SseParser} = require('./notify.cjs');
 const {cornerPosition, circleRects} = require('./overlaywin.cjs');
 const {quitCommand} = require('./quitscript.cjs');
-const {SharedWindows, linkIn} = require('./sharedwin.cjs');
+const {SharedView, linkIn} = require('./sharedwin.cjs');
 const {spawn} = require('node:child_process');
 const {parseArgs} = require('node:util');
 const http = require('node:http');
@@ -387,6 +387,16 @@ function harden(contents) {
             else shared.forget(id).catch(() => {});
             return;
         }
+        // The app page's answers about a friend's factory (web/src/sharedview.jsx and the title bar).
+        const [, answer, asked] = (isLocal(url) && /^\/__window\/(addshared|dismiss|leave)(?:\/([\w-]{16}))?$/.exec(new URL(url).pathname)) || [];
+        if (answer) {
+            e.preventDefault();
+            if (contents !== win?.webContents) return;
+            if (answer === 'addshared') addShared(asked);
+            else if (answer === 'dismiss') dismissShared();
+            else leaveShared();
+            return;
+        }
         if (isLocal(url)) return;
         e.preventDefault();
         openOutside(url);
@@ -429,14 +439,36 @@ function harden(contents) {
 }
 
 // ---- factories friends share (src/friendfactories.js keeps them, sharedwin.cjs shows them) ----
-const shared = new SharedWindows({BrowserWindow, session}, {
-    icon: ICON, background: INK, webPreferences: WEB_PREFS,
-    onFail: (name) => tellShared(`${name} did not load.`, 'The connection to the host dropped. Try again later.'),
+const shared = new SharedView({WebContentsView, session}, {
+    background: INK, webPreferences: WEB_PREFS,
+    onFail: (name) => tellShared(`${name} did not load`, 'The connection to the host dropped. Try again later.'),
+    onLeave: () => leaveShared(),
 });
 
-function tellShared(message, detail) {
-    const box = {type: 'info', title: TITLE, message, detail, buttons: ['OK'], noLink: true};
-    return win ? dialog.showMessageBox(win, box) : dialog.showMessageBox(box);
+// What the app's own page has to show about it: the title bar of an open factory, the question, a message. It only goes
+// from here to the page (web/src/sharedview.jsx, web/src/main.jsx). The page answers through /__window/ (harden above).
+// The link holds the friend's key, so it stays here, in pending.
+const ui = {view: null, ask: null, notice: null};
+let pending = null; // {id, link}: waits for the answer to ui.ask
+
+function sendShared() {
+    if (!win) return;
+    // While a page loads this waits for it, and did-finish-load sends it again.
+    win.webContents.executeJavaScript(`window.satiscopeShared = ${JSON.stringify(ui)}; window.dispatchEvent(new Event('satiscope-shared')); 0`).catch(() => {});
+}
+
+function pushShared(patch) {
+    Object.assign(ui, patch);
+    if (!ui.view) shared.close();
+    shared.show(ui.view && !ui.ask && !ui.notice); // never over the app's own question
+    sendShared();
+}
+
+const leaveShared = () => pushShared({view: null});
+
+async function tellShared(message, detail) {
+    if (win) return pushShared({view: null, notice: {message, detail}});
+    await dialog.showMessageBox({type: 'info', title: TITLE, message, detail, buttons: ['OK'], noLink: true});
 }
 
 /** POST to the companion's own API, as its page would. */
@@ -453,12 +485,15 @@ async function openShared(id) {
     try {
         const f = await askCompanion('open', {id});
         const name = f.name === 'Shared factory' ? 'This factory' : f.name; // never reached yet, so its name is unknown
-        if (f.state === 'gone') await tellShared('This link no longer works.', 'Ask the host for a new one.');
-        else if (f.state !== 'open') await tellShared(`${name} is not shared right now.`, 'You can open it from the world switcher when the host shares it again.');
-        else if (USE_WINDOW) shared.open(f);
-        else openOutside(f.url);
+        if (f.state === 'gone') await tellShared('This link no longer works', 'Ask the host for a new one.');
+        else if (f.state !== 'open') await tellShared(`${name} is not shared right now`, 'You can open it from the world switcher when the host shares it again.');
+        else if (!USE_WINDOW) openOutside(f.url);
+        else if (win) {
+            shared.open(win, f);
+            pushShared({view: {id: f.id, name: f.name, host: f.host}});
+        }
     } catch (e) {
-        await tellShared('Could not open the shared factory.', e.message);
+        await tellShared('Could not open the shared factory', e.message);
     }
 }
 
@@ -469,22 +504,49 @@ async function handleLink(link) {
     try {
         const f = await askCompanion('preview', {link});
         if (!f.known) {
-            const box = {
+            if (win) {
+                pending = {id: f.id, link};
+                return pushShared({ask: {id: f.id, host: f.host}}); // addShared or dismissShared goes on from here
+            }
+            const {response} = await dialog.showMessageBox({
                 type: 'question', title: TITLE, noLink: true, defaultId: 1, cancelId: 1,
                 message: 'Add this shared factory?',
                 detail: `It is shared from ${f.host}. Add it only if you know who sent the link.`,
                 buttons: ['Add and open', 'Cancel'],
-            };
-            const {response} = win ? await dialog.showMessageBox(win, box) : await dialog.showMessageBox(box);
+            });
             if (response !== 0) return;
             await askCompanion('add', {link});
         }
         await openShared(f.id);
     } catch (e) {
-        await tellShared('Could not add the shared factory.', e.message);
+        await tellShared('Could not add the shared factory', e.message);
+    } finally {
+        if (!pending) asking = false;
+    }
+}
+
+/** Add and open: only for the factory the question is about. */
+async function addShared(id) {
+    if (!pending || pending.id !== id) return;
+    const {link} = pending;
+    pending = null;
+    try {
+        await askCompanion('add', {link});
+        await openShared(id);
+    } catch (e) {
+        await tellShared('Could not add the shared factory', e.message);
     } finally {
         asking = false;
+        pushShared({ask: null});
     }
+}
+
+function dismissShared() {
+    if (!ui.ask) return pushShared({notice: null});
+    if (!pending) return; // already being added
+    pending = null;
+    asking = false;
+    pushShared({ask: null});
 }
 
 // ---- alerts: Windows toasts ----
@@ -495,6 +557,7 @@ function openTarget(hash) {
     // #show=<alert> becomes the app's map route, which hands the alert on to the map page
     const url = `${ORIGIN}/${hash.replace(/^#show=/, '#/map?show=')}`;
     if (!win) return shell.openExternal(url); // browser mode
+    leaveShared();
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
@@ -504,7 +567,8 @@ function openTarget(hash) {
 function showAlerts(list) {
     // Only a window with focus shows the alert alone. Autostart opens it behind the game, where its own notification
     // (web/src/App.jsx) is not seen until you switch back.
-    if (win && win.isVisible() && win.isFocused()) return;
+    // Under a friend's factory it is not seen either.
+    if (win && win.isVisible() && win.isFocused() && !shared.shown) return;
     const t = toastFor(list);
     if (!t) return;
     const n = new Notification({title: t.title, body: t.body, icon: ICON});
@@ -751,9 +815,11 @@ function createWindow() {
     win.on('page-title-updated', (e) => e.preventDefault());
     // Opened by autostart while the game runs: show it without taking focus from the game.
     win.once('ready-to-show', () => (ATTACH ? win.showInactive() : win.show()));
+    win.webContents.on('did-finish-load', sendShared);
     win.on('close', () => saveBounds(win));
     win.on('closed', () => {
         win = null;
+        shared.close();
         app.quit(); // model windows go with the map
     });
 }

@@ -58,8 +58,8 @@ overlay can't show over exclusive fullscreen. Change its keys and look in **Sett
 
 ## Sharing
 
-Turn sharing on in **Settings > Sharing**, start a tunnel and add a friend. Anyone with the address can view the factory,
-with or without their own link. [Sharing with friends](sharing.md) has the details.
+On the **Multiplayer** page, turn sharing on, start a tunnel and add a friend. Or use **Copy link** at **Anyone with the
+link**: that one is for everybody. [Sharing with friends](sharing.md) has the details.
 
 ## Backups
 <!-- search: restore save copy -->

@@ -105,3 +105,48 @@ test('factories friends share are in the switcher and the Worlds window, with wh
     await expect(page.getByRole('button', {name: 'Open Desert base'})).toBeDisabled();
     expect(asked).toContain('open');
 });
+
+test('in the app: the question before a shared factory is added, and the title bar while one is open', async ({browser, baseURL}) => {
+    const ctx = await browser.newContext({baseURL, userAgent: 'Mozilla/5.0 Chrome/140.0.0.0 Electron/45.5.0 Safari/537.36'});
+    const page = await ctx.newPage();
+    const answers = [];
+    await ctx.route('**/__window/**', (r) => {
+        answers.push(new URL(r.request().url()).pathname);
+        return r.fulfill({status: 204}); // no new page, as when electron/main.cjs cancels it
+    });
+    // What pushShared() in electron/main.cjs runs in the page.
+    const push = (s) => page.evaluate((x) => {
+        window.satiscopeShared = x;
+        window.dispatchEvent(new Event('satiscope-shared'));
+    }, {view: null, ask: null, notice: null, ...s});
+    await page.goto('/');
+    await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
+    const ask = {id: 'aaaaaaaaaaaaaaaa', host: 'quiet-river.trycloudflare.com'};
+    await push({ask});
+    const box = page.getByRole('dialog', {name: 'Add this shared factory?'});
+    await expect(box).toContainText(ask.host);
+    if (process.env.SHOTS) {
+        await page.setViewportSize({width: 720, height: 600});
+        await page.screenshot({path: `${process.env.SHOTS}/ask-720.png`});
+    }
+    await box.getByRole('button', {name: 'Cancel'}).click();
+    await box.getByRole('button', {name: 'Add and open'}).click();
+    await expect.poll(() => answers).toEqual(['/__window/dismiss', `/__window/addshared/${ask.id}`]);
+    await expect(box.getByRole('button', {name: 'Cancel'})).toBeDisabled();
+
+    await push({view: {...ask, name: '<img src=x> base'}});
+    await expect(box).toBeHidden();
+    const bar = page.locator('#titlebar');
+    await expect(bar).toContainText('<img src=x> base');
+    await expect(bar).toContainText(ask.host);
+    await expect(page.locator('#root')).toBeHidden();
+    await bar.getByRole('button', {name: 'Back to your factory'}).click();
+    await expect.poll(() => answers.at(-1)).toBe('/__window/leave');
+
+    await push({notice: {message: 'Kim world is not shared right now', detail: 'Later.'}});
+    await expect(page.locator('#root')).toBeVisible();
+    await expect(bar.getByRole('button', {name: 'Back to your factory'})).toBeHidden();
+    await page.getByRole('dialog', {name: 'Kim world is not shared right now'}).getByRole('button', {name: 'Close'}).last().click();
+    await expect.poll(() => answers.at(-1)).toBe('/__window/dismiss');
+    await ctx.close();
+});

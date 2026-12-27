@@ -1,4 +1,5 @@
-// Sharing card in Settings: switch the share port on and off, the tunnel, friends (invite links) and the share options.
+// Sharing card on the Multiplayer page: switch the share port on and off, the tunnel (and the cloudflared program for it),
+// the link for everyone, friends (invite links) and the share options.
 // Reads GET /api/share (every 5 s while on, 15 s while off); changes go through POST /api/share/*. Errors come as {error}.
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {
@@ -40,6 +41,7 @@ const post = (url, body) => fetch(url, {
         return d;
     });
 
+const EVERYONE = {id: 'everyone'}; // the link that is not a friend's: guests, with the access picked for them
 const NO_ANSWER = 'No answer from the companion. Check that it is running.';
 const DAYS = [1, 3, 7, 14, 30];
 const HOURS = [[0, 'Never'], [1, '1 hour'], [2, '2 hours'], [4, '4 hours'], [8, '8 hours']];
@@ -168,15 +170,14 @@ function AddFriend({expiryDays, onClose, onMade, copy}) {
     );
 }
 
-function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, shareUpdate = null, shareTick = 0, hidePluginRemove = false}) {
+export default function SharingCard() {
     const {message} = AntApp.useApp();
-    const [info, setInfo] = useState(initialInfo);
+    const [info, setInfo] = useState(null);
     const [err, setErr] = useState(null);
     const [addOpen, setAddOpen] = useState(false);
     const [now, setNow] = useState(() => Date.now());
+    const [looking, setLooking] = useState(true); // for cloudflared on this PC
     const checked = useRef(false);
-    const onShareChangeRef = useRef(onShareChange);
-    onShareChangeRef.current = onShareChange;
     const on = !!info?.on;
 
     const load = useCallback(() => fetch('/api/share').then((r) => {
@@ -184,7 +185,6 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
         return r.json();
     }).then((d) => {
         setInfo(d);
-        onShareChangeRef.current?.(d);
         setErr(null);
         setNow(Date.now());
     }).catch(() => setErr(NO_ANSWER)), []);
@@ -195,23 +195,14 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
         return () => clearInterval(t);
     }, [load, on]);
 
-    useEffect(() => {
-        if (shareTick > 0) load();
-    }, [shareTick, load]);
-
     /* Each response is the share info, or {info} for the answers that also carry a link. */
     const apply = useCallback((d) => {
         const next = d?.info ?? d;
-        if (next && 'on' in next) {
-            setInfo(next);
-            onShareChangeRef.current?.(next);
-        }
+        if (next && 'on' in next) setInfo(next);
         return d;
     }, []);
-
-    useEffect(() => {
-        if (shareUpdate) apply(shareUpdate);
-    }, [shareUpdate, apply]);
+    const checkTunnel = useCallback(() => post('/api/share/tunnel', {action: 'check'}).then(apply).catch(() => {}), [apply]);
+    const cf = useCloudflared({onInstalled: checkTunnel, onRemoved: load});
 
     const act = (url, body, ok) => post(url, body).then(apply).then(() => {
         if (ok) message.success(ok);
@@ -224,21 +215,26 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
         .then(() => message.success(ok))
         .catch(() => message.error('Could not copy. Select the text and copy it by hand.'));
 
-    /* Tunnel check once when the card turns on, so the tunnel row knows whether cloudflared was found. */
+    /* The companion looks for cloudflared only when asked. Once per visit, so one installed by hand is found too. */
     useEffect(() => {
-        if (!on) {
-            checked.current = false;
-            return;
-        }
-        if (checked.current) return;
+        if (!info || checked.current) return;
         checked.current = true;
-        post('/api/share/tunnel', {action: 'check'}).then(apply).catch(() => {});
-    }, [on, apply]);
+        if (info.tunnel?.found === true) setLooking(false);
+        else checkTunnel().finally(() => setLooking(false));
+    }, [info, checkTunnel]);
 
-    if (!info) {
+    const failed = (!info && err) || (!cf.info && cf.loadErr);
+    if (failed || !info || !cf.info) {
         return (
             <Card title="Sharing">
-                {err ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span role="alert">{err}</span>}><Button size="small" onClick={load}>Try again</Button></Empty> : <Skeleton active/>}
+                {failed ? (
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span role="alert">{failed}</span>}>
+                        <Button size="small" onClick={() => {
+                            load();
+                            cf.reload();
+                        }}>Try again</Button>
+                    </Empty>
+                ) : <Skeleton active/>}
             </Card>
         );
     }
@@ -256,11 +252,6 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
         })
         .catch((e) => message.error(e.message || NO_ANSWER));
 
-    const removeBtn = !hidePluginRemove && cf?.info?.installed ? (
-        <Button loading={cf.removing || cf.info.busy === 'removing'} disabled={!!cf.info.busy || cf.removing}
-                onClick={cf.confirmRemove}>Remove</Button>
-    ) : null;
-
     const tunnelRow = () => {
         if (running) {
             return (
@@ -274,49 +265,39 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
             );
         }
         if (t.state === 'starting') {
-            return <Row label="Tunnel" hint="Starting the tunnel program."><Tag>Starting</Tag></Row>;
+            return <Row label="Tunnel" last={!on} hint="Starting the tunnel program."><Tag>Starting</Tag></Row>;
         }
-        if (cf?.info?.busy === 'downloading') {
+        if (cf.info.busy === 'downloading') {
             return (
-                <Row label="Tunnel" hint={<CloudflaredProgress progress={cf.info.progress}/>}>
+                <Row label="Tunnel" last={!on} hint={<CloudflaredProgress progress={cf.info.progress}/>}>
                     <Tag>Installing</Tag>
                 </Row>
             );
         }
-        if (cf?.info?.busy === 'removing') {
-            return <Row label="Tunnel" hint="Removing Cloudflare Tunnel."><Tag>Removing</Tag></Row>;
+        if (cf.info.busy === 'removing') {
+            return <Row label="Tunnel" last={!on} hint="Removing Cloudflare Tunnel."><Tag>Removing</Tag></Row>;
         }
-        if (t.found === true) {
+        const problem = cf.error ? <><br/><Typography.Text type="danger" role="alert">{cf.error}</Typography.Text></> : null;
+        const {installed} = cf.info;
+        if (t.found === true || installed) {
             return (
-                <Row label="Tunnel" hint={t.state === 'error' ? t.message : undefined}>
-                    <Tag icon={<BorderOutlined/>}>{t.state === 'error' ? 'Error' : 'Not running'}</Tag>
-                    <Button onClick={() => act('/api/share/tunnel', {action: 'start'}, 'Tunnel starting')}>Start tunnel</Button>
-                    {removeBtn}
-                </Row>
-            );
-        }
-        if (cf?.info?.installed) {
-            return (
-                <Row label="Tunnel" hint={(
+                <Row label="Tunnel" last={!on} hint={(
                     <>
-                        {t.state === 'error' && t.message
-                            ? t.message
-                            : `Cloudflare Tunnel ${cf.info.installed.version} (${formatSize(cf.info.installed.size)}) is installed.`}
-                        {cf.error ? <><br/><Typography.Text type="danger" role="alert">{cf.error}</Typography.Text></> : null}
+                        {t.state === 'error' && t.message ? t.message
+                            : installed ? <>Cloudflare Tunnel <span className="num">{installed.version}</span>, <span className="num">{formatSize(installed.size)}</span></>
+                                : 'Using cloudflared installed on this PC.'}
+                        {problem}
                     </>
                 )}>
                     <Tag icon={<BorderOutlined/>}>{t.state === 'error' ? 'Error' : 'Not running'}</Tag>
-                    {removeBtn}
+                    {on && t.found === true ? <Button onClick={() => act('/api/share/tunnel', {action: 'start'}, 'Tunnel starting')}>Start tunnel</Button> : null}
+                    {installed ? <Button loading={cf.removing} disabled={!!cf.info.busy} onClick={cf.confirmRemove}>Remove</Button> : null}
                 </Row>
             );
         }
+        if (looking) return <Row label="Tunnel" last={!on} hint="Looking for cloudflared on this PC."/>;
         return (
-            <Row label="Tunnel" hint={(
-                <>
-                    {t.state === 'error' && t.message ? t.message : 'cloudflared was not found on this PC.'}
-                    {cf?.error ? <><br/><Typography.Text type="danger" role="alert">{cf.error}</Typography.Text></> : null}
-                </>
-            )}>
+            <Row label="Tunnel" last={!on} hint={<>{t.state === 'error' && t.message ? t.message : 'cloudflared was not found on this PC.'}{problem}</>}>
                 <CloudflaredInstallButton cf={cf}/>
                 <Button href={GUIDE} target="_blank" rel="noopener noreferrer">Open setup guide</Button>
             </Row>
@@ -331,21 +312,31 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
     return (
         <>
             <Card title="Sharing">
-                <Row label="Share with friends" last={!on}
+                <Row label="Share with friends"
                      hint={on ? onHint : 'Friends see your live factory in a browser. Sharing stops when you turn it off or close Satiscope.'}>
                     <Switch aria-label="Share with friends" checked={on}
                             onChange={(v) => act(v ? '/api/share/start' : '/api/share/stop', {})}/>
                 </Row>
-                {on ? tunnelRow() : null}
+                {tunnelRow()}
                 {on && !running ? <AddressRow address={info.address} save={(url) => act('/api/share/address', {url: url?.trim() || null}, 'Address saved')}/> : null}
                 {on ? (
                     <>
-                        <Row label="Anyone with the address" hint={info.guestAccess === 'board'
+                        <Row label="Anyone with the link" hint={info.guestAccess === 'board'
                             ? 'They can change the Work list, signed Guest. Back to Viewer when sharing stops.'
                             : 'They see your factory and player positions. Friend links add their own name and access.'}>
-                            <Segmented aria-label="Anyone with the address" value={info.guestAccess ?? 'read'}
+                            <Segmented aria-label="Anyone with the link" value={info.guestAccess ?? 'read'}
                                        options={[{label: 'Viewer', value: 'read'}, {label: 'Editor', value: 'board'}]}
                                        onChange={(access) => act('/api/share/guests', {access})}/>
+                            <Button icon={<CopyOutlined/>} disabled={!info.address} aria-label="Copy link for everyone"
+                                    onClick={() => getLink(EVERYONE, 'link')}>Copy link</Button>
+                            {info.lastingGuestLink ? (
+                                <Dropdown trigger={['click']} placement="bottomRight" menu={{
+                                    items: [{key: 'rotate', label: 'Make new link'}],
+                                    onClick: () => getLink(EVERYONE, 'rotate'),
+                                }}>
+                                    <Button type="text" icon={<EllipsisOutlined/>} aria-label="Actions for the link for everyone"/>
+                                </Dropdown>
+                            ) : null}
                         </Row>
                         <Flex justify="space-between" align="center" style={{marginTop: 16, marginBottom: 8}}>
                             <Typography.Text strong>Friends</Typography.Text>
@@ -387,7 +378,7 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
                                                onClick: ({key}) => {
                                                    if (key === 'rotate') getLink(i, 'rotate');
                                                    else act('/api/share/revoke', {id: i.id}, info.guestAccess === 'board'
-                                                       ? `${i.name} revoked. Anyone with the address can still edit Work.` : `${i.name} revoked`);
+                                                       ? `${i.name} revoked. Anyone with the link can still edit Work.` : `${i.name} revoked`);
                                                },
                                            }}>
                                                <Button type="text" size="small" icon={<EllipsisOutlined/>} aria-label={`Actions for ${i.name}`}/>
@@ -413,26 +404,7 @@ function SharingCardView({cf, ownsConfirm, initialInfo = null, onShareChange, sh
                     </>
                 ) : null}
             </Card>
-            {ownsConfirm ? <CloudflaredConfirmModal cf={cf}/> : null}
+            <CloudflaredConfirmModal cf={cf}/>
         </>
     );
-}
-
-function StandaloneSharingCard(props) {
-    const [shareUpdate, setShareUpdate] = useState(null);
-    const [shareTick, setShareTick] = useState(0);
-    const cf = useCloudflared({
-        onInstalled: async () => {
-            const d = await post('/api/share/tunnel', {action: 'check'}).catch(() => null);
-            if (d) setShareUpdate(d);
-            setShareTick((n) => n + 1);
-        },
-        onRemoved: () => setShareTick((n) => n + 1),
-    });
-    return <SharingCardView {...props} cf={cf} ownsConfirm shareUpdate={shareUpdate} shareTick={shareTick}/>;
-}
-
-export default function SharingCard(props) {
-    if (props?.cf) return <SharingCardView {...props} ownsConfirm={false}/>;
-    return <StandaloneSharingCard {...props}/>;
 }

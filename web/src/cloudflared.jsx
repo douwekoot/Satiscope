@@ -1,5 +1,5 @@
 // Shared client state and UI for the built-in Cloudflare Tunnel system plugin (/api/system/cloudflared).
-// Used by both the Multiplayer page and the Sharing card in Settings.
+// Used by the Sharing card on the Multiplayer page.
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {App as AntApp, Button, Flex, Modal, Progress, Typography} from 'antd';
 import {Tabler} from './tabler.jsx';
@@ -173,15 +173,15 @@ export function useCloudflared({onInstalled, onRemoved} = {}) {
     };
 }
 
-export function CloudflaredInstallButton({cf, primary = false, label = 'Install Cloudflare Tunnel'}) {
+export function CloudflaredInstallButton({cf}) {
     if (!cf?.info?.supported) return null;
     const busy = !!cf.info.busy;
     const loading = cf.checking || cf.startingInstall || cf.info.busy === 'checking';
     return (
-        <Button type={primary ? 'primary' : 'default'} icon={<Tabler name="download" size={14}/>}
+        <Button icon={<Tabler name="download" size={14}/>}
                 loading={loading} disabled={busy || cf.checking || cf.startingInstall}
                 onClick={cf.checkAndConfirm}>
-            {label}
+            Install Cloudflare Tunnel
         </Button>
     );
 }

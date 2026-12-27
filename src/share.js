@@ -13,6 +13,8 @@
 //  - Anyone with that address is a guest: they see the followed world and, only while the host has picked Editor, may
 //    write the Work board. A friend's invite link gives a cookie with its own name and scope. Guests never get
 //    inventories or plugin data, and Editor is never saved: it is Viewer again when sharing stops.
+//  - The link for everyone (GENERAL) follows the tunnel but gives nothing more than the bare address does: opening it
+//    makes no session and no cookie. It exists only once the host has copied it.
 //  - Replies are fixed strings, never an error message from the code.
 import http from 'node:http';
 import zlib from 'node:zlib';
@@ -24,7 +26,7 @@ import {forecastOf} from './forecast.js';
 import {boardEvent} from './board.js';
 import {MAX_BODY_BYTES} from './boardlimits.js';
 import {dpapiProtectAsync, dpapiUnprotectAsync} from './updater.js';
-import {DIRECTORY, TUNNEL_HOST, buildRecord, hostKeys, keyOf, slotOf} from './directory.js';
+import {DIRECTORY, MAX_ENTRIES, TUNNEL_HOST, buildRecord, hostKeys, keyOf, slotOf} from './directory.js';
 
 export const SHARE_DEFAULTS = {
     port: 8092, // the share listener (127.0.0.1)
@@ -44,7 +46,8 @@ const COOKIE_DAYS = 400; // browsers keep no cookie longer, so no session either
 // expiresAt null: no end date. Anything else that is not a date in the future counts as expired.
 const isExpired = (inv, t) => inv.expiresAt !== null && !(t <= inv.expiresAt);
 const OPEN_BY_MS = DAY; // an invite link must be opened within 24 h of being made (or renewed)
-const MAX_INVITES = 20;
+const GENERAL = 'everyone'; // the id of the link for guests, beside the invites
+const MAX_INVITES = MAX_ENTRIES - 1; // the link for everyone takes a place in the directory too
 const MAX_SESSIONS = 3; // per invite; the oldest is dropped
 const IN_USE_MS = 60000; // a session seen this recently is open somewhere (the app asks every 3 s)
 const MAX_STREAMS = 3; // per session (per address for guests)
@@ -172,6 +175,7 @@ export class ShareGate {
         this.address = null; // { url, host, tunnel }
         this.manual = null; // the address set by hand: a tunnel's own one takes its place only while the tunnel runs
         this.invites = new Map();
+        this.general = null; // the link for everyone: an invite's token fields, without a name or sessions
         this.sessions = new Map(); // sha(session token) -> { inviteId, createdAt, lastSeen }
         this.streams = new Set();
         this.buckets = new Map();
@@ -195,6 +199,7 @@ export class ShareGate {
             const raw = JSON.parse(readFileSync(this.file, 'utf8'));
             for (const i of raw.invites || []) this.invites.set(i.id, i);
             for (const s of raw.sessions || []) this.sessions.set(s.hash, {inviteId: s.inviteId, createdAt: s.createdAt, lastSeen: s.lastSeen || 0, host: s.host});
+            if (raw.general?.tokenHash) this.general = {...raw.general, id: GENERAL, expiresAt: null};
             this.savedKey = raw.hostKey ?? null;
             this.seq = raw.seq || 0;
             this.lastTo = raw.lastTo ?? null;
@@ -212,6 +217,7 @@ export class ShareGate {
                 version: 1,
                 address: this.manual ? {url: this.manual.url, host: this.manual.host} : null,
                 invites: [...this.invites.values()],
+                general: this.general,
                 sessions: [...this.sessions].map(([hash, s]) => ({hash, inviteId: s.inviteId, createdAt: s.createdAt, lastSeen: s.lastSeen, host: s.host})),
                 hostKey: this.savedKey, seq: this.seq, lastTo: this.lastTo,
             }), {mode: 0o600});
@@ -235,6 +241,7 @@ export class ShareGate {
             addressFromTunnel: !!this.address?.tunnel,
             offAt: this.offAt,
             guestAccess: this.guestAccess,
+            lastingGuestLink: this.#lasting(),
             directoryError: this.publishError,
             options: {...this.opts},
             tunnel: this.#tunnelInfo(),
@@ -276,9 +283,19 @@ export class ShareGate {
         this.#save();
     }
 
+    /** Can the join page open this address? */
+    #joinable() {
+        return !!this.joinPage && !!this.address?.url.startsWith('https:') && TUNNEL_HOST.test(this.address.host);
+    }
+
+    /** Does a link made now follow to the next address? */
+    #lasting() {
+        return !!this.directory && this.#joinable();
+    }
+
     #link(tok) {
         const a = this.address;
-        if (this.joinPage && a?.url.startsWith('https:') && TUNNEL_HOST.test(a.host)) {
+        if (this.#joinable()) {
             const h = this.directory && this.keys ? `h=${this.keys.id}&` : '';
             return `${this.joinPage}#${h}to=${a.host}&t=${tok}`;
         }
@@ -306,6 +323,18 @@ export class ShareGate {
         return {id: inv.id, link: this.#link(tok)};
     }
 
+    // An invite, or the link for everyone, which rotate() keeps once it has a token.
+    #entry(id) {
+        const inv = id === GENERAL ? this.general ?? {id, expiresAt: null} : this.invites.get(id);
+        if (!inv) throw new RangeError('Unknown invite');
+        return inv;
+    }
+
+    #live() {
+        const t = this.now();
+        return [...this.invites.values()].filter((i) => i.slot && !isExpired(i, t));
+    }
+
     // The token stays in memory and, encrypted for this Windows user, on disk, so the host can copy the link again.
     async #keep(inv, tok) {
         this.tokens.set(inv.id, tok);
@@ -326,13 +355,14 @@ export class ShareGate {
 
     /**
      * The invite's current link again, open for another 24 h. An invite whose token cannot be read back (made before
-     * links were kept) gets a new one: `renewed`, and the old link stops working.
+     * links were kept) gets a new one: `renewed`, and the old link stops working. The link for everyone is made here
+     * the first time, and is the plain address where no link can follow it.
      */
     async link(id) {
-        const inv = this.invites.get(id);
-        if (!inv) throw new RangeError('Unknown invite');
+        const inv = this.#entry(id);
         if (isExpired(inv, this.now())) throw new RangeError(EXPIRED);
         if (!this.address) throw new RangeError('Start a tunnel or set an address first');
+        if (id === GENERAL && !this.#lasting()) return {id, link: this.address.url};
         let tok = this.tokens.get(id);
         if (!tok && inv.tokenEnc) {
             try {
@@ -341,7 +371,11 @@ export class ShareGate {
                 throw new RangeError('The link could not be read. Make a new link.');
             }
         }
-        if (!tok || sha(tok) !== inv.tokenHash) return {...await this.rotate(id), renewed: true};
+        if (!tok || sha(tok) !== inv.tokenHash) {
+            const first = !inv.tokenHash;
+            const made = await this.rotate(id);
+            return first ? made : {...made, renewed: true};
+        }
         inv.openBy = this.now() + OPEN_BY_MS;
         if (!inv.slot) { // made before links had a slot
             inv.slot = slotOf(tok);
@@ -358,9 +392,13 @@ export class ShareGate {
      * end date: nothing else would ever end the session of someone who got hold of the old link.
      */
     async rotate(id) {
-        const inv = this.invites.get(id);
-        if (!inv) throw new RangeError('Unknown invite');
+        const inv = this.#entry(id);
         if (isExpired(inv, this.now())) throw new RangeError(EXPIRED);
+        if (id === GENERAL) {
+            if (!this.#lasting()) throw new RangeError('Start a tunnel first');
+            if (this.#live().length >= MAX_ENTRIES) throw new RangeError('Revoke a friend link first'); // 20 from before 1.1
+            this.general = inv;
+        }
         const tok = token();
         if (inv.expiresAt === null) this.#signOut(id);
         inv.tokenHash = sha(tok);
@@ -391,7 +429,7 @@ export class ShareGate {
         this.#save();
     }
 
-    /** Publish the address for every live invite. Calls while one runs are folded into one more run. */
+    /** Publish the address for every live invite and the link for everyone. Calls while one runs are folded into one more run. */
     publish() {
         if (!this.directory) return Promise.resolve();
         if (this.publishing) {
@@ -411,11 +449,11 @@ export class ShareGate {
     async #publishOnce() {
         const a = this.address;
         if (a && TUNNEL_HOST.test(a.host)) this.lastTo = a.host;
-        if (!this.lastTo || (!this.invites.size && !this.seq)) return; // seq: something was published once
+        if (!this.lastTo || (!this.invites.size && !this.general && !this.seq)) return; // seq: something was published once
         try {
             await this.#hostKey();
             if (!this.keys) throw new Error('key');
-            const live = [...this.invites.values()].filter((i) => i.slot && !isExpired(i, this.now()));
+            const live = [...this.#live(), ...(this.general?.slot ? [this.general] : [])].slice(0, MAX_ENTRIES); // friends first
             const what = `${this.lastTo}|${live.map((i) => i.slot).sort().join(',')}`;
             // Written again once a day, since the directory drops a record nobody renews for 30 days.
             if (what === this.published && this.now() - this.publishedAt < DAY) return;
@@ -436,7 +474,7 @@ export class ShareGate {
             }
             throw new Error('refused');
         } catch {
-            this.publishError = 'Could not update the friend links. Links made at an earlier address may not work yet.';
+            this.publishError = 'Could not update the satiscope.app links. Links made at an earlier address may not work yet.';
             this.retryTimer = setTimeout(() => this.publish(), Math.min(3600000, 60000 * 2 ** this.publishFails++));
             this.retryTimer.unref?.();
         }
@@ -781,7 +819,10 @@ export class ShareGate {
             if (!json || !this.#sameOrigin(req)) return fixed(res, 403, 'This link does not work');
             const b = await this.#readBody(req, 512);
             const t = this.now();
-            const inv = b && typeof b.t === 'string' && b.t.length <= 64 ? [...this.invites.values()].find((i) => i.tokenHash === sha(b.t)) : null;
+            const hash = b && typeof b.t === 'string' && b.t.length <= 64 ? sha(b.t) : null;
+            // The link for everyone: the page then loads as it does for anyone with the address. A friend keeps their cookie.
+            if (hash && hash === this.general?.tokenHash) return jsonReply(res, {ok: true});
+            const inv = hash ? [...this.invites.values()].find((i) => i.tokenHash === hash) : null;
             // With the directory a link is opened again after the address changed (a new origin has no cookie), so
             // the 24 h then limits only the first opening of each token.
             const late = !(this.directory && inv?.tokenOpened) && t > inv?.openBy;

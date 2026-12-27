@@ -9,7 +9,7 @@ export const DIRECTORY = 'https://satiscope-links-j4wzfm7m3a-ez.a.run.app'; // s
 // The only hosts a friend link may lead to. site/join/join.js holds the same rule.
 export const TUNNEL_HOST = /^(?:[a-z0-9-]+\.trycloudflare\.com|[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(?::(?:8443|10000))?)$/;
 
-const MAX_ENTRIES = 20;
+export const MAX_ENTRIES = 20;
 export const MAX_RECORD_BYTES = 12 * 1024;
 const PADDED = 128; // every address is padded to this, so the ciphertext does not give its length away
 

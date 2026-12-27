@@ -41,7 +41,6 @@ import {withContext} from '../contextmenu.jsx';
 import {useMapDetail} from '../map/areaicon.jsx';
 import {DETAIL0, PROBLEM_TYPES, RANGES} from '../map/zoom.js';
 import {MOTION0, MOTION_OPTIONS, useMotion} from '../motion.js';
-import SharingCard from './SharingCard.jsx';
 
 const post = (url, body) => fetch(url, {
     method: 'POST',
@@ -977,7 +976,6 @@ const SECTIONS = [
     {key: 'updates', label: 'Updates', View: UpdatesSection},
     {key: 'backups', label: 'Backups', View: BackupsSection},
     {key: 'repair', label: 'Save repair', View: RepairSection},
-    {key: 'sharing', label: 'Sharing', View: SharingCard},
     {key: 'history', label: 'History', View: HistorySection},
     {key: 'cache', label: 'Cache', View: CacheSection},
     {key: 'forecast', label: 'Power forecast', View: ForecastSection},

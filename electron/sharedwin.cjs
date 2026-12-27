@@ -1,10 +1,12 @@
-// A friend's factory in its own window: the one place where the app shows a page that is not from this PC.
+// A friend's factory inside the app's window: the one place where the app shows a page that is not from this PC.
 // Rules, don't weaken:
 //  - Its own session per factory: no cookies, storage or permissions shared with the app's own pages.
 //  - It loads the friend's address and nothing else: no other site, no server on this PC (the companion, FRM), no
-//    pop-ups, no downloads, and it never opens the browser.
-//  - It is a normal framed window. Its title is set here, with the address, and the page cannot change it.
-//  - No preload, sandboxed, like every window here.
+//    pop-ups, no message boxes, no downloads, and it never opens the browser.
+//  - It is a view of its own below the app's title bar. The bar is the app's page (web/src/main.jsx): it names the
+//    address and has the way back. The friend's page cannot cover, move or change it, so no full screen either.
+//  - It is hidden while the app itself asks or says something (main.cjs, pushShared).
+//  - No preload, sandboxed, like every page here.
 'use strict';
 
 // A satiscope:// link as Windows passes it on. Any website can open one, so src/friendfactories.js checks it again.
@@ -24,14 +26,25 @@ const sameOrigin = (url, origin) => {
     }
 };
 
-class SharedWindows {
-    /** @param electron {BrowserWindow, session}; options: icon, background, webPreferences, onFail(name) */
-    constructor({BrowserWindow, session}, options) {
-        this.BrowserWindow = BrowserWindow;
+const BAR = 32; // the title bar (--titlebar-h in web/src/styles.css)
+const EDGE = 5; // left free, so the frameless window can still be resized by its edges
+const RESIZED = ['resize', 'maximize', 'unmaximize', 'restore'];
+
+/** Where the view goes in a window of this content size. */
+function boundsIn([width, height], maximized) {
+    const edge = maximized ? 0 : EDGE;
+    return {x: edge, y: BAR, width: Math.max(0, width - 2 * edge), height: Math.max(0, height - BAR - edge)};
+}
+
+class SharedView {
+    /** @param electron {WebContentsView, session}; options: background, webPreferences, onFail(name), onLeave() */
+    constructor({WebContentsView, session}, options) {
+        this.WebContentsView = WebContentsView;
         this.session = session;
         this.options = options;
         this.origins = new Map(); // session -> the one origin it may load
-        this.windows = new Map(); // factory id -> window
+        this.current = null; // {id, name, view, win, layout}
+        this.shown = false;
     }
 
     /** Is this page a friend's? Then it gets these rules, and none of the app's own handlers. */
@@ -47,7 +60,13 @@ class SharedWindows {
         contents.on('will-frame-navigate', (e) => stay(e, e.url));
         contents.on('will-redirect', stay);
         contents.on('will-attach-webview', (e) => e.preventDefault());
+        contents.on('content-bounds-updated', (e) => e.preventDefault()); // moveTo and resizeTo would move the app
         contents.setWindowOpenHandler(() => ({action: 'deny'}));
+        contents.on('before-input-event', (e, input) => {
+            if (input.type !== 'keyDown' || !input.alt || input.control || input.key !== 'ArrowLeft') return;
+            e.preventDefault();
+            this.options.onLeave();
+        });
     }
 
     #session(id, origin) {
@@ -55,48 +74,67 @@ class SharedWindows {
         const known = this.origins.has(s);
         this.origins.set(s, origin);
         if (known) return s;
-        s.setPermissionRequestHandler((_c, _p, cb) => cb(false));
+        s.setPermissionRequestHandler((_c, _p, cb) => cb(false)); // full screen too: it would cover the title bar
         s.setPermissionCheckHandler(() => false);
         s.setDevicePermissionHandler(() => false);
         s.on('will-download', (e) => e.preventDefault());
         s.webRequest.onBeforeRequest((d, cb) => cb({cancel: !(sameOrigin(d.url, this.origins.get(s)) || /^(data|blob):/.test(d.url))}));
-        // The page must not take this for the app's own window, which has the app's title bar.
+        // The page must not take this for the app's own page, which draws the title bar.
         s.setUserAgent(s.getUserAgent().split(' ').filter((x) => !/^(electron|satiscope)\//i.test(x)).join(' '));
         return s;
     }
 
-    open({id, name, host, url}) {
-        const origin = new URL(url).origin;
-        const session = this.#session(id, origin);
-        let win = this.windows.get(id);
-        if (!win) {
-            win = new this.BrowserWindow({
-                width: 1400, height: 900, minWidth: 720, minHeight: 480,
-                icon: this.options.icon, backgroundColor: this.options.background, autoHideMenuBar: true,
-                webPreferences: {...this.options.webPreferences, session},
-            });
-            this.windows.set(id, win);
-            win.on('page-title-updated', (e) => e.preventDefault());
-            win.on('closed', () => this.windows.delete(id));
-            win.webContents.on('did-fail-load', (_e, code, _text, _url, mainFrame) => {
-                if (!mainFrame || code === -3) return; // -3: replaced by another load
-                win.close();
-                this.options.onFail(name);
-            });
-        }
-        win.setTitle(`${host}: ${name}`);
-        if (win.isMinimized()) win.restore();
-        win.focus();
-        win.loadURL(url).catch(() => { /* did-fail-load says so */
+    /** Show a factory in this window, in place of the one that was there. */
+    open(win, {id, name, url}) {
+        this.close();
+        const session = this.#session(id, new URL(url).origin);
+        const view = new this.WebContentsView({webPreferences: {...this.options.webPreferences, session, disableDialogs: true}});
+        const layout = () => view.setBounds(boundsIn(win.getContentSize(), win.isMaximized()));
+        const mine = this.current = {id, name, view, win, layout};
+        view.setBackgroundColor(this.options.background);
+        view.setVisible(false);
+        const contents = view.webContents;
+        const fail = () => {
+            if (this.current === mine) this.options.onFail(name);
+        };
+        contents.on('did-fail-load', (_e, code, _text, _url, mainFrame) => mainFrame && code !== -3 && fail()); // -3: replaced by another load
+        contents.on('render-process-gone', fail);
+        contents.on('destroyed', () => this.current === mine && this.options.onLeave()); // window.close() in the page
+        win.contentView.addChildView(view);
+        layout();
+        for (const e of RESIZED) win.on(e, layout);
+        contents.loadURL(url).catch(() => { /* did-fail-load says so */
         });
-        return win;
     }
 
-    /** Removed from the list: close its window and forget its cookies. */
+    /** Put it on screen, or away while the app itself has something to say. */
+    show(on) {
+        const c = this.current;
+        on = !!on && !!c;
+        if (on === this.shown) return;
+        this.shown = on;
+        if (!c || c.win.isDestroyed()) return;
+        c.view.setVisible(on);
+        (on ? c.view : c.win).webContents?.focus();
+    }
+
+    close() {
+        const c = this.current;
+        if (!c) return;
+        this.show(false);
+        this.current = null; // first: the page's own events no longer count
+        if (!c.win.isDestroyed()) {
+            for (const e of RESIZED) c.win.off(e, c.layout);
+            c.win.contentView.removeChildView(c.view);
+        }
+        c.view.webContents?.close(); // a view's page is not closed with its window
+    }
+
+    /** Removed from the list: forget its cookies. */
     async forget(id) {
-        this.windows.get(id)?.close();
+        if (this.current?.id === id) this.options.onLeave();
         await this.session.fromPartition(`persist:shared-${id}`).clearStorageData();
     }
 }
 
-module.exports = {SharedWindows, linkIn};
+module.exports = {SharedView, linkIn, boundsIn};

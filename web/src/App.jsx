@@ -40,6 +40,7 @@ import {C, themeConfig} from './theme.js';
 import {ServerHead, TABS as SERVER_TABS, useServerTab} from './server/shared.jsx';
 import {CompanionProvider, useCompanion, useRestartCountdown} from './companion.jsx';
 import GuestNote from './guestbar.jsx';
+import SharedView from './sharedview.jsx';
 import AppOffer from './appoffer.jsx';
 import ShareBanner from './sharebanner.jsx';
 import {NoSaves, noWorlds, postWorld, StatusLine, WorldsModal, WorldSwitcher} from './worlds.jsx';
@@ -610,6 +611,7 @@ export default function App() {
         <ConfigProvider theme={themeConfig}>
             <AntApp message={{maxCount: 3}} notification={{placement: 'bottomRight'}}>
                 <Motion/>
+                <SharedView/>
                 <ErrorBoundary><CompanionProvider><Shell/><RightClickMenu/><RestartOverlay/></CompanionProvider></ErrorBoundary>
             </AntApp>
         </ConfigProvider>
