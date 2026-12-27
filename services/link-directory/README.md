@@ -37,4 +37,4 @@ The script stops when there is no active spend cap on Cloud Run for this project
 - 5 new hosts a day. All visitors together: 500 new hosts a day.
 - Records nobody renews are deleted after 30 days.
 
-When a limit is reached or the service is off, links use the address they were made with. Someone with many addresses can still use up the day, or keep the service busy until the spend cap is reached (about 13 hours of constant use at 1 euro). That costs no more, but links do not follow a new address until the limit ends.
+When a limit is reached or the service is off, links use the address they were made with. Someone with many addresses can still use up the day, or keep the service busy until the spend cap is reached (about 13 hours of constant use at 1 euro). That costs no more, but links do not follow a new address until the limit ends. The host can copy a link again: a copied link holds the current address.

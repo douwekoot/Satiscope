@@ -82,11 +82,10 @@ Other:
 
 1. Announce the release (Douwe).
 2. Fix what players report.
-3. Put the link service for friend links online.
-4. Publish the website redesign.
-5. Next release, with friend links switched on. Signed if SignPath has approved.
-6. Linux and Steam Deck.
-7. Prometheus endpoint.
+3. Publish the website redesign.
+4. Next release, with friend links switched on. Signed if SignPath has approved.
+5. Linux and Steam Deck.
+6. Prometheus endpoint.
 
 ## Roadmap rows
 

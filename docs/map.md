@@ -9,7 +9,7 @@ Drag to move and scroll to zoom. Zoomed out, each area is one icon with its numb
 machines, belts and pipes.
 
 The search box finds areas, machines, trains, stations and pins. **Problems only** hides the rest. **Colour map** and
-**Dark map** change the background.
+**Dark map** change the background. **Go to player** moves the map to you, and **Follow player** keeps it there.
 
 ## Layers and filters
 
@@ -22,7 +22,8 @@ machines, generators and resource nodes.
 **Pin** adds a note at a place. **Draw / Area** adds rectangles, ellipses, lines, arrows, text and your own areas. A pin
 or drawing can have Work tasks.
 
-Pins, drawings and colours stay on your PC and are kept per world.
+Pins, drawings and colours stay on your PC and are kept per world. **Export pins** and **Import pins** move pins to
+another PC.
 
 ## Areas and floors
 

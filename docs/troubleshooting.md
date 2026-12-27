@@ -16,7 +16,8 @@ Check that:
 2. The Ficsit Remote Monitoring (FRM) mod is installed.
 3. FRM's web server is on, at port 8080.
 
-Running the installer again with the game boxes ticked sets up the mod and its web server.
+Running the installer again with the game boxes ticked sets up the mod and its web server. If it can't change the game's
+settings, open **Options > Mods > Ficsit Remote Monitoring** in Satisfactory and turn on the web server's autostart there.
 
 ## No world map behind the markers
 <!-- search: black background missing image -->
@@ -32,12 +33,12 @@ The data comes from a save. Fuses and power history need the mod and the running
 <!-- search: alerts windows sound popup -->
 
 Notifications only show while Satiscope is running and its window is not in front. Turn each kind on or off in
-**Settings > Alerts**.
+**Settings > Alerts**. Quiet hours there hold them back. **Test alert** shows one right away.
 
 ## The minimap overlay doesn't show
 <!-- search: fullscreen borderless ctrl alt m -->
 
-Press `Ctrl+Alt+M`. Set the game to windowed or borderless, because the overlay can't show over exclusive fullscreen.
+Press `Ctrl+Alt+M`, or the keys you chose in **Settings > Overlay**. Set the game to windowed or borderless, because the overlay can't show over exclusive fullscreen.
 
 ## The Doctor doesn't list a slow line
 <!-- search: missing diagnosis -->
@@ -51,6 +52,10 @@ A line has to be slow for two minutes before the Doctor lists it.
 - Sharing turns itself off after 4 hours by default, and it is off after a restart.
 <!-- join page off -->
 - A new Cloudflare quick tunnel has a new address, so friends need a new link.
+<!-- join page end -->
+<!-- join page on -->
+- If your tunnel has a new address and the [link service is off](sharing.md#when-the-link-service-is-off), use **Copy
+  link** and send the link again.
 <!-- join page end -->
 
 See [Sharing with friends](sharing.md#what-a-friend-sees-when-it-ends).

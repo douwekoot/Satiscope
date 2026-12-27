@@ -13,8 +13,8 @@ Most settings are on the **Settings** page. A few are only in the settings file.
 | `world`              | Start automatically only for this world.                         |
 | `host`               | FRM's address, `http://127.0.0.1:8080` by default.               |
 | `port`               | Satiscope's port, 8091 by default.                               |
-| `interval`           | Seconds between readings, at least 5.                            |
-| `saveDir`            | Another folder with save files.                                  |
+| `interval`           | Seconds between readings, 10 by default and at least 5.          |
+| `saveDir`            | Another folder with save files. **All worlds** can set it too.   |
 | `app`                | `false` opens Satiscope in your browser, with a tray icon.       |
 | `areas.hubName`      | Name of your main factory.                                       |
 | `areas.stockFloor`   | Floor of the main factory that outposts deliver to.              |

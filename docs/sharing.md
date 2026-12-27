@@ -7,8 +7,9 @@ from your PC and only updates while your game runs.
 ## Turning it on
 <!-- search: enable start tunnel stop share -->
 
-1. Open **Multiplayer**, or **Settings > Sharing**, and turn sharing on.
-2. Pick a tunnel. It carries friends' requests to your PC.
+1. Open **Settings > Sharing** and turn on **Share with friends**. The **Multiplayer** page has the same controls once
+   the Cloudflare program is installed.
+2. Press **Start tunnel**, or [set up another tunnel](#picking-a-tunnel). It carries friends' requests to your PC.
 3. [Add a friend](#adding-a-friend) and send them the link.
 
 Sharing is off at every start, so turn it on again after a restart. While it is on, a strip at the top of the app says so
@@ -26,8 +27,8 @@ and has a **Stop sharing** button.
 ### Cloudflare quick tunnel
 <!-- search: cloudflared download remove uninstall -->
 
-Satiscope starts `cloudflared` with one button. If it is not on your PC, install it from the Multiplayer tab or
-**Settings > Sharing**.
+Satiscope starts `cloudflared` with one button. If it is not on your PC, install it on the **Multiplayer**
+page or in **Settings > Sharing**.
 
 - **Check** asks GitHub for the newest release and shows its version and size. Nothing is downloaded until you confirm.
 - The program comes from `github.com/cloudflare/cloudflared`. Its size, SHA-256 checksum and Cloudflare's signature are
@@ -39,25 +40,29 @@ Friends see changes every 3 seconds, because this tunnel has no live stream.
 
 ### Tailscale Funnel
 
-Funnel gives a free public address on port 443, 8443 or 10000. Set the address by hand in Satiscope. A quick tunnel takes
-its place only while that tunnel runs.
+Funnel gives a free public address on port 443, 8443 or 10000. Point it at `http://127.0.0.1:8092`, then enter the
+address in **Settings > Sharing**, under **Use another address**. While a
+quick tunnel runs, its address is used and that field is hidden.
 
 A Funnel address is listed in public certificate logs, so strangers can find it.
 
 ### Tailscale sharing
 
-Your PC serves the share port with Tailscale Serve. Tailscale's own invite links last up to 30 days.
+Your PC serves the share port, `http://127.0.0.1:8092`, with Tailscale Serve. Enter its address under **Use another
+address** too. Tailscale's own invite links last up to 30 days.
 
 ## Adding a friend
 <!-- search: invite link expire copy permission -->
 
-1. Give the friend a name of up to 40 characters.
+1. Press **Add friend** and enter a name of up to 40 characters. "Guest" and "Host" are taken.
 2. Choose **View**, or **View and edit Work**.
-3. Choose how many days the link is valid, from 1 to 30. The default is 7.
+3. Choose how many days the link is valid: 1, 3, 7, 14 or 30. The default is 7.
 4. Send the link. It must be opened within 24 hours.
 
 **Copy link** gives the same link again and opens it for another 24 hours. **Make new link** replaces it, and the old link
-stops working.
+stops working. Friends who already have the factory open stay signed in.
+
+You can have 20 friend links at a time. Revoke one to make room.
 
 A link can open on 3 devices.
 <!-- join page off -->
@@ -75,8 +80,23 @@ A friend link for a Cloudflare or Tailscale tunnel goes to `satiscope.app/join/`
 and the friend presses **View factory**. The tunnel still carries the data.
 
 The link keeps working when your tunnel gets a new address, until it expires or you revoke it. It looks up the current
-address in a small link service, run by Satiscope's developer on Google Cloud. When the service is down, the link uses
-the address it was made with.
+address in a small link service, run by Satiscope's developer on Google Cloud. Sharing still has to be on, and your game
+running, for the friend to see anything new.
+
+### When the link service is off
+<!-- search: down limit reached unavailable daily monthly cap address could not update -->
+
+The service has a daily limit and a monthly spending limit. After the daily limit it works again the next day. After the
+spending limit it stays off until the next month.
+
+- **Your tunnel still has the address the link was made with:** the link works as usual.
+- **Your tunnel has a new address since then:** the link doesn't find you. Use **Copy link** and send it again, because
+  a copied link holds the current address.
+- **A factory saved in the app:** the app tries the last address it knew.
+
+Friends who already have your factory open notice nothing while your tunnel stays the same. The Sharing card shows
+"Could not update the friend links" when Satiscope can't reach the service. It tries again by itself, at least once an
+hour.
 
 ### What the link service stores
 <!-- search: privacy data stored delete deleted google cloud encrypted personal -->
@@ -106,11 +126,11 @@ The website never receives the address or the key in a link. They are after the 
 
 This needs the installed Windows app.
 
-- The link opens the factory in the browser. The first time, a window there offers to open it in Satiscope. The join page
-  keeps an **Open in app** button for later.
-- Satiscope shows the address and asks before it adds the factory.
-- Added factories are in the world switcher under **Shared with you**, with whether the host shares right now. **All
-  worlds** can remove them.
+- The link opens the factory in the browser. The first time, a window there asks "Open this factory in the Satiscope
+  app?". On Windows, the join page keeps an **Open in app** button for later.
+- Satiscope shows the address and asks before it adds the factory. It holds up to 30.
+- Added factories are in the world switcher under **Shared with you**. Each one says **Shared now**, **Not shared right
+  now** or **Link no longer works**. **All worlds** can remove them.
 - A factory opens in a window of its own, which loads only the friend's address and can't download files. Export a Work
   list from the browser instead.
 <!-- join page end -->
@@ -118,11 +138,17 @@ This needs the installed Windows app.
 ## What friends see
 <!-- search: inventory permission read only viewer -->
 
-- The app pages for the followed world, read only: map, overview, doctor, power, transport, storage and work.
+- These pages for the followed world, read only: Dashboard, Overview, Doctor, Map, Work, Power, Transport, Resources and
+  AWESOME Sink.
 - The position of every player.
-- Inventories, only when you show them in Settings.
+- Inventories, only with **Show inventories** on in the Sharing card.
 
-They don't see settings, backups, the server page, the dedicated server's alerts or the game's controls.
+They don't get:
+
+- Timeline, Recap and transport Analytics.
+- Doctor's Improvements, resource Plans, Rebuild, Predicted speed and the 3D view.
+- Settings, backups, plugin pages, and the Multiplayer and Server pages.
+- The dedicated server's alerts and the game's controls.
 
 Pins, drawings and network colours are not shared. They stay in each visitor's browser, and view-only visitors can't add
 them.
@@ -148,12 +174,12 @@ that says some features need a friend link.
 ## Players and tasks
 <!-- search: play time online joined left assign -->
 
-The Multiplayer tab lists each player with whether they are online, where they are, and how long Satiscope has seen them
-play, today and in all. Play time counts only while Satiscope runs. A player joining or leaving raises an alert, which you
-can switch off in **Settings > Alerts**.
+The Multiplayer page lists each player with whether they are online, where they are, when they were last seen, and how
+long Satiscope has seen them play, today and in all. **Show on map** goes to a player. Play time counts only while
+Satiscope runs. A player joining or leaving raises an alert, which you can switch off in **Settings > Alerts**.
 
-A Work task can be assigned to a player. Friends with **View and edit Work** can assign tasks too. A shared Work list holds
-up to 500 tasks and 100 projects. A longer list stays in your own browser.
+A Work task can be assigned to a player. Friends with **View and edit Work** can assign tasks too. A shared Work list
+holds up to 500 tasks and 100 projects. A longer list stays in your own browser.
 
 ## Revoking a friend
 <!-- search: remove block kick access -->
@@ -175,8 +201,16 @@ Stopping sharing also stops the tunnel. A new quick tunnel has a new address, so
 ## Auto-off
 <!-- search: timer hours turns off by itself -->
 
-Sharing turns itself off after 4 hours by default. Set the hours to 0 to keep it on. Only a change of the hours starts the
-time again.
+Sharing turns itself off after 4 hours by default. **Turn sharing off after** in the Sharing card has 1, 2, 4 and 8 hours,
+and **Never**. Changing it starts the time again.
+
+## Discord alerts
+<!-- search: webhook channel message bot notification -->
+
+Your alerts can also be posted to a Discord channel. Make a webhook in the channel's settings in Discord, then paste its
+address at **Discord alerts** in the Sharing card. **Remove** stops it.
+
+The address is stored encrypted for your Windows user. Satiscope posts the alerts that are on in **Settings > Alerts**.
 
 ## Security
 <!-- search: safe port 8092 token privacy -->

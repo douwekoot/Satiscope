@@ -22,7 +22,7 @@ you set. It also makes these connections:
 
 | When | Connects to | For |
 |---|---|---|
-| Every 6 hours, on by default | GitHub | Looking for a new version. `updates.enabled: false` in the [settings file](settings-file.md) turns it off. |
+| Every 6 hours, on by default | GitHub | Looking for a new version. **Settings > Updates** turns it off. |
 | During installation | The Satisfactory Wiki | The world map and resource icons. |
 | During installation, if you tick the FRM mod and Satisfactory Mod Manager is missing | GitHub | Downloading Satisfactory Mod Manager. It then gets the mod from ficsit.app. |
 | By itself, while the game is closed, when the 3D map's machine models are missing | GitHub | Downloading Oodle from OodleUE, to read your game files. |
@@ -32,6 +32,7 @@ you set. It also makes these connections:
 | You turn on a plugin | The addresses you approve for it | What the plugin does. |
 | You share your factory with friend links | Satiscope's link service on Google Cloud | Keeping the links working when the tunnel's address changes. See [what it stores](sharing.md#what-the-link-service-stores). <!-- join page row --> |
 | You open a friend's link | satiscope.app and the link service | Finding the friend's current address. <!-- join page row --> |
+| You saved a friend's factory in the app | The link service and the friend's tunnel | Showing whether it is shared now. <!-- join page row --> |
 | You add a Discord webhook | Discord | Sending alerts. |
 | You add a dedicated server | Your server | Watching and managing it. |
 

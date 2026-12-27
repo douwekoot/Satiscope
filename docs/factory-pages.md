@@ -28,6 +28,8 @@ round trips per train route.
 
 What you make and use per item, and what is in your containers. **Containers** shows which are full, empty or unchanged.
 
+**Check a build** tells whether you have, or make, enough for something you want to build.
+
 **Plans** compares a plan exported from [Satisfactory Tools](https://www.satisfactorytools.com/) with your factory and
 turns the gaps into Work tasks.
 

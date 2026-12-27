@@ -37,7 +37,7 @@ Anything else is `404`. A wrong `Host` gets `421`. A cookie that no longer match
 
 Limits: 20 requests per second per session with a burst of 40 (`429`), and separately for the app's files (page, scripts, fonts, small images) 10 per second with a burst of 80, and for the world map images 1 per 5 seconds with a burst of 6; `/api/static` also allows 1 new copy per 10 s with a burst of 3 per session; 150 requests in flight (`503 Busy`); redeem at 10 tries per minute per IP and 120 in all (`429`); 3 devices per link, the oldest is dropped; 3 event streams per session and 100 in all; 20 invites at most; history at 4 new queries per 10 s for all friends (2 for all guests), ranges up to 31 days (1 day for guests), at most 1000 points; board bodies up to 256 KiB. Guests also share 75 requests in flight, 30 event streams, 1 board write per 5 s with a burst of 10, and a shared bucket per class.
 
-Host routes on the main port: `GET /api/share` returns `{guestAccess, on, port, address, addressFromTunnel, offAt, options, tunnel, discord, invites}`. The POST routes take same-Origin JSON only.
+Host routes on the main port: `GET /api/share` returns `{guestAccess, on, port, address, addressFromTunnel, offAt, options, tunnel, discord, invites, directoryError}`. `directoryError` is null, or why the friend links could not be updated in the link service. The POST routes take same-Origin JSON only.
 
 - `POST /api/share/start` and `POST /api/share/stop`.
 - `POST /api/share/address`: `{url}` sets the address (https, or http on a loopback name); `{url: null}` clears it.

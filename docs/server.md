@@ -22,13 +22,15 @@ The token is stored encrypted for your Windows user.
 | Factory     | Machines and items from the server's newest save.                        |
 | Admin       | Server name and Advanced Game Settings.                                  |
 
-Loading a save, restarting and deleting ask you to confirm. Turning on Advanced Game Settings disables achievements.
+Loading a save, restarting and deleting ask you to confirm. A restart can wait until everyone has left, and
+the world is saved first. Turning on Advanced Game Settings disables achievements, and you can't turn them off again in
+that world.
 
 ## Live factory
 <!-- search: frm mod firewall -->
 
 Without FRM on the server, the factory comes from its newest save. For live figures, install Ficsit Remote Monitoring on
-the server, start its web server and turn the live reading on in the server settings. Allow port 8080 on the server only
+the server, start its web server and turn on **Read it live from FRM on the server** in the server settings. Allow port 8080 on the server only
 from your PC.
 
 ## Starting a stopped server
