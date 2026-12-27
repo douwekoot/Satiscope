@@ -54,8 +54,8 @@ p{text-wrap:pretty}
 /* one pixel per tile, drawn by the script; the colour below it is enough without */
 .teal,.purple{position:relative;isolation:isolate;overflow:clip}.tiles{position:absolute;z-index:-1;left:0;top:0;width:100%;image-rendering:pixelated}
 .intro{padding:160px var(--g) 80px;border-bottom:1px solid rgba(245,245,245,.16)}.purple .intro{padding:120px var(--g) 64px}
-/* the line sits at the bottom of the window or below it, so no screenshot shows before scrolling */
-.sub{padding:16px var(--g) 80px;border-bottom:1px solid rgba(245,245,245,.16);font-size:19px;line-height:1.45;min-height:min(calc(100vh - var(--top) - 208px),392px)}.teal .intro{padding-bottom:0;border:0}
+/* the line keeps a fixed spot, 356 px into the section, with one or two lines of text above it */
+.sub{padding:16px var(--g) 80px;border-bottom:1px solid rgba(245,245,245,.16);font-size:18px;line-height:1.5;min-height:151px}.teal .intro{padding-bottom:0;border:0}.intro h2{line-height:1}
 .item{scroll-margin-top:49px;display:grid;grid-template-columns:var(--cols);gap:24px var(--gap);padding:0 var(--g);margin:104px 0 0;align-items:start}
 .item p{margin-top:12px;max-width:34em}
 .item.wide figcaption{grid-column:1/-1;display:grid;grid-template-columns:var(--cols);gap:0 var(--gap);align-items:baseline}.item.wide figcaption p{margin:0}.item.wide img{grid-column:1/-1}
