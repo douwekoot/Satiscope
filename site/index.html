@@ -51,7 +51,7 @@ p{text-wrap:pretty}
 @media(prefers-reduced-motion:reduce){.belt::before{animation:none}}
 .teal{background:var(--teal);--soft:#d9e6e9}.purple{background:var(--purple);--soft:#ded8ea}
 .teal p,.purple p{color:var(--soft)}
-/* one pixel per tile, drawn by the script; the colour below it is enough without */
+/* tiles and the factory plan, one pixel per cell, drawn by the script; the colour below is enough without */
 .teal,.purple{position:relative;isolation:isolate;overflow:clip}.tiles{position:absolute;z-index:-1;left:0;top:0;width:100%;image-rendering:pixelated}
 .intro{padding:160px var(--g) 80px;border-bottom:1px solid rgba(245,245,245,.16)}.purple .intro{padding:120px var(--g) 64px}
 /* the line keeps a fixed spot, 356 px into the section, with one or two lines of text above it */
@@ -171,13 +171,30 @@ function frame(t){
  if(seen.has('get')){const X=still?W*.6:(W*.62+(t-3)*W*.1)%(W+train.l)-train.l*.02;train.e.setAttribute('transform',`translate(${X} ${train.y})`)}}
 function loop(n){if(n-last>33){clock+=Math.min(.1,(n-last)/1000);last=n;frame(clock)}if(seen.size)requestAnimationFrame(loop);else last=0}
 function size(){W=document.documentElement.clientWidth;U=mob()?W/6:W/Math.round(W/64);belt();rail();const s=seen;seen=new Set(['top','get']);frame(clock);seen=s}
-// The tiles behind the teal and purple sections. Bright ones keep to the right, clear of the headings.
-const PAL={teal:['#1f5b69','#1f5b69','#1f5b69','#24636f','#1b5361','#2b6d7b'],purple:['#4a3a66','#4a3a66','#4a3a66','#524170','#443460','#5a487b']};
-const hash=(i,j,s)=>{const n=Math.sin(i*12.9+j*78.2+s*37.7)*43758.5;return n-Math.floor(n)};
-const tiled=Object.keys(PAL).map((c,k)=>{const s=$('.'+c),v=document.createElement('canvas');v.className='tiles';v.setAttribute('aria-hidden','true');s.prepend(v);return{s,v,p:PAL[c],k:k+1}});
-function tiles(){for(const{s,v,p,k}of tiled){const n=Math.round(W/U),m=Math.ceil(s.offsetHeight/U);if(v.width===n&&v.height===m&&v.style.height===m*U+'px')continue;
- v.width=n;v.height=m;v.style.height=m*U+'px';const c=v.getContext('2d');for(let j=0;j<m;j++)for(let i=0;i<n;i++){const q=hash(i,j,k);c.fillStyle=p[Math.floor((i>n*.6?q:q*.72)*6)];c.fillRect(i,j,1,1)}}}
-size();const grown=new ResizeObserver(tiles);tiled.forEach(t=>grown.observe(t.s));let w=W;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size()}});
+// Behind the purple section: tiles, the bright ones to the right, clear of the heading. Behind the teal one: the factory from above.
+const PAL=['#4a3a66','#4a3a66','#4a3a66','#524170','#443460','#5a487b'];
+const hash=(i,j)=>{const n=Math.sin(i*12.9+j*78.2+75.4)*43758.5;return n-Math.floor(n)};
+const back=['teal','purple'].map(c=>{const s=$('.'+c),v=document.createElement('canvas');v.className='tiles';v.setAttribute('aria-hidden','true');s.prepend(v);return{s,v}});
+function tiles(c,n,m){for(let j=0;j<m;j++)for(let i=0;i<n;i++){const q=hash(i,j);c.fillStyle=PAL[Math.floor((i>n*.6?q:q*.72)*6)];c.fillRect(i,j,1,1)}}
+// One belt runs down the margins and crosses over between the features. Rows of machines fill the empty space beside the screenshots.
+function plan(c,n,m,u,s){
+ const SLAB='#1c5563',BELT='#266673',ITEM='#1f5b69',UNIT='#184d5a',top=s.getBoundingClientRect().top,cell=v=>Math.round(v/u),b=(f,x,y,w,h)=>{c.fillStyle=f;c.fillRect(x,y,w,h)};
+ const run=(x0,y0,x1,y1)=>{const x=Math.min(x0,x1),y=Math.min(y0,y1),w=Math.abs(x1-x0),h=Math.abs(y1-y0);b(BELT,x-1,y-1,w+3,h+3);for(let k=2;k<Math.max(w,h)-1;k+=5)b(ITEM,w?x+k:x,w?y:y+k,1,1)};
+ // machines between a belt that feeds them and one that empties them, both from the belt at x = from
+ const row=(x,y,k,from)=>{b(SLAB,x-3,y-7,k*13+3,22);for(const d of[-4,11])run(from,y+d,from<x?x+k*13-8:x+4,y+d);for(let i=0;i<k;i++){const X=x+i*13;b(BELT,X+4,y-3,1,14);b(UNIT,X,y,9,8);b(SLAB,X+2,y+2,3,3)}};
+ const g=cell(parseFloat(getComputedStyle(s.querySelector('.intro')).paddingLeft)),L=Math.max(1,(g>>1)-1),R=n-L-1,box=e=>{const r=e.getBoundingClientRect();return{x:cell(r.left),y:cell(r.top-top),b:cell(r.bottom-top)}};
+ const items=[...s.querySelectorAll('.item')].map(e=>({all:box(e),cap:box(e.querySelector('figcaption').lastElementChild),img:box(e.querySelector('img'))}));
+ let x=R,y=-2;const rows=[];
+ items.forEach((e,i)=>{const w=e.img.x-g-6,k=Math.min(4,Math.floor(w/13)),end=Math.max(e.all.b,e.img.b);
+  if(k>1)for(let q=e.img.b-13,f=0;f<2&&q-9>e.cap.b+4;q-=26,f++)rows.push([g+3,q,k]);
+  const next=items[i+1]?Math.round((end+items[i+1].all.y)/2):m+2;run(x,y,x,next);
+  const last=rows.at(-1);if(x===R&&last&&last[1]>e.cap.y)run(L,last[1]-4,L,next);
+  y=next;if(items[i+1]){const to=x===R?L:R;run(x,y,to,y);x=to}});
+ for(const[a,q,k]of rows)row(a,q,k,L);
+ if(!mob()){const k=Math.min(6,Math.floor(n*.36/13));row(n-g-k*13+4,16,k,R)}}
+function backs(){for(const{s,v}of back){const teal=s.id==='see',u=teal?U/(mob()?12:8):U,n=Math.ceil(W/u),m=Math.ceil(s.offsetHeight/u);if(v.width===n&&v.height===m&&v.style.height===m*u+'px')continue;
+ v.width=n;v.height=m;v.style.cssText=`width:${n*u}px;height:${m*u}px`;const c=v.getContext('2d');teal?plan(c,n,m,u,s):tiles(c,n,m)}}
+size();const grown=new ResizeObserver(backs);back.forEach(t=>grown.observe(t.s));let w=W;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;size()}});
 // moves only while on screen
 if(!still){const o=new IntersectionObserver(l=>{const idle=!seen.size;for(const e of l)seen[e.isIntersecting?'add':'delete'](e.target.id);if(idle&&seen.size)requestAnimationFrame(loop)});['#top','#get'].forEach(q=>o.observe($(q)))}
 }</script></body></html>
