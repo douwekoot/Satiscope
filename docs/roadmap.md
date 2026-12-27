@@ -19,15 +19,15 @@ Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done.
 - View-only friends see no Work edit controls.
 - Sharing card layout fixed at 960 and 1440 px.
 - A friend whose host stopped sharing or rejects the link sees a card instead of a stale page.
-- Share port rate limit fixed: the app's own files no longer count against the call limit.
+- Share port rate limit fixed: the app's own files no longer count against the call limit. Reviewed by a second model, and world map images got their own lower limit.
 - Drones and trucks on Transport (`src/vehicles.js`), checked in the game on 2026-12-24.
-- Session recap: window on Overview ported (ce4b355, by Antigravity).
+- Session recap: window on Overview ported.
 - Item history on Resources, and While away and Week in the recap.
-- `docs/client-api.md` corrected against the routes (b0900d8).
-- Share port: friends send no icon requests and fewer world map requests; history 500 on an unknown metric fixed (24712ac, a917b1c).
+- `docs/client-api.md` corrected against the routes.
+- Share port: friends send no icon requests and fewer world map requests; history 500 on an unknown metric fixed.
 - Plugin system (`docs/plugins.md`), with the plugin process locked down to its own folder and no network of its own.
 - Agent docs: `docs/agent-context.md` (who does what for Antigravity and Claude), `docs/decisions.md`.
-- v3 UI clean-up on Dashboard, Power, Transport, Resources and Settings (69a89cd, by Antigravity).
+- v3 UI clean-up on Dashboard, Power, Transport, Resources and Settings.
 - Satisfactory Tools link and `.sft` plan import with plan versus reality (Resources > Plans).
 - Doctor > Improvements, Overview > Timeline and Flow, Transport > Analytics (vehicle and drone figures: demo data only, not tried in the game).
 - Work task assignment, per-player stats and join/leave alerts.
@@ -57,13 +57,15 @@ Waiting on others:
 
 - SignPath's answer on code signing. If refused: a Certum open source certificate.
 - The ficsit.app Tools page listing ([smr-frontend pull request 262](https://github.com/satisfactorymodding/smr-frontend/pull/262)).
+- An FRM release with the crash fix. It is merged upstream but not released.
 
 On dev, not released:
 
 - Everything after 1.0.0, including the release chain hardening.
-- Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`). Built and tested with the live link service. Switched off until the join page is live, with the next release.
-- Website redesign. Not live until Douwe says publish.
-- Docs redesign with search, a Troubleshooting page and grouped pages. Not live until Douwe says publish. The privacy lines on friend links appear by themselves once `JOIN_PAGE` is set.
+- Lasting friend links through satiscope.app that open in the app (`docs/sharing.md`), also without an end date. Built and tested with the live link service. Switched off until the join page is live, with the next release.
+- Website redesign. On hold: Douwe may add to it first.
+- Docs redesign with search, a Troubleshooting page and grouped pages. Goes live after the next release, when Douwe says publish. The privacy lines on friend links appear by themselves once `JOIN_PAGE` is set.
+- Releases page at docs.satiscope.app/releases, made from the GitHub releases. Goes live with the docs.
 
 Unproven:
 
@@ -74,7 +76,6 @@ Unproven:
 Other:
 
 - Factory simulator: 9.0 points off on the first real save, against 36.3 for the best simple guess.
-- Second-model review of the share port rate limit fix (15b42d2).
 - Plugin follow-ups: decide on WebRTC in plugin pages, reload the plugin folder without a restart.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
 
@@ -82,10 +83,11 @@ Other:
 
 1. Announce the release (Douwe).
 2. Fix what players report.
-3. Publish the website redesign.
+3. Publish the website redesign with the join page, when Douwe says so.
 4. Next release, with friend links switched on. Signed if SignPath has approved.
-5. Linux and Steam Deck.
-6. Prometheus endpoint.
+5. Publish the new docs and the Releases page.
+6. Linux and Steam Deck.
+7. Prometheus endpoint.
 
 ## Roadmap rows
 
@@ -147,7 +149,8 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 - Phone view and in-game pins.
 - Our own mod to replace FRM, until much later (`docs/satiscope-mod.md`).
 - Languages other than English.
-- Live push, faster polling and a live minimap: blocked on FRM issue 337.
+- Accounts and cloud sync between devices.
+- Live push, faster polling and a live minimap: blocked until FRM releases its fix for issue 337.
 - Scrapped: trend tips and switch reset from the map.
 
 More in `docs/agent-context.md`.
