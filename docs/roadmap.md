@@ -51,6 +51,9 @@ Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done.
 - Release chain hardened: build attestation, pinned actions, updater signer check, `SECURITY.md`.
 - Online since 2026-12-27: the website redesign, the Releases page (satiscope.app/releases) and the join page for friend links.
 - Testing on 2026-12-27: all four tests passed (repaired save loads in the game, power from a save, machine without power, full line).
+- Testing on 2026-12-28, on Windows and through a real tunnel: friend links, a friend's factory as a world in the app, and the update from inside the app.
+- Released: 1.1.0 on 2026-12-28, not code-signed. Lasting friend links, one link for everyone, a friend's factory in the app, early versions as an opt-in, the reason a machine has no power, Power from a save.
+- Docs redesign with search, a Troubleshooting page and grouped pages, online since 2026-12-28.
 
 ## Open
 
@@ -60,16 +63,9 @@ Waiting on others:
 - The ficsit.app Tools page listing ([smr-frontend pull request 262](https://github.com/satisfactorymodding/smr-frontend/pull/262)).
 - An FRM release with the crash fix. It is merged upstream but not released.
 
-On dev, not released:
-
-- Everything after 1.0.0, including the release chain hardening. On main since 2026-12-27.
-- Early versions (betas, or betas and alphas) as an opt-in in Settings > Updates.
-- Lasting friend links through satiscope.app (`docs/sharing.md`), also without an end date, and one link for everyone. In the app a friend's factory opens as a normal world. Built and tested with the live link service and join page. Switched on for 1.1.
-- Docs redesign with search, a Troubleshooting page and grouped pages. Goes live after the 1.1 release.
-
 Unproven:
 
-- Friend links in the app on a real Windows install and through a real tunnel.
+- Live figures from a friend's factory in the app: tested with the game closed only.
 - Moving a stuck player to the HUB. The repaired save tested on 2026-12-27 had a ghost player removed.
 - Co-op features are left to users.
 
@@ -83,10 +79,8 @@ Other:
 
 1. Announce the release (Douwe).
 2. Fix what players report.
-3. Release 1.1, with friend links switched on.
-4. Publish the new docs, after the release.
-5. Linux and Steam Deck.
-6. Prometheus endpoint.
+3. Linux and Steam Deck.
+4. Prometheus endpoint.
 
 ## Roadmap rows
 
@@ -125,7 +119,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Measured-flow Sankey | Done as Overview > Flow |
 | Phone view | Not started, parked |
 | Linux and Steam Deck | After launch |
-| Shared live map | Done, co-op untried. Lasting links switched on for 1.1 |
+| Shared live map | Done, co-op untried. Lasting links since 1.1 |
 | Shared task board | Done, co-op untried |
 | Per-player stats | Done, co-op untried |
 | Discord alerts | Done, webhook untried |
