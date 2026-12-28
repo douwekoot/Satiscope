@@ -5,6 +5,7 @@ import {readdir, readFile} from 'node:fs/promises';
 import {releasesPage} from '../scripts/build-website.js';
 import {stamp} from '../site/releases.js';
 import {downloads, missing, run} from '../scripts/count-downloads.js';
+import {numbers, text} from '../scripts/website-numbers.js';
 
 const template = await readFile(new URL('../site/releases.html', import.meta.url), 'utf8');
 const build = (answer) => releasesPage(template, answer);
@@ -115,6 +116,32 @@ test('download numbers: a first request that fails is asked again, and nothing i
         assert.equal(await go(), 3);
         assert.deepEqual(seen, {'download-button-1.0.0': 3});
         assert.equal(await go(), 0);
+    } finally {
+        server.close();
+    }
+});
+
+test('website numbers: a week next to the one before, without the first import', async () => {
+    const asked = [];
+    const server = createServer((req, res) => {
+        const url = new URL(req.url, 'http://x');
+        const q = Object.fromEntries(url.searchParams);
+        asked.push([url.pathname.split('/').at(-1), q.start, q.end, q.include_paths]);
+        const hits = [{path: '/', path_id: 1, count: 4}, {path: '/docs', path_id: 2, count: 6}, {path: 'download-button-1.1.0', path_id: 3, count: 5, event: true}];
+        res.end(JSON.stringify(url.pathname.endsWith('/hits') ? {hits} : {stats: [{name: 'Reddit', count: 3}, {name: '', count: 1}]}));
+    }).listen(0, '127.0.0.1');
+    await new Promise((done) => server.once('listening', done));
+    try {
+        const site = `http://127.0.0.1:${server.address().port}`;
+        const first = await numbers({site, token: 'x', now: Date.parse('2027-01-03T18:47:00Z')});
+        assert.equal(first.before, null);
+        assert.deepEqual(asked, [
+            ['hits', '2026-12-28T21:00:00.000Z', '2027-01-03T17:59:59.000Z', undefined],
+            ['toprefs', '2026-12-28T21:00:00.000Z', '2027-01-03T17:59:59.000Z', '1,2'],
+            ['locations', '2026-12-29T00:00:00.000Z', '2027-01-03T17:59:59.000Z', '1,2'],
+        ]);
+        assert.match(text(first), /not a whole week[^]*Visits: 10 \(no week before[^]*Pages: \/docs 6, \/ 4\nCame from: Reddit 3, Unknown or direct 1[^]*Downloads: 5 [^]*1\.1\.0: Download button 5,/);
+        assert.match(text(await numbers({site, token: 'x', now: Date.parse('2027-01-10T18:47:00Z')})), /^Visits: 10 \(week before: 10, counted for part of it\)/);
     } finally {
         server.close();
     }

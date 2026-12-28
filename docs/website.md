@@ -56,6 +56,12 @@ Douwe reads them at `https://satiscope.goatcounter.com`, on a PC or phone. Only 
 - To leave your own visits out, open `https://satiscope.app/#toggle-goatcounter` once in each browser.
 - GitHub stops a scheduled workflow after 60 days without commits, and mails about it. Turn it on again under Actions. The next run catches up.
 
+`node scripts/website-numbers.js` prints the past week next to the week before: visits, pages, sources, countries and
+downloads per version. It leaves out everything before 28 December 2026, 22:00: test visits and the first import. The scheduled task
+"Weekly status and roadmap refresh" uses it. That task reads GoatCounter with its own key, which may only read statistics. The key is
+a network secret for `satiscope.goatcounter.com` in Douwe's cloud environment, sent as the `Authorization` header (`Bearer <key>`).
+Never run the script in a GitHub workflow: the logs are public.
+
 Setup, once:
 
 1. Sign up at [goatcounter.com](https://www.goatcounter.com/signup) with the code `satiscope`.

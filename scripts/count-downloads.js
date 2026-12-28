@@ -35,7 +35,7 @@ export const missing = (wanted, known) => wanted.flatMap(({path, title, total}) 
  * GoatCounter answers 404 to the first request a key makes in 24 hours, and the next one works. 429 is more than 4 a second.
  * It has done nothing with the request in either case, so asking again adds nothing twice.
  */
-async function json(url, options) {
+export async function json(url, options) {
     let r;
     for (let i = 0; i < 3; i++) {
         if (i) await new Promise((done) => setTimeout(done, 1500));
