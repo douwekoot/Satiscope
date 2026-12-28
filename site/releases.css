@@ -71,7 +71,7 @@ main:has(.releases>:is(p,.pre):first-child)>h1{color:var(--text)}
 
 @media(max-width:900px){.pre,.pre.n1,.pre.n2{grid-template-columns:minmax(0,1fr);padding:0}.pre>.release,.pre>.newest:first-child{padding-inline:var(--g);margin:0}.pre:first-child>.release:not(:first-child){padding-top:64px}.newest .front{right:var(--g)}}
 @media(max-width:760px){
-body{--g:20px}html{scroll-padding-top:72px}.bar{height:52px}.bar>a{padding:0 14px}.bar nav,.bar nav a{border:0}.bar nav a{padding:0 9px}.logo span{display:none}h1{font-size:32px}footer nav{margin:0}
+body{--g:20px}html{scroll-padding-top:72px}.bar{height:52px}.bar>a{padding:0 14px}.bar nav,.bar nav a{border:0}.bar nav a{padding:0 9px}.logo span{display:none}h1{font-size:32px}footer nav{margin:0;gap:0 24px}footer nav a{padding:11px 0}footer nav .ic{width:44px;height:44px;margin:0 0 0 -12px}footer .ic+.ic{margin-left:-24px}.release .links{gap:0 20px}.release .links a{display:inline-block;padding:9px 0}.release .files{row-gap:8px}
 main{padding-top:52px}main>h1{top:84px}.releases>p.notes{padding-top:84px}
 .release.full{grid-template-columns:minmax(0,1fr);padding-top:32px}.releases>.full:first-child{padding-top:100px}.full .notes{margin-top:28px;padding:0;font-size:17px}.release>.notes:empty{display:none}
 .prev .scene{margin-top:24px}.latest .scene{height:150px;margin-top:24px}.latest .front{height:98px;width:auto}.pre>.release,.pre:first-child>.release:not(:first-child){padding-block:44px 52px}.pre>.newest{padding-bottom:140px}.pre:first-child>.release:first-child{padding-top:100px}.pre.n1>.release{display:block}.n1 .notes{margin-top:22px}}
