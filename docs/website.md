@@ -35,6 +35,35 @@ on `www` and on `docs`.
 
 The free year ends in December 2027. Renewal is about $27 a year.
 
+## Visit and download numbers
+
+Douwe reads them at `https://satiscope.goatcounter.com`, on a PC or phone. Only he can, after signing in. The app sends nothing.
+
+- `site/count.js` is GoatCounter's own script (ISC licence), copied from `https://gc.zgo.at/count.js` and unchanged. The home
+  page, the Releases page, the docs and the demo load it. `/join/` must not. A new page needs the same `<script>` line with its own path.
+- Paths: `/`, `/releases`, `/demo/`, and `/docs/...` for the docs.
+- `scripts/count-downloads.js` adds GitHub's download numbers as events, once a day
+  (`.github/workflows/downloads.yml`). GitHub gives only a total per file, so the first run puts all earlier downloads on
+  that day.
+
+| Event | Counts | How sure |
+|---|---|---|
+| `download-button-<version>` | The Download buttons on the website and in the docs | `Satiscope-Setup.exe` has no other links, except from GitHub's own release page |
+| `download-update-<version>` | Updates from inside the app | Estimate, from the checksum file that the app downloads with each update |
+| `download-other-<version>` | The Releases page and GitHub | Estimate, the rest |
+
+- Downloads are not people: bots and repeated downloads count too. Visits are too low, because ad blockers can stop the counter.
+- To leave your own visits out, open `https://satiscope.app/#toggle-goatcounter` once in each browser.
+- GitHub stops a scheduled workflow after 60 days without commits, and mails about it. Turn it on again under Actions. The next run catches up.
+
+Setup, once:
+
+1. Sign up at [goatcounter.com](https://www.goatcounter.com/signup) with the code `satiscope`.
+2. In GoatCounter, open your name in the top menu > API. Make a key that may record pageviews and read statistics.
+3. On GitHub, Settings > Secrets and variables > Actions > New repository secret: name `GOATCOUNTER_TOKEN`, value the key.
+4. Get the change to `main` and run the Website workflow, then the Docs workflow in satiscope-docs.
+5. Run the Download numbers workflow once by hand. After that it runs by itself.
+
 ## Docs site
 
 GitHub Pages allows one custom domain per repository, so the docs have a second, small public repository.

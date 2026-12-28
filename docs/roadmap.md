@@ -1,8 +1,8 @@
 # Roadmap
 
-Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-27 against dev.
+Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-28 against dev.
 
-Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done.
+Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done. 2.0 is next.
 
 ## Done
 
@@ -77,12 +77,26 @@ Other:
 
 ## Next
 
-2.0: live data for everything with nothing to set up, through our own mod without the mod loader (`docs/satiscope-mod.md`). The test without code left saves unmarked; next is the build setup.
-
 1. Announce the release (Douwe).
-2. Fix what players report.
-3. Linux and Steam Deck.
-4. Prometheus endpoint.
+2. Fix what players report. Until 2.0 only fixes ship, as 1.1.x. There is no 1.2 or 1.3.
+3. Build 2.0.
+
+## 2.0
+
+Live data for everything, with nothing for players to set up. It comes from our own mod without the mod loader, planned in `docs/satiscope-mod.md`. In build order:
+
+1. Prove the mod. It must not mark saves as modded, and a save must open normally on a PC without it. It must start without the loader and work next to other mods. If it fails, reading the game's memory is the fallback. A test without code passed the save and loader checks on 2026-12-28; the compiled mod has to confirm them.
+2. Build it next to FRM and compare both, value by value.
+3. Cover everything FRM gives, then add more.
+4. Push everything in real time. Trains, vehicles, players and machines move live on the map, and every page follows.
+5. Install and update the mod automatically. After a game update Satiscope uses saves until a new build is ready.
+6. Drop FRM from the installer, website and docs.
+7. Dedicated servers, Linux and Steam Deck. On a rented server the owner uploads the mod by hand. Linux and Steam Deck are untried.
+8. Alphas and betas from step 4 through the opt-in switch, then 2.0.
+
+Only if there is room: the Prometheus endpoint, better predictions, and trying a change before you build it.
+
+After 2.0: online API endpoints, and changing things in the game from Satiscope.
 
 ## Roadmap rows
 
@@ -99,7 +113,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Persistent history | Done |
 | Charts over time | Done |
 | Battery and power forecast | Done, untried |
-| WebSocket push | Partly: built, off after FRM crash |
+| WebSocket push | Partly: built for FRM, off after its crash. 2.0 replaces it |
 | FRM adapter | Done |
 | Map zoom declutter | Done |
 | Overview overhaul | Done |
@@ -120,7 +134,7 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Small save repairs | Done, experimental: ghost removal tested in the game, moving a player untried |
 | Measured-flow Sankey | Done as Overview > Flow |
 | Phone view | Not started, parked |
-| Linux and Steam Deck | After launch |
+| Linux and Steam Deck | Planned for 2.0 |
 | Shared live map | Done, co-op untried. Lasting links since 1.1 |
 | Shared task board | Done, co-op untried |
 | Per-player stats | Done, co-op untried |
@@ -133,18 +147,22 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Server settings | Done |
 | Uptime alerts | Done |
 | Release pipeline and auto-update | Done, signing waits on SignPath |
-| Project website | Done, live. Redesign on dev |
+| Project website | Done, live |
 | Public demo site | Done, live |
 | Launch README and screenshots | Done, with video |
 | Languages | Parked: English only |
-| Prometheus endpoint | After launch |
+| Prometheus endpoint | 2.0, if there is room |
+| Own mod without the mod loader | Planned for 2.0: first test not run |
+| Live data for everything | Planned for 2.0 |
+| Automatic mod install and update | Planned for 2.0 |
+| Drop FRM | Planned for 2.0 |
 
 ## Parked
 
 - Phone view and in-game pins.
 - Languages other than English.
 - Accounts and cloud sync between devices.
-- Live push, faster polling and a live minimap: blocked until FRM releases its fix for issue 337.
+- Live push and faster polling through FRM: off until FRM releases its fix for issue 337. 2.0 no longer waits for it.
 - Scrapped: trend tips and switch reset from the map.
 
 More in `docs/agent-context.md`.
