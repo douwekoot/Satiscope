@@ -63,7 +63,7 @@ Waiting on others:
 On dev, not released:
 
 - Everything after 1.0.0, including the release chain hardening. On main since 2026-12-27.
-- Pre-releases (beta, or beta and alpha) as a choice in Settings > Updates.
+- Early versions (betas, or betas and alphas) as an opt-in in Settings > Updates.
 - Lasting friend links through satiscope.app (`docs/sharing.md`), also without an end date, and one link for everyone. In the app a friend's factory opens as a normal world. Built and tested with the live link service and join page. Switched on for 1.1.
 - Docs redesign with search, a Troubleshooting page and grouped pages. Goes live after the 1.1 release.
 

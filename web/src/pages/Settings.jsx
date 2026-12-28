@@ -16,6 +16,7 @@ import {
     Modal,
     Slider,
     Popconfirm,
+    Radio,
     Segmented,
     Select,
     Skeleton,
@@ -246,10 +247,9 @@ function AlertsSection() {
     );
 }
 
-const CHANNELS = [
-    {value: 'stable', label: 'None'},
-    {value: 'beta', label: 'Beta'},
-    {value: 'alpha', label: 'Beta and alpha'},
+const EARLY = [
+    {value: 'beta', label: 'Betas'},
+    {value: 'alpha', label: 'Betas and alphas'},
 ];
 
 /* You run a less steady version than you chose: it stays until a newer version of the chosen kind is out. */
@@ -268,6 +268,7 @@ function UpdatesSection() {
     const [busy, setBusy] = useState(null); // 'check' | 'install' | 'token'
     if (!update || !data?.updates) return null;
     const o = data.updates;
+    const channel = o.channel ?? update.channel;
 
     const run = async (kind, fn, ok) => {
         setBusy(kind);
@@ -317,10 +318,6 @@ function UpdatesSection() {
                        onChange={(enabled) => save({enabled})}/>
             <SwitchRow id="upd-auto" label="Install updates without asking" checked={o.auto}
                        disabled={!o.enabled || !update.canInstall} onChange={(auto) => save({auto})}/>
-            <Row id="upd-channel" label="Pre-releases">
-                <Segmented id="upd-channel" aria-label="Pre-releases" size="small" value={o.channel ?? update.channel}
-                           options={CHANNELS} disabled={working} onChange={(channel) => save({channel})}/>
-            </Row>
             <Row id="upd-token" label="GitHub token (read-only)" wide>
                 <Flex gap={8}>
                     <Input.Password id="upd-token" value={token} autoComplete="off"
@@ -332,6 +329,14 @@ function UpdatesSection() {
                             onClick={() => run('token', () => post('/api/update/token', {token: null}), 'Token removed')}>Remove</Button>
                 </Flex>
             </Row>
+            <SwitchRow id="upd-early" label="Opt in to early versions" checked={channel !== 'stable'} disabled={working}
+                       onChange={(on) => save({channel: on ? 'beta' : 'stable'})}/>
+            {channel !== 'stable' ? (
+                <div className="setrow setnest">
+                    <Radio.Group aria-label="Early versions" className="sv-radios" value={channel} options={EARLY}
+                                 disabled={working} onChange={(e) => save({channel: e.target.value})}/>
+                </div>
+            ) : null}
         </Section>
     );
 }

@@ -101,8 +101,8 @@ Options without a place in the app are in the [settings file](settings-file.md).
 Satiscope looks for a new version every 6 hours. **Settings > Updates** can turn that off, look now, or install updates
 without asking.
 
-**Pre-releases** in the same place adds beta versions, or beta and alpha versions, to the updates you are offered. They
-come out earlier and are less tested. If you choose **None** while you run one, you keep it until the next full release.
+**Opt in to early versions** in the same place adds betas, or betas and alphas, to the updates you are offered. They
+come out earlier and are less tested. If you turn it off while you run one, you keep it until the next full release.
 
 To remove Satiscope, use **Installed apps** in Windows Settings. Your settings, history and backups stay in
 `%APPDATA%\Satiscope`.

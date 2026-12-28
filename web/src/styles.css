@@ -1808,6 +1808,11 @@ html.electron #root {
     gap: 8px;
 }
 
+/* A choice that belongs to the switch above it. */
+.setrow.setnest {
+    padding-left: 24px;
+}
+
 .setrow .setpath {
     max-width: 420px;
     overflow-wrap: anywhere;

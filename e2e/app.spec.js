@@ -1310,7 +1310,7 @@ test('Animations stop when the window loses focus, or always', async ({page}) =>
     await expect(html).not.toHaveClass(/no-motion/);
 });
 
-test('Settings > Updates offers pre-releases only after a choice, and says what a beta waits for', async ({page}) => {
+test('Settings > Updates: early versions are one opt-in switch, and a beta says what it waits for', async ({page}) => {
     const update = {current: '1.1.0-beta.1', stage: 'beta', channel: 'beta', available: false, latest: null, checkedAt: Date.now(), error: null, busy: null, tokenSet: false, canInstall: true};
     const updates = {enabled: true, auto: false, repo: 'a/b', checkHours: 6, channel: null};
     const posted = [];
@@ -1324,12 +1324,17 @@ test('Settings > Updates offers pre-releases only after a choice, and says what 
     });
     await page.addInitScript(() => localStorage.setItem('sc-settings-section', 'updates'));
     await page.goto('/#/settings');
-    const pre = page.getByRole('radiogroup', {name: 'Pre-releases'});
-    await expect(pre.getByRole('radio', {name: 'Beta', exact: true})).toBeChecked();
+    const early = page.getByRole('switch', {name: 'Opt in to early versions'});
+    const kinds = page.getByRole('radiogroup', {name: 'Early versions'});
+    await expect(early).toBeChecked(); // never chosen: a beta keeps getting betas
+    await expect(kinds.getByRole('radio', {name: 'Betas', exact: true})).toBeChecked();
     await expect(page.getByText(/^Up to date \(/)).toBeVisible();
-    await pre.getByText('None', {exact: true}).click();
-    await expect(pre.getByRole('radio', {name: 'None'})).toBeChecked();
-    expect(posted).toEqual([{updates: {channel: 'stable'}}]);
+    await kinds.getByText('Betas and alphas').click();
+    await expect(kinds.getByRole('radio', {name: 'Betas and alphas'})).toBeChecked();
+    await early.click();
+    await expect(early).not.toBeChecked();
+    await expect(kinds).toHaveCount(0);
+    expect(posted).toEqual([{updates: {channel: 'alpha'}}, {updates: {channel: 'stable'}}]);
     await page.reload();
     await expect(page.getByText(/^Waiting for the next full release \(/)).toBeVisible();
 });
