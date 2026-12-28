@@ -59,8 +59,9 @@ main>.steps{display:grid;grid-template-columns:1fr 1fr;margin-top:72px;border:1p
 .steps a{padding:14px 18px;font-weight:600;text-decoration:none}.steps a:hover{background:var(--raised)}.steps span{display:block;font-size:14px;font-weight:400;color:var(--t3)}
 .steps .next{grid-column:2;text-align:right;border-left:1px solid var(--border)}
 .edit{font-size:15px}.edit a{color:var(--t2)}
-footer{padding:28px var(--g) 32px;font-size:14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 32px}
-footer nav{display:flex;flex-wrap:wrap;gap:8px 28px;margin-left:auto}
+footer{padding:28px var(--g) 32px;font-size:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 32px}
+footer nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;margin-left:auto}
+footer nav .ic{display:grid;place-items:center;width:24px;height:24px;margin-inline:-2px}footer .ic+.ic{margin-left:-10px}
 
 dialog{position:fixed;inset:64px auto auto 50%;translate:-50% 0;width:min(680px,calc(100vw - 32px));max-height:min(640px,calc(100dvh - 88px));padding:0;border:1px solid var(--line);background:var(--surface);color:var(--t2)}
 dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgb(0 0 0/.65)}
