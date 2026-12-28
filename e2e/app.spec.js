@@ -337,7 +337,7 @@ test('Overview lists every factory, filters to problems, and a new factory is re
     await page.keyboard.press('Escape');
     await page.locator('.ovfactories').getByRole('button', {name: 'Overview'}).click();
     await page.locator('.powbox').getByRole('button', {name: 'Power'}).click();
-    await expect(page.getByRole('heading', {name: 'Power'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Power', exact: true})).toBeVisible();
     expect(errors).toEqual([]);
 });
 
