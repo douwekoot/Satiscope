@@ -79,7 +79,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   `.github/workflows/site.yml`, run by hand only, with Douwe's OK. The design is the "Keep track of your factory" artifact
   (`claude.ai/artifact/Vh2u1nRxoJZHEYw1AaVuDz`): take its current version as the source. No version number on the page: the Download buttons open `releases/latest/download/Satiscope-Setup.exe`, a fixed-name copy that `release.yml` adds.
 - `docs-site/` + `scripts/build-docs-site.js` (`npm run docs:site`): docs.satiscope.app, built from the files in `GROUPS` in that script, so those are public pages: keep them for players. `search.js` is the search (own code, no library, also used by the tests), `docs.js` its dialog, `skyline.js` the factory behind each title. The build writes the index to `search.json`, one entry per heading. Hosting and the comments that steer it: `docs/website.md`.
-- `web/`: the new app, React 18 + Ant Design 6 + Vite (`web/vite.config.js`, output `public/app/`, served at `/` and
+- `web/`: the new app, React 19 + Ant Design 6 + Vite (`web/vite.config.js`, output `public/app/`, served at `/` and
   `/app`). Hash routing (`#/dashboard`,
   `#/map?show=<alert>`). `companion.jsx` is the data provider (`/api/live`, `/api/alerts`, SSE `/api/events`, lazy
   `/api/static`); `model.jsx` turns live data into the problem list and the detail selections (metres, y down), holds
