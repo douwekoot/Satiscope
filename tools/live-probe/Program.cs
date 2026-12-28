@@ -1,6 +1,8 @@
 // Read-only probe: can live factory data be read from the running game without a mod?
 // The process is opened with read and query rights only. Nothing is written or injected. It runs once and exits.
-// Every offset comes from the game's own PDB files. Usage: dotnet run -c Release > probe.txt
+// Every offset comes from the game's own PDB files.
+// Usage: dotnet run -c Release > probe.txt                counts and one reading of sample objects
+//        dotnet run -c Release -- live 30 > live.txt       reads again every second for 30 s and says what changed
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -69,7 +71,7 @@ long items = array + objObjects;
 int count = I32(items + num);
 long table = Ptr(items + chunks);
 Console.WriteLine($"objects: {count}");
-var wanted = new[] { "FGBuildableManufacturer", "FGBuildableResourceExtractor", "FGBuildableGenerator", "FGPowerCircuit", "FGPowerInfoComponent", "FGTrain", "FGCharacterPlayer" };
+var wanted = new[] { "FGBuildableManufacturer", "FGBuildableResourceExtractor", "FGBuildableGenerator", "FGPowerCircuit", "FGPowerInfoComponent", "FGTrain", "FGCharacterPlayer", "FGRailroadVehicle", "FGWheeledVehicle", "FGDroneVehicle" };
 var found = wanted.ToDictionary(w => w, _ => new List<long>());
 for (int chunk = 0; chunk * 65536 < count; chunk++)
 {
@@ -86,6 +88,8 @@ for (int chunk = 0; chunk * 65536 < count; chunk++)
         foreach (var w in wanted) if (chain.Contains(w)) found[w].Add(o);
     }
 }
+
+if (args.Length > 0 && args[0] == "live") { Live(args.Length > 1 ? int.Parse(args[1]) : 30); return; }
 
 foreach (var (kind, list) in found)
 {
@@ -108,6 +112,64 @@ foreach (var (kind, list) in found)
     }
 }
 Console.WriteLine($"\ntook {clock.ElapsedMilliseconds} ms");
+
+// Reads the same objects once a second. Nothing is scanned again, so the time of one pass is the cost of live updates.
+void Live(int seconds)
+{
+    var engine = Pdb.Load(mods, "-Engine-");
+    var game = Pdb.Load(mods, "-FactoryGame-");
+    if (engine == null || game == null) return;
+    int root = engine.Offset("AActor", "RootComponent"), place = engine.Offset("USceneComponent", "RelativeLocation");
+    int stackSize = game.Size("FInventoryStack"), stackCount = game.Offset("FInventoryStack", "NumItems");
+
+    string Value(long o, string name)
+    {
+        if (!Info(Ptr(o + oClass)).props.TryGetValue(name, out var p)) return null;
+        if (p.type == "FloatProperty") return Read(o + p.at, 4) is { } f ? BitConverter.ToSingle(f).ToString("0.###") : null;
+        // an inventory component: add up its stacks
+        long inv = Ptr(o + p.at);
+        if (inv == 0 || stackSize <= 0 || !Info(Ptr(inv + oClass)).props.TryGetValue("mInventoryStacks", out var stacks)) return null;
+        long data = Ptr(inv + stacks.at); int n = I32(inv + stacks.at + 8), total = 0;
+        for (int i = 0; i < n && i < 200; i++) total += I32(data + i * (long)stackSize + stackCount);
+        return total.ToString();
+    }
+    string Position(long o)
+    {
+        var b = Read(Ptr(o + root) + place, 24);
+        return b == null ? null : $"{BitConverter.ToDouble(b, 0):0}/{BitConverter.ToDouble(b, 8):0}/{BitConverter.ToDouble(b, 16):0}";
+    }
+
+    var watch = new (string kind, string[] values)[]
+    {
+        ("FGBuildableManufacturer", new[] { "mCurrentManufacturingProgress", "mCurrentProductivity", "mInputInventory", "mOutputInventory" }),
+        ("FGBuildableResourceExtractor", new[] { "mCurrentExtractProgress", "mCurrentProductivity", "mOutputInventory" }),
+        ("FGBuildableGenerator", new[] { "mLoadPercentage", "mCurrentProductivity" }),
+        ("FGPowerCircuit", new[] { "mPowerProduced", "mPowerConsumed" }),
+        ("FGCharacterPlayer", new[] { "position" }),
+        ("FGRailroadVehicle", new[] { "position" }),
+        ("FGWheeledVehicle", new[] { "position" }),
+        ("FGDroneVehicle", new[] { "position" }),
+    };
+    var targets = watch.SelectMany(w => found[w.kind].SelectMany(o => w.values.Select(v => (w.kind, o, name: v)))).ToList();
+    var series = targets.Select(_ => new List<string>()).ToList();
+    var passes = new List<double>();
+    for (int second = 0; second <= seconds; second++)
+    {
+        var pass = Stopwatch.StartNew();
+        for (int i = 0; i < targets.Count; i++)
+            series[i].Add((targets[i].name == "position" ? Position(targets[i].o) : Value(targets[i].o, targets[i].name)) ?? "?");
+        passes.Add(pass.Elapsed.TotalMilliseconds);
+        if (second < seconds) Thread.Sleep(Math.Max(0, 1000 - (int)pass.ElapsedMilliseconds));
+    }
+    Console.WriteLine($"\n{targets.Count} values, {seconds} s, one pass {passes.Average():0} ms (slowest {passes.Max():0} ms)");
+    foreach (var group in targets.Select((t, i) => (t, s: series[i])).GroupBy(x => (x.t.kind, x.t.name)))
+    {
+        var moved = group.Where(x => x.s.Distinct().Count() > 1).ToList();
+        Console.WriteLine($"{group.Key.kind}.{group.Key.name}: {moved.Count} of {group.Count()} changed, {group.Count(x => x.s.Contains("?"))} unread");
+        foreach (var x in moved.Take(3)) Console.WriteLine($"  {ObjName(x.t.o)}: {string.Join(" ", x.s.Take(12))}");
+    }
+    Console.WriteLine("If nothing changed at all, check that the game is not paused.");
+}
 
 class Pdb
 {
