@@ -6,7 +6,7 @@ logs/
 # World map image: game art (copyright Coffee Stain), downloaded locally by `npm run map:fetch`, never committed.
 public/assets/
 
-# Your own settings and copies of saves / live data (for 3D models), local only
+# Your own settings, copies of saves / live data and old extracted models, local only
 companion.config.json
 data/
 public/models/

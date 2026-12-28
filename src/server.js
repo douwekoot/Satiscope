@@ -1,6 +1,6 @@
 // Local web server for the map and the tip page. Binds to 127.0.0.1 only (see README, Security).
 import http from 'node:http';
-import {readFile, readdir} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -56,7 +56,6 @@ export const STATIC_ENDPOINTS = [
 const STATIC_KEPT = ['getResourceNode', 'getPowerSlug', 'getArtifacts', 'getDropPod'];
 // After Play, the launcher may update the game before it starts: the button shows Starting for up to this long.
 const STARTING_MS = 15 * 60 * 1000;
-const PAGES = {'/tips': 'tips.html', '/model': 'model.html'};
 const TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -69,21 +68,12 @@ const TYPES = {
     '.gif': 'image/gif',
     '.glb': 'model/gltf-binary',
     '.json': 'application/json; charset=utf-8',
-    '.md': 'text/markdown; charset=utf-8',
 };
-// Flat file names only (no slashes, so no path traversal): page scripts, fonts, optional world map and the machine
+// Flat file names only (no slashes, so no path traversal): page scripts, optional world map and the machine
 // models you exported from your own game (assets/models, in %APPDATA%\Satiscope; never shipped).
-// 3D models: public/models/<slug>/{as-built,rebuild}.json and notes.md.
-const ASSET = /^\/(?:[\w-]+\.(?:js|css)|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png|assets\/models\/(?:[\w-]+\.glb|index\.json)|models\/[\w-]+\/(?:as-built\.json|rebuild\.json|notes\.md))$/;
+const ASSET = /^\/(?:[\w-]+\.(?:js|css)|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png|assets\/models\/(?:[\w-]+\.glb|index\.json))$/;
 // Bundle files of the new app (public/app/assets): one flat name each, hashed by the build.
 const APP_ASSET = /^\/app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg|gif)$/;
-// three.js for the 3D model page, a fixed list from node_modules (no path from the request reaches the disk).
-const NODE_MODULES = path.join(PUBLIC, '..', 'node_modules');
-const VENDOR = {
-    '/vendor/three.module.js': 'three/build/three.module.js',
-    '/vendor/three.core.js': 'three/build/three.core.js',
-    '/vendor/OrbitControls.js': 'three/examples/jsm/controls/OrbitControls.js',
-};
 
 // public/ first; the world map image may also sit in %APPDATA%\Satiscope\assets (where the installer puts it,
 // so it survives updates and never ships inside the app).
@@ -1334,13 +1324,6 @@ export class CompanionServer {
         if (req.method === 'POST' && p.startsWith('/api/update/')) return this.#postUpdate(p, req, res);
         if (req.method !== 'GET') return send(res, 405, 'text/plain', 'Method not allowed');
 
-        if (VENDOR[p]) {
-            try {
-                return send(res, 200, TYPES['.js'], await readFile(path.join(NODE_MODULES, VENDOR[p])));
-            } catch {
-                return send(res, 404, 'text/plain', 'Not found');
-            }
-        }
         if (await this.serveAsset(p, req, res)) return;
         if (this.shown.friend) {
             const r = await this.#fromFriend(p, url);
@@ -1380,7 +1363,6 @@ export class CompanionServer {
         if (p === '/api/history/events') return this.#getLog(url, res, 'events');
         if (p === '/api/history/trains') return this.#getLog(url, res, 'visits');
         if (p === '/api/history/info') return this.history ? json(res, this.history.info()) : json(res, {error: 'History is not available'}, 503);
-        if (p === '/api/models') return json(res, await listModels());
         if (p === '/api/repair') return this.#getRepair(url, res);
         if (p === '/api/backups') return json(res, this.backups ? await this.backups.info() : {
             enabled: false,
@@ -1437,8 +1419,8 @@ export class CompanionServer {
                 return send(res, 404, 'text/plain', p.startsWith('/app/assets/') ? 'Not found' : 'The app is not built yet: run npm run web:build');
             }
         }
-        if (PAGES[p] || ASSET.test(p)) {
-            const file = PAGES[p] || p.slice(1);
+        if (ASSET.test(p)) {
+            const file = p.slice(1);
             try {
                 const body = await readAsset(file);
                 if (file.startsWith('assets/')) {
@@ -1484,30 +1466,6 @@ export class CompanionServer {
         this.clients.clear();
         return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));
     }
-}
-
-// Local 3D models (public/models/<slug>/): slug, name, the area they model, and whether a rebuild design exists.
-async function listModels() {
-    const dir = path.join(PUBLIC, 'models');
-    const read = (slug, f) => readFile(path.join(dir, slug, f), 'utf8').then(JSON.parse).catch(() => null);
-    let slugs = [];
-    try {
-        slugs = (await readdir(dir, {withFileTypes: true})).filter((d) => d.isDirectory() && /^[\w-]+$/.test(d.name)).map((d) => d.name);
-    } catch {
-        return [];
-    }
-    const out = await Promise.all(slugs.map(async (slug) => {
-        const [built, plan] = await Promise.all([read(slug, 'as-built.json'), read(slug, 'rebuild.json')]);
-        if (!built && !plan) return null;
-        return {
-            slug,
-            name: built?.name || plan?.name || slug,
-            areaId: built?.areaId || null,
-            rebuild: !!plan,
-            summary: plan?.summary || ''
-        };
-    }));
-    return out.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function send(res, code, type, body) {

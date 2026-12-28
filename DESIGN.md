@@ -49,8 +49,7 @@ spacing:
 
 # Design System: Satiscope
 
-Status: this is the target design, agreed in draft with Douwe on 2026-11-28 and updated with the redesign of 2026-12-22. The `/tips` and `/model` pages in `public/`
-still use the older amber and Archivo look. Full proposal with patterns and open points:
+Status: this is the target design, agreed in draft with Douwe on 2026-11-28 and updated with the redesign of 2026-12-22. Full proposal with patterns and open points:
 `docs/design-language.md`. Mock-up: https://claude.ai/artifact/7S4i6hoqYvjyn3qphsn5ZM (direction D).
 `.impeccable/design-full.md` holds the component and layout detail from 2026-11-28. Where its colours, type or corners differ,
 this file wins. `.impeccable/design.json` has the teal and the square corners.

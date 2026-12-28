@@ -40,7 +40,6 @@
     "map:extract": "node scripts/extract-map.js",
     "buildings:extract": "node scripts/extract-buildings.js",
     "extractor:build": "node scripts/build-extractor.js",
-    "model:extract": "node scripts/model-extract.js",
     "flow:check": "node scripts/flow-check.js",
     "flow:suggest": "node scripts/flow-suggest.js"
   },
@@ -48,8 +47,7 @@
     "node": ">=22.13"
   },
   "dependencies": {
-    "@etothepii/satisfactory-file-parser": "^4.1.2",
-    "three": "^0.181.2"
+    "@etothepii/satisfactory-file-parser": "^4.1.2"
   },
   "devDependencies": {
     "@ant-design/icons": "^6.3.4",
@@ -66,6 +64,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "resedit": "^1.7.2",
+    "three": "^0.181.2",
     "vite": "^8.4.0"
   },
   "build": {

@@ -9,7 +9,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const json = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const pkg = json(path.join(root, 'package.json'));
 // devDependencies whose code or files end up in the built web app (public/app).
-const BUNDLED = ['react', 'react-dom', 'antd', '@ant-design/icons', '@tabler/icons', 'dayjs',
+const BUNDLED = ['react', 'react-dom', 'antd', '@ant-design/icons', '@tabler/icons', 'dayjs', 'three',
     '@fontsource/roboto', '@fontsource-variable/roboto-flex'];
 
 // Where Node would find `name` from the package in `from`.
@@ -39,8 +39,7 @@ const out = [`Third-party software in Satiscope.
 
 Satiscope itself is MIT licensed (see LICENSE). Electron, Chromium and Node.js, which the desktop app runs on,
 carry their notices in LICENSE.electron.txt and LICENSES.chromium.html next to Satiscope.exe. The model extractor
-carries its own in resources/extractor/THIRD-PARTY-LICENSES.txt. The Archivo font's licence is in
-public/fonts/OFL.txt.`];
+carries its own in resources/extractor/THIRD-PARTY-LICENSES.txt.`];
 // MIT packages that publish no licence file: the standard text with their author.
 const mit = readFileSync(path.join(root, 'LICENSE'), 'utf8').split('\n').slice(4).join('\n').trim();
 for (const [key, {p, dir}] of [...seen].sort(([a], [b]) => a.localeCompare(b))) {

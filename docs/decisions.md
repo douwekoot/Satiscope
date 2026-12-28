@@ -68,7 +68,8 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - The installer has its own screens on top of Inno Setup. The world map and icons are always downloaded, without an option. (2026-12-24)
 - The live planner is a link to Satisfactory Tools, not built in Satiscope. (2026-12-14)
 - Plans made in Satisfactory Tools can be imported from its `.sft` export and compared with what the factory makes (plan versus reality). Satiscope has no planner or solver of its own. (2026-12-23)
-- In-game pins are parked. (2026-12-10)
+- In-game pins are parked. (2026-12-10) Their script was removed after 1.1; it is in the git history. (2026-12-28)
+- The old tips and 3D model pages were removed after 1.1. (2026-12-28)
 - Faster FRM polling and WebSocket push wait for the upstream crash fix (issue 337). (2026-12-12) Push is off by default in code, config and installer since the crash of 2026-12-22 (FRM 1.5.6, a client connecting at FRM start); the fix is merged upstream (PR 339) but not released. Turn it back on once a release has it.
 - Antigravity (Neon, Hydrogen) does UI, design and mock-ups. Claude does core, API, security, Multiplayer, data side, tests and merges. See `docs/agent-context.md`. (2026-12-13)
 - Sonnet reviews Antigravity's core changes. Douwe checks its UI diffs. Antigravity runs tests and build after its changes. (2026-12-13)

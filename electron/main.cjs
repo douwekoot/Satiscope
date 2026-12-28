@@ -395,7 +395,7 @@ function harden(contents) {
         if (!isLocal(url)) e.preventDefault();
     });
     contents.on('will-attach-webview', (e) => e.preventDefault());
-    // Map links with target=_blank (the 3D model pages) open as app windows; anything else goes to the browser.
+    // Links to the app's own address with target=_blank open as app windows; anything else goes to the browser.
     contents.setWindowOpenHandler(({url}) => {
         if (isLocal(url)) {
             return {

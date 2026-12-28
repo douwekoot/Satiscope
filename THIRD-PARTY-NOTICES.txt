@@ -2,8 +2,7 @@ Third-party software in Satiscope.
 
 Satiscope itself is MIT licensed (see LICENSE). Electron, Chromium and Node.js, which the desktop app runs on,
 carry their notices in LICENSE.electron.txt and LICENSES.chromium.html next to Satiscope.exe. The model extractor
-carries its own in resources/extractor/THIRD-PARTY-LICENSES.txt. The Archivo font's licence is in
-public/fonts/OFL.txt.
+carries its own in resources/extractor/THIRD-PARTY-LICENSES.txt.
 
 ================================================================================
 @ant-design/colors 8.0.1

@@ -117,7 +117,7 @@ export function stockList(areas, opts = {}) {
     };
 }
 
-// 3D model slug of an area name (same as src/model.js slugOf).
+// An area's name in lowercase with dashes.
 const slugOf = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const genShort = (kind) => GEN_SHORT.find(([re]) => re.test(kind))?.[1] ?? 'Power';

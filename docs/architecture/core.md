@@ -85,8 +85,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   (the banner's Play Satisfactory button, only when the game is not running at all).
 - `src/server.js`: static pages plus `/api/static`, `/api/live`, `/api/status`, `/api/tips`, `/api/alerts`,
   `/api/settings`, `/api/history`, `/api/history/info`, `/api/backups` (list of copies, options, folder),
-  `POST /api/backups/now`, `POST /api/backups/restore` (same guard as settings), `/api/models`
-  (local models in `public/models/`), `/api/refresh` (reload layers now; the map's Refresh button), `/api/events` (SSE;
+  `POST /api/backups/now`, `POST /api/backups/restore` (same guard as settings),
+  `/api/refresh` (reload layers now; the map's Refresh button), `/api/events` (SSE;
   `?only=alerts,status` limits the events).
   `/api/static` is stale-while-revalidate (60 s TTL, the map asks every minute): loaded at startup (`warm`), an expired
   copy is served at once while a

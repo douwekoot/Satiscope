@@ -153,9 +153,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   phases are per project, rule tasks keep their rule phase otherwise, `own` = No phase). Dashboard hidden and snoozed
   problems and the Work page (projects, own tasks, phases, check-offs) live in localStorage (`sc-hidden`, `sc-work-*`,
   `sc-favs`, `sc-factories`, `sc-simple`). `e2e/app.spec.js` tests it on `--demo`.
-- `public/`: `ink.js` (worker: decodes and re-inks the world map off the main thread), `tips.html` and `model.html` with
-  `common.js` (reference marks, number formatting)
-  and `sheet.css`, self-hosted Archivo fonts (OFL).
+- `public/`: `ink.js` (worker: decodes and re-inks the world map off the main thread) and the plugin SDK
+  (`plugin-sdk.js`, `plugin-sdk.css`).
 Map performance: line layers skip points under 0.7 px apart on screen (`MIN_STEP`), so a zoomed-out redraw
 costs ~7 ms instead of ~100 ms; clicks test a line's box before its segments. Keep new per-frame work in `draw()` cheap.
 The new app's `web/src/map/MapCanvas.jsx` keeps two pictures 40% larger than the window (`MARGIN`): the ground (world image)

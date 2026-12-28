@@ -31,7 +31,7 @@ product.
 ## Operating Context
 
 - Main setup: the map (`http://127.0.0.1:8091/`) stays open on a **second monitor** next to the game and
-  gets quick glances during play. The tip page (`/tips`) can read tips aloud.
+  gets quick glances during play.
 - A hidden watcher starts it automatically when a world (or the configured one) is loaded and stops it when you
   quit, load another world, or FRM goes silent.
 - Live data refreshes every poll (30 s by default). Geometry refreshes every minute, or at once with the map's Refresh
@@ -42,7 +42,7 @@ product.
 ## Capabilities and Constraints
 
 - Surfaces: the browser map (canvas, layers, machine-type filter, state legend, details on click, tips list),
-  the browser tip page (`/tips`, with a read-aloud option), the desktop app, and terminal output.
+  the desktop app, and terminal output.
 - Machine states: producing, backed up (output full, which is normal when you overproduce and never
   triggers a tip), idle (no input), paused, no power.
 - Tips: at most 3 per poll, each issue at most once per 30 minutes. They stay short, concrete, and rare.

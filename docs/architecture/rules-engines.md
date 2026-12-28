@@ -74,12 +74,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   is written back as read. Run on one real modded save; no repaired save has been loaded in the game yet. Tests use
   made-up saves (`test/saverepair.test.js`). Screen: Settings > Save
   repair, `GET`/`POST /api/repair` (`src/repairservice.js`, worker `src/saverepairworker.js`; `DemoSaveRepair` under `--demo`).
-- `src/model.js`: 3D models. `extractArea` turns save objects in an area box (plus live state and rates) into
-  `public/models/<slug>/as-built.json`; `balance` checks a hand-made `rebuild.json` (lines × clock, declared
-  inputs, targets, placed machines, belt tiers). `test/models.test.js` checks every model in that folder. Models are
-  optional and local (`public/models/` is gitignored; the repo ships none). The feature is early and due to grow.
-  `public/model.html/js/css` is the three.js viewer at `/model?f=<slug>` (As built / Rebuild, required inputs,
-  `notes.md`);
+- `src/model.js`: belt and pipe capacities, `saveObjects` (every object of a parsed save) and `balance`, which checks a
+  rebuild design (lines × clock, declared inputs, targets, placed machines, belt tiers).
 - `src/forecast.js`: rule-based power forecast, `forecastOf` (least-squares trend of `powerUsedMW` over `windowMin` of
   history + live battery flow from the Summary: level ok/watch/warn, minutes to the limit, battery time left). Served at
   `GET /api/forecast`; config key `forecast` (`windowMin`, `watchMinutes`, `warnMinutes`), changed through

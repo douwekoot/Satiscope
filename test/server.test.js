@@ -93,8 +93,6 @@ test('server: binds to 127.0.0.1, serves pages and APIs, rejects foreign Host', 
     srv.port = addr.port; // port 0 -> real port for the Host check
 
     assert.equal((await get(srv.port, '/../package.json')).status, 404);
-    const models = JSON.parse((await get(srv.port, '/api/models')).body);
-    assert.ok(Array.isArray(models), 'models list (empty until you extract one)');
 
     assert.equal((await get(srv.port, '/api/status', 'evil.example:80')).status, 403);
     assert.equal((await get(srv.port, '/api/status', `localhost:${srv.port}`)).status, 200);
@@ -233,7 +231,7 @@ test('save: power lines come from mWireInstances absolute locations', () => {
     assert.deepEqual(st.powerLines[0].path, [1, 2, 3000, 4]);
 });
 
-test('server: serves fonts and stylesheets, refuses paths outside the allow-list', async (t) => {
+test('server: serves page files, refuses paths outside the allow-list', async (t) => {
     const srv = new CompanionServer({
         port: 0, fetchFn: async () => {
             throw new Error('offline');
@@ -242,11 +240,9 @@ test('server: serves fonts and stylesheets, refuses paths outside the allow-list
     const addr = await srv.listen();
     srv.port = addr.port;
     t.after(() => srv.close());
-    const font = await get(addr.port, '/fonts/archivo-latin.woff2');
-    assert.equal(font.status, 200);
-    assert.equal(font.type, 'font/woff2');
-    assert.equal((await get(addr.port, '/sheet.css')).type, 'text/css; charset=utf-8');
-    for (const p of ['/assets/../src/server.js', '/fonts/x.ttf', '/assets/a.png', '/fonts/sub/x.woff2']) {
+    assert.equal((await get(addr.port, '/ink.js')).type, 'text/javascript; charset=utf-8');
+    assert.equal((await get(addr.port, '/plugin-sdk.css')).type, 'text/css; charset=utf-8');
+    for (const p of ['/tips', '/model', '/assets/../src/server.js', '/fonts/x.ttf', '/assets/a.png', '/fonts/sub/x.woff2']) {
         assert.equal((await get(addr.port, p)).status, 404, p);
     }
 });

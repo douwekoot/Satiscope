@@ -62,7 +62,6 @@ npm run map:fetch          # download world map image to public/assets/ (gitigno
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run buildings:extract  # real building models from the installed game's Paks into %APPDATA%/Satiscope/assets/models (.NET 10 SDK; docs/3d-view.md)
 npm run extractor:build    # publish tools/building-export as a self-contained exe into build/extractor (.NET 10 SDK); app:installer runs it
-npm run model:extract -- <slug>  # as-built 3D model from the newest save + running companion; --save, --live-file
 npm run flow:check         # factory simulator against the newest save: predicted machine speeds next to the ones the save measured (reads files only; --save, --state, --docs, --why <id>, --json)
 npm run flow:suggest       # rebuild suggestions for the newest save, ranked by predicted gain (reads files only; --save, --state, --docs, --top, --seconds, --json)
 npm run watch              # autostart watcher (src/autostart.js)
@@ -87,7 +86,7 @@ changing a module, read its entry in the matching file.**
 | `docs/architecture/core.md` | `src/`: frm, source, frmsocket, frmgate (FRM access), poller, config, worlds, backups, savesource, save, geometry, laststate, game, server, core, index, history, eventlog, icons, demo; `e2e/` |
 | `docs/architecture/rules-engines.md` | `src/`: analysis, tips, alerts, areas, areaids, levels, simulator, rebuild suggestions, saverepair, model (3D), forecast, resources, sftplan, vehicles, sink, doctor |
 | `docs/architecture/server-sharing-plugins.md` | dedicated server, players, sharing and tunnel, Work board, Discord, plugins |
-| `docs/architecture/web.md` | `web/` (React + Ant Design), the map and its layers (Predicted speed is one), Rebuild and Flow pages, `public/` (tips and 3D model pages), `site/`, `docs-site/`, map performance |
+| `docs/architecture/web.md` | `web/` (React + Ant Design), the map and its layers (Predicted speed is one), Rebuild and Flow pages, `public/` (map worker, plugin SDK), `site/`, `docs-site/`, map performance |
 | `docs/architecture/desktop.md` | `electron/`, minimap overlay, autostart watcher, updater, installer, signing |
 
 ## Rules (don't re-ask, don't break)
@@ -102,8 +101,8 @@ changing a module, read its entry in the matching file.**
   `shell.openExternal`, everything else is dropped. Don't add a preload or IPC without a clear need.
 - **A friend's factory** is data the companion reads (`src/friendfactories.js`), never a page the app loads.
 - **No AI in the product.** Tips and advice are rule-based only. Don't add or pitch LLM features.
-- **3D models:** slugs are area names lowercased with dashes (`slugOf`). three.js is served from node_modules by a
-  fixed list in `src/server.js` (`VENDOR`), never from a CDN. Rebuild designs must pass `balance` in `npm test`.
+- **3D views:** three.js is bundled with the app (`web/`), never loaded from a CDN. Rebuild designs must pass `balance` in
+  `npm test`.
 - **Any world, any install:** no world names, personal plans, paths or factory models in code or defaults; put
   them behind config keys with generic defaults.
 - **Game art stays local:** the wiki world map goes to `public/assets/` (gitignored). Don't commit it.
@@ -113,7 +112,7 @@ changing a module, read its entry in the matching file.**
 - UI design follows `DESIGN.md` and `docs/design-language.md`: Ant Design components only, dark only, Roboto with
   Roboto Flex titles, square corners, orange for attention (never button fills), teal for selection and running except in side menus, brand and title bar (grey and orange), red only for no power / derailed,
   states differ by shape too, exceptions carry reference marks († §) on sheet and map. No gradients, glows or
-  hero-plus-cards layouts. The `/tips` and `/model` pages in `public/` still use the older amber look.
+  hero-plus-cards layouts.
 - Icons: Ant Design Icons stay for every icon already in use; new icons come from Tabler Icons (`@tabler/icons-react`, a
   devDependency like the other bundled libraries). Never swap an existing icon for a Tabler one.
 - Git: work directly on `dev`; no feature branches or worktrees (Douwe, 2026-12-12). `main` is the default branch and only gets releases (2026-12-25). Commit and push to `dev` without asking once `npm test` and `npm run web:build` pass. Releases, merges into `main` and anything public need Douwe's OK. `.impeccable/` local state (mocks, review,

@@ -64,8 +64,8 @@ export const ROUTES = {
     allow: ['/api/status', '/api/live', '/api/static', '/api/doctor', '/api/alerts', '/api/tips', '/api/forecast', '/api/resources',
         '/api/history', '/api/history/info', '/api/events', '/api/board', '/app/assets'],
     deny: ['/api/history/sessions', '/api/history/events', '/api/history/trains', '/api/history/items', '/api/history/recap', '/api/settings', '/api/floors/name', '/api/backups', '/api/backups/now', '/api/backups/restore', '/api/cache/clear', '/api/repair', '/api/areas/edit', '/api/plans/import',
-        '/api/alerts/test', '/api/game/launch', '/api/game/quit', '/api/stop', '/api/update', '/api/update/check', '/api/update/install', '/api/update/token', '/api/models',
-        '/api/refresh', '/api/flow', '/api/suggest', '/api/recipes', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/api/friend-factories', '/plugins', '/api/system/cloudflared', '/tips', '/model', '/app', '/'],
+        '/api/alerts/test', '/api/game/launch', '/api/game/quit', '/api/stop', '/api/update', '/api/update/check', '/api/update/install', '/api/update/token',
+        '/api/refresh', '/api/flow', '/api/suggest', '/api/recipes', '/api/icon', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/api/friend-factories', '/plugins', '/api/system/cloudflared', '/app', '/'],
 };
 
 /** Check and clean the options (POST /api/share/options, config key share). Throws RangeError on a bad value. */
@@ -118,7 +118,7 @@ const JOIN_JS = `(function(){var q=new URLSearchParams(location.hash.slice(1)),t
 
 // What a friend may load from the app's files (the page itself, its bundle, the world map and item icons, the map worker).
 const MAP_IMAGE = /^\/assets\/[\w-]+\.jpg$/;
-const ASSET = /^\/(?:app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg|gif)|ink\.js|fonts\/[\w-]+\.woff2|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png)$/;
+const ASSET = /^\/(?:app\/assets\/[\w.-]+\.(?:js|css|woff2?|svg|gif)|ink\.js|assets\/[\w-]+\.jpg|assets\/res\/[\w-]+\.png)$/;
 
 const MAX_BACKLOG = 8 * 1024 * 1024; // bytes one event stream may leave unread
 
