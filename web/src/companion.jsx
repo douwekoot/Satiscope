@@ -3,7 +3,7 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {message} from 'antd';
 
-import {setGuestScope, setWorldScope, storeKey} from './worldscope.js';
+import {setGuestScope, setWorldScope, storeKey, worldKey} from './worldscope.js';
 import {configureBoard, loadBoard, noteBoard} from './boardstore.js';
 import {onStoreFail} from './store.js';
 import GuestEnded from './guestended.jsx';
@@ -47,7 +47,11 @@ async function whoAmI() {
 }
 
 // Which world the page's stores belong to. A friend's status names only the world the host plays.
-const scopeTo = (d) => (d.shared ? setGuestScope(d.health?.world ?? d.save?.world ?? d.last?.world) : setWorldScope(d.world));
+function scopeTo(d) {
+    if (d.shared) return setGuestScope(d.health?.world ?? d.save?.world ?? d.last?.world);
+    setWorldScope(d.world);
+    configureBoard({friend: d.world?.friend ?? null}); // a friend's board may be view only
+}
 
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${url}: ${r.status}`))));
 
@@ -83,7 +87,7 @@ export function CompanionProvider({children}) {
     // The Work board follows the world on screen.
     const startBoard = useCallback((d) => {
         meP.current.then(() => {
-            const t = `world:${d.health?.world ?? ''}`; // the same name the server picks the board by
+            const t = `world:${worldKey(d) ?? ''}`; // the same name the server picks the board by
             if (boardTok.current === t) return;
             boardTok.current = t;
             loadBoard(t, storeKey).finally(() => setBoardReady(true));
@@ -276,12 +280,16 @@ export function CompanionProvider({children}) {
     const shown = status?.world?.shown;
     const match = live && shown && live.world && live.world !== shown ? null : live;
     const away = !!status?.world?.away;
+    const friend = status?.world?.friend ?? null;
     const value = useMemo(
         () => ({
             status, live: match, tips: away ? [] : tips, alerts: away ? [] : alerts, connected, updatedAt, staticAt,
-            refresh, refreshing, onAlerts, update, server, guest: me ?? null, polling, plugins, overlay,
+            refresh, refreshing, onAlerts, update, server, polling, plugins, overlay,
+            guest: me ?? null, // this page is a friend's link to someone else's Satiscope
+            friend, // { id, scope, state }: your own app shows a factory a friend shares with you
+            limited: !!(me || friend), // either way, nothing that needs the host's own PC (saves, history of play, area edits)
         }),
-        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server, me, polling, plugins, overlay],
+        [status, match, away, tips, alerts, connected, updatedAt, staticAt, refresh, refreshing, onAlerts, update, server, me, friend, polling, plugins, overlay],
     );
     // Nothing renders before the first status: until it names the world, a page could write into the wrong one's stores.
     return <Ctx.Provider value={value}>{(status || unreachable) && me !== undefined && (boardReady || unreachable) ? (ended ? <GuestEnded kind={ended} world={status?.health?.world} updatedAt={updatedAt} onRetry={retry} retrying={retrying}/> : me?.general && !welcomed ? <GuestWelcome world={status?.health?.world} scope={me.scope} onOpen={welcome}/> : children) : <div className="pageload" role="status" aria-label="Loading"/>}</Ctx.Provider>;

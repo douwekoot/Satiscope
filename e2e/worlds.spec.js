@@ -68,45 +68,227 @@ test('the dedicated server world opens from the Server page', async ({page}) => 
     await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
 });
 
-const FRIENDS = [
-    {id: 'aaaaaaaaaaaaaaaa', name: 'Kim world', host: 'quiet-river.trycloudflare.com', addedAt: Date.now() - 864e5, state: null},
-    {id: 'bbbbbbbbbbbbbbbb', name: 'Desert base', host: 'pc.tail1234.ts.net', addedAt: Date.now() - 5 * 864e5, state: null},
-    {id: 'cccccccccccccccc', name: 'Old factory', host: 'last-week.trycloudflare.com', addedAt: Date.now() - 9 * 864e5, state: null},
+// Factories friends share with you. The companion that would fetch them is played here: its status, live and board answers
+// are the demo's own, renamed to the shared world.
+const KIM = 'shared:aaaaaaaaaaaaaaaa';
+const LISTED = [
+    {name: KIM, label: '<img src=x onerror=alert(1)> Kim', time: null, kind: 'shared', state: 'open'},
+    {name: 'shared:bbbbbbbbbbbbbbbb', label: 'Desert base', time: null, kind: 'shared', state: 'closed'},
+    {name: 'shared:cccccccccccccccc', label: 'Old factory', time: null, kind: 'shared', state: 'gone'},
 ];
+const EXTRA = 'sc-work-user';
 
-test('factories friends share are in the switcher and the Worlds window, with whether they can be opened', async ({page, context}) => {
-    let items = FRIENDS;
-    const states = ['open', 'closed', 'gone'];
-    const asked = [];
-    await context.route('**/api/friend-factories**', (r) => {
-        const p = new URL(r.request().url()).pathname.split('/').at(-1);
-        if (p !== 'friend-factories') asked.push(p);
-        if (p === 'remove') items = items.filter((f) => f.id !== r.request().postDataJSON().id);
-        if (p === 'open') return r.fulfill({json: {id: items[0].id, name: items[0].name, state: 'open', url: 'https://quiet-river.trycloudflare.com/join#t=x'}});
-        return r.fulfill({json: {items: items.map((f) => ({...f, state: p === 'friend-factories' ? null : states[FRIENDS.findIndex((x) => x.id === f.id)]}))}});
+async function friends(page, scope = 'board') {
+    const seen = {views: [], checks: 0, boards: [], fail: null, hold: null};
+    let listed = LISTED;
+    await page.addInitScript(() => {
+        window.__f = {list: [], friend: null, last: {}};
+        const add = EventSource.prototype.addEventListener;
+        EventSource.prototype.addEventListener = function (name, fn) {
+            const run = (d) => {
+                const {list, friend} = window.__f;
+                if (name === 'status' && d.world) {
+                    d.world.list = [...d.world.list, ...list];
+                    if (friend) {
+                        Object.assign(d.world, {shown: friend.key, pick: friend.key, away: true, from: friend.state === 'open' ? 'live' : 'last', time: friend.state === 'open' ? Date.now() : Date.now() - 36e5, friend});
+                        d.health = {...d.health, world: friend.key};
+                        d.online = false; // the followed world is not on screen
+                    }
+                }
+                if (name === 'live' && friend) d.world = friend.key;
+                fn({data: JSON.stringify(d)});
+            };
+            if (name === 'status' || name === 'live') {
+                window.__f[name] = () => window.__f.last[name] && run(JSON.parse(window.__f.last[name]));
+                return add.call(this, name, (e) => {
+                    window.__f.last[name] = e.data;
+                    run(JSON.parse(e.data));
+                });
+            }
+            return add.call(this, name, fn);
+        };
     });
-    await context.route('https://quiet-river.trycloudflare.com/**', (r) => r.fulfill({contentType: 'text/html', body: 'friend'}));
-    await page.goto('/');
-    await page.getByRole('button', {name: /Switch world$/}).click();
-    const menu = page.getByRole('menu').filter({hasText: 'Shared with you'});
-    await expect(menu.getByRole('menuitem', {name: 'Kim world Shared now'})).toBeVisible();
-    await expect(menu.getByRole('menuitem', {name: 'Desert base Not shared right now'})).toHaveAttribute('aria-disabled', 'true');
-    await expect(menu.getByRole('menuitem', {name: 'Old factory Link no longer works'})).toHaveAttribute('aria-disabled', 'true');
-    const tab = context.waitForEvent('page');
-    await menu.getByRole('menuitem', {name: 'Kim world Shared now'}).click();
-    await expect(await tab).toHaveURL(/^https:\/\/quiet-river\.trycloudflare\.com\/join/);
+    const show = (friend) => page.evaluate(([list, fr]) => {
+        Object.assign(window.__f, {list, friend: fr});
+        window.__f.status();
+        window.__f.live();
+    }, [listed, friend]);
+    seen.show = (state = 'open') => show({key: KIM, id: KIM.slice(7), scope, state});
+    let shown = false;
+    await page.route('**/api/worlds/view', async (r) => {
+        const {world} = r.request().postDataJSON();
+        seen.views.push(world);
+        await seen.hold;
+        if (seen.fail) return r.fulfill({status: 409, json: {error: seen.fail}});
+        shown = world === KIM;
+        await r.fulfill({json: {}});
+        return (shown ? seen.show() : show(null)).catch(() => {}); // the page may be reloading
+    });
+    await page.route('**/api/board', async (r) => {
+        if (r.request().method() === 'POST') {
+            const body = r.request().postDataJSON();
+            seen.boards.push(body);
+            const keys = Object.fromEntries(Object.entries(body.set).map(([k, v]) => [k, {rev: v.rev + 1}]));
+            return r.fulfill({json: {world: body.world, keys}});
+        }
+        return r.fulfill({json: shown
+            ? {world: KIM, keys: {[EXTRA]: {rev: 3, value: [{id: 'u1', text: 'Task of my friend', project: 'default'}]}}}
+            : {world: 'Demo world', keys: {}}});
+    });
+    await page.route('**/api/friend-factories**', (r) => {
+        const p = new URL(r.request().url()).pathname.split('/').at(-1);
+        if (p === 'status') seen.checks++;
+        if (p === 'remove') listed = listed.filter((w) => w.name !== `shared:${r.request().postDataJSON().id}`);
+        return r.fulfill({json: {items: listed.map((w) => ({id: w.name.slice(7), name: w.label, host: `${w.name.slice(7, 10)}.trycloudflare.com`, addedAt: Date.now() - 864e5, state: null}))}});
+    });
+    await page.goto('/#/dashboard');
+    await page.waitForFunction(() => window.__f.last.status && window.__f.last.live);
+    await show(null);
+    return seen;
+}
 
-    await page.bringToFront();
-    await page.getByRole('button', {name: /Switch world$/}).click();
-    await page.getByRole('menuitem', {name: 'All worlds…'}).click();
-    await page.getByRole('button', {name: 'Remove Old factory'}).click();
-    await page.getByRole('dialog', {name: 'Remove Old factory?'}).getByRole('button', {name: 'Remove'}).click();
-    await expect(page.getByRole('button', {name: 'Remove Old factory'})).toHaveCount(0);
-    await expect(page.getByRole('button', {name: 'Open Desert base'})).toBeDisabled();
-    expect(asked).toContain('open');
+const shot = async (page, name) => {
+    if (process.env.SHOTS) await page.screenshot({path: `${process.env.SHOTS}/${name}.png`});
+};
+const rail = (page, name) => page.locator('.ant-layout-sider .ant-menu-item', {hasText: name});
+
+test('a factory a friend shares opens like a world of your own', async ({page}) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const seen = await friends(page);
+    await switcher(page).click();
+    const kim = page.getByRole('menuitem', {name: /Kim.*Shared with you, live now/});
+    await expect(kim).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: /Desert base.*Not shared right now/})).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('menuitem', {name: /Old factory.*Link no longer works/})).toHaveAttribute('aria-disabled', 'true');
+    expect(seen.checks).toBe(1);
+    await shot(page, 'menu');
+
+    // The companion's own sentence when it cannot be opened.
+    seen.fail = 'Kim world is not shared right now';
+    await kim.click();
+    await expect(page.locator('.ant-message').getByText(`${seen.fail}.`, {exact: true})).toBeVisible();
+    seen.fail = null;
+
+    let go;
+    seen.hold = new Promise((r) => (go = r));
+    await switcher(page).click();
+    await kim.click();
+    await expect(page.locator('.ant-message').getByText(/^Opening .*Kim$/)).toBeVisible();
+    go();
+    await expect(switcher(page)).toHaveText(LISTED[0].label); // a friend's words are text, never HTML
+    await expect(page.locator('.ant-message').getByText(/^Opening/)).toHaveCount(0);
+    const line = page.locator('.status');
+    await expect(line).toContainText('Shared by a friend');
+    await expect(line).toContainText(/Kim, updated \d+ s ago/);
+    await expect(line).not.toContainText('view only');
+    await expect(page.getByText('Live from a friend')).toBeVisible();
+    await expect(page.locator('.content').getByText('No power').first()).toBeVisible(); // their problems, not "Game not running"
+    await shot(page, 'dashboard');
+
+    for (const name of ['Overview', 'Doctor', 'Map', 'Power', 'Transport', 'Resources', 'AWESOME Sink', 'Work']) {
+        await rail(page, name).click();
+        await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
+        await page.waitForTimeout(400);
+        await expect(page.locator('.content')).not.toContainText('shared:');
+        await shot(page, `page-${name}`);
+    }
+    // What needs the friend's own PC is not there; your own pages are.
+    await rail(page, 'Overview').click();
+    await expect(page.getByRole('radio', {name: 'Flow'})).toBeAttached();
+    await expect(page.getByRole('radio', {name: 'Recap'})).toHaveCount(0);
+    await page.goto('/#/recap');
+    await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
+    await rail(page, 'Map').click();
+    await expect(page.locator('#map-view')).toHaveCount(0);
+    await rail(page, 'Settings').click();
+    await expect(page.getByRole('heading', {name: 'Settings', level: 1})).toBeVisible();
+
+    await seen.show('closed');
+    await expect(line).toContainText(/Not shared right now.*Kim, /);
+    await expect(line).not.toContainText('updated');
+    await shot(page, 'closed');
+    await seen.show('gone');
+    await expect(line).toContainText('Link no longer works');
+    await page.getByRole('button', {name: 'Back to Demo world'}).click();
+    await expect(switcher(page)).toHaveText('Demo world');
+    expect(seen.views).toEqual([KIM, KIM, null]);
+    expect(errors).toEqual([]);
 });
 
-test('in the app: the question before a shared factory is added, and the title bar while one is open', async ({browser, baseURL}) => {
+test('Work shows the friend\'s board, view only when they chose that, and an edit of your own still gets saved', async ({page}) => {
+    const seen = await friends(page, 'read');
+    await rail(page, 'Work').click();
+    const add = page.getByPlaceholder(/^Add a task/).first();
+    await add.fill('Mine, just before switching');
+    await add.press('Enter');
+    await switcher(page).click(); // within the 400 ms before an edit is sent
+    await page.getByRole('menuitem', {name: /Kim/}).click();
+    await expect(page.locator('.status')).toContainText('view only');
+    await expect(page.getByText('Task of my friend')).toBeVisible();
+    await expect(page.getByText('Mine, just before switching')).toHaveCount(0);
+    await expect(page.getByPlaceholder(/^Add a task/)).toHaveCount(0);
+    await shot(page, 'work-readonly');
+    await expect.poll(() => seen.boards.length).toBeGreaterThan(0);
+    await page.waitForTimeout(700);
+    expect(seen.boards.map((b) => b.world)).toEqual(seen.boards.map(() => 'Demo world'));
+    expect(JSON.stringify(seen.boards)).toContain('Mine, just before switching');
+});
+
+test('your own Work list in this browser never moves to a friend\'s board', async ({page}) => {
+    const seen = await friends(page);
+    await switcher(page).click();
+    await page.getByRole('menuitem', {name: /Kim/}).click();
+    await expect(page.locator('.status')).toContainText('Shared by a friend');
+    await page.evaluate(([k, w]) => {
+        localStorage.setItem(k, JSON.stringify([{id: 'l1', text: 'Local'}]));
+        localStorage.setItem(`${k}::${encodeURIComponent(w)}`, JSON.stringify([{id: 'l2', text: 'Local too'}]));
+    }, [EXTRA, KIM]);
+    await rail(page, 'Work').click();
+    const add = page.getByPlaceholder(/^Add a task/).first();
+    await add.fill('For my friend');
+    await add.press('Enter');
+    await expect.poll(() => seen.boards.at(-1)?.world).toBe(KIM);
+    expect(JSON.stringify(seen.boards)).toContain('Task of my friend');
+    expect(JSON.stringify(seen.boards)).not.toContain('Local');
+});
+
+test('the Worlds window opens and removes shared factories', async ({page}) => {
+    const seen = await friends(page);
+    await page.evaluate((w) => localStorage.setItem(`sc-pins-${w}`, '[]'), 'shared:cccccccccccccccc');
+    await switcher(page).click();
+    await page.getByRole('menuitem', {name: 'All worlds…'}).click();
+    const dialog = page.getByRole('dialog', {name: 'Worlds'});
+    await expect(dialog.getByRole('button', {name: 'Open Desert base'})).toBeDisabled();
+    await shot(page, 'worlds-window');
+    await dialog.getByRole('button', {name: 'Remove Old factory'}).click();
+    await page.getByRole('dialog', {name: 'Remove Old factory?'}).getByRole('button', {name: 'Remove'}).click();
+    await expect(dialog.getByRole('button', {name: 'Remove Old factory'})).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('sc-pins-shared:cccccccccccccccc'))).toBeNull();
+    await dialog.getByRole('button', {name: /^Open .*Kim$/}).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.status')).toContainText('Shared by a friend');
+    expect(seen.views).toEqual([KIM]);
+});
+
+test('a crash on a friend\'s data has a way back to your own world', async ({page}) => {
+    const seen = await friends(page);
+    await seen.show();
+    await expect(page.locator('.status')).toContainText('Shared by a friend');
+    // A list that is not a list breaks the rail itself, not one page.
+    await page.evaluate(() => {
+        window.__f.list = [{name: 'shared:x', kind: 'shared', label: {not: 'text'}}];
+        window.__f.status();
+    });
+    await page.getByRole('button', {name: /Switch world/}).click().catch(() => {});
+    await expect(page.getByText('Something went wrong')).toBeVisible();
+    await shot(page, 'crash');
+    await page.getByRole('button', {name: 'Back to your own world'}).click();
+    await expect(switcher(page)).toHaveText('Demo world');
+    expect(seen.views).toEqual([null]);
+});
+
+test('in the app: the question before a shared factory is added, and a message when one cannot be opened', async ({browser, baseURL}) => {
     const ctx = await browser.newContext({baseURL, userAgent: 'Mozilla/5.0 Chrome/140.0.0.0 Electron/45.5.0 Safari/537.36'});
     const page = await ctx.newPage();
     const answers = [];
@@ -114,38 +296,25 @@ test('in the app: the question before a shared factory is added, and the title b
         answers.push(new URL(r.request().url()).pathname);
         return r.fulfill({status: 204}); // no new page, as when electron/main.cjs cancels it
     });
-    // What pushShared() in electron/main.cjs runs in the page.
+    // What electron/main.cjs runs in the page.
     const push = (s) => page.evaluate((x) => {
         window.satiscopeShared = x;
         window.dispatchEvent(new Event('satiscope-shared'));
-    }, {view: null, ask: null, notice: null, ...s});
+    }, {ask: null, notice: null, ...s});
     await page.goto('/');
     await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
     const ask = {id: 'aaaaaaaaaaaaaaaa', host: 'quiet-river.trycloudflare.com'};
     await push({ask});
     const box = page.getByRole('dialog', {name: 'Add this shared factory?'});
     await expect(box).toContainText(ask.host);
-    if (process.env.SHOTS) {
-        await page.setViewportSize({width: 720, height: 600});
-        await page.screenshot({path: `${process.env.SHOTS}/ask-720.png`});
-    }
     await box.getByRole('button', {name: 'Cancel'}).click();
     await box.getByRole('button', {name: 'Add and open'}).click();
     await expect.poll(() => answers).toEqual(['/__window/dismiss', `/__window/addshared/${ask.id}`]);
     await expect(box.getByRole('button', {name: 'Cancel'})).toBeDisabled();
-
-    await push({view: {...ask, name: '<img src=x> base'}});
+    await push({});
     await expect(box).toBeHidden();
-    const bar = page.locator('#titlebar');
-    await expect(bar).toContainText('<img src=x> base');
-    await expect(bar).toContainText(ask.host);
-    await expect(page.locator('#root')).toBeHidden();
-    await bar.getByRole('button', {name: 'Back to your factory'}).click();
-    await expect.poll(() => answers.at(-1)).toBe('/__window/leave');
 
     await push({notice: {message: 'Kim world is not shared right now', detail: 'Later.'}});
-    await expect(page.locator('#root')).toBeVisible();
-    await expect(bar.getByRole('button', {name: 'Back to your factory'})).toBeHidden();
     await page.getByRole('dialog', {name: 'Kim world is not shared right now'}).getByRole('button', {name: 'Close'}).last().click();
     await expect.poll(() => answers.at(-1)).toBe('/__window/dismiss');
     await ctx.close();

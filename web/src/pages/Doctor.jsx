@@ -310,17 +310,17 @@ export default function Doctor({go}) {
     const views = (
         <Segmented
             aria-label="Doctor view"
-            value={c.guest && view === 'improve' ? 'diagnoses' : view}
+            value={c.limited && view === 'improve' ? 'diagnoses' : view}
             onChange={setView}
             options={[
                 {value: 'diagnoses', label: 'Problems'},
                 {value: 'factories', label: 'By factory'},
-                ...(c.guest ? [] : [{value: 'improve', label: 'Improvements'}]),
+                ...(c.limited ? [] : [{value: 'improve', label: 'Improvements'}]),
             ]}
         />
     );
     if (state === 'loading') return <Card size="small"><Skeleton active/></Card>;
-    if (view === 'improve' && !c.guest) {
+    if (view === 'improve' && !c.limited) {
         return (
             <div className="pgfill">
                 <div className="pgtools">{views}</div>

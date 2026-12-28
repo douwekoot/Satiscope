@@ -100,7 +100,7 @@ Name: "{userstartup}\Satiscope"; Filename: "{app}\Satiscope.exe"; Parameters: "-
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\local.satiscope"; ValueType: string; ValueName: "DisplayName"; ValueData: "Satiscope"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\local.satiscope"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\resources\app\electron\icon.png"; Flags: uninsdeletekey
 ; "Open in app" on a friend's page: satiscope:// links start the app with the link as its only argument. The "--" keeps
-; a made-up link from being read as an option. electron/sharedwin.cjs checks what arrives.
+; a made-up link from being read as an option. electron/friendlink.cjs checks what arrives.
 Root: HKCU; Subkey: "Software\Classes\satiscope"; ValueType: string; ValueName: ""; ValueData: "URL:Satiscope"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\satiscope"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\satiscope\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Satiscope.exe"" -- ""%1"""; Flags: uninsdeletekey

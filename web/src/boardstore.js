@@ -8,6 +8,7 @@
 // Nothing made here is dropped without a message: a store the board does not take yet stays in this browser (`kept`),
 // and what is not saved when the page closes waits in localStorage for the next visit (`stash`).
 import {merge3} from './boardmerge.js';
+import {isShared} from './worldscope.js';
 import {MAX_BODY_BYTES, bytesOf, valueOk} from '../../src/boardlimits.js';
 
 export const BOARD_KEYS = ['sc-work-done', 'sc-work-extra', 'sc-work-projects', 'sc-work-user', 'sc-work-phases'];
@@ -43,6 +44,7 @@ const blank = (token) => ({
 
 let mode = null; // null = not known yet, false = this companion has no board, true = board
 let guest = null; // { name, scope } on a friend's link, else null
+let friend = null; // { scope } while a factory a friend shares with you is on screen, else null: that board is theirs
 let notify = {info: () => {}, error: () => {}};
 let localKey = (n) => n; // finds the browser's own copy of a store, to move it to the board
 let board = blank(null);
@@ -61,11 +63,17 @@ export const onBoard = (fn) => {
     subs.add(fn);
     return () => subs.delete(fn);
 };
-export const canWriteBoard = () => !guest || guest.scope === 'board';
+export const canWriteBoard = () => (guest ?? friend)?.scope !== 'read';
+// A board on someone else's PC: the Work data of this browser never moves there.
+const theirs = (b) => !!guest || isShared(b.token?.slice('world:'.length));
 
-export function configureBoard({guest: g, notify: n}) {
-    guest = g || null;
+/** Called before the board it is about is loaded. What is not named stays as it is. */
+export function configureBoard({guest: g, friend: f, notify: n}) {
+    const could = canWriteBoard();
+    if (g !== undefined) guest = g;
+    if (f !== undefined) friend = f;
     if (n) notify = n;
+    if (could !== canWriteBoard()) emit(); // the edit controls come or go
 }
 
 const emptyish = (v) => v == null || (Array.isArray(v) ? v.length === 0 : typeof v === 'object' ? Object.keys(v).length === 0 : false);
@@ -140,7 +148,8 @@ function mark(b, name) {
 // Local data stays in use until the board has it. A board that has the store already wins, unless this browser's copy is
 // marked as never moved.
 function keepLocal(b, name, server) {
-    if (guest || b.kept.has(name)) return !guest;
+    if (theirs(b)) return false;
+    if (b.kept.has(name)) return true;
     const own = readLocal(b.local[name]);
     if (b.keys[name]?.rev || emptyish(own) || (server?.rev && !isMarked(b, name))) return false;
     b.kept.set(name, {first: own, tried: []});
@@ -318,6 +327,7 @@ async function fetchBoard(t) {
     }
     const d = await r.json();
     if (board.token !== t) return;
+    if (!guest && isShared(d.world) !== theirs(board)) return; // the companion has switched already: the status that says so loads the right board
     if (board.world && d.world && board.world !== d.world) { // a friend's page: the host plays another world now
         const old = board;
         board = blank(t);
@@ -354,7 +364,7 @@ export function boardSet(name, value) {
     if (!canWriteBoard()) {
         if (Date.now() - told > 4000) {
             told = Date.now();
-            notify.info('Your link is view only.');
+            notify.info(guest ? 'Your link is view only.' : 'This factory is view only.');
         }
         emit(); // put the old value back on screen
         return false;

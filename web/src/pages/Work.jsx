@@ -2,6 +2,7 @@
 // tasks, grouped into projects and phases. Check-offs, projects, phases and your tasks live in localStorage.
 // Each phase has its own "Add task" line. A task moves by dragging it onto another phase or onto a project on the
 // left, or through the "…" menu on its row (keyboard and touch); every move can be undone.
+import {worldKey} from '../worldscope.js';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {
     App as AntApp,
@@ -412,9 +413,9 @@ export default function Work({go}) {
         const s = hashQ.get('show');
         return s && s.startsWith('task:') ? s.slice(5) : null;
     });
-    const [pins] = usePins(status?.health?.world || 'default');
+    const [pins] = usePins(worldKey(status) || 'default');
     const backToMap = from ? () => go('map', from) : null;
-    const CATS = useCategories(status?.health?.world || 'default');
+    const CATS = useCategories(worldKey(status) || 'default');
     // A task's area category: its area's, else that of the first pin of an area you drew.
     useEffect(() => {
         if (group === 'category' && !CATS.cats.length) setGroup('phase');

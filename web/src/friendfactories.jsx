@@ -1,12 +1,8 @@
-// Factories friends share with you (src/friendfactories.js): saved by the desktop app from a friend's link, listed in
-// the world switcher and the Worlds window. In the app they open below the title bar (sharedview.jsx), in a browser in a
-// new tab.
+// Factories friends share with you (src/friendfactories.js): saved by the desktop app from a friend's link. Each one is a
+// world named `shared:<id>`, so the switcher and every page treat it like your own (worlds.jsx).
 import {useCallback, useEffect, useState} from 'react';
 import {App as AntApp} from 'antd';
-
-const inApp = /Electron\//.test(navigator.userAgent);
-
-export const OPENING = 'shared-opening'; // the message while the app looks a factory up
+import {forgetWorldStores} from './worldscope.js';
 
 export const FRIEND_STATE = {
     open: {icon: 'world-share', text: 'Shared now'},
@@ -14,6 +10,7 @@ export const FRIEND_STATE = {
     gone: {icon: 'link-off', text: 'Link no longer works'},
 };
 export const friendState = (f) => FRIEND_STATE[f.state] ?? {icon: 'world-share', text: 'Checking'};
+export const canOpen = (f) => f.state !== 'closed' && f.state !== 'gone';
 
 async function call(path, body) {
     const r = await fetch(`/api/friend-factories${path}`, body && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
@@ -22,45 +19,24 @@ async function call(path, body) {
     return d;
 }
 
-/** `enabled` is false on a page a friend looks at: the list is the host's own. */
-export function useFriendFactories(enabled) {
+/** Ask every host whether it shares now; the answer comes back in status.world.list. */
+export const checkFriends = () => call('/status').catch(() => {});
+
+/** The saved factories with their address, for the Worlds window. Whether each is shared now comes with `world` (status.world). */
+export function useFriendFactories(enabled, world) {
     const {message} = AntApp.useApp();
     const [items, setItems] = useState([]);
-    const load = useCallback(() => call('').then((d) => setItems(d.items ?? []), () => {}), []);
-    const check = useCallback(() => call('/status').then((d) => setItems(d.items ?? []), () => {}), []);
+    const known = world?.list.filter((w) => w.kind === 'shared') ?? [];
+    const names = JSON.stringify(known.map((w) => [w.name, w.label])); // one was added, renamed or removed
     useEffect(() => {
-        if (!enabled) return;
-        load();
-        const events = ['focus', 'satiscope-shared']; // the app may have added one from a link
-        for (const e of events) window.addEventListener(e, load);
-        return () => {
-            for (const e of events) window.removeEventListener(e, load);
-        };
-    }, [enabled, load]);
-    const open = useCallback(async (f) => {
-        if (inApp) {
-            message.loading({key: OPENING, content: `Opening ${f.name}`, duration: 0});
-            return window.location.assign(`/__window/shared/${f.id}`); // electron/main.cjs catches it
-        }
-        const tab = window.open('', '_blank'); // now, while the click still counts
-        try {
-            const d = await call('/open', {id: f.id});
-            if (d.url && tab) {
-                tab.opener = null;
-                tab.location.replace(d.url);
-                return;
-            }
-            tab?.close();
-            message.warning(tab ? `${f.name}: ${friendState(d).text.toLowerCase()}.` : 'The browser blocked the new tab.');
-            check();
-        } catch (e) {
-            tab?.close();
-            message.error(`Could not open ${f.name}: ${e.message}.`);
-        }
-    }, [message, check]);
+        if (enabled) checkFriends();
+    }, [enabled]);
+    useEffect(() => {
+        if (enabled) call('').then((d) => setItems(d.items ?? []), () => {});
+    }, [enabled, names]);
     const remove = useCallback((f) => call('/remove', {id: f.id}).then((d) => {
         setItems(d.items ?? []);
-        if (inApp) window.location.assign(`/__window/unshared/${f.id}`); // forgets its cookies
+        forgetWorldStores(`shared:${f.id}`);
     }, (e) => message.error(`Could not remove ${f.name}: ${e.message}.`)), [message]);
-    return {items, check, open, remove};
+    return {items: items.map((f) => ({...f, state: known.find((w) => w.name === `shared:${f.id}`)?.state ?? f.state})), remove};
 }

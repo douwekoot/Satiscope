@@ -61,9 +61,11 @@ export function buildModel(live, status) {
     // With a last known state (status.last, kept from the previous run) the pages show it, labelled as such in the header.
     // With worlds, a save is shown as well: its figures are as old as the file.
     const at = status?.last?.time ?? (status?.world ? status.save?.time : null) ?? null;
-    const offline = !!status && !status.online && !at;
+    // Another world than the followed one can be live too: a dedicated server's, or a factory a friend shares.
+    const online = !!status?.online || (!!status?.world?.away && status.world.from === 'live');
+    const offline = !!status && !online && !at;
     // Stale: the game is off and the pages show the last known state, so every figure is as old as `lastTime`.
-    const stale = !!status && !status.online && !!at;
+    const stale = !!status && !online && !!at;
     const health = status?.health || {};
     const areas = (live?.areas || []).map((a) => ({...a, pct: a.productivityPct ?? null, box: a.box.map(m)}));
     const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
@@ -390,7 +392,7 @@ export function buildModel(live, status) {
         offline,
         stale,
         lastTime: stale ? at : null,
-        estimate: !!status?.save && !status.online, // item rates from a save
+        estimate: !!status?.save && !online, // item rates from a save
         areas,
         areaById,
         areaName,

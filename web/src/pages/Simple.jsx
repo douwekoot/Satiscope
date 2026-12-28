@@ -2,6 +2,7 @@
 // screen; under it one strip holds the most urgent problem with its "What to do", the next problems (as many as fit)
 // and the key figures. Everything fits the window: no page scroll. Problems hidden on the Dashboard (sc-hidden) stay
 // hidden here. A click leaves Simple mode and opens the problem in the full Dashboard, or the thing on the full map.
+import {worldKey} from '../worldscope.js';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {App as AntApp, Button, Empty, Flex, Skeleton, Space, Tooltip, Typography} from 'antd';
 import {
@@ -74,9 +75,9 @@ export default function Simple({open}) {
         return workGroups(W, M, {scope, group, showDone, showSug}).open;
     }, [W, M, wopt.scope, wopt.group, showDone, showSug]);
     const workShown = wopt.open === null || wopt.open === undefined ? workOpenN > 0 : !!wopt.open;
-    const [pins] = usePins(status?.health?.world || 'default');
+    const [pins] = usePins(worldKey(status) || 'default');
     const [detail] = useMapDetail();
-    const [areaIcons] = useAreaIcons(status?.health?.world || 'default');
+    const [areaIcons] = useAreaIcons(worldKey(status) || 'default');
     const nodeIcons = useNodeIcons();
     const L = useMemo(() => new Set(layers), [layers]);
     const canvas = useRef(null);

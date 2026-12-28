@@ -38,7 +38,7 @@ export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
             onError?.(e.message);
         }
     };
-    const guest = !!useCompanion()?.guest; // names are saved on the host, which friends' links cannot do
+    const limited = !!useCompanion()?.limited; // names are saved on the host's PC, which friends cannot do
     const columns = [
         {
             key: 'n', title: 'Floor', render: (_, f) => renaming === f.id
@@ -55,7 +55,7 @@ export function FloorsBlock({area, ids, setIds, onError, scrollY = 264}) {
             key: 'm', title: 'Machines', align: 'right', width: 80, render: (_, f) => <span className="num">{f.machines}</span>
         },
         {key: 's', title: 'Storage', align: 'right', width: 68, render: (_, f) => <span className="num">{f.storage}</span>},
-        ...(guest ? [] : [{
+        ...(limited ? [] : [{
             key: 'x', width: 32, render: (_, f) => <Button type="text" size="small" aria-label={`Rename ${floorName(f)}`}
                                                            icon={<Tabler name="pencil" size={14}/>}
                                                            onClick={(e) => {

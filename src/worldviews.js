@@ -1,14 +1,17 @@
 // World switching for the local server: which world is followed, which one you picked to look at, and the /api/worlds
 // routes. The server keeps polling and recording the played world; a picked world is a second, read-only state beside it.
+// A factory a friend shares with you is one of them, named `shared:<id>` (src/friendworld.js).
 import path from 'node:path';
 import {saveSetting} from './config.js';
 import {deleteWorldState, loadLastState, loadWorldState} from './laststate.js';
 import {staticLayers} from './geometry.js';
 import {Doctor} from './doctor.js';
 import {saveNameOf} from './backups.js';
+import {FriendWorld, sharedId} from './friendworld.js';
 import {chooseOwner, detectPlaying, listSaveWorlds, worldName} from './worlds.js';
 
 const SCAN_MS = 30000;
+const HOST_ONLY = 'Only the host can change this';
 const SLACK_MS = 600000; // a last live state wins over a save unless the save is newer than one autosave interval
 
 export class WorldViews {
@@ -22,6 +25,10 @@ export class WorldViews {
         this.store = source.store;
         this.saves = []; // listSaveWorlds
         this.view = null; // { name, live, health, ..., static, from, time } while another world than the followed one is picked
+        this.friend = null; // FriendWorld while a friend's factory is picked: this pick lives in memory only, so a restart starts on your own world
+        this.opening = null; // the one being opened
+        this.friends = server.friendFactories;
+        if (this.friends) this.friends.onChange = (id) => this.#friendsChanged(id);
         this.playing = null;
         this.playSource = null;
         this.running = null;
@@ -59,6 +66,13 @@ export class WorldViews {
 
     stop() {
         clearInterval(this.timer);
+        this.opening?.close();
+        this.friend?.close();
+    }
+
+    /** The world to show instead of the followed one, or null. */
+    get picked() {
+        return this.friend?.key ?? this.store.data.pick;
     }
 
     async refresh() {
@@ -97,8 +111,8 @@ export class WorldViews {
     seen(world) {
         this.#own(worldName(world));
         this.changed();
-        const pick = this.store.data.pick;
-        if (pick && (pick === world ? this.view : !this.view)) this.sync().catch(() => {
+        const pick = this.picked;
+        if (pick && !this.friend && (pick === world ? this.view : !this.view)) this.sync().catch(() => {
         });
     }
 
@@ -114,6 +128,12 @@ export class WorldViews {
     sync() {
         return (this.queue = this.queue.catch(() => {
         }).then(async () => {
+            if (this.friend) {
+                if (this.view?.name === this.friend.key) return;
+                this.view = this.friend.view();
+                this.#announce();
+                return;
+            }
             const pick = this.store.data.pick;
             if (!pick || pick === this.server.health?.world) {
                 if (this.view) {
@@ -125,7 +145,7 @@ export class WorldViews {
             }
             if (this.view?.name === pick) return;
             const view = await this.build(pick);
-            if (this.store.data.pick !== pick) return;
+            if (this.picked !== pick) return;
             if (!view) {
                 this.store.set({pick: null});
                 if (!this.view) return;
@@ -141,7 +161,7 @@ export class WorldViews {
         }).then(async () => {
             if (this.view?.name !== name) return;
             const view = await this.build(name);
-            if (!view || this.view?.name !== name || this.store.data.pick !== name) return;
+            if (!view || this.view?.name !== name || this.picked !== name) return;
             const moved = JSON.stringify(view.static) !== JSON.stringify(this.view.static);
             this.view = view;
             const s = this.server;
@@ -153,9 +173,66 @@ export class WorldViews {
 
     #announce() {
         const s = this.server;
-        s.broadcast('status', s.status());
+        s.toPages('status', s.status());
         s.broadcastLive();
-        s.broadcast('static', {at: Date.now()});
+        s.toPages('static', {at: Date.now()}); // not to friends: theirs did not change
+    }
+
+    // --- factories friends share with you ---
+    /** The friend's companion answered: show it and tell the pages. Never the friends of this one. */
+    #fromFriend(f, {live, status, static: layers, board}) {
+        if (this.friend !== f || this.view?.name !== f.key) return;
+        const s = this.server;
+        this.view = f.view();
+        if (live) s.toPages('live', this.view.live);
+        if (status) s.toPages('status', s.status());
+        if (layers) s.toPages('static', {at: Date.now()});
+        if (board) s.toPages('board', board);
+    }
+
+    /** The list, a name or a state changed. */
+    #friendsChanged(id) {
+        const f = this.friend;
+        if (f?.id === id && !this.friends.items.has(id)) return void this.pick(null).catch(() => {
+        });
+        if (f?.id === id && f.state === 'closed' && this.friends.states.get(id)?.state === 'open') f.tick(true); // seen again by a check
+        this.server.toPages('status', this.server.status());
+    }
+
+    /** Throws the sentence for the person when it cannot be shown; what is on show then stays. */
+    async #pickFriend(name) {
+        const id = sharedId(name);
+        if (!this.friends?.items.has(id)) throw new Error('Unknown world');
+        if (this.friend?.key === name) {
+            await this.friend.tick(true);
+            if (this.friend?.key === name && this.friend.state !== 'open') throw new Error(this.friend.sentence(this.friend.state));
+            return;
+        }
+        this.opening?.close();
+        const f = this.opening = new FriendWorld(this.friends, id, {
+            listening: () => this.server.listening('live'),
+            onChange: (what) => this.#fromFriend(f, what),
+        });
+        try {
+            await f.open();
+        } catch (e) {
+            f.close();
+            if (this.opening !== f) return; // another world was picked meanwhile
+            this.opening = null;
+            throw e;
+        }
+        if (this.opening !== f) return f.close();
+        this.opening = null;
+        this.friend?.close();
+        this.friend = f;
+        f.start();
+        await this.sync();
+    }
+
+    #friendEntries() {
+        return (this.friends?.list() ?? []).map((f) => ({
+            name: `shared:${f.id}`, label: f.name, time: null, playSeconds: null, modded: false, kind: 'shared', state: f.state, placeholder: false, hidden: false,
+        }));
     }
 
     async saveOf(name) {
@@ -204,7 +281,7 @@ export class WorldViews {
             const here = found.get(w.name);
             found.set(w.name, {...here, ...w, time: Math.max(here?.time ?? 0, w.time), kind: 'server'});
         }
-        for (const name of [this.server.health?.world, this.view?.name, this.playing]) {
+        for (const name of [this.server.health?.world, this.friend ? null : this.view?.name, this.playing]) {
             if (name && !found.has(name)) found.set(name, {name, time: null});
         }
         return [...found.values()].map((w) => ({
@@ -227,7 +304,7 @@ export class WorldViews {
             followed: s.health?.world ?? null,
             playing: this.playing,
             source: this.playSource,
-            pick: this.store.data.pick,
+            pick: this.picked,
             away: !!v,
             owner: this.store.owner,
             from: v ? v.from : s.online ? 'live' : s.cached ? 'last' : s.save ? 'save' : null,
@@ -235,7 +312,8 @@ export class WorldViews {
             switchedFrom: this.switchedFrom,
             switchedAt: this.switchedAt,
             playingProblems: v && s.online ? s.alertEngine?.firing ?? 0 : 0,
-            list: this.#entries(),
+            list: [...this.#entries(), ...this.#friendEntries()],
+            friend: v?.friend ?? null, // {id, scope, state} while a friend's factory is shown
         };
     }
 
@@ -273,10 +351,19 @@ export class WorldViews {
     }
 
     async pick(name) {
+        if (sharedId(name)) {
+            await this.#pickFriend(name);
+            this.switchedFrom = null;
+            return this.server.toPages('status', this.server.status());
+        }
         if (name !== null) {
             const w = this.#entries().find((e) => e.name === name);
             if (!w || w.placeholder) throw new Error('Unknown world');
         }
+        this.opening?.close();
+        this.opening = null;
+        this.friend?.close();
+        this.friend = null;
         this.store.set({pick: name});
         this.switchedFrom = null;
         await this.sync();
@@ -285,6 +372,7 @@ export class WorldViews {
     }
 
     edit(name, change) {
+        if (sharedId(name)) throw new Error(HOST_ONLY);
         this.store.edit(name, change);
         this.server.broadcast('status', this.server.status());
     }
@@ -292,6 +380,7 @@ export class WorldViews {
     /** Delete what Satiscope holds on a world. Game saves and save backups are never touched. */
     async remove(name) {
         const s = this.server;
+        if (sharedId(name)) throw new Error(HOST_ONLY);
         if (name === this.playing || (s.online && name === s.health?.world)) throw new Error('Not while this world is being played');
         s.history?.deleteWorld(name);
         if (s.cacheFile) await deleteWorldState(s.cacheFile, name);

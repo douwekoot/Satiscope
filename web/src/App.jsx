@@ -392,13 +392,17 @@ function RailFoot({page, go, collapsed, onPick}) {
     );
 }
 
+const OWN_PAGES = ['settings', 'server', 'plugin', 'mp']; // about this Satiscope, not about the world on screen
+const HOST_PAGES = ['timeline', 'recap', 'rebuild']; // need the saves or the history on the PC the world is played on
+
 function Shell() {
     const [rawPage, go] = useHashPage();
     useDesktopAlerts(go);
     useDoctorLifecycle();
     const c = useCompanion();
     const guest = !!c.guest; // a friend's link: no Settings, no Server, nothing that changes the host
-    const page = guest && (rawPage === 'settings' || rawPage === 'server' || rawPage === 'plugin' || rawPage === 'mp' || rawPage === 'timeline' || rawPage === 'recap') ? 'dashboard' : rawPage;
+    const missing = (guest && OWN_PAGES.includes(rawPage)) || (c.limited && HOST_PAGES.includes(rawPage));
+    const page = missing ? 'dashboard' : rawPage;
     const nav = guest ? NAV.filter((n) => !n.type && n.key !== 'mp' && n.key !== 'server') : NAV;
     const narrow = !Grid.useBreakpoint().md;
     const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
@@ -522,7 +526,7 @@ function Shell() {
             </Flex>
             <UpdatedNotice/>
             {guest ? <AppOffer/> : <ShareBanner/>}
-            {OV_PAGES.includes(page) && !empty ? <OverviewTabs page={page} guest={guest} go={go}/> : null}
+            {OV_PAGES.includes(page) && !empty ? <OverviewTabs page={page} limited={c.limited} go={go}/> : null}
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>
                     {empty && page !== 'settings' && page !== 'server' && page !== 'mp' ? <NoSaves/>

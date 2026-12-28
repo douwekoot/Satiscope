@@ -1,9 +1,8 @@
 // What the desktop app asks and says about a friend's factory (electron/main.cjs, pushShared): a question before one is
-// added from a link, and a message when one cannot be opened. The open factory itself is a view over the app below the
-// title bar (main.jsx). The state only comes in; answers go out as /__window/ navigations, which the app catches.
+// added from a link, and a message when one cannot be opened. The factory itself opens as a world (worlds.jsx).
+// The state only comes in; answers go out as /__window/ navigations, which the app catches.
 import {useEffect, useState, useSyncExternalStore} from 'react';
-import {App as AntApp, Button, Flex, Modal, Typography} from 'antd';
-import {OPENING} from './friendfactories.jsx';
+import {Button, Flex, Modal, Typography} from 'antd';
 
 const subscribe = (f) => {
     window.addEventListener('satiscope-shared', f);
@@ -12,16 +11,13 @@ const subscribe = (f) => {
 const answer = (a) => window.location.assign(`/__window/${a}`);
 
 export default function SharedView() {
-    const {message} = AntApp.useApp();
     const state = useSyncExternalStore(subscribe, () => window.satiscopeShared);
     const [adding, setAdding] = useState(null); // the factory being added
     const ask = state?.ask;
     const notice = ask ? null : state?.notice;
     useEffect(() => {
-        if (!state) return;
-        message.destroy(OPENING);
-        if (!state.ask) setAdding(null);
-    }, [state, message]);
+        if (!state?.ask) setAdding(null);
+    }, [state]);
     const busy = !!ask && adding === ask.id;
     const cancel = () => busy || answer('dismiss');
     return (

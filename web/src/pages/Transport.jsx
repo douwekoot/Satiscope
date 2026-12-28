@@ -71,15 +71,15 @@ function boxOf(r) {
 
 export default function Transport({go}) {
     const wide = useWide();
-    const {live, status, guest} = useCompanion();
+    const {live, status, limited} = useCompanion();
     const [view, setView] = useStore('sc-transport-view', 'list');
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const [kind, setKind] = useState('all');
     const [sel, setSel] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
     const all = useMemo(() => rowsOf(M), [M]);
     // Analytics reads the recorded trips, so it also works with no train on the map now. Not on a friend's link.
-    const views = guest ? null : <Segmented aria-label="Transport view" value={view} onChange={setView} options={[{value: 'list', label: 'List'}, {value: 'stats', label: 'Analytics'}]}/>;
-    if (view === 'stats' && !guest) {
+    const views = limited ? null : <Segmented aria-label="Transport view" value={view} onChange={setView} options={[{value: 'list', label: 'List'}, {value: 'stats', label: 'Analytics'}]}/>;
+    if (view === 'stats' && !limited) {
         const names = new Map([...M.trains.map((t) => [t.id, t.name]), ...M.vehicles.map((v) => [`${v.type === 'Drone' ? 'drone' : 'vehicle'}:${v.id}`, v.name])]);
         // What is in the list now can be shown on the map, under the same ids the recorded trips use.
         const targets = new Map(all.filter((x) => x.map).map((x) => [x.g === 'trains' ? x.train.id : `${x.kind === 'Drone' ? 'drone' : 'vehicle'}:${x.v.id}`, x.map]));

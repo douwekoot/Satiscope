@@ -5,8 +5,8 @@ export const OV_PAGES = ['overview', 'flow', 'timeline', 'recap'];
 const HOST_ONLY = ['timeline', 'recap'];
 const LABEL = {overview: 'Overview', flow: 'Flow', timeline: 'Timeline', recap: 'Recap'};
 
-export default function OverviewTabs({page, guest, go}) {
-    const pages = OV_PAGES.filter((k) => !(guest && HOST_ONLY.includes(k)));
+export default function OverviewTabs({page, limited, go}) {
+    const pages = OV_PAGES.filter((k) => !(limited && HOST_ONLY.includes(k)));
     return (
         <div className="pgtools ovtabs">
             <Segmented aria-label="Overview pages" value={page} onChange={(k) => go(k)}

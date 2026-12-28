@@ -39,7 +39,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   checked) before adding the column; last states are also kept per world in `last-states/`. Web: `web/src/worlds.jsx`
   (switcher, status line, Worlds window, first run), `web/src/worldscope.js` (per-world store keys, `WORLD_KEYS`: add
   new per-world `useStore` keys there; one backup `sc-backup-pre-worlds`). Pages remount when the shown world changes.
-  Demo: `createDemoWorlds`; its server and joined-game entries are placeholders. e2e `worlds.spec.js` has its own
+  A factory a friend shares is a picked world too, named `shared:<id>` (`src/friendworld.js`, `server-sharing-plugins.md`);
+  its pick is never saved. Demo: `createDemoWorlds`; its server and joined-game entries are placeholders. e2e `worlds.spec.js` has its own
   companion (port 8192), since the shown world is server state.
 - `src/backups.js`: local save backups. `SaveBackups` copies the newest save of each of the 3 most recently played
   worlds (`saveFiles` in `src/save.js`, so `ServerManager*.sav` is skipped) to

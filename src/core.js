@@ -56,6 +56,7 @@ const noop = () => {
  *   history ({enabled, retentionDays, sampleSeconds}), forecast ({windowMin, watchMinutes, warnMinutes}), historyFile (default: config.historyFile(); ':memory:' ok),
  *   backups ({enabled, intervalMin, keep, dir}; see src/backups.js),
  *   demo / demoAlerts, fetchFn, once,
+ *   friendFactories (tests, with demo only): options for FriendFactories, such as {directory: null, origin, hostOk}
  *   log(line)       lifecycle lines (connected, offline, alerts, tips); default silent
  *   printSummary    also log the per-poll summary (the CLI's normal mode)
  * Returns { poller, server, alerts, tips, history, backups, finished, stop() }. `finished` resolves in `once` mode after the
@@ -254,7 +255,10 @@ export async function startCore(o = {}) {
                 saveOptions: demo || !settingsFile ? null : (s) => saveSetting(settingsFile, 'share', s),
                 tunnel: new Tunnel({command: o.share?.cloudflared, resolve: () => cloudflared.verifiedPath()}),
             },
-            friendFactories: new FriendFactories({file: demo || !USER_DIR ? null : path.join(USER_DIR, 'friend-factories.json')}),
+            friendFactories: new FriendFactories({
+                file: demo || !USER_DIR ? null : path.join(USER_DIR, 'friend-factories.json'),
+                ...(demo ? o.friendFactories : null), // tests: a share port on this PC stands in for a friend's tunnel. No flag or setting reaches it
+            }),
             worlds,
             saveDir: saveDir ?? null,
             port,

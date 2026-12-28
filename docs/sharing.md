@@ -134,11 +134,21 @@ This needs the installed Windows app.
 - The link opens the factory in the browser. The first time, a window there asks "Open this factory in the Satiscope
   app?". On Windows, the join page keeps an **Open in app** button for later.
 - Satiscope shows the address and asks before it adds the factory. It holds up to 30.
-- Added factories are in the world switcher under **Shared with you**. Each one says **Shared now**, **Not shared right
-  now** or **Link no longer works**. **All worlds** can remove them.
-- A factory opens inside the Satiscope window. The title bar shows its address. **Back to your factory**
-  is beside it.
-- That view loads only the friend's address and can't download files. Export a Work list from the browser instead.
+- Added factories are in the world switcher, like your own worlds. Each one says **Shared now**, **Not shared right now**
+  or **Link no longer works**. **All worlds** can remove them.
+
+Pick a shared factory in the world switcher and the whole app shows it. Pick your own world to go back.
+
+- It updates every 3 seconds. When your friend stops sharing, the last figures stay on screen.
+- **Work** shows your friend's list. You can change it when your link has **View and edit Work**.
+- **Settings**, **Multiplayer** and **Server** stay your own.
+- After a restart Satiscope starts on your own world.
+
+A shared factory leaves out:
+
+- The 3D view, Rebuild and Predicted speed.
+- Timeline, Recap and transport Analytics.
+- The names your friend gave to factories and floors.
 <!-- join page end -->
 
 ## What friends see

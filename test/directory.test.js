@@ -358,7 +358,8 @@ test('link for everyone: the app keeps it in its list like a friend link', async
     gate.setAddress('https://second-name.trycloudflare.com');
     await gate.publish();
     now += 60000;
-    assert.equal((await list.open(item.id)).url, `https://second-name.trycloudflare.com/join#t=${tokenIn(link)}`);
+    assert.deepEqual((await list.checked()).map((i) => [i.host, i.state]), [['second-name.trycloudflare.com', 'open']]);
+    assert.equal(await list.token(item.id), tokenIn(link));
     await gate.rotate('everyone');
     await gate.publish();
     now += 60000;

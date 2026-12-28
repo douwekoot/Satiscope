@@ -12,20 +12,16 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   never returned or logged (`SATISCOPE_UPDATE_TOKEN` overrides). The repo is public
   since 2026-12-25, so no token is needed. Not created under `--demo`/`--once`. Settings page Updates card, the update button in the rail (`RailFoot` in
   App.jsx). A change of channel drops a found version it no longer allows, stops its download before the installer runs, and looks again without installing.
-- `electron/sharedwin.cjs`: a friend's factory inside the app's window, the only page the app loads that is not from this PC.
-  It is a `WebContentsView` with its own session, below the 32 px title bar. The rules are at the top of the file. When the
-  window is not maximised, 5 px stay free at the left, right and bottom, so its edges can still be dragged. Handlers are
-  chosen in `web-contents-created`: friend pages get these rules and none of the app's own.
+- `electron/friendlink.cjs` and `main.cjs`: a factory a friend shares. The app never loads the friend's page: the companion
+  reads the data and the app shows it as the world `shared:<id>` (`server-sharing-plugins.md`).
   - `main.cjs` gets the link from `satiscope://` (registered by the installer, one argument after `--`) and asks before it
-    is added. It also opens factories picked in the world switcher (`/__window/shared/<id>`).
-  - What the app's own page shows about it is one state, `{view, ask, notice}`. `pushShared()` sends it to the page with
-    `executeJavaScript`, one way. `web/src/sharedview.jsx` draws the question and the message as windows, and
-    `web/src/main.jsx` puts Back to your factory, the name and the address in the title bar. The page answers with
-    `/__window/addshared/<id>`, `/__window/dismiss` and `/__window/leave`. The link, which holds the friend's key, stays in
-    `main.cjs`.
-  - The view is hidden while a question or message is up. One question at a time: any website can open such a link.
-  - A Windows toast also shows while the window is focused, if a friend's factory covers the app. Opening it leaves the factory.
-  - Without a window (`"app": false`) the question is a Windows dialog and the factory opens in the browser.
+    is added. Then it calls `POST /api/worlds/view`, as picking the world in the switcher does. A known factory opens
+    without a question.
+  - What the app's own page has to ask or say is one state, `{ask, notice}`. `pushShared()` sends it with
+    `executeJavaScript`, one way. `web/src/sharedview.jsx` draws it as windows. The page answers with
+    `/__window/addshared/<id>` and `/__window/dismiss`. The link, which holds the friend's key, stays in `main.cjs`.
+  - One question at a time: any website can open such a link.
+  - Without a window (`"app": false`) the question is a Windows dialog, and the app's page opens in the browser.
 - `electron/quitscript.cjs`: the PowerShell behind Quit Satiscope completely. Compares full paths as plain text; never widen it to process names alone.
 - `src/watchsession.js`: the watcher asks a running companion which world is loaded, and FRM only when no companion runs. `WindowRule`: no window in a world where you ran and closed Satiscope yourself.
 - `src/autostart.js` + `scripts/autostart.js`: start the companion while a world (or the configured `world`) is loaded,

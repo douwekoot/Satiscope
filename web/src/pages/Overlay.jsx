@@ -2,6 +2,7 @@
    is centred on the player at a fixed width in metres and cannot be panned; it is the Map page's own canvas.
    Settings come from /api/settings (the Overlay section on the Settings page); the window itself is sized, placed and
    made click-through by the desktop app. */
+import {worldKey} from '../worldscope.js';
 import {forwardRef, useEffect, useMemo, useRef, useState} from 'react';
 import {Button, Space} from 'antd';
 import {CloseOutlined, MinusOutlined, PlusOutlined} from '@ant-design/icons';
@@ -71,7 +72,7 @@ export default function OverlayView() {
     const problemIds = useMemo(() => problemIdsOf(M), [M]);
     const bg = useWorldBg(mode);
     const [detail] = useMapDetail();
-    const world = status?.health?.world || 'default';
+    const world = worldKey(status) || 'default';
     const [areaIcons] = useAreaIcons(world);
     const [pins] = usePins(world);
     const CATS = useCategories(world);

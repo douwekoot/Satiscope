@@ -9,6 +9,9 @@ const BACKUP = 'sc-backup-pre-worlds';
 let scope = ''; // the shown world when it is not the owner, else ''
 let owner = null;
 
+// A factory a friend shares with you is a world too, under the name `shared:<id>` (src/friendworld.js).
+export const isShared = (world) => typeof world === 'string' && world.startsWith('shared:');
+
 const scoped = (key, world) => (world ? `${key}::${encodeURIComponent(world)}` : key);
 export const storeKey = (key) => (WORLD_KEYS.includes(key) ? scoped(key, scope) : key);
 export const worldStoreKey = (key, world) => scoped(key, world && world !== owner ? world : '');
@@ -16,7 +19,7 @@ export const worldStoreKey = (key, world) => scoped(key, world && world !== owne
 /* Called with every status, before the pages render with it. */
 export function setWorldScope(world) {
     owner = world?.owner ?? null;
-    scope = owner && world.shown && world.shown !== owner ? world.shown : '';
+    scope = world?.shown && (isShared(world.shown) || (owner && world.shown !== owner)) ? world.shown : '';
     if (owner) backupOnce();
 }
 
@@ -26,6 +29,10 @@ export function setGuestScope(world) {
     scope = world || scope;
 }
 export const worldScope = () => scope;
+
+/* The name the per-world stores and the Work board of the world on screen go by. A friend's factory has one from the start,
+   also before any of its data is here, so it never uses your own world's. */
+export const worldKey = (status) => (isShared(status?.world?.shown) ? status.world.shown : status?.health?.world);
 
 // One copy of everything these stores held before worlds, kept in this window's storage.
 function backupOnce() {

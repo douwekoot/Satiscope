@@ -55,8 +55,8 @@ Factories friends share with you (`src/friendfactories.js`). An item is `{id, na
 - `GET /api/friend-factories`: `{items}` with the last known states. `GET /api/friend-factories/status` asks every host first, at most every 10 seconds.
 - `POST /api/friend-factories/preview` `{link}`: `{id, host, known, name}`, saves nothing. `400` when it is not a friend link.
 - `POST /api/friend-factories/add` `{link}`: the saved item.
-- `POST /api/friend-factories/open` `{id}`: `{id, name, state}`, plus `{host, url}` while it is `open`. The address holds the friend's key; the app and the browser tab need it to open the factory.
-- `POST /api/friend-factories/remove` `{id}`: `{items}`.
+- `POST /api/friend-factories/remove` `{id}`: `{items}`. When it is the world on show, the followed world comes back.
+- Open one with `POST /api/worlds/view` `{world: "shared:<id>"}`; see Worlds. No answer holds the link or its key.
 
 The system plugin that installs cloudflared (host only, the POST routes take same-Origin JSON):
 
@@ -121,7 +121,7 @@ data API.
 ## Worlds
 
 A world is a save's session name. `status.world` (absent when the companion runs without world switching) is
-`{ shown, followed, playing, source, pick, away, owner, from, time, switchedFrom, switchedAt, playingProblems, list }`:
+`{ shown, followed, playing, source, pick, away, owner, from, time, switchedFrom, switchedAt, playingProblems, list, friend }`:
 
 - `shown` is the world every other endpoint answers about; `followed` is the one the companion polls and records;
   `playing` is the loaded one (null while the game is closed or not known yet), with `source` `live`, `save` or `wait`.
@@ -129,11 +129,30 @@ A world is a save's session name. `status.world` (absent when the companion runs
   then `status.online` is false, `/api/live`, `/api/static` and `/api/doctor` answer about `shown`, `/api/tips` is empty
   (the `tips` event on connect is an empty list, and no new tips are sent until the followed world is shown again, when the whole feed is sent; friends on the share port keep getting them) and `/api/forecast` is `404`.
 - `from` is `live`, `last` (last live state) or `save`, with `time` (null when live).
-- `list` is `[{ name, label, time, playSeconds, modded, kind, placeholder, hidden }]`. `kind` is `local`, `server` or
-  `joined`; the last two only exist as placeholders in the demo.
+- `list` is `[{ name, label, time, playSeconds, modded, kind, placeholder, hidden }]`. `kind` is `local`, `server`,
+  `joined` or `shared`. A `shared` one also has `state` as in Friend factories, and `GET /api/worlds` leaves it out.
+- `friend` is null, or `{ id, scope, state }` while a friend's factory is shown. `scope` is `read` or `board`.
 - `owner` is the world that data from before worlds belongs to. Clients that keep their own per-world data should keep
   the owner's under their old keys.
 - Alerts carry `world`; while away their title starts with its name.
+
+### A friend's factory
+
+Its world name is `shared:<id>`. The companion asks the friend's share port and answers with that data, so the pages work
+as for any world. `from` is `live`, `last` or `save`, by what the friend's companion shows; it is `last` when the friend
+no longer answers, with the time of the last data.
+
+- `POST /api/worlds/view` fails with `409 { error }` when the factory cannot be shown. The sentence is meant for the
+  person, and the world on show stays. The pick is not saved: a restart starts on your own world.
+- `/api/status`, `/api/live`, `/api/static`, `/api/doctor` and `/api/resources` answer from the friend's data. Plugin
+  problems of the friend are left out.
+- `/api/history`, `/api/history/info`, `/api/forecast` and `/api/board` are passed on. The host decides whether a board
+  change is allowed.
+- `/api/refresh` asks the friend at once.
+- `POST /api/areas/edit`, `/api/floors/name`, `/api/worlds/edit` and `/api/worlds/delete` give `409`.
+- `/api/history/sessions`, `/api/history/recap`, `/api/flow` and `/api/suggest` give `404`.
+- While a page listens to `/api/events`, `live` and `status` come every 3 s, the board every 9 s and the layers every
+  60 s. Friends of this companion never get any of it.
 
 `GET /api/worlds` answers the list again, each with `from` (`{ kind, time }` or null), `historyDays`, `backups` and `tasks` (your own tasks on its Work board, or null).
 

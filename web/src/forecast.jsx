@@ -8,14 +8,20 @@ import {CheckCircleFilled, ClockCircleOutlined, ExclamationCircleFilled} from '@
 import {C} from './theme.js';
 import {fmt} from './common.jsx';
 import {gameState, useCompanion} from './companion.jsx';
+import {worldKey} from './worldscope.js';
 
 const POLL_MS = 30000;
 
 /* null while loading, false when the companion has no forecast, else the answer. Shared by every user on the page. */
-let cache = {at: 0, data: null};
+let cache = {at: 0, data: null, world: null};
 
 export function useForecast() {
-    const state = gameState(useCompanion());
+    const c = useCompanion();
+    const world = worldKey(c.status) ?? null;
+    if (cache.world !== world) cache = {at: 0, data: null, world};
+    // A factory a friend shares has their companion's forecast while it is live.
+    const friendLive = !!c.friend && c.status.world.from === 'live';
+    const state = friendLive ? (c.status.health?.paused ? 'paused' : 'live') : gameState(c);
     const noForecast = state === 'closed' || state === 'menu' || state === 'away';
     const [d, setD] = useState(cache.at ? cache.data : null);
     useEffect(() => {
@@ -25,8 +31,9 @@ export function useForecast() {
             .catch(() => false)
             .then((x) => {
                 const v = x && x.power ? x : false;
-                cache = {at: Date.now(), data: v};
-                if (live) setD(v);
+                if (!live) return;
+                cache = {at: Date.now(), data: v, world};
+                setD(v);
             });
         if (Date.now() - cache.at > 5000) load();
         const id = setInterval(load, POLL_MS);
@@ -34,7 +41,7 @@ export function useForecast() {
             live = false;
             clearInterval(id);
         };
-    }, []);
+    }, [world]);
     // A forecast looks forward from now. With the game off or at the main menu the figures are old, and without a
     // known capacity there is nothing to compare use against, so there is none to show.
     if (noForecast) return null;

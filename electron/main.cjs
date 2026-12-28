@@ -12,16 +12,15 @@
 // "app": false in the settings: no window. The map opens in the default browser and a tray icon stays while this
 // app runs the companion (attached: the tray icon offers the map instead of opening anything over the game).
 // Security: the renderer is sandboxed (contextIsolation, no nodeIntegration, sandbox, no preload). Only pages on
-// http://127.0.0.1:<port> load in the app; http(s) links elsewhere open in the default browser. The one exception is a
-// friend's factory, in a closed-off view below the title bar (sharedwin.cjs). It comes from a satiscope:// link, which the
-// installer registers, or from the world switcher. The app never
+// http://127.0.0.1:<port> load in the app; http(s) links elsewhere open in the default browser. A friend's factory comes
+// from a satiscope:// link, which the installer registers. The companion reads it; its page is never loaded here. The app never
 // reads the FRM token; the companion stays bound to 127.0.0.1.
 'use strict';
-const {app, BrowserWindow, WebContentsView, Menu, Tray, Notification, shell, dialog, screen, session, globalShortcut} = require('electron');
+const {app, BrowserWindow, Menu, Tray, Notification, shell, dialog, screen, session, globalShortcut} = require('electron');
 const {toastFor, SseParser} = require('./notify.cjs');
 const {cornerPosition, circleRects} = require('./overlaywin.cjs');
 const {quitCommand} = require('./quitscript.cjs');
-const {SharedView, linkIn} = require('./sharedwin.cjs');
+const {linkIn} = require('./friendlink.cjs');
 const {spawn} = require('node:child_process');
 const {parseArgs} = require('node:util');
 const http = require('node:http');
@@ -379,22 +378,13 @@ function harden(contents) {
             else w.close();
             return;
         }
-        // A friend's factory picked in the world switcher (web/src/worlds.jsx), or removed there.
-        const [, what, id] = (isLocal(url) && /^\/__window\/(shared|unshared)\/([\w-]{16})$/.exec(new URL(url).pathname)) || [];
-        if (what) {
-            e.preventDefault();
-            if (what === 'shared') openShared(id);
-            else shared.forget(id).catch(() => {});
-            return;
-        }
-        // The app page's answers about a friend's factory (web/src/sharedview.jsx and the title bar).
-        const [, answer, asked] = (isLocal(url) && /^\/__window\/(addshared|dismiss|leave)(?:\/([\w-]{16}))?$/.exec(new URL(url).pathname)) || [];
+        // The app page's answer to a question or message about a friend's factory (web/src/sharedview.jsx).
+        const [, answer, asked] = (isLocal(url) && /^\/__window\/(addshared|dismiss)(?:\/([\w-]{16}))?$/.exec(new URL(url).pathname)) || [];
         if (answer) {
             e.preventDefault();
             if (contents !== win?.webContents) return;
             if (answer === 'addshared') addShared(asked);
-            else if (answer === 'dismiss') dismissShared();
-            else leaveShared();
+            else dismissShared();
             return;
         }
         if (isLocal(url)) return;
@@ -438,17 +428,10 @@ function harden(contents) {
     }
 }
 
-// ---- factories friends share (src/friendfactories.js keeps them, sharedwin.cjs shows them) ----
-const shared = new SharedView({WebContentsView, session}, {
-    background: INK, webPreferences: WEB_PREFS,
-    onFail: (name) => tellShared(`${name} did not load`, 'The connection to the host dropped. Try again later.'),
-    onLeave: () => leaveShared(),
-});
-
-// What the app's own page has to show about it: the title bar of an open factory, the question, a message. It only goes
-// from here to the page (web/src/sharedview.jsx, web/src/main.jsx). The page answers through /__window/ (harden above).
-// The link holds the friend's key, so it stays here, in pending.
-const ui = {view: null, ask: null, notice: null};
+// ---- factories friends share (src/friendfactories.js keeps and reads them; one shows as the world shared:<id>) ----
+// What the app's own page has to ask or say about it. It only goes from here to the page (web/src/sharedview.jsx). The
+// page answers through /__window/ (harden above). The link holds the friend's key, so it stays here, in pending.
+const ui = {ask: null, notice: null};
 let pending = null; // {id, link}: waits for the answer to ui.ask
 
 function sendShared() {
@@ -459,39 +442,30 @@ function sendShared() {
 
 function pushShared(patch) {
     Object.assign(ui, patch);
-    if (!ui.view) shared.close();
-    shared.show(ui.view && !ui.ask && !ui.notice); // never over the app's own question
     sendShared();
 }
 
-const leaveShared = () => pushShared({view: null});
-
 async function tellShared(message, detail) {
-    if (win) return pushShared({view: null, notice: {message, detail}});
+    if (win) return pushShared({ask: null, notice: {message, detail}});
     await dialog.showMessageBox({type: 'info', title: TITLE, message, detail, buttons: ['OK'], noLink: true});
 }
 
-/** POST to the companion's own API, as its page would. */
+/** POST to the companion's own API, as its page would. It may have to ask the link service and the host first. */
 async function askCompanion(route, body) {
-    const r = await fetch(`${ORIGIN}/api/friend-factories/${route}`, {
-        method: 'POST', headers: {'Content-Type': 'application/json', Origin: ORIGIN}, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
+    const r = await fetch(`${ORIGIN}/api/${route}`, {
+        method: 'POST', headers: {'Content-Type': 'application/json', Origin: ORIGIN}, body: JSON.stringify(body), signal: AbortSignal.timeout(60000),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Something went wrong');
     return d;
 }
 
+/** Switch to a friend's factory, as picking it in the world switcher does. */
 async function openShared(id) {
     try {
-        const f = await askCompanion('open', {id});
-        const name = f.name === 'Shared factory' ? 'This factory' : f.name; // never reached yet, so its name is unknown
-        if (f.state === 'gone') await tellShared('This link no longer works', 'Ask the host for a new one.');
-        else if (f.state !== 'open') await tellShared(`${name} is not shared right now`, 'You can open it from the world switcher when the host shares it again.');
-        else if (!USE_WINDOW) openOutside(f.url);
-        else if (win) {
-            shared.open(win, f);
-            pushShared({view: {id: f.id, name: f.name, host: f.host}});
-        }
+        if (ui.notice) pushShared({notice: null}); // an earlier message
+        await askCompanion('worlds/view', {world: `shared:${id}`});
+        if (!win) openInBrowser();
     } catch (e) {
         await tellShared('Could not open the shared factory', e.message);
     }
@@ -502,11 +476,11 @@ async function handleLink(link) {
     if (!link || asking) return;
     asking = true;
     try {
-        const f = await askCompanion('preview', {link});
+        const f = await askCompanion('friend-factories/preview', {link});
         if (!f.known) {
             if (win) {
                 pending = {id: f.id, link};
-                return pushShared({ask: {id: f.id, host: f.host}}); // addShared or dismissShared goes on from here
+                return pushShared({notice: null, ask: {id: f.id, host: f.host}}); // addShared or dismissShared goes on from here
             }
             const {response} = await dialog.showMessageBox({
                 type: 'question', title: TITLE, noLink: true, defaultId: 1, cancelId: 1,
@@ -515,7 +489,7 @@ async function handleLink(link) {
                 buttons: ['Add and open', 'Cancel'],
             });
             if (response !== 0) return;
-            await askCompanion('add', {link});
+            await askCompanion('friend-factories/add', {link});
         }
         await openShared(f.id);
     } catch (e) {
@@ -531,7 +505,7 @@ async function addShared(id) {
     const {link} = pending;
     pending = null;
     try {
-        await askCompanion('add', {link});
+        await askCompanion('friend-factories/add', {link});
         await openShared(id);
     } catch (e) {
         await tellShared('Could not add the shared factory', e.message);
@@ -557,7 +531,6 @@ function openTarget(hash) {
     // #show=<alert> becomes the app's map route, which hands the alert on to the map page
     const url = `${ORIGIN}/${hash.replace(/^#show=/, '#/map?show=')}`;
     if (!win) return shell.openExternal(url); // browser mode
-    leaveShared();
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
@@ -567,8 +540,7 @@ function openTarget(hash) {
 function showAlerts(list) {
     // Only a window with focus shows the alert alone. Autostart opens it behind the game, where its own notification
     // (web/src/App.jsx) is not seen until you switch back.
-    // Under a friend's factory it is not seen either.
-    if (win && win.isVisible() && win.isFocused() && !shared.shown) return;
+    if (win && win.isVisible() && win.isFocused()) return;
     const t = toastFor(list);
     if (!t) return;
     const n = new Notification({title: t.title, body: t.body, icon: ICON});
@@ -819,7 +791,6 @@ function createWindow() {
     win.on('close', () => saveBounds(win));
     win.on('closed', () => {
         win = null;
-        shared.close();
         app.quit(); // model windows go with the map
     });
 }
@@ -836,7 +807,7 @@ if (!app.requestSingleInstanceLock()) {
         win.focus();
         handleLink(link);
     });
-    app.on('web-contents-created', (_e, contents) => (shared.owns(contents) ? shared.harden(contents) : harden(contents)));
+    app.on('web-contents-created', (_e, contents) => harden(contents));
     app.whenReady().then(async () => {
         Menu.setApplicationMenu(null);
         fixDevShortcut();

@@ -7,7 +7,7 @@ import path from 'node:path';
 import {buildRecord, handleDirectory, hostKeys, keyOf, slotOf} from '../src/directory.js';
 import {FriendFactories, parseLink} from '../src/friendfactories.js';
 
-const {linkIn} = createRequire(import.meta.url)('../electron/sharedwin.cjs');
+const {linkIn} = createRequire(import.meta.url)('../electron/friendlink.cjs');
 const DIR = 'https://dir.example';
 const T = 'a'.repeat(43);
 
@@ -72,11 +72,15 @@ test('friend factories: a saved one is found at the next address, after a restar
     now += 60000;
     ff = make();
     assert.equal(ff.preview(link).known, true);
-    assert.equal((await ff.open(item.id)).url, `https://two.trycloudflare.com/join#t=${T}`);
+    const changes = [];
+    ff.onChange = (id) => changes.push(id);
+    assert.deepEqual((await ff.checked()).map((i) => [i.host, i.state]), [['two.trycloudflare.com', 'open']]);
+    assert.deepEqual(changes, [item.id], 'told once');
+    assert.equal(await ff.token(item.id), T);
 
     w.up.clear();
     now += 60000;
-    assert.deepEqual(await ff.open(item.id), {id: item.id, name: 'Kim world', state: 'closed'});
+    assert.deepEqual((await ff.checked()).map((i) => [i.name, i.state]), [['Kim world', 'closed']]);
     await w.publish('two.trycloudflare.com', []); // revoked
     now += 60000;
     w.hosting404 = true; // the service itself is away
@@ -101,4 +105,21 @@ test('friend factories: an odd or endless answer from a host counts as not share
         w.me = me;
         assert.equal((await new FriendFactories({directory: null, fetch: w.fetch, protect: null}).add(link)).state, 'closed');
     }
+});
+
+test('friend factories: a link its host turned down stays gone, and no route gives the link back', async () => {
+    const w = world();
+    let now = 1e12;
+    w.up.add('one.trycloudflare.com');
+    const ff = new FriendFactories({directory: null, fetch: w.fetch, protect: null, now: () => now});
+    const {id} = await ff.add(`satiscope://join#to=one.trycloudflare.com&t=${T}`);
+    ff.note(id, 'gone', {refused: true});
+    now += 60000;
+    assert.equal((await ff.checked())[0].state, 'gone', 'the address alone still answers, but not to this link');
+    const out = [];
+    const json = (res, d, code = 200) => out.push([code, d]);
+    await ff.routes('/api/friend-factories/open', {method: 'POST'}, {}, {allowed: () => true, body: async () => ({id}), json});
+    await ff.routes('/api/friend-factories', {method: 'GET'}, {}, {json});
+    assert.equal(out[0][0], 404);
+    assert.ok(!JSON.stringify(out).includes(T));
 });

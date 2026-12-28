@@ -97,10 +97,10 @@ changing a module, read its entry in the matching file.**
   copy the FRM token.
 - **Electron renderer stays sandboxed:** `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, no
   preload, no permissions. The window is frameless (`frame: false`): `web/src/main.jsx` draws the title bar and
-  caption buttons, which navigate to `/__window/minimize|maximize|close` (and `leave`, `dismiss`, `addshared` for a friend's factory); `harden()` in `electron/main.cjs` cancels that
+  caption buttons, which navigate to `/__window/minimize|maximize|close` (and `dismiss`, `addshared` for a friend's factory); `harden()` in `electron/main.cjs` cancels that
   navigation and acts (no preload, no IPC). Only `http://127.0.0.1:<port>` loads in app windows; other http (s) links go to
-  `shell.openExternal`, everything else is dropped. Don't add a preload or IPC without a clear need. One exception (Douwe,
-  2026-12-27): a friend's shared factory opens in a closed-off view below the title bar, by the rules at the top of `electron/sharedwin.cjs`. Don't weaken them.
+  `shell.openExternal`, everything else is dropped. Don't add a preload or IPC without a clear need.
+- **A friend's factory** is data the companion reads (`src/friendfactories.js`), never a page the app loads.
 - **No AI in the product.** Tips and advice are rule-based only. Don't add or pitch LLM features.
 - **3D models:** slugs are area names lowercased with dashes (`slugOf`). three.js is served from node_modules by a
   fixed list in `src/server.js` (`VENDOR`), never from a CDN. Rebuild designs must pass `balance` in `npm test`.

@@ -5,6 +5,7 @@ import {Component} from 'react';
 import {Button, Flex, Result, Typography} from 'antd';
 import {Tabler} from './tabler.jsx';
 import {isLoadError} from './shared.js';
+import {isShared, worldScope} from './worldscope.js';
 import errorGif from '../error.gif';
 
 const ISSUES = 'https://github.com/douwekoot/Satiscope/issues/new';
@@ -19,6 +20,10 @@ function reportUrl(error, label) {
     ].join('\n');
     return `${ISSUES}?${new URLSearchParams({title: `Crash: ${message.slice(0, 80)}`, body, labels: 'bug'})}`;
 }
+
+// The whole app crashed on a friend's data: without the rail this is the only way back to your own world.
+const goBack = () => fetch('/api/worlds/view', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{"world":null}'})
+    .catch(() => {}).then(() => window.location.reload());
 
 export default class ErrorBoundary extends Component {
     state = {error: null, key: this.props.resetKey};
@@ -50,8 +55,9 @@ export default class ErrorBoundary extends Component {
                         ? 'This page could not be shown. Try again, or report a bug if it keeps happening.'
                         : 'Satiscope ran into an error. Try again, or report a bug if it keeps happening.'}
                     extra={(
-                        <Flex align="center" justify="center" gap={8}>
+                        <Flex align="center" justify="center" wrap gap={8}>
                             <Button type="primary" onClick={() => (isLoadError(error) ? window.location.reload() : this.setState({error: null}))}>Try again</Button>
+                            {!label && isShared(worldScope()) ? <Button onClick={goBack}>Back to your own world</Button> : null}
                             <Button onClick={() => window.open(reportUrl(error, label), '_blank', 'noopener')}>
                                 <Flex align="center" gap={8}><Tabler name="brand-github" size={16}/>Report Bug</Flex>
                             </Button>

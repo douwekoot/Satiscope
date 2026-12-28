@@ -33,6 +33,7 @@ import {AreaIds, knownFromLive} from './areaids.js';
 import {clearLastStates, loadLastState, loadStaticCache, loadWorldState, saveLastState, saveStaticCache} from './laststate.js';
 import {WorldViews, worldRoutes} from './worldviews.js';
 import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
+import {sharedId} from './friendworld.js';
 import {serverRoutes} from './serverwatch.js';
 import {ShareGate} from './share.js';
 import {pluginRoutes} from './plugins/routes.js';
@@ -205,9 +206,9 @@ export class CompanionServer {
         this.saveDir = saveDir;
         this.dedicated = dedicated;
         this.areaCtx = null;
+        this.friendFactories = friendFactories; // src/friendfactories.js
         this.worlds = worlds ? new WorldViews(this, worlds) : null;
         this.board = board;
-        this.friendFactories = friendFactories; // src/friendfactories.js
         this.share = share ? new ShareGate({host: this, version: VERSION, board, ...share}) : null;
     }
 
@@ -367,7 +368,7 @@ export class CompanionServer {
     /** Your area edits or floor names changed: work the areas out again from the data in hand and tell open pages. */
     #recomputeAreas() {
         for (const s of new Set([this, this.shown])) {
-            if (!s.live?.factories) continue;
+            if (!s.live?.factories || s.friend) continue; // a friend's areas are worked out by their companion
             s.live.areas = this.areasFor(s.live, s.areaCtx || {}, s.health?.world);
             s.live.stock = stockList(s.live.areas, this.areaOpts);
         }
@@ -375,13 +376,14 @@ export class CompanionServer {
     }
 
     broadcastLive() {
-        if (this.shown.live) this.broadcast('live', this.shown.live);
+        if (this.shown.live) this.toPages('live', this.shown.live); // friends poll it, and only the followed world's
     }
 
     // POST /api/areas/edit { x, y, name?, box?, reset? } in cm: x, y is where the area sits (its centre, or the anchor
     // of an earlier edit, which this replaces). name: your name (empty = the made-up one); box: [x0, y0, x1, y1].
     async #postAreaEdit(req, res) {
         if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+        if (this.shown.friend) return json(res, {error: 'Only the host can change this'}, 409);
         const b = await this.#readJson(req, res);
         if (!b) return;
         const x = Number(b.x), y = Number(b.y);
@@ -757,6 +759,16 @@ export class CompanionServer {
         this.share?.onEvent(event, data); // friends get their own filtered stream
     }
 
+    /** To the pages of this PC only, never to friends. */
+    toPages(event, data) {
+        this.#toClients(event, data);
+    }
+
+    /** Does a page listen to this event? The app's own listener asks for alerts and status only. */
+    listening(event) {
+        return [...this.clients.values()].some((only) => !only || only.has(event));
+    }
+
     #toClients(event, data) {
         let msg = null; // serialised once, only if a client wants it
         for (const [res, only] of this.clients) {
@@ -804,6 +816,7 @@ export class CompanionServer {
     // in live.areas[].levels). An empty name resets it to the elevator stop's name or "Floor n".
     async #postFloorName(req, res) {
         if (!this.#writeAllowed(req)) return json(res, {error: 'Not allowed'}, 403);
+        if (this.shown.friend) return json(res, {error: 'Only the host can change this'}, 409);
         const b = await this.#readJson(req, res);
         if (!b) return;
         const x = Number(b.x), y = Number(b.y), z = Number(b.z);
@@ -1075,6 +1088,19 @@ export class CompanionServer {
         return this.worlds ? this.worlds.saves.find((w) => w.name === world)?.files ?? [] : saveFiles(this.saveDir ?? undefined);
     }
 
+    /** What the friend's companion answers while their factory is shown: {status, body}, or null for the rest. */
+    async #fromFriend(p, url) {
+        const f = this.worlds.friend;
+        if (!f) return null;
+        if (p === '/api/history') return f.history(url.searchParams);
+        if (p === '/api/history/info') return f.historyInfo();
+        if (p === '/api/forecast') return f.forecast();
+        if (p === '/api/refresh') return f.refresh().then((body) => ({status: 200, body}), (e) => ({status: 503, body: {error: e.message}}));
+        // Not shared by the host (src/share.js ROUTES), and nothing of it is on this PC.
+        if (p.startsWith('/api/history/') || p === '/api/flow' || p === '/api/suggest') return {status: 404, body: {error: 'Only the host can see this'}};
+        return null;
+    }
+
     #getForecast(res) {
         if (!this.history) return json(res, {error: 'History is not available'}, 503);
         const now = Date.now();
@@ -1169,7 +1195,9 @@ export class CompanionServer {
     // GET/POST /api/board: the Work data on the host (src/board.js), for the host's own pages. Friends use the share port.
     async #boardRoute(req, res) {
         const shown = this.shown.health?.world || 'default';
+        const answer = (r) => json(res, r.body, r.status);
         if (req.method === 'GET') {
+            if (this.shown.friend) return answer(await this.worlds.friend?.getBoard() ?? {status: 503, body: {error: 'The board could not be read'}});
             try {
                 return json(res, this.board.read(shown));
             } catch {
@@ -1182,6 +1210,10 @@ export class CompanionServer {
         if (!b) return;
         // The page names the world its edit was made in: another one may be shown by the time it arrives.
         const world = typeof b.world === 'string' && b.world ? b.world : shown;
+        if (sharedId(world)) {
+            const f = this.worlds?.friend; // a friend's board: never one of this PC
+            return f?.key === world ? answer(await f.postBoard(b)) : json(res, {error: 'This factory is not open any more. Your last change was not saved.'}, 409);
+        }
         let r;
         try {
             r = this.board.write(world, b, {name: 'Host'});
@@ -1233,7 +1265,7 @@ export class CompanionServer {
         if (this.worlds && p.startsWith('/api/worlds')) {
             return worldRoutes(this.worlds, p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
-        if (this.board && p === '/api/board') return this.#boardRoute(req, res);
+        if ((this.board || this.shown.friend) && p === '/api/board') return this.#boardRoute(req, res);
         if (this.share && (p === '/api/share' || p.startsWith('/api/share/'))) {
             return this.share.hostRoutes(p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
@@ -1310,6 +1342,10 @@ export class CompanionServer {
             }
         }
         if (await this.serveAsset(p, req, res)) return;
+        if (this.shown.friend) {
+            const r = await this.#fromFriend(p, url);
+            if (r) return json(res, r.body, r.status);
+        }
         if (p === '/api/status') return json(res, this.status());
         if (p === '/api/tips') {
             const since = Number(url.searchParams.get('since')) || 0;
@@ -1378,6 +1414,7 @@ export class CompanionServer {
             if (!only || only.has('tips')) res.write(`event: tips\ndata: ${JSON.stringify(this.worlds?.view ? [] : this.feed)}\n\n`);
             if (this.dedicated && (!only || only.has('server'))) res.write(`event: server\ndata: ${JSON.stringify(this.dedicated.info())}\n\n`);
             this.clients.set(res, only);
+            if (this.worlds?.friend && this.listening('live')) this.worlds.friend.tick(); // it stood still while nobody looked
             req.on('close', () => this.clients.delete(res));
             return;
         }

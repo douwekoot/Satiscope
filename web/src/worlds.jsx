@@ -8,15 +8,15 @@ import {Tabler} from './tabler.jsx';
 import {C} from './theme.js';
 import {seenAt} from './common.jsx';
 import {gameState, useCompanion} from './companion.jsx';
-import {friendState, useFriendFactories} from './friendfactories.jsx';
-import {forgetWorldStores, worldCounts} from './worldscope.js';
+import {canOpen, checkFriends, friendState, useFriendFactories} from './friendfactories.jsx';
+import {forgetWorldStores, isShared, worldCounts} from './worldscope.js';
 
 const STAY_MS = 30 * 60000; // how long "Stay on <previous>" is offered after the app followed you to another world
 
 export async function postWorld(path, body) {
     const r = await fetch(`/api/worlds/${path}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || r.status);
+    if (!r.ok) throw Object.assign(new Error(d.error || r.status), {said: !!d.error});
     return d;
 }
 
@@ -28,16 +28,33 @@ function useWorldPost() {
     }), [message]);
 }
 
+/* Opens a factory a friend shares with you. The companion fetches it first, so this can take a few seconds. */
+function useOpenShared() {
+    const {message} = AntApp.useApp();
+    return useCallback(async (name, label) => {
+        const close = message.loading(`Opening ${label}`, 0);
+        try {
+            await postWorld('view', {world: name});
+        } catch (e) {
+            // The companion says why in a sentence of its own.
+            message.error(e.said ? e.message.replace(/\.?$/, '.') : `Could not open ${label}: ${e.message}.`);
+        } finally {
+            close();
+        }
+    }, [message]);
+}
+
 export const labelOf = (world, name) => world?.list.find((w) => w.name === name)?.label ?? name;
 const playTime = (s) => (s == null ? '—' : `${s < 36000 ? Math.round(s / 360) / 10 : Math.round(s / 3600)} h`);
-const rank = (w, playing) => (w.name === playing ? 0 : w.kind === 'server' ? 1 : w.kind === 'joined' ? 2 : 3);
-const iconOf = (w, playing) => ['device-gamepad-2', 'server', 'users', 'device-floppy'][rank(w, playing)];
+const rank = (w, playing) => (w.name === playing ? 0 : w.kind === 'server' ? 1 : w.kind === 'joined' ? 2 : w.kind === 'shared' ? 4 : 3);
+const iconOf = (w, playing) => ['device-gamepad-2', 'server', 'users', 'device-floppy', 'world-share'][rank(w, playing)];
 const kindText = (w) => (w.kind === 'server' ? 'Dedicated server' : w.kind === 'joined' ? 'Multiplayer' : null);
 const subOf = (w, playing) => (w.name === playing ? 'Playing now'
+    : w.kind === 'shared' ? (w.state === 'open' ? 'Shared with you, live now' : friendState(w).text)
     : kindText(w) ?? (w.time ? `Saved ${seenAt(w.time)}${w.playSeconds != null ? `, ${playTime(w.playSeconds)}` : ''}` : 'No save yet'));
 
 /* True when no world and no save is known at all: the first run. */
-export const noWorlds = (status) => !!status?.world && !status.online && !status.world.shown && !status.world.list.some((w) => !w.placeholder);
+export const noWorlds = (status) => !!status?.world && !status.online && !status.world.shown && !status.world.list.some((w) => !w.placeholder && w.kind !== 'shared');
 
 /* Follow the game: on means the app shows whatever the game has loaded; off keeps the world on screen. */
 const follow = (world, post, on) => post('view', {world: on ? null : world.shown});
@@ -47,14 +64,14 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
     const post = useWorldPost();
     const [open, setOpen] = useState(false);
     const world = status?.world;
-    const friends = useFriendFactories(!!world);
+    const openShared = useOpenShared();
     if (!world) return null;
     const {shown, playing, followed, source} = world;
     const list = world.list.filter((w) => !w.hidden || w.name === shown || w.name === playing)
         .sort((a, b) => rank(a, playing) - rank(b, playing));
-    if (!shown && !friends.items.length && !list.some((w) => !w.placeholder)) return null;
+    if (!shown && !list.some((w) => !w.placeholder)) return null;
     const name = shown ? labelOf(world, shown) : 'Choose world';
-    const icon = shown && shown === playing ? 'device-gamepad-2' : source === 'wait' ? 'hourglass' : shown ? 'device-floppy' : 'world';
+    const icon = shown && shown === playing ? 'device-gamepad-2' : source === 'wait' ? 'hourglass' : world.friend ? 'world-share' : shown ? 'device-floppy' : 'world';
     const body = (
         <>
             <Tabler name={icon} size={16}/>
@@ -62,13 +79,13 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
         </>
     );
     // One world: its name, nothing to switch.
-    if (shown && world.list.length < 2 && !friends.items.length) return <div className="sw swone" title={collapsed ? name : undefined}>{body}</div>;
+    if (shown && world.list.length < 2) return <div className="sw swone" title={collapsed ? name : undefined}>{body}</div>;
     const items = [
         {
             type: 'group', label: 'Worlds', children: list.map((w) => ({
                 key: `w:${w.name}`,
                 icon: <Tabler name={iconOf(w, playing)} size={16}/>,
-                disabled: w.placeholder, // dedicated servers and joined games: their data is not read yet
+                disabled: w.placeholder || (w.kind === 'shared' && !canOpen(w)), // a placeholder is a server or joined game whose data is not read yet
                 label: (
                     <Flex align="center" justify="space-between" gap={16}>
                         <span className="swtext"><span>{w.label}</span><small>{subOf(w, playing)}</small></span>
@@ -77,14 +94,6 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
                 ),
             })),
         },
-        ...(friends.items.length ? [{
-            type: 'group', label: 'Shared with you', children: friends.items.map((f) => ({
-                key: `f:${f.id}`,
-                icon: <Tabler name={friendState(f).icon} size={16}/>,
-                disabled: f.state === 'closed' || f.state === 'gone',
-                label: <span className="swtext"><span>{f.name}</span><small>{friendState(f).text}</small></span>,
-            })),
-        }] : []),
         {type: 'divider'},
         {
             key: 'follow', disabled: !shown && !world.pick, label: (
@@ -100,7 +109,7 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
                   onOpenChange={(o, info) => {
                       if (info.source !== 'trigger' && o) return;
                       setOpen(o);
-                      if (o && friends.items.length) friends.check();
+                      if (o && list.some((w) => w.kind === 'shared')) checkFriends();
                   }}
                   menu={{
                       items, selectedKeys: shown ? [`w:${shown}`] : [], onClick: ({key}) => {
@@ -111,8 +120,8 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
                               return onWorlds();
                           }
                           onPick?.();
-                          if (key.startsWith('f:')) return friends.open(friends.items.find((f) => f.id === key.slice(2)));
                           const w = key.slice(2);
+                          if (isShared(w)) return w === shown ? undefined : openShared(w, labelOf(world, w));
                           // Choosing the world being played (or last played) goes back to following the game.
                           return post('view', {world: w === (playing ?? followed) ? null : w});
                       },
@@ -139,15 +148,24 @@ export function StatusLine({onWorlds}) {
     const c = useCompanion();
     const post = useWorldPost();
     const gs = gameState(c);
-    const secs = useSecondsSince(c.updatedAt);
     const world = c.status?.world;
+    const secs = useSecondsSince(world?.friend ? world.time : c.updatedAt); // a friend's factory comes only when it changed, but is asked every 3 s
     const name = world?.shown ? labelOf(world, world.shown) : c.status?.health?.world || 'Your world';
     const time = world?.time ?? c.status?.last?.time ?? c.status?.save?.time;
     const dated = world && !world.shown ? 'No world yet' : time ? `${name}, ${seenAt(time)}` : name;
     const link = (text, target) => ({text, onClick: () => post('view', {world: target})});
     let s;
     if (gs === 'loading') s = {label: 'Connecting', detail: 'Waiting for the companion'};
-    else if (world?.away) {
+    else if (world?.friend) {
+        const {state, scope} = world.friend;
+        const back = world.playing ?? world.followed;
+        const live = state === 'open' && world.from === 'live';
+        s = {
+            icon: friendState(world.friend).icon, label: state === 'open' ? 'Shared by a friend' : friendState(world.friend).text,
+            detail: [live ? `${name}, updated ${secs ?? 0} s ago` : dated, scope === 'read' ? 'view only' : null].filter(Boolean).join(', '),
+            there: world.playingProblems, action: link(back ? `Back to ${labelOf(world, back)}` : 'Back to your own world', null),
+        };
+    } else if (world?.away) {
         const back = world.playing ?? world.followed;
         s = {
             icon: world.from === 'live' ? 'refresh' : 'device-floppy', label: world.from === 'live' ? 'Live from the server' : world.playing || c.status.game?.running ? 'Saved' : 'Game not running', detail: dated,
@@ -238,8 +256,9 @@ function shownFrom(w, playing) {
 }
 
 /* Factories friends share with you, under your own worlds. */
-function FriendTable({friends, onOpened}) {
+function FriendTable({friends, shown, onOpened}) {
     const {modal} = AntApp.useApp();
+    const openShared = useOpenShared();
     const remove = (f) => modal.confirm({
         title: `Remove ${f.name}?`, content: 'You need the link from your friend to add it again.',
         okText: 'Remove', okButtonProps: {danger: true}, centered: true, onOk: () => friends.remove(f),
@@ -257,12 +276,14 @@ function FriendTable({friends, onOpened}) {
                 {title: 'Added', key: 'added', render: (_, f) => seenAt(f.addedAt)},
                 {
                     title: <span className="sr-only">Actions</span>, key: 'actions', align: 'right', render: (_, f) => (
-                        <Flex gap={4} justify="flex-end">
-                            <Button size="small" disabled={f.state === 'closed' || f.state === 'gone'} aria-label={`Open ${f.name}`}
-                                    onClick={() => {
-                                        friends.open(f);
-                                        onOpened();
-                                    }}>Open</Button>
+                        <Flex gap={4} justify="flex-end" align="center">
+                            {shown === `shared:${f.id}` ? <Tag>Shown</Tag> : (
+                                <Button size="small" disabled={!canOpen(f)} aria-label={`Open ${f.name}`}
+                                        onClick={() => {
+                                            openShared(`shared:${f.id}`, f.name);
+                                            onOpened();
+                                        }}>Open</Button>
+                            )}
                             <Button size="small" type="text" aria-label={`Remove ${f.name}`} onClick={() => remove(f)}>Remove</Button>
                         </Flex>
                     ),
@@ -279,18 +300,14 @@ export function WorldsModal({open, onClose}) {
     const [rows, setRows] = useState(null);
     const [rename, setRename] = useState(null); // { name, label }
     const world = status?.world;
-    const friends = useFriendFactories(open && !!world);
-    const {check} = friends;
     // The list changes with the status (a new save, a switch, a rename); the counts are read again with it.
     const stamp = world ? JSON.stringify([world.shown, world.playing, world.list]) : '';
+    const friends = useFriendFactories(open && !!world, world);
     const load = useCallback(() => fetch('/api/worlds').then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
         .then(setRows).catch((e) => message.error(`Could not list the worlds: ${e.message}.`)), [message]);
     useEffect(() => {
         if (open) load();
     }, [open, stamp, load]);
-    useEffect(() => {
-        if (open) check();
-    }, [open, check]);
     if (!world) return null;
     const {shown, playing, followed} = world;
 
@@ -362,7 +379,7 @@ export function WorldsModal({open, onClose}) {
             }>
                 <Table size="small" pagination={false} rowKey="name" loading={!rows} dataSource={rows ?? []} columns={columns}
                        scroll={{x: 'max-content'}}/>
-                {friends.items.length ? <FriendTable friends={friends} onOpened={onClose}/> : null}
+                {friends.items.length ? <FriendTable friends={friends} shown={shown} onOpened={onClose}/> : null}
             </Modal>
             <Modal open={!!rename} title="Rename in Satiscope" centered okText="Rename" onOk={submitRename} onCancel={() => setRename(null)}>
                 <Input aria-label="Name" value={rename?.label ?? ''} maxLength={60} placeholder={rename?.name}

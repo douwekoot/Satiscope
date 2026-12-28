@@ -89,6 +89,7 @@ import {CategoryPick, ManageCategories, NO_CAT, areaKey, useCategories} from '..
 import {DRAW_COLORS, DrawForm, SHAPE_NAMES} from '../map/draw.jsx';
 import {hasPin, pinsOf} from '../links.js';
 import {TaskBlock, pinTaskCounts} from '../map/tasks.jsx';
+import {worldKey} from '../worldscope.js';
 import {canWriteBoard} from '../boardstore.js';
 import {FloorsPanel} from '../map/floors.jsx';
 import {FlowBlock, FlowCauseCard, FlowCauses, FlowKey, FlowSwitch, beltItems, useFlow} from '../map/flow.jsx';
@@ -616,7 +617,7 @@ function ProblemsBlock({list, onPick}) {
     );
 }
 
-function MapInfo({guest, o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, tasks, floors, onZoom, onProblem, onIcon, flow, flowCause}) {
+function MapInfo({limited, o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, onNext, tasks, floors, onZoom, onProblem, onIcon, flow, flowCause}) {
     const s = infoOf(o, M, S);
     if (!s) return null;
     if (flowCause) s.rule = null; // the simulator's cause says what to do
@@ -643,7 +644,7 @@ function MapInfo({guest, o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, on
                 {s.zoom ? <Button size="small" icon={<ZoomInOutlined/>} onClick={() => onZoom(o)}>Zoom in</Button> : null}
                 {s.box ? <Button size="small" icon={<ZoomInOutlined/>} onClick={() => onZoom(o, s.box)}>Zoom to area</Button> : null}
                 {s.box && canWriteBoard() ? <Button size="small" onClick={onIcon}>Change icon</Button> : null}
-                {o.kind === 'area' && !guest ? <Button size="small" onClick={() => go('rebuild', o.areaId)}>Rebuild</Button> : null}
+                {o.kind === 'area' && !limited ? <Button size="small" onClick={() => go('rebuild', o.areaId)}>Rebuild</Button> : null}
                 {s.doctor ? <Button size="small" icon={<MedicineBoxOutlined/>} onClick={() => go('doctor', s.doctor)}>Open
                     in Doctor</Button> : null}
             </Flex> : null}
@@ -862,7 +863,7 @@ const NONE = new Set(); // one empty set: a new one per render would draw the ma
 export default function MapPage({go}) {
     const screens = Grid.useBreakpoint();
     const narrow = !screens.lg;
-    const {live, status, guest} = useCompanion();
+    const {live, status, limited} = useCompanion();
     const M = useMemo(() => buildModel(live, status), [live, status]);
     const st = useStaticLayers();
     const S = useMemo(() => prepStatic(st), [st]);
@@ -917,7 +918,7 @@ export default function MapPage({go}) {
     const targetApplied = useRef(false);
     const L = useMemo(() => new Set(layers), [layers]);
     const {message: msg} = AntApp.useApp();
-    const world = status?.health?.world || 'default';
+    const world = worldKey(status) || 'default';
     const [pins, setPins] = usePins(world);
     const CATS = useCategories(world);
     const [areaIcons, setAreaIcon] = useAreaIcons(world);
@@ -981,8 +982,8 @@ export default function MapPage({go}) {
     }, [edit]);
     const [manageCats, setManageCats] = useState(false);
     // Predicted speed (the factory simulator): friends on a shared link do not have it.
-    const view3d = !guest && view3dOn; // the 3D view needs the prediction (the newest save), which friends on a shared link do not get
-    const flowLayer = !guest && layers.includes('flow');
+    const view3d = !limited && view3dOn; // the 3D view needs the prediction (the newest save), which friends on a shared link do not get
+    const flowLayer = !limited && layers.includes('flow');
     const flowOn = flowLayer || view3d;
     const flow = useFlow(flowOn, M, world);
     const picked = useMemo(() => samePick(flow.F, livePick(M, pickedAt)), [flow.F, M, pickedAt]);
@@ -1477,7 +1478,7 @@ export default function MapPage({go}) {
         <Flex vertical gap={12}>
             <Flex gap={8}><Button size="small" onClick={() => setLayers(LAYERS0)}>Reset layers</Button><Button
                 size="small" disabled={!anyFilter} onClick={() => setFlt(FILTERS0)}>Reset filters</Button></Flex>
-            {guest ? null : <FlowSwitch on={flowLayer} onChange={setFlowOn} flow={flow} onCauses={() => setPanelTab('causes')}/>}
+            {limited ? null : <FlowSwitch on={flowLayer} onChange={setFlowOn} flow={flow} onCauses={() => setPanelTab('causes')}/>}
             {LAYER_GROUPS.map(([g, opts]) => (
                 <div key={g}><Flex justify="space-between" align="center" style={{marginBottom: 6}}>
                     <div className="ktitle">{g}</div>
@@ -1606,7 +1607,7 @@ export default function MapPage({go}) {
                                    options={[{value: 'all', label: 'All'}, {value: 'problems', label: 'Problems only'}]}/>
                     </span>
                 </Tooltip>
-                {guest ? null : <Segmented id="map-view" value={view3d ? '3d' : '2d'} aria-label="Map view"
+                {limited ? null : <Segmented id="map-view" value={view3d ? '3d' : '2d'} aria-label="Map view"
                                            onChange={(v) => setView3d(v === '3d')}
                                            options={[{value: '2d', label: '2D'}, {value: '3d', label: '3D', disabled: !!(placing || edit)}]}/>}
                 <Button icon={showPanel ? <RightOutlined/> : <LeftOutlined/>} aria-expanded={showPanel}
@@ -1683,7 +1684,7 @@ export default function MapPage({go}) {
     ) : picked?.kind === 'flowcause' ? (flow.F ?
         <FlowCauseCard key={picked.id} F={flow.F} M={M} group={picked.group} cell={cellOf(...picked.xy)} onPick={pickUnit} onClose={() => setPicked(null)}/> : null
     ) : picked && picked.kind !== 'pin' ?
-        <MapInfo guest={guest} o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onOnlyCollect={onlyCollect}
+        <MapInfo limited={limited} o={picked} M={M} S={S} onClose={() => setPicked(null)} onOnly={onlyResource} onOnlyCollect={onlyCollect}
                  onNext={nextCollect} onZoom={zoomOn}
                  onProblem={showProblem} onIcon={() => setIconArea(M.areaById[picked.areaId])}
                  floors={picked.kind === 'area' ? <FloorsPanel areas={[M.areaById[picked.areaId] || {}]} onError={msg.error}
@@ -1699,7 +1700,7 @@ export default function MapPage({go}) {
                                    onEdit={(e) => {
                                        setPicked(null);
                                        setEdit(e);
-                                   }}/> : picked.kind === 'area' ? <>{M.areaById[picked.areaId] && !guest ?
+                                   }}/> : picked.kind === 'area' ? <>{M.areaById[picked.areaId] && !limited ?
                          <AreaEditBlock key={picked.areaId} area={M.areaById[picked.areaId]} message={msg}
                                         onSaved={(anchor) => setAreaAnchor(anchor)}
                                         onDrawBox={(anchor, name) => {

@@ -224,7 +224,7 @@ function Band({M, list}) {
     const gs = gameState(c);
     const world = c.status?.world;
     const seen = M.lastTime ? `Last seen ${seenAt(M.lastTime)}` : '';
-    if (gs === 'away' && world.from === 'live') return <StatusBand kind="teal" lit={lit} title="Live from the server" sub={`${S.producing} of ${S.machines} machines producing`}/>;
+    if (gs === 'away' && world.from === 'live') return <StatusBand kind="teal" lit={lit} title={world.friend ? 'Live from a friend' : 'Live from the server'} sub={`${S.producing} of ${S.machines} machines producing`}/>;
     if (gs === 'away' && (world.playing || c.status.game?.running)) return <StatusBand kind="grey" lit={0} title="Saved data" sub={seen}/>;
     if (M.stale && gs === 'menu') return <StatusBand kind="teal" lit={0} title="Waiting for a save" sub={seen}/>;
     if (M.stale) return <StatusBand kind="grey" lit={0} title="Game closed" sub={seen}/>;

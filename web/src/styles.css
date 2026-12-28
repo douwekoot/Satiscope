@@ -95,60 +95,6 @@ html.electron .topbar .brand {
     flex: 1;
 }
 
-/* While a friend's factory is open: the way back, its name and its address. The address is never cut. */
-html.sharedopen #root {
-    visibility: hidden;
-}
-
-#titlebar .tbback {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex: none;
-    height: 24px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: 6px;
-    background: var(--raised);
-    color: var(--text);
-    font: inherit;
-    cursor: pointer;
-    -webkit-app-region: no-drag;
-}
-
-#titlebar .tbback[hidden] {
-    display: none;
-}
-
-#titlebar .tbback:hover {
-    background: var(--border);
-}
-
-#titlebar .tbback:focus-visible {
-    outline: 2px solid var(--orange);
-    outline-offset: -2px;
-}
-
-#titlebar .tbshared {
-    display: flex;
-    gap: 8px;
-    min-width: 0;
-    white-space: nowrap;
-}
-
-#titlebar .tbshared b {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--text);
-    font-weight: 500;
-}
-
-#titlebar .tbshared span {
-    flex: none;
-    color: var(--text3);
-}
-
 /* Satiscope's own caption buttons: small rounded keys inset in the bar, not Windows' full-height blocks. Close turns
    light on hover (no red: red means no power or derailed). */
 #titlebar .tbcaps {

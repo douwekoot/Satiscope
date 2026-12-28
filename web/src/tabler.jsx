@@ -36,7 +36,6 @@ import minus from '@tabler/icons/outline/minus.svg?raw';
 import square from '@tabler/icons/outline/square.svg?raw';
 import squares from '@tabler/icons/outline/squares.svg?raw';
 import chevronLeft from '@tabler/icons/outline/chevron-left.svg?raw';
-import arrowLeft from '@tabler/icons/outline/arrow-left.svg?raw';
 import x from '@tabler/icons/outline/x.svg?raw';
 
 import puzzle from '@tabler/icons/outline/puzzle.svg?raw';
@@ -106,7 +105,6 @@ const RAW = {
     squares,
     x,
     'chevron-left': chevronLeft,
-    'arrow-left': arrowLeft,
     'stack-2': stack2,
     pencil,
     checks,
