@@ -125,6 +125,7 @@ void Live(int seconds)
     string Value(long o, string name)
     {
         if (!Info(Ptr(o + oClass)).props.TryGetValue(name, out var p)) return null;
+        if (p.type == "ByteProperty") return Read(o + p.at, 1) is { } b ? (b[0] / 255.0).ToString("0.###") : null;
         if (p.type == "FloatProperty") return Read(o + p.at, 4) is { } f ? BitConverter.ToSingle(f).ToString("0.###") : null;
         // an inventory component: add up its stacks
         long inv = Ptr(o + p.at);
