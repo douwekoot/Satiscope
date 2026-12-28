@@ -17,6 +17,7 @@ The demo keeps nothing between visits: a refresh clears what it saved in the bro
   browser, so a new version shows before the next build. The workflow passes `GITHUB_TOKEN`, for GitHub's higher limit.
   Each full release is a band, orange for the latest and teal for older ones, with the pre-releases before it in columns
   below. The latest pre-release is purple. Versions like 1.2.1 get no picture.
+- The home page, the Releases page and the docs (`docs-site/template.html`) have the same header and footer links. Change them in all three.
 - The docs link to `satiscope.app/releases`, so publish the website before the docs.
 - `<!-- search: words -->` under a heading in those pages adds words the docs search also finds it by.
 - `<!-- join page on -->` … `<!-- join page end -->` holds text back while `JOIN_PAGE` in `src/share.js` is null. `off` is

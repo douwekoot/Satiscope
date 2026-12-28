@@ -26,8 +26,9 @@ strong{color:var(--text);font-weight:600}
 main ul,main ol{padding-left:24px}main li+li{margin-top:6px}li::marker{color:var(--t3)}
 code{font:500 .92em/1.4 ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--text);background:var(--raised);padding:2px 6px;overflow-wrap:anywhere}
 pre{background:var(--raised);padding:16px;overflow:auto}pre code{padding:0;background:none}
-footer{padding:28px var(--g) 32px;font-size:14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 32px}
-footer nav{display:flex;flex-wrap:wrap;gap:8px 28px;margin-left:auto}
+footer{padding:28px var(--g) 32px;font-size:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 32px}
+footer nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;margin-left:auto}
+footer nav .ic{display:grid;place-items:center;width:24px;height:24px;margin-inline:-2px}footer .ic+.ic{margin-left:-10px}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:11px 24px 11px 0;border-bottom:1px solid var(--border);vertical-align:top}
 
 /* A band per full release, orange for the latest and teal for older ones, with the pre-releases before it in columns below. The latest pre-release is purple. */
@@ -70,7 +71,7 @@ main:has(.releases>:is(p,.pre):first-child)>h1{color:var(--text)}
 
 @media(max-width:900px){.pre,.pre.n1,.pre.n2{grid-template-columns:minmax(0,1fr);padding:0}.pre>.release,.pre>.newest:first-child{padding-inline:var(--g);margin:0}.pre:first-child>.release:not(:first-child){padding-top:64px}.newest .front{right:var(--g)}}
 @media(max-width:760px){
-body{--g:20px}html{scroll-padding-top:72px}.bar{height:52px}.bar>a{padding:0 14px}.logo span,.bar nav a:nth-child(even){display:none}h1{font-size:32px}footer nav{margin:0}
+body{--g:20px}html{scroll-padding-top:72px}.bar{height:52px}.bar>a{padding:0 14px}.bar nav,.bar nav a{border:0}.bar nav a{padding:0 9px}.logo span{display:none}h1{font-size:32px}footer nav{margin:0}
 main{padding-top:52px}main>h1{top:84px}.releases>p.notes{padding-top:84px}
 .release.full{grid-template-columns:minmax(0,1fr);padding-top:32px}.releases>.full:first-child{padding-top:100px}.full .notes{margin-top:28px;padding:0;font-size:17px}.release>.notes:empty{display:none}
 .prev .scene{margin-top:24px}.latest .scene{height:150px;margin-top:24px}.latest .front{height:98px;width:auto}.pre>.release,.pre:first-child>.release:not(:first-child){padding-block:44px 52px}.pre>.newest{padding-bottom:140px}.pre:first-child>.release:first-child{padding-top:100px}.pre.n1>.release{display:block}.n1 .notes{margin-top:22px}}
