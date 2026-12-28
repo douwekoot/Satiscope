@@ -1,10 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
-import {readdir, readFile} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {releasesPage} from '../scripts/build-website.js';
 import {stamp} from '../site/releases.js';
-import {downloads, missing, run} from '../scripts/count-downloads.js';
 
 const template = await readFile(new URL('../site/releases.html', import.meta.url), 'utf8');
 const build = (answer) => releasesPage(template, answer);
@@ -59,63 +57,5 @@ test('website: Releases links stay on satiscope.app', async () => {
         const text = await readFile(new URL(`../${file}`, import.meta.url), 'utf8');
         const links = [...text.matchAll(/<a href="([^"]*)"[^>]*>Releases<\/a>/g)].map((m) => m[1]);
         assert.deepEqual(links, Array(2).fill(file.startsWith('site/') ? 'releases' : 'https://satiscope.app/releases'), file);
-    }
-});
-
-test('website: visits are counted on the site and docs, never on the join page or in the app', async () => {
-    const text = (f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8');
-    for (const [file, path] of [['site/index.html', '/'], ['site/releases.html', '/releases'], ['docs-site/template.html', '/docs/{{path}}']]) {
-        const tag = /<script defer src="count\.js" data-goatcounter="https:\/\/satiscope\.goatcounter\.com\/count" data-goatcounter-settings='([^']*)'>/.exec(await text(file));
-        assert.equal(JSON.parse(tag[1]).path, path, file);
-    }
-    const app = ['src', 'web', 'electron', 'public'];
-    const files = [];
-    for (const dir of app) for (const f of await readdir(new URL(`../${dir}`, import.meta.url), {recursive: true})) if (/\.(c?js|jsx|html)$/.test(f) && !/^app[\\/]/.test(f)) files.push(`${dir}/${f}`);
-    assert.ok(files.length > 100);
-    for (const f of ['site/join/index.html', 'site/join/join.js', ...files]) assert.doesNotMatch(await text(f), /goatcounter/i, f);
-});
-
-test('download numbers: only what GoatCounter misses is added, by where it came from', () => {
-    const asset = (name, download_count) => ({name, download_count});
-    const list = downloads([
-        {tag_name: 'v1.1.0', draft: false, assets: [asset('Satiscope-Setup-1.1.0.exe', 7), asset('Satiscope-Setup-1.1.0.exe.sha256', 4), asset('Satiscope-Setup.exe', 9)]},
-        {tag_name: 'v0.1.0-alpha.1', draft: false, assets: [asset('Satiscope-Setup-0.1.0-alpha.1.exe', 2), asset('Satiscope-Setup-0.1.0-alpha.1.exe.sha256', 5)]},
-        {tag_name: 'v2.0.0', draft: true, assets: []},
-    ]);
-    assert.deepEqual(list.map((d) => [d.path, d.total]), [
-        ['download-button-1.1.0', 9], ['download-update-1.1.0', 4], ['download-other-1.1.0', 3],
-        ['download-button-0.1.0-alpha.1', 0], ['download-update-0.1.0-alpha.1', 2], ['download-other-0.1.0-alpha.1', 0],
-    ]);
-    const events = missing(list, new Map([['download-button-1.1.0', 7], ['download-update-1.1.0', 4], ['download-other-1.1.0', 5]]));
-    assert.deepEqual(events.map((e) => e.path), ['download-button-1.1.0', 'download-button-1.1.0', 'download-update-0.1.0-alpha.1', 'download-update-0.1.0-alpha.1']);
-    assert.equal(new Set(events.map((e) => e.session)).size, 4);
-});
-
-test('download numbers: a first request that fails is asked again, and nothing is added twice', async () => {
-    const seen = {};
-    let first = true;
-    const server = createServer(async (req, res) => {
-        const url = new URL(req.url, 'http://x');
-        const answer = (status, body) => res.writeHead(status).end(JSON.stringify(body));
-        if (url.pathname === '/github') return answer(200, [{tag_name: 'v1.0.0', draft: false, assets: [{name: 'Satiscope-Setup.exe', download_count: 3}]}]);
-        if (first) {
-            first = false;
-            return answer(404, {error: 'not found'});
-        }
-        if (req.method === 'GET') return answer(200, {hits: url.searchParams.get('include_paths').split(',').filter((p) => seen[p]).map((path) => ({path, count: seen[path]}))});
-        let body = '';
-        for await (const chunk of req) body += chunk;
-        for (const h of JSON.parse(body).hits) seen[h.path] = (seen[h.path] ?? 0) + 1;
-        answer(202, {});
-    }).listen(0, '127.0.0.1');
-    await new Promise((done) => server.once('listening', done));
-    try {
-        const site = `http://127.0.0.1:${server.address().port}`;
-        const go = () => run({site, token: 'x', github: `${site}/github`});
-        assert.equal(await go(), 3);
-        assert.deepEqual(seen, {'download-button-1.0.0': 3});
-        assert.equal(await go(), 0);
-    } finally {
-        server.close();
     }
 });

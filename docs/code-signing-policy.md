@@ -41,19 +41,6 @@ Privacy policies of these services:
 [wiki.gg](https://www.indie.io/privacy-policy/), [Cloudflare](https://www.cloudflare.com/privacypolicy/),
 [Tailscale](https://tailscale.com/privacy-policy), [Discord](https://discord.com/privacy).
 
-## Website visits
-<!-- search: privacy cookies statistics analytics goatcounter satiscope.app -->
-
-satiscope.app, its online demo and these docs count visits with [GoatCounter](https://www.goatcounter.com). The app does
-not. The page that opens a friend's link does not either.
-
-GoatCounter stores how often each page was opened, and totals of the sites visitors came from, browsers, systems,
-screen widths and countries (for the US, Russia and China also the region). It sets no cookies and stores no IP addresses. To count a visitor once, it keeps
-the IP address and browser name in memory for up to 8 hours. Its servers are in Finland and Germany. See its
-[privacy policy](https://www.goatcounter.com/help/privacy).
-
-GitHub counts how often each file of a release is downloaded.
-
 ## Uninstalling
 <!-- search: remove delete -->
 

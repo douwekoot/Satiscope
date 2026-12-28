@@ -41,11 +41,6 @@ await build({
     plugins: [{
         name: 'demo-shim',
         enforce: 'pre',
-        // Counts visits to the online demo (docs/website.md). The app itself has no such thing.
-        transformIndexHtml: () => [{
-            tag: 'script', injectTo: 'head',
-            attrs: {defer: true, src: '/count.js', 'data-goatcounter': 'https://satiscope.goatcounter.com/count', 'data-goatcounter-settings': '{"path":"/demo/"}'},
-        }],
         // The error screen's picture is a frame from another game: the public site shows the logo there instead.
         resolveId(source) {
             if (source === 'node:zlib') return '\0no-zlib'; // src/sftplan.js; the page inflates with the browser's own
