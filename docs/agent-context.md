@@ -82,7 +82,7 @@ Co-op in Satisfactory is peer to peer, so data exists only while the host plays.
 ## Parked, do not plan
 
 - In-game map pins.
-- Faster FRM polling, WebSocket push and a live minimap, until the FRM crash fix (issue 337) is released.
+- Faster polling and WebSocket push through FRM, until its crash fix (issue 337) is released. Live data in 2.0 comes from our own mod instead.
 - Accounts and cloud sync between devices.
 - A relay or offline sync for Multiplayer.
 - Second-monitor layouts and pop-out windows.
