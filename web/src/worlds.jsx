@@ -50,7 +50,7 @@ const rank = (w, playing) => (w.name === playing ? 0 : w.kind === 'server' ? 1 :
 const iconOf = (w, playing) => ['device-gamepad-2', 'server', 'users', 'device-floppy', 'world-share'][rank(w, playing)];
 const kindText = (w) => (w.kind === 'server' ? 'Dedicated server' : w.kind === 'joined' ? 'Multiplayer' : null);
 const subOf = (w, playing) => (w.name === playing ? 'Playing now'
-    : w.kind === 'shared' ? (w.state === 'open' ? 'Shared with you, live now' : friendState(w).text)
+    : w.kind === 'shared' ? friendState(w).text
     : kindText(w) ?? (w.time ? `Saved ${seenAt(w.time)}${w.playSeconds != null ? `, ${playTime(w.playSeconds)}` : ''}` : 'No save yet'));
 
 /* True when no world and no save is known at all: the first run. */

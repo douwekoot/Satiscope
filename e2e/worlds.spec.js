@@ -157,7 +157,7 @@ test('a factory a friend shares opens like a world of your own', async ({page}) 
     page.on('pageerror', (e) => errors.push(e.message));
     const seen = await friends(page);
     await switcher(page).click();
-    const kim = page.getByRole('menuitem', {name: /Kim.*Shared with you, live now/});
+    const kim = page.getByRole('menuitem', {name: /Kim.*Shared now/});
     await expect(kim).toBeVisible();
     await expect(page.getByRole('menuitem', {name: /Desert base.*Not shared right now/})).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByRole('menuitem', {name: /Old factory.*Link no longer works/})).toHaveAttribute('aria-disabled', 'true');
