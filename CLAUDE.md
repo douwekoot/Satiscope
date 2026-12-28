@@ -59,7 +59,6 @@ npm run video              # films the launch video from dist/demo-site into dis
 npm run docs:site          # docs.satiscope.app as static files in dist/docs-site, from the user pages in docs/ (GROUPS in scripts/build-docs-site.js)
 npm run website            # satiscope.app as static files in dist/website: site/ with the GitHub releases written into the Releases page; -- --serve shows it at http://127.0.0.1:8141/
 node scripts/count-downloads.js   # adds GitHub's download numbers to GoatCounter; the Download numbers workflow runs it daily (docs/website.md)
-node scripts/website-numbers.js   # the past week of website visits and downloads, for the weekly status run (needs a GoatCounter key; docs/website.md)
 npm run map:fetch          # download world map image to public/assets/ (gitignored)
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run buildings:extract  # real building models from the installed game's Paks into %APPDATA%/Satiscope/assets/models (.NET 10 SDK; docs/3d-view.md)
