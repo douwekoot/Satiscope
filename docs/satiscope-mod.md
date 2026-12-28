@@ -59,6 +59,8 @@ Still to check with the compiled mod: the save stays unmarked, and an old build 
 
 ### Build setup
 
+Done on the home PC (2026-12-28): the 14.38 compiler, .NET 4.8.1 SDK and .NET 8 runtime added to Visual Studio Build Tools, and the starter project in `D:\SatisfactoryModding`. Missing: the engine (needs both GitHub links) and Wwise (needs the account). Both go on D:.
+
 Cannot be built in the cloud. Leaving SML out of the mod does not shrink this: the game's headers come from the SML starter project.
 
 - Douwe, any browser: link GitHub to Epic ([steps](https://www.unrealengine.com/en-US/ue-on-github)), link it at [linker.ficsit.app](https://linker.ficsit.app/link), make an [Audiokinetic account](https://www.audiokinetic.com/en/download/).
