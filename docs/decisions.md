@@ -18,7 +18,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - One headless Node core with an HTTP API. Electron, browser and phone are thin clients. (2026-11-28)
 - FRM resilience: one FRM adapter, the save as fallback, bugs reported upstream. (2026-12-01)
 - Satiscope gets its own SML mod, which replaces FRM once proven: `docs/satiscope-mod.md`. Replaces "no own companion mod". (2026-12-27)
-- The own mod is parked until much later. (2026-12-27)
+- 2.0 is live data for everything with nothing to set up, through our own mod without SML. It must not mark saves or need manual setup. Replaces the parking of 2026-12-27. (2026-12-28)
 - No accounts and no cloud sync between devices for now, including Steam sign-in and sync through a player's Google Drive. (2026-12-27)
 - Save writing: small repairs are allowed, dangerous operations need Douwe's explicit OK, and the save is always backed up first.
 - New user-facing options get the recommended value as default and a control in the app, not only in the config file. (2026-11-28)

@@ -23,7 +23,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 | `PRODUCT.md`                                       | Users, purpose, constraints and product principles (Impeccable product context).                                                                                                                   |
 | `services/link-directory/README.md` | The link directory service on Google Cloud Run: how it runs, its limits. |
 | `docs/website.md` | The public website (`site/`, satiscope.app): how it is published and what was done at launch. |
-| `docs/satiscope-mod.md` | Parked plan for our own SML mod (replaces FRM): design, order, build setup. |
+| `docs/satiscope-mod.md` | Our own mod without SML (replaces FRM): conditions, first test, plan, build setup. |
 | `docs/installer.md` | The Windows installer: our own screens on Inno Setup, the game setup steps, how it is tested. Update with `build/installer/` and `scripts/setup.js`. |
 | `docs/video.md` | The launch video: how to film it again, add a scene, publish it. |
 | `docs/versioning.md`                               | Version numbers: SemVer stored form and short display form (`0.1-a2`, `0.1-b1`, `0.1`), when they go up, release tags, dev build tags, the demo fake update.                                       |

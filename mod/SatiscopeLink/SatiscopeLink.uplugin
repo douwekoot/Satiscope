@@ -12,8 +12,5 @@
     "RequiredOnRemote": false,
     "Modules": [
         { "Name": "SatiscopeLink", "Type": "Runtime", "LoadingPhase": "PostDefault" }
-    ],
-    "Plugins": [
-        { "Name": "SML", "Enabled": true, "SemVersion": "^3.12.1" }
     ]
 }

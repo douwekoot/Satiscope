@@ -77,6 +77,8 @@ Other:
 
 ## Next
 
+2.0: live data for everything with nothing to set up, through our own mod without the mod loader (`docs/satiscope-mod.md`). First step: test that it leaves saves unmarked.
+
 1. Announce the release (Douwe).
 2. Fix what players report.
 3. Linux and Steam Deck.
@@ -140,7 +142,6 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 ## Parked
 
 - Phone view and in-game pins.
-- Our own mod to replace FRM, until much later (`docs/satiscope-mod.md`).
 - Languages other than English.
 - Accounts and cloud sync between devices.
 - Live push, faster polling and a live minimap: blocked until FRM releases its fix for issue 337.
