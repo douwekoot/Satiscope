@@ -77,7 +77,7 @@ Other:
 
 ## Next
 
-2.0: live data for everything with nothing to set up, through our own mod without the mod loader (`docs/satiscope-mod.md`). First step: test that it leaves saves unmarked.
+2.0: live data for everything with nothing to set up, through our own mod without the mod loader (`docs/satiscope-mod.md`). The test without code left saves unmarked; next is the build setup.
 
 1. Announce the release (Douwe).
 2. Fix what players report.

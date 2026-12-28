@@ -2,7 +2,7 @@
 
 Our own mod, without the mod loader (SML), to give live data for everything with nothing to set up. It replaces Ficsit Remote Monitoring (FRM) once proven. Chosen for 2.0 (Douwe, 2026-12-28). FRM stays supported until then. Publishing it anywhere needs Douwe's OK.
 
-Status: never compiled. The first test below has not been run.
+Status: never compiled. The first test passed on 2026-12-28.
 
 ## Conditions (Douwe, 2026-12-28)
 
@@ -11,16 +11,16 @@ Status: never compiled. The first test below has not been run.
 
 If the game marks saves because of our mod, condition 1 fails. Bring that back to Douwe before building further. Reading the game's memory is the fallback.
 
-## First test
+## First test (2026-12-28, game 1.2.5.3, CL 588266)
 
-No build tools needed. `mod/probe.mjs` adds plugin folders without code to `FactoryGame/Mods`. Use a new test world, never a real save, with all other mods switched off in the Mod Manager. Never run it while Douwe plays.
+Run with `mod/probe.mjs`, using plugin folders without code, other mods moved aside and a new test world.
 
-1. `empty`, start the game from Steam, make a new world, save. `check` that save: is it marked, and does the log mention the plugin?
-2. `remove`, load that save: is there a warning?
-3. `broken`, start the game: does it still start, and what does it say?
-4. `remove`.
+- A plugin in `FactoryGame/Mods` is loaded without SML.
+- The save is not marked as modded. A save from the modded profile reads as marked, so the check works.
+- Loading that save without the plugin shows no warning.
+- A plugin whose code is missing stops the game: an error box at start, then the game exits.
 
-A marked save in step 1 settles it. An unmarked one must be checked again with the compiled mod, which is also the first proof that our code loads without SML. Step 3 stands in for an outdated copy, which needs confirming with a real old build.
+Still to check with the compiled mod: the save stays unmarked, and an old build behaves like the missing code did.
 
 ## Plan
 
@@ -49,14 +49,13 @@ A marked save in step 1 settles it. An unmarked one must be checked again with t
 
 ### Order
 
-1. The first test.
-2. Set up the build and compile. The mod goes in the starter project's `Mods/` folder and is packaged with Alpakit.
-3. Gate: loads without SML, save unmarked, port on 127.0.0.1 only, `Host` check, pause and world reload safe.
-4. Field list per endpoint with units, and a contract test. Record missing fixtures through the companion.
-5. `getSessionInfo`, `getPower`, sliced `getFactory`, then the rest, then long polling.
-6. Companion: one source per session (mod, else FRM, else save).
-7. Item icons: `src/icons.js` copies them from FRM's folder, so find another source.
-8. Installer and updater: add, update and remove the folder. Then dedicated server builds.
+1. Set up the build and compile. The mod goes in the starter project's `Mods/` folder and is packaged with Alpakit.
+2. Gate: loads without SML, save unmarked, port on 127.0.0.1 only, `Host` check, pause and world reload safe.
+3. Field list per endpoint with units, and a contract test. Record missing fixtures through the companion.
+4. `getSessionInfo`, `getPower`, sliced `getFactory`, then the rest, then long polling.
+5. Companion: one source per session (mod, else FRM, else save).
+6. Item icons: `src/icons.js` copies them from FRM's folder, so find another source.
+7. Installer and updater: add, update and remove the folder. Then dedicated server builds.
 
 ### Build setup
 
@@ -67,7 +66,7 @@ Cannot be built in the cloud. Leaving SML out of the mod does not shrink this: t
 
 ## Open risks
 
-- A game update can leave an old mod that stops the game from starting, if Satiscope was not running to take it out.
+- A game update can leave an old mod that stops the game from starting. Satiscope's autostart watcher should take the mod out as soon as Steam or Epic changes the game's build. Without the watcher running, the game does not start until Satiscope runs or the folder is removed.
 - The mod must be rebuilt after major game updates.
 - Manual installs get no community support.
 - Not checked in the engine source: the listener override syntax and answering a request later.
