@@ -90,7 +90,7 @@ body{--g:20px}html{scroll-padding-top:72px}.bar{height:52px}.bar>a{padding:0 14p
 main>.band{top:52px;padding-bottom:0;align-items:start;padding-top:24px}h1{font-size:32px}.skyline{height:120px;width:auto;right:0}
 .side{display:none;margin:0}.side:popover-open{display:block;position:fixed;inset:52px 0 auto;width:100%;max-height:calc(100dvh - 52px);padding:20px 8px 28px;background:var(--surface);border-bottom:1px solid var(--line)}.side a{padding:10px 12px}
 .toc{border-left:0;margin:0 calc(var(--g)*-1);padding:12px var(--g)}.toc summary{padding:8px 0}.toc a{padding:9px 12px}
-main{border:0;padding:28px 0 40px}td:first-child{min-width:7.5em}th,td{padding-right:16px}footer nav{margin:0}
+main{border:0;padding:28px 0 40px}td:first-child{min-width:7.5em}th,td{padding-right:16px}footer nav{margin:0;gap:0 24px}footer nav a{padding:11px 0}footer nav .ic{width:44px;height:44px;margin:0 0 0 -12px}footer .ic+.ic{margin-left:-24px}
 dialog{inset:0;translate:none;width:100%;max-width:none;height:100dvh;max-height:none;border:0}}
 @media(forced-colors:active){.side a[aria-current],.toc a[aria-current]{border-left:4px solid Highlight}mark{color:inherit}}
 @media print{.bar,.side,.toc,.steps,.edit,footer,.head a{display:none!important}body{color:#000;background:none}.cols{display:block;padding:0}main>.band{position:static;height:auto;padding:0;background:none}.skyline{display:none}main{border:0}h1,h2,h3,strong,a,code,td:first-child{color:#000!important}}
