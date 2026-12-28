@@ -1,9 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
 import {readdir, readFile} from 'node:fs/promises';
 import {releasesPage} from '../scripts/build-website.js';
 import {stamp} from '../site/releases.js';
-import {downloads, missing} from '../scripts/count-downloads.js';
+import {downloads, missing, run} from '../scripts/count-downloads.js';
 
 const template = await readFile(new URL('../site/releases.html', import.meta.url), 'utf8');
 const build = (answer) => releasesPage(template, answer);
@@ -88,4 +89,33 @@ test('download numbers: only what GoatCounter misses is added, by where it came 
     const events = missing(list, new Map([['download-button-1.1.0', 7], ['download-update-1.1.0', 4], ['download-other-1.1.0', 5]]));
     assert.deepEqual(events.map((e) => e.path), ['download-button-1.1.0', 'download-button-1.1.0', 'download-update-0.1.0-alpha.1', 'download-update-0.1.0-alpha.1']);
     assert.equal(new Set(events.map((e) => e.session)).size, 4);
+});
+
+test('download numbers: a first request that fails is asked again, and nothing is added twice', async () => {
+    const seen = {};
+    let first = true;
+    const server = createServer(async (req, res) => {
+        const url = new URL(req.url, 'http://x');
+        const answer = (status, body) => res.writeHead(status).end(JSON.stringify(body));
+        if (url.pathname === '/github') return answer(200, [{tag_name: 'v1.0.0', draft: false, assets: [{name: 'Satiscope-Setup.exe', download_count: 3}]}]);
+        if (first) {
+            first = false;
+            return answer(404, {error: 'not found'});
+        }
+        if (req.method === 'GET') return answer(200, {hits: url.searchParams.get('include_paths').split(',').filter((p) => seen[p]).map((path) => ({path, count: seen[path]}))});
+        let body = '';
+        for await (const chunk of req) body += chunk;
+        for (const h of JSON.parse(body).hits) seen[h.path] = (seen[h.path] ?? 0) + 1;
+        answer(202, {});
+    }).listen(0, '127.0.0.1');
+    await new Promise((done) => server.once('listening', done));
+    try {
+        const site = `http://127.0.0.1:${server.address().port}`;
+        const go = () => run({site, token: 'x', github: `${site}/github`});
+        assert.equal(await go(), 3);
+        assert.deepEqual(seen, {'download-button-1.0.0': 3});
+        assert.equal(await go(), 0);
+    } finally {
+        server.close();
+    }
 });

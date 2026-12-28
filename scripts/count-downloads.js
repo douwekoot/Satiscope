@@ -31,8 +31,17 @@ export function downloads(answer) {
 export const missing = (wanted, known) => wanted.flatMap(({path, title, total}) =>
     Array.from({length: Math.max(0, total - (known.get(path) ?? 0))}, () => ({path, title, event: true, session: randomUUID()})));
 
+/**
+ * GoatCounter answers 404 to the first request a key makes in 24 hours, and the next one works. 429 is more than 4 a second.
+ * It has done nothing with the request in either case, so asking again adds nothing twice.
+ */
 async function json(url, options) {
-    const r = await fetch(url, {...options, signal: AbortSignal.timeout(30000)});
+    let r;
+    for (let i = 0; i < 3; i++) {
+        if (i) await new Promise((done) => setTimeout(done, 1500));
+        r = await fetch(url, {...options, signal: AbortSignal.timeout(30000)});
+        if (r.status !== 404 && r.status !== 429) break;
+    }
     if (!r.ok) throw new Error(`${new URL(url).pathname}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
     return r.json();
 }
