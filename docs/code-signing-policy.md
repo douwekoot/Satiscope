@@ -48,7 +48,7 @@ satiscope.app, its online demo and these docs count visits with [GoatCounter](ht
 not. The page that opens a friend's link does not either.
 
 GoatCounter stores how often each page was opened, and totals of the sites visitors came from, browsers, systems,
-screen widths and countries. It sets no cookies and stores no IP addresses. To count a visitor once, it keeps
+screen widths and countries (for the US, Russia and China also the region). It sets no cookies and stores no IP addresses. To count a visitor once, it keeps
 the IP address and browser name in memory for up to 8 hours. Its servers are in Finland and Germany. See its
 [privacy policy](https://www.goatcounter.com/help/privacy).
 
