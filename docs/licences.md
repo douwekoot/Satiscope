@@ -25,7 +25,6 @@ No library that ships conflicts with releasing Satiscope under MIT.
   [OodleUE](https://github.com/WorkingRobot/OodleUE) onto the user's PC and loads only that exact file
   (`tools/shared/OodleNative.cs`). OodleUE is unofficial and says that using its files accepts the Unreal Engine EULA.
   Douwe chose this on 2026-12-24.
-- `site/count.js` is GoatCounter's visit counter, ISC. It is on the website only and does not ship in the app.
 - No npm or NuGet dependency is GPL. Whether any source was copied from a GPL tool can't be checked by machine.
 - The launch video's music, `scripts/video/music/scaling-up.ogg`, is Scaling Up by Ruskerdax, CC0. It is in the repository but does not
   ship in the app.

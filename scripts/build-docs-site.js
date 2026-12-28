@@ -154,10 +154,8 @@ async function build() {
     };
     await writeFile(path.join(OUT, '404.html'), fill(lost, {toc: '', end: ''})
         .replace('<link rel="canonical" href="https://docs.satiscope.app/">', '<meta name="robots" content="noindex">')
-        .replace('{"path":"/docs/"}', '{"path":"/docs/404"}')
         .replace(/(href|src)="(?!https?:|#|\/)(?:\.\/)?/g, '$1="/'));
     await cp(path.join(ROOT, 'site', 'favicon.svg'), path.join(OUT, 'favicon.svg'));
-    await cp(path.join(ROOT, 'site', 'count.js'), path.join(OUT, 'count.js')); // counts visits, docs/website.md
     await cp(path.join(ROOT, 'site', 'fonts'), path.join(OUT, 'fonts'), {recursive: true});
     console.log(`${pages.length} pages in ${path.relative(ROOT, OUT)}`);
 }

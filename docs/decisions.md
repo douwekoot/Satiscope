@@ -26,7 +26,6 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - Alerts: each problem fires once and reminds every 30 min. Batteries low fires under 10 min to empty. Storage full is off by default. (2026-11-28)
 - Factory Doctor: its own page, plus a part in each Overview factory window and the Dashboard list. Fixes give exact numbers. Belt and pipe limits are tagged Likely. Root causes are traced across factories. (2026-11-30)
 - Factory simulator: shown as a layer on the existing Map, not as a page of its own. (2026-12-22)
-- No telemetry in the desktop app. Visits are counted on the website only. (2026-12-28)
 
 ## Design
 
