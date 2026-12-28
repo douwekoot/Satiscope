@@ -334,7 +334,7 @@ export default function Doctor({go}) {
             <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text}/></Card>
         </div>
     );
-    if (fromSave(c.status) && !doc) return none('Live data only. Problems need the Ficsit Remote Monitoring mod.');
+    if (fromSave(c.status) && !doc) return none('Doctor works with live data from the Ficsit Remote Monitoring mod. Problems from your save are on the Dashboard.');
     if (state === 'menu') return none('No world loaded');
     if ((state === 'closed' && !c.status?.last) || !doc) return none('Game not running');
 

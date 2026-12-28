@@ -79,7 +79,7 @@ export default function OverviewCards({M, rows, saved, go, onAll, onOpen, menuOf
                 {(n) => (M.ORDER.length ? M.ORDER.slice(0, n).map((i) => <Row key={i.key} sev={i.sev} mark={i.mark} a={i.title} b={i.item ? '' : whereOf(i)} v={i.value} onClick={() => go('dashboard', i.key)}/>) : <p className="ovnone">No problems</p>)}
             </Box>
             <Box title="Power" note={f?.power ? forecastClause(f) : ''} open="Power" onOpen={() => go('power')} cls="powbox">
-                {p ? <Spark data={res.data} cap={p.cap || 1}/> : <p className="ovnone">{saved ? 'Live data only. Power needs the Ficsit Remote Monitoring mod.' : 'No power data yet'}</p>}
+                {p ? <Spark data={res.data} cap={p.cap || 1}/> : <p className="ovnone">{saved ? 'Figures from your save are on the Power page. The graph needs the Ficsit Remote Monitoring mod.' : 'No power data yet'}</p>}
                 <div className="powbox-f">
                     {p ? [['Consumption', p.used, GAME.used], ['Max consumption', p.peak, GAME.max], ['Capacity', p.cap, GAME.cap]].map(([l, v, c]) => <div key={l}><span className="sub"><i style={{background: c}}/>{l}</span><b className="num">{fmt(v)} MW</b></div>) : null}
                     {f?.battery ? <div><span className="sub">Batteries</span><b className="num">{fmt(f.battery.pct)}%</b></div> : null}

@@ -30,6 +30,9 @@ test('another world can be viewed and left again, with its own tasks', async ({p
         await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
         await page.waitForTimeout(600);
         await expect(page.getByRole('button', {name: 'Back to Demo world'})).toBeVisible();
+        // a save has problems and power figures: these pages say where, not that the mod is missing
+        if (name === 'Overview') await expect(page.getByText(/Figures from your save are on the Power page/)).toBeVisible();
+        if (name === 'Doctor') await expect(page.getByText(/Problems from your save are on the Dashboard/)).toBeVisible();
     }
     expect(errors).toEqual([]);
     await page.getByRole('button', {name: 'Back to Demo world'}).click();
