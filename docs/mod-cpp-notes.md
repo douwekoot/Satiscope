@@ -14,6 +14,7 @@ The mod has one manifest and a small set of C++ files:
 - `Source/SatiscopeLink/Private/SatiscopeInventory.h` and `SatiscopeInventory.cpp`: reads Dimensional Depot (`getCentralStorage`) and player inventories/equipment (`getPlayer`).
 - `Source/SatiscopeLink/Private/SatiscopeSlicer.h`: reusable time-budgeted sliced copy base (`ISlicedJob`) with a shared 1 ms per-tick budget.
 - `Source/SatiscopeLink/Private/SatiscopeFluids.h` and `SatiscopeFluids.cpp`: sliced collector for `getFluids` (buffers, pumps, pipes, pipe connections, networks, and fluid colors).
+- `Source/SatiscopeLink/Private/SatiscopeMachines.h` and `SatiscopeMachines.cpp`: sliced collectors for `getFactory`, `getGenerators`, `getExtractor`, and `getProdStats`.
 
 ## Why there are `.h` and `.cpp` files
 
@@ -204,6 +205,14 @@ Large factories have thousands of pipes and machines, so copying everything in o
 - `Snapshots` is updated only when `Cursor >= Queue.Num()` and `FinishCopy()` returns the complete JSON string, so HTTP callers never see half-built data. Completion timing is logged at `Verbose` level (debug only).
 - `USatiscopeServer` holds `TArray<TUniquePtr<Satiscope::ISlicedJob>> SlicedJobs` and rotates `NextSlicedJobIndex` across ticks so every sliced endpoint gets a fair turn within the shared 1 ms budget.
 - `FFluidsSlicedJob` reflects `AFGPipeSubsystem::mNetworks`, walks every `AFGBuildablePipeBase` and `AFGBuildableFactory` in slices, extracts `Buffers`, `Pumps`, `Pipes`, and every `UFGPipeConnectionComponent` (for pipe-graph walking), multiplies `m3/s` flow values by `60` for `m3/min`, and reads `GetFluidColor` / `GetGasColor` as `#RRGGBB`.
+
+### `SatiscopeMachines.cpp` (`getFactory`)
+
+`FFactorySlicedJob` reuses `ISlicedJob` to copy every `AFGBuildableManufacturer` (smelters, constructors, assemblers, refineries, blenders, etc.) across ticks within the 1 ms budget:
+
+- `Buildables->GetTypedBuildable<AFGBuildableManufacturer>(Manufacturers)` asks `AFGBuildableSubsystem` for only manufacturer buildables (a C++ template function where `<AFGBuildableManufacturer>` filters by subclass).
+- For each machine, we read `GetCurrentRecipe()`, `GetProductionCycleTime()` (seconds per cycle at current clock speed), `GetCurrentProductionBoost()` (Somersloop multiplier on outputs only), `GetProductivity()` (`0..1`, multiplied by `100` for percent), `GetCurrentPotential()` (`0..2.5`, multiplied by `100` for `ManuSpeed`), and `GetInputInventory()` / `GetOutputInventory()`.
+- Shared helpers `CollectInventorySummary`, `ReadPowerInfo`, and `CountOverclockItems` live in `SatiscopeHelpers.h` so `getFactory`, `getGenerators`, and `getExtractor` format inventories, power circuits, and Power Shards/Somersloops identically.
 
 ## From world load to answer sent
 

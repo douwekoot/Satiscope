@@ -10,6 +10,7 @@
 #include "SatiscopeFluids.h"
 #include "SatiscopeHelpers.h"
 #include "SatiscopeInventory.h"
+#include "SatiscopeMachines.h"
 #include "SatiscopePower.h"
 #include "SatiscopeProgression.h"
 #include "SatiscopeSlicer.h"
@@ -128,7 +129,9 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getCentralStorage"));
     RegisterEndpoint(TEXT("getPlayer"));
     RegisterEndpoint(TEXT("getFluids"));
+    RegisterEndpoint(TEXT("getFactory"));
     SlicedJobs.Add(Satiscope::CreateFluidsJob());
+    SlicedJobs.Add(Satiscope::CreateFactoryJob());
     UpdateSessionSnapshot();
 
     TryRegisterFactoryTickHandler();
