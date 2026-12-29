@@ -8,6 +8,7 @@
 #include "IHttpRouter.h"
 #include "Misc/ConfigCacheIni.h"
 #include "SatiscopeHelpers.h"
+#include "SatiscopeInventory.h"
 #include "SatiscopePower.h"
 #include "SatiscopeProgression.h"
 #include "UObject/UObjectHash.h"
@@ -122,6 +123,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getSessionInfo"));
     RegisterEndpoint(TEXT("getPower"));
     RegisterEndpoint(TEXT("getProgression"));
+    RegisterEndpoint(TEXT("getCentralStorage"));
     UpdateSessionSnapshot();
 
     TryRegisterFactoryTickHandler();
@@ -192,6 +194,7 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
         SlowTickElapsed = 0.0f;
         bHasSlowTickRun = true;
         PublishSnapshot(TEXT("getProgression"), Satiscope::BuildProgressionSnapshot(World));
+        PublishSnapshot(TEXT("getCentralStorage"), Satiscope::BuildCentralStorageSnapshot(World));
     }
 }
 

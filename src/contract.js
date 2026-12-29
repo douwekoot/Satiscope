@@ -623,6 +623,27 @@ export const MOD_ONLY_CONTRACT = {
             field('Collectibles.DropPods.Remaining', 'number', 'count', 'from game headers', true, false, ['mod-rest']),
         ],
     },
+    getCentralStorage: {
+        shape: 'object',
+        category: 'mod-only',
+        fixture: 'none',
+        fields: [
+            field('Researched', 'boolean', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('Built', 'boolean', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('StackLimit', 'number', 'stacks', 'from game headers', false, false, ['mod-rest']),
+            field('TimeToUploadSeconds', 'number', 's', 'from game headers', false, false, ['mod-rest']),
+            field('Items', 'array', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('Items[].ClassName', 'string', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('Items[].Name', 'string', 'none', 'from game headers', false, true, ['mod-rest']),
+            field('Items[].Amount', 'number', 'items or m3', 'from game headers', true, false, ['mod-rest'], {
+                note: 'Fluids converted from litres by dividing by 1000.',
+            }),
+            field('Items[].Limit', 'number', 'items or m3', 'from game headers', true, false, ['mod-rest']),
+            field('Items[].UploadRate', 'number', 'items/min', 'from game headers', true, false, ['mod-rest'], {
+                note: 'Sum of 60 / TimeToUpload across actively uploading Depot containers for this item; 0 when not uploading.',
+            }),
+        ],
+    },
 };
 
 export const MOD_ONLY_ENDPOINTS = Object.keys(MOD_ONLY_CONTRACT);

@@ -11,6 +11,7 @@ The mod has one manifest and a small set of C++ files:
 - `Source/SatiscopeLink/Private/SatiscopeHelpers.h`: tiny shared helper functions (compact JSON writer alias, safe finite numbers, `HH:MM:SS` formatting).
 - `Source/SatiscopeLink/Private/SatiscopePower.h` and `SatiscopePower.cpp`: reads power circuits from `AFGCircuitSubsystem` to build `getPower`.
 - `Source/SatiscopeLink/Private/SatiscopeProgression.h` and `SatiscopeProgression.cpp`: reads progression state (Space Elevator, HUB, MAM, alternate recipes, collectibles) to build `getProgression`.
+- `Source/SatiscopeLink/Private/SatiscopeInventory.h` and `SatiscopeInventory.cpp`: reads Dimensional Depot (`getCentralStorage`) and player inventories/equipment (`getPlayer`).
 
 ## Why there are `.h` and `.cpp` files
 
@@ -173,6 +174,15 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - `ExtractResearchNodeLayout` uses `TFieldIterator<FStructProperty>` to inspect Blueprint-defined properties on each `UFGResearchTreeNode` at runtime (`Coordinates` and `Parents`), matching by field prefix because Unreal appends a GUID suffix to Blueprint struct field names. If a node lacks coordinates, it writes `null`.
 - `WriteAlternateRecipes` fetches all `ESchematicType::EST_Alternate` schematics from `AFGSchematicManager`, checks `IsSchematicPurchased` and `AreSchematicDependenciesMet`, and emits their tier and unlocked recipes.
 - `WriteCollectibles` reads `AFGScannableSubsystem::GetAvailableItemPickups()` and `GetAvailableDropPods()`, testing each world-wide `FGuid` with `DoesPickupExist` and `HasDropPodBeenLooted`. Because the subsystem holds cooked metadata for the whole map, counts stay accurate even for far-away unloaded regions.
+
+### `SatiscopeInventory.cpp` (`getCentralStorage`)
+
+`BuildCentralStorageSnapshot(World)` reads the Dimensional Depot without ever calling `TryRemove...` or `Upload...` functions:
+
+- `IsCentralStorageBuilt()` only checks if at least one Depot uploader exists in the world, so `IsCentralStorageResearched` also scans purchased schematics for Depot unlocks (`UFGUnlockCentralStorageItemLimit`, `UploadSpeed`, `UploadSlots`, or a `CentralStorage` recipe).
+- For each built `AFGCentralStorageContainer` where `IsUploadingToCentralStorage()` is true, we read its `UFGInventoryComponent` via `GetSizeLinear()` and `GetStackFromIndex(Idx, Stack)` to find which item is uploading, and add `60.0 / TimeToUpload` (items/min) into `UploadRates` (`TMap<TSubclassOf<UFGItemDescriptor>, double>`).
+- `TPair<Key, Value>` is Unreal's key-value pair when looping over a `TMap` with a range-based `for` loop (`for (const TPair<...>& Entry : Map)`), similar to `for (const [k, v] of map)` in JavaScript.
+- `ConvertInventoryAmount` checks `UFGItemDescriptor::GetForm(ItemClass)`: fluids and gases are stored in litres in Satisfactory inventories, so dividing by `1000.0` converts them to m³.
 
 ## From world load to answer sent
 

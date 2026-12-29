@@ -225,4 +225,15 @@ test('MOD_ONLY_CONTRACT stays separate from FRM CONTRACT and validates mod-only 
     };
     assert.deepEqual(checkAnswer('getProgression', sampleProgression), []);
     assert.ok(checkAnswer('getProgression', []).some((p) => p.includes('expected object')));
+
+    const sampleDepot = {
+        Researched: true,
+        Built: true,
+        StackLimit: 3,
+        TimeToUploadSeconds: 1.0,
+        Items: [
+            {ClassName: 'Desc_IronPlate_C', Name: 'Iron Plate', Amount: 450, Limit: 600, UploadRate: 60},
+        ],
+    };
+    assert.deepEqual(checkAnswer('getCentralStorage', sampleDepot), []);
 });

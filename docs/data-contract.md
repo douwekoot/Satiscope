@@ -387,3 +387,18 @@ New endpoints served only by `SatiscopeLink` (FRM does not have them). They live
 | `Collectibles` | object | none | from game headers | yes | no | World-wide counts from `AFGScannableSubsystem` (covers unloaded areas too) |
 | `Collectibles.Pickups` (`.ClassName`, `.Total`, `.Remaining`, `.Collected`) | array | count | from game headers | yes | no | Grouped by pickup actor class (`GetAvailableItemPickups` + `DoesPickupExist`) |
 | `Collectibles.DropPods` (`.Total`, `.Looted`, `.Remaining`) | object | count | from game headers | yes | no | From `GetAvailableDropPods` + `HasDropPodBeenLooted` |
+
+### `getCentralStorage` (object, mod-only)
+
+Dimensional Depot state from `AFGCentralStorageSubsystem` and `AFGCentralStorageContainer` (read-only). Inventory fluid counts are divided by 1,000 (L to m3); upload rate converts `TimeToUploadSeconds` via `60 / TimeToUploadSeconds` summed across active uploaders.
+
+| Field | Type | Unit | Unit source | Required | Nullable | Notes |
+|---|---|---|---|---|---|---|
+| `Researched` | boolean | none | from game headers | yes | no | True if built or any Depot schematic/unlock is purchased |
+| `Built` | boolean | none | from game headers | yes | no | `IsCentralStorageBuilt()` |
+| `StackLimit` | number | stacks | from game headers | no | no | `GetCentralStorageItemStackLimit()` |
+| `TimeToUploadSeconds` | number | s | from game headers | no | no | `GetCentralStorageTimeToUpload()` |
+| `Items` | array | none | from game headers | yes | no | Stored items plus any actively uploading item |
+| `Items[].ClassName`, `.Name` | string | none | from game headers | ClassName yes; Name no | Name yes | Item descriptor class and display name |
+| `Items[].Amount`, `.Limit` | number | items or m3 | from game headers | yes | no | Stored count and `GetCentralStorageItemLimit` (fluids divided by 1,000) |
+| `Items[].UploadRate` | number | items/min | from game headers | yes | no | Sum of active uploaders for this item; `0` when not uploading |
