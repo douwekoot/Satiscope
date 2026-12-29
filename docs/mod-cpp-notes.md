@@ -136,6 +136,14 @@ Both check `IsLocalHost(Request)` first and return HTTP 401 (`EHttpServerRespons
 - `HandleInfo` replies with the cached `InfoPayload`.
 - `HandleEndpoint` looks up `EndpointName` in `Snapshots`. If no snapshot has been built yet, it replies with HTTP 503 (`EHttpServerResponseCodes::ServiceUnavail`) and `{"error":"not ready"}`. Otherwise it sends the stored JSON copy. HTTP handlers never touch live factory actors directly.
 
+### `UpdateSessionSnapshot()` (`getSessionInfo`)
+
+`getSessionInfo` returns `{"SessionName":"...","IsPaused":false}` (with `SessionName` set to `null` if the game state has not provided a name yet).
+
+- `World->GetGameState<AFGGameState>()` is a C++ template function (the `<AFGGameState>` part asks Unreal to find the world's `AGameStateBase` and safely cast it to Satisfactory's `AFGGameState`, returning `nullptr` if it is missing or a different type).
+- `GameState->GetSessionName()` reads the session name; `World->IsPaused()` returns whether the world is paused.
+- It runs in `HandleCoreTick` (driven by `FTSTicker::GetCoreTicker()`) rather than `PostFactoryTick`, because the factory tick stops while the game is paused. Updating it from the core ticker keeps `IsPaused` accurate when you press Esc in solo play.
+
 ### `PostFactoryTick(AFGBuildableSubsystem* Subsystem, float DeltaTime)`
 
 Called on the game thread right after Satisfactory finishes its multi-threaded factory tick. Because no worker threads are changing machines at this moment, it is safe to read factory state and publish finished JSON copies to `Snapshots`.

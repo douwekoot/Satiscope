@@ -116,6 +116,9 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
         RouteHandles.Add(Handle);
     }
 
+    RegisterEndpoint(TEXT("getSessionInfo"));
+    UpdateSessionSnapshot();
+
     TryRegisterFactoryTickHandler();
     CoreTickerHandle = FTSTicker::GetCoreTicker().AddTicker(
         FTickerDelegate::CreateUObject(this, &USatiscopeServer::HandleCoreTick),
@@ -218,9 +221,40 @@ void USatiscopeServer::TryRegisterFactoryTickHandler()
     }
 }
 
+void USatiscopeServer::UpdateSessionSnapshot()
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    const AFGGameState* GameState = World->GetGameState<AFGGameState>();
+    const FString SessionName = GameState ? GameState->GetSessionName() : FString();
+    const bool bIsPaused = World->IsPaused();
+
+    FString Out;
+    TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+    Writer->WriteObjectStart();
+    if (!SessionName.IsEmpty())
+    {
+        Writer->WriteValue(TEXT("SessionName"), SessionName);
+    }
+    else
+    {
+        Writer->WriteNull(TEXT("SessionName"));
+    }
+    Writer->WriteValue(TEXT("IsPaused"), bIsPaused);
+    Writer->WriteObjectEnd();
+    Writer->Close();
+
+    PublishSnapshot(TEXT("getSessionInfo"), MoveTemp(Out));
+}
+
 bool USatiscopeServer::HandleCoreTick(float DeltaTime)
 {
     TryRegisterFactoryTickHandler();
+    UpdateSessionSnapshot();
     return true;
 }
 

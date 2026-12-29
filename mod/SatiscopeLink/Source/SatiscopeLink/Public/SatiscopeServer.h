@@ -28,6 +28,7 @@ private:
     void PublishSnapshot(const FString& EndpointName, FString&& JsonBody);
     void RebuildInfoPayload();
     void TryRegisterFactoryTickHandler();
+    void UpdateSessionSnapshot();
     bool HandleCoreTick(float DeltaTime);
 
     bool HandleInfo(const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete);
