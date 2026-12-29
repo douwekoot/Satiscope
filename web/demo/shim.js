@@ -187,6 +187,9 @@ async function act(data, p, body) {
         }
         case '/api/share/address':
             return share({...common.share, address: body.url ?? null, addressFromTunnel: false});
+        case '/api/share/link':
+            if (body.id === 'everyone') return json({id: body.id, link: 'https://satiscope.app/join/#demo', info: common.share});
+        // falls through
         case '/api/share/rotate':
             return json({id: body.id, link: data.share.invite.link, info: common.share});
         case '/api/share/discord':

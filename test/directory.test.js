@@ -281,6 +281,7 @@ test('link for everyone: two copies at once give one link, and it survives a res
 
     delete gate.general.tokenEnc; // kept without encryption, so it cannot be read back
     gate.tokens.clear();
+    assert.equal((await gate.link('everyone', {show: true})).link, null, 'the page never replaces a link in use');
     const fresh = await gate.link('everyone');
     assert.equal(fresh.renewed, true);
     assert.notEqual(tokenIn(fresh.link), tokenIn(a.link));

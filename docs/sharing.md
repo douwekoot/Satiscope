@@ -179,7 +179,8 @@ them.
 ## Anyone with the link
 <!-- search: guest viewer editor public everyone address without friend link -->
 
-**Copy link** at **Anyone with the link** gives one link for everybody. The tunnel's address itself opens the factory too.
+**Copy link** at **Anyone with the link** gives one link for everybody. The link is shown next to it while
+your tunnel runs. **Viewer** and **Editor** use the same link. The tunnel's address itself opens the factory too.
 These visitors are guests. The first visit shows a page that says some features need a friend link.
 
 - Pick **Viewer** (default) or **Editor**. Editor lets guests change the Work list, signed Guest.

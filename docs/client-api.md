@@ -42,7 +42,7 @@ Host routes on the main port: `GET /api/share` returns `{guestAccess, on, port, 
 - `POST /api/share/start` and `POST /api/share/stop`.
 - `POST /api/share/address`: `{url}` sets the address (https, or http on a loopback name); `{url: null}` clears it.
 - `POST /api/share/invite`: `{name, scope: read|board, days}` returns `{id, link, info}`. `days` is 1 to 30, or 0 for no end date: the invite's `expiresAt` is then null.
-- `POST /api/share/link`: `{id}` returns the current link again and opens it for 24 h; `renewed: true` when an old invite needed a new one. The id `everyone` is the link for guests: made at the first call, opened without a session or a cookie, and the plain address when `lastingGuestLink` is false. `400` while 20 friend links from an earlier version are in use.
+- `POST /api/share/link`: `{id}` returns the current link again and opens it for 24 h; `renewed: true` when an old invite needed a new one. The id `everyone` is the link for guests: made at the first call, opened without a session or a cookie, and the plain address when `lastingGuestLink` is false. With `show: true` a link in use is never replaced; `link` is null when it can't be read back. `400` while 20 friend links from an earlier version are in use.
 - `POST /api/share/guests`: `{access: read|board}` sets what anyone with the address may do, until sharing stops.
 - `POST /api/share/rotate`: `{id}` returns a new link; the old one stops working, and without an end date its open sessions end too. Refused for an expired invite. It takes `everyone` too, while `lastingGuestLink` is true.
 - `POST /api/share/revoke`: `{id}`.

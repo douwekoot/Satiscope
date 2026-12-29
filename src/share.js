@@ -356,9 +356,10 @@ export class ShareGate {
     /**
      * The invite's current link again, open for another 24 h. An invite whose token cannot be read back (made before
      * links were kept) gets a new one: `renewed`, and the old link stops working. The link for everyone is made here
-     * the first time, and is the plain address where no link can follow it.
+     * the first time, and is the plain address where no link can follow it. With `show` a link in use is never replaced:
+     * the answer is then null.
      */
-    async link(id) {
+    async link(id, {show = false} = {}) {
         const inv = this.#entry(id);
         if (isExpired(inv, this.now())) throw new RangeError(EXPIRED);
         if (!this.address) throw new RangeError('Start a tunnel or set an address first');
@@ -373,6 +374,7 @@ export class ShareGate {
         }
         if (!tok || sha(tok) !== inv.tokenHash) {
             const first = !inv.tokenHash;
+            if (show && !first) return {id, link: null};
             const made = await this.rotate(id);
             return first ? made : {...made, renewed: true};
         }
@@ -586,7 +588,7 @@ export class ShareGate {
                 case '/api/share/invite':
                     return json(res, {...await this.createInvite(b), info: this.info()});
                 case '/api/share/link':
-                    return json(res, {...await this.link(b.id), info: this.info()});
+                    return json(res, {...await this.link(b.id, {show: b.show === true}), info: this.info()});
                 case '/api/share/guests':
                     this.setGuestAccess(b.access);
                     return json(res, this.info());

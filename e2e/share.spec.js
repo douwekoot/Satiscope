@@ -250,7 +250,7 @@ test('the host replaces the lasting link for everyone', async ({page, context}) 
     await page.getByRole('menuitem', {name: 'Make new link'}).click();
     await expect(page.getByText('New link copied. The old one no longer works.')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://satiscope.app/join/#t=rotate');
-    expect(asked).toEqual([['link', 'everyone'], ['rotate', 'everyone']]);
+    expect(asked).toEqual([['link', 'everyone'], ['link', 'everyone'], ['rotate', 'everyone']]); // shown, copied, replaced
 });
 
 test('the Sharing card installs and removes the tunnel program through the demo API', async ({page}) => {
@@ -463,4 +463,27 @@ test('a link from satiscope.app offers the app once, on top of the factory', asy
     await expect(page.getByRole('note', {name: 'Shared with you'})).toBeVisible({timeout: 15000});
     await expect(box).toHaveCount(0);
     await ctx.close();
+});
+
+test('the Multiplayer page shows the link for everyone, never the tunnel address', async ({page}) => {
+    const link = 'https://satiscope.app/join/#h=HZ8koVJq-PlVjcjAClgjI2&to=quiet-river.trycloudflare.com&t=xyz';
+    let up = true;
+    await page.route('**/api/share', async (r) => {
+        const info = await (await r.fetch()).json();
+        const url = up ? 'https://quiet-river.trycloudflare.com' : null;
+        return r.fulfill({json: {...info, on: true, address: url, lastingGuestLink: up, tunnel: {found: true, state: up ? 'running' : 'stopped', url, message: null}}});
+    });
+    await page.route('**/api/share/link', (r) => r.fulfill({json: {id: 'everyone', link}}));
+    await page.goto('/#/mp');
+    const field = page.getByLabel('Link for everyone', {exact: true});
+    await expect(field).toHaveValue(link);
+    await expect(page.getByLabel('Tunnel address')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Stop tunnel'})).toBeVisible();
+    const card = page.locator('.ant-card', {hasText: 'Share with friends'});
+    if (process.env.SHOTS) await card.screenshot({path: `${process.env.SHOTS}/link-on.png`});
+    up = false;
+    await page.reload();
+    await expect(field).toHaveValue('');
+    await expect(field).toBeDisabled();
+    if (process.env.SHOTS) await card.screenshot({path: `${process.env.SHOTS}/link-off.png`});
 });

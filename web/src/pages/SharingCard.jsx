@@ -177,6 +177,7 @@ export default function SharingCard() {
     const [addOpen, setAddOpen] = useState(false);
     const [now, setNow] = useState(() => Date.now());
     const [looking, setLooking] = useState(true); // for cloudflared on this PC
+    const [everyone, setEveryone] = useState(null); // {link, lost} for guests; null = not known yet
     const checked = useRef(false);
     const on = !!info?.on;
 
@@ -223,6 +224,19 @@ export default function SharingCard() {
         else checkTunnel().finally(() => setLooking(false));
     }, [info, checkTunnel]);
 
+    /* The link for everyone, shown in its row. Asked again when the address changes, since the link holds it. */
+    const address = on ? info.address : null;
+    useEffect(() => {
+        let old = false;
+        setEveryone(null);
+        if (address) {
+            post('/api/share/link', {...EVERYONE, show: true})
+                .then((d) => !old && setEveryone({link: d.link, lost: !d.link}))
+                .catch(() => !old && setEveryone({link: null, lost: true}));
+        }
+        return () => (old = true);
+    }, [address]);
+
     const failed = (!info && err) || (!cf.info && cf.loadErr);
     if (failed || !info || !cf.info) {
         return (
@@ -247,6 +261,7 @@ export default function SharingCard() {
     const getLink = (inv, what) => post(`/api/share/${what}`, {id: inv.id})
         .then((d) => {
             apply(d);
+            if (inv === EVERYONE) setEveryone({link: d.link, lost: false});
             return copy(d.link, what === 'rotate' ? 'New link copied. The old one no longer works.'
                 : d.renewed ? 'A new link was copied. The earlier one no longer works.' : 'Link copied');
         })
@@ -257,9 +272,6 @@ export default function SharingCard() {
             return (
                 <Row label="Tunnel">
                     <Tag icon={<CheckCircleFilled/>}>Running</Tag>
-                    <Input readOnly value={t.url} aria-label="Tunnel address" style={{width: 400, maxWidth: '100%'}}/>
-                    <Button icon={<CopyOutlined/>} aria-label="Copy the tunnel address"
-                            onClick={() => copy(t.url, 'Address copied')}>Copy</Button>
                     <Button onClick={() => act('/api/share/tunnel', {action: 'stop'}, 'Tunnel stopped')}>Stop tunnel</Button>
                 </Row>
             );
@@ -327,6 +339,9 @@ export default function SharingCard() {
                             <Segmented aria-label="Anyone with the link" value={info.guestAccess ?? 'read'}
                                        options={[{label: 'Viewer', value: 'read'}, {label: 'Editor', value: 'board'}]}
                                        onChange={(access) => act('/api/share/guests', {access})}/>
+                            <Input readOnly disabled={!address} value={everyone?.link ?? ''} aria-label="Link for everyone"
+                                   placeholder={!address ? 'No link while the tunnel is off' : everyone?.lost ? 'Press Copy link to get the link' : 'Getting the link'}
+                                   style={{width: 280, maxWidth: '100%'}}/>
                             <Button icon={<CopyOutlined/>} disabled={!info.address} aria-label="Copy link for everyone"
                                     onClick={() => getLink(EVERYONE, 'link')}>Copy link</Button>
                             {info.lastingGuestLink ? (
