@@ -27,46 +27,14 @@
     flex: none;
     box-sizing: border-box;
     min-height: 48px;
-    padding: 0 0 0 24px;
+    padding: 0 24px;
     border-bottom: 1px solid var(--border);
     background: var(--surface);
-}
-
-/* The head's buttons are full-height blocks at its right edge. */
-.content > .pagehead > .ant-flex:last-child {
-    align-self: stretch;
-    gap: 0 !important;
 }
 
 .content > .pagehead > .ant-flex:last-child,
 .content > .pagehead > .ant-flex:last-child > .ant-flex {
     min-width: 0;
-}
-
-/* The Server head keeps its button inside its status line: stretched like the others. */
-.content > .pagehead > .ant-flex:last-child > .ant-flex[role="status"] {
-    align-self: stretch;
-}
-
-.pagehead .status {
-    padding: 0 16px;
-}
-
-.content > .pagehead > .ant-flex:last-child > .ant-btn,
-.content > .pagehead > .ant-flex:last-child > .ant-flex[role="status"] > .ant-btn {
-    height: auto;
-    min-height: 47px;
-    align-self: stretch;
-    border-width: 0 0 0 1px;
-    border-color: var(--border);
-    padding: 0 20px;
-    background: none;
-    box-shadow: none;
-}
-
-.content > .pagehead > .ant-flex:last-child > .ant-btn:hover,
-.content > .pagehead > .ant-flex:last-child > .ant-flex[role="status"] > .ant-btn:hover {
-    background: var(--raised) !important;
 }
 
 .content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner, .ovtabs, .mpgrid) {
@@ -990,7 +958,11 @@ button.fig:hover {
 
 @media (max-width: 767px) {
     .content > .pagehead, .content.mappage > .pagehead {
-        padding-left: 12px;
+        padding: 4px 12px 8px;
+    }
+
+    .content > .pagehead > .ant-flex:last-child {
+        gap: 8px !important; /* status, Simple and Refresh on one row */
     }
 
     .pagehead h1 {
