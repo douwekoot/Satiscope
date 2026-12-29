@@ -2,7 +2,7 @@
 
 Our own mod, without the mod loader (SML), to give live data for everything with nothing to set up. It replaces Ficsit Remote Monitoring (FRM) once proven. Chosen for 2.0 (Douwe, 2026-12-28). FRM stays supported until then. Publishing it anywhere needs Douwe's OK.
 
-Status: never compiled. The first test passed on 2026-12-28.
+Status: first test passed on 2026-12-28. Compiled and packaged for Windows (Steam and Epic Shipping) on 2026-12-29; in-game gate test (`mod-gate`) is next. C++ walkthrough in [`docs/mod-cpp-notes.md`](mod-cpp-notes.md).
 
 ## Conditions (Douwe, 2026-12-28)
 
@@ -59,12 +59,15 @@ Still to check with the compiled mod: the save stays unmarked, and an old build 
 
 ### Build setup
 
-Done on the home PC (2026-12-28): the 14.38 compiler, .NET 4.8.1 SDK and .NET 8 runtime added to Visual Studio Build Tools, and the starter project in `D:\SatisfactoryModding`. Missing: the engine (needs both GitHub links) and Wwise (needs the account). Both go on D:.
+Done on the home PC (2026-12-29):
 
-Cannot be built in the cloud. Leaving SML out of the mod does not shrink this: the game's headers come from the SML starter project.
+- Visual Studio 2022 Build Tools with the MSVC 14.38 compiler, Windows 10.0.26100 SDK, .NET 4.8.1 SDK and .NET 8 runtime.
+- Unreal Engine CSS 5.6.1 at `D:\SatisfactoryModding\UnrealEngine-CSS`.
+- Wwise 2025.1.6.9117 at `D:\Wwise2025.1.6.9117`, integrated into the starter project with SoundBanks generated.
+- Starter project (SML v3.12.1 with Alpakit) at `D:\SatisfactoryModding\SatisfactoryModLoader`, project files generated and `FactoryEditor` (Win64 Development) built.
+- Packaged Windows archive (Steam and Epic Shipping, no SML DLL dependency verified via `dumpbin /dependents`): `D:\SatisfactoryModding\SatisfactoryModLoader\Saved\ArchivedPlugins\SatiscopeLink\SatiscopeLink-Windows.zip`.
 
-- Douwe, any browser: link GitHub to Epic ([steps](https://www.unrealengine.com/en-US/ue-on-github)), link it at [linker.ficsit.app](https://linker.ficsit.app/link), make an [Audiokinetic account](https://www.audiokinetic.com/en/download/).
-- On the PC, about 40 GB on D: plus a few GB on C:: Visual Studio 2022 C++ workloads, Unreal Engine CSS 5.6.1, Wwise 2025.1.6, the starter project ([required software](https://docs.ficsit.app/satisfactory-modding/latest/Development/BeginnersGuide/dependencies.html)). The Linux toolchain waits for the server build.
+The Linux toolchain waits for the dedicated server build. Build commands are in [`docs/mod-cpp-notes.md`](mod-cpp-notes.md). Cannot be built in the cloud: leaving SML out of the mod does not shrink the setup, because the game's headers come from the starter project.
 
 ## Open risks
 
