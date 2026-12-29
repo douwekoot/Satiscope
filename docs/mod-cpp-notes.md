@@ -5,7 +5,7 @@ This note explains the C++ in `mod/SatiscopeLink/` using our own files, compared
 The mod has four source files and one manifest:
 
 - `SatiscopeLink.uplugin`: JSON manifest that tells Unreal Engine the plugin name and that it has one C++ module (`SatiscopeLink`) and no game assets.
-- `Source/SatiscopeLink/SatiscopeLink.Build.cs`: C# build file listing the modules our code uses (`Core`, `CoreUObject`, `Engine`, `HTTPServer`, `FactoryGame`). Adding `FactoryGame` gives our C++ code access to Satisfactory's own headers (such as `FGGameState.h`), much like adding a package to `package.json` in Node.js. Unreal automatically brings along the public modules that `FactoryGame` itself depends on, so we only had to add that one name.
+- `Source/SatiscopeLink/SatiscopeLink.Build.cs`: C# build file listing the modules our code uses (`Core`, `CoreUObject`, `Engine`, `HTTPServer`, `FactoryGame`, plus private `Json` for building JSON text). It also reads `VersionName` straight from `SatiscopeLink.uplugin` and passes it to the C++ compiler as `SATISCOPE_MOD_VERSION`, so the version only lives in one place. Adding `FactoryGame` gives our C++ code access to Satisfactory's own headers (such as `FGGameState.h`), much like adding a package to `package.json` in Node.js. Unreal automatically brings along the public modules that `FactoryGame` itself depends on, so we only had to add that one name.
 - `Source/SatiscopeLink/Private/SatiscopeLinkModule.cpp`: three lines that register the module with Unreal Engine.
 - `Source/SatiscopeLink/Public/SatiscopeServer.h`: the header file that declares our `USatiscopeServer` class.
 - `Source/SatiscopeLink/Private/SatiscopeServer.cpp`: the source file that implements what `USatiscopeServer` does.
@@ -38,7 +38,11 @@ Every variable, parameter and return value has a fixed type checked at compile t
 - `uint32`: an unsigned 32-bit integer (0 to 4,294,967,295). Used for `Port = 8093`.
 - `FString`: Unreal's string type. `TEXT("...")` wraps a string literal in Unreal's wide-character encoding.
 - `TArray<FString>`: Unreal's growable array (like a JavaScript `Array` that only holds strings).
+- `TMap<FString, FString>`: Unreal's key-value map (like a JavaScript `Map` from string to string). We use `Snapshots` to store the last finished JSON string for each endpoint name.
+- `TWeakObjectPtr<AFGBuildableSubsystem>`: a "weak" pointer to a game object. Unlike a normal pointer, it becomes null automatically if Unreal destroys the object first. Calling `.Get()` safely gives you either the live object or `nullptr`, preventing crashes during world shutdown.
 - `constexpr`: a value known at compile time (`constexpr uint32 Port = 8093;`), like a compile-time `const`.
+- `&&` (rvalue reference) and `MoveTemp(...)`: in `PublishSnapshot(const FString& EndpointName, FString&& JsonBody)`, the double `&&` means the caller is handing over a temporary string that we can steal instead of copying all its characters. `MoveTemp(JsonBody)` moves the internal text buffer straight into the `Snapshots` map.
+- `using FCompactJsonWriter = ...;`: a type alias (like a TypeScript `type` alias) that gives a long template type a short name.
 
 ### Values, references (`&`) and pointers (`*`)
 
@@ -65,13 +69,13 @@ JavaScript has a garbage collector that frees objects when nothing points to the
 
 In `SatiscopeServer.cpp`, `Port`, `ForceLoopback`, `LeaveOutOfSaveModList` and `IsLocalHost` sit inside an unnamed `namespace { ... }`. That makes them private to this `.cpp` file, like non-exported helpers in a JavaScript module.
 
-### `UCLASS()` and `GENERATED_BODY()`
+### `UCLASS()`, `GENERATED_BODY()`, and interfaces
 
-In `SatiscopeServer.h`, `USatiscopeServer` inherits from `UWorldSubsystem` (`: public UWorldSubsystem`), which is an Unreal class whose lifetime is managed by the engine, not manually by us.
+In `SatiscopeServer.h`, `USatiscopeServer` inherits from `UWorldSubsystem` and implements `IFGFactoryTickHandlerInterface` (`: public UWorldSubsystem, public IFGFactoryTickHandlerInterface`). In C++, a class can inherit from more than one base class. `UWorldSubsystem` manages our lifetime per game world, while `IFGFactoryTickHandlerInterface` is an interface (like a TypeScript `interface`) that lets `AFGBuildableSubsystem` call our `PostFactoryTick` after every factory simulation step.
 
 - `UCLASS()` and `GENERATED_BODY()` are macros read by UnrealHeaderTool (UHT) before the C++ compiler runs.
 - UHT generates `SatiscopeServer.generated.h` with the reflection glue Unreal needs to discover `USatiscopeServer` automatically and create one instance per game world.
-- `override` on `OnWorldBeginPlay` and `Deinitialize` asks the compiler to verify that those functions actually match virtual functions on `UWorldSubsystem`.
+- `override` on `OnWorldBeginPlay`, `Deinitialize`, and `PostFactoryTick` asks the compiler to verify that those functions actually match virtual functions on the parent classes.
 
 ## Walkthrough of `SatiscopeServer.cpp`
 
@@ -106,23 +110,35 @@ Unreal calls this when a world starts running.
 2. `if (!World.IsGameWorld() || World.GetNetMode() == NM_Client) return;` skips non-game worlds (such as editor previews) and co-op clients (only solo, host and dedicated servers serve data).
 3. Calls `LeaveOutOfSaveModList(World)`. Unreal runs this function before SML writes its list, at the end of the same step (`UWorld::BeginPlay`).
 4. Calls `ForceLoopback()`, gets Unreal's `FHttpServerModule`, and asks for a router on port 8093 (`Server.GetHttpRouter(Port, true)`). If `Router` is null, we log a warning and return. When another program held the port in the game test, the game itself logged `unable to bind` and ran on.
-5. `Router->BindRoute(...)` registers `GET /getSatiscopeInfo` and connects it to `USatiscopeServer::HandleInfo` on `this` object. The returned `FHttpRouteHandle` (`InfoRoute`) is saved so we can unbind it later.
-6. `Server.StartAllListeners();` starts listening for HTTP requests.
+5. Builds `InfoPayload` and binds `GET /getSatiscopeInfo` to `HandleInfo`, saving the handle in `RouteHandles`. Data endpoints are bound through `RegisterEndpoint`, which adds both the route handle and the endpoint name so `getSatiscopeInfo` always lists the exact routes that exist.
+6. Registers `this` as a factory tick handler on `AFGBuildableSubsystem` (`TryRegisterFactoryTickHandler`), and adds a lightweight `FTSTicker` callback (`HandleCoreTick`, every 0.5 seconds) that keeps running even while the game is paused.
+7. `Server.StartAllListeners();` starts listening for HTTP requests.
 
 ### `USatiscopeServer::Deinitialize()`
 
 Unreal calls this when the world shuts down (for example returning to the main menu or closing the game).
 
-- If `Router` and `InfoRoute` are valid, it calls `Router->UnbindRoute(InfoRoute)` and `Router.Reset()`.
+- Removes the `CoreTickerHandle` from `FTSTicker::GetCoreTicker()`.
+- Checks `RegisteredBuildableSubsystem.Get()` (via `TWeakObjectPtr`) and calls `RemoveFactoryTickHandler(this)` if the subsystem is still alive.
+- Unbinds every route handle in `RouteHandles`, clears `RegisteredEndpoints`, `Snapshots`, and `InfoPayload`, and calls `Router.Reset()`.
 - It deliberately does **not** call `Server.StopAllListeners()`, because that would also stop listeners owned by the game itself.
 
-### `USatiscopeServer::HandleInfo(const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete)`
+### `RegisterEndpoint`, `PublishSnapshot`, `RebuildInfoPayload`
 
-Called on a `GET /getSatiscopeInfo` request.
+- `RegisterEndpoint(EndpointName)` binds `GET /<EndpointName>` to one shared handler, `HandleEndpoint`, passing `EndpointName` along as a bound argument (`CreateUObject(this, &USatiscopeServer::HandleEndpoint, EndpointName)` — like `.bind(this, endpointName)` in JavaScript). It appends the name to `RegisteredEndpoints` and calls `RebuildInfoPayload()`.
+- `RebuildInfoPayload()` uses Unreal's `TJsonWriter` (from the `Json` module) to write `{"mod":"0.2.0","schema":1,"endpoints":[...]}` into `InfoPayload`. Using a real JSON writer guarantees valid quoting and escaping, like `JSON.stringify` in JavaScript.
+- `PublishSnapshot(EndpointName, MoveTemp(Json))` stores the latest completed JSON string in `Snapshots`. Only complete copies are published, never half-built data.
 
-1. Builds a JSON response (`{"mod":"0.1.0","schema":1}`) with content type `application/json`.
-2. If `IsLocalHost(Request)` is false, replaces it with an empty `text/plain` response and status code `Denied` (HTTP 401).
-3. Calls `OnComplete(MoveTemp(Response))` to send the response and returns `true` to tell Unreal the request was handled.
+### `HandleInfo` and `HandleEndpoint`
+
+Both check `IsLocalHost(Request)` first and return HTTP 401 (`EHttpServerResponseCodes::Denied`) if the `Host` header is wrong.
+
+- `HandleInfo` replies with the cached `InfoPayload`.
+- `HandleEndpoint` looks up `EndpointName` in `Snapshots`. If no snapshot has been built yet, it replies with HTTP 503 (`EHttpServerResponseCodes::ServiceUnavail`) and `{"error":"not ready"}`. Otherwise it sends the stored JSON copy. HTTP handlers never touch live factory actors directly.
+
+### `PostFactoryTick(AFGBuildableSubsystem* Subsystem, float DeltaTime)`
+
+Called on the game thread right after Satisfactory finishes its multi-threaded factory tick. Because no worker threads are changing machines at this moment, it is safe to read factory state and publish finished JSON copies to `Snapshots`.
 
 ## From world load to answer sent
 
@@ -130,16 +146,16 @@ Here is the full sequence inside the game when a world opens, answers a request,
 
 1. **World loads -> `OnWorldBeginPlay(UWorld& World)`**: Unreal creates one `USatiscopeServer` instance for the loaded `UWorld` and calls `OnWorldBeginPlay`. It checks that this is a real game world with authority (not a co-op client), writes the in-memory loopback override for port `8093`, asks `FHttpServerModule` for a router on port `8093`, binds `GET /getSatiscopeInfo` to `HandleInfo` (`BindRoute`), and calls `StartAllListeners()`.
 2. **Request arrives -> `HandleInfo(Request, OnComplete)`**: Unreal's HTTP listener accepts a TCP connection on `127.0.0.1:8093`, parses the HTTP headers, and invokes the handler registered by `BindRoute`. `HandleInfo` checks `IsLocalHost(Request)` (rejecting non-localhost `Host` headers with HTTP `401` via `EHttpServerResponseCodes::Denied`), builds the JSON response, hands ownership of the `TUniquePtr` to `OnComplete(MoveTemp(Response))`, and returns `true`.
-3. **World closes -> `Deinitialize()`**: When you return to the main menu, load another save, or exit the game, Unreal destroys the `UWorld` and calls `Deinitialize()` on our subsystem. Our code calls `Router->UnbindRoute(InfoRoute)` and `Router.Reset()`.
+3. **World closes -> `Deinitialize()`**: When you return to the main menu, load another save, or exit the game, Unreal destroys the `UWorld` and calls `Deinitialize()` on our subsystem. Our code removes the core ticker, removes the factory tick handler from `AFGBuildableSubsystem`, unbinds every route handle in `RouteHandles`, clears `Snapshots`, and calls `Router.Reset()`.
 
 ### Why `Deinitialize()` must let go manually
 
-In JavaScript, closing a page or dropping a reference lets the garbage collector clean things up later. In C++ inside Unreal, `FHttpServerModule` lives for the whole lifetime of the game process, **longer than a single `UWorld`**. When we call `BindRoute`, the HTTP server stores a callback pointing at `this` (`USatiscopeServer`).
+In JavaScript, closing a page or dropping a reference lets the garbage collector clean things up later. In C++ inside Unreal, `FHttpServerModule` and `FTSTicker::GetCoreTicker()` live for the whole lifetime of the game process, **longer than a single `UWorld`**. When we call `BindRoute`, `AddTicker`, or `AddFactoryTickHandler`, those systems store callbacks pointing at `this` (`USatiscopeServer`).
 
-If `Deinitialize()` did not call `UnbindRoute(InfoRoute)` and `Router.Reset()`:
+If `Deinitialize()` did not unbind all routes, remove the ticker and factory tick handler, and call `Router.Reset()`:
 
-- The route would stay registered on port 8093 after the world closed.
-- The next world load would bind a second handler, or a request arriving during a reload could hit a destroyed world's subsystem.
+- Routes and timers would stay registered after the world closed.
+- The next world load would bind duplicate handlers, or a request arriving during a reload could hit a destroyed world's subsystem.
 - Calling `Router.Reset()` releases our `TSharedPtr` reference without calling `StopAllListeners()`, so any listeners owned by the game itself keep running.
 
 ## Compile errors met on the first build

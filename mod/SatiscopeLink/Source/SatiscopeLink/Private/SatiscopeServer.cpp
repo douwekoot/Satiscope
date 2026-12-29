@@ -7,14 +7,24 @@
 #include "HttpServerResponse.h"
 #include "IHttpRouter.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
+#include "Serialization/JsonWriter.h"
 #include "UObject/UObjectHash.h"
 #include "UObject/UnrealType.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSatiscope, Log, All);
 
+#ifndef SATISCOPE_MOD_VERSION
+#define SATISCOPE_MOD_VERSION "0.0.0"
+#endif
+
 namespace
 {
     constexpr uint32 Port = 8093;
+    constexpr int32 SchemaVersion = 1;
+    constexpr float CoreTickIntervalSeconds = 0.5f;
+
+    using FCompactJsonWriter = TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>;
 
     // The game's DefaultEngine.ini binds every listener to all interfaces. Override our port only, in memory.
     void ForceLoopback()
@@ -61,6 +71,21 @@ namespace
             && ((*Host)[0] == FString::Printf(TEXT("127.0.0.1:%u"), Port)
                 || (*Host)[0] == FString::Printf(TEXT("localhost:%u"), Port));
     }
+
+    TUniquePtr<FHttpServerResponse> MakeDeniedResponse()
+    {
+        TUniquePtr<FHttpServerResponse> Response = FHttpServerResponse::Create(FString(), TEXT("text/plain"));
+        Response->Code = EHttpServerResponseCodes::Denied;
+        return Response;
+    }
+
+    TUniquePtr<FHttpServerResponse> MakeNotReadyResponse()
+    {
+        TUniquePtr<FHttpServerResponse> Response =
+            FHttpServerResponse::Create(FString(TEXT("{\"error\":\"not ready\"}")), TEXT("application/json"));
+        Response->Code = EHttpServerResponseCodes::ServiceUnavail;
+        return Response;
+    }
 }
 
 void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
@@ -73,6 +98,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
 
     LeaveOutOfSaveModList(World);
     ForceLoopback();
+
     FHttpServerModule& Server = FHttpServerModule::Get();
     Router = Server.GetHttpRouter(Port, true);
     if (!Router)
@@ -80,31 +106,148 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
         UE_LOG(LogSatiscope, Warning, TEXT("Port %u is not available."), Port);
         return;
     }
-    InfoRoute = Router->BindRoute(FHttpPath(TEXT("/getSatiscopeInfo")), EHttpServerRequestVerbs::VERB_GET,
-        FHttpRequestHandler::CreateUObject(this, &USatiscopeServer::HandleInfo));
+
+    RebuildInfoPayload();
+    if (FHttpRouteHandle Handle = Router->BindRoute(
+        FHttpPath(TEXT("/getSatiscopeInfo")),
+        EHttpServerRequestVerbs::VERB_GET,
+        FHttpRequestHandler::CreateUObject(this, &USatiscopeServer::HandleInfo)))
+    {
+        RouteHandles.Add(Handle);
+    }
+
+    TryRegisterFactoryTickHandler();
+    CoreTickerHandle = FTSTicker::GetCoreTicker().AddTicker(
+        FTickerDelegate::CreateUObject(this, &USatiscopeServer::HandleCoreTick),
+        CoreTickIntervalSeconds);
+
     Server.StartAllListeners();
 }
 
 void USatiscopeServer::Deinitialize()
 {
-    // Unbind only: StopAllListeners would also stop the game's own listeners.
-    if (Router && InfoRoute)
+    if (CoreTickerHandle.IsValid())
     {
-        Router->UnbindRoute(InfoRoute);
+        FTSTicker::GetCoreTicker().RemoveTicker(CoreTickerHandle);
+        CoreTickerHandle.Reset();
     }
+
+    if (AFGBuildableSubsystem* Buildables = RegisteredBuildableSubsystem.Get())
+    {
+        Buildables->RemoveFactoryTickHandler(this);
+    }
+    RegisteredBuildableSubsystem.Reset();
+
+    // Unbind only: StopAllListeners would also stop the game's own listeners.
+    if (Router)
+    {
+        for (const FHttpRouteHandle& Handle : RouteHandles)
+        {
+            if (Handle)
+            {
+                Router->UnbindRoute(Handle);
+            }
+        }
+    }
+    RouteHandles.Reset();
+    RegisteredEndpoints.Reset();
+    Snapshots.Reset();
+    InfoPayload.Reset();
     Router.Reset();
+
     Super::Deinitialize();
+}
+
+void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float DeltaTime)
+{
+    // Data endpoints copy factory state here in later steps.
+}
+
+void USatiscopeServer::RegisterEndpoint(const FString& EndpointName)
+{
+    if (!Router || RegisteredEndpoints.Contains(EndpointName))
+    {
+        return;
+    }
+
+    const FString RoutePath = FString::Printf(TEXT("/%s"), *EndpointName);
+    if (FHttpRouteHandle Handle = Router->BindRoute(
+        FHttpPath(RoutePath),
+        EHttpServerRequestVerbs::VERB_GET,
+        FHttpRequestHandler::CreateUObject(this, &USatiscopeServer::HandleEndpoint, EndpointName)))
+    {
+        RouteHandles.Add(Handle);
+        RegisteredEndpoints.Add(EndpointName);
+        RebuildInfoPayload();
+    }
+}
+
+void USatiscopeServer::PublishSnapshot(const FString& EndpointName, FString&& JsonBody)
+{
+    Snapshots.Add(EndpointName, MoveTemp(JsonBody));
+}
+
+void USatiscopeServer::RebuildInfoPayload()
+{
+    FString Out;
+    TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+    Writer->WriteObjectStart();
+    Writer->WriteValue(TEXT("mod"), FString(TEXT(SATISCOPE_MOD_VERSION)));
+    Writer->WriteValue(TEXT("schema"), SchemaVersion);
+    Writer->WriteArrayStart(TEXT("endpoints"));
+    for (const FString& Endpoint : RegisteredEndpoints)
+    {
+        Writer->WriteValue(Endpoint);
+    }
+    Writer->WriteArrayEnd();
+    Writer->WriteObjectEnd();
+    Writer->Close();
+    InfoPayload = MoveTemp(Out);
+}
+
+void USatiscopeServer::TryRegisterFactoryTickHandler()
+{
+    if (RegisteredBuildableSubsystem.IsValid())
+    {
+        return;
+    }
+    if (AFGBuildableSubsystem* Buildables = AFGBuildableSubsystem::Get(GetWorld()))
+    {
+        Buildables->AddFactoryTickHandler(this);
+        RegisteredBuildableSubsystem = Buildables;
+    }
+}
+
+bool USatiscopeServer::HandleCoreTick(float DeltaTime)
+{
+    TryRegisterFactoryTickHandler();
+    return true;
 }
 
 bool USatiscopeServer::HandleInfo(const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete)
 {
-    TUniquePtr<FHttpServerResponse> Response =
-        FHttpServerResponse::Create(FString(TEXT("{\"mod\":\"0.1.0\",\"schema\":1}")), TEXT("application/json"));
     if (!IsLocalHost(Request))
     {
-        Response = FHttpServerResponse::Create(FString(), TEXT("text/plain"));
-        Response->Code = EHttpServerResponseCodes::Denied;
+        OnComplete(MakeDeniedResponse());
+        return true;
     }
-    OnComplete(MoveTemp(Response));
+    OnComplete(FHttpServerResponse::Create(InfoPayload, TEXT("application/json")));
+    return true;
+}
+
+bool USatiscopeServer::HandleEndpoint(const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete, FString EndpointName)
+{
+    if (!IsLocalHost(Request))
+    {
+        OnComplete(MakeDeniedResponse());
+        return true;
+    }
+    const FString* Snapshot = Snapshots.Find(EndpointName);
+    if (!Snapshot)
+    {
+        OnComplete(MakeNotReadyResponse());
+        return true;
+    }
+    OnComplete(FHttpServerResponse::Create(*Snapshot, TEXT("application/json")));
     return true;
 }
