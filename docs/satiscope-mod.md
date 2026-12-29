@@ -2,7 +2,7 @@
 
 Our own mod, without the mod loader (SML), to give live data for everything with nothing to set up. It replaces Ficsit Remote Monitoring (FRM) once proven. Chosen for 2.0 (Douwe, 2026-12-28). FRM stays supported until then. Publishing it anywhere needs Douwe's OK.
 
-Status: compiled and packaged for Windows (Steam and Epic Shipping) on 2026-12-29. `mod-gate` ran in full on 2026-12-29: everything passed except condition 1 for players who use SML, whose saves list our mod by name (see the evening tests). C++ walkthrough in [`docs/mod-cpp-notes.md`](mod-cpp-notes.md).
+Status: compiled and packaged for Windows (Steam and Epic Shipping) on 2026-12-29. `mod-gate` ran in full on 2026-12-29: everything passed, after a fix that keeps our name out of the mod list SML writes into saves (see the evening tests). C++ walkthrough in [`docs/mod-cpp-notes.md`](mod-cpp-notes.md).
 
 ## Conditions (Douwe, 2026-12-28)
 
@@ -41,10 +41,10 @@ Test world only, with the same packaged mod. Pause and load-menu checks were don
 - **Test 6 (paused):** passed, 20 of 20 requests, slowest 7 ms. A world started by `scripts/game.ps1 launch` is hosted, so Esc does not pause it. `-Solo` starts it without hosting.
 - **Test 7 (reload):** passed, five reloads in one session. A request during loading gets no answer within 3 seconds. Only the same world was reloaded, not a different one.
 - **Test 8 part 2 (save without the mod):** passed. A save made with only our mod loads in a game without mods, and the load menu shows no warning sign.
-- **Test 9 (beside SML and the other installed mods, FRM included):** it loads and answers, but **SML writes `SatiscopeLink` into the save's mod list**. With SML and the same mods but without ours, loading that save shows "Satiscope Link is missing" with Confirm and Cancel. This breaks condition 1 for players who use SML. Without SML there is no list and no warning.
+- **Test 9 (beside SML and the other installed mods, FRM included):** it loads and answers, but **SML writes `SatiscopeLink` into the save's mod list**. With SML and the same mods but without ours, loading that save shows "Satiscope Link is missing" with Confirm and Cancel. That broke condition 1 for players who use SML; fixed below. Without SML there is no list and no warning.
 - **Test 10 (port taken):** passed. The game runs on and logs `unable to bind to 127.0.0.1:8093`. The mod does not retry when the port comes free. The next world load opens it.
 
-SML lists every loaded mod except those in `IgnoredModReferences` on its world module (`SMLWorldModule.cpp`). That is a default inside SML, not a setting for other mods. Since then our mod adds only its own name to that list when SML is present (`LeaveOutOfSaveModList` in `SatiscopeServer.cpp`). It compiles and is packaged, but is **not tested in the game yet**. To check: a new save made with SML and our mod does not list `SatiscopeLink` and still lists the other mods, and it loads without our mod with no warning.
+SML lists every loaded mod except those in `IgnoredModReferences` on its world module (`SMLWorldModule.cpp`). That is a default inside SML, not a setting for other mods. Since then our mod adds only its own name to that list when SML is present (`LeaveOutOfSaveModList` in `SatiscopeServer.cpp`). Tested in the game with SML 3.12.1 the same evening: a new save lists the 26 other mods and not `SatiscopeLink`. Without our mod, the load menu shows no warning sign for it and pressing Load Game shows no warning. A save made with the older build keeps the entry until it is saved again with the new one.
 
 After a normal exit, `GameInputRawInputProxy.exe` can keep running (seen twice, both times after a launch with our mod; not checked without it). Steam then still counts the game as running and the next launch fails. Ending it needs Douwe's OK.
 
