@@ -36,7 +36,7 @@ To capture missing endpoints safely without querying FRM beside the companion:
 - **Unknown units:**
   - `getPlayer.Speed`: `0` in the recorded fixture and not labelled with a unit in code.
   - `getVehicles.FuelConsumption`: settled from `FGWheeledVehicle.h` (`GetAutopilotFuelConsumption()` in MW per cm of distance, default `0.05`, matching the fixture; `GetManualFuelConsumption()` in MW when manual). Unproven against live FRM.
-  - `getTruckStation.TransferRate`, `MaxTransferRate`, `FuelRate`: unproven against real FRM (`0`, `2` and `0.05` in the doc-based fixture; `2` looks like stacks/s rather than items/min).
+  - `getTruckStation.TransferRate`, `MaxTransferRate`, `FuelRate`: settled from `FGBuildableDockingStation.h` (`GetItemTransferRate()` in **items/s**, `GetMaximumStackTransferRate()` in **stacks/s**, `GetVehicleFuelConsumptionRate()` in **fuel items/s** — matching `0`, `2`, and `0.05` in the fixture). Unproven against live FRM.
 - **Unproven endpoints:** `getVehicles`, `getDrone`, `getDroneStation`, `getTruckStation`, `getResourceSink` (field names come from FRM docs, not live recordings).
 - **Fields read in code without a recorded fixture:** all fields of the 15 endpoints with no fixture (`getExtractor` including `PowerShards` and `Recipe`, `getElevators` including `FloorStops[].Height`, `getSwitches` including `SwitchTag`/`Priority`/`Primary`/`Secondary`, `getSessionInfo`, and all 11 static map layers), plus all fields of the 5 unproven endpoints above.
 
@@ -289,7 +289,8 @@ Header-confirmed from `FGBuildableResourceExtractor.h`, `FGBuildableResourceExtr
 | `ID`, `Name` | string | none | from FRM docs | yes | no | `vehicles.js` |
 | `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `vehicles.js` |
 | `LoadMode`, `StationStatus` | string | none | from FRM docs | no | yes | `vehicles.js` |
-| `TransferRate`, `MaxTransferRate`, `FuelRate` | number | unknown | unknown | no | no | `vehicles.js` |
+| `TransferRate`, `FuelRate` | number | items/s | from game headers | no | no | `vehicles.js` |
+| `MaxTransferRate` | number | stacks/s | from game headers | no | no | `vehicles.js` |
 | `FuelInventory`, `Inventory` (`.Name`, `.Amount`, `.MaxAmount`) | array | items or m3 | seen in code | no | Name yes | `vehicles.js` |
 
 ### `getResourceSink` (list, from FRM docs — unproven)

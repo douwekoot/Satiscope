@@ -1,6 +1,7 @@
 #include "SatiscopeTransport.h"
 
 #include "Buildables/FGBuildableCircuitSwitch.h"
+#include "Buildables/FGBuildableDockingStation.h"
 #include "Buildables/FGBuildableDroneStation.h"
 #include "Buildables/FGBuildableElevator.h"
 #include "Buildables/FGBuildablePriorityPowerSwitch.h"
@@ -999,6 +1000,110 @@ namespace Satiscope
             WriteInventorySummary(*Writer, TEXT("FuelInventory"), FuelInv);
             WriteInventorySummary(*Writer, TEXT("InputInventory"), InputInv);
             WriteInventorySummary(*Writer, TEXT("OutputInventory"), OutputInv);
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
+    }
+
+    namespace
+    {
+        FString DockingStationStatusToString(EDockingStationStatus Status)
+        {
+            switch (Status)
+            {
+            case EDockingStationStatus::DSS_Operational: return TEXT("Operational");
+            case EDockingStationStatus::DSS_FuelTypeWarning: return TEXT("Fuel Type Warning");
+            case EDockingStationStatus::DSS_NoPowerWarning: return TEXT("No Power");
+            default: return TEXT("Operational");
+            }
+        }
+    }
+
+    bool BuildTruckStationSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGVehicleSubsystem* VehicleSub = World ? AFGVehicleSubsystem::Get(World) : nullptr;
+        if (!VehicleSub)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getTruckStation: AFGVehicleSubsystem not found."));
+            }
+            return false;
+        }
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (AFGDockingStationIdentifier* StationId : VehicleSub->GetDockingStations())
+        {
+            if (!IsValid(StationId))
+            {
+                continue;
+            }
+            AFGBuildableDockingStation* Station = StationId->GetStation();
+
+            const FString ID = IsValid(Station) ? Station->GetName() : StationId->GetName();
+            const FString ClassName = IsValid(Station) ? ClassNameOf(Station->GetClass()) : ClassNameOf(StationId->GetClass());
+            FString Name = StationId->GetStationName().ToString();
+            if (Name.IsEmpty() && IsValid(Station))
+            {
+                Name = Station->mDisplayName.ToString();
+            }
+            if (Name.IsEmpty())
+            {
+                Name = ClassName;
+            }
+
+            const FVector Loc = IsValid(Station) ? Station->GetActorLocation() : StationId->GetRealActorLocation();
+            const FRotator Rot = IsValid(Station) ? Station->GetActorRotation() : StationId->GetRealActorRotation();
+
+            FString LoadMode;
+            double TransferRate = 0.0;
+            double MaxTransferRate = 0.0;
+            double FuelRate = 0.0;
+            bool bHasRates = false;
+            bool bIsTransferring = false;
+            TArray<FInventorySummaryEntry> FuelInv;
+            TArray<FInventorySummaryEntry> CargoInv;
+
+            if (IsValid(Station))
+            {
+                LoadMode = Station->GetIsInLoadMode() ? TEXT("Loading") : TEXT("Unloading");
+                bIsTransferring = Station->IsLoadUnloading();
+                // Header-confirmed units from FGBuildableDockingStation.h:
+                // GetItemTransferRate() = items/s, GetMaximumStackTransferRate() = stacks/s, GetVehicleFuelConsumptionRate() = fuel items/s.
+                TransferRate = static_cast<double>(Station->GetItemTransferRate());
+                MaxTransferRate = static_cast<double>(Station->GetMaximumStackTransferRate());
+                FuelRate = static_cast<double>(Station->GetVehicleFuelConsumptionRate());
+                bHasRates = true;
+                CollectInventorySummary(Station->GetFuelInventory(), FuelInv);
+                CollectInventorySummary(Station->GetInventory(), CargoInv);
+            }
+
+            Writer->WriteObjectStart();
+            Writer->WriteValue(TEXT("ID"), ID);
+            Writer->WriteValue(TEXT("Name"), Name);
+            Writer->WriteValue(TEXT("ClassName"), ClassName);
+            WriteLocationFull(*Writer, TEXT("location"), Loc, Rot);
+            WriteNullableString(*Writer, TEXT("LoadMode"), LoadMode);
+            Writer->WriteValue(TEXT("IsTransferring"), bIsTransferring);
+            Writer->WriteValue(TEXT("StationStatus"), DockingStationStatusToString(StationId->GetStationStatus()));
+            if (bHasRates)
+            {
+                WriteOptionalNumber(*Writer, TEXT("TransferRate"), TransferRate);
+                WriteOptionalNumber(*Writer, TEXT("MaxTransferRate"), MaxTransferRate);
+                WriteOptionalNumber(*Writer, TEXT("FuelRate"), FuelRate);
+            }
+            WriteInventorySummary(*Writer, TEXT("FuelInventory"), FuelInv);
+            WriteInventorySummary(*Writer, TEXT("Inventory"), CargoInv);
             Writer->WriteObjectEnd();
         }
 

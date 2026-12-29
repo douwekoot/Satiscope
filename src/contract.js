@@ -400,17 +400,17 @@ export const CONTRACT = {
             ...locXY(['src/vehicles.js'], {unproven: true}),
             field('LoadMode', 'string', 'none', 'from FRM docs', false, true, ['src/vehicles.js'], {unproven: true}),
             field('StationStatus', 'string', 'none', 'from FRM docs', false, true, ['src/vehicles.js'], {unproven: true}),
-            field('TransferRate', 'number', 'unknown', 'unknown', false, false, ['src/vehicles.js'], {
+            field('TransferRate', 'number', 'items/s', 'from game headers', false, false, ['src/vehicles.js'], {
                 unproven: true,
-                note: 'Unverified against real FRM; fixture holds 0 with MaxTransferRate 2.',
+                note: 'From FGBuildableDockingStation.h: GetItemTransferRate() (combined average items per second).',
             }),
-            field('MaxTransferRate', 'number', 'unknown', 'unknown', false, false, ['src/vehicles.js'], {
+            field('MaxTransferRate', 'number', 'stacks/s', 'from game headers', false, false, ['src/vehicles.js'], {
                 unproven: true,
-                note: 'Unverified against real FRM; fixture holds 2 (looks like stacks/s rather than items/min).',
+                note: 'From FGBuildableDockingStation.h: GetMaximumStackTransferRate() (combined max stacks per second).',
             }),
-            field('FuelRate', 'number', 'unknown', 'unknown', false, false, ['src/vehicles.js'], {
+            field('FuelRate', 'number', 'items/s', 'from game headers', false, false, ['src/vehicles.js'], {
                 unproven: true,
-                note: 'Unverified against real FRM; fixture holds 0.05.',
+                note: 'From FGBuildableDockingStation.h: GetVehicleFuelConsumptionRate() (combined fuel items per second).',
             }),
             ...stackFields('FuelInventory', ['src/vehicles.js'], {unproven: true}),
             ...stackFields('Inventory', ['src/vehicles.js'], {unproven: true}),
