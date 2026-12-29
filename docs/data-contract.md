@@ -35,7 +35,7 @@ To capture missing endpoints safely without querying FRM beside the companion:
 
 - **Unknown units:**
   - `getPlayer.Speed`: `0` in the recorded fixture and not labelled with a unit in code.
-  - `getVehicles.FuelConsumption`: unproven against real FRM (`0.05` in the doc-based fixture).
+  - `getVehicles.FuelConsumption`: settled from `FGWheeledVehicle.h` (`GetAutopilotFuelConsumption()` in MW per cm of distance, default `0.05`, matching the fixture; `GetManualFuelConsumption()` in MW when manual). Unproven against live FRM.
   - `getTruckStation.TransferRate`, `MaxTransferRate`, `FuelRate`: unproven against real FRM (`0`, `2` and `0.05` in the doc-based fixture; `2` looks like stacks/s rather than items/min).
 - **Unproven endpoints:** `getVehicles`, `getDrone`, `getDroneStation`, `getTruckStation`, `getResourceSink` (field names come from FRM docs, not live recordings).
 - **Fields read in code without a recorded fixture:** all fields of the 15 endpoints with no fixture (`getExtractor` including `PowerShards` and `Recipe`, `getElevators` including `FloorStops[].Height`, `getSwitches` including `SwitchTag`/`Priority`/`Primary`/`Secondary`, `getSessionInfo`, and all 11 static map layers), plus all fields of the 5 unproven endpoints above.
@@ -255,7 +255,7 @@ Header-confirmed from `FGBuildableResourceExtractor.h`, `FGBuildableResourceExtr
 | `NextStopIndex` | number | none | from FRM docs | no | no | `vehicles.js` |
 | `IsCurrentlyDocking`, `Airborne`, `Autopilot`, `HasFuel` | boolean | none | from FRM docs | no | no | `vehicles.js` |
 | `ForwardSpeed` | number | km/h | from FRM docs | no | no | `vehicles.js` |
-| `FuelConsumption` | number | unknown | unknown | no | no | `vehicles.js` |
+| `FuelConsumption` | number | MW/cm (autopilot) or MW (manual) | from game headers | no | no | `vehicles.js` |
 | `Inventory`, `FuelInventory` (`.Name`, `.Amount`, `.MaxAmount`) | array | items or m3 | seen in code | no | Name yes | `vehicles.js` |
 
 ### `getDrone` (list, from FRM docs — unproven)

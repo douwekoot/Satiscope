@@ -7,7 +7,9 @@
 #include "Buildables/FGBuildableStorage.h"
 #include "Buildables/FGCentralStorageContainer.h"
 #include "FGBuildableSubsystem.h"
+#include "FGCharacterPlayer.h"
 #include "FGFreightWagon.h"
+#include "FGPlayerState.h"
 #include "FGRailroadSubsystem.h"
 #include "FGRailroadTimeTable.h"
 #include "FGRailroadVehicle.h"
@@ -15,6 +17,11 @@
 #include "FGTrain.h"
 #include "FGTrainStationIdentifier.h"
 #include "SatiscopeHelpers.h"
+#include "WheeledVehicles/FGDockingStationIdentifier.h"
+#include "WheeledVehicles/FGVehicleSubsystem.h"
+#include "WheeledVehicles/FGWheeledVehicle.h"
+#include "WheeledVehicles/FGWheeledVehicleIdentifier.h"
+#include "WheeledVehicles/FGWheeledVehicleMovementComponent.h"
 
 namespace Satiscope
 {
@@ -556,6 +563,216 @@ namespace Satiscope
             Writer->WriteValue(TEXT("IsOn"), Switch->IsSwitchOn());
             Writer->WriteValue(TEXT("Primary"), Switch->GetCircuitID0());
             Writer->WriteValue(TEXT("Secondary"), Switch->GetCircuitID1());
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
+    }
+
+    namespace
+    {
+        FString AutopilotErrorToString(EVehicleAutopilotErrorStatus Status)
+        {
+            switch (Status)
+            {
+            case EVehicleAutopilotErrorStatus::None: return TEXT("None");
+            case EVehicleAutopilotErrorStatus::StationUnreachable: return TEXT("StationUnreachable");
+            case EVehicleAutopilotErrorStatus::NotOnPath: return TEXT("NotOnPath");
+            case EVehicleAutopilotErrorStatus::TooFewStations: return TEXT("TooFewStations");
+            case EVehicleAutopilotErrorStatus::NoFuel: return TEXT("NoFuel");
+            case EVehicleAutopilotErrorStatus::Deadlocked: return TEXT("Deadlocked");
+            default: return TEXT("None");
+            }
+        }
+    }
+
+    bool BuildVehiclesSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGVehicleSubsystem* VehicleSub = World ? AFGVehicleSubsystem::Get(World) : nullptr;
+        if (!VehicleSub)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getVehicles: AFGVehicleSubsystem not found."));
+            }
+            return false;
+        }
+
+        TMap<FGuid, FString> StationNameByGuid;
+        for (AFGDockingStationIdentifier* StationId : VehicleSub->GetDockingStations())
+        {
+            if (IsValid(StationId))
+            {
+                const FGuid NodeGuid = StationId->GetPathNodeGUID();
+                if (NodeGuid.IsValid())
+                {
+                    StationNameByGuid.Add(NodeGuid, StationId->GetStationName().ToString());
+                }
+            }
+        }
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (AFGWheeledVehicleIdentifier* VehId : VehicleSub->GetAllVehicles())
+        {
+            if (!IsValid(VehId))
+            {
+                continue;
+            }
+            AFGWheeledVehicle* Veh = VehId->GetOwnerVehicle();
+
+            const FString ID = IsValid(Veh) ? Veh->GetName() : VehId->GetName();
+            const TSubclassOf<AFGWheeledVehicle> VehClass = IsValid(Veh)
+                ? TSubclassOf<AFGWheeledVehicle>(Veh->GetClass())
+                : VehId->GetVehicleClass();
+            const FString ClassName = ClassNameOf(VehClass);
+            FString Name = VehId->GetVehicleName().ToString();
+            if (Name.IsEmpty() && IsValid(Veh))
+            {
+                Name = Veh->mDisplayName.ToString();
+            }
+            if (Name.IsEmpty())
+            {
+                Name = ClassName;
+            }
+
+            FVector Loc = VehId->GetRealActorLocation();
+            FRotator Rot = VehId->GetRealActorRotation();
+            if (IsValid(Veh))
+            {
+                Veh->GetVehicleLocationAndRotation(Loc, Rot);
+            }
+
+            const TArray<FGuid>& RouteGuids = VehId->GetVehicleRoute();
+            const int32 NextIdx = VehId->GetCurrentTargetWaypointIndex();
+            TArray<FString> StopNames;
+            StopNames.Reserve(RouteGuids.Num());
+            for (const FGuid& Guid : RouteGuids)
+            {
+                FString StopName;
+                if (const FString* Found = StationNameByGuid.Find(Guid))
+                {
+                    StopName = *Found;
+                }
+                else if (const AFGDockingStationIdentifier* FoundStation = VehicleSub->FindDockingStationIdentifierForPathNodeGuid(Guid))
+                {
+                    StopName = FoundStation->GetStationName().ToString();
+                }
+                StopNames.Add(MoveTemp(StopName));
+            }
+
+            FString PathName;
+            for (const FString& StopName : StopNames)
+            {
+                if (StopName.IsEmpty())
+                {
+                    continue;
+                }
+                if (!PathName.IsEmpty())
+                {
+                    PathName += TEXT(" -> ");
+                }
+                PathName += StopName;
+            }
+            const FString NextStop = StopNames.IsValidIndex(NextIdx) ? StopNames[NextIdx] : FString();
+
+            const bool bAutopilot = VehId->IsAutopilotEnabled();
+            const bool bDocking = VehId->IsCurrentlyDocking();
+            const FString AutoPilotStatus = AutopilotErrorToString(VehId->GetAutopilotErrorStatus());
+
+            FString DriverName;
+            double ForwardSpeedKmH = 0.0;
+            bool bAirborne = false;
+            bool bHasFuel = true;
+            double FuelConsumption = 0.0;
+            bool bHasFuelConsumption = false;
+            TArray<FInventorySummaryEntry> StorageInv;
+            TArray<FInventorySummaryEntry> FuelInv;
+
+            if (IsValid(Veh))
+            {
+                if (const AFGCharacterPlayer* Driver = Veh->GetDriver())
+                {
+                    const AFGPlayerState* PS = Driver->GetControllingPlayerState();
+                    if (!PS)
+                    {
+                        PS = Cast<AFGPlayerState>(Driver->GetPlayerState());
+                    }
+                    if (PS)
+                    {
+                        DriverName = PS->GetUserName();
+                        if (DriverName.IsEmpty())
+                        {
+                            DriverName = PS->GetPlayerName();
+                        }
+                    }
+                }
+                ForwardSpeedKmH = SafeNumber(static_cast<double>(Veh->GetSpeedInKMH()));
+                if (const UFGWheeledVehicleMovementComponent* Move = Veh->GetVehicleMovementComponent())
+                {
+                    bAirborne = Move->IsInAir();
+                }
+                bHasFuel = Veh->HasFuel();
+                FuelConsumption = bAutopilot
+                    ? static_cast<double>(Veh->GetAutopilotFuelConsumption())
+                    : static_cast<double>(Veh->GetManualFuelConsumption());
+                bHasFuelConsumption = FMath::IsFinite(FuelConsumption);
+                CollectInventorySummary(Veh->GetStorageInventory(), StorageInv);
+                CollectInventorySummary(Veh->GetFuelInventory(), FuelInv);
+            }
+            else if (VehClass)
+            {
+                if (const AFGWheeledVehicle* Cdo = VehClass->GetDefaultObject<AFGWheeledVehicle>())
+                {
+                    FuelConsumption = bAutopilot
+                        ? static_cast<double>(Cdo->GetAutopilotFuelConsumption())
+                        : static_cast<double>(Cdo->GetManualFuelConsumption());
+                    bHasFuelConsumption = FMath::IsFinite(FuelConsumption);
+                }
+            }
+
+            Writer->WriteObjectStart();
+            Writer->WriteValue(TEXT("ID"), ID);
+            WriteNullableString(*Writer, TEXT("Name"), Name);
+            WriteNullableString(*Writer, TEXT("ClassName"), ClassName);
+            WriteLocationFull(*Writer, TEXT("location"), Loc, Rot);
+            WriteNullableString(*Writer, TEXT("PathName"), PathName);
+
+            Writer->WriteArrayStart(TEXT("Route"));
+            for (int32 i = 0; i < StopNames.Num(); ++i)
+            {
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("Index"), i);
+                WriteNullableString(*Writer, TEXT("Name"), StopNames[i]);
+                Writer->WriteValue(TEXT("IsStation"), !StopNames[i].IsEmpty());
+                Writer->WriteValue(TEXT("IsNextStop"), i == NextIdx);
+                Writer->WriteObjectEnd();
+            }
+            Writer->WriteArrayEnd();
+
+            WriteNullableString(*Writer, TEXT("NextStop"), NextStop);
+            Writer->WriteValue(TEXT("NextStopIndex"), NextIdx);
+            Writer->WriteValue(TEXT("IsCurrentlyDocking"), bDocking);
+            Writer->WriteValue(TEXT("AutoPilotStatus"), AutoPilotStatus);
+            WriteNullableString(*Writer, TEXT("Driver"), DriverName);
+            Writer->WriteValue(TEXT("ForwardSpeed"), ForwardSpeedKmH);
+            Writer->WriteValue(TEXT("Airborne"), bAirborne);
+            Writer->WriteValue(TEXT("Autopilot"), bAutopilot);
+            Writer->WriteValue(TEXT("HasFuel"), bHasFuel);
+            if (bHasFuelConsumption)
+            {
+                WriteOptionalNumber(*Writer, TEXT("FuelConsumption"), FuelConsumption);
+            }
+            WriteInventorySummary(*Writer, TEXT("Inventory"), StorageInv);
+            WriteInventorySummary(*Writer, TEXT("FuelInventory"), FuelInv);
             Writer->WriteObjectEnd();
         }
 

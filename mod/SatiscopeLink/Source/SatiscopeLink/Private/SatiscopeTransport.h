@@ -19,4 +19,7 @@ namespace Satiscope
 
     // Builds GET /getSwitches (regular and priority power switches). Returns false if the subsystem is missing.
     bool BuildSwitchesSnapshot(UWorld* World, FString& OutJson);
+
+    // Builds GET /getVehicles from AFGVehicleSubsystem. Returns false if the subsystem is missing.
+    bool BuildVehiclesSnapshot(UWorld* World, FString& OutJson);
 }

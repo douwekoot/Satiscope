@@ -341,9 +341,9 @@ export const CONTRACT = {
             field('Airborne', 'boolean', 'none', 'from FRM docs', false, false, ['src/vehicles.js'], {unproven: true}),
             field('Autopilot', 'boolean', 'none', 'from FRM docs', false, false, ['src/vehicles.js'], {unproven: true}),
             field('HasFuel', 'boolean', 'none', 'from FRM docs', false, false, ['src/vehicles.js'], {unproven: true}),
-            field('FuelConsumption', 'number', 'unknown', 'unknown', false, false, ['src/vehicles.js'], {
+            field('FuelConsumption', 'number', 'MW/cm (autopilot) or MW (manual)', 'from game headers', false, false, ['src/vehicles.js'], {
                 unproven: true,
-                note: 'Unverified against real FRM; fixture holds 0.05.',
+                note: 'From FGWheeledVehicle.h: GetAutopilotFuelConsumption() in MW per cm (default 0.05) when Autopilot is true, GetManualFuelConsumption() in MW when manual.',
             }),
             ...stackFields('Inventory', ['src/vehicles.js'], {unproven: true}),
             ...stackFields('FuelInventory', ['src/vehicles.js'], {unproven: true}),

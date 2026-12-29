@@ -224,6 +224,7 @@ Large factories have thousands of pipes and machines, so copying everything in o
 - `BuildTrainStationSnapshot` (`getTrainStation`) asks `AFGRailroadSubsystem::GetAllTrainStations` every 2 seconds and uses `StationId->GetStation()->GetName()` as `ID` (so it matches the save's `Build_TrainStation_C_...` name) with `StationId->GetStationName()` for the player-given name.
 - `BuildElevatorsSnapshot` (`getElevators`) walks `AFGBuildableElevator` every 2 seconds and calls `GetFloorStopInfos(Stops)` to list each floor's `FloorName` and relative `Height` in cm (sorted bottom-to-top).
 - `BuildSwitchesSnapshot` (`getSwitches`) walks `AFGBuildableCircuitSwitch` every 0.5 seconds, reading `IsSwitchOn()`, `GetCircuitID0()` (`Primary`), `GetCircuitID1()` (`Secondary`), the building tag (`GetBuildingTag_Implementation()`), and casting to `AFGBuildablePriorityPowerSwitch` for `GetPriority()` (`-1` for regular switches).
+- `BuildVehiclesSnapshot` (`getVehicles`) asks `AFGVehicleSubsystem::GetAllVehicles()` every 0.5 seconds. Each `AFGWheeledVehicleIdentifier` holds the always-loaded route (`GetVehicleRoute()` GUIDs resolved against `GetDockingStations()`), `IsAutopilotEnabled()`, `IsCurrentlyDocking()`, and `GetAutopilotErrorStatus()`. When the owning `AFGWheeledVehicle` actor is loaded, we also read `GetVehicleLocationAndRotation`, `GetSpeedInKMH()`, `IsInAir()`, `HasFuel()`, `GetAutopilotFuelConsumption()` / `GetManualFuelConsumption()`, `GetDriver()`, and storage/fuel inventories.
 
 ## From world load to answer sent
 
