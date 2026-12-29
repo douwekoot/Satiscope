@@ -1,9 +1,14 @@
 #include "SatiscopeMachines.h"
 
+#include "Buildables/FGBuildableGenerator.h"
+#include "Buildables/FGBuildableGeneratorFuel.h"
+#include "Buildables/FGBuildableGeneratorGeoThermal.h"
+#include "Buildables/FGBuildableGeneratorNuclear.h"
 #include "Buildables/FGBuildableManufacturer.h"
 #include "FGBuildableSubsystem.h"
 #include "FGRecipe.h"
 #include "SatiscopeHelpers.h"
+#include "UObject/UnrealType.h"
 
 namespace Satiscope
 {
@@ -248,5 +253,334 @@ namespace Satiscope
     TUniquePtr<ISlicedJob> CreateFactoryJob()
     {
         return MakeUnique<FFactorySlicedJob>();
+    }
+
+    namespace
+    {
+        struct FAvailableFuelRow
+        {
+            FString Name;
+            FString ClassName;
+            double EnergyMJ = 0.0;
+        };
+
+        struct FSupplementRow
+        {
+            bool bValid = false;
+            FString Name;
+            FString ClassName;
+            double CurrentConsumed = 0.0;
+            double MaxConsumed = 0.0;
+            double Amount = 0.0;
+            double Capacity = 0.0;
+        };
+
+        struct FGeneratorRow
+        {
+            FString ID;
+            FString Name;
+            FString ClassName;
+            FVector Location = FVector::ZeroVector;
+            FRotator Rotation = FRotator::ZeroRotator;
+            bool bIsPaused = false;
+            double LoadPercentage = 0.0;
+            double CurrentPotential = 100.0;
+            double ProductionCapacity = 0.0;
+            double DefaultProductionCapacity = 0.0;
+            double PowerProductionPotential = 0.0;
+            int32 Somersloops = 0;
+            int32 PowerShards = 0;
+            double FuelAmount = 0.0;
+            FString FuelResource;
+            double GeoMinPower = 0.0;
+            double GeoMaxPower = 0.0;
+            FSupplementRow Supplement;
+            FString NuclearWarning;
+            TArray<FAvailableFuelRow> AvailableFuel;
+            TArray<FInventorySummaryEntry> FuelInventory;
+            TArray<FInventorySummaryEntry> WasteInventory;
+            FPowerInfoSnapshot PowerInfo;
+        };
+
+        FString ReadNuclearWarning(const AFGBuildableGeneratorNuclear* NucGen)
+        {
+            if (!NucGen)
+            {
+                return FString();
+            }
+            const FEnumProperty* WarnProp = FindFProperty<FEnumProperty>(AFGBuildableGeneratorNuclear::StaticClass(), TEXT("mCurrentGeneratorNuclearWarning"));
+            if (!WarnProp)
+            {
+                return FString();
+            }
+            const int64 RawVal = WarnProp->GetUnderlyingProperty()->GetSignedIntPropertyValue(WarnProp->ContainerPtrToValuePtr<void>(NucGen));
+            switch (static_cast<EGeneratorNuclearWarning>(RawVal))
+            {
+            case EGeneratorNuclearWarning::GNW_WasteFull: return TEXT("WasteFull");
+            case EGeneratorNuclearWarning::GNW_MissmatchBetweenInputAndWaste: return TEXT("MismatchBetweenInputAndWaste");
+            default: return FString();
+            }
+        }
+
+        class FGeneratorsSlicedJob final : public ISlicedJob
+        {
+        public:
+            FGeneratorsSlicedJob()
+                : ISlicedJob(TEXT("getGenerators"), 1.0f)
+            {
+            }
+
+        protected:
+            virtual void ResetWorkBuffers() override
+            {
+                Rows.Reset();
+            }
+
+            virtual bool BeginCopy(UWorld* World) override
+            {
+                static bool bLoggedMissing = false;
+                ResetWorkBuffers();
+                Queue.Reset();
+
+                AFGBuildableSubsystem* Buildables = World ? AFGBuildableSubsystem::Get(World) : nullptr;
+                if (!Buildables)
+                {
+                    if (!bLoggedMissing)
+                    {
+                        bLoggedMissing = true;
+                        UE_LOG(LogSatiscope, Warning, TEXT("getGenerators: AFGBuildableSubsystem not available yet."));
+                    }
+                    return false;
+                }
+                bLoggedMissing = false;
+
+                TArray<AFGBuildableGenerator*> Generators;
+                Buildables->GetTypedBuildable<AFGBuildableGenerator>(Generators);
+                Queue.Reserve(Generators.Num());
+                Rows.Reserve(Generators.Num());
+                for (AFGBuildableGenerator* G : Generators)
+                {
+                    if (IsValid(G))
+                    {
+                        Queue.Add(G);
+                    }
+                }
+                return true;
+            }
+
+            virtual void ProcessItem(UObject* Item) override
+            {
+                const AFGBuildableGenerator* Gen = Cast<AFGBuildableGenerator>(Item);
+                if (!IsValid(Gen))
+                {
+                    return;
+                }
+
+                FGeneratorRow Row;
+                Row.ID = Gen->GetName();
+                Row.Name = Gen->mDisplayName.ToString();
+                if (Row.Name.IsEmpty())
+                {
+                    Row.Name = ClassNameOf(Gen->GetClass());
+                }
+                Row.ClassName = ClassNameOf(Gen->GetClass());
+                Row.Location = Gen->GetActorLocation();
+                Row.Rotation = Gen->GetActorRotation();
+                Row.bIsPaused = Gen->IsProductionPaused();
+                Row.LoadPercentage = FMath::Clamp(static_cast<double>(Gen->GetLoadPercentage()), 0.0, 1.0) * 100.0;
+                Row.CurrentPotential = SafeNumber(static_cast<double>(Gen->GetCurrentPotential()) * 100.0);
+                Row.ProductionCapacity = SafeNumber(Gen->GetPowerProductionCapacity());
+                Row.DefaultProductionCapacity = SafeNumber(Gen->GetDefaultPowerProductionCapacity());
+                Row.PowerProductionPotential = SafeNumber(Gen->CalcPowerProductionCapacityForPotential(Gen->GetCurrentPotential()));
+                CountOverclockItems(Gen->GetPotentialInventory(), Row.PowerShards, Row.Somersloops);
+                Row.PowerInfo = ReadPowerInfo(Gen->GetPowerInfo());
+
+                if (const AFGBuildableGeneratorGeoThermal* Geo = Cast<AFGBuildableGeneratorGeoThermal>(Gen))
+                {
+                    Row.FuelResource = TEXT("Geothermal");
+                    Row.GeoMinPower = SafeNumber(Geo->GetMinPowerProduction());
+                    Row.GeoMaxPower = SafeNumber(Geo->GetMaxPowerProduction());
+                }
+                else if (const AFGBuildableGeneratorFuel* FuelGen = Cast<AFGBuildableGeneratorFuel>(Gen))
+                {
+                    Row.FuelAmount = SafeNumber(FuelGen->GetFuelAmount());
+                    const TSubclassOf<UFGItemDescriptor> CurrentFuel = FuelGen->GetCurrentFuelClass();
+                    if (CurrentFuel)
+                    {
+                        Row.FuelResource = ResourceFormToString(UFGItemDescriptor::GetForm(CurrentFuel));
+                    }
+
+                    // Collect already-loaded fuel classes without triggering synchronous asset loads.
+                    TSet<TSubclassOf<UFGItemDescriptor>> SeenFuelClasses;
+                    if (CurrentFuel)
+                    {
+                        SeenFuelClasses.Add(CurrentFuel);
+                    }
+                    for (const TSoftClassPtr<UFGItemDescriptor>& SoftFuel : FuelGen->GetDefaultFuelClasses())
+                    {
+                        if (UClass* Loaded = SoftFuel.Get())
+                        {
+                            TSubclassOf<UFGItemDescriptor> FuelClass = Loaded;
+                            if (FuelClass)
+                            {
+                                SeenFuelClasses.Add(FuelClass);
+                                if (Row.FuelResource.IsEmpty())
+                                {
+                                    Row.FuelResource = ResourceFormToString(UFGItemDescriptor::GetForm(FuelClass));
+                                }
+                            }
+                        }
+                    }
+                    for (const TSubclassOf<UFGItemDescriptor>& FuelClass : SeenFuelClasses)
+                    {
+                        FAvailableFuelRow F;
+                        F.Name = ItemNameOf(FuelClass);
+                        F.ClassName = ClassNameOf(FuelClass);
+                        F.EnergyMJ = SafeNumber(UFGItemDescriptor::GetEnergyValue(FuelClass));
+                        Row.AvailableFuel.Add(MoveTemp(F));
+                    }
+
+                    const UFGInventoryComponent* FuelInv = FuelGen->GetFuelInventory();
+                    const bool bNeedsSupp = FuelGen->GetRequiresSupplementalResource();
+                    const int32 SuppSlotIdx = FuelGen->GetSupplementalResourceInventoryIndex();
+
+                    if (FuelInv)
+                    {
+                        const int32 Size = FuelInv->GetSizeLinear();
+                        TMap<TSubclassOf<UFGItemDescriptor>, int32> FuelTotals;
+                        for (int32 i = 0; i < Size; ++i)
+                        {
+                            if (bNeedsSupp && i == SuppSlotIdx)
+                            {
+                                continue;
+                            }
+                            FInventoryStack Stack;
+                            if (FuelInv->GetStackFromIndex(i, Stack) && Stack.HasItems() && Stack.Item.GetItemClass())
+                            {
+                                FuelTotals.FindOrAdd(Stack.Item.GetItemClass()) += Stack.NumItems;
+                            }
+                        }
+                        for (const TPair<TSubclassOf<UFGItemDescriptor>, int32>& Pair : FuelTotals)
+                        {
+                            FInventorySummaryEntry E;
+                            E.Name = ItemNameOf(Pair.Key);
+                            E.ClassName = ClassNameOf(Pair.Key);
+                            E.Amount = ConvertInventoryAmount(Pair.Key, Pair.Value);
+                            E.MaxAmount = SafeNumber(UFGItemDescriptor::GetStackSizeConverted(Pair.Key));
+                            Row.FuelInventory.Add(MoveTemp(E));
+                        }
+                    }
+
+                    if (bNeedsSupp)
+                    {
+                        Row.Supplement.bValid = true;
+                        const TSubclassOf<UFGItemDescriptor> SuppClass = FuelGen->GetSupplementalResourceClass();
+                        Row.Supplement.Name = ItemNameOf(SuppClass);
+                        Row.Supplement.ClassName = ClassNameOf(SuppClass);
+                        // Headers return m3/s; multiply by 60 for m3/min.
+                        Row.Supplement.CurrentConsumed = SafeNumber(FuelGen->GetSupplementalConsumptionRateCurrent() * 60.0);
+                        Row.Supplement.MaxConsumed = SafeNumber(FuelGen->GetSupplementalConsumptionRateMaximum() * 60.0);
+                        if (SuppClass)
+                        {
+                            Row.Supplement.Capacity = SafeNumber(UFGItemDescriptor::GetStackSizeConverted(SuppClass));
+                        }
+                        if (FuelInv && SuppSlotIdx >= 0 && SuppSlotIdx < FuelInv->GetSizeLinear())
+                        {
+                            FInventoryStack SuppStack;
+                            if (FuelInv->GetStackFromIndex(SuppSlotIdx, SuppStack) && SuppStack.HasItems() && SuppStack.Item.GetItemClass())
+                            {
+                                Row.Supplement.Amount = ConvertInventoryAmount(SuppStack.Item.GetItemClass(), SuppStack.NumItems);
+                                if (Row.Supplement.Capacity <= 0.0)
+                                {
+                                    Row.Supplement.Capacity = SafeNumber(UFGItemDescriptor::GetStackSizeConverted(SuppStack.Item.GetItemClass()));
+                                }
+                            }
+                        }
+                    }
+
+                    if (const AFGBuildableGeneratorNuclear* NucGen = Cast<AFGBuildableGeneratorNuclear>(FuelGen))
+                    {
+                        CollectInventorySummary(NucGen->GetWasteInventory(), Row.WasteInventory);
+                        Row.NuclearWarning = ReadNuclearWarning(NucGen);
+                    }
+                }
+
+                Rows.Add(MoveTemp(Row));
+            }
+
+            virtual FString FinishCopy() override
+            {
+                FString Out;
+                TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+                Writer->WriteArrayStart();
+
+                for (const FGeneratorRow& Row : Rows)
+                {
+                    Writer->WriteObjectStart();
+                    Writer->WriteValue(TEXT("ID"), Row.ID);
+                    Writer->WriteValue(TEXT("Name"), Row.Name);
+                    Writer->WriteValue(TEXT("ClassName"), Row.ClassName);
+                    WriteLocationFull(*Writer, TEXT("location"), Row.Location, Row.Rotation);
+                    Writer->WriteValue(TEXT("IsPaused"), Row.bIsPaused);
+                    Writer->WriteValue(TEXT("LoadPercentage"), Row.LoadPercentage);
+                    Writer->WriteValue(TEXT("CurrentPotential"), Row.CurrentPotential);
+                    Writer->WriteValue(TEXT("ProductionCapacity"), Row.ProductionCapacity);
+                    Writer->WriteValue(TEXT("DefaultProductionCapacity"), Row.DefaultProductionCapacity);
+                    Writer->WriteValue(TEXT("PowerProductionPotential"), Row.PowerProductionPotential);
+                    Writer->WriteValue(TEXT("Somersloops"), Row.Somersloops);
+                    Writer->WriteValue(TEXT("PowerShards"), Row.PowerShards);
+                    Writer->WriteValue(TEXT("FuelAmount"), Row.FuelAmount);
+                    WriteNullableString(*Writer, TEXT("FuelResource"), Row.FuelResource);
+                    Writer->WriteValue(TEXT("GeoMinPower"), Row.GeoMinPower);
+                    Writer->WriteValue(TEXT("GeoMaxPower"), Row.GeoMaxPower);
+
+                    if (Row.Supplement.bValid)
+                    {
+                        Writer->WriteObjectStart(TEXT("Supplement"));
+                        WriteNullableString(*Writer, TEXT("Name"), Row.Supplement.Name);
+                        Writer->WriteValue(TEXT("ClassName"), Row.Supplement.ClassName);
+                        Writer->WriteValue(TEXT("CurrentConsumed"), Row.Supplement.CurrentConsumed);
+                        Writer->WriteValue(TEXT("MaxConsumed"), Row.Supplement.MaxConsumed);
+                        Writer->WriteValue(TEXT("Amount"), Row.Supplement.Amount);
+                        Writer->WriteValue(TEXT("Capacity"), Row.Supplement.Capacity);
+                        Writer->WriteObjectEnd();
+                    }
+                    else
+                    {
+                        Writer->WriteNull(TEXT("Supplement"));
+                    }
+
+                    Writer->WriteValue(TEXT("NuclearWarning"), Row.NuclearWarning);
+
+                    Writer->WriteArrayStart(TEXT("AvailableFuel"));
+                    for (const FAvailableFuelRow& F : Row.AvailableFuel)
+                    {
+                        Writer->WriteObjectStart();
+                        WriteNullableString(*Writer, TEXT("Name"), F.Name);
+                        Writer->WriteValue(TEXT("ClassName"), F.ClassName);
+                        Writer->WriteValue(TEXT("Amount"), F.EnergyMJ);
+                        Writer->WriteObjectEnd();
+                    }
+                    Writer->WriteArrayEnd();
+
+                    WriteInventorySummary(*Writer, TEXT("FuelInventory"), Row.FuelInventory);
+                    WriteInventorySummary(*Writer, TEXT("WasteInventory"), Row.WasteInventory);
+                    WritePowerInfo(*Writer, Row.PowerInfo);
+                    Writer->WriteObjectEnd();
+                }
+
+                Writer->WriteArrayEnd();
+                Writer->Close();
+                ResetWorkBuffers();
+                return Out;
+            }
+
+            TArray<FGeneratorRow> Rows;
+        };
+    }
+
+    TUniquePtr<ISlicedJob> CreateGeneratorsJob()
+    {
+        return MakeUnique<FGeneratorsSlicedJob>();
     }
 }

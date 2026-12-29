@@ -213,6 +213,7 @@ Large factories have thousands of pipes and machines, so copying everything in o
 - `Buildables->GetTypedBuildable<AFGBuildableManufacturer>(Manufacturers)` asks `AFGBuildableSubsystem` for only manufacturer buildables (a C++ template function where `<AFGBuildableManufacturer>` filters by subclass).
 - For each machine, we read `GetCurrentRecipe()`, `GetProductionCycleTime()` (seconds per cycle at current clock speed), `GetCurrentProductionBoost()` (Somersloop multiplier on outputs only), `GetProductivity()` (`0..1`, multiplied by `100` for percent), `GetCurrentPotential()` (`0..2.5`, multiplied by `100` for `ManuSpeed`), and `GetInputInventory()` / `GetOutputInventory()`.
 - Shared helpers `CollectInventorySummary`, `ReadPowerInfo`, and `CountOverclockItems` live in `SatiscopeHelpers.h` so `getFactory`, `getGenerators`, and `getExtractor` format inventories, power circuits, and Power Shards/Somersloops identically.
+- `FGeneratorsSlicedJob` (`getGenerators`) walks `AFGBuildableGenerator` in slices and uses `Cast<AFGBuildableGeneratorGeoThermal>`, `Cast<AFGBuildableGeneratorFuel>`, and `Cast<AFGBuildableGeneratorNuclear>` to read subclass-specific fields: supplemental water rate (`m3/s * 60` for `m3/min`), fuel energy values (`GetEnergyValue` in MJ, only checking already-loaded `TSoftClassPtr::Get()` so we never stall the game thread loading assets), waste inventory, and `mCurrentGeneratorNuclearWarning` via `FEnumProperty` reflection.
 
 ## From world load to answer sent
 
