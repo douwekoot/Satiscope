@@ -35,7 +35,7 @@ Still to check with the compiled mod: the save stays unmarked, and an old build 
 - HTTP handlers only queue work. Factory data is copied in `PostFactoryTick`, because other threads change buildables during the factory tick. `getSessionInfo` is served outside it, so a paused game still answers.
 - Large factories: copy in slices with a time budget per tick. Hold `TWeakObjectPtr` between slices. On world unload, answer 503 and unbind.
 - Collectibles and drop pods come from `AFGScannableSubsystem`, not loaded actors.
-- Same endpoint names and JSON fields Satiscope reads from FRM. IDs must match save IDs. `getSatiscopeInfo` gives mod and schema version.
+- Same endpoint names and JSON fields Satiscope reads from FRM. IDs must match save IDs. `getSatiscopeInfo` gives mod version, schema version and the list of endpoints this build implements (`{"mod":"0.2.0","schema":1,"endpoints":[...]}`). The companion (`src/livesource.js`) only selects the mod when `schema` is known and `endpoints` covers every endpoint Satiscope reads; until then (including 0.1.0), FRM stays active.
 - FRM is GPL-3.0: copy no code from it.
 - Serves only with game authority (solo, host, dedicated server). Friends should need nothing; test it in co-op.
 
@@ -53,7 +53,7 @@ Still to check with the compiled mod: the save stays unmarked, and an old build 
 2. Gate: loads without SML, save unmarked, port on 127.0.0.1 only, `Host` check, pause and world reload safe.
 3. Field list per endpoint with units, and a contract test: [`docs/data-contract.md`](data-contract.md) and `src/contract.js` (done). Record missing fixtures through the companion.
 4. `getSessionInfo`, `getPower`, sliced `getFactory`, then the rest, then long polling.
-5. Companion: one source per session (mod, else FRM, else save).
+5. Companion: one source per session (mod, else FRM, else save): `src/livesource.js` (done).
 6. Item icons: `src/icons.js` copies them from FRM's folder, so find another source.
 7. Installer and updater: add, update and remove the folder. Then dedicated server builds.
 

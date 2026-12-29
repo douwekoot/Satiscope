@@ -412,6 +412,13 @@ export class CompanionServer {
         this.broadcast('status', this.status());
     }
 
+    /** Active live data source changed: drop cached raw static layers so two sources never mix. */
+    sourceChanged() {
+        this.staticRaw = {};
+        this.staticGen++;
+        this.broadcast('status', this.status());
+    }
+
     setSummary(summary) {
         this.summary = summary;
     }
@@ -544,12 +551,19 @@ export class CompanionServer {
         this.broadcast('status', this.status());
     }
 
+    #activeSource() {
+        if (this.worlds?.view) return this.shown.save ? 'save' : 'frm';
+        if (this.online) return this.source?.current && this.source.current !== 'save' ? this.source.current : 'frm';
+        return 'save';
+    }
+
     status() {
         const s = this.shown;
         return {
             mode: this.mode,
             version: VERSION,
             feed: this.frmFeed ?? 'poll',
+            source: this.#activeSource(),
             online: this.worlds?.view ? false : this.online,
             frmOnline: !!this.online, // FRM answers, whichever world is shown (the autostart watcher reads this)
             sources: this.source?.info() ?? [],

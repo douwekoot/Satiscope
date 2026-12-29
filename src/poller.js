@@ -46,7 +46,9 @@ export class Poller extends EventEmitter {
                     backoffStartMs = 2000, // FRM is on localhost: probing is cheap, and a world that finishes loading should show up within seconds
                     backoffMaxMs = 10000,
                     fetchFn = fetchEndpoint,
+                    beforePoll = null, // optional async hook run before each cycle (e.g. LiveSource.choose)
                     socket = null,
+                    autoStartSocket = true,
                     staleMs = 15000,
                     compact = null, // (snapshot) -> drops what nothing reads once a newer one exists
                 } = {}) {
@@ -60,7 +62,9 @@ export class Poller extends EventEmitter {
             backoffStartMs,
             backoffMaxMs,
             fetchFn,
+            beforePoll,
             socket,
+            autoStartSocket,
             staleMs,
             compact
         });
@@ -89,9 +93,20 @@ export class Poller extends EventEmitter {
         if (this.socket?.available) {
             this.socket.on('cycle', this.#onPush);
             this.socket.on('close', this.#onClose);
-            this.socket.start();
+            if (this.autoStartSocket) this.socket.start();
         }
         this.#loop();
+    }
+
+    /** Drop snapshots and kept answers when switching live data sources so two sources are never mixed. */
+    resetSource() {
+        this.connection++;
+        this.lostAt = Date.now();
+        this.history = [];
+        this.kept = {};
+        this.pulled = {};
+        this.pushedAt = {};
+        this.asked = false;
     }
 
     stop() {
@@ -199,12 +214,13 @@ export class Poller extends EventEmitter {
                 data[e] = await this.fetchFn(e, {host: this.host, timeoutMs: this.timeoutMs});
                 silent = 0;
             } catch (err) {
+                if (err?.kind === 'stale') return {data: {}, errors: {}, away: null, stale: true};
                 errors[e] = err;
                 silent = err?.kind === 'timeout' || err?.kind === 'offline' ? silent + 1 : 0;
-                if (silent >= MAX_SILENT) return {data, errors, away: err};
+                if (silent >= MAX_SILENT) return {data, errors, away: err, stale: false};
             }
         }
-        return {data, errors, away: null};
+        return {data, errors, away: null, stale: false};
     }
 
     // One request failed: use its last answer, if that is recent and from the same world.
@@ -219,8 +235,11 @@ export class Poller extends EventEmitter {
 
     /** Runs one cycle. Returns the delay before the next cycle. */
     async pollOnce() {
+        await this.beforePoll?.();
         const started = Date.now();
-        const {data, errors, away} = await this.#ask(this.endpoints);
+        const conn = this.connection;
+        const {data, errors, away, stale} = await this.#ask(this.endpoints);
+        if (stale || conn !== this.connection) return this.intervalMs;
 
         // Answers from before FRM went away are half a factory: they are not used.
         if (away || Object.keys(data).length === 0) {

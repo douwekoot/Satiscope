@@ -9,7 +9,7 @@ import {FrmSocket} from './frmsocket.js';
 import {FrmGate} from './frmgate.js';
 import {fetchEndpoint, setGate} from './frm.js';
 import {FRM_INSTALL_URI, findGameDirs, smmInstalled} from './deps.js';
-import {FrmSource} from './source.js';
+import {LiveSource, MOD_HOST} from './livesource.js';
 import {blameEndpoint} from './blame.js';
 import {analyze, compactSnapshot, formatSummary, healthOf} from './analysis.js';
 import {markPower} from './powercause.js';
@@ -83,8 +83,16 @@ export async function startCore(o = {}) {
             throw new Error('--demo needs the recorded data in test/fixtures (run it from the source checkout).');
         }
     }
-    // Every FRM request goes through one source: shape checks, per-endpoint health and quarantine (src/source.js).
-    const source = new FrmSource({host, ...(fetchFn ? {fetchFn} : {})});
+    // Every live request goes through one chooser: our mod (127.0.0.1:8093), else FRM, else save (src/livesource.js).
+    // --demo replays fixtures and never probes a real mod port (tests may opt in with enableMod: true).
+    const enableMod = o.enableMod ?? !demo;
+    const source = new LiveSource({
+        frmHost: host,
+        ...(fetchFn ? {fetchFn} : {}),
+        ...(o.modFetchFn ? {modFetchFn: o.modFetchFn} : {}),
+        enableMod,
+        ...(o.requiredEndpoints ? {requiredEndpoints: o.requiredEndpoints} : {}),
+    });
     if (demo) log('Demo mode: replaying recorded FRM data, not the game.');
     if (demoMenu) log('Demo main menu: simulating a running game with FRM unavailable.');
     if (demoAlerts) log(`Demo alerts: a new problem every ${4 * intervalS} s, each lasting two polls.`);
@@ -314,13 +322,39 @@ export async function startCore(o = {}) {
     }
 
     // Live: FRM pushes the fast endpoints over its WebSocket; polling only while it does not (src/frmsocket.js).
-    // Not under --demo (recorded data) or --once (one poll).
+    // Off while the mod is active, and never under --demo or --once.
     const socket = push && !demo && !once && !o.fetchFn
         ? new FrmSocket({host, endpoints: FAST_ENDPOINTS, accept: (e, json) => source.accept(e, json)})
         : null;
-    const poller = new Poller({host, intervalMs: intervalS * 1000, historySize: Math.max(Number(historySize) || 10, idlePolls, trainPolls), fetchFn: source.fetch, socket, compact: compactSnapshot});
+    const poller = new Poller({
+        host,
+        intervalMs: intervalS * 1000,
+        historySize: Math.max(Number(historySize) || 10, idlePolls, trainPolls),
+        fetchFn: source.fetch,
+        beforePoll: () => source.choose(),
+        socket,
+        autoStartSocket: !enableMod,
+        compact: compactSnapshot,
+    });
     // FRM's HTTP and push sides crash it when they work at once: requests go one at a time, in the gap after a push burst.
-    if (socket) setGate(host, new FrmGate({socket, staleMs: poller.staleMs}));
+    const gate = socket ? new FrmGate({socket, staleMs: poller.staleMs}) : null;
+    if (socket && !enableMod) setGate(host, gate);
+    source.on('change', (active) => {
+        if (socket) {
+            if (active === 'frm') {
+                setGate(host, gate);
+                socket.start();
+            } else {
+                socket.stop();
+                setGate(host, null);
+            }
+        }
+        server?.sourcesChanged();
+    });
+    source.on('switch', () => {
+        poller.resetSource();
+        server?.sourceChanged();
+    });
     poller.on('feed', (feed) => {
         log(`[${new Date().toLocaleTimeString()}] ${feed === 'push' ? 'Live: FRM pushes over its WebSocket' : `Polling FRM every ${intervalS} s`}`);
         server?.setFeed(feed);
@@ -337,14 +371,15 @@ export async function startCore(o = {}) {
     let playedWorld = null;
     let lastWorld = null; // kept while FRM is away: the next world is usually loaded through the main menu
     poller.on('online', () => {
-        source.releaseAll(); // FRM is back (maybe a restarted game): quarantined endpoints get a new chance
-        log(`[${ts()}] Connected to ${demo ? 'the demo data' : `FRM at ${host}`}`);
+        source.releaseAll(); // source is back (maybe a restarted game): quarantined endpoints get a new chance
+        log(`[${ts()}] Connected to ${demo ? 'the demo data' : source.current === 'mod' ? `Satiscope mod at ${MOD_HOST}` : `FRM at ${host}`}`);
         server?.setOnline(true);
     });
     poller.on('offline', (err) => {
+        source.onOffline();
         server?.setOnline(false);
         playedWorld = null;
-        log(`[${ts()}] FRM unreachable (${err.message}). Is the game running and did you run "/frm http start"?`);
+        log(`[${ts()}] Live source unreachable (${err.message}). Is the game running and did you run "/frm http start"?`);
         if (once) finish();
     });
     let retries = 0;
@@ -385,6 +420,7 @@ export async function startCore(o = {}) {
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
         const name = [].concat(snap.data.getSessionInfo ?? [])[0]?.SessionName?.trim() || null;
         if (name && lastWorld && name !== lastWorld) {
+            source.onWorldChange();
             hist.splice(0, hist.length - 1);
             tips.reset();
             alerts.reset();
