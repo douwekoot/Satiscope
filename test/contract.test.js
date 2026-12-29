@@ -236,4 +236,14 @@ test('MOD_ONLY_CONTRACT stays separate from FRM CONTRACT and validates mod-only 
         ],
     };
     assert.deepEqual(checkAnswer('getCentralStorage', sampleDepot), []);
+
+    const sampleFluids = {
+        Fluids: [{ClassName: 'Desc_Water_C', Name: 'Water', Form: 'Liquid', Color: '#3A7BD5'}],
+        Networks: [{NetworkID: 1, FluidClass: 'Desc_Water_C', Form: 'Liquid'}],
+        Buffers: [{ID: 'Build_PipeStorageTank_C_1', Name: 'Fluid Buffer', ClassName: 'Build_PipeStorageTank_C', location: {x: 0, y: 0, z: 0}, NetworkID: 1, FluidClass: 'Desc_Water_C', Content: 120, Capacity: 400, FlowFill: 60, FlowDrain: 30}],
+        Pumps: [{ID: 'Build_PipelinePump_C_1', Name: 'Pipeline Pump Mk.1', ClassName: 'Build_PipelinePump_C', location: {x: 100, y: 0, z: 200}, NetworkID: 1, FluidClass: 'Desc_Water_C', DesignHeadLift: 20, MaxHeadLift: 22, IndicatorHeadLift: 12, IndicatorFlow: 180, Powered: true, CircuitID: 2}],
+        Pipes: [{ID: 'Build_Pipeline_C_1', ClassName: 'Build_Pipeline_C', NetworkID: 1, FluidClass: 'Desc_Water_C', FlowLimit: 300, IndicatorFlow: 180}],
+        Connections: [{Id: 'Build_Pipeline_C_1:PipeConnection0', OwnerID: 'Build_Pipeline_C_1', OwnerClass: 'Build_Pipeline_C', Z: 200, Direction: 'Any', NetworkID: 1, ConnectedTo: 'Build_PipelinePump_C_1:PipeConnection0', ConnectedOwnerID: 'Build_PipelinePump_C_1'}],
+    };
+    assert.deepEqual(checkAnswer('getFluids', sampleFluids), []);
 });

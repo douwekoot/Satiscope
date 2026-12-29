@@ -5,6 +5,8 @@
 #include "Resources/FGItemDescriptor.h"
 #include "Serialization/JsonWriter.h"
 
+DECLARE_LOG_CATEGORY_EXTERN(LogSatiscope, Log, All);
+
 namespace Satiscope
 {
     using FCompactJsonWriter = TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>;
@@ -68,6 +70,11 @@ namespace Satiscope
         }
     }
 
+    inline FString ColorToHex(const FColor& Color)
+    {
+        return FString::Printf(TEXT("#%02X%02X%02X"), Color.R, Color.G, Color.B);
+    }
+
     inline void WriteNullableString(FCompactJsonWriter& Writer, const TCHAR* Key, const FString& Value)
     {
         if (Value.IsEmpty())
@@ -78,5 +85,14 @@ namespace Satiscope
         {
             Writer.WriteValue(Key, Value);
         }
+    }
+
+    inline void WriteLocationXYZ(FCompactJsonWriter& Writer, const TCHAR* Key, const FVector& Loc)
+    {
+        Writer.WriteObjectStart(Key);
+        Writer.WriteValue(TEXT("x"), SafeNumber(Loc.X));
+        Writer.WriteValue(TEXT("y"), SafeNumber(Loc.Y));
+        Writer.WriteValue(TEXT("z"), SafeNumber(Loc.Z));
+        Writer.WriteObjectEnd();
     }
 }

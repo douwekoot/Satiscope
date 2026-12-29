@@ -7,14 +7,16 @@
 #include "HttpServerResponse.h"
 #include "IHttpRouter.h"
 #include "Misc/ConfigCacheIni.h"
+#include "SatiscopeFluids.h"
 #include "SatiscopeHelpers.h"
 #include "SatiscopeInventory.h"
 #include "SatiscopePower.h"
 #include "SatiscopeProgression.h"
+#include "SatiscopeSlicer.h"
 #include "UObject/UObjectHash.h"
 #include "UObject/UnrealType.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogSatiscope, Log, All);
+DEFINE_LOG_CATEGORY(LogSatiscope);
 
 #ifndef SATISCOPE_MOD_VERSION
 #define SATISCOPE_MOD_VERSION "0.0.0"
@@ -125,6 +127,8 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getProgression"));
     RegisterEndpoint(TEXT("getCentralStorage"));
     RegisterEndpoint(TEXT("getPlayer"));
+    RegisterEndpoint(TEXT("getFluids"));
+    SlicedJobs.Add(Satiscope::CreateFluidsJob());
     UpdateSessionSnapshot();
 
     TryRegisterFactoryTickHandler();
@@ -164,6 +168,8 @@ void USatiscopeServer::Deinitialize()
     RegisteredEndpoints.Reset();
     Snapshots.Reset();
     InfoPayload.Reset();
+    SlicedJobs.Reset();
+    NextSlicedJobIndex = 0;
     Router.Reset();
     FastTickElapsed = 0.0f;
     bHasFastTickRun = false;
@@ -197,6 +203,27 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
         bHasSlowTickRun = true;
         PublishSnapshot(TEXT("getProgression"), Satiscope::BuildProgressionSnapshot(World));
         PublishSnapshot(TEXT("getCentralStorage"), Satiscope::BuildCentralStorageSnapshot(World));
+    }
+
+    // Share one 1 ms per-tick time budget across all sliced jobs, rotating the starting job each tick.
+    const int32 NumJobs = SlicedJobs.Num();
+    if (NumJobs > 0)
+    {
+        const double Deadline = FPlatformTime::Seconds() + Satiscope::SliceTimeBudgetSeconds;
+        for (int32 Offset = 0; Offset < NumJobs; ++Offset)
+        {
+            const int32 Idx = (NextSlicedJobIndex + Offset) % NumJobs;
+            FString FinishedJson;
+            if (SlicedJobs[Idx]->Tick(World, DeltaTime, Deadline, FinishedJson))
+            {
+                PublishSnapshot(SlicedJobs[Idx]->GetEndpointName(), MoveTemp(FinishedJson));
+            }
+            if (FPlatformTime::Seconds() >= Deadline)
+            {
+                NextSlicedJobIndex = (Idx + 1) % NumJobs;
+                break;
+            }
+        }
     }
 }
 

@@ -12,6 +12,8 @@ The mod has one manifest and a small set of C++ files:
 - `Source/SatiscopeLink/Private/SatiscopePower.h` and `SatiscopePower.cpp`: reads power circuits from `AFGCircuitSubsystem` to build `getPower`.
 - `Source/SatiscopeLink/Private/SatiscopeProgression.h` and `SatiscopeProgression.cpp`: reads progression state (Space Elevator, HUB, MAM, alternate recipes, collectibles) to build `getProgression`.
 - `Source/SatiscopeLink/Private/SatiscopeInventory.h` and `SatiscopeInventory.cpp`: reads Dimensional Depot (`getCentralStorage`) and player inventories/equipment (`getPlayer`).
+- `Source/SatiscopeLink/Private/SatiscopeSlicer.h`: reusable time-budgeted sliced copy base (`ISlicedJob`) with a shared 1 ms per-tick budget.
+- `Source/SatiscopeLink/Private/SatiscopeFluids.h` and `SatiscopeFluids.cpp`: sliced collector for `getFluids` (buffers, pumps, pipes, pipe connections, networks, and fluid colors).
 
 ## Why there are `.h` and `.cpp` files
 
@@ -190,6 +192,17 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - `Player->GetInventory()` gives the player's main inventory. We walk `0..GetSizeLinear()-1` in order so `Slots` keeps exact slot positions (including empty slots with `null` class/name), while also accumulating `Summed` into `Inventory` for full FRM contract compatibility.
 - `ResolveEquippedItem` reads `GetActiveEquipmentItem(Slot)` (falling back to `GetEquipmentSlot(Slot)`) for `ES_ARMS` (`Hands`), `ES_BODY` (`Body`), `ES_BACK` (`Back`), `ES_HEAD` (`Head`), and `ES_LEGS` (`Legs`).
 - `Player->GetVelocity().Size()` is in Unreal units (`cm/s`); multiplying by `0.036` converts to `km/h`.
+
+### `SatiscopeSlicer.h` and `SatiscopeFluids.cpp` (sliced copying and `getFluids`)
+
+Large factories have thousands of pipes and machines, so copying everything in one tick would cause frame stutters. `ISlicedJob` splits a copy across multiple `PostFactoryTick` calls with a 1 ms budget (`SliceTimeBudgetSeconds = 0.001`):
+
+- `virtual ... = 0` marks a "pure virtual" method in C++ (an abstract method that every subclass must implement: `BeginCopy`, `ProcessItem`, `FinishCopy`).
+- `final` on `class FFluidsSlicedJob final : public ISlicedJob` says no further class will inherit from it.
+- Between ticks, `Queue` stores `TWeakObjectPtr<UObject>` rather than raw pointers. If a player dismantles a pipe or machine while a copy is halfway done, `Queue[Cursor].Get()` safely returns `nullptr` and `ProcessItem` skips it.
+- `Snapshots` is updated only when `Cursor >= Queue.Num()` and `FinishCopy()` returns the complete JSON string, so HTTP callers never see half-built data. Completion timing is logged at `Verbose` level (debug only).
+- `USatiscopeServer` holds `TArray<TUniquePtr<Satiscope::ISlicedJob>> SlicedJobs` and rotates `NextSlicedJobIndex` across ticks so every sliced endpoint gets a fair turn within the shared 1 ms budget.
+- `FFluidsSlicedJob` reflects `AFGPipeSubsystem::mNetworks`, walks every `AFGBuildablePipeBase` and `AFGBuildableFactory` in slices, extracts `Buffers`, `Pumps`, `Pipes`, and every `UFGPipeConnectionComponent` (for pipe-graph walking), multiplies `m3/s` flow values by `60` for `m3/min`, and reads `GetFluidColor` / `GetGasColor` as `#RRGGBB`.
 
 ## From world load to answer sent
 

@@ -11,6 +11,11 @@
 class IHttpRouter;
 struct FHttpServerRequest;
 
+namespace Satiscope
+{
+    class ISlicedJob;
+}
+
 // The local HTTP server, one per game world with authority. Read only.
 // HTTP handlers only serve the last finished JSON snapshot; factory data is copied in PostFactoryTick.
 UCLASS()
@@ -42,6 +47,8 @@ private:
 
     TWeakObjectPtr<AFGBuildableSubsystem> RegisteredBuildableSubsystem;
     FTSTicker::FDelegateHandle CoreTickerHandle;
+    TArray<TUniquePtr<Satiscope::ISlicedJob>> SlicedJobs;
+    int32 NextSlicedJobIndex = 0;
     float FastTickElapsed = 0.0f;
     bool bHasFastTickRun = false;
     float SlowTickElapsed = 0.0f;

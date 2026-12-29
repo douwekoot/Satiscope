@@ -405,3 +405,16 @@ Dimensional Depot state from `AFGCentralStorageSubsystem` and `AFGCentralStorage
 | `Items[].ClassName`, `.Name` | string | none | from game headers | ClassName yes; Name no | Name yes | Item descriptor class and display name |
 | `Items[].Amount`, `.Limit` | number | items or m3 | from game headers | yes | no | Stored count and `GetCentralStorageItemLimit` (fluids divided by 1,000) |
 | `Items[].UploadRate` | number | items/min | from game headers | yes | no | Sum of active uploaders for this item; `0` when not uploading |
+
+### `getFluids` (object, mod-only)
+
+Pipe networks, buffers, pumps, pipelines, fluid descriptors, and pipe connections copied in 1 ms slices. All flow rates from Satisfactory headers (`m3/s`) are multiplied by `60` to report `m3/min`; coordinates and connection heights (`Z`) are in Unreal `cm` (divide by `100` for metres).
+
+| Field | Type | Unit | Unit source | Required | Nullable | Notes |
+|---|---|---|---|---|---|---|
+| `Fluids` (`.ClassName`, `.Name`, `.Form`, `.Color`) | array | hex (`#RRGGBB`) | from game headers | Name no; rest yes | Name yes | `GetFluidColor` for Liquid, `GetGasColor` for Gas |
+| `Networks` (`.NetworkID`, `.FluidClass`, `.Form`) | array | none | from game headers | yes | FluidClass/Form yes | From `AFGPipeSubsystem::mNetworks` reflection |
+| `Buffers` (`.ID`, `.Name`, `.ClassName`, `.location`, `.NetworkID`, `.FluidClass`, `.Content`, `.Capacity`, `.FlowFill`, `.FlowDrain`) | array | cm / m3 / m3/min | from game headers | Name no; rest yes | Name/FluidClass yes | `FlowFill`/`FlowDrain` converted `* 60` |
+| `Pumps` (`.ID`, `.Name`, `.ClassName`, `.location`, `.NetworkID`, `.FluidClass`, `.DesignHeadLift`, `.MaxHeadLift`, `.IndicatorHeadLift`, `.IndicatorFlow`, `.Powered`, `.CircuitID`) | array | cm / m / m3/min | from game headers | Design/Indicator no; rest yes | Name/FluidClass yes | `Powered` from `UFGPowerInfoComponent::HasPower()`; `CircuitID` is `-1` when unwired |
+| `Pipes` (`.ID`, `.ClassName`, `.NetworkID`, `.FluidClass`, `.FlowLimit`, `.IndicatorFlow`) | array | m3/min | from game headers | IndicatorFlow no; rest yes | FluidClass yes | `FlowLimit` converted `* 60` (`300` Mk.1, `600` Mk.2) |
+| `Connections` (`.Id`, `.OwnerID`, `.OwnerClass`, `.Z`, `.Direction`, `.NetworkID`, `.ConnectedTo`, `.ConnectedOwnerID`) | array | cm | from game headers | yes | ConnectedTo/ConnectedOwnerID yes | One entry per `UFGPipeConnectionComponent`; `Direction`: `In`, `Out`, `Any`, `SnapOnly` |
