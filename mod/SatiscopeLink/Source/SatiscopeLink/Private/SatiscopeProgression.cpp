@@ -6,6 +6,7 @@
 #include "FGResearchManager.h"
 #include "FGResearchTree.h"
 #include "FGResearchTreeNode.h"
+#include "FGScannableSubsystem.h"
 #include "FGSchematic.h"
 #include "FGSchematicManager.h"
 #include "SatiscopeHelpers.h"
@@ -646,6 +647,80 @@ namespace Satiscope
             }
             Writer.WriteArrayEnd();
         }
+
+        void WriteCollectibles(FCompactJsonWriter& Writer, UWorld* World)
+        {
+            Writer.WriteObjectStart(TEXT("Collectibles"));
+            AFGScannableSubsystem* Scannables = World ? AFGScannableSubsystem::Get(World) : nullptr;
+            if (!Scannables)
+            {
+                Writer.WriteArrayStart(TEXT("Pickups"));
+                Writer.WriteArrayEnd();
+                Writer.WriteObjectStart(TEXT("DropPods"));
+                Writer.WriteValue(TEXT("Total"), 0);
+                Writer.WriteValue(TEXT("Looted"), 0);
+                Writer.WriteValue(TEXT("Remaining"), 0);
+                Writer.WriteObjectEnd();
+                Writer.WriteObjectEnd();
+                return;
+            }
+
+            struct FPickupCount
+            {
+                int32 Total = 0;
+                int32 Remaining = 0;
+            };
+            TMap<FString, FPickupCount> ByClass;
+            for (const FWorldScannableData& Pickup : Scannables->GetAvailableItemPickups())
+            {
+                const FString ClassName = ClassNameOf(Pickup.ActorClass);
+                if (ClassName.IsEmpty())
+                {
+                    continue;
+                }
+                FPickupCount& Entry = ByClass.FindOrAdd(ClassName);
+                Entry.Total++;
+                if (Scannables->DoesPickupExist(Pickup.ActorGuid))
+                {
+                    Entry.Remaining++;
+                }
+            }
+
+            TArray<FString> ClassNames;
+            ByClass.GetKeys(ClassNames);
+            ClassNames.Sort();
+
+            Writer.WriteArrayStart(TEXT("Pickups"));
+            for (const FString& ClassName : ClassNames)
+            {
+                const FPickupCount& Entry = ByClass[ClassName];
+                Writer.WriteObjectStart();
+                Writer.WriteValue(TEXT("ClassName"), ClassName);
+                Writer.WriteValue(TEXT("Total"), Entry.Total);
+                Writer.WriteValue(TEXT("Remaining"), Entry.Remaining);
+                Writer.WriteValue(TEXT("Collected"), Entry.Total - Entry.Remaining);
+                Writer.WriteObjectEnd();
+            }
+            Writer.WriteArrayEnd();
+
+            int32 PodTotal = 0;
+            int32 PodLooted = 0;
+            for (const FWorldScannableData& Pod : Scannables->GetAvailableDropPods())
+            {
+                PodTotal++;
+                if (Scannables->HasDropPodBeenLooted(Pod.ActorGuid))
+                {
+                    PodLooted++;
+                }
+            }
+            Writer.WriteObjectStart(TEXT("DropPods"));
+            Writer.WriteValue(TEXT("Total"), PodTotal);
+            Writer.WriteValue(TEXT("Looted"), PodLooted);
+            Writer.WriteValue(TEXT("Remaining"), PodTotal - PodLooted);
+            Writer.WriteObjectEnd();
+
+            Writer.WriteObjectEnd();
+        }
     }
 
     FString BuildProgressionSnapshot(UWorld* World)
@@ -657,6 +732,7 @@ namespace Satiscope
         WriteHub(*Writer, World);
         WriteMam(*Writer, World);
         WriteAlternateRecipes(*Writer, World);
+        WriteCollectibles(*Writer, World);
         Writer->WriteObjectEnd();
         Writer->Close();
         return Out;

@@ -218,6 +218,10 @@ test('MOD_ONLY_CONTRACT stays separate from FRM CONTRACT and validates mod-only 
                 Recipes: [{ClassName: 'Recipe_Alternate_Screw_C', Name: 'Alternate: Cast Screw'}],
             },
         ],
+        Collectibles: {
+            Pickups: [{ClassName: 'BP_Crystal_C', Total: 596, Remaining: 500, Collected: 96}],
+            DropPods: {Total: 118, Looted: 12, Remaining: 106},
+        },
     };
     assert.deepEqual(checkAnswer('getProgression', sampleProgression), []);
     assert.ok(checkAnswer('getProgression', []).some((p) => p.includes('expected object')));

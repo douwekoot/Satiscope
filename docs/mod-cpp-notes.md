@@ -172,6 +172,7 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - `WriteMam` reads `AFGResearchManager::Get(World)` strictly read-only: `GetAllResearchTrees`, `GetAllCompletedResearch`, `GetResearchBeingConducted`, and `GetOngoingResearchTimeLeft`. For waiting hard drives, it reflects `mUnclaimedHardDriveData` (`FHardDriveData::StaticStruct()`) instead of calling any claim/reroll/UI-object helper.
 - `ExtractResearchNodeLayout` uses `TFieldIterator<FStructProperty>` to inspect Blueprint-defined properties on each `UFGResearchTreeNode` at runtime (`Coordinates` and `Parents`), matching by field prefix because Unreal appends a GUID suffix to Blueprint struct field names. If a node lacks coordinates, it writes `null`.
 - `WriteAlternateRecipes` fetches all `ESchematicType::EST_Alternate` schematics from `AFGSchematicManager`, checks `IsSchematicPurchased` and `AreSchematicDependenciesMet`, and emits their tier and unlocked recipes.
+- `WriteCollectibles` reads `AFGScannableSubsystem::GetAvailableItemPickups()` and `GetAvailableDropPods()`, testing each world-wide `FGuid` with `DoesPickupExist` and `HasDropPodBeenLooted`. Because the subsystem holds cooked metadata for the whole map, counts stay accurate even for far-away unloaded regions.
 
 ## From world load to answer sent
 

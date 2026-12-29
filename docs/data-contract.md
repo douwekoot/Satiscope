@@ -384,3 +384,6 @@ New endpoints served only by `SatiscopeLink` (FRM does not have them). They live
 | `Mam.Trees[].Nodes[]` (`.ClassName`, `.Name`, `.State`, `.DurationSeconds`, `.Coordinates`, `.Parents[]`, `.Cost[]`) | object | s / count | from game headers | Name/Duration no; rest yes | Name/Coordinates yes | `Coordinates`/`Parents[]`: `{X, Y}` from Blueprint node struct (guess: verified in game) |
 | `AlternateRecipes` | array | none | from game headers | yes | no | All `EST_Alternate` schematics sorted by tier and name |
 | `AlternateRecipes[]` (`.ClassName`, `.Name`, `.Tier`, `.Unlocked`, `.Available`, `.Recipes[]`) | object | none | from game headers | Name/Available no; rest yes | Name yes | `Recipes[]` holds `{ClassName, Name}` from `UFGUnlockRecipe` |
+| `Collectibles` | object | none | from game headers | yes | no | World-wide counts from `AFGScannableSubsystem` (covers unloaded areas too) |
+| `Collectibles.Pickups` (`.ClassName`, `.Total`, `.Remaining`, `.Collected`) | array | count | from game headers | yes | no | Grouped by pickup actor class (`GetAvailableItemPickups` + `DoesPickupExist`) |
+| `Collectibles.DropPods` (`.Total`, `.Looted`, `.Remaining`) | object | count | from game headers | yes | no | From `GetAvailableDropPods` + `HasDropPodBeenLooted` |
