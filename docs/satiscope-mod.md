@@ -65,7 +65,7 @@ Run with the packaged `SatiscopeLink-Windows.zip` in `FactoryGame/Mods/Satiscope
 3. Field list per endpoint with units, and a contract test: [`docs/data-contract.md`](data-contract.md) and `src/contract.js` (done). Record missing fixtures through the companion.
 4. `getSessionInfo`, `getPower`, sliced `getFactory`, then the rest, then long polling.
 5. Companion: one source per session (mod, else FRM, else save): `src/livesource.js` (done).
-6. Item icons: `src/icons.js` now fetches item icons on demand from the Satisfactory wiki (cached locally, one job at a time, atomic writes), with FRM's folder kept as fallback while FRM is supported (done). Pak extraction through `tools/building-export` can replace the wiki fetch later once a `.NET 10` SDK build adds texture export.
+6. Item icons: `src/icons.js` now fetches item icons on demand from the Satisfactory wiki (cached locally, one job at a time, atomic writes), after looking in FRM's folder while FRM is supported (done). Pak extraction through `tools/building-export` can replace the wiki fetch later once a `.NET 10` SDK build adds texture export.
 7. Installer and updater: add, update and remove the folder. Then dedicated server builds.
 
 ### Build setup

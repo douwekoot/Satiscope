@@ -58,6 +58,7 @@ export class LiveSource extends EventEmitter {
         this.frmSource = new FrmSource({host: frmHost, fetchFn, quarantineMs, now});
         this.active = 'save'; // confirmed active source: 'mod' | 'frm' | 'save'
         this.chosen = null; // selected backend for the current session: 'mod' | 'frm' | null (needs probe)
+        this.lastLive = null; // the source of what the poller and the map layers still hold: 'mod' | 'frm' | null
         this.generation = 0; // bumped on every source switch or offline reset; late answers with an old gen are ignored
     }
 
@@ -78,6 +79,7 @@ export class LiveSource extends EventEmitter {
     #setActive(next) {
         if (this.active === next) return;
         this.active = next;
+        if (next !== 'save') this.lastLive = next;
         this.emit('change', next);
     }
 
@@ -90,7 +92,6 @@ export class LiveSource extends EventEmitter {
         if (this.chosen !== null) return this.chosen;
         if (this.#choosing) return this.#choosing;
         const startGen = this.generation;
-        const prevActive = this.active;
         const run = (async () => {
             let next = 'frm';
             if (this.enableMod) {
@@ -103,9 +104,11 @@ export class LiveSource extends EventEmitter {
             }
             if (this.generation !== startGen) return this.chosen;
             this.chosen = next;
-            if (prevActive !== 'save' && prevActive !== next) {
+            const from = this.lastLive;
+            if (from && from !== next) {
+                this.lastLive = null;
                 this.generation++;
-                this.emit('switch', {from: prevActive, to: next, generation: this.generation});
+                this.emit('switch', {from, to: next, generation: this.generation});
             }
             if (next === 'mod') this.#setActive('mod');
             return next;
@@ -136,9 +139,9 @@ export class LiveSource extends EventEmitter {
         return data;
     };
 
-    /** Accept FRM WebSocket push data only while FRM is the chosen source. */
+    /** Accept FRM WebSocket push data only while FRM is the source (after a world change: until the next choice). */
     accept(endpoint, json) {
-        if (this.chosen !== 'frm') {
+        if ((this.chosen ?? this.active) !== 'frm') {
             throw new FrmError(`${endpoint}: ignored FRM push while ${this.active} is active`, {endpoint, kind: 'stale'});
         }
         const data = this.frmSource.accept(endpoint, json);
@@ -146,21 +149,24 @@ export class LiveSource extends EventEmitter {
         return data;
     }
 
-    /** Called when the active live source goes away (poller offline): fall back to save and choose again on next retry. */
+    /**
+     * The live source went away: show the save and choose again on the next retry. What was built up stays until another
+     * source is chosen ('switch'), so a short outage of the same source costs no history and no map layers.
+     */
     onOffline() {
-        const prev = this.active;
-        const hadChosen = this.chosen !== null;
         this.generation++;
         this.chosen = null;
         this.#setActive('save');
-        if (prev !== 'save' || hadChosen) {
-            this.emit('switch', {from: prev, to: 'save', generation: this.generation});
-        }
+    }
+
+    /** Choose again before the next request: after every retry without an answer, so a game started later is found. */
+    chooseAgain() {
+        this.chosen = null;
     }
 
     /** Called when the loaded world changes: choose again on the next cycle. */
     onWorldChange() {
-        this.chosen = null;
+        this.chooseAgain();
     }
 
     quarantine(endpoint, reason) {

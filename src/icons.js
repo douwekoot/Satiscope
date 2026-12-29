@@ -1,6 +1,5 @@
-// Item icons from the Satisfactory wiki (on-demand, cached locally), with FRM's local Icons folder as fallback.
-// Order: local cache (USER_DIR/assets/icons/<ItemClass>.png) -> wiki (one background job at a time, atomic temp+rename)
-// -> FRM's Icons folder on disk (read-only, never writes in the game folder and never sends an HTTP request to FRM).
+// Item icons, cached locally. Order: local cache (USER_DIR/assets/icons/<ItemClass>.png) -> FRM's Icons folder on disk, when
+// there is one (read-only, no request to FRM) -> the Satisfactory wiki (one background job at a time, atomic temp+rename).
 // Cache misses return null immediately so requests and startup never block; a failed lookup backs off for `missMs`.
 // Game art stays on the user's PC (docs/licences.md) and is never committed or shipped.
 import {mkdir, readFile, readdir, rename, rm, writeFile} from 'node:fs/promises';
@@ -55,7 +54,7 @@ export class IconStore {
 
     /**
      * @param cacheDir   folder for the cached PNGs (null = no icons)
-     * @param gameDirs   Satisfactory install folders (deps.js findGameDirs), read-only FRM fallback
+     * @param gameDirs   Satisfactory install folders (deps.js findGameDirs), where FRM's Icons folder may be (read-only)
      * @param recipes    RecipeBook: display name <-> item class (refreshes automatically when recipes.items grows)
      * @param fetchIcon  async (cls, displayName) => Buffer | null (defaults to wiki; null disables remote source)
      * @param missMs     wait time before retrying a failed lookup
@@ -123,18 +122,17 @@ export class IconStore {
                 return;
             } catch { /* still missing */
             }
-            let buf = null;
-            if (typeof this.fetchIcon === 'function') {
+            let buf = await this.#readFrmIcon(cls);
+            if (!buf && typeof this.fetchIcon === 'function') {
                 const displayName = this.displayNameOf(cls);
                 if (displayName) {
                     try {
                         const got = await this.fetchIcon(cls, displayName);
                         if (Buffer.isBuffer(got) && got.length > 0 && got.length <= MAX_PNG_BYTES) buf = got;
-                    } catch { /* fall through to FRM folder */
+                    } catch { /* counts as a miss */
                     }
                 }
             }
-            if (!buf) buf = await this.#readFrmIcon(cls);
             if (!buf) {
                 this.miss.set(cls, this.now());
                 return;

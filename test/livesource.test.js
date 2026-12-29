@@ -155,7 +155,6 @@ test('mod disappears mid-session: no snapshot mixes data from two sources and ke
     assert.equal(src.current, 'save');
     assert.equal(snaps.length, 1, 'half-mod cycle was dropped');
     assert.deepEqual(p.kept, {}, 'KEEP cache cleared');
-    assert.equal(p.history.length, 0, 'history cleared on switch');
 
     // Poll 3: mod still down -> switches to FRM cleanly, never mixes mod getFactory from KEEP
     modUp = false;
@@ -164,6 +163,7 @@ test('mod disappears mid-session: no snapshot mixes data from two sources and ke
     assert.equal(snaps.length, 2);
     assert.equal(snaps[1].data.getFactory[0].source, 'frm');
     assert.equal(snaps[1].data.getPower[0].source, 'frm');
+    assert.deepEqual(p.history, [snaps[1]], 'mod history cleared on the switch');
 });
 
 test('late answer from the old source after a switch is ignored', async () => {
@@ -327,4 +327,60 @@ test('startCore exposes active source in /api/status (mod -> save -> frm)', asyn
     frmUp = true;
     await core.poller.pollOnce();
     assert.equal(core.server.status().source, 'frm');
+});
+
+test('the mod is found when the game starts long after the companion', async (t) => {
+    let modUp = false;
+    const fetchFn = async (endpoint, {host}) => {
+        if (host !== MOD_HOST || !modUp) throw offline(endpoint);
+        if (endpoint === 'getSatiscopeInfo') return completeModInfo();
+        return endpoint === 'getSessionInfo' ? {SessionName: 'Alpha', IsPaused: false} : [];
+    };
+    const core = await startCore({host: FRM_HOST, intervalS: 60, port: 0, demo: true, enableMod: true, fetchFn, alerts: {}});
+    t.after(() => core.stop());
+    if (core.poller.online !== false) await new Promise((r) => core.poller.once('retry', r));
+    for (let i = 0; i < 3; i++) await core.poller.pollOnce();
+    assert.equal(core.server.status().source, 'save');
+    modUp = true;
+    await core.poller.pollOnce();
+    assert.equal(core.server.status().source, 'mod');
+});
+
+test('FRM pushes still count between a world change and the next choice', async () => {
+    const fetchFn = async (endpoint, {host}) => {
+        if (host === MOD_HOST) throw offline(endpoint);
+        return [{a: 1}];
+    };
+    const src = new LiveSource({frmHost: FRM_HOST, fetchFn});
+    await src.fetch('getPower');
+    src.onWorldChange();
+    assert.deepEqual(src.accept('getPower', [{a: 2}]), [{a: 2}]);
+});
+
+test('the same source coming back is not a switch, another one is', async () => {
+    let frmUp = true;
+    let modUp = false;
+    const fetchFn = async (endpoint, {host}) => {
+        if (host === MOD_HOST) {
+            if (!modUp) throw offline(endpoint);
+            return endpoint === 'getSatiscopeInfo' ? completeModInfo(['getPower']) : [{via: 'mod'}];
+        }
+        if (!frmUp) throw offline(endpoint);
+        return [{via: 'frm'}];
+    };
+    const src = new LiveSource({frmHost: FRM_HOST, fetchFn, requiredEndpoints: ['getPower']});
+    const switches = [];
+    src.on('switch', ({from, to}) => switches.push(`${from}>${to}`));
+    await src.fetch('getPower');
+    frmUp = false;
+    src.onOffline();
+    await assert.rejects(src.fetch('getPower'));
+    src.chooseAgain();
+    frmUp = true;
+    await src.fetch('getPower');
+    assert.deepEqual(switches, [], 'history and map layers of the same source are kept');
+    src.onOffline();
+    modUp = true;
+    assert.equal((await src.fetch('getPower'))[0].via, 'mod');
+    assert.deepEqual(switches, ['frm>mod']);
 });

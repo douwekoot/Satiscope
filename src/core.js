@@ -385,6 +385,7 @@ export async function startCore(o = {}) {
     let retries = 0;
     let lastPrint = 0;
     poller.on('retry', ({delayMs}) => {
+        source.chooseAgain(); // 'offline' comes once per outage, and the game may start with the mod at any retry
         if (retries++ % 12 === 0) log(`[${ts()}] Retrying every ${Math.round(delayMs / 1000)} s`);
     }); // not every probe: a closed game retries for hours
 
