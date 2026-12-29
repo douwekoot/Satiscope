@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {needsUpdate, ROADMAP} from '../.claude/skills/satiscope-roadmap/check.mjs';
@@ -46,10 +47,20 @@ test('unreadable input never holds up the agent', () => {
     }
 });
 
-test('the skill, the settings and the check name the same page and hook', () => {
-    const skill = fs.readFileSync(SKILL, 'utf8');
-    assert.ok(skill.includes(ROADMAP));
+test('the skill names the page, and the settings run the check', () => {
+    assert.ok(fs.readFileSync(SKILL, 'utf8').includes(ROADMAP));
     const settings = JSON.parse(fs.readFileSync(new URL('../.claude/settings.json', import.meta.url), 'utf8'));
-    // the same command in both places, so Claude Code runs it once
-    assert.ok(skill.includes(settings.hooks.Stop[0].hooks[0].command));
+    assert.ok(settings.hooks.Stop[0].hooks[0].command.includes('satiscope-roadmap/check.mjs'));
+});
+
+test('the hook command runs from the repository and from the folder above it', () => {
+    const settings = JSON.parse(fs.readFileSync(new URL('../.claude/settings.json', import.meta.url), 'utf8'));
+    const {command} = settings.hooks.Stop[0].hooks[0];
+    const repo = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, '');
+    for (const dir of [repo, path.dirname(repo)]) {
+        const run = spawnSync('sh', ['-c', command], {input: '{}', encoding: 'utf8', env: {...process.env, CLAUDE_PROJECT_DIR: dir}});
+        if (run.error) return; // no sh here
+        assert.equal(run.status, 0, run.stderr);
+        assert.equal(run.stderr, '');
+    }
 });

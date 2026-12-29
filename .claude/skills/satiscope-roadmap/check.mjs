@@ -58,7 +58,10 @@ const REASON = 'You committed or pushed work, but the roadmap page has no update
     + 'If this work belongs to no roadmap task, or you cannot reach the page, run: '
     + 'node .claude/skills/satiscope-roadmap/check.mjs --none "<why>"';
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Windows can write the drive letter in either case
+const started = process.argv[1] ? path.resolve(process.argv[1]).toLowerCase() : '';
+
+if (started === fileURLToPath(import.meta.url).toLowerCase()) {
     if (process.argv[2] === '--none') {
         console.log(`Noted: no roadmap task. ${process.argv.slice(3).join(' ')}`);
     } else {

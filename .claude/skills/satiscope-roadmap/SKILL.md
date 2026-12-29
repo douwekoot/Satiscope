@@ -1,23 +1,17 @@
 ---
 name: satiscope-roadmap
 description: Use at the start of any Satiscope work, and again when that work gets stuck or is finished. Sets the status of your task on the live 2.0 roadmap page.
-hooks:
-  Stop:
-    - hooks:
-        - type: command
-          command: 'for d in "$CLAUDE_PROJECT_DIR" "$CLAUDE_PROJECT_DIR"/*; do f="$d/.claude/skills/satiscope-roadmap/check.mjs"; if [ -f "$f" ]; then node "$f"; exit; fi; done'
-          timeout: 20
 ---
 
 # Satiscope roadmap
 
-`docs/roadmap.md` holds the plan. The roadmap page holds the statuses. Each fact is in one place only.
+`docs/roadmap.md` on the `dev` branch holds the plan. The copy on `main` can be older. The roadmap page holds the statuses. Each fact is in one place only.
 
 Page: https://claude.ai/artifact/3JDyZBM5vM9vA7bdyXNkPk, slug `1299eae7-1a08-4dd5-bda5-cc68342b6c5b`.
 
 ## Update your task
 
-1. Find your task's id in `docs/roadmap.md`.
+1. Switch to `dev`, then find your task's id in `docs/roadmap.md`.
 2. Read `tasks/<id>` with `db_get` of the `claude-artifacts` server. The answer has the version.
 3. Write it with `db_write`: `{"op": "update", "path": "tasks/<id>", "ifVersion": <version>, "data": {...}}`.
 
@@ -49,10 +43,10 @@ The sync never touches a status, note, name or time.
 
 ## The check
 
-A Stop hook looks at the session when you finish. When you committed or pushed after your last update, it sends you back once more. For work without a task, run:
+In sessions on Douwe's PC, a Stop hook in `.claude/settings.json` looks at the session when you finish. When you committed or pushed after your last update, it sends you back. For work without a task, run:
 
 ```sh
 node .claude/skills/satiscope-roadmap/check.mjs --none "<why>"
 ```
 
-In project threads the hook starts when this skill is run, because those threads don't load hooks from `.claude/settings.json`.
+Project threads in the cloud run no hooks from this repository. Nothing checks you there, so do the update yourself before your final report.
