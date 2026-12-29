@@ -217,6 +217,10 @@ Large factories have thousands of pipes and machines, so copying everything in o
 - `FExtractorSlicedJob` (`getExtractor`) walks `AFGBuildableResourceExtractor` (which covers miners, oil/water extractors, and fracking extractors) in slices. It reads the extracted resource through `TScriptInterface<IFGExtractableResourceInterface>` (`GetExtractableResource()` -> `GetResourceClass()`) and uses `GetExtractionPerMinute()`, which already returns items/min for solids and m3/min for fluids.
 - `FProdStatsSlicedJob` (`getProdStats`) queues all manufacturers, extractors, and fuel generators and sums `CurrentProd`, `MaxProd`, `CurrentConsumed`, and `MaxConsumed` per `TSubclassOf<UFGItemDescriptor>` in slices. Manufacturer outputs scale by `GetCurrentProductionBoost()` (Somersloops); fuel generator burn rates divide `PowerProductionCapacity * 60` by `GetEnergyValue` (multiplied by `1000` for fluids to convert MJ/L to MJ/m3).
 
+### `SatiscopeTransport.cpp` (storage, trains, vehicles, drones, and switches)
+
+- `FStorageInvSlicedJob` (`getStorageInv`) walks `AFGBuildableStorage` in slices and uses `CollectInventorySummary` to report `Inventory`, `Slots`, and `SlotsUsed`. It skips `AFGCentralStorageContainer` using `Storage->IsA<AFGCentralStorageContainer>()` (`IsA<T>()` is Unreal's fast subclass check, like `obj instanceof T` in JavaScript), because Dimensional Depot uploaders belong in `getCentralStorage` rather than normal storage alerts.
+
 ## From world load to answer sent
 
 Here is the full sequence inside the game when a world opens, answers a request, and closes:

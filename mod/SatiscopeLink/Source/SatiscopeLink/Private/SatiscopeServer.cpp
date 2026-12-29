@@ -14,6 +14,7 @@
 #include "SatiscopePower.h"
 #include "SatiscopeProgression.h"
 #include "SatiscopeSlicer.h"
+#include "SatiscopeTransport.h"
 #include "UObject/UObjectHash.h"
 #include "UObject/UnrealType.h"
 
@@ -133,11 +134,13 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getGenerators"));
     RegisterEndpoint(TEXT("getExtractor"));
     RegisterEndpoint(TEXT("getProdStats"));
+    RegisterEndpoint(TEXT("getStorageInv"));
     SlicedJobs.Add(Satiscope::CreateFluidsJob());
     SlicedJobs.Add(Satiscope::CreateFactoryJob());
     SlicedJobs.Add(Satiscope::CreateGeneratorsJob());
     SlicedJobs.Add(Satiscope::CreateExtractorJob());
     SlicedJobs.Add(Satiscope::CreateProdStatsJob());
+    SlicedJobs.Add(Satiscope::CreateStorageInvJob());
     UpdateSessionSnapshot();
 
     TryRegisterFactoryTickHandler();
