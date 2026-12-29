@@ -2,7 +2,7 @@
 
 Our own mod, without the mod loader (SML), to give live data for everything with nothing to set up. It replaces Ficsit Remote Monitoring (FRM) once proven. Chosen for 2.0 (Douwe, 2026-12-28). FRM stays supported until then. Publishing it anywhere needs Douwe's OK.
 
-Status: compiled and packaged for Windows (Steam and Epic Shipping) on 2026-12-29. Partial `mod-gate` passed on 2026-12-29 (loads without SML, answers `200` on `127.0.0.1:8093` only, refuses foreign `Host`, and saves stay unmarked); remaining launches are waiting on a Steam `WaitingPrevProcess` blocker (`GameInputRawInputProxy.exe`) plus manual pause/reload checks. C++ walkthrough in [`docs/mod-cpp-notes.md`](mod-cpp-notes.md).
+Status: compiled and packaged for Windows (Steam and Epic Shipping) on 2026-12-29. `mod-gate` ran in full on 2026-12-29: everything passed except condition 1 for players who use SML, whose saves list our mod by name (see the evening tests). C++ walkthrough in [`docs/mod-cpp-notes.md`](mod-cpp-notes.md).
 
 ## Conditions (Douwe, 2026-12-28)
 
@@ -32,6 +32,23 @@ Run with the packaged `SatiscopeLink-Windows.zip` in `FactoryGame/Mods/Satiscope
 - **Test 4 (no extra listener opened by `StartAllListeners()`):** partially verified from `FactoryGame.log`: `LogHttpServerModule: Starting all listeners...` opened only `127.0.0.1:8093`; the game's other TCP listen port `::8888` was `LogReliableMessaging: Server streaming socket bound to port 8888`. Live no-mod port snapshot pending.
 - **Test 5 (`Host` check):** passed. `Host: evil.example:8093` returned `HTTP/1.1 401` (`EHttpServerResponseCodes::Denied`, empty body); `Host: localhost:8093` returned `HTTP/1.1 200` with `{"mod":"0.1.0","schema":1}` (confirms case-insensitive `Host` lookup works).
 - **Test 8 (save unmarked):** part 1 passed. Autosave `ModTest_autosave_1.sav` written while `SatiscopeLink` was loaded checked `Marked as modded: no`, `Mods in the save: none` (`node mod/probe.mjs check`). Part 2 (loading `ModTest_autosave_1.sav` without the mod) and Tests 6 (paused), 7 (5x in-game reload), 9 (alongside SML and other mods) and 10 (port 8093 already held) are still to run: after clean game exit (`LogExit: Exiting`), Windows's `GameInputRawInputProxy.exe` stayed alive under Steam's tracked process tree for AppID 526870, causing Steam to fail subsequent `-applaunch` attempts with `AppError_16` (`WaitingPrevProcess`).
+
+### Evening tests (2026-12-29)
+
+Test world only, with the same packaged mod. Pause and load-menu checks were done in the game window.
+
+- **Test 4 (ports):** passed. Hosting without our mod, the game listens on `::8888` only. With it, `127.0.0.1:8093` is added.
+- **Test 6 (paused):** passed, 20 of 20 requests, slowest 7 ms. A world started by `scripts/game.ps1 launch` is hosted, so Esc does not pause it. `-Solo` starts it without hosting.
+- **Test 7 (reload):** passed, five reloads in one session. A request during loading gets no answer within 3 seconds. Only the same world was reloaded, not a different one.
+- **Test 8 part 2 (save without the mod):** passed. A save made with only our mod loads in a game without mods, and the load menu shows no warning sign.
+- **Test 9 (beside SML and the other installed mods, FRM included):** it loads and answers, but **SML writes `SatiscopeLink` into the save's mod list**. With SML and the same mods but without ours, loading that save shows "Satiscope Link is missing" with Confirm and Cancel. This breaks condition 1 for players who use SML. Without SML there is no list and no warning.
+- **Test 10 (port taken):** passed. The game runs on and logs `unable to bind to 127.0.0.1:8093`. The mod does not retry when the port comes free. The next world load opens it.
+
+SML lists every loaded mod except those in `IgnoredModReferences` on its world module (`SMLWorldModule.cpp`). That is a default inside SML, not a setting for other mods. Not tried yet: our mod taking its own name off that list when SML is present.
+
+After a normal exit, `GameInputRawInputProxy.exe` can keep running (seen twice, both times after a launch with our mod; not checked without it). Steam then still counts the game as running and the next launch fails. Ending it needs Douwe's OK.
+
+Loading a save through the in-game menu hangs after a `game.ps1` launch, also without mods. "Exit to Main Menu" reloads the test world instead.
 
 ## Plan
 

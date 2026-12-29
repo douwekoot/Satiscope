@@ -1,13 +1,15 @@
 # Controls Satisfactory for test routines. Never kills the game.
-# Usage: powershell -File scripts\game.ps1 <status|launch|pause|resume|close> [-DryRun] [-Save <name>] [-Port 8091]
+# Usage: powershell -File scripts\game.ps1 <status|launch|pause|resume|close> [-DryRun] [-Save <name>] [-Solo] [-Port 8091]
 #   status  prints closed | menu-or-loading | running | paused (reads Satiscope /api/status, never FRM)
 #   launch  starts the game via Steam and auto-loads the newest save (refuses if the game runs)
+#           -Solo starts it without hosting a session, so the menu really pauses the game
 #   pause / resume  presses Esc in the game window, only if the state needs it
 #   close   asks the game window to close (like clicking X); refuses to do anything else
 param(
   [Parameter(Mandatory = $true, Position = 0)][ValidateSet('status', 'launch', 'pause', 'resume', 'close')][string]$Action,
   [switch]$DryRun,
   [string]$Save,
+  [switch]$Solo,
   [int]$Port = 8091
 )
 $ErrorActionPreference = 'Stop'
@@ -44,7 +46,7 @@ switch ($Action) {
       $Save = $f.BaseName
     }
     $map = '/Game/FactoryGame/Map/GameLevel01/Persistent_Level.Persistent_Level'
-    $ini = "-ini:Engine:[/Script/EngineSettings.GameMapsSettings]:GameDefaultMap=$map,[/Script/EngineSettings.GameMapsSettings]:LocalMapOptions=?skipOnboarding?listen?loadgame=$Save"
+    $ini = "-ini:Engine:[/Script/EngineSettings.GameMapsSettings]:GameDefaultMap=$map,[/Script/EngineSettings.GameMapsSettings]:LocalMapOptions=?skipOnboarding$(if (-not $Solo) { '?listen' })?loadgame=$Save"
     $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamExe
     Say "Launching with save '$Save'"
     if (-not $DryRun) { Start-Process $steam -ArgumentList '-applaunch', '526870', $ini }
