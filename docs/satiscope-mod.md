@@ -44,7 +44,7 @@ Test world only, with the same packaged mod. Pause and load-menu checks were don
 - **Test 9 (beside SML and the other installed mods, FRM included):** it loads and answers, but **SML writes `SatiscopeLink` into the save's mod list**. With SML and the same mods but without ours, loading that save shows "Satiscope Link is missing" with Confirm and Cancel. This breaks condition 1 for players who use SML. Without SML there is no list and no warning.
 - **Test 10 (port taken):** passed. The game runs on and logs `unable to bind to 127.0.0.1:8093`. The mod does not retry when the port comes free. The next world load opens it.
 
-SML lists every loaded mod except those in `IgnoredModReferences` on its world module (`SMLWorldModule.cpp`). That is a default inside SML, not a setting for other mods. Not tried yet: our mod taking its own name off that list when SML is present.
+SML lists every loaded mod except those in `IgnoredModReferences` on its world module (`SMLWorldModule.cpp`). That is a default inside SML, not a setting for other mods. Since then our mod adds only its own name to that list when SML is present (`LeaveOutOfSaveModList` in `SatiscopeServer.cpp`). It compiles and is packaged, but is **not tested in the game yet**. To check: a new save made with SML and our mod does not list `SatiscopeLink` and still lists the other mods, and it loads without our mod with no warning.
 
 After a normal exit, `GameInputRawInputProxy.exe` can keep running (seen twice, both times after a launch with our mod; not checked without it). Steam then still counts the game as running and the next launch fails. Ending it needs Douwe's OK.
 

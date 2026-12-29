@@ -6,6 +6,8 @@
 #include "HttpServerResponse.h"
 #include "IHttpRouter.h"
 #include "Misc/ConfigCacheIni.h"
+#include "UObject/UObjectHash.h"
+#include "UObject/UnrealType.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSatiscope, Log, All);
 
@@ -29,6 +31,27 @@ namespace
         }
     }
 
+    // SML writes every loaded mod into the save, and warns when one is missing later. We add nothing to the world,
+    // so put only our own name on SML's list of mods to leave out. SML reads it after this, at the end of BeginPlay.
+    // The list is looked up by name: without SML, or if SML changes it, nothing happens.
+    void LeaveOutOfSaveModList(const UWorld& World)
+    {
+        const UClass* ModuleClass = FindObject<UClass>(nullptr, TEXT("/Script/SML.SMLWorldModule"));
+        const FArrayProperty* List = ModuleClass ? FindFProperty<FArrayProperty>(ModuleClass, TEXT("IgnoredModReferences")) : nullptr;
+        if (!List || !CastField<FStrProperty>(List->Inner))
+        {
+            return;
+        }
+        ForEachObjectOfClass(ModuleClass, [&World, List](UObject* Module)
+        {
+            if (Module->GetTypedOuter<UWorld>() == &World)
+            {
+                List->ContainerPtrToValuePtr<TArray<FString>>(Module)->AddUnique(TEXT("SatiscopeLink"));
+                UE_LOG(LogSatiscope, Log, TEXT("Left SatiscopeLink out of the save's mod list."));
+            }
+        });
+    }
+
     // A web page that points its own host name at 127.0.0.1 (DNS rebinding) sends that name as Host.
     bool IsLocalHost(const FHttpServerRequest& Request)
     {
@@ -47,6 +70,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
         return;
     }
 
+    LeaveOutOfSaveModList(World);
     ForceLoopback();
     FHttpServerModule& Server = FHttpServerModule::Get();
     Router = Server.GetHttpRouter(Port, true);

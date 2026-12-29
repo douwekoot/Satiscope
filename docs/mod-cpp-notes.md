@@ -63,7 +63,7 @@ JavaScript has a garbage collector that frees objects when nothing points to the
 
 ### `namespace`
 
-In `SatiscopeServer.cpp`, `Port`, `ForceLoopback` and `IsLocalHost` sit inside an unnamed `namespace { ... }`. That makes them private to this `.cpp` file, like non-exported helpers in a JavaScript module.
+In `SatiscopeServer.cpp`, `Port`, `ForceLoopback`, `LeaveOutOfSaveModList` and `IsLocalHost` sit inside an unnamed `namespace { ... }`. That makes them private to this `.cpp` file, like non-exported helpers in a JavaScript module.
 
 ### `UCLASS()` and `GENERATED_BODY()`
 
@@ -83,6 +83,17 @@ Creates a log channel named `LogSatiscope` for this file. Calls to `UE_LOG(LogSa
 
 Satisfactory's `DefaultEngine.ini` binds HTTP listeners on every network interface. Before we open port 8093, `ForceLoopback()` reads `ListenerOverrides` from section `[HTTPServer.Listeners]` in Unreal's in-memory config (`GConfig`), appends `(Port=8093,BindAddress=localhost)` if it is not already there, and writes the array back to memory. It does not touch any file on disk and does not change other ports.
 
+### `LeaveOutOfSaveModList(const UWorld& World)`
+
+The mod loader (SML) writes the name of every loaded mod into the save, and warns when one is missing later. Our mod adds nothing to the world, so that warning would be wrong. SML keeps a list of mods to leave out, `IgnoredModReferences`, and this function adds `SatiscopeLink` to it.
+
+- `FindObject<UClass>(...)` looks SML's class up by name while the game runs, a bit like `globalThis['SMLWorldModule']` in JavaScript. Without SML it gives `nullptr` and the function stops. This way our mod does not need SML to build or run.
+- `FindFProperty<FArrayProperty>(...)` finds the list inside that class by name, like `object['IgnoredModReferences']`. `CastField<FStrProperty>(List->Inner)` checks that it really holds strings. C++ would not notice a wrong type by itself and could damage memory.
+- `ForEachObjectOfClass(ModuleClass, [&World, List](UObject* Module) { ... })` runs a small function for every object of that class. `[&World, List]` names the outside variables it may use. A JavaScript arrow function gets those automatically.
+- `AddUnique` adds our name only if it is not there yet. The names of other mods stay as they are.
+
+The list lives in memory and belongs to one world, so it is filled again for each world.
+
 ### `IsLocalHost(const FHttpServerRequest& Request)`
 
 Checks the HTTP `Host` header against DNS rebinding. A malicious website can point its own domain at `127.0.0.1`, making the browser send `Host: evil.example:8093`. `Request.Headers.Find(TEXT("Host"))` returns a pointer to the list of values for that header. The function returns `true` only when there is exactly one `Host` header and it equals `127.0.0.1:8093` or `localhost:8093`.
@@ -93,9 +104,10 @@ Unreal calls this when a world starts running.
 
 1. `Super::OnWorldBeginPlay(World);` runs the parent class's version first.
 2. `if (!World.IsGameWorld() || World.GetNetMode() == NM_Client) return;` skips non-game worlds (such as editor previews) and co-op clients (only solo, host and dedicated servers serve data).
-3. Calls `ForceLoopback()`, gets Unreal's `FHttpServerModule`, and asks for a router on port 8093 (`Server.GetHttpRouter(Port, true)`). If another program already holds the port, `Router` is null, so we log a warning and return without crashing.
-4. `Router->BindRoute(...)` registers `GET /getSatiscopeInfo` and connects it to `USatiscopeServer::HandleInfo` on `this` object. The returned `FHttpRouteHandle` (`InfoRoute`) is saved so we can unbind it later.
-5. `Server.StartAllListeners();` starts listening for HTTP requests.
+3. Calls `LeaveOutOfSaveModList(World)`. Unreal runs this function before SML writes its list, at the end of the same step (`UWorld::BeginPlay`).
+4. Calls `ForceLoopback()`, gets Unreal's `FHttpServerModule`, and asks for a router on port 8093 (`Server.GetHttpRouter(Port, true)`). If `Router` is null, we log a warning and return. When another program held the port in the game test, the game itself logged `unable to bind` and ran on.
+5. `Router->BindRoute(...)` registers `GET /getSatiscopeInfo` and connects it to `USatiscopeServer::HandleInfo` on `this` object. The returned `FHttpRouteHandle` (`InfoRoute`) is saved so we can unbind it later.
+6. `Server.StartAllListeners();` starts listening for HTTP requests.
 
 ### `USatiscopeServer::Deinitialize()`
 
