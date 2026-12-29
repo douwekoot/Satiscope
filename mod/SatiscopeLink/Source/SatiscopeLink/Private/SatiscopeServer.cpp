@@ -7,8 +7,8 @@
 #include "HttpServerResponse.h"
 #include "IHttpRouter.h"
 #include "Misc/ConfigCacheIni.h"
-#include "Policies/CondensedJsonPrintPolicy.h"
-#include "Serialization/JsonWriter.h"
+#include "SatiscopeHelpers.h"
+#include "SatiscopePower.h"
 #include "UObject/UObjectHash.h"
 #include "UObject/UnrealType.h"
 
@@ -23,8 +23,9 @@ namespace
     constexpr uint32 Port = 8093;
     constexpr int32 SchemaVersion = 1;
     constexpr float CoreTickIntervalSeconds = 0.5f;
+    constexpr float FastSnapshotIntervalSeconds = 0.5f;
 
-    using FCompactJsonWriter = TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>;
+    using Satiscope::FCompactJsonWriter;
 
     // The game's DefaultEngine.ini binds every listener to all interfaces. Override our port only, in memory.
     void ForceLoopback()
@@ -117,6 +118,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     }
 
     RegisterEndpoint(TEXT("getSessionInfo"));
+    RegisterEndpoint(TEXT("getPower"));
     UpdateSessionSnapshot();
 
     TryRegisterFactoryTickHandler();
@@ -157,13 +159,29 @@ void USatiscopeServer::Deinitialize()
     Snapshots.Reset();
     InfoPayload.Reset();
     Router.Reset();
+    FastTickElapsed = 0.0f;
+    bHasFastTickRun = false;
 
     Super::Deinitialize();
 }
 
 void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float DeltaTime)
 {
-    // Data endpoints copy factory state here in later steps.
+    FastTickElapsed += DeltaTime;
+    if (bHasFastTickRun && FastTickElapsed < FastSnapshotIntervalSeconds)
+    {
+        return;
+    }
+    FastTickElapsed = 0.0f;
+    bHasFastTickRun = true;
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    PublishSnapshot(TEXT("getPower"), Satiscope::BuildPowerSnapshot(World));
 }
 
 void USatiscopeServer::RegisterEndpoint(const FString& EndpointName)

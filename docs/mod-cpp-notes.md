@@ -2,13 +2,14 @@
 
 This note explains the C++ in `mod/SatiscopeLink/` using our own files, compared with JavaScript where that helps.
 
-The mod has four source files and one manifest:
+The mod has one manifest and a small set of C++ files:
 
-- `SatiscopeLink.uplugin`: JSON manifest that tells Unreal Engine the plugin name and that it has one C++ module (`SatiscopeLink`) and no game assets.
+- `SatiscopeLink.uplugin`: JSON manifest that tells Unreal Engine the plugin name, version (`0.2.0`), and that it has one C++ module (`SatiscopeLink`) and no game assets.
 - `Source/SatiscopeLink/SatiscopeLink.Build.cs`: C# build file listing the modules our code uses (`Core`, `CoreUObject`, `Engine`, `HTTPServer`, `FactoryGame`, plus private `Json` for building JSON text). It also reads `VersionName` straight from `SatiscopeLink.uplugin` and passes it to the C++ compiler as `SATISCOPE_MOD_VERSION`, so the version only lives in one place. Adding `FactoryGame` gives our C++ code access to Satisfactory's own headers (such as `FGGameState.h`), much like adding a package to `package.json` in Node.js. Unreal automatically brings along the public modules that `FactoryGame` itself depends on, so we only had to add that one name.
 - `Source/SatiscopeLink/Private/SatiscopeLinkModule.cpp`: three lines that register the module with Unreal Engine.
-- `Source/SatiscopeLink/Public/SatiscopeServer.h`: the header file that declares our `USatiscopeServer` class.
-- `Source/SatiscopeLink/Private/SatiscopeServer.cpp`: the source file that implements what `USatiscopeServer` does.
+- `Source/SatiscopeLink/Public/SatiscopeServer.h` and `Private/SatiscopeServer.cpp`: the `USatiscopeServer` world subsystem that owns port 8093, route handles, snapshots, and tick callbacks.
+- `Source/SatiscopeLink/Private/SatiscopeHelpers.h`: tiny shared helper functions (compact JSON writer alias, safe finite numbers, `HH:MM:SS` formatting).
+- `Source/SatiscopeLink/Private/SatiscopePower.h` and `SatiscopePower.cpp`: reads power circuits from `AFGCircuitSubsystem` to build `getPower`.
 
 ## Why there are `.h` and `.cpp` files
 
@@ -65,9 +66,11 @@ JavaScript has a garbage collector that frees objects when nothing points to the
 - `const FHttpServerRequest& Request`: `HandleInfo` promises not to modify the incoming request.
 - `const TCHAR* Section`: the characters at `Section` are read-only.
 
-### `namespace`
+### `namespace` and `inline`
 
-In `SatiscopeServer.cpp`, `Port`, `ForceLoopback`, `LeaveOutOfSaveModList` and `IsLocalHost` sit inside an unnamed `namespace { ... }`. That makes them private to this `.cpp` file, like non-exported helpers in a JavaScript module.
+- An unnamed `namespace { ... }` (in `SatiscopeServer.cpp`) makes helpers private to that `.cpp` file, like non-exported helpers in a JavaScript module.
+- A named `namespace Satiscope { ... }` (in `SatiscopeHelpers.h` and `SatiscopePower.h`) groups shared functions under a prefix (`Satiscope::BuildPowerSnapshot`) so their names do not clash with Unreal or Satisfactory classes, similar to importing `import * as Satiscope from ...`.
+- `inline` on a function in a `.h` file (like `SafeNumber` and `FormatHMS` in `SatiscopeHelpers.h`) tells the linker it is fine if multiple `.cpp` files include that header and see the same function definition. Without `inline`, the linker would complain about duplicate symbols.
 
 ### `UCLASS()`, `GENERATED_BODY()`, and interfaces
 
@@ -144,9 +147,17 @@ Both check `IsLocalHost(Request)` first and return HTTP 401 (`EHttpServerRespons
 - `GameState->GetSessionName()` reads the session name; `World->IsPaused()` returns whether the world is paused.
 - It runs in `HandleCoreTick` (driven by `FTSTicker::GetCoreTicker()`) rather than `PostFactoryTick`, because the factory tick stops while the game is paused. Updating it from the core ticker keeps `IsPaused` accurate when you press Esc in solo play.
 
-### `PostFactoryTick(AFGBuildableSubsystem* Subsystem, float DeltaTime)`
+### `PostFactoryTick` and `SatiscopePower.cpp` (`getPower`)
 
-Called on the game thread right after Satisfactory finishes its multi-threaded factory tick. Because no worker threads are changing machines at this moment, it is safe to read factory state and publish finished JSON copies to `Snapshots`.
+Called on the game thread right after Satisfactory finishes its multi-threaded factory tick. Because no worker threads are changing machines at this moment, it is safe to read factory state and publish finished JSON copies to `Snapshots`. We run it immediately on the first tick, then throttle fast endpoints to every 0.5 seconds (`FastTickElapsed`) so we do not rebuild JSON 30 times a second.
+
+`BuildPowerSnapshot(World)` builds the `getPower` JSON array, one entry per power circuit group:
+
+- `AFGCircuitSubsystem::mCircuits` is `private`, so we look it up as an `FMapProperty` via Unreal's reflection (`FindFProperty<FMapProperty>`) and walk it with `FScriptMapHelper`. That is the map version of the array reflection in `LeaveOutOfSaveModList`.
+- `Cast<UFGPowerCircuit>(RawCircuit)` checks at runtime whether a circuit is a power circuit (returning `nullptr` if not, like `instanceof` in JavaScript).
+- Circuits are grouped by `GetCircuitGroupID()` into a `TMap<int32, TArray<UFGPowerCircuit*>>` and sorted with a small lambda (`[](const UFGPowerCircuit& A, const UFGPowerCircuit& B) { ... }`, like `.sort((a, b) => ...)` in JavaScript).
+- Every `UFGPowerCircuit` in a group holds the group's totals (`PowerProduction`, `PowerConsumed`, `PowerCapacity`, `PowerMaxConsumed` in MW; `BatteryCapacity` in MWh; `BatteryInput`/`BatteryOutput` in MW). `BatteryPercent` divides stored energy by capacity and scales to `0..100`, guarding against division by zero when a grid has no batteries (`BatteryCapacity == 0`).
+- `SafeNumber` turns `NaN` or infinity into `0` before writing JSON, because Unreal's `TJsonWriter` would otherwise emit invalid JSON. `FormatHMS` converts seconds from `GetTimeToBatteriesEmpty()` and `GetTimeToBatteriesFull()` into `"HH:MM:SS"`.
 
 ## From world load to answer sent
 

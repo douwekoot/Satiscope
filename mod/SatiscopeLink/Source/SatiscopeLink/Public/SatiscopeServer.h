@@ -42,4 +42,6 @@ private:
 
     TWeakObjectPtr<AFGBuildableSubsystem> RegisteredBuildableSubsystem;
     FTSTicker::FDelegateHandle CoreTickerHandle;
+    float FastTickElapsed = 0.0f;
+    bool bHasFastTickRun = false;
 };
