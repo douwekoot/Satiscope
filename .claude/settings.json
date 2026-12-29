@@ -14,5 +14,18 @@
       "Bash(git push origin main:*)",
       "Bash(git push origin --delete:*)"
     ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/*; do f=\"$d/.claude/skills/satiscope-roadmap/check.mjs\"; if [ -f \"$f\" ]; then node \"$f\"; exit; fi; done",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
   }
 }

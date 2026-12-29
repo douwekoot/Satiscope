@@ -4,7 +4,7 @@ Rules that every agent (Claude, Antigravity, others) follows. CLAUDE.md holds th
 
 ## Roadmap order
 
-Solo, Multiplayer, Server and public launch are done. 1.0.0 is released and the repo is public since 2026-12-25. What comes next is in `docs/roadmap.md`.
+Solo, Multiplayer, Server and public launch are done. 1.0.0 is released and the repo is public since 2026-12-25. 2.0 is next: the plan is in `docs/roadmap.md`, and the statuses are on the roadmap page.
 
 ## Working rules
 
@@ -14,6 +14,7 @@ Solo, Multiplayer, Server and public launch are done. 1.0.0 is released and the 
 - Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity does not wait and continues on a Claude model (Sonnet 5.6 unless the task needs more). Paid overages stay off unless Douwe says so.
 - Commit and push to `dev` without asking once `npm test` and `npm run web:build` pass. `.claude/settings.json` allows `git push origin dev` and denies force pushes and pushes to other branches. Auto mode can still ask for Douwe's OK on a push, because its own classifier is separate from these rules. When it asks, Douwe approves once on the card in that thread. A cloud session that cannot push there pushes the `claude/` branch its environment requires and says which commit needs merging.
 - Library APIs: before writing code, config or review comments that depend on an exact API of Electron (IPC, preload, BrowserWindow security flags, packaging), Ant Design (ConfigProvider tokens, props, deprecations), React, Vite or another npm package in `package.json`, check it with Context7 (`resolve-library-id`, then `query-docs`). Read `package.json` first and target the pinned version. Ask one concept at a time, at most 3 calls per question. If Context7 lacks the library or version, say so and use web search. Never invent an API. Skip it for Satiscope's own code, for FRM endpoints and Satisfactory data (use the repo and the FRM reference files), and for plain language features and general design questions.
+- Set your roadmap task's status when you start, get stuck or finish, with the `satiscope-roadmap` skill. Antigravity can't reach the page, so it puts the task id and new status in its workboard post, and Claude updates the page.
 - Bugs found while playing or testing go in `docs/bugs.md`.
 - The weekly untested-features routine is in `docs/test-slot.md`. No new feature thread starts until the last list is ticked.
 - Merges (including into dev), releases, deletes, new public artifacts and anything else public need Douwe's typed OK.

@@ -4,10 +4,10 @@ Once a week Douwe tries the features that have never been tested on a real game.
 
 ## Routine
 
-1. Build the list. Take every roadmap item marked done in `docs/roadmap.md` that no one has tried yet, plus every open entry in `docs/bugs.md` marked fixed but not confirmed.
+1. Build the list. Take every task marked done on the roadmap page, or in `docs/roadmap-archive.md`, that no one has tried yet, plus every open entry in `docs/bugs.md` marked fixed but not confirmed.
 2. Write one checklist per feature: what to open, what should happen, what counts as a failure. Use demo data (`npm run demo`) where the game is not needed.
 3. Douwe ticks the list. Anything that fails goes into `docs/bugs.md`.
-4. Ticked items are marked tested in the roadmap.
+4. The note on a ticked task's roadmap entry says that it is tested.
 
 ## Rules
 

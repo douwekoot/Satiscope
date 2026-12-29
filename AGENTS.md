@@ -21,9 +21,9 @@ Before changing anything, read the root [`CLAUDE.md`](CLAUDE.md) and follow its 
 ## Project docs
 
 - Project rules (cloud development, who does what, library docs, copy, design, game safety, parked items): [`docs/agent-context.md`](docs/agent-context.md).
-- What is done, open and next: [`docs/roadmap.md`](docs/roadmap.md).
+- The 2.0 plan: [`docs/roadmap.md`](docs/roadmap.md). Statuses live on the roadmap page. Update your task there with the [`satiscope-roadmap`](.claude/skills/satiscope-roadmap/SKILL.md) skill. Without access to the page, name the task id and its new status in your report.
 - Settled decisions: [`docs/decisions.md`](docs/decisions.md). Don't re-ask them.
-- Update the roadmap and decisions in the same change that finishes or settles something.
+- Update your task's status when you start, get stuck or finish. Update the decisions in the same change that settles something.
 - Commit messages carry no model name, no `Co-Authored-By` line and no session link.
 - Set both author and committer of every commit to `Douwe Koot <62713696+douwekoot@users.noreply.github.com>`.
 - Bug list: [`docs/bugs.md`](docs/bugs.md). Weekly test routine: [`docs/test-slot.md`](docs/test-slot.md).
