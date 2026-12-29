@@ -1,5 +1,6 @@
 #include "SatiscopeServer.h"
 
+#include "FGGameState.h"
 #include "HttpPath.h"
 #include "HttpServerModule.h"
 #include "HttpServerRequest.h"

@@ -8,6 +8,6 @@ public class SatiscopeLink : ModuleRules
         CppStandard = CppStandardVersion.Cpp20;
         DefaultBuildSettings = BuildSettingsVersion.Latest;
 
-        PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "HTTPServer" });
+        PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "HTTPServer", "FactoryGame" });
     }
 }

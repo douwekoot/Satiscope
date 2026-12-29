@@ -5,7 +5,7 @@ This note explains the C++ in `mod/SatiscopeLink/` using our own files, compared
 The mod has four source files and one manifest:
 
 - `SatiscopeLink.uplugin`: JSON manifest that tells Unreal Engine the plugin name and that it has one C++ module (`SatiscopeLink`) and no game assets.
-- `Source/SatiscopeLink/SatiscopeLink.Build.cs`: C# build file listing the four Unreal modules our code uses (`Core`, `CoreUObject`, `Engine`, `HTTPServer`).
+- `Source/SatiscopeLink/SatiscopeLink.Build.cs`: C# build file listing the modules our code uses (`Core`, `CoreUObject`, `Engine`, `HTTPServer`, `FactoryGame`). Adding `FactoryGame` gives our C++ code access to Satisfactory's own headers (such as `FGGameState.h`), much like adding a package to `package.json` in Node.js. Unreal automatically brings along the public modules that `FactoryGame` itself depends on, so we only had to add that one name.
 - `Source/SatiscopeLink/Private/SatiscopeLinkModule.cpp`: three lines that register the module with Unreal Engine.
 - `Source/SatiscopeLink/Public/SatiscopeServer.h`: the header file that declares our `USatiscopeServer` class.
 - `Source/SatiscopeLink/Private/SatiscopeServer.cpp`: the source file that implements what `USatiscopeServer` does.
@@ -121,7 +121,7 @@ Unreal calls this when the world shuts down (for example returning to the main m
 Called on a `GET /getSatiscopeInfo` request.
 
 1. Builds a JSON response (`{"mod":"0.1.0","schema":1}`) with content type `application/json`.
-2. If `IsLocalHost(Request)` is false, replaces it with an empty `text/plain` response and status code `Denied` (HTTP 403).
+2. If `IsLocalHost(Request)` is false, replaces it with an empty `text/plain` response and status code `Denied` (HTTP 401).
 3. Calls `OnComplete(MoveTemp(Response))` to send the response and returns `true` to tell Unreal the request was handled.
 
 ## From world load to answer sent
