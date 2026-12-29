@@ -22,4 +22,7 @@ namespace Satiscope
 
     // Builds GET /getVehicles from AFGVehicleSubsystem. Returns false if the subsystem is missing.
     bool BuildVehiclesSnapshot(UWorld* World, FString& OutJson);
+
+    // Builds GET /getDrone from AFGDroneSubsystem. Returns false if the subsystem is missing.
+    bool BuildDroneSnapshot(UWorld* World, FString& OutJson);
 }

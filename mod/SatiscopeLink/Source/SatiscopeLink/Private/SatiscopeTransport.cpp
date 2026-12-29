@@ -1,6 +1,7 @@
 #include "SatiscopeTransport.h"
 
 #include "Buildables/FGBuildableCircuitSwitch.h"
+#include "Buildables/FGBuildableDroneStation.h"
 #include "Buildables/FGBuildableElevator.h"
 #include "Buildables/FGBuildablePriorityPowerSwitch.h"
 #include "Buildables/FGBuildableRailroadStation.h"
@@ -8,6 +9,10 @@
 #include "Buildables/FGCentralStorageContainer.h"
 #include "FGBuildableSubsystem.h"
 #include "FGCharacterPlayer.h"
+#include "FGDroneMovementComponent.h"
+#include "FGDroneStationInfo.h"
+#include "FGDroneSubsystem.h"
+#include "FGDroneVehicle.h"
 #include "FGFreightWagon.h"
 #include "FGPlayerState.h"
 #include "FGRailroadSubsystem.h"
@@ -773,6 +778,109 @@ namespace Satiscope
             }
             WriteInventorySummary(*Writer, TEXT("Inventory"), StorageInv);
             WriteInventorySummary(*Writer, TEXT("FuelInventory"), FuelInv);
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
+    }
+
+    namespace
+    {
+        FString DroneFlyingModeToString(EDroneFlyingMode Mode)
+        {
+            switch (Mode)
+            {
+            case EDroneFlyingMode::DFM_None: return TEXT("None");
+            case EDroneFlyingMode::DFM_Flying: return TEXT("Flying");
+            case EDroneFlyingMode::DFM_Travel: return TEXT("Travelling");
+            default: return TEXT("None");
+            }
+        }
+
+        FString DroneStationNameOf(const AFGBuildableDroneStation* Station)
+        {
+            if (!IsValid(Station))
+            {
+                return FString();
+            }
+            if (const AFGDroneStationInfo* Info = Station->GetInfo())
+            {
+                return Info->GetBuildingTag_Implementation();
+            }
+            return FString();
+        }
+    }
+
+    bool BuildDroneSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGDroneSubsystem* DroneSub = World ? AFGDroneSubsystem::Get(World) : nullptr;
+        if (!DroneSub)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getDrone: AFGDroneSubsystem not found."));
+            }
+            return false;
+        }
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (AFGDroneVehicle* Drone : DroneSub->GetAllDrones())
+        {
+            if (!IsValid(Drone))
+            {
+                continue;
+            }
+
+            const FString ClassName = ClassNameOf(Drone->GetClass());
+            FString Name = Drone->mDisplayName.ToString();
+            if (Name.IsEmpty())
+            {
+                Name = TEXT("Drone");
+            }
+
+            AFGBuildableDroneStation* Home = Drone->GetHomeStation();
+            const FString HomeName = DroneStationNameOf(Home);
+            AFGDroneStationInfo* PairedInfo = (IsValid(Home) && Home->GetInfo()) ? Home->GetInfo()->GetPairedStation() : nullptr;
+            const bool bHasPaired = IsValid(PairedInfo);
+            const FString PairedName = bHasPaired ? PairedInfo->GetBuildingTag_Implementation() : FString();
+            const FString DestName = DroneStationNameOf(Drone->GetCurrentDestinationStation());
+
+            double FlyingSpeedKmH = 0.0;
+            double MaxSpeedKmH = 0.0;
+            FString FlyingMode = TEXT("None");
+            if (const UFGDroneMovementComponent* Move = Drone->GetDroneMovementComponent())
+            {
+                // Unreal velocity is cm/s -> km/h (* 0.036).
+                FlyingSpeedKmH = SafeNumber(Move->GetVelocity().Size() * 0.036);
+                MaxSpeedKmH = SafeNumber(static_cast<double>(Move->GetMaxSpeed()) * 0.036);
+                FlyingMode = DroneFlyingModeToString(Move->GetFlyingMode());
+            }
+
+            TArray<FInventorySummaryEntry> Inv;
+            CollectInventorySummary(Drone->GetStorageInventory(), Inv);
+
+            Writer->WriteObjectStart();
+            Writer->WriteValue(TEXT("ID"), Drone->GetName());
+            Writer->WriteValue(TEXT("Name"), Name);
+            Writer->WriteValue(TEXT("ClassName"), ClassName);
+            WriteLocationFull(*Writer, TEXT("location"), Drone->GetActorLocation(), Drone->GetActorRotation());
+            WriteNullableString(*Writer, TEXT("HomeStation"), HomeName);
+            WriteNullableString(*Writer, TEXT("PairedStation"), PairedName);
+            Writer->WriteValue(TEXT("HasPairedStation"), bHasPaired);
+            WriteNullableString(*Writer, TEXT("CurrentDestination"), DestName);
+            Writer->WriteValue(TEXT("FlyingSpeed"), FlyingSpeedKmH);
+            Writer->WriteValue(TEXT("MaxSpeed"), MaxSpeedKmH);
+            Writer->WriteValue(TEXT("CurrentFlyingMode"), FlyingMode);
+            WriteInventorySummary(*Writer, TEXT("Inventory"), Inv);
             Writer->WriteObjectEnd();
         }
 
