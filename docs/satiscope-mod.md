@@ -2,7 +2,7 @@
 
 Our own mod, without the mod loader (SML), to give live data for everything with nothing to set up. It replaces Ficsit Remote Monitoring (FRM) once proven. Chosen for 2.0 (Douwe, 2026-12-28). FRM stays supported until then. Publishing it anywhere needs Douwe's OK.
 
-Status: first test passed on 2026-12-28. Compiled and packaged for Windows (Steam and Epic Shipping) on 2026-12-29; in-game gate test (`mod-gate`) is next. C++ walkthrough in [`docs/mod-cpp-notes.md`](mod-cpp-notes.md).
+Status: compiled and packaged for Windows (Steam and Epic Shipping) on 2026-12-29. Partial `mod-gate` passed on 2026-12-29 (loads without SML, answers `200` on `127.0.0.1:8093` only, refuses foreign `Host`, and saves stay unmarked); remaining launches are waiting on a Steam `WaitingPrevProcess` blocker (`GameInputRawInputProxy.exe`) plus manual pause/reload checks. C++ walkthrough in [`docs/mod-cpp-notes.md`](mod-cpp-notes.md).
 
 ## Conditions (Douwe, 2026-12-28)
 
@@ -20,7 +20,18 @@ Run with `mod/probe.mjs`, using plugin folders without code, other mods moved as
 - Loading that save without the plugin shows no warning.
 - A plugin whose code is missing stops the game: an error box at start, then the game exits.
 
-Still to check with the compiled mod: the save stays unmarked, and an old build behaves like the missing code did.
+Still to check with the compiled mod: an old build behaves like the missing code did (belongs to `mod-guard`).
+
+## Compiled mod gate test (2026-12-29, game `++FactoryGame+rel-main-1.2.6-CL-588266`, Engine `5.6.1`)
+
+Run with the packaged `SatiscopeLink-Windows.zip` in `FactoryGame/Mods/SatiscopeLink` on `ModTest_probe`, all 19 other mods (including SML and FRM) moved aside.
+
+- **Test 1 (loads without SML):** passed. `FactoryGame.log` logged `LogPluginManager: Mounting Mod plugin SatiscopeLink` and `LogHttpListener: Created new HttpListener on 127.0.0.1:8093`. (`LogSatiscope` itself only logs on port conflict in 0.1.0.)
+- **Test 2 (`127.0.0.1:8093/getSatiscopeInfo`):** passed. Answered `HTTP/1.1 200` with `{"mod":"0.1.0","schema":1}`.
+- **Test 3 (loopback binding only):** passed. `Get-NetTCPConnection -LocalPort 8093 -State Listen` showed `127.0.0.1:8093` only; requests to all four non-loopback IPv4 addresses timed out.
+- **Test 4 (no extra listener opened by `StartAllListeners()`):** partially verified from `FactoryGame.log`: `LogHttpServerModule: Starting all listeners...` opened only `127.0.0.1:8093`; the game's other TCP listen port `::8888` was `LogReliableMessaging: Server streaming socket bound to port 8888`. Live no-mod port snapshot pending.
+- **Test 5 (`Host` check):** passed. `Host: evil.example:8093` returned `HTTP/1.1 401` (`EHttpServerResponseCodes::Denied`, empty body); `Host: localhost:8093` returned `HTTP/1.1 200` with `{"mod":"0.1.0","schema":1}` (confirms case-insensitive `Host` lookup works).
+- **Test 8 (save unmarked):** part 1 passed. Autosave `ModTest_autosave_1.sav` written while `SatiscopeLink` was loaded checked `Marked as modded: no`, `Mods in the save: none` (`node mod/probe.mjs check`). Part 2 (loading `ModTest_autosave_1.sav` without the mod) and Tests 6 (paused), 7 (5x in-game reload), 9 (alongside SML and other mods) and 10 (port 8093 already held) are still to run: after clean game exit (`LogExit: Exiting`), Windows's `GameInputRawInputProxy.exe` stayed alive under Steam's tracked process tree for AppID 526870, causing Steam to fail subsequent `-applaunch` attempts with `AppError_16` (`WaitingPrevProcess`).
 
 ## Plan
 

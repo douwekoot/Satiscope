@@ -112,6 +112,24 @@ Called on a `GET /getSatiscopeInfo` request.
 2. If `IsLocalHost(Request)` is false, replaces it with an empty `text/plain` response and status code `Denied` (HTTP 403).
 3. Calls `OnComplete(MoveTemp(Response))` to send the response and returns `true` to tell Unreal the request was handled.
 
+## From world load to answer sent
+
+Here is the full sequence inside the game when a world opens, answers a request, and closes:
+
+1. **World loads -> `OnWorldBeginPlay(UWorld& World)`**: Unreal creates one `USatiscopeServer` instance for the loaded `UWorld` and calls `OnWorldBeginPlay`. It checks that this is a real game world with authority (not a co-op client), writes the in-memory loopback override for port `8093`, asks `FHttpServerModule` for a router on port `8093`, binds `GET /getSatiscopeInfo` to `HandleInfo` (`BindRoute`), and calls `StartAllListeners()`.
+2. **Request arrives -> `HandleInfo(Request, OnComplete)`**: Unreal's HTTP listener accepts a TCP connection on `127.0.0.1:8093`, parses the HTTP headers, and invokes the handler registered by `BindRoute`. `HandleInfo` checks `IsLocalHost(Request)` (rejecting non-localhost `Host` headers with HTTP `401` via `EHttpServerResponseCodes::Denied`), builds the JSON response, hands ownership of the `TUniquePtr` to `OnComplete(MoveTemp(Response))`, and returns `true`.
+3. **World closes -> `Deinitialize()`**: When you return to the main menu, load another save, or exit the game, Unreal destroys the `UWorld` and calls `Deinitialize()` on our subsystem. Our code calls `Router->UnbindRoute(InfoRoute)` and `Router.Reset()`.
+
+### Why `Deinitialize()` must let go manually
+
+In JavaScript, closing a page or dropping a reference lets the garbage collector clean things up later. In C++ inside Unreal, `FHttpServerModule` lives for the whole lifetime of the game process, **longer than a single `UWorld`**. When we call `BindRoute`, the HTTP server stores a callback pointing at `this` (`USatiscopeServer`).
+
+If `Deinitialize()` did not call `UnbindRoute(InfoRoute)` and `Router.Reset()`:
+
+- The route would stay registered on port 8093 after the world closed.
+- The next world load would bind a second handler, or a request arriving during a reload could hit a destroyed world's subsystem.
+- Calling `Router.Reset()` releases our `TSharedPtr` reference without calling `StopAllListeners()`, so any listeners owned by the game itself keep running.
+
 ## Compile errors met on the first build
 
 None. Both `FactoryEditor` (Win64 Development) and the Alpakit Shipping package (`FactoryGameSteam` and `FactoryGameEGS`) compiled and linked `SatiscopeLink` with zero errors and zero warnings in our files.
