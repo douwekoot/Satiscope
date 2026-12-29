@@ -68,7 +68,7 @@ npm run flow:check         # factory simulator against the newest save: predicte
 npm run flow:suggest       # rebuild suggestions for the newest save, ranked by predicted gain (reads files only; --save, --state, --docs, --top, --seconds, --json)
 npm run watch              # autostart watcher (src/autostart.js)
 npm run app                # desktop app: Electron window on the map, starts or reuses the companion; from source it
-                           # rebuilds web/ on change (scripts/dev-app.js), reloads the window and restarts its own companion on src/ changes
+                           # rebuilds web/ on change (scripts/dev-app.js), reloads the window and restarts its own companion on src/ changes (not while sharing is on)
 npm run app:once           # the same window without watching
 npm run app:icon           # redraw electron/icon.png + icon.ico
 npm run app:build          # portable exe in dist/ (electron-builder, config in package.json "build", asar off)

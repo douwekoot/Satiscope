@@ -261,7 +261,7 @@ export async function startCore(o = {}) {
                 file: demo || !USER_DIR ? null : path.join(USER_DIR, 'share.json'),
                 opts: o.share,
                 saveOptions: demo || !settingsFile ? null : (s) => saveSetting(settingsFile, 'share', s),
-                tunnel: new Tunnel({command: o.share?.cloudflared, resolve: () => cloudflared.verifiedPath()}),
+                tunnel: new Tunnel({command: o.share?.cloudflared, resolve: () => cloudflared.verifiedPath(), log: (m) => log(m)}),
             },
             friendFactories: new FriendFactories({
                 file: demo || !USER_DIR ? null : path.join(USER_DIR, 'friend-factories.json'),

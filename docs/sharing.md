@@ -30,6 +30,9 @@ Satiscope starts and stops `cloudflared` with the **Sharing** switch. If it is n
 Cloudflare Tunnel** on the **Multiplayer** page. If the tunnel stops by itself, the page shows where the connection breaks
 and has a **Start tunnel** button.
 
+Cloudflare can take up to 20 minutes to publish a new address. The page says **Waiting** until the address works, and then
+shows the link. Leave sharing on while it waits: turning it off and on gets another address and starts the wait over.
+
 - Satiscope asks GitHub for the newest release and shows its version and size. Nothing is downloaded until you confirm.
 - The program comes from `github.com/cloudflare/cloudflared`. Its size, SHA-256 checksum and Cloudflare's signature are
   checked before it is kept.

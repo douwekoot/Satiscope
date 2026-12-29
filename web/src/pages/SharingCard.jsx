@@ -222,6 +222,7 @@ function tunnelState({info, on, address, looking, cf}) {
     if (cf.info.busy === 'removing') return {text: 'Removing', busy: true};
     if (!on || address) return {};
     if (t.state === 'starting') return {text: 'Starting', busy: true};
+    if (t.state === 'waiting') return {text: 'Waiting', busy: true, wait: t.message};
     if (t.found !== true && !cf.info.installed) return looking ? {text: 'Checking', busy: true} : {bad: true, text: 'Not installed', install: true};
     return {bad: true, text: 'Stopped', start: true};
 }
@@ -296,7 +297,7 @@ export function ShareCard({s}) {
                                     <Typography.Text type="secondary">Anyone with the link</Typography.Text>
                                     <Flex gap={8} align="center" className="shlink">
                                         <Input readOnly disabled={!address} value={everyone?.link ?? ''} aria-label="Link for everyone"
-                                               placeholder={!on ? 'Sharing is off' : everyone?.lost ? 'Press Copy link to get the link' : 'Getting the link'}/>
+                                               placeholder={!on ? 'Sharing is off' : !address ? 'No link yet' : everyone?.lost ? 'Press Copy link to get the link' : 'Getting the link'}/>
                                         <Segmented aria-label="Anyone with the link" value={info.guestAccess ?? 'read'} disabled={!on}
                                                    options={[{label: 'Viewer', value: 'read'}, {label: 'Editor', value: 'board'}]}
                                                    onChange={(access) => s.act('/api/share/guests', {access})}/>
@@ -307,6 +308,7 @@ export function ShareCard({s}) {
                                 </Flex>
                             )}
                     {why ? <span role="alert">{why}</span> : null}
+                    {step.wait ? <span className="sub" role="status">{step.wait}</span> : null}
                     {info.directoryError ? (
                         <span role="status"><ExclamationCircleFilled className="attn" aria-hidden="true"/> {info.directoryError}</span>
                     ) : null}

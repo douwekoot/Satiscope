@@ -48,7 +48,7 @@ Host routes on the main port: `GET /api/share` returns `{guestAccess, on, port, 
 - `POST /api/share/revoke`: `{id}`.
 - `POST /api/share/options`: any of `showInventory`, `autoOffHours` (0 to 72), `expiryDays` (1 to 30), `port`. `cloudflared` names a program to run, so it is set in the settings file only and `400` here.
 - `POST /api/share/discord`: `{url}` sets the Discord webhook, `{url: null}` removes it. `409` without Discord support, `400` for a bad address.
-- `POST /api/share/tunnel`: `{action: start|stop|check}`. `409` when sharing is off or no tunnel program is set up. `tunnel` in `GET /api/share` is `{state: stopped|starting|running|notfound|error, found, url, message}`.
+- `POST /api/share/tunnel`: `{action: start|stop|check}`. `409` when sharing is off or no tunnel program is set up. `tunnel` in `GET /api/share` is `{state: stopped|starting|waiting|running|notfound|error, found, url, message}`. `waiting` means that cloudflared runs but its address doesn't work yet. `url` and `address` stay null until it does.
 
 Factories friends share with you (`src/friendfactories.js`). An item is `{id, name, host, addedAt, state}`; `state` is `open`, `closed` (not shared now), `gone` (the link was removed) or `null` (not checked yet). The POST routes take same-origin JSON.
 

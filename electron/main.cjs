@@ -20,6 +20,7 @@ const {app, BrowserWindow, Menu, Tray, Notification, shell, dialog, screen, sess
 const {toastFor, SseParser} = require('./notify.cjs');
 const {cornerPosition, circleRects} = require('./overlaywin.cjs');
 const {quitCommand} = require('./quitscript.cjs');
+const {restartWhenNotSharing} = require('./devrestart.cjs');
 const {linkIn} = require('./friendlink.cjs');
 const {spawn} = require('node:child_process');
 const {parseArgs} = require('node:util');
@@ -290,17 +291,20 @@ async function ensureCompanion() {
 
 // ---- live reload (from source only) ----
 // A rebuilt web app (public/app, written by `vite build --watch`, see scripts/dev-app.js) reloads the window; a change
-// in src/ restarts the companion when this app started it, then reloads.
+// in src/ restarts the companion when this app started it, then reloads. While sharing is on that restart waits.
+async function sharingOn() {
+    const res = await fetch(`${ORIGIN}/api/share`, {signal: AbortSignal.timeout(2000)});
+    return res.ok && (await res.json()).on === true;
+}
+
 function watchSource() {
     if (app.isPackaged) return;
     let timer = null;
     let restart = false;
-    const fire = () => {
-        timer = null;
-        const doRestart = restart;
-        restart = false;
-        const reload = () => { if (win && !win.isDestroyed()) win.webContents.reloadIgnoringCache(); };
-        if (!doRestart || !companion) return reload();
+    const reload = () => { if (win && !win.isDestroyed()) win.webContents.reloadIgnoringCache(); };
+    const restartCompanion = () => {
+        if (quitting) return;
+        if (!companion) return reload();
         console.log('[app] source changed, restarting the companion');
         const old = companion;
         companion = null;
@@ -314,6 +318,14 @@ function watchSource() {
             reload();
         });
         old.kill();
+    };
+    const askRestart = restartWhenNotSharing({sharing: sharingOn, restart: restartCompanion, log: (m) => console.log(`[app] ${m}`)});
+    const fire = () => {
+        timer = null;
+        const doRestart = restart;
+        restart = false;
+        if (doRestart && companion) askRestart();
+        else reload();
     };
     const hit = (isSrc) => (_e, name) => {
         if (isSrc && !/\.(js|json)$/.test(String(name || ''))) return;
