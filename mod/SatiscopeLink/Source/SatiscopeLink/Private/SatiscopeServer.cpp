@@ -143,6 +143,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getDrone"));
     RegisterEndpoint(TEXT("getDroneStation"));
     RegisterEndpoint(TEXT("getTruckStation"));
+    RegisterEndpoint(TEXT("getResourceSink"));
     SlicedJobs.Add(Satiscope::CreateFluidsJob());
     SlicedJobs.Add(Satiscope::CreateFactoryJob());
     SlicedJobs.Add(Satiscope::CreateGeneratorsJob());
@@ -268,6 +269,10 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
         if (Satiscope::BuildTruckStationSnapshot(World, Json))
         {
             PublishSnapshot(TEXT("getTruckStation"), MoveTemp(Json));
+        }
+        if (Satiscope::BuildResourceSinkSnapshot(World, Json))
+        {
+            PublishSnapshot(TEXT("getResourceSink"), MoveTemp(Json));
         }
     }
 

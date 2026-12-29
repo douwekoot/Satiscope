@@ -31,4 +31,7 @@ namespace Satiscope
 
     // Builds GET /getTruckStation from AFGVehicleSubsystem. Returns false if the subsystem is missing.
     bool BuildTruckStationSnapshot(UWorld* World, FString& OutJson);
+
+    // Builds GET /getResourceSink from AFGResourceSinkSubsystem. Returns false if the subsystem is missing.
+    bool BuildResourceSinkSnapshot(UWorld* World, FString& OutJson);
 }

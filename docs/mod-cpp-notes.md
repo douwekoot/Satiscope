@@ -228,6 +228,7 @@ Large factories have thousands of pipes and machines, so copying everything in o
 - `BuildDroneSnapshot` (`getDrone`) asks `AFGDroneSubsystem::GetAllDrones()` every 0.5 seconds, reading home/paired/destination station tags through `AFGDroneStationInfo`, drone speed (`GetVelocity().Size() * 0.036` -> `km/h`), `GetFlyingMode()`, and cargo via `GetStorageInventory()`.
 - `BuildDroneStationSnapshot` (`getDroneStation`) walks `AFGDroneSubsystem::GetAllStations()` every 2 seconds, combining `AFGDroneStationInfo` (`GetDroneStatus()`, `Native_GetActiveFuelInfo()`, `GetAverageTotalIncomingItemRate()`, `GetAverageTotalOutgoingItemRate()`, `GetAverageRoundTripTime()`) with the buildable's `FuelInventory`, `InputInventory`, and `OutputInventory`.
 - `BuildTruckStationSnapshot` (`getTruckStation`) walks `AFGVehicleSubsystem::GetDockingStations()` every 2 seconds, reading `AFGDockingStationIdentifier` for name and `GetStationStatus()`, plus `AFGBuildableDockingStation` for `GetIsInLoadMode()`, `GetItemTransferRate()` (`items/s`), `GetMaximumStackTransferRate()` (`stacks/s`), `GetVehicleFuelConsumptionRate()` (`fuel items/s`), and fuel/cargo inventories.
+- `BuildResourceSinkSnapshot` (`getResourceSink`) reads `AFGResourceSinkSubsystem` on `EResourceSinkTrack::RST_Default` every 2 seconds (`GetNumTotalPoints`, `GetNumCoupons`, `GetNumPointsToNextCoupon`, and `GetProgressionTowardsNextCoupon() * 100` for `0..100%`).
 
 ## From world load to answer sent
 

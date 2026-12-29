@@ -20,6 +20,7 @@
 #include "FGRailroadTimeTable.h"
 #include "FGRailroadVehicle.h"
 #include "FGRailroadVehicleMovementComponent.h"
+#include "FGResourceSinkSubsystem.h"
 #include "FGTrain.h"
 #include "FGTrainStationIdentifier.h"
 #include "SatiscopeHelpers.h"
@@ -1107,6 +1108,50 @@ namespace Satiscope
             Writer->WriteObjectEnd();
         }
 
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
+    }
+
+    bool BuildResourceSinkSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGResourceSinkSubsystem* Sink = World ? AFGResourceSinkSubsystem::Get(World) : nullptr;
+        if (!Sink)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getResourceSink: AFGResourceSinkSubsystem not found."));
+            }
+            return false;
+        }
+
+        const EResourceSinkTrack Track = EResourceSinkTrack::RST_Default;
+        const int64 TotalPoints = Sink->GetNumTotalPoints(Track);
+        const int32 NumCoupons = Sink->GetNumCoupons();
+        const int64 PointsToCoupon = Sink->GetNumPointsToNextCoupon(Track);
+        const double Percent = SafeNumber(static_cast<double>(Sink->GetProgressionTowardsNextCoupon(Track)) * 100.0);
+        const TArray<int32> GraphPoints = Sink->GetGlobalPointHistory(Track);
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+        Writer->WriteObjectStart();
+        Writer->WriteValue(TEXT("Name"), FString(TEXT("A.W.E.S.O.M.E.")));
+        Writer->WriteValue(TEXT("TotalPoints"), TotalPoints);
+        Writer->WriteValue(TEXT("NumCoupon"), NumCoupons);
+        Writer->WriteValue(TEXT("PointsToCoupon"), PointsToCoupon);
+        Writer->WriteValue(TEXT("Percent"), Percent);
+        Writer->WriteArrayStart(TEXT("GraphPoints"));
+        for (int32 Pt : GraphPoints)
+        {
+            Writer->WriteValue(Pt);
+        }
+        Writer->WriteArrayEnd();
+        Writer->WriteObjectEnd();
         Writer->WriteArrayEnd();
         Writer->Close();
         OutJson = MoveTemp(Out);
