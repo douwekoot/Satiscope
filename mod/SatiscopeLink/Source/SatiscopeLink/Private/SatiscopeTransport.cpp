@@ -889,4 +889,122 @@ namespace Satiscope
         OutJson = MoveTemp(Out);
         return true;
     }
+
+    namespace
+    {
+        FString DroneStatusToString(EDroneStatus Status)
+        {
+            switch (Status)
+            {
+            case EDroneStatus::EDS_NO_DRONE: return TEXT("No Drone");
+            case EDroneStatus::EDS_DOCKED: return TEXT("Docked");
+            case EDroneStatus::EDS_LOADING: return TEXT("Loading");
+            case EDroneStatus::EDS_TAKEOFF: return TEXT("Takeoff");
+            case EDroneStatus::EDS_EN_ROUTE: return TEXT("En Route");
+            case EDroneStatus::EDS_DOCKING: return TEXT("Docking");
+            case EDroneStatus::EDS_UNLOADING: return TEXT("Unloading");
+            case EDroneStatus::EDS_NOT_ENOUGH_FUEL: return TEXT("Not Enough Fuel");
+            case EDroneStatus::EDS_CANNOT_UNLOAD: return TEXT("Cannot Unload");
+            default: return TEXT("No Drone");
+            }
+        }
+    }
+
+    bool BuildDroneStationSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGDroneSubsystem* DroneSub = World ? AFGDroneSubsystem::Get(World) : nullptr;
+        if (!DroneSub)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getDroneStation: AFGDroneSubsystem not found."));
+            }
+            return false;
+        }
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (AFGDroneStationInfo* Info : DroneSub->GetAllStations())
+        {
+            if (!IsValid(Info))
+            {
+                continue;
+            }
+            AFGBuildableDroneStation* Station = Info->GetStation();
+
+            const FString ID = IsValid(Station) ? Station->GetName() : Info->GetName();
+            const FString ClassName = IsValid(Station) ? ClassNameOf(Station->GetClass()) : ClassNameOf(Info->GetClass());
+            FString Name = Info->GetBuildingTag_Implementation();
+            if (Name.IsEmpty() && IsValid(Station))
+            {
+                Name = Station->mDisplayName.ToString();
+            }
+            if (Name.IsEmpty())
+            {
+                Name = ClassName;
+            }
+
+            const FVector Loc = IsValid(Station) ? Station->GetActorLocation() : Info->GetStationLocation();
+            const FRotator Rot = IsValid(Station) ? Station->GetActorRotation() : FRotator::ZeroRotator;
+
+            AFGDroneStationInfo* Paired = Info->GetPairedStation();
+            const FString PairedName = IsValid(Paired) ? Paired->GetBuildingTag_Implementation() : FString();
+
+            TArray<FInventorySummaryEntry> FuelInv;
+            TArray<FInventorySummaryEntry> InputInv;
+            TArray<FInventorySummaryEntry> OutputInv;
+            if (IsValid(Station))
+            {
+                CollectInventorySummary(Station->GetFuelInventory(), FuelInv);
+                CollectInventorySummary(Station->GetInputInventory(), InputInv);
+                CollectInventorySummary(Station->GetOutputInventory(), OutputInv);
+            }
+
+            Writer->WriteObjectStart();
+            Writer->WriteValue(TEXT("ID"), ID);
+            Writer->WriteValue(TEXT("Name"), Name);
+            Writer->WriteValue(TEXT("ClassName"), ClassName);
+            WriteLocationFull(*Writer, TEXT("location"), Loc, Rot);
+            WriteNullableString(*Writer, TEXT("PairedStation"), PairedName);
+            Writer->WriteValue(TEXT("DroneStatus"), DroneStatusToString(Info->GetDroneStatus()));
+
+            const FFGDroneFuelInformation* FuelInfo = Info->Native_GetActiveFuelInfo();
+            if (FuelInfo && FuelInfo->FuelItemDescriptor)
+            {
+                Writer->WriteObjectStart(TEXT("ActiveFuel"));
+                WriteNullableString(*Writer, TEXT("FuelName"), ItemNameOf(FuelInfo->FuelItemDescriptor));
+                Writer->WriteValue(TEXT("EstimatedFuelCostRate"), SafeNumber(FuelInfo->EstimatedFuelCostRate));
+                Writer->WriteObjectEnd();
+            }
+            else if (TSubclassOf<UFGItemDescriptor> ActiveFuelType = Info->GetDroneActiveFuelType())
+            {
+                Writer->WriteObjectStart(TEXT("ActiveFuel"));
+                WriteNullableString(*Writer, TEXT("FuelName"), ItemNameOf(ActiveFuelType));
+                Writer->WriteValue(TEXT("EstimatedFuelCostRate"), 0.0);
+                Writer->WriteObjectEnd();
+            }
+            else
+            {
+                Writer->WriteNull(TEXT("ActiveFuel"));
+            }
+
+            Writer->WriteValue(TEXT("AvgIncRate"), SafeNumber(Info->GetAverageTotalIncomingItemRate()));
+            Writer->WriteValue(TEXT("AvgOutRate"), SafeNumber(Info->GetAverageTotalOutgoingItemRate()));
+            Writer->WriteValue(TEXT("AvgRndTrip"), FormatHMS(Info->GetAverageRoundTripTime()));
+            WriteInventorySummary(*Writer, TEXT("FuelInventory"), FuelInv);
+            WriteInventorySummary(*Writer, TEXT("InputInventory"), InputInv);
+            WriteInventorySummary(*Writer, TEXT("OutputInventory"), OutputInv);
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
+    }
 }
