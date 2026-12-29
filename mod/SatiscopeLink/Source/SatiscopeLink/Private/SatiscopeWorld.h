@@ -16,4 +16,7 @@ namespace Satiscope
 
     // Creates the sliced job that builds GET /getHypertube (hypertube segments, refreshed every 15 s).
     TUniquePtr<ISlicedJob> CreateHypertubeJob();
+
+    // Creates the sliced job that builds GET /getCables (power lines, refreshed every 15 s).
+    TUniquePtr<ISlicedJob> CreateCablesJob();
 }

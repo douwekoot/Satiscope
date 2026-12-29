@@ -4,8 +4,10 @@
 #include "Buildables/FGBuildablePipeHyper.h"
 #include "Buildables/FGBuildablePipeline.h"
 #include "Buildables/FGBuildableRailroadTrack.h"
+#include "Buildables/FGBuildableWire.h"
 #include "Components/SplineComponent.h"
 #include "FGBuildableSubsystem.h"
+#include "FGCircuitConnectionComponent.h"
 #include "FGConnectionComponent.h"
 #include "FGLightweightBuildableSubsystem.h"
 #include "FGSplineBuildableInterface.h"
@@ -328,6 +330,120 @@ namespace Satiscope
             bool bLoggedMissing = false;
             bool bLoggedLightweight = false;
         };
+        struct FCableRow
+        {
+            FString ID;
+            FString Name;
+            FString ClassName;
+            FVector Loc0 = FVector::ZeroVector;
+            FVector Loc1 = FVector::ZeroVector;
+        };
+
+        class FCablesSlicedJob final : public ISlicedJob
+        {
+        public:
+            FCablesSlicedJob()
+                : ISlicedJob(TEXT("getCables"), StaticLayerRefreshSeconds)
+            {
+            }
+
+        protected:
+            virtual void ResetWorkBuffers() override
+            {
+                Rows.Reset();
+            }
+
+            virtual bool BeginCopy(UWorld* World) override
+            {
+                static bool bLoggedMissing = false;
+                static bool bLoggedLightweight = false;
+                ResetWorkBuffers();
+                Queue.Reset();
+
+                AFGBuildableSubsystem* Buildables = World ? AFGBuildableSubsystem::Get(World) : nullptr;
+                if (!Buildables)
+                {
+                    if (!bLoggedMissing)
+                    {
+                        bLoggedMissing = true;
+                        UE_LOG(LogSatiscope, Warning, TEXT("getCables: AFGBuildableSubsystem not found."));
+                    }
+                    return false;
+                }
+
+                WarnIfUnexpectedLightweight(World, AFGBuildableWire::StaticClass(), TEXT("getCables"), bLoggedLightweight);
+
+                TArray<AFGBuildableWire*> Wires;
+                Buildables->GetTypedBuildable<AFGBuildableWire>(Wires);
+                Queue.Reserve(Wires.Num());
+                for (AFGBuildableWire* Wire : Wires)
+                {
+                    if (IsValid(Wire))
+                    {
+                        Queue.Add(Wire);
+                    }
+                }
+                Rows.Reserve(Queue.Num());
+                return true;
+            }
+
+            virtual void ProcessItem(UObject* Obj) override
+            {
+                AFGBuildableWire* Wire = Cast<AFGBuildableWire>(Obj);
+                if (!Wire)
+                {
+                    return;
+                }
+
+                FVector L0 = Wire->GetConnectionLocation(0);
+                FVector L1 = Wire->GetConnectionLocation(1);
+                if (const UFGCircuitConnectionComponent* C0 = Wire->GetConnection(0))
+                {
+                    L0 = C0->GetComponentLocation();
+                }
+                if (const UFGCircuitConnectionComponent* C1 = Wire->GetConnection(1))
+                {
+                    L1 = C1->GetComponentLocation();
+                }
+
+                FCableRow Row;
+                Row.ID = Wire->GetName();
+                Row.ClassName = ClassNameOf(Wire->GetClass());
+                Row.Name = Wire->mDisplayName.ToString();
+                if (Row.Name.IsEmpty())
+                {
+                    Row.Name = Row.ClassName;
+                }
+                Row.Loc0 = L0;
+                Row.Loc1 = L1;
+                Rows.Add(MoveTemp(Row));
+            }
+
+            virtual FString FinishCopy() override
+            {
+                FString Out;
+                TSharedRef<FCompactJsonWriter> Writer =
+                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+                Writer->WriteArrayStart();
+                for (const FCableRow& R : Rows)
+                {
+                    Writer->WriteObjectStart();
+                    Writer->WriteValue(TEXT("ID"), R.ID);
+                    Writer->WriteValue(TEXT("Name"), R.Name);
+                    Writer->WriteValue(TEXT("ClassName"), R.ClassName);
+                    WriteLocationXYZ(*Writer, TEXT("location0"), R.Loc0);
+                    WriteLocationXYZ(*Writer, TEXT("location1"), R.Loc1);
+                    Writer->WriteObjectEnd();
+                }
+                Writer->WriteArrayEnd();
+                Writer->Close();
+                ResetWorkBuffers();
+                return Out;
+            }
+
+        private:
+            TArray<FCableRow> Rows;
+        };
     }
 
     TUniquePtr<ISlicedJob> CreateBeltsJob()
@@ -348,5 +464,10 @@ namespace Satiscope
     TUniquePtr<ISlicedJob> CreateHypertubeJob()
     {
         return MakeUnique<TSplineLayerSlicedJob<AFGBuildablePipeHyper>>(TEXT("getHypertube"));
+    }
+
+    TUniquePtr<ISlicedJob> CreateCablesJob()
+    {
+        return MakeUnique<FCablesSlicedJob>();
     }
 }
