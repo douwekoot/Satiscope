@@ -51,7 +51,7 @@ Still to check with the compiled mod: the save stays unmarked, and an old build 
 
 1. Set up the build and compile. The mod goes in the starter project's `Mods/` folder and is packaged with Alpakit.
 2. Gate: loads without SML, save unmarked, port on 127.0.0.1 only, `Host` check, pause and world reload safe.
-3. Field list per endpoint with units, and a contract test. Record missing fixtures through the companion.
+3. Field list per endpoint with units, and a contract test: [`docs/data-contract.md`](data-contract.md) and `src/contract.js` (done). Record missing fixtures through the companion.
 4. `getSessionInfo`, `getPower`, sliced `getFactory`, then the rest, then long polling.
 5. Companion: one source per session (mod, else FRM, else save).
 6. Item icons: `src/icons.js` copies them from FRM's folder, so find another source.

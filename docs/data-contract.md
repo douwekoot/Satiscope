@@ -1,0 +1,349 @@
+# Data contract
+
+Every FRM endpoint and field that Satiscope reads, with types, units, required flags and readers. The machine-readable contract and validator (`checkAnswer`) live in [`src/contract.js`](../src/contract.js) and are tested in [`test/contract.test.js`](../test/contract.test.js).
+
+Our own mod (`mod/SatiscopeLink`) must answer with these endpoint names, JSON shapes, units and IDs. Extra fields are ignored.
+
+## Actor IDs (mod vs save)
+
+Satiscope matches live objects to saves (for power networks, pins, areas, Flow simulation and Work items) by `ID`.
+
+- In saves (`src/save.js`, `src/savefacts.js`), an object's `ID` is its `instanceName` with the `Persistent_Level:PersistentLevel.` prefix stripped, such as `Build_SmelterMk1_C_2146958926`, `BP_Train_C_2145904911` or `Char_Player_C_2147426834`.
+- In Unreal Engine, that matches `Actor->GetName()` for actors in `PersistentLevel`.
+- Power circuits use the game's integer circuit numbers (`CircuitID`, `CircuitGroupID`, `AssociatedCircuits`, `Primary`, `Secondary`), with `-1` when unwired.
+
+## Fixture coverage and missing recordings
+
+Satiscope reads **28 endpoints** (17 fast endpoints in `src/poller.js`, 11 static map layers in `src/server.js` and `src/serverfeed.js`).
+
+| Fixture status | Count | Endpoints |
+|---|---|---|
+| Recorded from real FRM | 8 | `getFactory`, `getGenerators`, `getPlayer`, `getPower`, `getProdStats`, `getStorageInv`, `getTrainStation`, `getTrains` |
+| Written from FRM docs (unproven) | 5 | `getVehicles`, `getDrone`, `getDroneStation`, `getTruckStation`, `getResourceSink` |
+| No fixture | 15 | Fast: `getExtractor`, `getElevators`, `getSwitches`, `getSessionInfo`. Static: `getBelts`, `getPipes`, `getTrainRails`, `getHypertube`, `getCables`, `getPowerPoles`, `getResourceNode`, `getHyperEntrance`, `getPowerSlug`, `getArtifacts`, `getDropPod` |
+
+### Proposal for recording missing fixtures through the companion
+
+To capture missing endpoints safely without querying FRM beside the companion:
+
+1. Add an explicit CLI option on the companion (for example `npm start -- --record-fixtures <out-dir>`), run once while the game is open and no other companion is running.
+2. Fetch one cycle of `FAST_ENDPOINTS` and `STATIC_ENDPOINTS` sequentially through the companion's existing `FrmSource.fetch` queue (`#inTurn`), never concurrently.
+3. Strip personal data before writing: replace `SessionName` and player `Name` values with generic labels (`DemoWorld`, `Player1`, ...) and trim large arrays (such as `getBelts`) to a representative slice while keeping every field shape.
+4. Run `checkAnswer` on every recorded file before saving so field mismatches surface immediately.
+
+## Unknown units and unproven fields
+
+- **Unknown units:**
+  - `getPlayer.Speed`: `0` in the recorded fixture and not labelled with a unit in code.
+  - `getVehicles.FuelConsumption`: unproven against real FRM (`0.05` in the doc-based fixture).
+  - `getTruckStation.TransferRate`, `MaxTransferRate`, `FuelRate`: unproven against real FRM (`0`, `2` and `0.05` in the doc-based fixture; `2` looks like stacks/s rather than items/min).
+- **Unproven endpoints:** `getVehicles`, `getDrone`, `getDroneStation`, `getTruckStation`, `getResourceSink` (field names come from FRM docs, not live recordings).
+- **Fields read in code without a recorded fixture:** all fields of the 15 endpoints with no fixture (`getExtractor` including `PowerShards` and `Recipe`, `getElevators` including `FloorStops[].Height`, `getSwitches` including `SwitchTag`/`Priority`/`Primary`/`Secondary`, `getSessionInfo`, and all 11 static map layers), plus all fields of the 5 unproven endpoints above.
+
+## Fast endpoints (17)
+
+### `getPower` (list, recorded fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `CircuitGroupID` | number | none | seen in a fixture | yes | no | `analysis.js`, `areas.js` |
+| `PowerProduction` | number | MW | seen in code | yes | no | `analysis.js`, `powercause.js` |
+| `PowerConsumed` | number | MW | seen in code | yes | no | `analysis.js` |
+| `PowerCapacity` | number | MW | seen in code | yes | no | `analysis.js`, `powercause.js` |
+| `PowerMaxConsumed` | number | MW | seen in code | yes | no | `analysis.js` |
+| `FuseTriggered` | boolean | none | seen in a fixture | yes | no | `analysis.js` |
+| `BatteryPercent` | number | percent (0-100) | seen in code | no | no | `analysis.js`, `powercause.js` |
+| `BatteryCapacity` | number | MWh | seen in code | no | no | `analysis.js`, `areas.js` |
+| `BatteryInput` | number | MW | seen in code | no | no | `analysis.js` |
+| `BatteryOutput` | number | MW | seen in code | no | no | `analysis.js` |
+| `BatteryTimeEmpty` | string | HH:MM:SS | seen in a fixture | no | yes | `analysis.js`, `alerts.js` |
+| `AssociatedCircuits` | array | none | seen in a fixture | no | no | `analysis.js`, `areas.js`, `powercause.js` |
+| `AssociatedCircuits[]` | number | none | seen in a fixture | no | no | `analysis.js`, `areas.js`, `powercause.js` |
+
+### `getProdStats` (list, recorded fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `Name` | string | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js`, `doctor.js`, `serverwatch.js`, `demolines.js` |
+| `ClassName` | string | none | seen in a fixture | no | yes | `analysis.js` |
+| `CurrentProd` | number | per min | seen in code | yes | no | `analysis.js`, `geometry.js`, `doctor.js`, `serverwatch.js`, `demolines.js` |
+| `MaxProd` | number | per min | seen in code | yes | no | `geometry.js`, `demolines.js` |
+| `CurrentConsumed` | number | per min | seen in code | yes | no | `analysis.js`, `geometry.js`, `doctor.js`, `serverwatch.js` |
+| `MaxConsumed` | number | per min | seen in code | yes | no | `geometry.js`, `doctor.js` |
+| `Type` | string | none | seen in a fixture | no | yes | `doctor.js` |
+
+### `getFactory` (list, recorded fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js`, `doctor.js` |
+| `Name` | string | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js`, `doctor.js` |
+| `location` | object | none | seen in code | yes | no | `geometry.js`, `doctor.js` |
+| `location.x` | number | cm | seen in code | yes | no | `geometry.js`, `doctor.js` |
+| `location.y` | number | cm | seen in code | yes | no | `geometry.js`, `doctor.js` |
+| `location.z` | number | cm | seen in code | no | no | `geometry.js`, `doctor.js` |
+| `Recipe` | string | none | seen in a fixture | no | yes | `analysis.js`, `geometry.js`, `doctor.js`, `recipes.js` |
+| `production` | array-or-json-string | none | seen in a fixture | no | no | `geometry.js`, `doctor.js`, `recipes.js` |
+| `production[].Name` | string | none | seen in a fixture | no | yes | `geometry.js`, `doctor.js`, `recipes.js` |
+| `production[].CurrentProd` | number | per min | seen in code | no | no | `doctor.js` |
+| `production[].MaxProd` | number | per min | seen in code | no | no | `geometry.js`, `doctor.js`, `recipes.js` |
+| `ingredients` | array-or-json-string | none | seen in a fixture | no | no | `geometry.js`, `doctor.js`, `recipes.js` |
+| `ingredients[].Name` | string | none | seen in a fixture | no | yes | `geometry.js`, `doctor.js`, `recipes.js` |
+| `ingredients[].CurrentConsumed` | number | per min | seen in code | no | no | `doctor.js` |
+| `ingredients[].MaxConsumed` | number | per min | seen in code | no | no | `geometry.js`, `doctor.js`, `recipes.js` |
+| `InputInventory` | array | none | seen in code | no | no | `doctor.js` |
+| `InputInventory[].Name` | string | none | seen in code | no | yes | `doctor.js` |
+| `InputInventory[].Amount` | number | items or m3 | seen in code | no | no | `doctor.js` |
+| `InputInventory[].MaxAmount` | number | items or m3 | seen in code | no | no | `doctor.js` |
+| `OutputInventory` | array | none | seen in code | no | no | `analysis.js`, `geometry.js`, `doctor.js` |
+| `OutputInventory[].Name` | string | none | seen in code | no | yes | `analysis.js`, `geometry.js`, `doctor.js` |
+| `OutputInventory[].Amount` | number | items or m3 | seen in code | no | no | `analysis.js`, `geometry.js`, `doctor.js` |
+| `OutputInventory[].MaxAmount` | number | items or m3 | seen in code | no | no | `analysis.js`, `geometry.js`, `doctor.js` |
+| `Productivity` | number | percent (0-100) | seen in code | yes | no | `analysis.js`, `geometry.js`, `doctor.js` |
+| `ManuSpeed` | number | percent (0-250) | seen in code | no | no | `geometry.js`, `doctor.js`, `recipes.js` |
+| `IsConfigured` | boolean | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js`, `doctor.js` |
+| `IsProducing` | boolean | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js`, `doctor.js`, `powercause.js`, `serverwatch.js` |
+| `IsPaused` | boolean | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js`, `doctor.js`, `powercause.js` |
+| `PowerInfo` | object | none | seen in code | no | yes | `analysis.js`, `geometry.js`, `doctor.js`, `powercause.js` |
+| `PowerInfo.CircuitID` | number | none | seen in code | no | no | `analysis.js`, `geometry.js`, `doctor.js`, `powercause.js` |
+| `PowerInfo.CircuitGroupID` | number | none | seen in code | no | no | `analysis.js`, `geometry.js`, `doctor.js`, `powercause.js` |
+| `PowerInfo.PowerConsumed` | number | MW | seen in code | no | no | `geometry.js` |
+| `PowerInfo.MaxPowerConsumed` | number | MW | seen in code | no | no | `geometry.js` |
+
+### `getExtractor` (list, no fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in code | yes | no | `geometry.js`, `doctor.js` |
+| `Name` | string | none | seen in code | yes | no | `geometry.js`, `doctor.js` |
+| `location` | object | none | seen in code | yes | no | `geometry.js`, `doctor.js` |
+| `location.x`, `.y`, `.z` | number | cm | seen in code | x, y yes; z no | no | `geometry.js`, `doctor.js` |
+| `Recipe` | string | none | seen in code | no | yes | `geometry.js` |
+| `production` | array-or-json-string | none | seen in code | no | no | `geometry.js` |
+| `production[].Name` | string | none | seen in code | no | yes | `geometry.js` |
+| `production[].CurrentProd`, `.MaxProd` | number | per min | seen in code | no | no | `geometry.js` |
+| `OutputInventory` | array | none | seen in code | no | no | `geometry.js`, `doctor.js` |
+| `OutputInventory[].Name`, `.Amount`, `.MaxAmount` | string / number | items or m3 | seen in code | no | Name yes | `geometry.js`, `doctor.js` |
+| `Productivity` | number | percent (0-100) | seen in code | yes | no | `geometry.js` |
+| `ManuSpeed` | number | percent (0-250) | seen in code | no | no | `geometry.js` |
+| `PowerShards` | number | count | seen in code | no | no | `geometry.js` |
+| `IsConfigured` | boolean | none | seen in code | yes | no | `geometry.js` |
+| `IsProducing` | boolean | none | seen in code | yes | no | `geometry.js`, `powercause.js` |
+| `IsPaused` | boolean | none | seen in code | yes | no | `geometry.js`, `powercause.js` |
+| `PowerInfo` (`.CircuitID`, `.CircuitGroupID`, `.PowerConsumed`, `.MaxPowerConsumed`) | object / number | none / MW | seen in code | no | PowerInfo yes | `geometry.js`, `doctor.js`, `powercause.js` |
+
+### `getGenerators` (list, recorded fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in a fixture | yes | no | `geometry.js`, `doctor.js` |
+| `Name` | string | none | seen in a fixture | yes | no | `geometry.js`, `fuel.js`, `doctor.js` |
+| `location` (`.x`, `.y`, `.z`) | object / number | cm | seen in code | x, y yes; z no | no | `geometry.js`, `doctor.js` |
+| `IsPaused` | boolean | none | seen in a fixture | no | no | `fuel.js` |
+| `LoadPercentage` | number | percent (0-100) | seen in a fixture | yes | no | `geometry.js`, `fuel.js`, `doctor.js` |
+| `CurrentPotential` | number | percent (0-250) | seen in a fixture | no | no | `fuel.js`, `doctor.js` |
+| `ProductionCapacity` | number | MW | seen in a fixture | yes | no | `geometry.js`, `fuel.js`, `doctor.js` |
+| `DefaultProductionCapacity` | number | MW | seen in a fixture | no | no | `doctor.js` |
+| `PowerProductionPotential` | number | MW | seen in a fixture | no | no | `doctor.js` |
+| `FuelResource` | string | none | seen in a fixture | no | yes | `fuel.js` |
+| `Supplement` (`.Name`, `.CurrentConsumed`, `.MaxConsumed`, `.Amount`, `.Capacity`) | object / string / number | m3/min and m3 | seen in a fixture | no | Supplement/Name yes | `fuel.js`, `doctor.js` |
+| `NuclearWarning` | string | none | seen in a fixture | no | yes | `doctor.js` |
+| `AvailableFuel` (`.Name`, `.Amount`) | array-or-json-string | MJ | seen in code | no | Name yes | `fuel.js` |
+| `FuelInventory` (`.Name`, `.Amount`, `.MaxAmount`) | array-or-json-string | items or m3 | seen in code | no | Name yes | `fuel.js`, `doctor.js` |
+| `WasteInventory` (`.Name`, `.Amount`, `.MaxAmount`) | array | items or m3 | seen in code | no | Name yes | `doctor.js` |
+| `PowerInfo` (`.CircuitID`) | object / number | none | seen in code | no | PowerInfo yes | `geometry.js`, `doctor.js` |
+
+### `getStorageInv` (list, recorded fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js`, `areas.js` |
+| `Name` | string | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js` |
+| `location` (`.x`, `.y`, `.z`) | object / number | cm | seen in code | x, y yes; z no | no | `geometry.js` |
+| `Inventory` (`.Name`, `.Amount`, `.MaxAmount`) | array-or-json-string | items or m3 | seen in code | Inventory yes | Name yes | `analysis.js`, `geometry.js`, `areas.js` |
+| `Slots` | number | count | seen in a fixture | no | no | `analysis.js`, `geometry.js` |
+| `SlotsUsed` | number | count | seen in a fixture | no | no | `analysis.js`, `geometry.js` |
+
+### `getTrains` (list, recorded fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js`, `trainnames.js` |
+| `Name` | string | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js`, `trainnames.js` |
+| `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `geometry.js` |
+| `ForwardSpeed` | number | km/h | seen in a fixture | no | no | `analysis.js`, `geometry.js` |
+| `TrainStation` | string | none | seen in a fixture | no | yes | `analysis.js`, `geometry.js` |
+| `Derailed` | boolean | none | seen in a fixture | no | no | `analysis.js`, `geometry.js` |
+| `PendingDerail` | boolean | none | seen in a fixture | no | no | `analysis.js`, `geometry.js` |
+| `Status` | string | none | seen in a fixture | no | yes | `analysis.js`, `geometry.js` |
+| `Docking` | string | none | seen in a fixture | no | yes | `analysis.js`, `geometry.js` |
+| `TimeTable` (`.StationName`) | array / string | none | seen in a fixture | no | StationName yes | `geometry.js` |
+
+### `getTrainStation` (list, recorded fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in a fixture | yes | no | `geometry.js` |
+| `Name` | string | none | seen in a fixture | yes | no | `geometry.js` |
+| `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `geometry.js` |
+
+### `getPlayer` (list, recorded fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in a fixture | yes | no | `geometry.js` |
+| `Name` | string | none | seen in a fixture | yes | no | `geometry.js`, `players.js` |
+| `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `geometry.js` |
+| `location.rotation` | number | degrees | seen in a fixture | no | no | `geometry.js` |
+| `Online` | boolean | none | seen in a fixture | yes | no | `geometry.js`, `players.js` |
+| `PlayerHP` | number | HP (0-100) | seen in a fixture | no | no | `geometry.js` |
+| `Dead` | boolean | none | seen in a fixture | no | no | `geometry.js` |
+| `Speed` | number | unknown | unknown | no | no | `geometry.js` |
+| `Inventory` (`.Name`, `.Amount`) | array | items or m3 | seen in code | no | Name yes | `geometry.js` |
+
+### `getElevators` (list, no fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in code | no | no | `savesource.js` |
+| `Name` | string | none | seen in code | no | yes | `savesource.js` |
+| `location` (`.x`, `.y`, `.z`) | object / number | cm | seen in code | yes | no | `areas.js` |
+| `FloorStops` | array | none | seen in code | yes | no | `areas.js` |
+| `FloorStops[].Name` | string | none | seen in code | no | yes | `areas.js` |
+| `FloorStops[].Height` | number | cm | seen in code | yes | no | `areas.js` |
+
+### `getSwitches` (list, no fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in code | yes | no | `geometry.js` |
+| `Name` | string | none | seen in code | no | yes | `geometry.js`, `powercause.js` |
+| `ClassName` | string | none | seen in code | no | yes | `geometry.js` |
+| `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `geometry.js`, `areas.js` |
+| `SwitchTag` | string | none | seen in code | no | yes | `geometry.js`, `powercause.js` |
+| `Priority` | number | none | seen in code | no | no | `geometry.js` |
+| `IsOn` | boolean | none | seen in code | yes | no | `geometry.js`, `powercause.js` |
+| `Primary` | number | none | seen in code | no | yes | `geometry.js`, `powercause.js` |
+| `Secondary` | number | none | seen in code | no | yes | `geometry.js`, `powercause.js` |
+
+### `getSessionInfo` (object or list, no fixture)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `SessionName` | string | none | seen in code | yes | yes | `poller.js`, `core.js`, `server.js`, `serverfeed.js`, `autostart.js` |
+| `IsPaused` | boolean | none | seen in code | yes | no | `core.js` |
+
+### `getVehicles` (list, from FRM docs — unproven)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | from FRM docs | yes | no | `vehicles.js` |
+| `Name`, `ClassName` | string | none | from FRM docs | no | yes | `vehicles.js` |
+| `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `vehicles.js` |
+| `PathName`, `NextStop`, `AutoPilotStatus`, `Driver` | string | none | from FRM docs | no | yes | `vehicles.js` |
+| `Route` (`.Name`) | array / string | none | from FRM docs | no | Name yes | `vehicles.js` |
+| `NextStopIndex` | number | none | from FRM docs | no | no | `vehicles.js` |
+| `IsCurrentlyDocking`, `Airborne`, `Autopilot`, `HasFuel` | boolean | none | from FRM docs | no | no | `vehicles.js` |
+| `ForwardSpeed` | number | km/h | from FRM docs | no | no | `vehicles.js` |
+| `FuelConsumption` | number | unknown | unknown | no | no | `vehicles.js` |
+| `Inventory`, `FuelInventory` (`.Name`, `.Amount`, `.MaxAmount`) | array | items or m3 | seen in code | no | Name yes | `vehicles.js` |
+
+### `getDrone` (list, from FRM docs — unproven)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | from FRM docs | yes | no | `vehicles.js` |
+| `Name` | string | none | from FRM docs | no | yes | `vehicles.js` |
+| `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `vehicles.js` |
+| `HomeStation`, `PairedStation`, `CurrentDestination`, `CurrentFlyingMode` | string | none | from FRM docs | no | yes | `vehicles.js` |
+| `HasPairedStation` | boolean | none | from FRM docs | no | no | `vehicles.js` |
+| `FlyingSpeed` | number | km/h | from FRM docs | no | no | `vehicles.js` |
+| `Inventory` (`.Name`, `.Amount`, `.MaxAmount`) | array | items or m3 | seen in code | no | Name yes | `vehicles.js` |
+
+### `getDroneStation` (list, from FRM docs — unproven)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID`, `Name` | string | none | from FRM docs | yes | no | `vehicles.js` |
+| `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `vehicles.js` |
+| `PairedStation`, `DroneStatus` | string | none | from FRM docs | no | yes | `vehicles.js` |
+| `ActiveFuel` (`.FuelName`, `.EstimatedFuelCostRate`) | object / string / number | per min | from FRM docs | no | object/FuelName yes | `vehicles.js` |
+| `AvgIncRate`, `AvgOutRate` | number | per min | from FRM docs | no | no | `vehicles.js` |
+| `AvgRndTrip` | string | HH:MM:SS | from FRM docs | no | yes | `vehicles.js` |
+| `FuelInventory`, `InputInventory`, `OutputInventory` (`.Name`, `.Amount`, `.MaxAmount`) | array | items or m3 | seen in code | no | Name yes | `vehicles.js` |
+
+### `getTruckStation` (list, from FRM docs — unproven)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID`, `Name` | string | none | from FRM docs | yes | no | `vehicles.js` |
+| `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `vehicles.js` |
+| `LoadMode`, `StationStatus` | string | none | from FRM docs | no | yes | `vehicles.js` |
+| `TransferRate`, `MaxTransferRate`, `FuelRate` | number | unknown | unknown | no | no | `vehicles.js` |
+| `FuelInventory`, `Inventory` (`.Name`, `.Amount`, `.MaxAmount`) | array | items or m3 | seen in code | no | Name yes | `vehicles.js` |
+
+### `getResourceSink` (list, from FRM docs — unproven)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `TotalPoints` | number | points | from FRM docs | yes | no | `sink.js` |
+| `NumCoupon` | number | coupons | from FRM docs | yes | no | `sink.js` |
+| `PointsToCoupon` | number | points | from FRM docs | yes | no | `sink.js` |
+| `Percent` | number | percent (0-100) | from FRM docs | no | no | `sink.js` |
+
+## Static map layers (11, no fixtures)
+
+### Spline layers: `getBelts`, `getPipes`, `getTrainRails`, `getHypertube`, `getCables` (list)
+
+Every record must provide either `SplineData` (at least 2 points) or both `location0` and `location1`. All read by `src/geometry.js`.
+
+| Field | Type | Unit | Unit source | Required | Nullable | Notes |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in code | yes | no | Actor name matching save ID |
+| `Name` | string | none | seen in code | no | yes | |
+| `SplineData` (`.x`, `.y`, `.z`) | array-or-json-string | cm | seen in code | x, y yes when present | SplineData yes | Preferred polyline |
+| `location0`, `location1` (`.x`, `.y`, `.z`) | object / number | cm | seen in code | x, y yes when present | location0/1 yes | Fallback segment; `getCables` also uses `.z` |
+| `ItemsPerMinute` (`getBelts` only) | number | items/min | seen in code | no | no | Belt tier rate |
+
+### `getPowerPoles` (list)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in code | yes | no | `geometry.js` |
+| `Name` | string | none | seen in code | no | yes | `geometry.js` |
+| `location` (`.x`, `.y`, `.z`) | object / number | cm | seen in code | x, y yes; z no | no | `geometry.js` |
+
+### `getResourceNode` (list)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID`, `Name` | string | none | seen in code | yes | no | `geometry.js` |
+| `ClassName`, `Purity`, `ResourceForm`, `NodeType` | string | none | seen in code | no | yes | `geometry.js` |
+| `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `geometry.js` |
+| `Exploited` | boolean | none | seen in code | no | no | `geometry.js` |
+
+### `getHyperEntrance` (list)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in code | yes | no | `geometry.js` |
+| `Name` | string | none | seen in code | no | yes | `geometry.js` |
+| `location` (`.x`, `.y`) | object / number | cm | seen in code | yes | no | `geometry.js` |
+
+### `getPowerSlug` and `getArtifacts` (list)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in code | yes | no | `geometry.js` |
+| `Name`, `ClassName` | string | none | seen in code | no | yes | `geometry.js` (`collectKind` reads both) |
+| `location` (`.x`, `.y`, `.z`) | object / number | cm | seen in code | x, y yes; z no | no | `geometry.js` |
+
+### `getDropPod` (list)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Readers |
+|---|---|---|---|---|---|---|
+| `ID` | string | none | seen in code | yes | no | `geometry.js` |
+| `location` (`.x`, `.y`, `.z`) | object / number | cm | seen in code | x, y yes; z no | no | `geometry.js` |
+| `Opened`, `Looted` | boolean | none | seen in code | no | no | `geometry.js` |
+| `RequiredItem` (`.Name`, `.Amount`) | object / string / number | count | seen in code | no | RequiredItem/Name yes | `geometry.js` |
+| `RequiredPower` | number | MW | seen in code | no | no | `geometry.js` |
