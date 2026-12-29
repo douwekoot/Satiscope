@@ -235,7 +235,7 @@ export class Poller extends EventEmitter {
 
     /** Runs one cycle. Returns the delay before the next cycle. */
     async pollOnce() {
-        await this.beforePoll?.();
+        if (this.beforePoll) await this.beforePoll();
         const started = Date.now();
         const conn = this.connection;
         const {data, errors, away, stale} = await this.#ask(this.endpoints);

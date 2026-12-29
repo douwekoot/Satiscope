@@ -190,7 +190,7 @@ export class CompanionServer {
         this.doctorOpts = doctor;
         this.doctor = new Doctor(doctor);
         this.recipes = recipes ?? new RecipeBook();
-        // Game icons from FRM's Icons folder on disk, cached in USER_DIR/assets/icons. None under --demo and in tests.
+        // Game item icons: cached in USER_DIR/assets/icons (wiki on-demand, FRM Icons folder fallback). None under --demo and in tests.
         this.icons = icons ?? new IconStore({cacheDir: null});
         this.icons.recipes = this.recipes;
         this.saveDir = saveDir;

@@ -1,23 +1,69 @@
-// Item icons from the game, through FRM's own Icons folder.
-// FRM writes <Satisfactory>/FactoryGame/Mods/FicsitRemoteMonitoring/Icons/<ItemClass>.png (docs: "icons"). Reading that
-// folder from disk needs no request to FRM, so it cannot disturb the game. Icons are copied once to
-// USER_DIR/assets/icons and served from there, so they also show while the game is closed. Never committed.
-import {copyFile, mkdir, readFile, readdir} from 'node:fs/promises';
+// Item icons from the Satisfactory wiki (on-demand, cached locally), with FRM's local Icons folder as fallback.
+// Order: local cache (USER_DIR/assets/icons/<ItemClass>.png) -> wiki (one background job at a time, atomic temp+rename)
+// -> FRM's Icons folder on disk (read-only, never writes in the game folder and never sends an HTTP request to FRM).
+// Cache misses return null immediately so requests and startup never block; a failed lookup backs off for `missMs`.
+// Game art stays on the user's PC (docs/licences.md) and is never committed or shipped.
+import {mkdir, readFile, readdir, rename, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
 const CLASS = /^[A-Za-z0-9_]{1,80}$/;
-const FRM_ICONS = ['FactoryGame', 'Mods', 'FicsitRemoteMonitoring', 'Icons'];
-const MISS_MS = 60 * 1000;
+const WIKI_NAME = /^[A-Za-z0-9][A-Za-z0-9_.\-']{0,79}$/;
+const FRM_ICON_PATHS = [
+    ['FactoryGame', 'Mods', 'FicsitRemoteMonitoring', 'Icons'],
+    ['FactoryGame', 'Mods', 'GameFeatures', 'FicsitRemoteMonitoring', 'Icons'],
+];
+const WIKI_BASE = 'https://satisfactory.wiki.gg/images/';
+const USER_AGENT = 'Satiscope';
+const MAX_PNG_BYTES = 2 * 1024 * 1024;
+const FETCH_TIMEOUT_MS = 10 * 1000;
+export const MISS_MS = 10 * 60 * 1000;
+
+export const isPng = (buf) =>
+    Buffer.isBuffer(buf) && buf.length >= 8
+    && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47
+    && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a;
+
+/** Safe Satisfactory wiki image stem derived only from an official item display name, or null. */
+export function wikiNameOf(displayName) {
+    if (typeof displayName !== 'string') return null;
+    const stem = displayName.replace(/[™®]/g, '').trim().replace(/\s+/g, '_');
+    if (!stem || stem.includes('..') || !WIKI_NAME.test(stem)) return null;
+    return stem;
+}
+
+/** Download one item PNG from the Satisfactory wiki. Returns Buffer or null; never throws and never retries. */
+export async function fetchWikiIcon(cls, displayName, {fetchFn = fetch, timeoutMs = FETCH_TIMEOUT_MS} = {}) {
+    const stem = wikiNameOf(displayName);
+    if (!stem) return null;
+    try {
+        const res = await fetchFn(`${WIKI_BASE}${encodeURIComponent(stem)}.png`, {
+            headers: {'User-Agent': USER_AGENT},
+            signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (!res?.ok) return null;
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (!isPng(buf) || buf.length > MAX_PNG_BYTES) return null;
+        return buf;
+    } catch {
+        return null;
+    }
+}
 
 export class IconStore {
+    #tail = Promise.resolve();
+    #seq = 0;
+
     /**
-     * @param cacheDir  folder for the copies (null = no icons)
-     * @param gameDirs  Satisfactory install folders (deps.js findGameDirs)
-     * @param recipes   RecipeBook: display name -> item class
+     * @param cacheDir   folder for the cached PNGs (null = no icons)
+     * @param gameDirs   Satisfactory install folders (deps.js findGameDirs), read-only FRM fallback
+     * @param recipes    RecipeBook: display name <-> item class (refreshes automatically when recipes.items grows)
+     * @param fetchIcon  async (cls, displayName) => Buffer | null (defaults to wiki; null disables remote source)
+     * @param missMs     wait time before retrying a failed lookup
      */
-    constructor({cacheDir = null, gameDirs = [], recipes = null, now = Date.now} = {}) {
-        Object.assign(this, {cacheDir, gameDirs, recipes, now});
+    constructor({cacheDir = null, gameDirs = [], recipes = null, fetchIcon = fetchWikiIcon, missMs = MISS_MS, now = Date.now} = {}) {
+        Object.assign(this, {cacheDir, gameDirs, recipes, fetchIcon, missMs, now});
         this.miss = new Map(); // class -> time of the last miss
+        this.pending = new Set(); // classes currently queued or downloading
         this.byName = null;
         this.byNameSize = -1;
     }
@@ -25,17 +71,24 @@ export class IconStore {
     /** Item class for a class name or a display name; null when unknown. */
     classOf(key) {
         const s = String(key ?? '');
-        if (/^Desc_[A-Za-z0-9_]+_C$/.test(s)) return s;
+        if (/^Desc_[A-Za-z0-9_]+_C$/.test(s) && CLASS.test(s)) return s;
         const items = this.recipes?.items;
         if (!items) return null;
         if (!this.byName || this.byNameSize !== items.size) {
             this.byName = new Map([...items].map(([cls, i]) => [i.name, cls]));
             this.byNameSize = items.size;
         }
-        return this.byName.get(s) ?? null;
+        const cls = this.byName.get(s) ?? null;
+        return cls && CLASS.test(cls) ? cls : null;
     }
 
-    /** PNG bytes for an item (class or display name), or null. */
+    /** Official display name for a validated item class from RecipeBook, or null. */
+    displayNameOf(cls) {
+        const name = this.recipes?.items?.get(cls)?.name;
+        return typeof name === 'string' && name ? name : null;
+    }
+
+    /** PNG bytes for an item (class or display name) if cached, else null (queues one background fetch). */
     async get(key) {
         const cls = this.classOf(key);
         if (!cls || !CLASS.test(cls) || !this.cacheDir) return null;
@@ -44,20 +97,81 @@ export class IconStore {
             return await readFile(file);
         } catch { /* not cached yet */
         }
-        if (this.now() - (this.miss.get(cls) ?? -Infinity) < MISS_MS) return null;
-        for (const dir of this.gameDirs) {
-            try {
-                await mkdir(this.cacheDir, {recursive: true});
-                await copyFile(path.join(dir, ...FRM_ICONS, `${cls}.png`), file);
-                return await readFile(file);
-            } catch { /* not in this install */
-            }
-        }
-        this.miss.set(cls, this.now());
+        if (this.now() - (this.miss.get(cls) ?? -Infinity) < this.missMs) return null;
+        this.#enqueue(cls);
         return null;
     }
 
-    /** How many icons FRM has on disk and how many are cached (for the Settings page and tests). */
+    /** Resolves when all queued background fetches have settled (useful in tests and batch checks). */
+    idle() {
+        return this.#tail;
+    }
+
+    #enqueue(cls) {
+        if (this.pending.has(cls)) return;
+        this.pending.add(cls);
+        const run = this.#tail.then(() => this.#fill(cls));
+        this.#tail = run.catch(() => {});
+    }
+
+    async #fill(cls) {
+        const file = path.join(this.cacheDir, `${cls}.png`);
+        try {
+            // Another job or external cache write may have populated it meanwhile.
+            try {
+                await readFile(file);
+                return;
+            } catch { /* still missing */
+            }
+            let buf = null;
+            if (typeof this.fetchIcon === 'function') {
+                const displayName = this.displayNameOf(cls);
+                if (displayName) {
+                    try {
+                        const got = await this.fetchIcon(cls, displayName);
+                        if (Buffer.isBuffer(got) && got.length > 0 && got.length <= MAX_PNG_BYTES) buf = got;
+                    } catch { /* fall through to FRM folder */
+                    }
+                }
+            }
+            if (!buf) buf = await this.#readFrmIcon(cls);
+            if (!buf) {
+                this.miss.set(cls, this.now());
+                return;
+            }
+            await this.#writeAtomic(file, buf);
+            this.miss.delete(cls);
+        } finally {
+            this.pending.delete(cls);
+        }
+    }
+
+    async #readFrmIcon(cls) {
+        for (const dir of this.gameDirs) {
+            for (const sub of FRM_ICON_PATHS) {
+                try {
+                    const buf = await readFile(path.join(dir, ...sub, `${cls}.png`));
+                    if (buf.length > 0 && buf.length <= MAX_PNG_BYTES) return buf;
+                } catch { /* not in this install */
+                }
+            }
+        }
+        return null;
+    }
+
+    async #writeAtomic(file, buf) {
+        await mkdir(this.cacheDir, {recursive: true});
+        const tmp = `${file}.${process.pid}.${++this.#seq}.tmp`;
+        try {
+            await writeFile(tmp, buf);
+            await rename(tmp, file);
+        } catch (err) {
+            await rm(tmp, {force: true}).catch(() => {});
+            throw err;
+        }
+    }
+
+    /** How many icons are cached on disk (for the Settings page and tests). */
     async info() {
         let cached = 0;
         try {

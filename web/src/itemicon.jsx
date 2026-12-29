@@ -1,4 +1,4 @@
-// Game icon of an item, from /api/icon/<name> (src/icons.js: FRM's Icons folder, cached by the companion).
+// Game icon of an item, from /api/icon/<name> (src/icons.js: local cache, filled on demand from the wiki or FRM's Icons folder).
 // Shows nothing when the game has no icon for it, so text-only rows stay as they were.
 import {useState} from 'react';
 import {useCompanion} from './companion.jsx';
