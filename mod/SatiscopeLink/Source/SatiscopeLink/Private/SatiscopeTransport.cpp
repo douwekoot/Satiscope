@@ -366,4 +366,62 @@ namespace Satiscope
         OutJson = MoveTemp(Out);
         return true;
     }
+
+    bool BuildTrainStationSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGRailroadSubsystem* Railroad = World ? AFGRailroadSubsystem::Get(World) : nullptr;
+        if (!Railroad)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getTrainStation: AFGRailroadSubsystem not found."));
+            }
+            return false;
+        }
+
+        TArray<AFGTrainStationIdentifier*> Stations;
+        Railroad->GetAllTrainStations(Stations);
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (AFGTrainStationIdentifier* StationId : Stations)
+        {
+            if (!IsValid(StationId))
+            {
+                continue;
+            }
+            AFGBuildableRailroadStation* Station = StationId->GetStation();
+
+            Writer->WriteObjectStart();
+            const FString ID = IsValid(Station) ? Station->GetName() : StationId->GetName();
+            const FString ClassName = IsValid(Station) ? ClassNameOf(Station->GetClass()) : ClassNameOf(StationId->GetClass());
+            FString Name = StationId->GetStationName().ToString();
+            if (Name.IsEmpty())
+            {
+                Name = ClassName;
+            }
+            const FVector Loc = IsValid(Station) ? Station->GetActorLocation() : StationId->GetRealActorLocation();
+            const FRotator Rot = IsValid(Station) ? Station->GetActorRotation() : StationId->GetRealActorRotation();
+
+            Writer->WriteValue(TEXT("ID"), ID);
+            Writer->WriteValue(TEXT("Name"), Name);
+            Writer->WriteValue(TEXT("ClassName"), ClassName);
+            WriteLocationFull(*Writer, TEXT("location"), Loc, Rot);
+            if (IsValid(Station))
+            {
+                WritePowerInfo(*Writer, ReadPowerInfo(Station->GetPowerInfo()));
+            }
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
+    }
 }

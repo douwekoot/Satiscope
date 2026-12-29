@@ -10,4 +10,7 @@ namespace Satiscope
 
     // Builds GET /getTrains from AFGRailroadSubsystem. Returns false if the subsystem is missing.
     bool BuildTrainsSnapshot(UWorld* World, FString& OutJson);
+
+    // Builds GET /getTrainStation from AFGRailroadSubsystem. Returns false if the subsystem is missing.
+    bool BuildTrainStationSnapshot(UWorld* World, FString& OutJson);
 }
