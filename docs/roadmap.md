@@ -28,6 +28,7 @@ Target: 2027-01-05
 | mod-gate | Prove the compiled mod | It runs without the mod loader and next to other mods. Saves stay unmarked and open on a PC without it. It answers on 127.0.0.1 only. Pausing and reloading a world are safe. | mod-probe, mod-compile |
 | data-contract | List every field Satiscope reads | Each FRM endpoint Satiscope reads has its fields and units written down, and a test checks an answer against that list. | |
 | one-source | Use one live source at a time | The companion picks the mod, then FRM, then the save, and never mixes them. Tests cover each case. | data-contract |
+| design-rules | One design language for all pages | Douwe approved one set of rules, with the new Fluids design as the starting point. The design docs hold those rules, and new pages follow them too. | |
 
 ### 2. Same data as FRM
 
@@ -70,9 +71,9 @@ Target: 2027-01-22
 | mod-update | Update the mod automatically | After a game update Satiscope uses saves, and puts the new mod in place when it is ready. | mod-guard |
 | first-alpha | First early version of 2.0 | It is published for players who opted in, after Douwe's OK. | live-map, live-pages, mod-update |
 
-### 5. New pages
+### 5. New pages and page design
 
-In this order. Each page gets a mock-up first.
+The new pages come in this order, each with a mock-up first. The design review can run next to all other work once the design rules are agreed.
 
 Target: 2027-01-26
 
@@ -84,6 +85,7 @@ Target: 2027-01-26
 | fluids-page | Fluids page | The page is in the app and works live and from a save. | fluids-mockup, mod-rest |
 | inventory-mockup | Inventory mock-up | Douwe approved it. It shows what players carry and what the Dimensional Depot holds. | |
 | inventory-page | Inventory page | The page is in the app and works live and from a save. | inventory-mockup, mod-rest |
+| page-review | Review the design of every existing page | Each page was looked at with Douwe, and is kept or redesigned from an approved mock-up. All follow the design rules: Dashboard, Overview, Doctor, Map, Work, Power, Transport, Resources, AWESOME Sink, Multiplayer, Server, Settings, Flow, Rebuild, Timeline and the simple view. | design-rules |
 
 ### 6. Without FRM, on every platform
 
@@ -101,7 +103,7 @@ Target: 2027-01-31
 
 | Id | Task | Done when | Needs |
 |---|---|---|---|
-| beta | Beta | It is published for players who opted in, after Douwe's OK. No new features after this. | drop-frm, progression-page, fluids-page, inventory-page |
+| beta | Beta | It is published for players who opted in, after Douwe's OK. No new features after this. | drop-frm, progression-page, fluids-page, inventory-page, page-review |
 | test-day | Test day | Douwe ticked every item on the test list. | beta |
 | changelog | Changelog for 2.0 | It follows the changelog template and Douwe approved it. | beta |
 | release | Release 2.0 | Douwe published it, and the update from 1.1 works inside the app. | test-day, changelog, server-mod, linux |
