@@ -517,6 +517,38 @@ export const CONTRACT = {
 
 export const CONTRACT_ENDPOINTS = Object.keys(CONTRACT);
 
+/**
+ * Endpoints served only by our own mod (SatiscopeLink) and not by FRM.
+ * Kept separate from CONTRACT so FAST_ENDPOINTS / STATIC_ENDPOINTS / REQUIRED_ENDPOINTS never ask FRM for them.
+ */
+export const MOD_ONLY_CONTRACT = {
+    getProgression: {
+        shape: 'object',
+        category: 'mod-only',
+        fixture: 'none',
+        fields: [
+            field('SpaceElevator', 'object', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('SpaceElevator.CurrentPhase', 'object', 'none', 'from game headers', true, true, ['mod-rest']),
+            field('SpaceElevator.CurrentPhase.Number', 'number', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('SpaceElevator.CurrentPhase.Name', 'string', 'none', 'from game headers', false, true, ['mod-rest']),
+            field('SpaceElevator.CurrentPhase.LastTier', 'number', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('SpaceElevator.TargetPhase', 'object', 'none', 'from game headers', true, true, ['mod-rest']),
+            field('SpaceElevator.TargetPhase.Number', 'number', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('SpaceElevator.TargetPhase.Name', 'string', 'none', 'from game headers', false, true, ['mod-rest']),
+            field('SpaceElevator.TargetPhase.LastTier', 'number', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('SpaceElevator.Completed', 'boolean', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('SpaceElevator.Parts', 'array', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('SpaceElevator.Parts[].ClassName', 'string', 'none', 'from game headers', true, false, ['mod-rest']),
+            field('SpaceElevator.Parts[].Name', 'string', 'none', 'from game headers', false, true, ['mod-rest']),
+            field('SpaceElevator.Parts[].Needed', 'number', 'count', 'from game headers', true, false, ['mod-rest']),
+            field('SpaceElevator.Parts[].Delivered', 'number', 'count', 'from game headers', true, false, ['mod-rest']),
+            field('SpaceElevator.Parts[].Remaining', 'number', 'count', 'from game headers', true, false, ['mod-rest']),
+        ],
+    },
+};
+
+export const MOD_ONLY_ENDPOINTS = Object.keys(MOD_ONLY_CONTRACT);
+
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
 
@@ -631,12 +663,19 @@ function checkRecord(spec, record, prefix, problems) {
  */
 export function checkAnswer(endpoint, json) {
     try {
-        const spec = typeof endpoint === 'string' && Object.hasOwn(CONTRACT, endpoint) ? CONTRACT[endpoint] : null;
+        const spec = typeof endpoint === 'string'
+            ? (Object.hasOwn(CONTRACT, endpoint) ? CONTRACT[endpoint] : (Object.hasOwn(MOD_ONLY_CONTRACT, endpoint) ? MOD_ONLY_CONTRACT[endpoint] : null))
+            : null;
         if (!spec) return [`${String(endpoint)}: unknown endpoint`];
         const problems = [];
         if (spec.shape === 'list') {
             if (!Array.isArray(json)) return [`${endpoint}: expected array, got ${typeOf(json)}`];
             for (let i = 0; i < json.length; i++) checkRecord(spec, json[i], `${endpoint}[${i}]`, problems);
+            return problems;
+        }
+        if (spec.shape === 'object') {
+            if (!isPlainObject(json)) return [`${endpoint}: expected object, got ${typeOf(json)}`];
+            checkRecord(spec, json, endpoint, problems);
             return problems;
         }
         if (spec.shape === 'object-or-list') {

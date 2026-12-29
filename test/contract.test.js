@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CONTRACT, CONTRACT_ENDPOINTS, checkAnswer} from '../src/contract.js';
+import {CONTRACT, CONTRACT_ENDPOINTS, MOD_ONLY_CONTRACT, MOD_ONLY_ENDPOINTS, checkAnswer} from '../src/contract.js';
 import {FAST_ENDPOINTS} from '../src/poller.js';
 import {STATIC_ENDPOINTS} from '../src/server.js';
 import {demoStatic} from '../src/demo.js';
@@ -150,4 +150,23 @@ test('checkAnswer never throws on unknown endpoints or bad inputs', () => {
         assert.ok(Array.isArray(checkAnswer(bad, [])));
     }
     assert.deepEqual(checkAnswer('getUnknown', []), ['getUnknown: unknown endpoint']);
+});
+
+test('MOD_ONLY_CONTRACT stays separate from FRM CONTRACT and validates mod-only endpoints', () => {
+    for (const ep of MOD_ONLY_ENDPOINTS) {
+        assert.ok(!Object.hasOwn(CONTRACT, ep), `${ep} must not be in FRM CONTRACT`);
+        assert.ok(Object.hasOwn(MOD_ONLY_CONTRACT, ep));
+    }
+    const sampleProgression = {
+        SpaceElevator: {
+            CurrentPhase: {Number: 1, Name: 'Distribution Platform', LastTier: 2},
+            TargetPhase: {Number: 2, Name: 'Construction Dock', LastTier: 4},
+            Completed: false,
+            Parts: [
+                {ClassName: 'Desc_SpaceElevatorPart_1_C', Name: 'Smart Plating', Needed: 50, Delivered: 20, Remaining: 30},
+            ],
+        },
+    };
+    assert.deepEqual(checkAnswer('getProgression', sampleProgression), []);
+    assert.ok(checkAnswer('getProgression', []).some((p) => p.includes('expected object')));
 });

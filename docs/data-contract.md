@@ -347,3 +347,22 @@ Every record must provide either `SplineData` (at least 2 points) or both `locat
 | `Opened`, `Looted` | boolean | none | seen in code | no | no | `geometry.js` |
 | `RequiredItem` (`.Name`, `.Amount`) | object / string / number | count | seen in code | no | RequiredItem/Name yes | `geometry.js` |
 | `RequiredPower` | number | MW | seen in code | no | no | `geometry.js` |
+
+## Only from our mod
+
+New endpoints served only by `SatiscopeLink` (FRM does not have them). They live in `MOD_ONLY_CONTRACT` in `src/contract.js` so `checkAnswer` validates them without adding them to `FAST_ENDPOINTS`, `STATIC_ENDPOINTS`, or `REQUIRED_ENDPOINTS`.
+
+### `getProgression` (object, mod-only)
+
+| Field | Type | Unit | Unit source | Required | Nullable | Notes |
+|---|---|---|---|---|---|---|
+| `SpaceElevator` | object | none | from game headers | yes | no | From `AFGGamePhaseManager` |
+| `SpaceElevator.CurrentPhase` | object | none | from game headers | yes | yes | `Number` (phase index), `Name`, `LastTier` |
+| `SpaceElevator.TargetPhase` | object | none | from game headers | yes | yes | Next phase; `null` once all phases finish |
+| `SpaceElevator.Completed` | boolean | none | from game headers | yes | no | `GetGameIsCompleted()` |
+| `SpaceElevator.Parts` | array | none | from game headers | yes | no | From `GetRemainingPhaseCosts` (fallback `GetTargetGamePhaseCosts`) |
+| `SpaceElevator.Parts[].ClassName` | string | none | from game headers | yes | no | Item descriptor class name |
+| `SpaceElevator.Parts[].Name` | string | none | from game headers | no | yes | Display name |
+| `SpaceElevator.Parts[].Needed` | number | count | from game headers | yes | no | Total required for target phase |
+| `SpaceElevator.Parts[].Delivered` | number | count | from game headers | yes | no | `Needed - Remaining` |
+| `SpaceElevator.Parts[].Remaining` | number | count | from game headers | yes | no | Remaining to deliver |

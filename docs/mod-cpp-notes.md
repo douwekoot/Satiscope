@@ -10,6 +10,7 @@ The mod has one manifest and a small set of C++ files:
 - `Source/SatiscopeLink/Public/SatiscopeServer.h` and `Private/SatiscopeServer.cpp`: the `USatiscopeServer` world subsystem that owns port 8093, route handles, snapshots, and tick callbacks.
 - `Source/SatiscopeLink/Private/SatiscopeHelpers.h`: tiny shared helper functions (compact JSON writer alias, safe finite numbers, `HH:MM:SS` formatting).
 - `Source/SatiscopeLink/Private/SatiscopePower.h` and `SatiscopePower.cpp`: reads power circuits from `AFGCircuitSubsystem` to build `getPower`.
+- `Source/SatiscopeLink/Private/SatiscopeProgression.h` and `SatiscopeProgression.cpp`: reads progression state (Space Elevator, HUB, MAM, alternate recipes, collectibles) to build `getProgression`.
 
 ## Why there are `.h` and `.cpp` files
 
@@ -158,6 +159,14 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - Circuits are grouped by `GetCircuitGroupID()` into a `TMap<int32, TArray<UFGPowerCircuit*>>` and sorted with a small lambda (`[](const UFGPowerCircuit& A, const UFGPowerCircuit& B) { ... }`, like `.sort((a, b) => ...)` in JavaScript).
 - Every `UFGPowerCircuit` in a group holds the group's totals (`PowerProduction`, `PowerConsumed`, `PowerCapacity`, `PowerMaxConsumed` in MW; `BatteryCapacity` in MWh; `BatteryInput`/`BatteryOutput` in MW). `BatteryPercent` divides stored energy by capacity and scales to `0..100`, guarding against division by zero when a grid has no batteries (`BatteryCapacity == 0`).
 - `SafeNumber` turns `NaN` or infinity into `0` before writing JSON, because Unreal's `TJsonWriter` would otherwise emit invalid JSON. `FormatHMS` converts seconds from `GetTimeToBatteriesEmpty()` and `GetTimeToBatteriesFull()` into `"HH:MM:SS"`.
+
+### `SatiscopeProgression.cpp` (`getProgression` — Space Elevator)
+
+`BuildProgressionSnapshot(World)` runs in `PostFactoryTick` every 2 seconds (progression changes rarely).
+
+- `TSubclassOf<UFGItemDescriptor>` is a type-safe Unreal class pointer (similar to passing a constructor class like `class IronPlate` in JavaScript, except the compiler guarantees it is a subclass of `UFGItemDescriptor`).
+- `AFGGamePhaseManager::Get(World)` returns the world's Space Elevator phase manager. `GetRemainingPhaseCosts(RemainingCosts)` fills an array passed by reference (an "out parameter": in C++, functions often fill a caller-provided array instead of allocating and returning a new one). Each entry holds `TotalCost` and `RemainingCost`, so `Delivered = Needed - Remaining` without touching private fields.
+- `WriteNullableString` writes JSON `null` when an `FString` is empty, following our rule that unknown values are `null` rather than invented text.
 
 ## From world load to answer sent
 

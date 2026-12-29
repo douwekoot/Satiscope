@@ -44,4 +44,6 @@ private:
     FTSTicker::FDelegateHandle CoreTickerHandle;
     float FastTickElapsed = 0.0f;
     bool bHasFastTickRun = false;
+    float SlowTickElapsed = 0.0f;
+    bool bHasSlowTickRun = false;
 };

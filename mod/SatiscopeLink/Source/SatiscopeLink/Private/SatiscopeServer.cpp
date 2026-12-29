@@ -9,6 +9,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "SatiscopeHelpers.h"
 #include "SatiscopePower.h"
+#include "SatiscopeProgression.h"
 #include "UObject/UObjectHash.h"
 #include "UObject/UnrealType.h"
 
@@ -24,6 +25,7 @@ namespace
     constexpr int32 SchemaVersion = 1;
     constexpr float CoreTickIntervalSeconds = 0.5f;
     constexpr float FastSnapshotIntervalSeconds = 0.5f;
+    constexpr float SlowSnapshotIntervalSeconds = 2.0f;
 
     using Satiscope::FCompactJsonWriter;
 
@@ -119,6 +121,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
 
     RegisterEndpoint(TEXT("getSessionInfo"));
     RegisterEndpoint(TEXT("getPower"));
+    RegisterEndpoint(TEXT("getProgression"));
     UpdateSessionSnapshot();
 
     TryRegisterFactoryTickHandler();
@@ -161,27 +164,35 @@ void USatiscopeServer::Deinitialize()
     Router.Reset();
     FastTickElapsed = 0.0f;
     bHasFastTickRun = false;
+    SlowTickElapsed = 0.0f;
+    bHasSlowTickRun = false;
 
     Super::Deinitialize();
 }
 
 void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float DeltaTime)
 {
-    FastTickElapsed += DeltaTime;
-    if (bHasFastTickRun && FastTickElapsed < FastSnapshotIntervalSeconds)
-    {
-        return;
-    }
-    FastTickElapsed = 0.0f;
-    bHasFastTickRun = true;
-
     UWorld* World = GetWorld();
     if (!World)
     {
         return;
     }
 
-    PublishSnapshot(TEXT("getPower"), Satiscope::BuildPowerSnapshot(World));
+    FastTickElapsed += DeltaTime;
+    if (!bHasFastTickRun || FastTickElapsed >= FastSnapshotIntervalSeconds)
+    {
+        FastTickElapsed = 0.0f;
+        bHasFastTickRun = true;
+        PublishSnapshot(TEXT("getPower"), Satiscope::BuildPowerSnapshot(World));
+    }
+
+    SlowTickElapsed += DeltaTime;
+    if (!bHasSlowTickRun || SlowTickElapsed >= SlowSnapshotIntervalSeconds)
+    {
+        SlowTickElapsed = 0.0f;
+        bHasSlowTickRun = true;
+        PublishSnapshot(TEXT("getProgression"), Satiscope::BuildProgressionSnapshot(World));
+    }
 }
 
 void USatiscopeServer::RegisterEndpoint(const FString& EndpointName)
