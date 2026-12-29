@@ -1,5 +1,6 @@
 #include "SatiscopeTransport.h"
 
+#include "Buildables/FGBuildableElevator.h"
 #include "Buildables/FGBuildableRailroadStation.h"
 #include "Buildables/FGBuildableStorage.h"
 #include "Buildables/FGCentralStorageContainer.h"
@@ -416,6 +417,77 @@ namespace Satiscope
             {
                 WritePowerInfo(*Writer, ReadPowerInfo(Station->GetPowerInfo()));
             }
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
+    }
+
+    bool BuildElevatorsSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGBuildableSubsystem* Buildables = World ? AFGBuildableSubsystem::Get(World) : nullptr;
+        if (!Buildables)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getElevators: AFGBuildableSubsystem not found."));
+            }
+            return false;
+        }
+
+        TArray<AFGBuildableElevator*> Elevators;
+        Buildables->GetTypedBuildable<AFGBuildableElevator>(Elevators);
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (AFGBuildableElevator* Elevator : Elevators)
+        {
+            if (!IsValid(Elevator))
+            {
+                continue;
+            }
+
+            Writer->WriteObjectStart();
+            Writer->WriteValue(TEXT("ID"), Elevator->GetName());
+            const FString ClassName = ClassNameOf(Elevator->GetClass());
+            FString Name = Elevator->mDisplayName.ToString();
+            if (Name.IsEmpty())
+            {
+                Name = ClassName;
+            }
+            Writer->WriteValue(TEXT("Name"), Name);
+            Writer->WriteValue(TEXT("ClassName"), ClassName);
+            WriteLocationFull(*Writer, TEXT("location"), Elevator->GetActorLocation(), Elevator->GetActorRotation());
+
+            TArray<FElevatorFloorStopInfo> Stops;
+            Elevator->GetFloorStopInfos(Stops);
+            Stops.Sort([](const FElevatorFloorStopInfo& A, const FElevatorFloorStopInfo& B)
+            {
+                return A.Height < B.Height;
+            });
+
+            Writer->WriteArrayStart(TEXT("FloorStops"));
+            for (const FElevatorFloorStopInfo& Stop : Stops)
+            {
+                if (Stop.Height < 0)
+                {
+                    continue;
+                }
+                Writer->WriteObjectStart();
+                WriteNullableString(*Writer, TEXT("Name"), Stop.FloorName);
+                Writer->WriteValue(TEXT("Height"), Stop.Height);
+                Writer->WriteObjectEnd();
+            }
+            Writer->WriteArrayEnd();
+
             Writer->WriteObjectEnd();
         }
 

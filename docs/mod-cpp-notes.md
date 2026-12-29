@@ -222,6 +222,7 @@ Large factories have thousands of pipes and machines, so copying everything in o
 - `FStorageInvSlicedJob` (`getStorageInv`) walks `AFGBuildableStorage` in slices and uses `CollectInventorySummary` to report `Inventory`, `Slots`, and `SlotsUsed`. It skips `AFGCentralStorageContainer` using `Storage->IsA<AFGCentralStorageContainer>()` (`IsA<T>()` is Unreal's fast subclass check, like `obj instanceof T` in JavaScript), because Dimensional Depot uploaders belong in `getCentralStorage` rather than normal storage alerts.
 - `BuildTrainsSnapshot` (`getTrains`) asks `AFGRailroadSubsystem::GetAllTrains` every 0.5 seconds. It reads `GetFirstVehicle()` for location/speed (`cm/s * 0.036` -> `km/h`), `GetTimeTable()` for `TimeTable` and current `TrainStation`, `IsDerailed()` / `HasPendingCollision()`, `GetTrainStatus()`, `GetDockingState()`, `GetSelfDrivingError()`, and `mConsistData.Vehicles` (casting freight cars to `AFGFreightWagon` for `GetFreightInventory()`).
 - `BuildTrainStationSnapshot` (`getTrainStation`) asks `AFGRailroadSubsystem::GetAllTrainStations` every 2 seconds and uses `StationId->GetStation()->GetName()` as `ID` (so it matches the save's `Build_TrainStation_C_...` name) with `StationId->GetStationName()` for the player-given name.
+- `BuildElevatorsSnapshot` (`getElevators`) walks `AFGBuildableElevator` every 2 seconds and calls `GetFloorStopInfos(Stops)` to list each floor's `FloorName` and relative `Height` in cm (sorted bottom-to-top).
 
 ## From world load to answer sent
 
