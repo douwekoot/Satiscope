@@ -11,6 +11,10 @@ test.afterEach(async ({request, baseURL}) => {
 });
 
 const switcher = (page) => page.getByRole('button', {name: /Switch world/});
+const backToDemo = async (page) => {
+    await switcher(page).click();
+    await page.getByRole('menuitem', {name: /Demo world/}).click();
+};
 
 test('another world can be viewed and left again, with its own tasks', async ({page}) => {
     const errors = [];
@@ -23,19 +27,19 @@ test('another world can be viewed and left again, with its own tasks', async ({p
     await expect(page.getByRole('menuitem', {name: /Co-op factory/})).toHaveAttribute('aria-disabled', 'true');
     await page.getByRole('menuitem', {name: /Test world/}).click();
     await expect(switcher(page)).toHaveText('Test world');
-    await expect(page.getByRole('button', {name: 'Back to Demo world'})).toBeVisible();
+    await expect(page.locator('.pagehead').getByRole('button', {name: /^Back to/})).toHaveCount(0); // the world menu is the way back
     // every page draws a world shown from a save
     for (const name of ['Overview', 'Doctor', 'Map', 'Power', 'Transport', 'Resources', 'Work']) {
         await page.locator('.ant-layout-sider .ant-menu-item', {hasText: name}).click();
         await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
         await page.waitForTimeout(600);
-        await expect(page.getByRole('button', {name: 'Back to Demo world'})).toBeVisible();
+        await expect(switcher(page)).toHaveText('Test world');
         // a save has problems and power figures: these pages say where, not that the mod is missing
         if (name === 'Overview') await expect(page.getByText(/Figures from your save are on the Power page/)).toBeVisible();
         if (name === 'Doctor') await expect(page.getByText(/Problems from your save are on the Dashboard/)).toBeVisible();
     }
     expect(errors).toEqual([]);
-    await page.getByRole('button', {name: 'Back to Demo world'}).click();
+    await backToDemo(page);
     await expect(switcher(page)).toHaveText('Demo world');
     expect(await page.evaluate(() => localStorage.getItem('sc-hidden'))).toContain('kept');
     expect(errors).toEqual([]);
@@ -57,7 +61,7 @@ test('the Worlds window lists every world and renames one', async ({page}) => {
     await expect(dialog.getByText('Second base', {exact: true})).toBeVisible();
     await dialog.getByRole('button', {name: 'View Second base'}).click();
     await expect(switcher(page)).toHaveText('Second base');
-    await page.getByRole('button', {name: 'Back to Demo world'}).click();
+    await backToDemo(page);
     await expect(switcher(page)).toHaveText('Demo world');
     // put the name back for the next run against the same companion
     await page.request.post('/api/worlds/edit', {data: {world: 'Fresh start', label: ''}, headers: {Origin: new URL(page.url()).origin}});
@@ -213,7 +217,7 @@ test('a factory a friend shares opens like a world of your own', async ({page}) 
     await shot(page, 'closed');
     await seen.show('gone');
     await expect(line).toContainText('Link no longer works');
-    await page.getByRole('button', {name: 'Back to Demo world'}).click();
+    await backToDemo(page);
     await expect(switcher(page)).toHaveText('Demo world');
     expect(seen.views).toEqual([KIM, KIM, null]);
     expect(errors).toEqual([]);

@@ -78,8 +78,8 @@ export function WorldSwitcher({collapsed, onWorlds, onPick}) {
             {collapsed ? null : <span className="swname">{name}</span>}
         </>
     );
-    // One world: its name, nothing to switch.
-    if (shown && world.list.length < 2) return <div className="sw swone" title={collapsed ? name : undefined}>{body}</div>;
+    // One world: its name, nothing to switch. A friend's keeps the menu: it is the way back to your own.
+    if (shown && world.list.length < 2 && !world.friend) return <div className="sw swone" title={collapsed ? name : undefined}>{body}</div>;
     const items = [
         {
             type: 'group', label: 'Worlds', children: list.map((w) => ({
@@ -158,18 +158,16 @@ export function StatusLine({onWorlds}) {
     if (gs === 'loading') s = {label: 'Connecting', detail: 'Waiting for the companion'};
     else if (world?.friend) {
         const {state, scope} = world.friend;
-        const back = world.playing ?? world.followed;
         const live = state === 'open' && world.from === 'live';
         s = {
             icon: friendState(world.friend).icon, label: state === 'open' ? 'Shared by a friend' : friendState(world.friend).text,
             detail: [live ? `${name}, updated ${secs ?? 0} s ago` : dated, scope === 'read' ? 'view only' : null].filter(Boolean).join(', '),
-            there: world.playingProblems, action: link(back ? `Back to ${labelOf(world, back)}` : 'Back to your own world', null),
+            there: world.playingProblems,
         };
     } else if (world?.away) {
-        const back = world.playing ?? world.followed;
         s = {
             icon: world.from === 'live' ? 'refresh' : 'device-floppy', label: world.from === 'live' ? 'Live from the server' : world.playing || c.status.game?.running ? 'Saved' : 'Game not running', detail: dated,
-            there: world.playingProblems, action: back ? link(`Back to ${labelOf(world, back)}`, null) : null,
+            there: world.playingProblems,
         };
     } else if (gs === 'live') s = {label: '', detail: `${name}, updated ${secs ?? 0} s ago`};
     else if (gs === 'paused') s = {paused: true, label: 'Paused', detail: `${name}, figures frozen`};
