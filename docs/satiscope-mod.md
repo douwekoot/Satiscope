@@ -97,6 +97,13 @@ Done on the home PC (2026-12-29):
 
 The Linux toolchain waits for the dedicated server build. Build commands are in [`docs/mod-cpp-notes.md`](mod-cpp-notes.md). Cannot be built in the cloud: leaving SML out of the mod does not shrink the setup, because the game's headers come from the starter project.
 
+## Waiting for a game test
+
+Collected tests to run once Douwe confirms the PC is free. No task is marked done until its items here pass in the game.
+
+- **World switch in one session (open from `mod-gate`, 2026-12-29):** Load a ModTest world, check `getSatiscopeInfo` and `getSessionInfo`, then switch to a different world in the same game session. Must see the new world's `SessionName` and data, with nothing left over from the first world. If the known in-game menu hang after a `game.ps1` launch prevents switching, record that.
+- **`mod-power` (`getSessionInfo` and `getPower`):** In a ModTest world with power generation, a battery, and an unwired machine, run `node mod/check-answers.mjs`. Must see `getSatiscopeInfo`, `getSessionInfo`, and `getPower` pass `checkAnswer` with 0 problems, and the MW/MWh/battery percentage/fuse numbers match the in-game power screen. Launch with `-Solo` and press Esc to pause: `getSessionInfo.IsPaused` must turn `true` while answers still return cleanly.
+
 ## Open risks
 
 - A game update can leave an old mod that stops the game from starting. Satiscope's autostart watcher should take the mod out as soon as Steam or Epic changes the game's build. Without the watcher running, the game does not start until Satiscope runs or the folder is removed.
