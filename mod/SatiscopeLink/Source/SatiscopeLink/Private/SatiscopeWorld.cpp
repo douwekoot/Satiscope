@@ -1,6 +1,7 @@
 #include "SatiscopeWorld.h"
 
 #include "Buildables/FGBuildableConveyorBelt.h"
+#include "Buildables/FGBuildablePipeHyper.h"
 #include "Buildables/FGBuildablePipeline.h"
 #include "Buildables/FGBuildableRailroadTrack.h"
 #include "Components/SplineComponent.h"
@@ -342,5 +343,10 @@ namespace Satiscope
     TUniquePtr<ISlicedJob> CreateTrainRailsJob()
     {
         return MakeUnique<TSplineLayerSlicedJob<AFGBuildableRailroadTrack>>(TEXT("getTrainRails"));
+    }
+
+    TUniquePtr<ISlicedJob> CreateHypertubeJob()
+    {
+        return MakeUnique<TSplineLayerSlicedJob<AFGBuildablePipeHyper>>(TEXT("getHypertube"));
     }
 }
