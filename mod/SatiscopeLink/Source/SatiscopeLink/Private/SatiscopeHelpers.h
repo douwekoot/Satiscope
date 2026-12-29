@@ -16,6 +16,15 @@ namespace Satiscope
         return FMath::IsFinite(Value) ? Value : 0.0;
     }
 
+    // Omit optional numbers when non-finite instead of fabricating 0.
+    inline void WriteOptionalNumber(FCompactJsonWriter& Writer, const TCHAR* Key, double Value)
+    {
+        if (FMath::IsFinite(Value))
+        {
+            Writer.WriteValue(Key, Value);
+        }
+    }
+
     inline FString FormatHMS(float Seconds)
     {
         if (!FMath::IsFinite(Seconds) || Seconds <= 0.0f)

@@ -161,7 +161,8 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - `Cast<UFGPowerCircuit>(RawCircuit)` checks at runtime whether a circuit is a power circuit (returning `nullptr` if not, like `instanceof` in JavaScript).
 - Circuits are grouped by `GetCircuitGroupID()` into a `TMap<int32, TArray<UFGPowerCircuit*>>` and sorted with a small lambda (`[](const UFGPowerCircuit& A, const UFGPowerCircuit& B) { ... }`, like `.sort((a, b) => ...)` in JavaScript).
 - Every `UFGPowerCircuit` in a group holds the group's totals (`PowerProduction`, `PowerConsumed`, `PowerCapacity`, `PowerMaxConsumed` in MW; `BatteryCapacity` in MWh; `BatteryInput`/`BatteryOutput` in MW). `BatteryPercent` divides stored energy by capacity and scales to `0..100`, guarding against division by zero when a grid has no batteries (`BatteryCapacity == 0`).
-- `SafeNumber` turns `NaN` or infinity into `0` before writing JSON, because Unreal's `TJsonWriter` would otherwise emit invalid JSON. `FormatHMS` converts seconds from `GetTimeToBatteriesEmpty()` and `GetTimeToBatteriesFull()` into `"HH:MM:SS"`.
+- `SafeNumber` turns `NaN` or infinity into `0` for required fields, while `WriteOptionalNumber` simply omits optional numeric fields when they are not finite (so bad numbers are not disguised as `0`). `FormatHMS` converts seconds from `GetTimeToBatteriesEmpty()` and `GetTimeToBatteriesFull()` into `"HH:MM:SS"`.
+- Snapshot builders return `bool` (`bool BuildPowerSnapshot(UWorld* World, FString& OutJson)`) and only publish when they return `true`. If a subsystem or reflected property is missing, they log a warning once (`static bool bLoggedMissing`) and return `false`, so the endpoint keeps answering HTTP 503 instead of pretending the world is empty (`[]`). A `static` local variable inside a function keeps its value across calls (like a module-level `let` in JavaScript).
 
 ### `SatiscopeProgression.cpp` (`getProgression` — Space Elevator, HUB, and MAM)
 

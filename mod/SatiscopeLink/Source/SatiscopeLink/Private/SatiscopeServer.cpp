@@ -192,8 +192,15 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
     {
         FastTickElapsed = 0.0f;
         bHasFastTickRun = true;
-        PublishSnapshot(TEXT("getPower"), Satiscope::BuildPowerSnapshot(World));
-        PublishSnapshot(TEXT("getPlayer"), Satiscope::BuildPlayerSnapshot(World));
+        FString Json;
+        if (Satiscope::BuildPowerSnapshot(World, Json))
+        {
+            PublishSnapshot(TEXT("getPower"), MoveTemp(Json));
+        }
+        if (Satiscope::BuildPlayerSnapshot(World, Json))
+        {
+            PublishSnapshot(TEXT("getPlayer"), MoveTemp(Json));
+        }
     }
 
     SlowTickElapsed += DeltaTime;
@@ -201,8 +208,15 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
     {
         SlowTickElapsed = 0.0f;
         bHasSlowTickRun = true;
-        PublishSnapshot(TEXT("getProgression"), Satiscope::BuildProgressionSnapshot(World));
-        PublishSnapshot(TEXT("getCentralStorage"), Satiscope::BuildCentralStorageSnapshot(World));
+        FString Json;
+        if (Satiscope::BuildProgressionSnapshot(World, Json))
+        {
+            PublishSnapshot(TEXT("getProgression"), MoveTemp(Json));
+        }
+        if (Satiscope::BuildCentralStorageSnapshot(World, Json))
+        {
+            PublishSnapshot(TEXT("getCentralStorage"), MoveTemp(Json));
+        }
     }
 
     // Share one 1 ms per-tick time budget across all sliced jobs, rotating the starting job each tick.

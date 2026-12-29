@@ -7,5 +7,6 @@ class UWorld;
 namespace Satiscope
 {
     // Builds the JSON object for GET /getProgression (Space Elevator, HUB, MAM, alternate recipes, collectibles).
-    FString BuildProgressionSnapshot(UWorld* World);
+    // Returns false if required game subsystems are not available yet.
+    bool BuildProgressionSnapshot(UWorld* World, FString& OutJson);
 }

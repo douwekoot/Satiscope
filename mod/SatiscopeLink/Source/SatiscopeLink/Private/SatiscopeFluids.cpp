@@ -131,43 +131,63 @@ namespace Satiscope
                 Connections.Reset();
             }
 
-            virtual void BeginCopy(UWorld* World) override
+            virtual bool BeginCopy(UWorld* World) override
             {
+                static bool bLoggedMissingSubsystem = false;
+                static bool bLoggedMissingProperty = false;
+
                 ResetWorkBuffers();
                 Queue.Reset();
 
-                // Read pipe networks via UPROPERTY reflection on AFGPipeSubsystem::mNetworks.
-                if (AFGPipeSubsystem* PipeSubsystem = AFGPipeSubsystem::Get(World))
+                AFGPipeSubsystem* PipeSubsystem = World ? AFGPipeSubsystem::Get(World) : nullptr;
+                AFGBuildableSubsystem* Buildables = World ? AFGBuildableSubsystem::Get(World) : nullptr;
+                if (!PipeSubsystem || !Buildables)
                 {
-                    const FMapProperty* NetworksProp = FindFProperty<FMapProperty>(AFGPipeSubsystem::StaticClass(), TEXT("mNetworks"));
-                    const FObjectPropertyBase* ValueProp = NetworksProp ? CastField<FObjectPropertyBase>(NetworksProp->ValueProp) : nullptr;
-                    if (NetworksProp && ValueProp)
+                    if (!bLoggedMissingSubsystem)
                     {
-                        FScriptMapHelper MapHelper(NetworksProp, NetworksProp->ContainerPtrToValuePtr<void>(PipeSubsystem));
-                        for (int32 Index = 0; Index < MapHelper.GetMaxIndex(); ++Index)
-                        {
-                            if (!MapHelper.IsValidIndex(Index))
-                            {
-                                continue;
-                            }
-                            UObject* RawNet = ValueProp->GetObjectPropertyValue(MapHelper.GetValuePtr(Index));
-                            const AFGPipeNetwork* Net = Cast<AFGPipeNetwork>(RawNet);
-                            if (!Net)
-                            {
-                                continue;
-                            }
-                            FFluidNetworkRow Row;
-                            Row.NetworkID = Net->GetPipeNetworkID();
-                            const TSubclassOf<UFGItemDescriptor> Fluid = Net->GetFluidDescriptor();
-                            if (Fluid)
-                            {
-                                RecordFluid(Fluid);
-                                Row.FluidClass = ClassNameOf(Fluid);
-                                Row.Form = ResourceFormToString(UFGItemDescriptor::GetForm(Fluid));
-                            }
-                            Networks.Add(MoveTemp(Row));
-                        }
+                        bLoggedMissingSubsystem = true;
+                        UE_LOG(LogSatiscope, Warning, TEXT("getFluids: AFGPipeSubsystem or AFGBuildableSubsystem not available yet."));
                     }
+                    return false;
+                }
+                bLoggedMissingSubsystem = false;
+
+                // Read pipe networks via UPROPERTY reflection on AFGPipeSubsystem::mNetworks.
+                const FMapProperty* NetworksProp = FindFProperty<FMapProperty>(AFGPipeSubsystem::StaticClass(), TEXT("mNetworks"));
+                const FObjectPropertyBase* ValueProp = NetworksProp ? CastField<FObjectPropertyBase>(NetworksProp->ValueProp) : nullptr;
+                if (!NetworksProp || !ValueProp)
+                {
+                    if (!bLoggedMissingProperty)
+                    {
+                        bLoggedMissingProperty = true;
+                        UE_LOG(LogSatiscope, Warning, TEXT("getFluids: AFGPipeSubsystem::mNetworks property not found or unexpected type."));
+                    }
+                    return false;
+                }
+
+                FScriptMapHelper MapHelper(NetworksProp, NetworksProp->ContainerPtrToValuePtr<void>(PipeSubsystem));
+                for (int32 Index = 0; Index < MapHelper.GetMaxIndex(); ++Index)
+                {
+                    if (!MapHelper.IsValidIndex(Index))
+                    {
+                        continue;
+                    }
+                    UObject* RawNet = ValueProp->GetObjectPropertyValue(MapHelper.GetValuePtr(Index));
+                    const AFGPipeNetwork* Net = Cast<AFGPipeNetwork>(RawNet);
+                    if (!Net)
+                    {
+                        continue;
+                    }
+                    FFluidNetworkRow Row;
+                    Row.NetworkID = Net->GetPipeNetworkID();
+                    const TSubclassOf<UFGItemDescriptor> Fluid = Net->GetFluidDescriptor();
+                    if (Fluid)
+                    {
+                        RecordFluid(Fluid);
+                        Row.FluidClass = ClassNameOf(Fluid);
+                        Row.Form = ResourceFormToString(UFGItemDescriptor::GetForm(Fluid));
+                    }
+                    Networks.Add(MoveTemp(Row));
                 }
                 Networks.Sort([](const FFluidNetworkRow& A, const FFluidNetworkRow& B)
                 {
@@ -175,11 +195,6 @@ namespace Satiscope
                 });
 
                 // Queue all pipe segments and factory buildables (which include pumps, buffers, junctions, extractors, generators, machines).
-                AFGBuildableSubsystem* Buildables = AFGBuildableSubsystem::Get(World);
-                if (!Buildables)
-                {
-                    return;
-                }
                 TSet<AActor*> UniqueActors;
                 TArray<AFGBuildablePipeBase*> PipeBases;
                 Buildables->GetTypedBuildable<AFGBuildablePipeBase>(PipeBases);
@@ -204,6 +219,7 @@ namespace Satiscope
                 {
                     Queue.Add(Actor);
                 }
+                return true;
             }
 
             virtual void ProcessItem(UObject* Item) override

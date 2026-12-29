@@ -49,7 +49,12 @@ namespace Satiscope
                 {
                     return false;
                 }
-                BeginCopy(World);
+                if (!BeginCopy(World))
+                {
+                    CooldownRemaining = RefreshIntervalSeconds;
+                    bHasCompletedOnce = true;
+                    return false;
+                }
                 Cursor = 0;
                 CopyStartSeconds = FPlatformTime::Seconds();
                 SlowestTickMs = 0.0;
@@ -109,7 +114,8 @@ namespace Satiscope
         }
 
     protected:
-        virtual void BeginCopy(UWorld* World) = 0;
+        // Return false if required game subsystems or reflected fields are missing (nothing is published -> HTTP 503).
+        virtual bool BeginCopy(UWorld* World) = 0;
         virtual void ProcessItem(UObject* Item) = 0;
         virtual FString FinishCopy() = 0;
         virtual void ResetWorkBuffers() {}

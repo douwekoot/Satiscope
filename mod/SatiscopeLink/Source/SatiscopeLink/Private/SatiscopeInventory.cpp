@@ -68,25 +68,24 @@ namespace Satiscope
         }
     }
 
-    FString BuildCentralStorageSnapshot(UWorld* World)
+    bool BuildCentralStorageSnapshot(UWorld* World, FString& OutJson)
     {
-        FString Out;
-        TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-        Writer->WriteObjectStart();
-
+        static bool bLoggedMissing = false;
         AFGCentralStorageSubsystem* Central = World ? AFGCentralStorageSubsystem::Get(World) : nullptr;
         if (!Central)
         {
-            Writer->WriteValue(TEXT("Researched"), false);
-            Writer->WriteValue(TEXT("Built"), false);
-            Writer->WriteValue(TEXT("StackLimit"), 0);
-            Writer->WriteValue(TEXT("TimeToUploadSeconds"), 0.0);
-            Writer->WriteArrayStart(TEXT("Items"));
-            Writer->WriteArrayEnd();
-            Writer->WriteObjectEnd();
-            Writer->Close();
-            return Out;
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getCentralStorage: AFGCentralStorageSubsystem not available yet."));
+            }
+            return false;
         }
+        bLoggedMissing = false;
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteObjectStart();
 
         const bool bBuilt = Central->IsCentralStorageBuilt();
         const bool bResearched = IsCentralStorageResearched(World, Central);
@@ -179,7 +178,8 @@ namespace Satiscope
 
         Writer->WriteObjectEnd();
         Writer->Close();
-        return Out;
+        OutJson = MoveTemp(Out);
+        return true;
     }
 
     namespace
@@ -234,15 +234,17 @@ namespace Satiscope
         }
     }
 
-    FString BuildPlayerSnapshot(UWorld* World)
+    bool BuildPlayerSnapshot(UWorld* World, FString& OutJson)
     {
+        if (!World)
+        {
+            return false;
+        }
         FString Out;
         TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
         Writer->WriteArrayStart();
 
-        if (World)
-        {
-            for (TActorIterator<AFGCharacterPlayer> It(World); It; ++It)
+        for (TActorIterator<AFGCharacterPlayer> It(World); It; ++It)
             {
                 AFGCharacterPlayer* Player = *It;
                 if (!IsValid(Player))
@@ -355,11 +357,11 @@ namespace Satiscope
                 Writer->WriteObjectEnd();
 
                 Writer->WriteObjectEnd();
-            }
         }
 
         Writer->WriteArrayEnd();
         Writer->Close();
-        return Out;
+        OutJson = MoveTemp(Out);
+        return true;
     }
 }

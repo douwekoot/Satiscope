@@ -723,8 +723,24 @@ namespace Satiscope
         }
     }
 
-    FString BuildProgressionSnapshot(UWorld* World)
+    bool BuildProgressionSnapshot(UWorld* World, FString& OutJson)
     {
+        static bool bLoggedMissing = false;
+        if (!World
+            || !AFGGamePhaseManager::Get(World)
+            || !AFGSchematicManager::Get(World)
+            || !AFGResearchManager::Get(World)
+            || !AFGScannableSubsystem::Get(World))
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getProgression: one or more progression subsystems are not available yet."));
+            }
+            return false;
+        }
+        bLoggedMissing = false;
+
         FString Out;
         TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
         Writer->WriteObjectStart();
@@ -735,6 +751,7 @@ namespace Satiscope
         WriteCollectibles(*Writer, World);
         Writer->WriteObjectEnd();
         Writer->Close();
-        return Out;
+        OutJson = MoveTemp(Out);
+        return true;
     }
 }
