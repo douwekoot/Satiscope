@@ -230,6 +230,14 @@ Large factories have thousands of pipes and machines, so copying everything in o
 - `BuildTruckStationSnapshot` (`getTruckStation`) walks `AFGVehicleSubsystem::GetDockingStations()` every 2 seconds, reading `AFGDockingStationIdentifier` for name and `GetStationStatus()`, plus `AFGBuildableDockingStation` for `GetIsInLoadMode()`, `GetItemTransferRate()` (`items/s`), `GetMaximumStackTransferRate()` (`stacks/s`), `GetVehicleFuelConsumptionRate()` (`fuel items/s`), and fuel/cargo inventories.
 - `BuildResourceSinkSnapshot` (`getResourceSink`) reads `AFGResourceSinkSubsystem` on `EResourceSinkTrack::RST_Default` every 2 seconds (`GetNumTotalPoints`, `GetNumCoupons`, `GetNumPointsToNextCoupon`, and `GetProgressionTowardsNextCoupon() * 100` for `0..100%`).
 
+### `SatiscopeWorld.cpp` (static map layers and world objects)
+
+Map layers can contain thousands of segments, so each layer uses `ISlicedJob` with a 15-second refresh interval (`StaticLayerRefreshSeconds = 15.0f`) and shares the 1 ms per-tick time budget.
+
+- `CollectSplinePoints` works on any class implementing `IFGSplineBuildableInterface` (belts, pipes, train rails, hypertubes). It samples `USplineComponent::GetLocationAtDistanceAlongSpline` every 200 cm in world space (falling back to transforming `GetSplinePointData()` or the two endpoint connections).
+- `WarnIfUnexpectedLightweight` checks `AFGLightweightBuildableSubsystem::GetAllLightweightBuildableInstances()` (read-only, never spawning temporary actors) so we log a warning if a layer ever turns up as actor-less lightweight instances.
+- `FBeltsSlicedJob` (`getBelts`) walks `AFGBuildableConveyorBelt` and computes `ItemsPerMinute = (GetSpeed() / ITEM_SPACING) * 60` (`120 cm` spacing -> 60/120/270/480/780/1200 items/min).
+
 ## From world load to answer sent
 
 Here is the full sequence inside the game when a world opens, answers a request, and closes:

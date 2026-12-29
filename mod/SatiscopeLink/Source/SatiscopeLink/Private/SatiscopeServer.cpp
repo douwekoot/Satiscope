@@ -15,6 +15,7 @@
 #include "SatiscopeProgression.h"
 #include "SatiscopeSlicer.h"
 #include "SatiscopeTransport.h"
+#include "SatiscopeWorld.h"
 #include "UObject/UObjectHash.h"
 #include "UObject/UnrealType.h"
 
@@ -144,12 +145,14 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getDroneStation"));
     RegisterEndpoint(TEXT("getTruckStation"));
     RegisterEndpoint(TEXT("getResourceSink"));
+    RegisterEndpoint(TEXT("getBelts"));
     SlicedJobs.Add(Satiscope::CreateFluidsJob());
     SlicedJobs.Add(Satiscope::CreateFactoryJob());
     SlicedJobs.Add(Satiscope::CreateGeneratorsJob());
     SlicedJobs.Add(Satiscope::CreateExtractorJob());
     SlicedJobs.Add(Satiscope::CreateProdStatsJob());
     SlicedJobs.Add(Satiscope::CreateStorageInvJob());
+    SlicedJobs.Add(Satiscope::CreateBeltsJob());
     UpdateSessionSnapshot();
 
     TryRegisterFactoryTickHandler();

@@ -1,0 +1,237 @@
+#include "SatiscopeWorld.h"
+
+#include "Buildables/FGBuildableConveyorBelt.h"
+#include "Components/SplineComponent.h"
+#include "FGBuildableSubsystem.h"
+#include "FGConnectionComponent.h"
+#include "FGLightweightBuildableSubsystem.h"
+#include "FGSplineBuildableInterface.h"
+#include "SatiscopeHelpers.h"
+
+namespace Satiscope
+{
+    namespace
+    {
+        constexpr float StaticLayerRefreshSeconds = 15.0f;
+
+        void WarnIfUnexpectedLightweight(UWorld* World, const UClass* TargetClass, const TCHAR* EndpointName, bool& bLoggedFlag)
+        {
+            if (bLoggedFlag || !World || !TargetClass)
+            {
+                return;
+            }
+            const AFGLightweightBuildableSubsystem* Lightweight = AFGLightweightBuildableSubsystem::Get(World);
+            if (!Lightweight)
+            {
+                return;
+            }
+            int32 Total = 0;
+            for (const TPair<TSubclassOf<AFGBuildable>, TArray<FRuntimeBuildableInstanceData>>& Pair :
+                 Lightweight->GetAllLightweightBuildableInstances())
+            {
+                if (Pair.Key && Pair.Key->IsChildOf(TargetClass))
+                {
+                    for (const FRuntimeBuildableInstanceData& Data : Pair.Value)
+                    {
+                        if (Data.IsValid())
+                        {
+                            ++Total;
+                        }
+                    }
+                }
+            }
+            if (Total > 0)
+            {
+                bLoggedFlag = true;
+                UE_LOG(LogSatiscope, Warning,
+                    TEXT("%s: found %d lightweight instance(s) of %s in AFGLightweightBuildableSubsystem."),
+                    EndpointName, Total, *TargetClass->GetName());
+            }
+        }
+
+        void CollectSplinePoints(const AActor* Actor, const IFGSplineBuildableInterface* SplineIface, TArray<FVector>& OutPoints)
+        {
+            OutPoints.Reset();
+            if (!Actor || !SplineIface)
+            {
+                return;
+            }
+
+            if (const USplineComponent* Spline = SplineIface->GetSplineComponent())
+            {
+                const float Length = Spline->GetSplineLength();
+                if (FMath::IsFinite(Length) && Length > 1.0f)
+                {
+                    const int32 Steps = FMath::Clamp(FMath::CeilToInt(Length / 200.0f), 1, 64);
+                    OutPoints.Reserve(Steps + 1);
+                    for (int32 i = 0; i <= Steps; ++i)
+                    {
+                        const float Dist = (Length * static_cast<float>(i)) / static_cast<float>(Steps);
+                        OutPoints.Add(Spline->GetLocationAtDistanceAlongSpline(Dist, ESplineCoordinateSpace::World));
+                    }
+                    return;
+                }
+            }
+
+            const TArray<FSplinePointData>& RawPoints = SplineIface->GetSplinePointData();
+            if (RawPoints.Num() >= 2)
+            {
+                const FTransform Xform = Actor->GetActorTransform();
+                OutPoints.Reserve(RawPoints.Num());
+                for (const FSplinePointData& Pt : RawPoints)
+                {
+                    OutPoints.Add(Xform.TransformPosition(Pt.Location));
+                }
+                return;
+            }
+
+            const UFGConnectionComponent* C0 = SplineIface->GetSplineConnection0();
+            const UFGConnectionComponent* C1 = SplineIface->GetSplineConnection1();
+            if (C0 && C1)
+            {
+                OutPoints.Add(C0->GetComponentLocation());
+                OutPoints.Add(C1->GetComponentLocation());
+            }
+        }
+
+        void WriteSplineGeometry(FCompactJsonWriter& Writer, const TArray<FVector>& Points)
+        {
+            Writer.WriteArrayStart(TEXT("SplineData"));
+            for (const FVector& P : Points)
+            {
+                Writer.WriteObjectStart();
+                Writer.WriteValue(TEXT("x"), SafeNumber(P.X));
+                Writer.WriteValue(TEXT("y"), SafeNumber(P.Y));
+                Writer.WriteValue(TEXT("z"), SafeNumber(P.Z));
+                Writer.WriteObjectEnd();
+            }
+            Writer.WriteArrayEnd();
+
+            if (Points.Num() >= 2)
+            {
+                WriteLocationXYZ(Writer, TEXT("location0"), Points[0]);
+                WriteLocationXYZ(Writer, TEXT("location1"), Points.Last());
+            }
+        }
+
+        struct FSplineRow
+        {
+            FString ID;
+            FString Name;
+            FString ClassName;
+            TArray<FVector> Points;
+            double ItemsPerMinute = -1.0;
+        };
+
+        class FBeltsSlicedJob final : public ISlicedJob
+        {
+        public:
+            FBeltsSlicedJob()
+                : ISlicedJob(TEXT("getBelts"), StaticLayerRefreshSeconds)
+            {
+            }
+
+        protected:
+            virtual void ResetWorkBuffers() override
+            {
+                Rows.Reset();
+            }
+
+            virtual bool BeginCopy(UWorld* World) override
+            {
+                static bool bLoggedMissing = false;
+                static bool bLoggedLightweight = false;
+                ResetWorkBuffers();
+                Queue.Reset();
+
+                AFGBuildableSubsystem* Buildables = World ? AFGBuildableSubsystem::Get(World) : nullptr;
+                if (!Buildables)
+                {
+                    if (!bLoggedMissing)
+                    {
+                        bLoggedMissing = true;
+                        UE_LOG(LogSatiscope, Warning, TEXT("getBelts: AFGBuildableSubsystem not found."));
+                    }
+                    return false;
+                }
+
+                WarnIfUnexpectedLightweight(World, AFGBuildableConveyorBelt::StaticClass(), TEXT("getBelts"), bLoggedLightweight);
+
+                TArray<AFGBuildableConveyorBelt*> Belts;
+                Buildables->GetTypedBuildable<AFGBuildableConveyorBelt>(Belts);
+                Queue.Reserve(Belts.Num());
+                for (AFGBuildableConveyorBelt* Belt : Belts)
+                {
+                    if (IsValid(Belt))
+                    {
+                        Queue.Add(Belt);
+                    }
+                }
+                Rows.Reserve(Queue.Num());
+                return true;
+            }
+
+            virtual void ProcessItem(UObject* Obj) override
+            {
+                AFGBuildableConveyorBelt* Belt = Cast<AFGBuildableConveyorBelt>(Obj);
+                if (!Belt)
+                {
+                    return;
+                }
+
+                FSplineRow Row;
+                CollectSplinePoints(Belt, Belt, Row.Points);
+                if (Row.Points.Num() < 2)
+                {
+                    return;
+                }
+                Row.ID = Belt->GetName();
+                Row.ClassName = ClassNameOf(Belt->GetClass());
+                Row.Name = Belt->mDisplayName.ToString();
+                if (Row.Name.IsEmpty())
+                {
+                    Row.Name = Row.ClassName;
+                }
+                const double SpeedCmS = static_cast<double>(Belt->GetSpeed());
+                if (FMath::IsFinite(SpeedCmS) && SpeedCmS > 0.0)
+                {
+                    Row.ItemsPerMinute = (SpeedCmS / static_cast<double>(AFGBuildableConveyorBase::ITEM_SPACING)) * 60.0;
+                }
+                Rows.Add(MoveTemp(Row));
+            }
+
+            virtual FString FinishCopy() override
+            {
+                FString Out;
+                TSharedRef<FCompactJsonWriter> Writer =
+                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+                Writer->WriteArrayStart();
+                for (const FSplineRow& R : Rows)
+                {
+                    Writer->WriteObjectStart();
+                    Writer->WriteValue(TEXT("ID"), R.ID);
+                    Writer->WriteValue(TEXT("Name"), R.Name);
+                    Writer->WriteValue(TEXT("ClassName"), R.ClassName);
+                    WriteSplineGeometry(*Writer, R.Points);
+                    if (R.ItemsPerMinute > 0.0)
+                    {
+                        WriteOptionalNumber(*Writer, TEXT("ItemsPerMinute"), R.ItemsPerMinute);
+                    }
+                    Writer->WriteObjectEnd();
+                }
+                Writer->WriteArrayEnd();
+                Writer->Close();
+                ResetWorkBuffers();
+                return Out;
+            }
+
+        private:
+            TArray<FSplineRow> Rows;
+        };
+    }
+
+    TUniquePtr<ISlicedJob> CreateBeltsJob()
+    {
+        return MakeUnique<FBeltsSlicedJob>();
+    }
+}
