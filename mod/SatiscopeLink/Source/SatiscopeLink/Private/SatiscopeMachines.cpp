@@ -756,4 +756,244 @@ namespace Satiscope
     {
         return MakeUnique<FExtractorSlicedJob>();
     }
+
+    namespace
+    {
+        struct FProdStatTotals
+        {
+            double CurrentProd = 0.0;
+            double MaxProd = 0.0;
+            double CurrentConsumed = 0.0;
+            double MaxConsumed = 0.0;
+        };
+
+        class FProdStatsSlicedJob final : public ISlicedJob
+        {
+        public:
+            FProdStatsSlicedJob()
+                : ISlicedJob(TEXT("getProdStats"), 1.0f)
+            {
+            }
+
+        protected:
+            virtual void ResetWorkBuffers() override
+            {
+                TotalsByItem.Reset();
+                CachedWorld.Reset();
+            }
+
+            virtual bool BeginCopy(UWorld* World) override
+            {
+                static bool bLoggedMissing = false;
+                ResetWorkBuffers();
+                Queue.Reset();
+
+                AFGBuildableSubsystem* Buildables = World ? AFGBuildableSubsystem::Get(World) : nullptr;
+                if (!Buildables)
+                {
+                    if (!bLoggedMissing)
+                    {
+                        bLoggedMissing = true;
+                        UE_LOG(LogSatiscope, Warning, TEXT("getProdStats: AFGBuildableSubsystem not available yet."));
+                    }
+                    return false;
+                }
+                bLoggedMissing = false;
+                CachedWorld = World;
+
+                TArray<AFGBuildableManufacturer*> Manufacturers;
+                Buildables->GetTypedBuildable<AFGBuildableManufacturer>(Manufacturers);
+                TArray<AFGBuildableResourceExtractor*> Extractors;
+                Buildables->GetTypedBuildable<AFGBuildableResourceExtractor>(Extractors);
+                TArray<AFGBuildableGeneratorFuel*> FuelGenerators;
+                Buildables->GetTypedBuildable<AFGBuildableGeneratorFuel>(FuelGenerators);
+
+                Queue.Reserve(Manufacturers.Num() + Extractors.Num() + FuelGenerators.Num());
+                for (AFGBuildableManufacturer* M : Manufacturers)
+                {
+                    if (IsValid(M)) Queue.Add(M);
+                }
+                for (AFGBuildableResourceExtractor* E : Extractors)
+                {
+                    if (IsValid(E)) Queue.Add(E);
+                }
+                for (AFGBuildableGeneratorFuel* G : FuelGenerators)
+                {
+                    if (IsValid(G)) Queue.Add(G);
+                }
+                return true;
+            }
+
+            virtual void ProcessItem(UObject* Item) override
+            {
+                if (const AFGBuildableManufacturer* M = Cast<AFGBuildableManufacturer>(Item))
+                {
+                    const TSubclassOf<UFGRecipe> Recipe = M->GetCurrentRecipe();
+                    if (!Recipe)
+                    {
+                        return;
+                    }
+                    double CycleTime = M->GetProductionCycleTime();
+                    if (!FMath::IsFinite(CycleTime) || CycleTime <= 0.0)
+                    {
+                        CycleTime = UFGRecipe::GetManufacturingDuration(Recipe);
+                    }
+                    if (!FMath::IsFinite(CycleTime) || CycleTime <= 0.0)
+                    {
+                        return;
+                    }
+                    const double CyclesPerMin = 60.0 / CycleTime;
+                    const double ProdFrac = FMath::Clamp(static_cast<double>(M->GetProductivity()), 0.0, 1.0);
+                    const double BoostRaw = M->GetCurrentProductionBoost();
+                    const double Boost = (FMath::IsFinite(BoostRaw) && BoostRaw > 1.0) ? BoostRaw : 1.0;
+
+                    for (const FItemAmount& Prod : UFGRecipe::GetProducts(Recipe))
+                    {
+                        if (!Prod.ItemClass) continue;
+                        const double MaxRate = ConvertInventoryAmount(Prod.ItemClass, Prod.Amount) * CyclesPerMin * Boost;
+                        if (FMath::IsFinite(MaxRate) && MaxRate > 0.0)
+                        {
+                            FProdStatTotals& T = TotalsByItem.FindOrAdd(Prod.ItemClass);
+                            T.MaxProd += MaxRate;
+                            T.CurrentProd += MaxRate * ProdFrac;
+                        }
+                    }
+
+                    UWorld* World = CachedWorld.Get();
+                    for (const FItemAmount& Ing : UFGRecipe::GetIngredients(World, Recipe))
+                    {
+                        if (!Ing.ItemClass) continue;
+                        const double MaxRate = ConvertInventoryAmount(Ing.ItemClass, Ing.Amount) * CyclesPerMin;
+                        if (FMath::IsFinite(MaxRate) && MaxRate > 0.0)
+                        {
+                            FProdStatTotals& T = TotalsByItem.FindOrAdd(Ing.ItemClass);
+                            T.MaxConsumed += MaxRate;
+                            T.CurrentConsumed += MaxRate * ProdFrac;
+                        }
+                    }
+                    return;
+                }
+
+                if (const AFGBuildableResourceExtractor* Ext = Cast<AFGBuildableResourceExtractor>(Item))
+                {
+                    const TScriptInterface<IFGExtractableResourceInterface> Resource = Ext->GetExtractableResource();
+                    const IFGExtractableResourceInterface* ResIface = Resource.GetInterface();
+                    if (!ResIface)
+                    {
+                        return;
+                    }
+                    const TSubclassOf<UFGItemDescriptor> ResClass = ResIface->GetResourceClass();
+                    if (!ResClass)
+                    {
+                        return;
+                    }
+                    const double MaxRate = Ext->GetExtractionPerMinute();
+                    if (FMath::IsFinite(MaxRate) && MaxRate > 0.0)
+                    {
+                        const double ProdFrac = FMath::Clamp(static_cast<double>(Ext->GetProductivity()), 0.0, 1.0);
+                        FProdStatTotals& T = TotalsByItem.FindOrAdd(ResClass);
+                        T.MaxProd += MaxRate;
+                        T.CurrentProd += MaxRate * ProdFrac;
+                    }
+                    return;
+                }
+
+                if (const AFGBuildableGeneratorFuel* FuelGen = Cast<AFGBuildableGeneratorFuel>(Item))
+                {
+                    const double LoadFrac = FuelGen->IsProductionPaused()
+                        ? 0.0
+                        : FMath::Clamp(static_cast<double>(FuelGen->GetLoadPercentage()), 0.0, 1.0);
+
+                    if (const TSubclassOf<UFGItemDescriptor> FuelClass = FuelGen->GetCurrentFuelClass())
+                    {
+                        const double PowerCapMW = FuelGen->GetPowerProductionCapacity();
+                        const double EnergyRaw = UFGItemDescriptor::GetEnergyValue(FuelClass);
+                        const bool bFluid = IsFluidForm(UFGItemDescriptor::GetForm(FuelClass));
+                        const double EnergyPerUnit = bFluid ? (EnergyRaw * 1000.0) : EnergyRaw;
+                        if (FMath::IsFinite(PowerCapMW) && PowerCapMW > 0.0 && FMath::IsFinite(EnergyPerUnit) && EnergyPerUnit > 0.0)
+                        {
+                            const double MaxFuelPerMin = (PowerCapMW * 60.0) / EnergyPerUnit;
+                            FProdStatTotals& T = TotalsByItem.FindOrAdd(FuelClass);
+                            T.MaxConsumed += MaxFuelPerMin;
+                            T.CurrentConsumed += MaxFuelPerMin * LoadFrac;
+                        }
+                    }
+
+                    if (FuelGen->GetRequiresSupplementalResource())
+                    {
+                        if (const TSubclassOf<UFGItemDescriptor> SuppClass = FuelGen->GetSupplementalResourceClass())
+                        {
+                            const double MaxSupp = FuelGen->GetSupplementalConsumptionRateMaximum() * 60.0;
+                            const double CurSupp = FuelGen->IsProductionPaused()
+                                ? 0.0
+                                : (FuelGen->GetSupplementalConsumptionRateCurrent() * 60.0);
+                            if (FMath::IsFinite(MaxSupp) && MaxSupp > 0.0)
+                            {
+                                FProdStatTotals& T = TotalsByItem.FindOrAdd(SuppClass);
+                                T.MaxConsumed += MaxSupp;
+                                if (FMath::IsFinite(CurSupp) && CurSupp > 0.0)
+                                {
+                                    T.CurrentConsumed += CurSupp;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            virtual FString FinishCopy() override
+            {
+                TArray<TSubclassOf<UFGItemDescriptor>> ItemClasses;
+                TotalsByItem.GetKeys(ItemClasses);
+                ItemClasses.Sort([](const TSubclassOf<UFGItemDescriptor>& A, const TSubclassOf<UFGItemDescriptor>& B)
+                {
+                    const FString NameA = ItemNameOf(A);
+                    const FString NameB = ItemNameOf(B);
+                    if (NameA != NameB)
+                    {
+                        return NameA < NameB;
+                    }
+                    return ClassNameOf(A) < ClassNameOf(B);
+                });
+
+                FString Out;
+                TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+                Writer->WriteArrayStart();
+
+                for (const TSubclassOf<UFGItemDescriptor>& ItemClass : ItemClasses)
+                {
+                    const FProdStatTotals& T = TotalsByItem[ItemClass];
+                    const FString Name = ItemNameOf(ItemClass);
+                    const FString ClassName = ClassNameOf(ItemClass);
+                    const double ProdPct = T.MaxProd > 0.0 ? (T.CurrentProd / T.MaxProd) * 100.0 : 0.0;
+                    const double ConsPct = T.MaxConsumed > 0.0 ? (T.CurrentConsumed / T.MaxConsumed) * 100.0 : 0.0;
+
+                    Writer->WriteObjectStart();
+                    Writer->WriteValue(TEXT("Name"), Name.IsEmpty() ? ClassName : Name);
+                    Writer->WriteValue(TEXT("ClassName"), ClassName);
+                    Writer->WriteValue(TEXT("CurrentProd"), SafeNumber(T.CurrentProd));
+                    Writer->WriteValue(TEXT("MaxProd"), SafeNumber(T.MaxProd));
+                    Writer->WriteValue(TEXT("CurrentConsumed"), SafeNumber(T.CurrentConsumed));
+                    Writer->WriteValue(TEXT("MaxConsumed"), SafeNumber(T.MaxConsumed));
+                    Writer->WriteValue(TEXT("ProdPercent"), SafeNumber(ProdPct));
+                    Writer->WriteValue(TEXT("ConsPercent"), SafeNumber(ConsPct));
+                    Writer->WriteValue(TEXT("Type"), ResourceFormToString(UFGItemDescriptor::GetForm(ItemClass)));
+                    Writer->WriteObjectEnd();
+                }
+
+                Writer->WriteArrayEnd();
+                Writer->Close();
+                ResetWorkBuffers();
+                return Out;
+            }
+
+            TWeakObjectPtr<UWorld> CachedWorld;
+            TMap<TSubclassOf<UFGItemDescriptor>, FProdStatTotals> TotalsByItem;
+        };
+    }
+
+    TUniquePtr<ISlicedJob> CreateProdStatsJob()
+    {
+        return MakeUnique<FProdStatsSlicedJob>();
+    }
 }

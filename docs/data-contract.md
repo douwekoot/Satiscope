@@ -62,6 +62,11 @@ To capture missing endpoints safely without querying FRM beside the companion:
 
 ### `getProdStats` (list, recorded fixture)
 
+How `SatiscopeLink` works out per-minute totals in `FProdStatsSlicedJob`:
+- **Manufacturers (`AFGBuildableManufacturer`):** `CyclesPerMin = 60 / GetProductionCycleTime()`, `MaxProd += Amount * CyclesPerMin * GetCurrentProductionBoost()`, `MaxConsumed += Amount * CyclesPerMin` (Somersloops boost outputs only), and `Current* = Max* * GetProductivity()`. Fluid recipe amounts are divided by `1000` (L -> m3).
+- **Extractors (`AFGBuildableResourceExtractor`):** `MaxProd += GetExtractionPerMinute()` (already converted per form) and `CurrentProd += MaxProd * GetProductivity()`.
+- **Fuel generators (`AFGBuildableGeneratorFuel`):** fuel consumption `MaxConsumed += (GetPowerProductionCapacity() * 60) / EnergyPerUnit` (where `EnergyPerUnit` is `GetEnergyValue` in MJ/item for solids or `GetEnergyValue * 1000` in MJ/m3 for fluids) and `CurrentConsumed += MaxConsumed * GetLoadPercentage()` (`0` when paused); supplemental water adds `GetSupplementalConsumptionRateMaximum() * 60` and `GetSupplementalConsumptionRateCurrent() * 60` (m3/min).
+
 | Field | Type | Unit | Unit source | Required | Nullable | Readers |
 |---|---|---|---|---|---|---|
 | `Name` | string | none | seen in a fixture | yes | no | `analysis.js`, `geometry.js`, `doctor.js`, `serverwatch.js`, `demolines.js` |

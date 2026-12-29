@@ -132,10 +132,12 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getFactory"));
     RegisterEndpoint(TEXT("getGenerators"));
     RegisterEndpoint(TEXT("getExtractor"));
+    RegisterEndpoint(TEXT("getProdStats"));
     SlicedJobs.Add(Satiscope::CreateFluidsJob());
     SlicedJobs.Add(Satiscope::CreateFactoryJob());
     SlicedJobs.Add(Satiscope::CreateGeneratorsJob());
     SlicedJobs.Add(Satiscope::CreateExtractorJob());
+    SlicedJobs.Add(Satiscope::CreateProdStatsJob());
     UpdateSessionSnapshot();
 
     TryRegisterFactoryTickHandler();

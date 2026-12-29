@@ -13,4 +13,7 @@ namespace Satiscope
 
     // Creates the sliced job that builds GET /getExtractor (miners, water/oil extractors, fracking extractors).
     TUniquePtr<ISlicedJob> CreateExtractorJob();
+
+    // Creates the sliced job that builds GET /getProdStats (world-wide production & consumption per item).
+    TUniquePtr<ISlicedJob> CreateProdStatsJob();
 }
