@@ -6,11 +6,14 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {CompanionServer} from '../src/server.js';
 import {ROUTES, SHARE_DEFAULTS, cleanShareSettings} from '../src/share.js';
-import {Tunnel} from '../src/tunnel.js';
+import {Tunnel, reachable} from '../src/tunnel.js';
+import devrestart from '../electron/devrestart.cjs';
 import {BoardStore} from '../src/board.js';
 import {DiscordHook} from '../src/discord.js';
 import {HistoryStore} from '../src/history.js';
 import {makeSnapshot} from './fixtures/load.js';
+
+const {restartWhenNotSharing} = devrestart;
 
 const HOST = 'friends.example';
 const ORIGIN = `https://${HOST}`;
@@ -450,7 +453,7 @@ test('tunnel: reads the address a program prints and stops only its own process'
     const dir = mkdtempSync(path.join(tmpdir(), 'tun-'));
     const script = path.join(dir, 'fake.js');
     writeFileSync(script, "console.error('INF +------+'); console.error('https://quiet-maple-lamp-1.trycloudflare.com'); setInterval(() => {}, 1000);");
-    const tun = new Tunnel({command: process.execPath, args: () => [script]});
+    const tun = new Tunnel({command: process.execPath, args: () => [script], check: async () => true});
     assert.equal(await tun.detect(), true);
     const got = new Promise((resolve) => tun.once('url', resolve));
     await tun.start(1234);
@@ -468,7 +471,7 @@ test('tunnel: the gate takes the tunnel address and drops it when the tunnel sto
     const dir = mkdtempSync(path.join(tmpdir(), 'tun-'));
     const script = path.join(dir, 'fake.js');
     writeFileSync(script, "console.log('https://calm-river-2.trycloudflare.com'); setInterval(() => {}, 1000);");
-    const tun = new Tunnel({command: process.execPath, args: () => [script]});
+    const tun = new Tunnel({command: process.execPath, args: () => [script], check: async () => true});
     const {srv, gate} = await make({share: {tunnel: tun}});
     t.after(() => srv.close());
     gate.clearAddress();
@@ -555,7 +558,7 @@ test('share: an unknown history metric is a bad request, not a server error', as
     assert.equal((await f.get('/api/history?metrics=powerUsedMW')).status, 200);
 });
 
-const program = (code) => new Tunnel({command: process.execPath, args: () => ['-e', code]});
+const program = (code, o = {}) => new Tunnel({command: process.execPath, args: () => ['-e', code], check: async () => true, ...o});
 const until = async (ok) => {
     for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 20));
     assert.ok(ok());
@@ -571,6 +574,89 @@ test('tunnel: a start that fails says why, and a check does not clear it', async
     assert.equal(tun.info().state, 'error');
     await tun.stop();
     assert.deepEqual([tun.state, tun.message], ['stopped', null]);
+});
+
+test('tunnel: an address Cloudflare has not published yet is not used, and the tunnel is left running', async (t) => {
+    const logs = [];
+    let published = false;
+    const tun = program("console.log('https://a-b-c.trycloudflare.com');setInterval(()=>{},1000)", {check: async () => published, checkMs: 10, log: (m) => logs.push(m)});
+    const {srv, gate} = await make({share: {tunnel: tun}});
+    t.after(() => srv.close());
+    gate.clearAddress();
+    await tun.start(gate.port);
+    await until(() => tun.state === 'waiting');
+    await new Promise((r) => setTimeout(r, 60));
+    assert.deepEqual([gate.info().address, tun.info().url, tun.state], [null, null, 'waiting']);
+    assert.match(tun.message, /^Waiting for Cloudflare/);
+    await assert.rejects(gate.createInvite({name: 'Kim'}).then(() => gate.link('everyone')), /Start a tunnel/);
+    const {pid} = tun.child;
+    published = true;
+    await until(() => tun.state === 'running');
+    assert.equal(tun.child.pid, pid);
+    assert.equal(gate.info().address, 'https://a-b-c.trycloudflare.com');
+    assert.equal(tun.message, null);
+    assert.match(logs.at(-1), /address works after \d+ s/);
+});
+
+test('tunnel: stopping while it waits, and an address this PC cannot check', async () => {
+    const code = "console.log('https://a-b-c.trycloudflare.com');setInterval(()=>{},1000)";
+    const waiting = program(code, {check: async () => false, checkMs: 10});
+    await waiting.start(1);
+    await until(() => waiting.state === 'waiting');
+    await waiting.stop();
+    assert.deepEqual([waiting.state, waiting.message, waiting.url], ['stopped', null, null]);
+    let n = 0;
+    const blind = program(code, {check: async () => (n++, null), checkMs: 5});
+    await blind.start(1);
+    await until(() => blind.state === 'running');
+    assert.equal(n, 6, 'used anyway after a while');
+    await blind.stop();
+});
+
+test('tunnel: errors of cloudflared are logged without the address, and shown when it ends', async () => {
+    const logs = [];
+    const tun = program("console.log('https://a-b-c.trycloudflare.com');console.error('2026-12-29T23:29:34Z ERR lost https://a-b-c.trycloudflare.com\\n2026-12-29T23:29:34Z ERR lost https://a-b-c.trycloudflare.com\\n2026-12-29T23:29:35Z INF precheck failed');setTimeout(()=>process.exit(1),100)",
+        {check: async () => false, log: (m) => logs.push(m)});
+    await tun.start(1);
+    await until(() => tun.state === 'error');
+    assert.equal(tun.message, 'The tunnel stopped before its address worked: lost https://(address)');
+    assert.deepEqual(logs, ['cloudflared: lost https://(address)', tun.message]);
+});
+
+test('tunnel: reachable asks for the name over HTTPS first, then for the page', async () => {
+    const url = 'https://a-b-c.trycloudflare.com';
+    const run = async (dns, page) => {
+        const asked = [];
+        const got = await reachable(url, async (u) => {
+            asked.push(u);
+            const a = u === url ? page : dns;
+            if (a instanceof Error) throw a;
+            return typeof a === 'number' ? {ok: a < 400, status: a} : {ok: true, status: 200, json: async () => a};
+        });
+        return [got, asked.length];
+    };
+    const found = {Status: 0, Answer: [{data: '104.16.230.132'}]};
+    assert.deepEqual(await run({Status: 3}, 200), [false, 1], 'Windows is not asked for a name that is not there');
+    assert.deepEqual(await run({Status: 0}, 200), [false, 1]);
+    assert.deepEqual(await run(found, 421), [true, 2]);
+    assert.deepEqual(await run(found, 530), [false, 2]);
+    assert.deepEqual(await run(found, new Error('ENOTFOUND')), [null, 2]);
+    assert.deepEqual(await run(new Error('blocked'), 200), [true, 2]);
+});
+
+test('source app: a changed file does not restart the companion while sharing is on', async () => {
+    let on = true;
+    let restarts = 0;
+    const ask = restartWhenNotSharing({sharing: async () => on, restart: () => restarts++, everyMs: 5});
+    ask();
+    ask();
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(restarts, 0);
+    on = false;
+    await until(() => restarts > 0);
+    assert.equal(restarts, 1);
+    await restartWhenNotSharing({sharing: async () => { throw new Error('no answer'); }, restart: () => restarts++})();
+    assert.equal(restarts, 2);
 });
 
 test('share: switching sharing off stops the tunnel, so the next start gets a fresh address', async (t) => {

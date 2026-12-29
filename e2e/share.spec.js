@@ -408,6 +408,18 @@ test('the Sharing card shows downloading progress, failed error text, self-insta
     expect(errors).toEqual([]);
 });
 
+test('while Cloudflare has not published the address the page waits instead of showing a link', async ({page}) => {
+    const message = 'Waiting for Cloudflare to publish the address. This can take 20 minutes.';
+    const info = {...await (await api.get('/api/share')).json(), on: true, address: null, addressFromTunnel: false, tunnel: {state: 'waiting', found: true, url: null, message}};
+    await page.route('**/api/share', (r) => r.fulfill({json: info}));
+    await page.route('**/api/share/tunnel', (r) => r.fulfill({json: info}));
+    await page.goto('/#/mp');
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Copy link for everyone'})).toBeDisabled();
+    await expect(page.getByRole('button', {name: 'Stop tunnel'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Start tunnel'})).toHaveCount(0); // a new address starts the wait over
+});
+
 test('the address alone opens the factory read-only, and the host can make it editable', async ({browser}) => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();

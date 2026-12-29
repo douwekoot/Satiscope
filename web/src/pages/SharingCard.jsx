@@ -267,6 +267,14 @@ export default function SharingCard() {
         if (t.state === 'starting') {
             return <Row label="Tunnel" last={!on} hint="Starting the tunnel program."><Tag>Starting</Tag></Row>;
         }
+        if (t.state === 'waiting') {
+            return (
+                <Row label="Tunnel" last={!on} hint={t.message}>
+                    <Tag>Waiting</Tag>
+                    <Button onClick={() => act('/api/share/tunnel', {action: 'stop'}, 'Tunnel stopped')}>Stop tunnel</Button>
+                </Row>
+            );
+        }
         if (cf.info.busy === 'downloading') {
             return (
                 <Row label="Tunnel" last={!on} hint={<CloudflaredProgress progress={cf.info.progress}/>}>
