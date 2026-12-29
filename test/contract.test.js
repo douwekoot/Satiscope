@@ -166,6 +166,23 @@ test('MOD_ONLY_CONTRACT stays separate from FRM CONTRACT and validates mod-only 
                 {ClassName: 'Desc_SpaceElevatorPart_1_C', Name: 'Smart Plating', Needed: 50, Delivered: 20, Remaining: 30},
             ],
         },
+        Hub: {
+            HighestTier: 2,
+            ActiveMilestone: 'Schematic_2-1_C',
+            ShipAtHub: true,
+            ShipReturnSeconds: 0,
+            Milestones: [
+                {
+                    ClassName: 'Schematic_2-1_C',
+                    Name: 'Part Assembly',
+                    Tier: 2,
+                    State: 'Available',
+                    IsActive: true,
+                    Cost: [{ClassName: 'Desc_Cable_C', Name: 'Cable', Needed: 200, PaidOff: 50, Remaining: 150}],
+                    Rewards: [{Type: 'Recipe', ClassName: 'Recipe_AssemblerMk1_C', Name: 'Assembler'}],
+                },
+            ],
+        },
     };
     assert.deepEqual(checkAnswer('getProgression', sampleProgression), []);
     assert.ok(checkAnswer('getProgression', []).some((p) => p.includes('expected object')));

@@ -366,3 +366,12 @@ New endpoints served only by `SatiscopeLink` (FRM does not have them). They live
 | `SpaceElevator.Parts[].Needed` | number | count | from game headers | yes | no | Total required for target phase |
 | `SpaceElevator.Parts[].Delivered` | number | count | from game headers | yes | no | `Needed - Remaining` |
 | `SpaceElevator.Parts[].Remaining` | number | count | from game headers | yes | no | Remaining to deliver |
+| `Hub` | object | none | from game headers | yes | no | From `AFGSchematicManager` |
+| `Hub.HighestTier` | number | none | from game headers | yes | no | `GetHighestAvailableTechTier()` |
+| `Hub.ActiveMilestone` | string | none | from game headers | yes | yes | Active schematic class name, or `null` |
+| `Hub.ShipAtHub` | boolean | none | from game headers | no | no | `IsShipAtTradingPost()` |
+| `Hub.ShipReturnSeconds` | number | s | from game headers | no | no | `GetTimeUntilShipReturn()` |
+| `Hub.Milestones` | array | none | from game headers | yes | no | Tutorial and Milestone schematics up to `HighestTier` |
+| `Hub.Milestones[].ClassName`, `.Name`, `.Tier`, `.State`, `.IsActive` | string / number / boolean | none | from game headers | Name no; rest yes | Name yes | `State`: `Purchased`, `Available`, `Locked`, `Hidden` |
+| `Hub.Milestones[].Cost` (`.ClassName`, `.Name`, `.Needed`, `.PaidOff`, `.Remaining`) | array | count | from game headers | Name no; rest yes | Name yes | From `GetCost`, `GetPaidOffCostFor`, `GetRemainingCostFor` |
+| `Hub.Milestones[].Rewards` (`.Type`, `.ClassName`, `.Name`, `.Amount`) | array | count | from game headers | Type yes; rest no | ClassName/Name yes | `Recipe`, `InventorySlots`, `HandSlots`, or unlock class name |

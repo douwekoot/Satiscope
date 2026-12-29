@@ -160,13 +160,15 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - Every `UFGPowerCircuit` in a group holds the group's totals (`PowerProduction`, `PowerConsumed`, `PowerCapacity`, `PowerMaxConsumed` in MW; `BatteryCapacity` in MWh; `BatteryInput`/`BatteryOutput` in MW). `BatteryPercent` divides stored energy by capacity and scales to `0..100`, guarding against division by zero when a grid has no batteries (`BatteryCapacity == 0`).
 - `SafeNumber` turns `NaN` or infinity into `0` before writing JSON, because Unreal's `TJsonWriter` would otherwise emit invalid JSON. `FormatHMS` converts seconds from `GetTimeToBatteriesEmpty()` and `GetTimeToBatteriesFull()` into `"HH:MM:SS"`.
 
-### `SatiscopeProgression.cpp` (`getProgression` — Space Elevator)
+### `SatiscopeProgression.cpp` (`getProgression` — Space Elevator and HUB)
 
 `BuildProgressionSnapshot(World)` runs in `PostFactoryTick` every 2 seconds (progression changes rarely).
 
 - `TSubclassOf<UFGItemDescriptor>` is a type-safe Unreal class pointer (similar to passing a constructor class like `class IronPlate` in JavaScript, except the compiler guarantees it is a subclass of `UFGItemDescriptor`).
 - `AFGGamePhaseManager::Get(World)` returns the world's Space Elevator phase manager. `GetRemainingPhaseCosts(RemainingCosts)` fills an array passed by reference (an "out parameter": in C++, functions often fill a caller-provided array instead of allocating and returning a new one). Each entry holds `TotalCost` and `RemainingCost`, so `Delivered = Needed - Remaining` without touching private fields.
 - `WriteNullableString` writes JSON `null` when an `FString` is empty, following our rule that unknown values are `null` rather than invented text.
+- `WriteHub` reads `AFGSchematicManager::Get(World)` for `HighestTier`, the active milestone, and every `EST_Tutorial` and `EST_Milestone` schematic up to `HighestTier`. `AllHub.RemoveAll([HighestTier](...) { ... })` filters the array in place (like `.filter(...)` in JavaScript), capturing `HighestTier` by value in the lambda's `[HighestTier]` brackets.
+- `WriteSchematicRewards` inspects each `UFGUnlock*` with `Cast<UFGUnlockRecipe>`, `Cast<UFGUnlockInventorySlot>`, and `Cast<UFGUnlockArmEquipmentSlot>` to turn the game's unlock subclasses into plain JSON objects. For other unlock types (such as `UFGUnlockInfoOnly`), it checks for a `protected` `mUnlockName` text property via `FindFProperty<FTextProperty>`.
 
 ## From world load to answer sent
 
