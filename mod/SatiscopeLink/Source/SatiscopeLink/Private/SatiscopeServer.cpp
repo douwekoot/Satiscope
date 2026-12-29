@@ -124,6 +124,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getPower"));
     RegisterEndpoint(TEXT("getProgression"));
     RegisterEndpoint(TEXT("getCentralStorage"));
+    RegisterEndpoint(TEXT("getPlayer"));
     UpdateSessionSnapshot();
 
     TryRegisterFactoryTickHandler();
@@ -186,6 +187,7 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
         FastTickElapsed = 0.0f;
         bHasFastTickRun = true;
         PublishSnapshot(TEXT("getPower"), Satiscope::BuildPowerSnapshot(World));
+        PublishSnapshot(TEXT("getPlayer"), Satiscope::BuildPlayerSnapshot(World));
     }
 
     SlowTickElapsed += DeltaTime;

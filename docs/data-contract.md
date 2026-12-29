@@ -200,6 +200,9 @@ To capture missing endpoints safely without querying FRM beside the companion:
 | `Dead` | boolean | none | seen in a fixture | no | no | `geometry.js` |
 | `Speed` | number | unknown | unknown | no | no | `geometry.js` |
 | `Inventory` (`.Name`, `.Amount`) | array | items or m3 | seen in code | no | Name yes | `geometry.js` |
+| `Slots` (mod-only extra: `.Index`, `.ClassName`, `.Name`, `.Amount`, `.MaxAmount`) | array | items or m3 | from game headers | no | ClassName/Name yes | Ordered inventory slots including empty slots (`Amount: 0`, `ClassName: null`); fluids converted from L (`/1000`) |
+| `SlotsTotal`, `SlotsUsed` (mod-only extras) | number | count | from game headers | no | no | `UFGInventoryComponent::GetSizeLinear()` and count of non-empty slots |
+| `Equipment` (mod-only extra: `.Hands`, `.Body`, `.Back`, `.Head`, `.Legs`) | object | none | from game headers | no | each slot yes | Each slot is `{ClassName, Name}` or `null` when empty |
 
 ### `getElevators` (list, no fixture)
 

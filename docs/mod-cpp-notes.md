@@ -175,7 +175,7 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - `WriteAlternateRecipes` fetches all `ESchematicType::EST_Alternate` schematics from `AFGSchematicManager`, checks `IsSchematicPurchased` and `AreSchematicDependenciesMet`, and emits their tier and unlocked recipes.
 - `WriteCollectibles` reads `AFGScannableSubsystem::GetAvailableItemPickups()` and `GetAvailableDropPods()`, testing each world-wide `FGuid` with `DoesPickupExist` and `HasDropPodBeenLooted`. Because the subsystem holds cooked metadata for the whole map, counts stay accurate even for far-away unloaded regions.
 
-### `SatiscopeInventory.cpp` (`getCentralStorage`)
+### `SatiscopeInventory.cpp` (`getCentralStorage` and `getPlayer`)
 
 `BuildCentralStorageSnapshot(World)` reads the Dimensional Depot without ever calling `TryRemove...` or `Upload...` functions:
 
@@ -183,6 +183,13 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - For each built `AFGCentralStorageContainer` where `IsUploadingToCentralStorage()` is true, we read its `UFGInventoryComponent` via `GetSizeLinear()` and `GetStackFromIndex(Idx, Stack)` to find which item is uploading, and add `60.0 / TimeToUpload` (items/min) into `UploadRates` (`TMap<TSubclassOf<UFGItemDescriptor>, double>`).
 - `TPair<Key, Value>` is Unreal's key-value pair when looping over a `TMap` with a range-based `for` loop (`for (const TPair<...>& Entry : Map)`), similar to `for (const [k, v] of map)` in JavaScript.
 - `ConvertInventoryAmount` checks `UFGItemDescriptor::GetForm(ItemClass)`: fluids and gases are stored in litres in Satisfactory inventories, so dividing by `1000.0` converts them to m³.
+
+`BuildPlayerSnapshot(World)` runs every 0.5 seconds in `PostFactoryTick` to build `getPlayer`:
+
+- `TActorIterator<AFGCharacterPlayer>(World)` walks every player actor in the world (including offline co-op pioneers sitting down). `IsValid(Player)` checks both that the pointer is non-null and that Unreal has not marked the actor for destruction.
+- `Player->GetInventory()` gives the player's main inventory. We walk `0..GetSizeLinear()-1` in order so `Slots` keeps exact slot positions (including empty slots with `null` class/name), while also accumulating `Summed` into `Inventory` for full FRM contract compatibility.
+- `ResolveEquippedItem` reads `GetActiveEquipmentItem(Slot)` (falling back to `GetEquipmentSlot(Slot)`) for `ES_ARMS` (`Hands`), `ES_BODY` (`Body`), `ES_BACK` (`Back`), `ES_HEAD` (`Head`), and `ES_LEGS` (`Legs`).
+- `Player->GetVelocity().Size()` is in Unreal units (`cm/s`); multiplying by `0.036` converts to `km/h`.
 
 ## From world load to answer sent
 

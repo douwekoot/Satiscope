@@ -1,8 +1,14 @@
 #include "SatiscopeInventory.h"
 
 #include "Buildables/FGCentralStorageContainer.h"
+#include "EngineUtils.h"
+#include "Equipment/FGEquipment.h"
 #include "FGCentralStorageSubsystem.h"
+#include "FGCharacterPlayer.h"
+#include "FGHealthComponent.h"
 #include "FGInventoryComponent.h"
+#include "FGInventoryComponentEquipment.h"
+#include "FGPlayerState.h"
 #include "FGRecipe.h"
 #include "FGSchematic.h"
 #include "FGSchematicManager.h"
@@ -172,6 +178,187 @@ namespace Satiscope
         Writer->WriteArrayEnd();
 
         Writer->WriteObjectEnd();
+        Writer->Close();
+        return Out;
+    }
+
+    namespace
+    {
+        TSubclassOf<UFGItemDescriptor> ResolveEquippedItem(const AFGCharacterPlayer* Player, EEquipmentSlot Slot)
+        {
+            if (!Player)
+            {
+                return nullptr;
+            }
+            const FInventoryItem ActiveItem = Player->GetActiveEquipmentItem(Slot);
+            if (ActiveItem.IsValid())
+            {
+                return ActiveItem.GetItemClass();
+            }
+            if (UFGInventoryComponentEquipment* EquipInv = Player->GetEquipmentSlot(Slot))
+            {
+                const int32 ActiveIdx = EquipInv->GetActiveIndex();
+                if (ActiveIdx >= 0 && ActiveIdx < EquipInv->GetSizeLinear())
+                {
+                    FInventoryStack Stack;
+                    if (EquipInv->GetStackFromIndex(ActiveIdx, Stack) && Stack.HasItems())
+                    {
+                        return Stack.Item.GetItemClass();
+                    }
+                }
+                const int32 Size = EquipInv->GetSizeLinear();
+                for (int32 i = 0; i < Size; ++i)
+                {
+                    FInventoryStack Stack;
+                    if (EquipInv->GetStackFromIndex(i, Stack) && Stack.HasItems())
+                    {
+                        return Stack.Item.GetItemClass();
+                    }
+                }
+            }
+            return nullptr;
+        }
+
+        void WriteEquipmentEntry(FCompactJsonWriter& Writer, const TCHAR* Key, const AFGCharacterPlayer* Player, EEquipmentSlot Slot)
+        {
+            const TSubclassOf<UFGItemDescriptor> ItemClass = ResolveEquippedItem(Player, Slot);
+            if (!ItemClass)
+            {
+                Writer.WriteNull(Key);
+                return;
+            }
+            Writer.WriteObjectStart(Key);
+            Writer.WriteValue(TEXT("ClassName"), ClassNameOf(ItemClass));
+            WriteNullableString(Writer, TEXT("Name"), ItemNameOf(ItemClass));
+            Writer.WriteObjectEnd();
+        }
+    }
+
+    FString BuildPlayerSnapshot(UWorld* World)
+    {
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        if (World)
+        {
+            for (TActorIterator<AFGCharacterPlayer> It(World); It; ++It)
+            {
+                AFGCharacterPlayer* Player = *It;
+                if (!IsValid(Player))
+                {
+                    continue;
+                }
+
+                const AFGPlayerState* PlayerState = Player->GetControllingPlayerState();
+                if (!PlayerState)
+                {
+                    PlayerState = Cast<AFGPlayerState>(Player->GetPlayerState());
+                }
+
+                FString PlayerName;
+                if (PlayerState)
+                {
+                    PlayerName = PlayerState->GetUserName();
+                    if (PlayerName.IsEmpty())
+                    {
+                        PlayerName = PlayerState->GetPlayerName();
+                    }
+                }
+                if (PlayerName.IsEmpty())
+                {
+                    PlayerName = Player->GetName();
+                }
+
+                const FVector Loc = Player->GetActorLocation();
+                const FRotator Rot = Player->GetActorRotation();
+                const bool bOnline = Player->GetController() != nullptr;
+                const UFGHealthComponent* Health = Player->GetHealthComponent();
+                const double PlayerHP = Health ? SafeNumber(Health->GetCurrentHealth()) : 0.0;
+                const bool bDead = !Player->IsAliveAndWell() || (Health && Health->GetCurrentHealth() <= 0.0f);
+                // Unreal velocity is cm/s; multiply by 0.036 to convert to km/h.
+                const double SpeedKmh = SafeNumber(Player->GetVelocity().Size() * 0.036);
+
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), Player->GetName());
+                Writer->WriteValue(TEXT("Name"), PlayerName);
+                Writer->WriteValue(TEXT("ClassName"), ClassNameOf(Player->GetClass()));
+
+                Writer->WriteObjectStart(TEXT("location"));
+                Writer->WriteValue(TEXT("x"), SafeNumber(Loc.X));
+                Writer->WriteValue(TEXT("y"), SafeNumber(Loc.Y));
+                Writer->WriteValue(TEXT("z"), SafeNumber(Loc.Z));
+                Writer->WriteValue(TEXT("rotation"), SafeNumber(Rot.Yaw));
+                Writer->WriteValue(TEXT("pitch"), SafeNumber(Rot.Pitch));
+                Writer->WriteObjectEnd();
+
+                Writer->WriteValue(TEXT("Speed"), SpeedKmh);
+                Writer->WriteValue(TEXT("Online"), bOnline);
+                Writer->WriteValue(TEXT("PlayerHP"), PlayerHP);
+                Writer->WriteValue(TEXT("Dead"), bDead);
+
+                UFGInventoryComponent* Inv = Player->GetInventory();
+                const int32 TotalSlots = Inv ? Inv->GetSizeLinear() : 0;
+                int32 UsedSlots = 0;
+
+                // Keep summed Inventory for existing FRM contract compatibility, and emit ordered Slots (including empty ones).
+                TMap<TSubclassOf<UFGItemDescriptor>, int32> Summed;
+                Writer->WriteArrayStart(TEXT("Slots"));
+                for (int32 Idx = 0; Idx < TotalSlots; ++Idx)
+                {
+                    FInventoryStack Stack;
+                    const bool bHasItems = Inv && Inv->GetStackFromIndex(Idx, Stack) && Stack.HasItems() && Stack.Item.GetItemClass();
+                    Writer->WriteObjectStart();
+                    Writer->WriteValue(TEXT("Index"), Idx);
+                    if (bHasItems)
+                    {
+                        UsedSlots++;
+                        const TSubclassOf<UFGItemDescriptor> ItemClass = Stack.Item.GetItemClass();
+                        Summed.FindOrAdd(ItemClass) += Stack.NumItems;
+                        Writer->WriteValue(TEXT("ClassName"), ClassNameOf(ItemClass));
+                        WriteNullableString(*Writer, TEXT("Name"), ItemNameOf(ItemClass));
+                        Writer->WriteValue(TEXT("Amount"), ConvertInventoryAmount(ItemClass, Stack.NumItems));
+                        Writer->WriteValue(TEXT("MaxAmount"), SafeNumber(UFGItemDescriptor::GetStackSizeConverted(ItemClass)));
+                    }
+                    else
+                    {
+                        Writer->WriteNull(TEXT("ClassName"));
+                        Writer->WriteNull(TEXT("Name"));
+                        Writer->WriteValue(TEXT("Amount"), 0);
+                        Writer->WriteValue(TEXT("MaxAmount"), 0);
+                    }
+                    Writer->WriteObjectEnd();
+                }
+                Writer->WriteArrayEnd();
+
+                Writer->WriteValue(TEXT("SlotsTotal"), TotalSlots);
+                Writer->WriteValue(TEXT("SlotsUsed"), UsedSlots);
+
+                Writer->WriteArrayStart(TEXT("Inventory"));
+                for (const TPair<TSubclassOf<UFGItemDescriptor>, int32>& Pair : Summed)
+                {
+                    Writer->WriteObjectStart();
+                    WriteNullableString(*Writer, TEXT("Name"), ItemNameOf(Pair.Key));
+                    Writer->WriteValue(TEXT("ClassName"), ClassNameOf(Pair.Key));
+                    Writer->WriteValue(TEXT("Amount"), ConvertInventoryAmount(Pair.Key, Pair.Value));
+                    Writer->WriteValue(TEXT("MaxAmount"), SafeNumber(UFGItemDescriptor::GetStackSizeConverted(Pair.Key)));
+                    Writer->WriteObjectEnd();
+                }
+                Writer->WriteArrayEnd();
+
+                Writer->WriteObjectStart(TEXT("Equipment"));
+                WriteEquipmentEntry(*Writer, TEXT("Hands"), Player, EEquipmentSlot::ES_ARMS);
+                WriteEquipmentEntry(*Writer, TEXT("Body"), Player, EEquipmentSlot::ES_BODY);
+                WriteEquipmentEntry(*Writer, TEXT("Back"), Player, EEquipmentSlot::ES_BACK);
+                WriteEquipmentEntry(*Writer, TEXT("Head"), Player, EEquipmentSlot::ES_HEAD);
+                WriteEquipmentEntry(*Writer, TEXT("Legs"), Player, EEquipmentSlot::ES_LEGS);
+                Writer->WriteObjectEnd();
+
+                Writer->WriteObjectEnd();
+            }
+        }
+
+        Writer->WriteArrayEnd();
         Writer->Close();
         return Out;
     }
