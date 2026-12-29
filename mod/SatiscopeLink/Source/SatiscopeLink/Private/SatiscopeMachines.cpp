@@ -5,8 +5,11 @@
 #include "Buildables/FGBuildableGeneratorGeoThermal.h"
 #include "Buildables/FGBuildableGeneratorNuclear.h"
 #include "Buildables/FGBuildableManufacturer.h"
+#include "Buildables/FGBuildableResourceExtractor.h"
 #include "FGBuildableSubsystem.h"
 #include "FGRecipe.h"
+#include "Resources/FGExtractableResourceInterface.h"
+#include "Resources/FGResourceDescriptor.h"
 #include "SatiscopeHelpers.h"
 #include "UObject/UnrealType.h"
 
@@ -582,5 +585,175 @@ namespace Satiscope
     TUniquePtr<ISlicedJob> CreateGeneratorsJob()
     {
         return MakeUnique<FGeneratorsSlicedJob>();
+    }
+
+    namespace
+    {
+        struct FExtractorRow
+        {
+            FString ID;
+            FString Name;
+            FString ClassName;
+            FVector Location = FVector::ZeroVector;
+            FRotator Rotation = FRotator::ZeroRotator;
+            FString Recipe;
+            FString ResourceClassName;
+            double CurrentProd = 0.0;
+            double MaxProd = 0.0;
+            bool bHasResource = false;
+            TArray<FInventorySummaryEntry> OutputInventory;
+            double Productivity = 0.0;
+            double ManuSpeed = 100.0;
+            int32 PowerShards = 0;
+            int32 Somersloops = 0;
+            bool bIsConfigured = false;
+            bool bIsProducing = false;
+            bool bIsPaused = false;
+            FPowerInfoSnapshot PowerInfo;
+        };
+
+        class FExtractorSlicedJob final : public ISlicedJob
+        {
+        public:
+            FExtractorSlicedJob()
+                : ISlicedJob(TEXT("getExtractor"), 1.0f)
+            {
+            }
+
+        protected:
+            virtual void ResetWorkBuffers() override
+            {
+                Rows.Reset();
+            }
+
+            virtual bool BeginCopy(UWorld* World) override
+            {
+                static bool bLoggedMissing = false;
+                ResetWorkBuffers();
+                Queue.Reset();
+
+                AFGBuildableSubsystem* Buildables = World ? AFGBuildableSubsystem::Get(World) : nullptr;
+                if (!Buildables)
+                {
+                    if (!bLoggedMissing)
+                    {
+                        bLoggedMissing = true;
+                        UE_LOG(LogSatiscope, Warning, TEXT("getExtractor: AFGBuildableSubsystem not available yet."));
+                    }
+                    return false;
+                }
+                bLoggedMissing = false;
+
+                TArray<AFGBuildableResourceExtractor*> Extractors;
+                Buildables->GetTypedBuildable<AFGBuildableResourceExtractor>(Extractors);
+                Queue.Reserve(Extractors.Num());
+                Rows.Reserve(Extractors.Num());
+                for (AFGBuildableResourceExtractor* E : Extractors)
+                {
+                    if (IsValid(E))
+                    {
+                        Queue.Add(E);
+                    }
+                }
+                return true;
+            }
+
+            virtual void ProcessItem(UObject* Item) override
+            {
+                const AFGBuildableResourceExtractor* Ext = Cast<AFGBuildableResourceExtractor>(Item);
+                if (!IsValid(Ext))
+                {
+                    return;
+                }
+
+                FExtractorRow Row;
+                Row.ID = Ext->GetName();
+                Row.Name = Ext->mDisplayName.ToString();
+                if (Row.Name.IsEmpty())
+                {
+                    Row.Name = ClassNameOf(Ext->GetClass());
+                }
+                Row.ClassName = ClassNameOf(Ext->GetClass());
+                Row.Location = Ext->GetActorLocation();
+                Row.Rotation = Ext->GetActorRotation();
+
+                const double ProdFrac = FMath::Clamp(static_cast<double>(Ext->GetProductivity()), 0.0, 1.0);
+                Row.Productivity = ProdFrac * 100.0;
+                Row.ManuSpeed = SafeNumber(static_cast<double>(Ext->GetCurrentPotential()) * 100.0);
+                CountOverclockItems(Ext->GetPotentialInventory(), Row.PowerShards, Row.Somersloops);
+                Row.bIsConfigured = Ext->IsConfigured();
+                Row.bIsProducing = Ext->IsProducing();
+                Row.bIsPaused = Ext->IsProductionPaused();
+                Row.PowerInfo = ReadPowerInfo(Ext->GetPowerInfo(), Ext->GetProducingPowerConsumption());
+                CollectInventorySummary(Ext->GetOutputInventory(), Row.OutputInventory);
+
+                const TScriptInterface<IFGExtractableResourceInterface> Resource = Ext->GetExtractableResource();
+                if (const IFGExtractableResourceInterface* ResIface = Resource.GetInterface())
+                {
+                    if (const TSubclassOf<UFGResourceDescriptor> ResClass = ResIface->GetResourceClass())
+                    {
+                        Row.bHasResource = true;
+                        Row.ResourceClassName = ClassNameOf(ResClass);
+                        Row.Recipe = ItemNameOf(ResClass);
+                        // GetExtractionPerMinute() already converts per resource form (items/min or m3/min).
+                        Row.MaxProd = SafeNumber(Ext->GetExtractionPerMinute());
+                        Row.CurrentProd = SafeNumber(Row.MaxProd * ProdFrac);
+                    }
+                }
+
+                Rows.Add(MoveTemp(Row));
+            }
+
+            virtual FString FinishCopy() override
+            {
+                FString Out;
+                TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+                Writer->WriteArrayStart();
+
+                for (const FExtractorRow& Row : Rows)
+                {
+                    Writer->WriteObjectStart();
+                    Writer->WriteValue(TEXT("ID"), Row.ID);
+                    Writer->WriteValue(TEXT("Name"), Row.Name);
+                    Writer->WriteValue(TEXT("ClassName"), Row.ClassName);
+                    WriteLocationFull(*Writer, TEXT("location"), Row.Location, Row.Rotation);
+                    WriteNullableString(*Writer, TEXT("Recipe"), Row.Recipe);
+
+                    Writer->WriteArrayStart(TEXT("production"));
+                    if (Row.bHasResource)
+                    {
+                        Writer->WriteObjectStart();
+                        WriteNullableString(*Writer, TEXT("Name"), Row.Recipe);
+                        Writer->WriteValue(TEXT("ClassName"), Row.ResourceClassName);
+                        Writer->WriteValue(TEXT("CurrentProd"), Row.CurrentProd);
+                        Writer->WriteValue(TEXT("MaxProd"), Row.MaxProd);
+                        Writer->WriteObjectEnd();
+                    }
+                    Writer->WriteArrayEnd();
+
+                    WriteInventorySummary(*Writer, TEXT("OutputInventory"), Row.OutputInventory);
+                    Writer->WriteValue(TEXT("Productivity"), Row.Productivity);
+                    Writer->WriteValue(TEXT("ManuSpeed"), Row.ManuSpeed);
+                    Writer->WriteValue(TEXT("PowerShards"), Row.PowerShards);
+                    Writer->WriteValue(TEXT("IsConfigured"), Row.bIsConfigured);
+                    Writer->WriteValue(TEXT("IsProducing"), Row.bIsProducing);
+                    Writer->WriteValue(TEXT("IsPaused"), Row.bIsPaused);
+                    WritePowerInfo(*Writer, Row.PowerInfo);
+                    Writer->WriteObjectEnd();
+                }
+
+                Writer->WriteArrayEnd();
+                Writer->Close();
+                ResetWorkBuffers();
+                return Out;
+            }
+
+            TArray<FExtractorRow> Rows;
+        };
+    }
+
+    TUniquePtr<ISlicedJob> CreateExtractorJob()
+    {
+        return MakeUnique<FExtractorSlicedJob>();
     }
 }

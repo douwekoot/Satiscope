@@ -110,7 +110,9 @@ To capture missing endpoints safely without querying FRM beside the companion:
 | `PowerInfo.PowerConsumed` | number | MW | seen in code | no | no | `geometry.js` |
 | `PowerInfo.MaxPowerConsumed` | number | MW | seen in code | no | no | `geometry.js` |
 
-### `getExtractor` (list, no fixture)
+### `getExtractor` (list, no fixture; header-confirmed in `SatiscopeMachines.cpp`)
+
+Header-confirmed from `FGBuildableResourceExtractor.h`, `FGBuildableResourceExtractorBase.h`, and `FGExtractableResourceInterface.h`: `ID` (`GetName`), `Name` (`mDisplayName`), `location` (`GetActorLocation`, cm), `Recipe`/`production[].Name` (`GetExtractableResource()->GetResourceClass()`), `production[].MaxProd` (`GetExtractionPerMinute()`, already converted per resource form to items/min or m3/min), `OutputInventory` (`GetOutputInventory()`), `Productivity` (`GetProductivity() * 100`), `ManuSpeed` (`GetCurrentPotential() * 100`), `PowerShards` (`GetPotentialInventory()`), `IsConfigured`, `IsProducing`, `IsPaused`, and `PowerInfo`. Live FRM fixture still absent; `CurrentProd` (`MaxProd * Productivity`) and `Recipe` naming await in-game check.
 
 | Field | Type | Unit | Unit source | Required | Nullable | Readers |
 |---|---|---|---|---|---|---|
