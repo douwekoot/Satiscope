@@ -58,7 +58,7 @@ overlay can't show over exclusive fullscreen. Change its keys and look in **Sett
 
 ## Sharing
 
-On the **Multiplayer** page, turn sharing on, start a tunnel and add a friend. Or use **Copy link** at **Anyone with the
+On the **Multiplayer** page, turn **Sharing** on and add a friend. Or use **Copy link** at **Anyone with the
 link**: that one is for everybody. A factory a friend shares with you is a world in the world switcher.
 [Sharing with friends](sharing.md) has the details.
 

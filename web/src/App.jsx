@@ -525,7 +525,7 @@ function Shell() {
                 </Flex>
             </Flex>
             <UpdatedNotice/>
-            {guest ? <AppOffer/> : <ShareBanner/>}
+            {guest ? <AppOffer/> : page === 'mp' ? null : <ShareBanner/>}
             {OV_PAGES.includes(page) && !empty ? <OverviewTabs page={page} limited={c.limited} go={go}/> : null}
             <ErrorBoundary label={TITLES[page] || 'This page'} resetKey={`${shownWorld}${window.location.hash}`}>
                 <Suspense fallback={<div className="pageload" role="status" aria-label="Loading"/>}>

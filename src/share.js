@@ -579,7 +579,9 @@ export class ShareGate {
         try {
             switch (p) {
                 case '/api/share/start':
-                    return json(res, await this.start());
+                    await this.start();
+                    if (b.tunnel === true && !this.manual) await this.tunnel?.start(this.port); // the page's one switch
+                    return json(res, this.info());
                 case '/api/share/stop':
                     return json(res, await this.stop());
                 case '/api/share/address':

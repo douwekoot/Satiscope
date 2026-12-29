@@ -17,7 +17,7 @@ const post = (url, body) => fetch(url, {
     });
 
 /* "3 h 41 min" from one hour up, "41 min" under an hour. */
-function untilOff(offAt, now) {
+export function untilOff(offAt, now) {
     const m = Math.max(0, Math.round((offAt - now) / 6e4));
     const h = Math.floor(m / 60);
     if (!h) return `${m} min`;

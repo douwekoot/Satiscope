@@ -59,6 +59,8 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - Links follow the host to a new address through a small directory on Google Cloud Run, in its own project with a spend cap of 1 euro a month. It holds only encrypted addresses. (2026-12-27)
 - A friend link can have no end date. 7 days stays the default. (2026-12-27)
 - A link opens in the browser and offers the app. In the app a friend's factory opens like a normal world picked in the world switcher. No separate window or view: the companion reads its data and the app never loads the friend's page. (2026-12-27)
+- One Sharing switch starts and stops the tunnel too. Start tunnel shows only when the tunnel stopped by itself. (2026-12-29)
+- The Multiplayer page is one window high: the way to friends as a drawing, the players on a map, friends with the time left on their link, and the settings below them. Play time shows on hover. (2026-12-29)
 
 ## Process
 

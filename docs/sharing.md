@@ -7,9 +7,9 @@ from your PC and only updates while your game runs.
 ## Turning it on
 <!-- search: enable start tunnel stop share -->
 
-1. Open the **Multiplayer** page and turn on **Share with friends**.
-2. Press **Start tunnel**, or [set up another tunnel](#picking-a-tunnel). It carries friends' requests to your PC.
-3. [Add a friend](#adding-a-friend) and send them the link, or use [one link for everyone](#anyone-with-the-link).
+1. Open the **Multiplayer** page and turn on **Sharing**. This also starts the tunnel, which carries friends' requests to
+   your PC. The first time, press **Install Cloudflare Tunnel**, or [set up another tunnel](#picking-a-tunnel).
+2. [Add a friend](#adding-a-friend) and send them the link, or use [one link for everyone](#anyone-with-the-link).
 
 Sharing is off at every start, so turn it on again after a restart. While it is on, a strip at the top of the app says so
 and has a **Stop sharing** button.
@@ -26,29 +26,30 @@ and has a **Stop sharing** button.
 ### Cloudflare quick tunnel
 <!-- search: cloudflared download remove uninstall -->
 
-Satiscope starts `cloudflared` with one button. If it is not on your PC, press **Install
-Cloudflare Tunnel** on the **Multiplayer** page.
+Satiscope starts and stops `cloudflared` with the **Sharing** switch. If it is not on your PC, press **Install
+Cloudflare Tunnel** on the **Multiplayer** page. If the tunnel stops by itself, the page shows where the connection breaks
+and has a **Start tunnel** button.
 
 - Satiscope asks GitHub for the newest release and shows its version and size. Nothing is downloaded until you confirm.
 - The program comes from `github.com/cloudflare/cloudflared`. Its size, SHA-256 checksum and Cloudflare's signature are
   checked before it is kept.
-- It is stored in `%APPDATA%\Satiscope\system\cloudflared` and only runs when you start a tunnel.
-- **Remove** stops the tunnel and deletes it. A `cloudflared` you installed yourself is never touched.
+- It is stored in `%APPDATA%\Satiscope\system\cloudflared` and only runs while you share.
+- **Remove Cloudflare Tunnel**, under the three dots at **Sharing**, stops the tunnel and deletes it. A `cloudflared` you installed yourself is never touched.
 
 Friends see changes every 3 seconds, because this tunnel has no live stream.
 
 ### Tailscale Funnel
 
 Funnel gives a free public address on port 443, 8443 or 10000. Point it at `http://127.0.0.1:8092`, then enter the
-address on the **Multiplayer** page, under **Use another address**. While a quick tunnel runs, its address is used and
-that field is hidden.
+address on the **Multiplayer** page, at **Your own tunnel**. Satiscope then uses that address and doesn't start the
+Cloudflare tunnel.
 
 A Funnel address is listed in public certificate logs, so strangers can find it.
 
 ### Tailscale sharing
 
-Your PC serves the share port, `http://127.0.0.1:8092`, with Tailscale Serve. Enter its address under **Use another
-address** too. Tailscale's own invite links last up to 30 days.
+Your PC serves the share port, `http://127.0.0.1:8092`, with Tailscale Serve. Enter its address at **Your own
+tunnel** too. Tailscale's own invite links last up to 30 days.
 
 ## Adding a friend
 <!-- search: invite link expire copy permission -->
@@ -157,7 +158,7 @@ A shared factory leaves out:
 - These pages for the followed world, read only: Dashboard, Overview, Doctor, Map, Work, Power, Transport, Resources and
   AWESOME Sink.
 - The position of every player.
-- Inventories, only with **Show inventories** on in the Sharing card.
+- Inventories, only with **Show inventories** on in **Sharing settings**.
 
 They don't get:
 
@@ -197,8 +198,8 @@ These visitors are guests. The first visit shows a page that says some features 
 ## Players and tasks
 <!-- search: play time online joined left assign -->
 
-The Multiplayer page lists each player with whether they are online, where they are, when they were last seen, and how
-long Satiscope has seen them play, today and in all. **Show on map** goes to a player. Play time counts only while
+The Multiplayer page shows each player on a map, with where they are or when they were last seen. Press an online player to
+open the Map there. Point at a player to see how long they played, today and in total. Play time counts only while
 Satiscope runs. A player joining or leaving raises an alert, which you can switch off in **Settings > Alerts**.
 
 A Work task can be assigned to a player. Friends with **View and edit Work** can assign tasks too. A shared Work list
@@ -227,14 +228,14 @@ Stopping sharing also stops the tunnel. A new quick tunnel has a new address, so
 ## Auto-off
 <!-- search: timer hours turns off by itself -->
 
-Sharing turns itself off after 4 hours by default. **Turn sharing off after** in the Sharing card has 1, 2, 4 and 8 hours,
+Sharing turns itself off after 4 hours by default. **Turn off after** in **Sharing settings** has 1, 2, 4 and 8 hours,
 and **Never**. Changing it starts the time again.
 
 ## Discord alerts
 <!-- search: webhook channel message bot notification -->
 
 Your alerts can also be posted to a Discord channel. Make a webhook in the channel's settings in Discord, then paste its
-address at **Discord alerts** in the Sharing card. **Remove** stops it.
+address at **Discord alerts** in **Sharing settings**. **Remove** stops it.
 
 The address is stored encrypted for your Windows user. Satiscope posts the alerts that are on in **Settings > Alerts**.
 

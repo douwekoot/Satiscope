@@ -588,6 +588,21 @@ test('share: switching sharing off stops the tunnel, so the next start gets a fr
     assert.equal(gate.info().address, 'https://a-b-c.trycloudflare.com');
 });
 
+test('share: the start route starts the tunnel too when asked, unless an address was set by hand', async (t) => {
+    const tun = program("console.log('https://a-b-c.trycloudflare.com');setInterval(()=>{},1000)");
+    const {srv, gate} = await make({share: {tunnel: tun}});
+    t.after(() => srv.close());
+    const start = (body) => gate.hostRoutes('/api/share/start', {method: 'POST'}, null, {allowed: () => true, body: async () => body, json: (_, d) => d});
+    await gate.stop();
+    assert.equal((await start({tunnel: true})).tunnel.state, 'stopped', 'your own address is used');
+    await gate.stop();
+    gate.clearAddress();
+    assert.equal((await start({})).tunnel.state, 'stopped', 'only when asked');
+    assert.equal((await start({tunnel: true})).tunnel.state, 'starting');
+    await until(() => tun.state === 'running');
+    assert.equal(gate.info().address, 'https://a-b-c.trycloudflare.com');
+});
+
 test('board: a friend cannot write an edit from another world over this one', async (t) => {
     const board = new BoardStore();
     const {srv, gate, friend} = await make({board});

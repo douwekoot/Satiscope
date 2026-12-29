@@ -8,6 +8,7 @@ import {querySeries} from './series.js';
 localStorage.clear();
 sessionStorage.clear();
 
+const DEMO_TUNNEL = 'https://demo-factory.trycloudflare.com';
 const OFF = 'Not available in the online demo';
 const realFetch = window.fetch.bind(window);
 const DAY = 86400000;
@@ -167,7 +168,7 @@ async function act(data, p, body) {
             common['system/cloudflared'] = {...common['system/cloudflared'], installed: null};
             return json(common['system/cloudflared']);
         case '/api/share/start':
-            return share({...data.share.on, invites: common.share.invites});
+            return share({...data.share.on, invites: common.share.invites, ...(body.tunnel ? {address: DEMO_TUNNEL, addressFromTunnel: true, tunnel: {...data.share.on.tunnel, state: 'running', url: DEMO_TUNNEL}} : {})});
         case '/api/share/stop':
             return share({...data.share.off, options: common.share.options, invites: common.share.invites});
         case '/api/share/options':
@@ -182,7 +183,7 @@ async function act(data, p, body) {
             return share({...common.share, invites: common.share.invites.filter((i) => i.id !== body.id)});
         case '/api/share/tunnel': {
             if (body.action === 'check') return json(common.share);
-            const url = body.action === 'start' ? 'https://demo-factory.trycloudflare.com' : null;
+            const url = body.action === 'start' ? DEMO_TUNNEL : null;
             return share({...common.share, address: url, addressFromTunnel: !!url, tunnel: {...common.share.tunnel, state: url ? 'running' : 'stopped', url}});
         }
         case '/api/share/address':

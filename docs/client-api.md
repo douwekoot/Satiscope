@@ -39,7 +39,7 @@ Limits: 20 requests per second per session with a burst of 40 (`429`), and separ
 
 Host routes on the main port: `GET /api/share` returns `{guestAccess, on, port, address, addressFromTunnel, offAt, options, tunnel, discord, invites, directoryError, lastingGuestLink}`. `directoryError` is null, or why the satiscope.app links could not be updated in the link service. `lastingGuestLink` is true when the link for everyone follows this address to the next one. The POST routes take same-Origin JSON only.
 
-- `POST /api/share/start` and `POST /api/share/stop`.
+- `POST /api/share/start` and `POST /api/share/stop`. Start with `{tunnel: true}` also starts the tunnel, unless an address was set by hand. Stop always stops it.
 - `POST /api/share/address`: `{url}` sets the address (https, or http on a loopback name); `{url: null}` clears it.
 - `POST /api/share/invite`: `{name, scope: read|board, days}` returns `{id, link, info}`. `days` is 1 to 30, or 0 for no end date: the invite's `expiresAt` is then null.
 - `POST /api/share/link`: `{id}` returns the current link again and opens it for 24 h; `renewed: true` when an old invite needed a new one. The id `everyone` is the link for guests: made at the first call, opened without a session or a cookie, and the plain address when `lastingGuestLink` is false. With `show: true` a link in use is never replaced; `link` is null when it can't be read back. `400` while 20 friend links from an earlier version are in use.

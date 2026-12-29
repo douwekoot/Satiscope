@@ -1,5 +1,5 @@
 // Shared client state and UI for the built-in Cloudflare Tunnel system plugin (/api/system/cloudflared).
-// Used by the Sharing card on the Multiplayer page.
+// Used by the Sharing cards on the Multiplayer page.
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {App as AntApp, Button, Flex, Modal, Progress, Typography} from 'antd';
 import {Tabler} from './tabler.jsx';

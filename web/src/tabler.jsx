@@ -58,11 +58,15 @@ import icTrain from '@tabler/icons/outline/train.svg?raw';
 import icTruck from '@tabler/icons/outline/truck.svg?raw';
 import worldShare from '@tabler/icons/outline/world-share.svg?raw';
 import linkOff from '@tabler/icons/outline/link-off.svg?raw';
+import deviceDesktop from '@tabler/icons/outline/device-desktop.svg?raw';
+import cloud from '@tabler/icons/outline/cloud.svg?raw';
 import icTicket from '@tabler/icons/outline/ticket.svg?raw';
 
 export const hasTabler = (name) => Object.prototype.hasOwnProperty.call(RAW, name);
 const RAW = {
     'world-share': worldShare,
+    'device-desktop': deviceDesktop,
+    cloud,
     'link-off': linkOff,
     'arrow-bar-to-right': icArrowBarToRight,
     'gauge': icGauge,
