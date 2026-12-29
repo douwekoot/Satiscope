@@ -1,6 +1,6 @@
 # Roadmap
 
-Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-28 against dev.
+Source of truth for what is done, open and next. The Claude roadmap artifact is a rendered copy; update this file first. Last checked 2026-12-29 against dev.
 
 Order: Step 0, Solo, Multiplayer, Server, public launch. All five are done. 2.0 is next.
 
@@ -90,9 +90,13 @@ Live data for everything, with nothing for players to set up. It comes from our 
 3. Cover everything FRM gives, then add more.
 4. Push everything in real time. Trains, vehicles, players and machines move live on the map, and every page follows.
 5. Install and update the mod automatically. After a game update Satiscope uses saves until a new build is ready.
-6. Drop FRM from the installer, website and docs.
-7. Dedicated servers, Linux and Steam Deck. On a rented server the owner uploads the mod by hand. Linux and Steam Deck are untried.
-8. Alphas and betas from step 4 through the opt-in switch, then 2.0.
+6. Three new pages, each with a mock-up first, in this order:
+   - Progression: Space Elevator parts and time to finish, milestones, MAM research, alternate recipes, collectibles found.
+   - Fluids: fluid buffers, pumps and head lift problems.
+   - Inventory: what players carry and what the Dimensional Depot holds.
+7. Drop FRM from the installer, website and docs.
+8. Dedicated servers, Linux and Steam Deck. On a rented server the owner uploads the mod by hand. Linux and Steam Deck are untried.
+9. Alphas and betas from step 4 through the opt-in switch, then 2.0.
 
 Only if there is room: the Prometheus endpoint, better predictions, and trying a change before you build it.
 
@@ -135,6 +139,9 @@ Same statuses as the roadmap page. "Untried" means never tried in the game or on
 | Measured-flow Sankey | Done as Overview > Flow |
 | Phone view | Not started, parked |
 | Linux and Steam Deck | Planned for 2.0 |
+| Progression page | Planned for 2.0 |
+| Fluids page | Planned for 2.0 |
+| Inventory page | Planned for 2.0 |
 | Shared live map | Done, co-op untried. Lasting links since 1.1 |
 | Shared task board | Done, co-op untried |
 | Per-player stats | Done, co-op untried |
