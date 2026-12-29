@@ -220,6 +220,7 @@ Large factories have thousands of pipes and machines, so copying everything in o
 ### `SatiscopeTransport.cpp` (storage, trains, vehicles, drones, and switches)
 
 - `FStorageInvSlicedJob` (`getStorageInv`) walks `AFGBuildableStorage` in slices and uses `CollectInventorySummary` to report `Inventory`, `Slots`, and `SlotsUsed`. It skips `AFGCentralStorageContainer` using `Storage->IsA<AFGCentralStorageContainer>()` (`IsA<T>()` is Unreal's fast subclass check, like `obj instanceof T` in JavaScript), because Dimensional Depot uploaders belong in `getCentralStorage` rather than normal storage alerts.
+- `BuildTrainsSnapshot` (`getTrains`) asks `AFGRailroadSubsystem::GetAllTrains` every 0.5 seconds. It reads `GetFirstVehicle()` for location/speed (`cm/s * 0.036` -> `km/h`), `GetTimeTable()` for `TimeTable` and current `TrainStation`, `IsDerailed()` / `HasPendingCollision()`, `GetTrainStatus()`, `GetDockingState()`, `GetSelfDrivingError()`, and `mConsistData.Vehicles` (casting freight cars to `AFGFreightWagon` for `GetFreightInventory()`).
 
 ## From world load to answer sent
 

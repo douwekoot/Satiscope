@@ -1,8 +1,16 @@
 #include "SatiscopeTransport.h"
 
+#include "Buildables/FGBuildableRailroadStation.h"
 #include "Buildables/FGBuildableStorage.h"
 #include "Buildables/FGCentralStorageContainer.h"
 #include "FGBuildableSubsystem.h"
+#include "FGFreightWagon.h"
+#include "FGRailroadSubsystem.h"
+#include "FGRailroadTimeTable.h"
+#include "FGRailroadVehicle.h"
+#include "FGRailroadVehicleMovementComponent.h"
+#include "FGTrain.h"
+#include "FGTrainStationIdentifier.h"
 #include "SatiscopeHelpers.h"
 
 namespace Satiscope
@@ -126,5 +134,236 @@ namespace Satiscope
     TUniquePtr<ISlicedJob> CreateStorageInvJob()
     {
         return MakeUnique<FStorageInvSlicedJob>();
+    }
+
+    namespace
+    {
+        FString TrainStatusToString(ETrainStatus Status)
+        {
+            switch (Status)
+            {
+            case ETrainStatus::TS_Parked: return TEXT("Parked");
+            case ETrainStatus::TS_ManualDriving: return TEXT("Manual Driving");
+            case ETrainStatus::TS_SelfDriving: return TEXT("Self-Driving");
+            case ETrainStatus::TS_Derailed: return TEXT("Derailed");
+            default: return TEXT("Unknown");
+            }
+        }
+
+        FString DockingStateToString(ETrainDockingState State)
+        {
+            switch (State)
+            {
+            case ETrainDockingState::TDS_None: return TEXT("TDS_None");
+            case ETrainDockingState::TDS_ReadyToDock: return TEXT("TDS_ReadyToDock");
+            case ETrainDockingState::TDS_Docked: return TEXT("TDS_Docked");
+            default: return TEXT("TDS_None");
+            }
+        }
+
+        FString SelfDrivingErrorToString(ESelfDrivingLocomotiveError Err)
+        {
+            switch (Err)
+            {
+            case ESelfDrivingLocomotiveError::SDLE_NoError: return TEXT("SDLE_NoError");
+            case ESelfDrivingLocomotiveError::SDLE_NoPower: return TEXT("SDLE_NoPower");
+            case ESelfDrivingLocomotiveError::SDLE_NoTimeTable: return TEXT("SDLE_NoTimeTable");
+            case ESelfDrivingLocomotiveError::SDLE_InvalidNextStop: return TEXT("SDLE_InvalidNextStop");
+            case ESelfDrivingLocomotiveError::SDLE_InvalidLocomotivePlacement: return TEXT("SDLE_InvalidLocomotivePlacement");
+            case ESelfDrivingLocomotiveError::SDLE_NoPath: return TEXT("SDLE_NoPath");
+            case ESelfDrivingLocomotiveError::SDLE_StationUnreachable: return TEXT("SDLE_StationUnreachable");
+            case ESelfDrivingLocomotiveError::SDLE_StationUnreachableWithSignals: return TEXT("SDLE_StationUnreachableWithSignals");
+            case ESelfDrivingLocomotiveError::SDLE_LongWaitAtSignal: return TEXT("SDLE_LongWaitAtSignal");
+            default: return TEXT("SDLE_NoError");
+            }
+        }
+
+        FString PathErrorToString(EPathDiagnosticsError Err)
+        {
+            switch (Err)
+            {
+            case EPathDiagnosticsError::PDE_NoError: return TEXT("PDE_NoError");
+            case EPathDiagnosticsError::PDE_StationUnreachable: return TEXT("PDE_StationUnreachable");
+            case EPathDiagnosticsError::PDE_StationUnreachableWithSignals: return TEXT("PDE_StationUnreachableWithSignals");
+            default: return TEXT("PDE_NoError");
+            }
+        }
+    }
+
+    bool BuildTrainsSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGRailroadSubsystem* Railroad = World ? AFGRailroadSubsystem::Get(World) : nullptr;
+        if (!Railroad)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getTrains: AFGRailroadSubsystem not found."));
+            }
+            return false;
+        }
+
+        TArray<AFGTrain*> Trains;
+        Railroad->GetAllTrains(Trains);
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (AFGTrain* Train : Trains)
+        {
+            if (!IsValid(Train))
+            {
+                continue;
+            }
+
+            Writer->WriteObjectStart();
+            Writer->WriteValue(TEXT("ID"), Train->GetName());
+            FString TrainName = Train->GetTrainName().ToString();
+            if (TrainName.IsEmpty())
+            {
+                TrainName = TEXT("Train");
+            }
+            Writer->WriteValue(TEXT("Name"), TrainName);
+            Writer->WriteValue(TEXT("ClassName"), ClassNameOf(Train->GetClass()));
+
+            AFGRailroadVehicle* FirstVehicle = Train->GetFirstVehicle();
+            FVector Loc = Train->mSimulationData.TrainLocation;
+            FRotator Rot = FRotator::ZeroRotator;
+            if (IsValid(FirstVehicle))
+            {
+                Loc = FirstVehicle->GetActorLocation();
+                Rot = FirstVehicle->GetActorRotation();
+            }
+            WriteLocationFull(*Writer, TEXT("location"), Loc, Rot);
+
+            double TotalMass = 0.0;
+            double PayloadMass = 0.0;
+            double MaxPayloadMass = 0.0;
+
+            TArray<AFGRailroadVehicle*> Vehicles;
+            for (const TObjectPtr<AFGRailroadVehicle>& V : Train->mConsistData.Vehicles)
+            {
+                if (IsValid(V))
+                {
+                    Vehicles.Add(V.Get());
+                }
+            }
+            if (Vehicles.Num() == 0 && IsValid(FirstVehicle))
+            {
+                Vehicles.Add(FirstVehicle);
+            }
+
+            for (AFGRailroadVehicle* V : Vehicles)
+            {
+                if (const UFGRailroadVehicleMovementComponent* Move = V->GetRailroadVehicleMovementComponent())
+                {
+                    TotalMass += SafeNumber(Move->GetMass());
+                    PayloadMass += SafeNumber(Move->GetPayloadMass());
+                    MaxPayloadMass += SafeNumber(Move->GetMaxPayloadMass());
+                }
+            }
+
+            double SpeedCmS = Train->mSimulationData.Velocity;
+            if (IsValid(FirstVehicle))
+            {
+                if (const UFGRailroadVehicleMovementComponent* Move = FirstVehicle->GetRailroadVehicleMovementComponent())
+                {
+                    SpeedCmS = Move->GetForwardSpeed();
+                }
+            }
+            // cm/s -> km/h (* 0.036)
+            const double ForwardSpeedKmH = SafeNumber(SpeedCmS * 0.036);
+
+            Writer->WriteValue(TEXT("TotalMass"), TotalMass);
+            Writer->WriteValue(TEXT("PayloadMass"), PayloadMass);
+            Writer->WriteValue(TEXT("MaxPayloadMass"), MaxPayloadMass);
+            Writer->WriteValue(TEXT("ForwardSpeed"), ForwardSpeedKmH);
+
+            FString CurrentStationName;
+            int32 TimeTableIndex = 0;
+            TArray<FTimeTableStop> Stops;
+            if (AFGRailroadTimeTable* TimeTable = Train->GetTimeTable())
+            {
+                TimeTableIndex = TimeTable->GetCurrentStop();
+                TimeTable->GetStops(Stops);
+                if (Stops.IsValidIndex(TimeTableIndex) && IsValid(Stops[TimeTableIndex].Station))
+                {
+                    CurrentStationName = Stops[TimeTableIndex].Station->GetStationName().ToString();
+                }
+            }
+            if (CurrentStationName.IsEmpty() && IsValid(Train->mDockedAtStation))
+            {
+                if (const AFGTrainStationIdentifier* Id = Train->mDockedAtStation->GetStationIdentifier())
+                {
+                    CurrentStationName = Id->GetStationName().ToString();
+                }
+            }
+
+            WriteNullableString(*Writer, TEXT("TrainStation"), CurrentStationName);
+            Writer->WriteValue(TEXT("Derailed"), Train->IsDerailed());
+            Writer->WriteValue(TEXT("PendingDerail"), Train->HasPendingCollision());
+            Writer->WriteValue(TEXT("Status"), TrainStatusToString(Train->GetTrainStatus()));
+
+            Writer->WriteArrayStart(TEXT("TimeTable"));
+            for (const FTimeTableStop& Stop : Stops)
+            {
+                Writer->WriteObjectStart();
+                const FString StopName = IsValid(Stop.Station) ? Stop.Station->GetStationName().ToString() : FString();
+                WriteNullableString(*Writer, TEXT("StationName"), StopName);
+                Writer->WriteObjectEnd();
+            }
+            Writer->WriteArrayEnd();
+
+            Writer->WriteValue(TEXT("TimeTableIndex"), TimeTableIndex);
+            Writer->WriteValue(TEXT("SelfDriving"), SelfDrivingErrorToString(Train->GetSelfDrivingError()));
+            Writer->WriteValue(TEXT("Docking"), DockingStateToString(Train->GetDockingState()));
+            Writer->WriteValue(TEXT("Path"), PathErrorToString(Train->mAtcData.PathDiagnosticsError));
+
+            Writer->WriteArrayStart(TEXT("Vehicles"));
+            for (AFGRailroadVehicle* V : Vehicles)
+            {
+                Writer->WriteObjectStart();
+                FString VehName = V->mDisplayName.ToString();
+                const FString VehClass = ClassNameOf(V->GetClass());
+                if (VehName.IsEmpty())
+                {
+                    VehName = VehClass;
+                }
+                Writer->WriteValue(TEXT("Name"), VehName);
+                Writer->WriteValue(TEXT("ClassName"), VehClass);
+
+                double VehMass = 0.0;
+                double VehPayload = 0.0;
+                double VehMaxPayload = 0.0;
+                if (const UFGRailroadVehicleMovementComponent* Move = V->GetRailroadVehicleMovementComponent())
+                {
+                    VehMass = SafeNumber(Move->GetMass());
+                    VehPayload = SafeNumber(Move->GetPayloadMass());
+                    VehMaxPayload = SafeNumber(Move->GetMaxPayloadMass());
+                }
+                Writer->WriteValue(TEXT("TotalMass"), VehMass);
+                Writer->WriteValue(TEXT("PayloadMass"), VehPayload);
+                Writer->WriteValue(TEXT("MaxPayloadMass"), VehMaxPayload);
+
+                TArray<FInventorySummaryEntry> VehInv;
+                if (const AFGFreightWagon* Wagon = Cast<AFGFreightWagon>(V))
+                {
+                    CollectInventorySummary(Wagon->GetFreightInventory(), VehInv);
+                }
+                WriteInventorySummary(*Writer, TEXT("Inventory"), VehInv);
+                Writer->WriteObjectEnd();
+            }
+            Writer->WriteArrayEnd();
+
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
     }
 }
