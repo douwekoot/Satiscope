@@ -584,6 +584,68 @@ namespace Satiscope
             Writer.WriteArrayEnd();
             Writer.WriteObjectEnd();
         }
+
+        void WriteAlternateRecipes(FCompactJsonWriter& Writer, UWorld* World)
+        {
+            Writer.WriteArrayStart(TEXT("AlternateRecipes"));
+            AFGSchematicManager* Schematics = World ? AFGSchematicManager::Get(World) : nullptr;
+            if (Schematics)
+            {
+                TArray<TSubclassOf<UFGSchematic>> Alts;
+                Schematics->GetAllSchematicsOfType(ESchematicType::EST_Alternate, Alts);
+                Alts.RemoveAll([](const TSubclassOf<UFGSchematic>& S) { return !S; });
+                Alts.Sort([](const TSubclassOf<UFGSchematic>& A, const TSubclassOf<UFGSchematic>& B)
+                {
+                    const int32 TierA = UFGSchematic::GetTechTier(A);
+                    const int32 TierB = UFGSchematic::GetTechTier(B);
+                    if (TierA != TierB)
+                    {
+                        return TierA < TierB;
+                    }
+                    const FString NameA = UFGSchematic::GetSchematicDisplayName(A).ToString();
+                    const FString NameB = UFGSchematic::GetSchematicDisplayName(B).ToString();
+                    if (NameA != NameB)
+                    {
+                        return NameA < NameB;
+                    }
+                    return ClassNameOf(A) < ClassNameOf(B);
+                });
+
+                for (const TSubclassOf<UFGSchematic>& Alt : Alts)
+                {
+                    const bool bUnlocked = Schematics->IsSchematicPurchased(Alt);
+                    const bool bAvailable = !bUnlocked && UFGSchematic::AreSchematicDependenciesMet(Alt, World);
+                    Writer.WriteObjectStart();
+                    Writer.WriteValue(TEXT("ClassName"), ClassNameOf(Alt));
+                    WriteNullableString(Writer, TEXT("Name"), UFGSchematic::GetSchematicDisplayName(Alt).ToString());
+                    Writer.WriteValue(TEXT("Tier"), UFGSchematic::GetTechTier(Alt));
+                    Writer.WriteValue(TEXT("Unlocked"), bUnlocked);
+                    Writer.WriteValue(TEXT("Available"), bAvailable);
+
+                    Writer.WriteArrayStart(TEXT("Recipes"));
+                    for (const UFGUnlock* Unlock : UFGSchematic::GetUnlocks(Alt))
+                    {
+                        if (const UFGUnlockRecipe* RecipeUnlock = Cast<UFGUnlockRecipe>(Unlock))
+                        {
+                            for (const TSubclassOf<UFGRecipe>& Recipe : RecipeUnlock->GetRecipesToUnlock())
+                            {
+                                if (!Recipe)
+                                {
+                                    continue;
+                                }
+                                Writer.WriteObjectStart();
+                                Writer.WriteValue(TEXT("ClassName"), ClassNameOf(Recipe));
+                                WriteNullableString(Writer, TEXT("Name"), UFGRecipe::GetRecipeName(Recipe).ToString());
+                                Writer.WriteObjectEnd();
+                            }
+                        }
+                    }
+                    Writer.WriteArrayEnd();
+                    Writer.WriteObjectEnd();
+                }
+            }
+            Writer.WriteArrayEnd();
+        }
     }
 
     FString BuildProgressionSnapshot(UWorld* World)
@@ -594,6 +656,7 @@ namespace Satiscope
         WriteSpaceElevator(*Writer, World);
         WriteHub(*Writer, World);
         WriteMam(*Writer, World);
+        WriteAlternateRecipes(*Writer, World);
         Writer->WriteObjectEnd();
         Writer->Close();
         return Out;

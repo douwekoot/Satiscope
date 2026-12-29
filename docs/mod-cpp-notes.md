@@ -171,6 +171,7 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - `WriteSchematicRewards` inspects each `UFGUnlock*` with `Cast<UFGUnlockRecipe>`, `Cast<UFGUnlockInventorySlot>`, and `Cast<UFGUnlockArmEquipmentSlot>` to turn the game's unlock subclasses into plain JSON objects. For other unlock types (such as `UFGUnlockInfoOnly`), it checks for a `protected` `mUnlockName` text property via `FindFProperty<FTextProperty>`.
 - `WriteMam` reads `AFGResearchManager::Get(World)` strictly read-only: `GetAllResearchTrees`, `GetAllCompletedResearch`, `GetResearchBeingConducted`, and `GetOngoingResearchTimeLeft`. For waiting hard drives, it reflects `mUnclaimedHardDriveData` (`FHardDriveData::StaticStruct()`) instead of calling any claim/reroll/UI-object helper.
 - `ExtractResearchNodeLayout` uses `TFieldIterator<FStructProperty>` to inspect Blueprint-defined properties on each `UFGResearchTreeNode` at runtime (`Coordinates` and `Parents`), matching by field prefix because Unreal appends a GUID suffix to Blueprint struct field names. If a node lacks coordinates, it writes `null`.
+- `WriteAlternateRecipes` fetches all `ESchematicType::EST_Alternate` schematics from `AFGSchematicManager`, checks `IsSchematicPurchased` and `AreSchematicDependenciesMet`, and emits their tier and unlocked recipes.
 
 ## From world load to answer sent
 

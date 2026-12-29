@@ -208,6 +208,16 @@ test('MOD_ONLY_CONTRACT stays separate from FRM CONTRACT and validates mod-only 
                 },
             ],
         },
+        AlternateRecipes: [
+            {
+                ClassName: 'Schematic_Alternate_CastScrew_C',
+                Name: 'Alternate: Cast Screw',
+                Tier: 1,
+                Unlocked: true,
+                Available: false,
+                Recipes: [{ClassName: 'Recipe_Alternate_Screw_C', Name: 'Alternate: Cast Screw'}],
+            },
+        ],
     };
     assert.deepEqual(checkAnswer('getProgression', sampleProgression), []);
     assert.ok(checkAnswer('getProgression', []).some((p) => p.includes('expected object')));

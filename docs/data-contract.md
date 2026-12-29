@@ -382,3 +382,5 @@ New endpoints served only by `SatiscopeLink` (FRM does not have them). They live
 | `Mam.HardDrives` (`.Id`, `.Choices`, `.RerollsUsed`, `.Rewards[]`) | array | count | from game headers | RerollsUsed no; rest yes | Rewards[].Name yes | Read from `mUnclaimedHardDriveData` via reflection |
 | `Mam.Trees` (`.ClassName`, `.Name`, `.Unlocked`, `.Status`, `.Nodes[]`) | array | none | from game headers | Name no; rest yes | Name yes | `Status`: `Locked`, `Unlocked`, `Started`, `Finished` |
 | `Mam.Trees[].Nodes[]` (`.ClassName`, `.Name`, `.State`, `.DurationSeconds`, `.Coordinates`, `.Parents[]`, `.Cost[]`) | object | s / count | from game headers | Name/Duration no; rest yes | Name/Coordinates yes | `Coordinates`/`Parents[]`: `{X, Y}` from Blueprint node struct (guess: verified in game) |
+| `AlternateRecipes` | array | none | from game headers | yes | no | All `EST_Alternate` schematics sorted by tier and name |
+| `AlternateRecipes[]` (`.ClassName`, `.Name`, `.Tier`, `.Unlocked`, `.Available`, `.Recipes[]`) | object | none | from game headers | Name/Available no; rest yes | Name yes | `Recipes[]` holds `{ClassName, Name}` from `UFGUnlockRecipe` |
