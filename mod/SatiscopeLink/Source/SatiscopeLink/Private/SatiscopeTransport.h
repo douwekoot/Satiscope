@@ -16,4 +16,7 @@ namespace Satiscope
 
     // Builds GET /getElevators from AFGBuildableSubsystem. Returns false if the subsystem is missing.
     bool BuildElevatorsSnapshot(UWorld* World, FString& OutJson);
+
+    // Builds GET /getSwitches (regular and priority power switches). Returns false if the subsystem is missing.
+    bool BuildSwitchesSnapshot(UWorld* World, FString& OutJson);
 }

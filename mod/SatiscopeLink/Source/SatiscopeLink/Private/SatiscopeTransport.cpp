@@ -1,6 +1,8 @@
 #include "SatiscopeTransport.h"
 
+#include "Buildables/FGBuildableCircuitSwitch.h"
 #include "Buildables/FGBuildableElevator.h"
+#include "Buildables/FGBuildablePriorityPowerSwitch.h"
 #include "Buildables/FGBuildableRailroadStation.h"
 #include "Buildables/FGBuildableStorage.h"
 #include "Buildables/FGCentralStorageContainer.h"
@@ -488,6 +490,72 @@ namespace Satiscope
             }
             Writer->WriteArrayEnd();
 
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
+    }
+
+    bool BuildSwitchesSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGBuildableSubsystem* Buildables = World ? AFGBuildableSubsystem::Get(World) : nullptr;
+        if (!Buildables)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getSwitches: AFGBuildableSubsystem not found."));
+            }
+            return false;
+        }
+
+        TArray<AFGBuildableCircuitSwitch*> Switches;
+        Buildables->GetTypedBuildable<AFGBuildableCircuitSwitch>(Switches);
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (AFGBuildableCircuitSwitch* Switch : Switches)
+        {
+            if (!IsValid(Switch))
+            {
+                continue;
+            }
+
+            Writer->WriteObjectStart();
+            Writer->WriteValue(TEXT("ID"), Switch->GetName());
+            const FString ClassName = ClassNameOf(Switch->GetClass());
+            FString Name = Switch->mDisplayName.ToString();
+            if (Name.IsEmpty())
+            {
+                Name = ClassName;
+            }
+            Writer->WriteValue(TEXT("Name"), Name);
+            Writer->WriteValue(TEXT("ClassName"), ClassName);
+            WriteLocationFull(*Writer, TEXT("location"), Switch->GetActorLocation(), Switch->GetActorRotation());
+
+            FString Tag;
+            if (Switch->HasBuildingTag_Implementation())
+            {
+                Tag = Switch->GetBuildingTag_Implementation();
+            }
+            WriteNullableString(*Writer, TEXT("SwitchTag"), Tag);
+
+            int32 Priority = INDEX_NONE;
+            if (const AFGBuildablePriorityPowerSwitch* Prio = Cast<AFGBuildablePriorityPowerSwitch>(Switch))
+            {
+                Priority = Prio->GetPriority();
+            }
+            Writer->WriteValue(TEXT("Priority"), Priority);
+            Writer->WriteValue(TEXT("IsOn"), Switch->IsSwitchOn());
+            Writer->WriteValue(TEXT("Primary"), Switch->GetCircuitID0());
+            Writer->WriteValue(TEXT("Secondary"), Switch->GetCircuitID1());
             Writer->WriteObjectEnd();
         }
 
