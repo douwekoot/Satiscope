@@ -1,6 +1,7 @@
 #include "SatiscopeWorld.h"
 
 #include "Buildables/FGBuildableConveyorBelt.h"
+#include "Buildables/FGBuildablePipeline.h"
 #include "Components/SplineComponent.h"
 #include "FGBuildableSubsystem.h"
 #include "FGConnectionComponent.h"
@@ -228,10 +229,112 @@ namespace Satiscope
         private:
             TArray<FSplineRow> Rows;
         };
+        template <typename TBuildable>
+        class TSplineLayerSlicedJob final : public ISlicedJob
+        {
+        public:
+            explicit TSplineLayerSlicedJob(FString InEndpointName)
+                : ISlicedJob(MoveTemp(InEndpointName), StaticLayerRefreshSeconds)
+            {
+            }
+
+        protected:
+            virtual void ResetWorkBuffers() override
+            {
+                Rows.Reset();
+            }
+
+            virtual bool BeginCopy(UWorld* World) override
+            {
+                ResetWorkBuffers();
+                Queue.Reset();
+
+                AFGBuildableSubsystem* Buildables = World ? AFGBuildableSubsystem::Get(World) : nullptr;
+                if (!Buildables)
+                {
+                    if (!bLoggedMissing)
+                    {
+                        bLoggedMissing = true;
+                        UE_LOG(LogSatiscope, Warning, TEXT("%s: AFGBuildableSubsystem not found."), *GetEndpointName());
+                    }
+                    return false;
+                }
+
+                WarnIfUnexpectedLightweight(World, TBuildable::StaticClass(), *GetEndpointName(), bLoggedLightweight);
+
+                TArray<TBuildable*> Actors;
+                Buildables->GetTypedBuildable<TBuildable>(Actors);
+                Queue.Reserve(Actors.Num());
+                for (TBuildable* Actor : Actors)
+                {
+                    if (IsValid(Actor))
+                    {
+                        Queue.Add(Actor);
+                    }
+                }
+                Rows.Reserve(Queue.Num());
+                return true;
+            }
+
+            virtual void ProcessItem(UObject* Obj) override
+            {
+                TBuildable* Actor = Cast<TBuildable>(Obj);
+                if (!Actor)
+                {
+                    return;
+                }
+
+                FSplineRow Row;
+                CollectSplinePoints(Actor, Actor, Row.Points);
+                if (Row.Points.Num() < 2)
+                {
+                    return;
+                }
+                Row.ID = Actor->GetName();
+                Row.ClassName = ClassNameOf(Actor->GetClass());
+                Row.Name = Actor->mDisplayName.ToString();
+                if (Row.Name.IsEmpty())
+                {
+                    Row.Name = Row.ClassName;
+                }
+                Rows.Add(MoveTemp(Row));
+            }
+
+            virtual FString FinishCopy() override
+            {
+                FString Out;
+                TSharedRef<FCompactJsonWriter> Writer =
+                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+                Writer->WriteArrayStart();
+                for (const FSplineRow& R : Rows)
+                {
+                    Writer->WriteObjectStart();
+                    Writer->WriteValue(TEXT("ID"), R.ID);
+                    Writer->WriteValue(TEXT("Name"), R.Name);
+                    Writer->WriteValue(TEXT("ClassName"), R.ClassName);
+                    WriteSplineGeometry(*Writer, R.Points);
+                    Writer->WriteObjectEnd();
+                }
+                Writer->WriteArrayEnd();
+                Writer->Close();
+                ResetWorkBuffers();
+                return Out;
+            }
+
+        private:
+            TArray<FSplineRow> Rows;
+            bool bLoggedMissing = false;
+            bool bLoggedLightweight = false;
+        };
     }
 
     TUniquePtr<ISlicedJob> CreateBeltsJob()
     {
         return MakeUnique<FBeltsSlicedJob>();
+    }
+
+    TUniquePtr<ISlicedJob> CreatePipesJob()
+    {
+        return MakeUnique<TSplineLayerSlicedJob<AFGBuildablePipeline>>(TEXT("getPipes"));
     }
 }

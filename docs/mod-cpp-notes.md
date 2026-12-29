@@ -237,6 +237,7 @@ Map layers can contain thousands of segments, so each layer uses `ISlicedJob` wi
 - `CollectSplinePoints` works on any class implementing `IFGSplineBuildableInterface` (belts, pipes, train rails, hypertubes). It samples `USplineComponent::GetLocationAtDistanceAlongSpline` every 200 cm in world space (falling back to transforming `GetSplinePointData()` or the two endpoint connections).
 - `WarnIfUnexpectedLightweight` checks `AFGLightweightBuildableSubsystem::GetAllLightweightBuildableInstances()` (read-only, never spawning temporary actors) so we log a warning if a layer ever turns up as actor-less lightweight instances.
 - `FBeltsSlicedJob` (`getBelts`) walks `AFGBuildableConveyorBelt` and computes `ItemsPerMinute = (GetSpeed() / ITEM_SPACING) * 60` (`120 cm` spacing -> 60/120/270/480/780/1200 items/min).
+- `TSplineLayerSlicedJob<TBuildable>` is a C++ class template (like a generic class in TypeScript) that turns any `IFGSplineBuildableInterface` subclass into a 15-second sliced job without duplicating code. `CreatePipesJob()` instantiates it with `AFGBuildablePipeline` for `getPipes`.
 
 ## From world load to answer sent
 

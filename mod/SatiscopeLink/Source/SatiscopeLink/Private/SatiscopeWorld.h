@@ -7,4 +7,7 @@ namespace Satiscope
 {
     // Creates the sliced job that builds GET /getBelts (conveyor belts, refreshed every 15 s).
     TUniquePtr<ISlicedJob> CreateBeltsJob();
+
+    // Creates the sliced job that builds GET /getPipes (fluid pipelines, refreshed every 15 s).
+    TUniquePtr<ISlicedJob> CreatePipesJob();
 }
