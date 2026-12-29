@@ -183,6 +183,31 @@ test('MOD_ONLY_CONTRACT stays separate from FRM CONTRACT and validates mod-only 
                 },
             ],
         },
+        Mam: {
+            Activated: true,
+            Ongoing: {Schematic: 'Research_HardDrive_C', Name: 'Hard Drive', Tree: 'BPD_ResearchTree_HardDrive_C', TimeLeftSeconds: 240, DurationSeconds: 600},
+            CompletedUnclaimed: [],
+            HardDrives: [{Id: 1, Choices: 2, RerollsUsed: 0, Rewards: [{ClassName: 'Schematic_Alternate_CastScrew_C', Name: 'Alternate: Cast Screw'}]}],
+            Trees: [
+                {
+                    ClassName: 'BPD_ResearchTree_AlienTechnology_C',
+                    Name: 'Alien Technology',
+                    Unlocked: true,
+                    Status: 'Started',
+                    Nodes: [
+                        {
+                            ClassName: 'Research_AlienTech_1_C',
+                            Name: 'SAM Analysis',
+                            State: 'Purchased',
+                            DurationSeconds: 3,
+                            Coordinates: {X: 0, Y: 0},
+                            Parents: [],
+                            Cost: [{ClassName: 'Desc_SAM_C', Name: 'SAM', Amount: 10}],
+                        },
+                    ],
+                },
+            ],
+        },
     };
     assert.deepEqual(checkAnswer('getProgression', sampleProgression), []);
     assert.ok(checkAnswer('getProgression', []).some((p) => p.includes('expected object')));

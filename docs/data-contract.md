@@ -375,3 +375,10 @@ New endpoints served only by `SatiscopeLink` (FRM does not have them). They live
 | `Hub.Milestones[].ClassName`, `.Name`, `.Tier`, `.State`, `.IsActive` | string / number / boolean | none | from game headers | Name no; rest yes | Name yes | `State`: `Purchased`, `Available`, `Locked`, `Hidden` |
 | `Hub.Milestones[].Cost` (`.ClassName`, `.Name`, `.Needed`, `.PaidOff`, `.Remaining`) | array | count | from game headers | Name no; rest yes | Name yes | From `GetCost`, `GetPaidOffCostFor`, `GetRemainingCostFor` |
 | `Hub.Milestones[].Rewards` (`.Type`, `.ClassName`, `.Name`, `.Amount`) | array | count | from game headers | Type yes; rest no | ClassName/Name yes | `Recipe`, `InventorySlots`, `HandSlots`, or unlock class name |
+| `Mam` | object | none | from game headers | yes | no | From `AFGResearchManager` (read-only; never claims or rerolls) |
+| `Mam.Activated` | boolean | none | from game headers | yes | no | `IsActivated()` |
+| `Mam.Ongoing` | object | none | from game headers | yes | yes | `Schematic`, `Name`, `Tree`, `TimeLeftSeconds` (s), `DurationSeconds` (s); `null` when idle |
+| `Mam.CompletedUnclaimed` | array | none | from game headers | yes | no | Array of completed research schematic class names ready to claim |
+| `Mam.HardDrives` (`.Id`, `.Choices`, `.RerollsUsed`, `.Rewards[]`) | array | count | from game headers | RerollsUsed no; rest yes | Rewards[].Name yes | Read from `mUnclaimedHardDriveData` via reflection |
+| `Mam.Trees` (`.ClassName`, `.Name`, `.Unlocked`, `.Status`, `.Nodes[]`) | array | none | from game headers | Name no; rest yes | Name yes | `Status`: `Locked`, `Unlocked`, `Started`, `Finished` |
+| `Mam.Trees[].Nodes[]` (`.ClassName`, `.Name`, `.State`, `.DurationSeconds`, `.Coordinates`, `.Parents[]`, `.Cost[]`) | object | s / count | from game headers | Name/Duration no; rest yes | Name/Coordinates yes | `Coordinates`/`Parents[]`: `{X, Y}` from Blueprint node struct (guess: verified in game) |

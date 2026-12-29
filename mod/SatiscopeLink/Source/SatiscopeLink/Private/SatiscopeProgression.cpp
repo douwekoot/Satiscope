@@ -3,6 +3,9 @@
 #include "FGGamePhase.h"
 #include "FGGamePhaseManager.h"
 #include "FGRecipe.h"
+#include "FGResearchManager.h"
+#include "FGResearchTree.h"
+#include "FGResearchTreeNode.h"
 #include "FGSchematic.h"
 #include "FGSchematicManager.h"
 #include "SatiscopeHelpers.h"
@@ -25,6 +28,118 @@ namespace Satiscope
             case ESchematicState::ESS_Available: return TEXT("Available");
             case ESchematicState::ESS_Hidden: return TEXT("Hidden");
             default: return TEXT("Locked");
+            }
+        }
+
+        FString ResearchTreeStatusToString(EResearchTreeStatus Status)
+        {
+            switch (Status)
+            {
+            case ERTS_Unlocked: return TEXT("Unlocked");
+            case ERTS_StartedResearch: return TEXT("Started");
+            case ERTS_FinishedAllResearch: return TEXT("Finished");
+            default: return TEXT("Locked");
+            }
+        }
+
+        bool ReadIntPointStruct(const UScriptStruct* Struct, const void* Data, FIntPoint& OutPoint)
+        {
+            if (!Struct || !Data)
+            {
+                return false;
+            }
+            if (Struct == TBaseStructure<FIntPoint>::Get())
+            {
+                OutPoint = *static_cast<const FIntPoint*>(Data);
+                return true;
+            }
+            bool bFoundX = false;
+            bool bFoundY = false;
+            int32 X = 0;
+            int32 Y = 0;
+            for (TFieldIterator<FIntProperty> It(Struct); It; ++It)
+            {
+                const FString FieldName = It->GetName();
+                if (FieldName == TEXT("X") || FieldName.StartsWith(TEXT("X_")))
+                {
+                    X = It->GetPropertyValue_InContainer(Data);
+                    bFoundX = true;
+                }
+                else if (FieldName == TEXT("Y") || FieldName.StartsWith(TEXT("Y_")))
+                {
+                    Y = It->GetPropertyValue_InContainer(Data);
+                    bFoundY = true;
+                }
+            }
+            if (bFoundX && bFoundY)
+            {
+                OutPoint = FIntPoint(X, Y);
+                return true;
+            }
+            return false;
+        }
+
+        // UFGResearchTreeNode subclasses in Blueprint store grid coordinates and parent coordinates inside a Blueprint
+        // struct property (mNodeDataStruct). Inspect it defensively by field prefix so missing/changed fields are skipped.
+        void ExtractResearchNodeLayout(const UFGResearchTreeNode* Node, bool& bOutHasCoords, FIntPoint& OutCoords, TArray<FIntPoint>& OutParents)
+        {
+            bOutHasCoords = false;
+            OutCoords = FIntPoint::ZeroValue;
+            OutParents.Reset();
+            if (!Node)
+            {
+                return;
+            }
+            for (TFieldIterator<FStructProperty> PropIt(Node->GetClass()); PropIt; ++PropIt)
+            {
+                const FStructProperty* StructProp = *PropIt;
+                const UScriptStruct* InnerStruct = StructProp ? StructProp->Struct : nullptr;
+                if (!InnerStruct)
+                {
+                    continue;
+                }
+                const void* StructData = StructProp->ContainerPtrToValuePtr<void>(Node);
+                if (!StructData)
+                {
+                    continue;
+                }
+                for (TFieldIterator<FProperty> FieldIt(InnerStruct); FieldIt; ++FieldIt)
+                {
+                    const FProperty* Field = *FieldIt;
+                    const FString Name = Field->GetName();
+                    if (!bOutHasCoords && Name.StartsWith(TEXT("Coordinates")))
+                    {
+                        if (const FStructProperty* CoordsProp = CastField<FStructProperty>(Field))
+                        {
+                            bOutHasCoords = ReadIntPointStruct(
+                                CoordsProp->Struct,
+                                CoordsProp->ContainerPtrToValuePtr<void>(StructData),
+                                OutCoords);
+                        }
+                    }
+                    else if (OutParents.Num() == 0 && Name.StartsWith(TEXT("Parents")))
+                    {
+                        if (const FArrayProperty* ParentsArr = CastField<FArrayProperty>(Field))
+                        {
+                            if (const FStructProperty* ElemProp = CastField<FStructProperty>(ParentsArr->Inner))
+                            {
+                                FScriptArrayHelper Helper(ParentsArr, ParentsArr->ContainerPtrToValuePtr<void>(StructData));
+                                for (int32 i = 0; i < Helper.Num(); ++i)
+                                {
+                                    FIntPoint ParentPt;
+                                    if (ReadIntPointStruct(ElemProp->Struct, Helper.GetRawPtr(i), ParentPt))
+                                    {
+                                        OutParents.Add(ParentPt);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (bOutHasCoords || OutParents.Num() > 0)
+                {
+                    break;
+                }
             }
         }
 
@@ -269,6 +384,206 @@ namespace Satiscope
             Writer.WriteArrayEnd();
             Writer.WriteObjectEnd();
         }
+
+        void WriteMam(FCompactJsonWriter& Writer, UWorld* World)
+        {
+            Writer.WriteObjectStart(TEXT("Mam"));
+            AFGResearchManager* Research = World ? AFGResearchManager::Get(World) : nullptr;
+            AFGSchematicManager* Schematics = World ? AFGSchematicManager::Get(World) : nullptr;
+            if (!Research)
+            {
+                Writer.WriteValue(TEXT("Activated"), false);
+                Writer.WriteNull(TEXT("Ongoing"));
+                Writer.WriteArrayStart(TEXT("CompletedUnclaimed"));
+                Writer.WriteArrayEnd();
+                Writer.WriteArrayStart(TEXT("HardDrives"));
+                Writer.WriteArrayEnd();
+                Writer.WriteArrayStart(TEXT("Trees"));
+                Writer.WriteArrayEnd();
+                Writer.WriteObjectEnd();
+                return;
+            }
+
+            Writer.WriteValue(TEXT("Activated"), Research->IsActivated());
+
+            const TSubclassOf<UFGSchematic> OngoingSchematic = Research->GetResearchBeingConducted();
+            if (OngoingSchematic)
+            {
+                const float TimeLeft = Research->GetOngoingResearchTimeLeft(OngoingSchematic);
+                const TSubclassOf<UFGResearchTree> InitiatingTree = Research->GetInitiatingResearchTree(OngoingSchematic);
+                Writer.WriteObjectStart(TEXT("Ongoing"));
+                Writer.WriteValue(TEXT("Schematic"), ClassNameOf(OngoingSchematic));
+                WriteNullableString(Writer, TEXT("Name"), UFGSchematic::GetSchematicDisplayName(OngoingSchematic).ToString());
+                WriteNullableString(Writer, TEXT("Tree"), ClassNameOf(InitiatingTree));
+                Writer.WriteValue(TEXT("TimeLeftSeconds"), SafeNumber(FMath::Max(0.0f, TimeLeft)));
+                Writer.WriteValue(TEXT("DurationSeconds"), SafeNumber(UFGSchematic::GetTimeToComplete(OngoingSchematic)));
+                Writer.WriteObjectEnd();
+            }
+            else
+            {
+                Writer.WriteNull(TEXT("Ongoing"));
+            }
+
+            TArray<TSubclassOf<UFGSchematic>> CompletedUnclaimed;
+            Research->GetAllCompletedResearch(CompletedUnclaimed);
+            Writer.WriteArrayStart(TEXT("CompletedUnclaimed"));
+            for (const TSubclassOf<UFGSchematic>& S : CompletedUnclaimed)
+            {
+                if (S)
+                {
+                    Writer.WriteValue(ClassNameOf(S));
+                }
+            }
+            Writer.WriteArrayEnd();
+
+            // Read unclaimed hard drives purely from the private UPROPERTY array without creating UI objects or mutating state.
+            Writer.WriteArrayStart(TEXT("HardDrives"));
+            if (const FArrayProperty* DrivesProp = FindFProperty<FArrayProperty>(AFGResearchManager::StaticClass(), TEXT("mUnclaimedHardDriveData")))
+            {
+                if (const FStructProperty* ElemStruct = CastField<FStructProperty>(DrivesProp->Inner))
+                {
+                    if (ElemStruct->Struct == FHardDriveData::StaticStruct())
+                    {
+                        const TArray<FHardDriveData>* Drives = DrivesProp->ContainerPtrToValuePtr<TArray<FHardDriveData>>(Research);
+                        if (Drives)
+                        {
+                            for (const FHardDriveData& Drive : *Drives)
+                            {
+                                Writer.WriteObjectStart();
+                                Writer.WriteValue(TEXT("Id"), Drive.HardDriveID);
+                                Writer.WriteValue(TEXT("Choices"), Drive.PendingRewards.Num());
+                                Writer.WriteValue(TEXT("RerollsUsed"), Drive.PendingRewardsRerollsExecuted);
+                                Writer.WriteArrayStart(TEXT("Rewards"));
+                                for (const TSubclassOf<UFGSchematic>& Reward : Drive.PendingRewards)
+                                {
+                                    if (!Reward)
+                                    {
+                                        continue;
+                                    }
+                                    Writer.WriteObjectStart();
+                                    Writer.WriteValue(TEXT("ClassName"), ClassNameOf(Reward));
+                                    WriteNullableString(Writer, TEXT("Name"), UFGSchematic::GetSchematicDisplayName(Reward).ToString());
+                                    Writer.WriteObjectEnd();
+                                }
+                                Writer.WriteArrayEnd();
+                                Writer.WriteObjectEnd();
+                            }
+                        }
+                    }
+                }
+            }
+            Writer.WriteArrayEnd();
+
+            TArray<TSubclassOf<UFGResearchTree>> AllTrees;
+            Research->GetAllResearchTrees(AllTrees);
+            Writer.WriteArrayStart(TEXT("Trees"));
+            for (const TSubclassOf<UFGResearchTree>& Tree : AllTrees)
+            {
+                if (!Tree)
+                {
+                    continue;
+                }
+                const bool bUnlocked = Research->IsResesearchTreeUnlocked(Tree);
+                const EResearchTreeStatus Status = UFGResearchTree::GetResearchTreeStatus(Tree, World);
+                const FString TreeName = bUnlocked
+                    ? UFGResearchTree::GetDisplayName(Tree).ToString()
+                    : UFGResearchTree::GetPreUnlockDisplayName(Tree).ToString();
+
+                Writer.WriteObjectStart();
+                Writer.WriteValue(TEXT("ClassName"), ClassNameOf(Tree));
+                WriteNullableString(Writer, TEXT("Name"), TreeName);
+                Writer.WriteValue(TEXT("Unlocked"), bUnlocked);
+                Writer.WriteValue(TEXT("Status"), ResearchTreeStatusToString(Status));
+
+                Writer.WriteArrayStart(TEXT("Nodes"));
+                const TArray<UFGResearchTreeNode*> Nodes = UFGResearchTree::GetNodes(Tree);
+                for (const UFGResearchTreeNode* Node : Nodes)
+                {
+                    if (!Node)
+                    {
+                        continue;
+                    }
+                    const TSubclassOf<UFGSchematic> Schematic = Node->GetNodeSchematic();
+                    if (!Schematic)
+                    {
+                        continue;
+                    }
+
+                    FString NodeState;
+                    if (Schematics && Schematics->IsSchematicPurchased(Schematic))
+                    {
+                        NodeState = TEXT("Purchased");
+                    }
+                    else if (Research->IsResearchBeingConducted(Schematic))
+                    {
+                        NodeState = TEXT("Researching");
+                    }
+                    else if (Research->IsResearchComplete(Schematic))
+                    {
+                        NodeState = TEXT("Completed");
+                    }
+                    else
+                    {
+                        NodeState = SchematicStateToString(UFGSchematic::GetSchematicState(Schematic, World));
+                    }
+
+                    bool bHasCoords = false;
+                    FIntPoint Coords;
+                    TArray<FIntPoint> Parents;
+                    ExtractResearchNodeLayout(Node, bHasCoords, Coords, Parents);
+
+                    Writer.WriteObjectStart();
+                    Writer.WriteValue(TEXT("ClassName"), ClassNameOf(Schematic));
+                    WriteNullableString(Writer, TEXT("Name"), UFGSchematic::GetSchematicDisplayName(Schematic).ToString());
+                    Writer.WriteValue(TEXT("State"), NodeState);
+                    Writer.WriteValue(TEXT("DurationSeconds"), SafeNumber(UFGSchematic::GetTimeToComplete(Schematic)));
+
+                    if (bHasCoords)
+                    {
+                        Writer.WriteObjectStart(TEXT("Coordinates"));
+                        Writer.WriteValue(TEXT("X"), Coords.X);
+                        Writer.WriteValue(TEXT("Y"), Coords.Y);
+                        Writer.WriteObjectEnd();
+                    }
+                    else
+                    {
+                        Writer.WriteNull(TEXT("Coordinates"));
+                    }
+
+                    Writer.WriteArrayStart(TEXT("Parents"));
+                    for (const FIntPoint& P : Parents)
+                    {
+                        Writer.WriteObjectStart();
+                        Writer.WriteValue(TEXT("X"), P.X);
+                        Writer.WriteValue(TEXT("Y"), P.Y);
+                        Writer.WriteObjectEnd();
+                    }
+                    Writer.WriteArrayEnd();
+
+                    Writer.WriteArrayStart(TEXT("Cost"));
+                    const TArray<FItemAmount> Costs = UFGSchematic::GetCost(Schematic);
+                    for (const FItemAmount& Cost : Costs)
+                    {
+                        if (!Cost.ItemClass)
+                        {
+                            continue;
+                        }
+                        Writer.WriteObjectStart();
+                        Writer.WriteValue(TEXT("ClassName"), ClassNameOf(Cost.ItemClass));
+                        WriteNullableString(Writer, TEXT("Name"), ItemNameOf(Cost.ItemClass));
+                        Writer.WriteValue(TEXT("Amount"), FMath::Max(0, Cost.Amount));
+                        Writer.WriteObjectEnd();
+                    }
+                    Writer.WriteArrayEnd();
+
+                    Writer.WriteObjectEnd();
+                }
+                Writer.WriteArrayEnd();
+                Writer.WriteObjectEnd();
+            }
+            Writer.WriteArrayEnd();
+            Writer.WriteObjectEnd();
+        }
     }
 
     FString BuildProgressionSnapshot(UWorld* World)
@@ -278,6 +593,7 @@ namespace Satiscope
         Writer->WriteObjectStart();
         WriteSpaceElevator(*Writer, World);
         WriteHub(*Writer, World);
+        WriteMam(*Writer, World);
         Writer->WriteObjectEnd();
         Writer->Close();
         return Out;

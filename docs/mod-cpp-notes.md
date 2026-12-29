@@ -160,7 +160,7 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - Every `UFGPowerCircuit` in a group holds the group's totals (`PowerProduction`, `PowerConsumed`, `PowerCapacity`, `PowerMaxConsumed` in MW; `BatteryCapacity` in MWh; `BatteryInput`/`BatteryOutput` in MW). `BatteryPercent` divides stored energy by capacity and scales to `0..100`, guarding against division by zero when a grid has no batteries (`BatteryCapacity == 0`).
 - `SafeNumber` turns `NaN` or infinity into `0` before writing JSON, because Unreal's `TJsonWriter` would otherwise emit invalid JSON. `FormatHMS` converts seconds from `GetTimeToBatteriesEmpty()` and `GetTimeToBatteriesFull()` into `"HH:MM:SS"`.
 
-### `SatiscopeProgression.cpp` (`getProgression` — Space Elevator and HUB)
+### `SatiscopeProgression.cpp` (`getProgression` — Space Elevator, HUB, and MAM)
 
 `BuildProgressionSnapshot(World)` runs in `PostFactoryTick` every 2 seconds (progression changes rarely).
 
@@ -169,6 +169,8 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - `WriteNullableString` writes JSON `null` when an `FString` is empty, following our rule that unknown values are `null` rather than invented text.
 - `WriteHub` reads `AFGSchematicManager::Get(World)` for `HighestTier`, the active milestone, and every `EST_Tutorial` and `EST_Milestone` schematic up to `HighestTier`. `AllHub.RemoveAll([HighestTier](...) { ... })` filters the array in place (like `.filter(...)` in JavaScript), capturing `HighestTier` by value in the lambda's `[HighestTier]` brackets.
 - `WriteSchematicRewards` inspects each `UFGUnlock*` with `Cast<UFGUnlockRecipe>`, `Cast<UFGUnlockInventorySlot>`, and `Cast<UFGUnlockArmEquipmentSlot>` to turn the game's unlock subclasses into plain JSON objects. For other unlock types (such as `UFGUnlockInfoOnly`), it checks for a `protected` `mUnlockName` text property via `FindFProperty<FTextProperty>`.
+- `WriteMam` reads `AFGResearchManager::Get(World)` strictly read-only: `GetAllResearchTrees`, `GetAllCompletedResearch`, `GetResearchBeingConducted`, and `GetOngoingResearchTimeLeft`. For waiting hard drives, it reflects `mUnclaimedHardDriveData` (`FHardDriveData::StaticStruct()`) instead of calling any claim/reroll/UI-object helper.
+- `ExtractResearchNodeLayout` uses `TFieldIterator<FStructProperty>` to inspect Blueprint-defined properties on each `UFGResearchTreeNode` at runtime (`Coordinates` and `Parents`), matching by field prefix because Unreal appends a GUID suffix to Blueprint struct field names. If a node lacks coordinates, it writes `null`.
 
 ## From world load to answer sent
 
