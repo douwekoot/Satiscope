@@ -29,12 +29,20 @@ namespace
 {
     constexpr uint32 Port = 8093;
     constexpr int32 SchemaVersion = 1;
-    constexpr float CoreTickIntervalSeconds = 0.5f;
+    // The core ticker drives both /getChanges timeouts/batching (while paused too) and session snapshots.
+    constexpr float CoreTickIntervalSeconds = 0.1f;
+    constexpr float SessionSnapshotIntervalSeconds = 0.5f;
     constexpr float FastSnapshotIntervalSeconds = 0.5f;
     constexpr float SlowSnapshotIntervalSeconds = 2.0f;
     // The largest one built in one go, and it changes rarely.
     constexpr float ProgressionIntervalSeconds = 5.0f;
     constexpr float StaticSnapshotIntervalSeconds = 15.0f;
+    // Long polling (/getChanges).
+    constexpr double DefaultChangeWaitSeconds = 20.0;
+    constexpr double MinChangeWaitSeconds = 1.0;
+    constexpr double MaxChangeWaitSeconds = 25.0;
+    constexpr double ChangeCoalesceSeconds = 0.25;
+    constexpr int32 MaxChangeWaiters = 8;
     // What the sliced jobs always get, also when the timed builders used up the tick.
     constexpr double MinSliceSeconds = 0.00025;
     // Longer than this in one tick is written to the log.
@@ -105,6 +113,84 @@ namespace
         Response->Code = EHttpServerResponseCodes::ServiceUnavail;
         return Response;
     }
+
+    TUniquePtr<FHttpServerResponse> MakeUnavailableResponse(const TCHAR* Message)
+    {
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteObjectStart();
+        Writer->WriteValue(TEXT("error"), FString(Message));
+        Writer->WriteObjectEnd();
+        Writer->Close();
+        TUniquePtr<FHttpServerResponse> Response = FHttpServerResponse::Create(MoveTemp(Out), TEXT("application/json"));
+        Response->Code = EHttpServerResponseCodes::ServiceUnavail;
+        return Response;
+    }
+
+    // Exact byte comparison: FString/FUtf8String operator== is case-insensitive in Unreal.
+    bool SameUtf8Bytes(const FUtf8String& A, const FUtf8String& B)
+    {
+        return A.Len() == B.Len()
+            && (A.Len() == 0 || FMemory::Memcmp(*A, *B, static_cast<SIZE_T>(A.Len()) * sizeof(UTF8CHAR)) == 0);
+    }
+
+    int64 ParseSinceParam(const FHttpServerRequest& Request, int64 LatestSeq)
+    {
+        const FString* Raw = Request.QueryParams.Find(TEXT("since"));
+        if (!Raw || Raw->IsEmpty())
+        {
+            return 0;
+        }
+        for (TCHAR Ch : *Raw)
+        {
+            if (Ch < TEXT('0') || Ch > TEXT('9'))
+            {
+                return 0;
+            }
+        }
+        int64 Value = 0;
+        if (!LexTryParseString(Value, **Raw) || Value < 0 || Value > LatestSeq)
+        {
+            return 0;
+        }
+        return Value;
+    }
+
+    double ParseWaitParam(const FHttpServerRequest& Request)
+    {
+        const FString* Raw = Request.QueryParams.Find(TEXT("wait"));
+        if (!Raw || Raw->IsEmpty())
+        {
+            return DefaultChangeWaitSeconds;
+        }
+        bool bHasDot = false;
+        bool bHasDigit = false;
+        for (TCHAR Ch : *Raw)
+        {
+            if (Ch >= TEXT('0') && Ch <= TEXT('9'))
+            {
+                bHasDigit = true;
+            }
+            else if (Ch == TEXT('.') && !bHasDot)
+            {
+                bHasDot = true;
+            }
+            else
+            {
+                return DefaultChangeWaitSeconds;
+            }
+        }
+        if (!bHasDigit)
+        {
+            return DefaultChangeWaitSeconds;
+        }
+        double Value = DefaultChangeWaitSeconds;
+        if (!LexTryParseString(Value, **Raw) || !FMath::IsFinite(Value))
+        {
+            return DefaultChangeWaitSeconds;
+        }
+        return FMath::Clamp(Value, MinChangeWaitSeconds, MaxChangeWaitSeconds);
+    }
 }
 
 void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
@@ -126,6 +212,12 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
         return;
     }
 
+    WorldId = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower);
+    ChangeSeq = 0;
+    EndpointSeqs.Reset();
+    PendingWaiters.Reset();
+    SessionUpdateDueSeconds = SessionSnapshotIntervalSeconds;
+
     RebuildInfoPayload();
     if (FHttpRouteHandle Handle = Router->BindRoute(
         FHttpPath(TEXT("/getSatiscopeInfo")),
@@ -133,6 +225,15 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
         FHttpRequestHandler::CreateUObject(this, &USatiscopeServer::HandleInfo)))
     {
         RouteHandles.Add(Handle);
+    }
+    if (FHttpRouteHandle Handle = Router->BindRoute(
+        FHttpPath(TEXT("/getChanges")),
+        EHttpServerRequestVerbs::VERB_GET,
+        FHttpRequestHandler::CreateUObject(this, &USatiscopeServer::HandleChanges)))
+    {
+        RouteHandles.Add(Handle);
+        RegisteredEndpoints.Add(TEXT("getChanges"));
+        RebuildInfoPayload();
     }
 
     RegisterEndpoint(TEXT("getSessionInfo"));
@@ -226,6 +327,19 @@ void USatiscopeServer::Deinitialize()
     }
     RegisteredBuildableSubsystem.Reset();
 
+    // Move waiters out before invoking callbacks so no callback can ever be called twice or left hanging.
+    TArray<FChangeWaiter> WaitersToClose = MoveTemp(PendingWaiters);
+    PendingWaiters.Reset();
+    for (FChangeWaiter& Waiter : WaitersToClose)
+    {
+        if (Waiter.OnComplete)
+        {
+            FHttpResultCallback Callback = MoveTemp(Waiter.OnComplete);
+            Waiter.OnComplete = nullptr;
+            Callback(MakeUnavailableResponse(TEXT("world closing")));
+        }
+    }
+
     // Unbind only: StopAllListeners would also stop the game's own listeners.
     if (Router)
     {
@@ -240,7 +354,11 @@ void USatiscopeServer::Deinitialize()
     RouteHandles.Reset();
     RegisteredEndpoints.Reset();
     Snapshots.Reset();
+    EndpointSeqs.Reset();
     InfoPayload.Reset();
+    WorldId.Reset();
+    ChangeSeq = 0;
+    SessionUpdateDueSeconds = 0.0f;
     SlicedJobs.Reset();
     NextSlicedJobIndex = 0;
     Router.Reset();
@@ -312,6 +430,8 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
             }
         }
     }
+
+    FlushChangeWaiters();
 }
 
 void USatiscopeServer::NoteTickTime(const FString& EndpointName, double Milliseconds)
@@ -349,7 +469,27 @@ void USatiscopeServer::RegisterEndpoint(const FString& EndpointName)
 
 void USatiscopeServer::PublishSnapshot(const FString& EndpointName, FUtf8String&& JsonBody)
 {
+    const FUtf8String* Previous = Snapshots.Find(EndpointName);
+    if (Previous && SameUtf8Bytes(*Previous, JsonBody))
+    {
+        return;
+    }
+
     Snapshots.Add(EndpointName, MoveTemp(JsonBody));
+    ++ChangeSeq;
+    EndpointSeqs.Add(EndpointName, ChangeSeq);
+
+    if (!PendingWaiters.IsEmpty())
+    {
+        const double Now = FPlatformTime::Seconds();
+        for (FChangeWaiter& Waiter : PendingWaiters)
+        {
+            if (Waiter.FirstChangeAt < 0.0 && ChangeSeq > Waiter.Since)
+            {
+                Waiter.FirstChangeAt = Now;
+            }
+        }
+    }
 }
 
 void USatiscopeServer::RebuildInfoPayload()
@@ -415,9 +555,108 @@ void USatiscopeServer::UpdateSessionSnapshot()
 
 bool USatiscopeServer::HandleCoreTick(float DeltaTime)
 {
-    TryRegisterFactoryTickHandler();
-    UpdateSessionSnapshot();
+    SessionUpdateDueSeconds -= DeltaTime;
+    if (SessionUpdateDueSeconds <= 0.0f)
+    {
+        SessionUpdateDueSeconds = SessionSnapshotIntervalSeconds;
+        TryRegisterFactoryTickHandler();
+        UpdateSessionSnapshot();
+    }
+    FlushChangeWaiters();
     return true;
+}
+
+bool USatiscopeServer::HandleChanges(const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete)
+{
+    if (!IsLocalHost(Request))
+    {
+        OnComplete(MakeDeniedResponse());
+        return true;
+    }
+
+    const int64 Since = ParseSinceParam(Request, ChangeSeq);
+    if (ChangeSeq > Since)
+    {
+        OnComplete(MakeChangesResponse(Since));
+        return true;
+    }
+
+    if (PendingWaiters.Num() >= MaxChangeWaiters)
+    {
+        OnComplete(MakeUnavailableResponse(TEXT("too many waiting requests")));
+        return true;
+    }
+
+    const double WaitSeconds = ParseWaitParam(Request);
+    FChangeWaiter Waiter;
+    Waiter.Since = Since;
+    Waiter.Deadline = FPlatformTime::Seconds() + WaitSeconds;
+    Waiter.FirstChangeAt = -1.0;
+    Waiter.OnComplete = OnComplete;
+    PendingWaiters.Add(MoveTemp(Waiter));
+    return true;
+}
+
+void USatiscopeServer::FlushChangeWaiters()
+{
+    if (PendingWaiters.IsEmpty())
+    {
+        return;
+    }
+
+    const double Now = FPlatformTime::Seconds();
+    TArray<FChangeWaiter> Ready;
+    for (int32 Idx = PendingWaiters.Num() - 1; Idx >= 0; --Idx)
+    {
+        const FChangeWaiter& Waiter = PendingWaiters[Idx];
+        const bool bBatchReady = Waiter.FirstChangeAt >= 0.0 && (Now - Waiter.FirstChangeAt) >= ChangeCoalesceSeconds;
+        const bool bTimedOut = Now >= Waiter.Deadline;
+        if (bBatchReady || bTimedOut)
+        {
+            Ready.Add(MoveTemp(PendingWaiters[Idx]));
+            PendingWaiters.RemoveAtSwap(Idx, EAllowShrinking::No);
+        }
+    }
+
+    for (FChangeWaiter& Waiter : Ready)
+    {
+        if (Waiter.OnComplete)
+        {
+            // Move callback out and clear it before invoking so it is guaranteed to run at most once.
+            FHttpResultCallback Callback = MoveTemp(Waiter.OnComplete);
+            Waiter.OnComplete = nullptr;
+            Callback(MakeChangesResponse(Waiter.Since));
+        }
+    }
+}
+
+TUniquePtr<FHttpServerResponse> USatiscopeServer::MakeChangesResponse(int64 Since) const
+{
+    TArray<FString> Changed;
+    for (const TPair<FString, int64>& Entry : EndpointSeqs)
+    {
+        if (Entry.Value > Since)
+        {
+            Changed.Add(Entry.Key);
+        }
+    }
+    Changed.Sort();
+
+    FString Out;
+    TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+    Writer->WriteObjectStart();
+    Writer->WriteValue(TEXT("World"), WorldId);
+    Writer->WriteValue(TEXT("Seq"), ChangeSeq);
+    Writer->WriteArrayStart(TEXT("Changed"));
+    for (const FString& Endpoint : Changed)
+    {
+        Writer->WriteValue(Endpoint);
+    }
+    Writer->WriteArrayEnd();
+    Writer->WriteObjectEnd();
+    Writer->Close();
+
+    return FHttpServerResponse::Create(MoveTemp(Out), TEXT("application/json"));
 }
 
 bool USatiscopeServer::HandleInfo(const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete)

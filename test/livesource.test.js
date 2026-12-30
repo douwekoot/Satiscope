@@ -384,3 +384,15 @@ test('the same source coming back is not a switch, another one is', async () => 
     assert.equal((await src.fetch('getPower'))[0].via, 'mod');
     assert.deepEqual(switches, ['frm>mod']);
 });
+
+test('getSatiscopeInfo with extra endpoints such as getChanges is still accepted', async () => {
+    const fetchFn = async (endpoint, {host}) => {
+        if (host === MOD_HOST && endpoint === 'getSatiscopeInfo') {
+            return completeModInfo(['getPower', 'getSessionInfo', 'getChanges']);
+        }
+        return endpoint === 'getSessionInfo' ? {SessionName: 'Alpha', IsPaused: false} : [{CircuitGroupID: 0}];
+    };
+    const src = new LiveSource({frmHost: FRM_HOST, fetchFn, requiredEndpoints: ['getPower', 'getSessionInfo']});
+    await src.choose();
+    assert.equal(src.selected, 'mod');
+});

@@ -119,7 +119,7 @@ Unreal calls this when a world starts running.
 3. Calls `LeaveOutOfSaveModList(World)`. Unreal runs this function before SML writes its list, at the end of the same step (`UWorld::BeginPlay`).
 4. Calls `ForceLoopback()`, gets Unreal's `FHttpServerModule`, and asks for a router on port 8093 (`Server.GetHttpRouter(Port, true)`). If `Router` is null, we log a warning and return. When another program held the port in the game test, the game itself logged `unable to bind` and ran on.
 5. Builds `InfoPayload` and binds `GET /getSatiscopeInfo` to `HandleInfo`, saving the handle in `RouteHandles`. Data endpoints are bound through `RegisterEndpoint`, which adds both the route handle and the endpoint name so `getSatiscopeInfo` always lists the exact routes that exist.
-6. Registers `this` as a factory tick handler on `AFGBuildableSubsystem` (`TryRegisterFactoryTickHandler`), and adds a lightweight `FTSTicker` callback (`HandleCoreTick`, every 0.5 seconds) that keeps running even while the game is paused.
+6. Registers `this` as a factory tick handler on `AFGBuildableSubsystem` (`TryRegisterFactoryTickHandler`), generates a fresh `WorldId` with `FGuid::NewGuid()`, binds `GET /getChanges` to `HandleChanges`, and adds a lightweight `FTSTicker` callback (`HandleCoreTick`, every 0.1 seconds) that drives `/getChanges` timeouts and 250 ms batching even while paused and refreshes `getSessionInfo` every 0.5 seconds.
 7. `Server.StartAllListeners();` starts listening for HTTP requests.
 
 ### `USatiscopeServer::Deinitialize()`
@@ -136,6 +136,18 @@ Unreal calls this when the world shuts down (for example returning to the main m
 - `RegisterEndpoint(EndpointName)` binds `GET /<EndpointName>` to one shared handler, `HandleEndpoint`, passing `EndpointName` along as a bound argument (`CreateUObject(this, &USatiscopeServer::HandleEndpoint, EndpointName)` — like `.bind(this, endpointName)` in JavaScript). It appends the name to `RegisteredEndpoints` and calls `RebuildInfoPayload()`.
 - `RebuildInfoPayload()` uses Unreal's `TJsonWriter` (from the `Json` module) to write `{"mod":"0.2.0","schema":1,"endpoints":[...]}` into `InfoPayload`. Using a real JSON writer guarantees valid quoting and escaping, like `JSON.stringify` in JavaScript.
 - `PublishSnapshot(EndpointName, MoveTemp(Json))` stores the latest completed JSON string in `Snapshots`. Only complete copies are published, never half-built data.
+
+### `PublishSnapshot`, `HandleChanges`, and `FlushChangeWaiters` (`/getChanges`)
+
+`/getChanges` lets the companion wait for the next change instead of polling every endpoint on a timer (like long-polling in HTTP).
+
+- `SameUtf8Bytes` compares the new snapshot with the previous one byte for byte with `FMemory::Memcmp`. We do not use `==` on `FString` or `FUtf8String`, because Unreal's string equality ignores letter case (`"Iron"` equals `"iron"`). When nothing changed, `ChangeSeq` does not go up.
+- `int64` is a signed 64-bit integer, large enough that `ChangeSeq` never overflows during a play session. In JavaScript, `number` only stays exact up to `2^53 - 1`, which is still far larger than any session count.
+- `FGuid::NewGuid()` makes a random unique ID for each loaded world, like `crypto.randomUUID()` in Node.js. On a world switch, Unreal destroys the old `USatiscopeServer` and creates a new one, so the new world gets a new `WorldId` and starts `ChangeSeq` at `0`.
+- `ParseSinceParam` and `ParseWaitParam` read query parameters from `Request.QueryParams`. `LexTryParseString` tries to turn text into a number and returns `false` if it fails or overflows (instead of throwing or silently giving `NaN`).
+- When there is nothing newer yet, `HandleChanges` saves a copy of `OnComplete` inside `PendingWaiters` (up to 8 entries). Saving a callback like this is similar to keeping a Promise's `resolve` function in an array in JavaScript.
+- Calling `OnComplete` twice crashes Unreal's HTTP server, and never calling it leaves the request hanging. So `FlushChangeWaiters` and `Deinitialize` move waiting items into a local array first, clear the member array, and move each callback out into a local variable before calling it. That guarantees each callback runs exactly once.
+- `HandleCoreTick` runs every 0.1 seconds even while the game is paused, so both the 250 ms change-collection window and request timeouts keep working in pause mode. `RemoveAtSwap` removes a finished waiter in constant time by swapping the last item into its slot; the order of waiting requests does not matter.
 
 ### `HandleInfo` and `HandleEndpoint`
 

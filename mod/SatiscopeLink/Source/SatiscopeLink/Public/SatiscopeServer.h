@@ -39,15 +39,32 @@ private:
 
     bool HandleInfo(const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete);
     bool HandleEndpoint(const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete, FString EndpointName);
+    bool HandleChanges(const FHttpServerRequest& Request, const FHttpResultCallback& OnComplete);
+    void FlushChangeWaiters();
+    TUniquePtr<FHttpServerResponse> MakeChangesResponse(int64 Since) const;
 
     TSharedPtr<IHttpRouter> Router;
     TArray<FHttpRouteHandle> RouteHandles;
     TArray<FString> RegisteredEndpoints;
     TMap<FString, FUtf8String> Snapshots;
+    TMap<FString, int64> EndpointSeqs;
     FString InfoPayload;
+    FString WorldId;
+    int64 ChangeSeq = 0;
+
+    // A waiting /getChanges request. Its callback is removed and cleared before calling, so it runs exactly once.
+    struct FChangeWaiter
+    {
+        int64 Since = 0;
+        double Deadline = 0.0;
+        double FirstChangeAt = -1.0;
+        FHttpResultCallback OnComplete;
+    };
+    TArray<FChangeWaiter> PendingWaiters;
 
     TWeakObjectPtr<AFGBuildableSubsystem> RegisteredBuildableSubsystem;
     FTSTicker::FDelegateHandle CoreTickerHandle;
+    float SessionUpdateDueSeconds = 0.0f;
     TArray<TUniquePtr<Satiscope::ISlicedJob>> SlicedJobs;
     int32 NextSlicedJobIndex = 0;
 
