@@ -36,6 +36,7 @@ import {gameLauncher, gameRunning, launchGame, quitGame} from './game.js';
 import {sharedId} from './friendworld.js';
 import {serverRoutes} from './serverwatch.js';
 import {ShareGate} from './share.js';
+import {ShareHub} from './sharehub.js';
 import {pluginRoutes} from './plugins/routes.js';
 import {cloudflaredRoutes} from './cloudflared.js';
 
@@ -199,7 +200,9 @@ export class CompanionServer {
         this.friendFactories = friendFactories; // src/friendfactories.js
         this.worlds = worlds ? new WorldViews(this, worlds) : null;
         this.board = board;
-        this.share = share ? new ShareGate({host: this, version: VERSION, board, ...share}) : null;
+        this.held = null; // {live, health}: the last sure state, while a poll could belong to another world (friends get this one)
+        this.staticOf = null; // {layers, world}: the layers of which the world is certain, for friends
+        this.share = share ? new (worlds ? ShareHub : ShareGate)({host: this, version: VERSION, board, ...share}) : null;
     }
 
     // --- state updates from index.js ---
@@ -257,11 +260,12 @@ export class CompanionServer {
     }
 
     #useState(c) {
+        this.held = null;
         Object.assign(this, this.stateBundle(c));
     }
 
     #writeCache(now, force = false) {
-        if (this.cacheFile === null || !this.live || this.halfPoll || (!force && now - this.cacheWrittenAt < 20000)) return;
+        if (this.cacheFile === null || !this.live || this.halfPoll || this.held || (!force && now - this.cacheWrittenAt < 20000)) return;
         this.cacheWrittenAt = now;
         const state = {
             time: now,
@@ -322,6 +326,7 @@ export class CompanionServer {
         this.staticAt = 0;
         this.staticRaw = {};
         this.staticGen++;
+        this.staticOf = null;
         this.staticJsonOf = null;
         this.keptStatic = null;
         this.cacheWrittenAt = 0;
@@ -333,6 +338,7 @@ export class CompanionServer {
         if (this.worlds) {
             this.worlds.view = null;
             await this.worlds.sync().catch(() => {});
+            await this.share?.check?.({all: true});
         }
         this.broadcast('status', this.status());
     }
@@ -357,7 +363,7 @@ export class CompanionServer {
 
     /** Your area edits or floor names changed: work the areas out again from the data in hand and tell open pages. */
     #recomputeAreas() {
-        for (const s of new Set([this, this.shown])) {
+        for (const s of new Set([this, this.shown, ...(this.share?.views?.() ?? [])])) {
             if (!s.live?.factories || s.friend) continue; // a friend's areas are worked out by their companion
             s.live.areas = this.areasFor(s.live, s.areaCtx || {}, s.health?.world);
             s.live.stock = stockList(s.live.areas, this.areaOpts);
@@ -423,13 +429,14 @@ export class CompanionServer {
         this.summary = summary;
     }
 
-    /** Another world is being played: what was built up about the previous one does not apply. */
-    worldChanged() {
+    /** Another world (`now`) is being played: what was built up about the previous one does not apply. */
+    worldChanged(now = null) {
         this.storageWatch = new StorageWatch();
         this.doctor = new Doctor(this.doctorOpts);
-        this.alerts = [];
+        this.alerts = this.alerts.filter((a) => now && a.world === now); // the poll that brought it may have raised some
         this.feed = [];
         this.static = null;
+        this.staticOf = null;
         this.staticAt = 0;
         this.staticRaw = {};
         this.staticGen++;
@@ -440,9 +447,14 @@ export class CompanionServer {
     updateSnapshot(snapshot, summaryText, health = null, extra = {}) {
         const before = this.health?.world;
         if (before && health?.world && before !== health.world) {
-            this.worldChanged();
+            this.share?.leaving?.(before);
+            this.worldChanged(health.world);
             this.worlds?.switched(before);
         }
+        // A poll that names no world, or the first one after a change, may hold two worlds: friends keep the state from before
+        // it and nothing of it is kept on disk (extra.sure, from core.js).
+        const sure = extra.sure !== false;
+        this.held = sure ? null : this.held ?? {live: this.live, health: this.health};
         this.summaryText = summaryText;
         this.health = health;
         // A poll without one of these looks like an empty factory: shown, but never kept as the last known state.
@@ -486,11 +498,20 @@ export class CompanionServer {
         this.save = null;
         this.cached = null;
         this.#writeCache(now);
-        this.#keepStatic();
+        if (sure) this.#confirmStatic(now);
         this.worlds?.seen(this.health?.world);
         this.broadcast('status', this.status());
         if (!this.worlds?.view) this.broadcast('live', this.live);
         if (this.share?.on) this.warm(); // friends never start a load themselves, and no page of the host may be open
+    }
+
+    // Layers from FRM may have been read just after another world was loaded. Only a poll that began later tells whose they are.
+    #confirmStatic(at) {
+        if (!this.static || this.staticFromSave || at < this.staticAt) return;
+        this.#keepStatic();
+        if (this.staticOf?.layers === this.static) return;
+        this.staticOf = {layers: this.static, world: this.health?.world ?? null};
+        this.share?.onEvent('static', {at: this.staticAt});
     }
 
     /** Plugins changed between polls. Only for a state that came from a poll: saves and stored states carry no plugin problems. */
@@ -517,10 +538,12 @@ export class CompanionServer {
     }
 
     // Alerts from AlertEngine: one SSE event per batch, so the app can group a burst into one toast.
-    addAlerts(list) {
+    // world: the one they are about, when that is not the followed one yet. sure: false = the poll may hold two worlds.
+    addAlerts(list, {world, sure = true} = {}) {
         if (!list?.length) return;
-        this.worlds?.markAlerts(list);
-        this.share?.discord?.send(list).catch(() => {}); // the host's Discord channel, if one is set
+        this.worlds?.markAlerts(list, world ?? undefined);
+        if (!sure) for (const a of list) a.unsure = true;
+        this.share?.sendAlerts(list); // the host's Discord channel, if one is set
         this.alerts.push(...list);
         this.alerts.splice(0, Math.max(0, this.alerts.length - this.maxFeed));
         this.broadcast('alerts', list);
@@ -639,7 +662,6 @@ export class CompanionServer {
             this.static = staticLayers(this.staticRaw);
             this.staticFromSave = false;
             this.staticAt = Date.now();
-            this.#keepStatic();
             this.#annotateWires(this.static);
             this.broadcast('static', {at: this.staticAt}); // open maps fetch the new layers
             return this.static;
@@ -652,6 +674,7 @@ export class CompanionServer {
             this.staticRaw = {};
             this.staticFromSave = true;
             this.staticAt = Date.now();
+            this.staticOf = {layers: this.static, world: s.header?.sessionName?.trim() || null};
             this.#annotateWires(this.static); // the save's own wiring: without it power networks join by distance only
             this.broadcast('static', {at: this.staticAt});
             return this.static;
@@ -672,11 +695,16 @@ export class CompanionServer {
             return (await this.worlds?.saveOf(this.cached.world)) ?? s;
         }
         if (this.cached && (this.cached.world === world || !world) && newer(this.cached)) return s;
+        if (before && world && before !== world) this.share?.leaving?.(before);
         const own = this.worlds && this.cacheFile && world ? loadWorldState(this.cacheFile, world) : null;
         if (own && newer(own)) this.#useState(own);
-        else if (this.save?.file !== s.file || this.save?.time !== s.time) Object.assign(this, this.carry(this.saveBundle(s)));
+        else if (this.save?.file !== s.file || this.save?.time !== s.time) Object.assign(this, this.carry(this.saveBundle(s)), {held: null});
         else return s;
-        if (before && before !== this.health?.world) this.worlds?.switched(before);
+        if (before && before !== this.health?.world) {
+            this.alerts = []; // about the world before
+            this.feed = [];
+            this.worlds?.switched(before);
+        }
         this.broadcast('status', this.status());
         if (!this.worlds?.view) this.broadcast('live', this.live);
         return s;
@@ -1227,7 +1255,7 @@ export class CompanionServer {
         if (r.status === 200) {
             const event = boardEvent(world, r.body);
             this.#toClients('board', event);
-            if (world === (this.health?.world || 'default')) this.share?.onEvent('board', event); // friends only follow this one
+            this.share?.onEvent('board', event); // to the friends of that world
         }
         return json(res, r.body, r.status);
     }
@@ -1271,7 +1299,7 @@ export class CompanionServer {
         }
         if ((this.board || this.shown.friend) && p === '/api/board') return this.#boardRoute(req, res);
         if (this.share && (p === '/api/share' || p.startsWith('/api/share/'))) {
-            return this.share.hostRoutes(p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
+            return this.share.hostRoutes(p, req, res, {url, allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
         }
         if (this.friendFactories && (p === '/api/friend-factories' || p.startsWith('/api/friend-factories/'))) {
             return this.friendFactories.routes(p, req, res, {allowed: () => this.#writeAllowed(req), body: () => this.#readJson(req, res), json});
@@ -1473,12 +1501,13 @@ export class CompanionServer {
         clearInterval(this.gameTimer);
         this.worlds?.stop();
         this.dedicated?.stop();
-        this.share?.close();
+        const shares = this.share?.close();
         this.flow?.close?.();
         this.suggest?.close?.();
         for (const res of this.clients.keys()) res.end();
         this.clients.clear();
-        return new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));
+        const closed = new Promise((resolve) => (this.http ? this.http.close(() => resolve()) : resolve()));
+        return Promise.all([closed, shares]).then(() => {});
     }
 }
 

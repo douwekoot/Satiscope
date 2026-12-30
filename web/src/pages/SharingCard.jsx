@@ -1,6 +1,7 @@
 // Sharing on the Multiplayer page: the state (useSharing) and two cards. ShareCard has the one switch (share port and
 // tunnel together), the way from this PC to friends, the link for everyone and the options; FriendsCard the invite links.
-// Reads GET /api/share (every 5 s while on, 15 s while off); changes go through POST /api/share/*. Errors come as {error}.
+// Each world has its own state: `world` goes along with every request, so a click never lands on another world.
+// Reads GET /api/share?world= (every 5 s while on, 15 s while off); changes go through POST /api/share/*. Errors come as {error}.
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {App as AntApp, Button, Card, Dropdown, Empty, Flex, Input, Modal, Radio, Segmented, Select, Skeleton, Switch, Table, Typography} from 'antd';
 import {CopyOutlined, EllipsisOutlined, ExclamationCircleFilled, PlusOutlined} from '@ant-design/icons';
@@ -8,6 +9,7 @@ import {CloudflaredConfirmModal, CloudflaredInstallButton, CloudflaredProgress, 
 import {untilOff} from '../sharebanner.jsx';
 import {useWide} from '../parts.jsx';
 import {Tabler} from '../tabler.jsx';
+import {isShared} from '../worldscope.js';
 
 const post = (url, body) => fetch(url, {
     method: 'POST',
@@ -44,7 +46,7 @@ const left = (t, now) => {
     return `${d} ${d === 1 ? 'day' : 'days'}`;
 };
 
-function AddFriend({expiryDays, onClose, onMade, copy}) {
+function AddFriend({world, expiryDays, onClose, onMade, copy}) {
     const {message} = AntApp.useApp();
     const [name, setName] = useState('');
     const [scope, setScope] = useState('read');
@@ -54,7 +56,7 @@ function AddFriend({expiryDays, onClose, onMade, copy}) {
     const create = async () => {
         setBusy(true);
         try {
-            const d = await post('/api/share/invite', {name: name.trim(), scope, days});
+            const d = await post('/api/share/invite', {world, name: name.trim(), scope, days});
             setLink(d.link);
             onMade(d);
         } catch (e) {
@@ -107,8 +109,8 @@ function AddFriend({expiryDays, onClose, onMade, copy}) {
     );
 }
 
-/** The state of sharing and what the cards can do with it. */
-export function useSharing() {
+/** The state of sharing one world and what the cards can do with it. */
+export function useSharing(world) {
     const {message} = AntApp.useApp();
     const [info, setInfo] = useState(null);
     const [err, setErr] = useState(null);
@@ -118,14 +120,14 @@ export function useSharing() {
     const checked = useRef(false);
     const on = !!info?.on;
 
-    const load = useCallback(() => fetch('/api/share').then((r) => {
+    const load = useCallback(() => fetch(`/api/share${world ? `?world=${encodeURIComponent(world)}` : ''}`).then((r) => {
         if (!r.ok) throw new Error(`${r.status}`);
         return r.json();
     }).then((d) => {
         setInfo(d);
         setErr(null);
         setNow(Date.now());
-    }).catch(() => setErr(NO_ANSWER)), []);
+    }).catch(() => setErr(NO_ANSWER)), [world]);
 
     const starting = info?.tunnel?.state === 'starting';
     useEffect(() => {
@@ -140,9 +142,9 @@ export function useSharing() {
         if (next && 'on' in next) setInfo(next);
         return d;
     }, []);
-    const checkTunnel = useCallback(() => post('/api/share/tunnel', {action: 'check'}).then(apply).catch(() => {}), [apply]);
+    const checkTunnel = useCallback(() => post('/api/share/tunnel', {world, action: 'check'}).then(apply).catch(() => {}), [apply, world]);
 
-    const act = (url, body, ok) => post(url, body).then(apply).then(() => {
+    const act = (url, body, ok) => post(url, {...body, world}).then(apply).then(() => {
         if (ok) message.success(ok);
         return true;
     }).catch((e) => {
@@ -163,7 +165,7 @@ export function useSharing() {
 
     /* The companion looks for cloudflared only when asked. Once per visit, so one installed by hand is found too. */
     useEffect(() => {
-        if (!info || checked.current) return;
+        if (!info || info.world === null || checked.current) return;
         checked.current = true;
         if (info.tunnel?.found === true) setLooking(false);
         else checkTunnel().finally(() => setLooking(false));
@@ -172,7 +174,7 @@ export function useSharing() {
     const address = on ? info.address : null;
 
     // "Copy link" gives the same link again; "Make new link" replaces it and the old one stops working.
-    const getLink = (inv, what) => post(`/api/share/${what}`, {id: inv.id})
+    const getLink = (inv, what) => post(`/api/share/${what}`, {world, id: inv.id})
         .then((d) => {
             apply(d);
             return copy(d.link, what === 'rotate' ? 'New link copied. The old one no longer works.'
@@ -194,7 +196,7 @@ export function useSharing() {
     };
 
     return {
-        info, now, on, address, looking, switching, cf, act, apply, copy, getLink, toggle, startTunnel, saveAddress,
+        world, info, now, on, address, looking, switching, cf, act, apply, copy, getLink, toggle, startTunnel, saveAddress,
         own: info?.address && !info.addressFromTunnel ? info.address : '',
         failed: (!info && err) || (!cf.info && cf.loadErr) || null,
         ready: !!info && !!cf.info,
@@ -283,7 +285,12 @@ function TunnelModal({s, onClose}) {
                     {inst ? <Button size="small" disabled={!!cf.info.busy} onClick={cf.confirmRemove}>Remove</Button> : null}
                 </Flex>
                 <Radio checked={kind === 'own'} onChange={() => setKind('own')}>Your own tunnel</Radio>
-                {kind === 'own' ? <Input value={url} placeholder="https://" aria-label="Address of your own tunnel" onChange={(e) => setUrl(e.target.value)}/> : null}
+                {kind === 'own' ? (
+                    <>
+                        <Input value={url} placeholder="https://" aria-label="Address of your own tunnel" onChange={(e) => setUrl(e.target.value)}/>
+                        <Typography.Text type="secondary">Point it at http://127.0.0.1:{s.info.options.port}</Typography.Text>
+                    </>
+                ) : null}
             </Flex>
         </Modal>
     );
@@ -304,6 +311,13 @@ export function ShareCard({s}) {
                         <Button size="small" onClick={s.retry}>Try again</Button>
                     </Empty>
                 ) : <Skeleton active paragraph={{rows: 4}}/>}
+            </Card>
+        );
+    }
+    if (info.world === null) {
+        return (
+            <Card size="small" title="Sharing">
+                <div className="mpnone">{isShared(s.world) ? 'A friend shares this factory with you. Pick your own world to share it.' : 'Pick a world to share it.'}</div>
             </Card>
         );
     }
@@ -413,7 +427,7 @@ export function FriendsCard({s}) {
                            )},
                        ]}/>
             ) : <div className="mpnone">No friends yet.</div>}
-            {adding ? <AddFriend expiryDays={info.options?.expiryDays ?? 7} copy={s.copy} onClose={() => setAdding(false)} onMade={s.apply}/> : null}
+            {adding ? <AddFriend world={s.world} expiryDays={info.options?.expiryDays ?? 7} copy={s.copy} onClose={() => setAdding(false)} onMade={s.apply}/> : null}
         </Card>
     );
 }

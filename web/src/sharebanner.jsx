@@ -1,4 +1,5 @@
-// Host banner: a thin strip under the page head while sharing is on (Sharing card on the Multiplayer page). Reads GET /api/share every 10 s.
+// Host banner: a thin strip under the page head while any world is shared, also one that is not on show (Sharing card on
+// the Multiplayer page). Reads GET /api/share every 10 s.
 import {useEffect, useState} from 'react';
 import {App as AntApp, Button} from 'antd';
 import {ShareAltOutlined} from '@ant-design/icons';
@@ -24,7 +25,10 @@ export function untilOff(offAt, now) {
     return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
 }
 
-export default function ShareBanner() {
+const list = new Intl.ListFormat('en');
+
+/* except: a world the page itself already shows the sharing of. */
+export default function ShareBanner({except = null}) {
     const {message} = AntApp.useApp();
     const [info, setInfo] = useState(null);
     const [now, setNow] = useState(() => Date.now());
@@ -43,13 +47,14 @@ export default function ShareBanner() {
         return () => clearInterval(t);
     }, []);
 
-    if (!info?.on) return null;
-    const friends = (info.invites || []).filter((i) => !i.expired && i.opened);
-    const n = friends.length;
-    const online = friends.filter((i) => i.online).length;
-    const text = n === 0 ? 'Sharing is on.' : `Sharing with ${n} ${n === 1 ? 'friend' : 'friends'}, ${online} online.`;
-    const stop = () => post('/api/share/stop', {})
-        .then((d) => setInfo(d))
+    const shared = (info?.sharing ?? []).filter((s) => s.world !== except);
+    if (!shared.length) return null;
+    const [one] = shared;
+    const many = shared.length > 1;
+    const text = many ? `Sharing ${list.format(shared.map((s) => s.label))}.`
+        : one.friends ? `Sharing ${one.label} with ${one.friends} ${one.friends === 1 ? 'friend' : 'friends'}, ${one.online} online.` : `Sharing ${one.label}.`;
+    const stop = () => Promise.all(shared.map((s) => post('/api/share/stop', {world: s.world})))
+        .then((all) => setInfo(all.at(-1)))
         .catch((e) => message.error(e.message || NO_ANSWER));
 
     return (
@@ -60,9 +65,9 @@ export default function ShareBanner() {
             <ShareAltOutlined aria-hidden="true"/>
             <span style={{flex: 1, minWidth: 0}}>
                 {/* The countdown stays outside the live region, or screen readers would read it every minute. */}
-                <span role="status">{text}</span>{info.offAt ? ` Turns off in ${untilOff(info.offAt, now)}.` : ''}
+                <span role="status">{text}</span>{!many && one.offAt ? ` Turns off in ${untilOff(one.offAt, now)}.` : ''}
             </span>
-            <Button size="small" onClick={stop}>Stop sharing</Button>
+            <Button size="small" onClick={stop}>{many ? 'Stop all' : 'Stop sharing'}</Button>
         </div>
     );
 }

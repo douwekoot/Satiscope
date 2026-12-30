@@ -371,10 +371,12 @@ export class HistoryStore {
         if (time > this.lastT) this.lastT = time;
     }
 
-    info() {
-        const r = this.db.prepare('SELECT COUNT(*) AS n, MIN(t) AS a, MAX(t) AS b FROM samples').get();
+    /** With `world` only its own samples are counted, and nothing is said about the file. */
+    info(world) {
+        const [sql, values] = this.#where(world);
+        const r = this.db.prepare(`SELECT COUNT(*) AS n, MIN(t) AS a, MAX(t) AS b FROM samples WHERE 1=1${sql}`).get(...values);
         let sizeBytes = null;
-        if (this.file !== ':memory:') {
+        if (!world && this.file !== ':memory:') {
             try {
                 sizeBytes = statSync(this.file).size;
             } catch { /* file gone */

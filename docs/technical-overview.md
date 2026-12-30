@@ -30,7 +30,7 @@ A dedicated server is read separately through its HTTPS API.
 | Listens or calls  | Address             | Notes                                                        |
 |-------------------|---------------------|--------------------------------------------------------------|
 | Companion         | `127.0.0.1:8091`    | No login. Writes need a same-origin JSON request.            |
-| Share port        | `127.0.0.1:8092`    | Off at every start. See [`sharing.md`](sharing.md).          |
+| Share ports       | `127.0.0.1:8092` up | One per shared world. Off at every start. See [`sharing.md`](sharing.md). |
 | FRM               | `127.0.0.1:8080`    | Read only. FRM itself listens on every interface.            |
 | Dedicated server  | your address, 7777  | Certificate pinned.                                          |
 | GitHub            | HTTPS               | Updates, the plugin list and the `cloudflared` download.     |

@@ -238,7 +238,7 @@ test('the host replaces the lasting link for everyone', async ({page, context}) 
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const info = {...await (await api.get('/api/share')).json(), lastingGuestLink: true};
     const asked = [];
-    await page.route('**/api/share', (r) => r.fulfill({json: info}));
+    await page.route(/\/api\/share(\?|$)/, (r) => r.fulfill({json: info}));
     await page.route('**/api/share/tunnel', (r) => r.fulfill({json: info}));
     await page.route(/\/api\/share\/(link|rotate)$/, (r) => {
         const what = new URL(r.request().url()).pathname.split('/').at(-1);
@@ -265,7 +265,7 @@ test('the Sharing card installs and removes the tunnel program through the demo 
         const json = await res.json();
         await route.fulfill({response: res, json: {...json, address: null, addressFromTunnel: false, tunnel: {...(json.tunnel || {}), found: false, state: 'notfound'}}});
     };
-    await page.route('**/api/share', notFound);
+    await page.route(/\/api\/share(\?|$)/, notFound);
     await page.route('**/api/share/tunnel', (route) => {
         const {action} = route.request().postDataJSON();
         tunnelCalls.push(action);
@@ -330,7 +330,7 @@ test('the Sharing card shows downloading progress, failed error text, self-insta
     let pluginState = {...basePlugin};
     let polls = 0;
     let tunnelCheckedAfterInstall = false;
-    await page.route('**/api/share', (r) => r.fulfill({json: baseShare}));
+    await page.route(/\/api\/share(\?|$)/, (r) => r.fulfill({json: baseShare}));
     await page.route('**/api/share/tunnel', (r) => {
         const body = r.request().postDataJSON?.() || {};
         if (body.action === 'check' && pluginState.installed) tunnelCheckedAfterInstall = true;
@@ -369,7 +369,7 @@ test('the Sharing card shows downloading progress, failed error text, self-insta
     // 2. Failed download shows error text and keeps the install button
     await page.unrouteAll({behavior: 'ignoreErrors'});
     let failState = {...basePlugin};
-    await page.route('**/api/share', (r) => r.fulfill({json: baseShare}));
+    await page.route(/\/api\/share(\?|$)/, (r) => r.fulfill({json: baseShare}));
     await page.route('**/api/share/tunnel', (r) => r.fulfill({json: baseShare}));
     await page.route('**/api/system/cloudflared', (r) => {
         if (failState.busy === 'downloading') {
@@ -395,7 +395,7 @@ test('the Sharing card shows downloading progress, failed error text, self-insta
 
     // 3. supported=false hides the install button and leaves the guide
     await page.unrouteAll({behavior: 'ignoreErrors'});
-    await page.route('**/api/share', (r) => r.fulfill({json: baseShare}));
+    await page.route(/\/api\/share(\?|$)/, (r) => r.fulfill({json: baseShare}));
     await page.route('**/api/share/tunnel', (r) => r.fulfill({json: baseShare}));
     await page.route('**/api/system/cloudflared', (r) => r.fulfill({json: {...basePlugin, supported: false}}));
 
@@ -406,7 +406,7 @@ test('the Sharing card shows downloading progress, failed error text, self-insta
 
     // 4. Self-installed cloudflared (tunnel.found=true, installed=null) satisfies the prerequisite with no Remove button
     await page.unrouteAll({behavior: 'ignoreErrors'});
-    await page.route('**/api/share', (r) => r.fulfill({json: {...baseShare, tunnel: {state: 'stopped', found: true, url: null, message: null}}}));
+    await page.route(/\/api\/share(\?|$)/, (r) => r.fulfill({json: {...baseShare, tunnel: {state: 'stopped', found: true, url: null, message: null}}}));
     await page.route('**/api/system/cloudflared', (r) => r.fulfill({json: basePlugin}));
 
     await page.reload();
@@ -422,7 +422,7 @@ test('one switch turns sharing and the tunnel on and off', async ({page}) => {
     const on = {...off, on: true, address: 'https://a-b.trycloudflare.com', addressFromTunnel: true, tunnel: {state: 'running', found: true, url: 'https://a-b.trycloudflare.com', message: null}};
     let now = off;
     const asked = [];
-    await page.route('**/api/share', (r) => r.fulfill({json: now}));
+    await page.route(/\/api\/share(\?|$)/, (r) => r.fulfill({json: now}));
     await page.route('**/api/share/tunnel', (r) => r.fulfill({json: now}));
     await page.route(/\/api\/share\/(start|stop)$/, (r) => {
         const what = new URL(r.request().url()).pathname.split('/').at(-1);
@@ -439,13 +439,69 @@ test('one switch turns sharing and the tunnel on and off', async ({page}) => {
     await expect(page.getByRole('button', {name: 'Add friend'})).toBeEnabled();
     await sw.click();
     await expect(sw).not.toBeChecked();
-    expect(asked).toEqual([['start', {tunnel: true}], ['stop', {}]]);
+    expect(asked).toEqual([['start', {tunnel: true, world: off.world}], ['stop', {world: off.world}]]);
+});
+
+test('the Multiplayer page follows the world menu, and every world has its own link', async ({page, context}) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const first = (await (await api.get('/api/share')).json()).world;
+    const pick = async (name) => {
+        await page.getByRole('button', {name: /Switch world/}).click();
+        await page.getByRole('menuitem', {name: new RegExp(name)}).click();
+        await expect(page.getByRole('button', {name: new RegExp(`World: ${name}`)})).toBeVisible();
+    };
+    const copied = async () => {
+        await page.evaluate(() => navigator.clipboard.writeText(''));
+        await page.getByRole('button', {name: 'Copy link for everyone'}).click();
+        let link = '';
+        await expect.poll(async () => (link = await page.evaluate(() => navigator.clipboard.readText()))).toMatch(/^http/);
+        return link;
+    };
+    const sw = page.getByRole('switch', {name: 'Share with friends'});
+    const shot = (name) => (process.env.SHOTS ? page.screenshot({path: `${process.env.SHOTS}/${name}.png`}) : null);
+    await host('/api/share/invite', {name: 'Only here', scope: 'read', days: 1});
+    await page.setViewportSize({width: 1600, height: 800});
+    try {
+        await page.goto('/#/mp');
+        await expect(page.getByText('Only here')).toBeVisible();
+        expect(await copied()).toBe(SHARE);
+        await shot('world-one');
+
+        await pick('Test world');
+        await expect(sw).not.toBeChecked();
+        await expect(page.getByText('Only here')).toHaveCount(0);
+        await expect(page.getByText('No friends yet.')).toBeVisible();
+        await expect(page.locator('.sharebanner')).toContainText(`Sharing ${first}`); // it is still shared
+        await shot('world-two-off');
+
+        expect((await host('/api/share/start', {world: 'Test world'})).ok()).toBeTruthy();
+        const {port} = await (await api.get('/api/share')).json();
+        const mine = `http://localhost:${port}`;
+        expect((await host('/api/share/address', {world: 'Test world', url: mine})).ok()).toBeTruthy();
+        await page.reload();
+        await expect(sw).toBeChecked();
+        expect(await copied()).toBe(mine);
+        await shot('world-two-on');
+        const guest = await context.newPage();
+        await guest.goto(mine);
+        expect((await (await guest.request.get(`${mine}/api/live`)).json()).world).toBe('Test world');
+        expect((await (await guest.request.get(`${SHARE}/api/live`)).json()).world).toBe(first);
+        await guest.close();
+
+        await page.goto('/#/dashboard');
+        await expect(page.locator('.sharebanner')).toContainText('and Test world.');
+        await shot('strip');
+    } finally {
+        await host('/api/share/stop', {world: 'Test world'});
+        await host('/api/share/address', {world: 'Test world', url: null});
+        await host('/api/worlds/view', {world: null});
+    }
 });
 
 test('while Cloudflare has not published the address the page waits instead of showing a link', async ({page}) => {
     const message = 'Waiting for Cloudflare to publish the address. This can take 20 minutes.';
     const info = {...await (await api.get('/api/share')).json(), on: true, address: null, addressFromTunnel: false, tunnel: {state: 'waiting', found: true, url: null, message}};
-    await page.route('**/api/share', (r) => r.fulfill({json: info}));
+    await page.route(/\/api\/share(\?|$)/, (r) => r.fulfill({json: info}));
     await page.route('**/api/share/tunnel', (r) => r.fulfill({json: info}));
     await page.goto('/#/mp');
     await expect(page.locator('.shnode').nth(1)).toContainText('Waiting for Cloudflare, up to 20 min');
@@ -514,7 +570,7 @@ test('a link from satiscope.app offers the app once, on top of the factory', asy
 
 test('the Multiplayer page never shows the tunnel address', async ({page}) => {
     let up = true;
-    await page.route('**/api/share', async (r) => {
+    await page.route(/\/api\/share(\?|$)/, async (r) => {
         const info = await (await r.fetch()).json();
         const url = up ? 'https://quiet-river.trycloudflare.com' : null;
         return r.fulfill({json: {...info, on: true, address: url, lastingGuestLink: up, tunnel: {found: true, state: up ? 'running' : 'stopped', url, message: null}}});

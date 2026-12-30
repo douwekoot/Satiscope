@@ -219,7 +219,7 @@ export async function startCore(o = {}) {
                 stateFile: path.join(own, 'server-history.json'),
                 runStart,
                 feed: new ServerFeed(),
-                viewed: (name) => server.worlds?.store.data.pick === name,
+                viewed: (name) => server.worlds?.store.data.pick === name || !!server.share?.serves(name),
                 fed: (name) => server.worlds?.update(name),
                 persist: (block) => settingsFile && saveSetting(settingsFile, 'server', block),
                 localWorlds: async () => (await server.worlds.scan()).filter((w) => w.files.length)
@@ -257,11 +257,11 @@ export async function startCore(o = {}) {
             players: playerWatch,
             board: demo && !demoBoard ? null : new BoardStore({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'boards')}), // --demo: Work stays in the browser, as the other tests expect
             share: {
-                discord: new DiscordHook({file: demo || !USER_DIR ? null : path.join(USER_DIR, 'share-discord.dat')}),
-                file: demo || !USER_DIR ? null : path.join(USER_DIR, 'share.json'),
+                dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'shares'),
+                legacy: demo || !USER_DIR ? null : {file: path.join(USER_DIR, 'share.json'), discord: path.join(USER_DIR, 'share-discord.dat')},
                 opts: o.share,
-                saveOptions: demo || !settingsFile ? null : (s) => saveSetting(settingsFile, 'share', s),
-                tunnel: new Tunnel({command: o.share?.cloudflared, resolve: () => cloudflared.verifiedPath(), log: (m) => log(m)}),
+                discord: (file) => new DiscordHook({file}),
+                tunnel: () => new Tunnel({command: o.share?.cloudflared, resolve: () => cloudflared.verifiedPath(), log: (m) => log(m)}),
             },
             friendFactories: new FriendFactories({
                 file: demo || !USER_DIR ? null : path.join(USER_DIR, 'friend-factories.json'),
@@ -420,7 +420,9 @@ export async function startCore(o = {}) {
         markPower(snap.data);
         // Another world loaded: trends, tips and alert timers built on the previous one start over.
         const name = [].concat(snap.data.getSessionInfo ?? [])[0]?.SessionName?.trim() || null;
-        if (name && lastWorld && name !== lastWorld) {
+        const changed = !!name && !!lastWorld && name !== lastWorld;
+        const sure = !!name && !changed; // else its answers may come from two worlds
+        if (changed) {
             source.onWorldChange();
             hist.splice(0, hist.length - 1);
             tips.reset();
@@ -440,7 +442,7 @@ export async function startCore(o = {}) {
         const world = name ?? playedWorld;
         const summary = analyze(hist);
         const pausedNow = !![].concat(snap.data.getSessionInfo ?? [])[0]?.IsPaused;
-        const extra = {vehicles: vehicleWatch.update(snap.data, snap.time, {paused: pausedNow}), sink: sinkWatch.update(snap.data, snap.time, {paused: pausedNow}), plugins: plugins?.problems()};
+        const extra = {vehicles: vehicleWatch.update(snap.data, snap.time, {paused: pausedNow}), sink: sinkWatch.update(snap.data, snap.time, {paused: pausedNow}), plugins: plugins?.problems(), sure};
         extra.memory = {sink: sinkWatch.memory(), vehicles: vehicleWatch.memory()};
         if (demoLines) {
             extra.lines = demoLines.DEMO_LINES;
@@ -465,10 +467,10 @@ export async function startCore(o = {}) {
         plugins?.tick(summary, {paused});
         const raised = alerts.update(summary, {paused, extra: plugins?.extraAlerts()});
         for (const a of raised) log(`  alert: ${a.title}${a.reminder ? ' (still)' : ''}`);
-        server?.addAlerts(raised);
+        server?.addAlerts(raised, {world, sure});
         const who = playerWatch.update(world, snap.data.getPlayer, snap.time, {paused});
         const o2 = alerts.opts;
-        if (o2.enabled && o2.players && !inQuietHours(o2.quietHours, new Date(snap.time))) server?.addAlerts(who.events.map(playerAlert));
+        if (o2.enabled && o2.players && !inQuietHours(o2.quietHours, new Date(snap.time))) server?.addAlerts(who.events.map(playerAlert), {world, sure});
         extra.players = who.stats;
         if (paused) {
             if (printNow) log('  (game paused: tips on hold)');
@@ -478,7 +480,7 @@ export async function startCore(o = {}) {
             return;
         }
         try {
-            history?.record(summary, snap.time, world);
+            if (!changed) history?.record(summary, snap.time, world);
         } catch (e) {
             log(`  history: ${e.message}`);
         }

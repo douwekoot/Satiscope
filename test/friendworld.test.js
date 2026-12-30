@@ -367,11 +367,12 @@ test('a shared factory: removing the one on show goes back to the followed world
 test('a shared factory never reaches this host\'s own friends, disk or a restart', async (t) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'fw-'));
     const {host, me} = await both(t, {dir});
-    await me.srv.share.start();
-    me.srv.share.setAddress('https://mine.trycloudflare.com');
+    assert.equal((await me.post('/api/share/start', {})).status, 200);
+    await me.post('/api/share/address', {url: 'https://mine.trycloudflare.com'});
+    const gate = me.srv.share.gates.get('My world');
     const sent = [];
-    const onEvent = me.srv.share.onEvent.bind(me.srv.share);
-    me.srv.share.onEvent = (e, d) => {
+    const onEvent = gate.onEvent.bind(gate);
+    gate.onEvent = (e, d) => {
         sent.push([e, d]);
         onEvent(e, d);
     };
@@ -383,13 +384,14 @@ test('a shared factory never reaches this host\'s own friends, disk or a restart
     await me.get('/api/refresh');
     await me.post('/api/board', {world: key, set: {'sc-work-user': {rev: 0, value: []}}});
     const net = internet();
-    net.ports.set('mine.trycloudflare.com', me.srv.share.port);
+    net.ports.set('mine.trycloudflare.com', gate.port);
     for (const p of ['/api/status', '/api/live', '/api/static', '/api/board', '/share/me']) {
         const body = await (await net.fetch(`https://mine.trycloudflare.com${p}`)).text();
         assert.ok(!body.includes('shared:') && !body.includes('Kim world') && !body.includes('A smelter'), p);
     }
-    assert.ok(sent.every(([e]) => e === 'status') // which share.js passes to nobody
-        , JSON.stringify(sent.map((e) => e[0])));
+    assert.deepEqual(sent, []);
+    assert.equal((await me.post('/api/share/start', {})).status, 409, 'a friend\'s factory is not shared on');
+    assert.equal((await me.get('/api/share')).body.world, null);
 
     me.srv.updateSnapshot(makeSnapshot(), 'mine', {world: 'My world', paused: false});
     await new Promise((r) => setTimeout(r, 100));

@@ -1,18 +1,32 @@
 # Sharing with friends
 <!-- search: multiplayer co-op coop invite friend remote -->
 
-Friends open Satiscope in a browser and see the world you follow while you play. Co-op is peer to peer, so the data comes
-from your PC and only updates while your game runs.
+Friends open Satiscope in a browser and see one of your worlds. Co-op is peer to peer, so the data comes from your PC and
+only updates while your game runs that world.
+
+## One link per world
+<!-- search: several worlds save switch menu which world -->
+
+The **Multiplayer** page is about the world picked in the world menu. Each world has its own switch, links, friends and
+settings. A link always shows the world it was made for, whatever you pick or play afterwards.
+
+- You can share several worlds at once. Each one runs its own tunnel.
+- While your game runs the shared world, friends see it live. Otherwise they see its last state or newest save.
+- Friends of a world you aren't playing get no alerts, tips or forecast.
+- A factory a friend shares with you can't be shared on.
+- Deleting a world in **All worlds** stops its links.
+
+Links made before this change stay with the world they showed.
 
 ## Turning it on
 <!-- search: enable start tunnel stop share -->
 
-1. Open the **Multiplayer** page and turn on **Sharing**. This also starts the tunnel, which carries friends' requests to
+1. Pick the world in the world menu. Open the **Multiplayer** page and turn on **Sharing**. This also starts the tunnel, which carries friends' requests to
    your PC. The first time, press **Install Cloudflare Tunnel**, or [set up another tunnel](#picking-a-tunnel).
 2. [Add a friend](#adding-a-friend) and send them the link, or use [one link for everyone](#anyone-with-the-link).
 
-Sharing is off at every start, so turn it on again after a restart. While it is on, a strip at the top of the app says so
-and has a **Stop sharing** button.
+Sharing is off at every start, so turn it on again after a restart. While it is on, a strip at the top of the app names the
+shared worlds and has a button to stop.
 
 ## Picking a tunnel
 <!-- search: cloudflared tailscale funnel zerotier vpn internet address -->
@@ -44,7 +58,8 @@ Friends see changes every 3 seconds, because this tunnel has no live stream.
 ### Tailscale Funnel
 
 Funnel gives a free public address on port 443, 8443 or 10000. Point it at `http://127.0.0.1:8092`, then enter the
-address on the **Multiplayer** page: press **Change** at **Tunnel** and pick **Your own tunnel**. Satiscope then uses that
+address on the **Multiplayer** page. A second world uses the next port, 8093, and needs its own host name. The **Tunnel**
+window shows the port: press **Change** at **Tunnel** and pick **Your own tunnel**. Satiscope then uses that
 address and doesn't start the Cloudflare tunnel.
 
 A Funnel address is listed in public certificate logs, so strangers can find it.
@@ -68,7 +83,7 @@ stops working. Friends who already have the factory open stay signed in, except 
 A link without an end date works until you revoke it. It still opens your factory only while you share. Anyone who gets
 hold of it can use it too, so give each friend their own link and revoke the ones you no longer need.
 
-You can have 19 friend links at a time. Revoke one to make room.
+You can have 19 friend links per world. Revoke one to make room.
 
 A link can open on 3 devices.
 <!-- join page off -->
@@ -158,7 +173,7 @@ A shared factory leaves out:
 ## What friends see
 <!-- search: inventory permission read only viewer -->
 
-- These pages for the followed world, read only: Dashboard, Overview, Doctor, Map, Work, Power, Transport, Resources and
+- These pages for the shared world, read only: Dashboard, Overview, Doctor, Map, Work, Power, Transport, Resources and
   AWESOME Sink.
 - The position of every player.
 - Inventories, only with **Show inventories** on in **Sharing settings**.
@@ -245,7 +260,7 @@ The address is stored encrypted for your Windows user. Satiscope posts the alert
 ## Security
 <!-- search: safe port 8092 token privacy -->
 
-- The share port listens on `127.0.0.1:8092` only.
-- Friends read only the world you follow.
+- The share ports listen on `127.0.0.1` only, from 8092 up.
+- A link reads only the world it was made for.
 - The FRM token never leaves your PC.
 - Invite links are stored as hashes, and encrypted for your Windows user so they can be copied again.

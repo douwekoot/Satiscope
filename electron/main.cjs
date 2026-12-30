@@ -294,7 +294,9 @@ async function ensureCompanion() {
 // in src/ restarts the companion when this app started it, then reloads. While sharing is on that restart waits.
 async function sharingOn() {
     const res = await fetch(`${ORIGIN}/api/share`, {signal: AbortSignal.timeout(2000)});
-    return res.ok && (await res.json()).on === true;
+    if (!res.ok) return false;
+    const d = await res.json();
+    return d.on === true || d.sharing?.length > 0; // any world
 }
 
 function watchSource() {

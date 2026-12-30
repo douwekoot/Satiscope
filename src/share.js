@@ -5,12 +5,13 @@
 // fixed list of GET routes and never falls through to the main server's handler.
 //
 // Rules, don't weaken:
-//  - Friends read the FOLLOWED state (host.live, host.static, ...), never host.shown (the world the host picked).
+//  - A gate belongs to one world (src/sharehub.js). Friends read host.live, host.static, ... where `host` is that world's
+//    WorldFeed, never host.shown (the world the host picked) and never another world.
 //  - Friends never trigger work: replies come from small caches that rebuild at most every few seconds. No FRM
 //    request, no custom SQLite range, nothing that grows with the number of friends.
 //  - Friends have their own event stream. They never join the main server's `clients` map.
 //  - The Host header must be the address the host set (the tunnel's host name).
-//  - Anyone with that address is a guest: they see the followed world and, only while the host has picked Editor, may
+//  - Anyone with that address is a guest: they see the gate's world and, only while the host has picked Editor, may
 //    write the Work board. A friend's invite link gives a cookie with its own name and scope. Guests never get
 //    inventories or plugin data, and Editor is never saved: it is Viewer again when sharing stops.
 //  - The link for everyone (GENERAL) follows the tunnel but gives nothing more than the bare address does: opening it
@@ -19,7 +20,7 @@
 import http from 'node:http';
 import zlib from 'node:zlib';
 import {createHash, randomBytes} from 'node:crypto';
-import {readFileSync, writeFileSync, renameSync, mkdirSync} from 'node:fs';
+import {readFileSync, writeFileSync, renameSync, rmSync, mkdirSync} from 'node:fs';
 import path from 'node:path';
 import {resourcesOf, checkNeeds} from './resources.js';
 import {forecastOf} from './forecast.js';
@@ -128,8 +129,11 @@ const visible = (event, list, guest) => (event !== 'alerts' && event !== 'tips' 
 
 export class ShareGate {
     /**
-     * @param host the CompanionServer (its followed state: live, static, alerts, feed, health, online, save, cached,
-     *   history, forecastOpts, summary, serveAsset)
+     * @param host what friends see (live, static, alerts, feed, health, online, save, cached, history, forecastOpts, summary,
+     *   serveAsset): one world's WorldFeed (src/sharehub.js), or the CompanionServer when it knows no worlds
+     * @param world the world this gate is for; null without worlds. Its options are then kept in `file` too
+     * @param from read the links from this file instead of `file` (links from before worlds had their own)
+     * @param about optional () => more fields for info(); @param onStop optional, called when sharing went off
      * @param file where invites are kept (hashes only); null = memory
      * @param board optional { read(world), write(world, body, who) -> { status, body } } (src/board.js)
      * @param saveOptions optional (options) => void, persists the options in the settings file
@@ -137,7 +141,7 @@ export class ShareGate {
      */
     constructor({host, file = null, opts = {}, version = null, board = null, saveOptions = null, tunnel = null, discord = null, now = Date.now,
                     protect = process.platform === 'win32' ? dpapiProtectAsync : null, unprotect = dpapiUnprotectAsync, joinPage = JOIN_PAGE,
-                    directory = DIRECTORY, fetch = globalThis.fetch}) {
+                    directory = DIRECTORY, fetch = globalThis.fetch, world = null, from = null, about = null, onStop = null}) {
         this.host = host;
         this.file = file;
         try {
@@ -145,6 +149,12 @@ export class ShareGate {
         } catch {
             this.opts = {...SHARE_DEFAULTS}; // a bad config value must not stop the companion
         }
+        this.world = world;
+        this.about = about;
+        this.onStop = onStop;
+        this.fresh = true; // nothing of it was ever kept
+        this.forgotten = false; // the world was deleted: the file goes once the link service has dropped its links
+        this.turn = Promise.resolve(); // starting and stopping, one at a time
         this.version = version;
         this.board = board;
         this.saveOptions = saveOptions;
@@ -185,7 +195,7 @@ export class ShareGate {
         this.histBudgets = {friend: {n: 0, at: 0}, guest: {n: 0, at: 0}};
         this.inflight = 0;
         this.guestInflight = 0;
-        this.#load();
+        this.#load(from ?? file);
         if (tunnel) {
             tunnel.on('url', (url) => this.setAddress(url, {tunnel: true}));
             tunnel.on('stop', () => this.address?.tunnel && (this.address = this.manual));
@@ -193,10 +203,11 @@ export class ShareGate {
     }
 
     // --- state on disk (hashes only) ---
-    #load() {
-        if (!this.file) return;
+    #load(file) {
+        if (!file) return;
         try {
-            const raw = JSON.parse(readFileSync(this.file, 'utf8'));
+            const raw = JSON.parse(readFileSync(file, 'utf8'));
+            this.fresh = false;
             for (const i of raw.invites || []) this.invites.set(i.id, i);
             for (const s of raw.sessions || []) this.sessions.set(s.hash, {inviteId: s.inviteId, createdAt: s.createdAt, lastSeen: s.lastSeen || 0, host: s.host});
             if (raw.general?.tokenHash) this.general = {...raw.general, id: GENERAL, expiresAt: null};
@@ -204,17 +215,27 @@ export class ShareGate {
             this.seq = raw.seq || 0;
             this.lastTo = raw.lastTo ?? null;
             if (raw.address?.url) this.address = this.manual = {...raw.address, tunnel: false};
+            this.forgotten = raw.forgotten === true;
+            if (raw.options) this.opts = cleanShareSettings({...raw.options, cloudflared: this.opts.cloudflared}, this.opts);
         } catch { /* no file yet, or unreadable: start empty */
         }
     }
 
+    /** From now on this world has links or options of its own. */
+    keep() {
+        if (!this.fresh && !this.forgotten) return;
+        this.fresh = this.forgotten = false;
+        this.#save();
+    }
+
     #save() {
-        if (!this.file) return;
+        if (!this.file || (this.forgotten && this.fresh)) return;
         try {
             mkdirSync(path.dirname(this.file), {recursive: true});
             const tmp = `${this.file}.tmp`;
             writeFileSync(tmp, JSON.stringify({
                 version: 1,
+                ...(this.world ? {world: this.world, options: {...this.opts, cloudflared: undefined}, forgotten: this.forgotten} : null),
                 address: this.manual ? {url: this.manual.url, host: this.manual.host} : null,
                 invites: [...this.invites.values()],
                 general: this.general,
@@ -231,9 +252,17 @@ export class ShareGate {
         return !!this.http;
     }
 
-    info() {
+    #invitesInfo() {
         const t = this.now();
         const live = new Set([...this.streams].map((s) => s.inviteId));
+        return [...this.invites.values()].map((i) => ({
+            id: i.id, name: i.name, scope: i.scope, createdAt: i.createdAt, expiresAt: i.expiresAt,
+            opened: !!i.openedAt, lastSeen: i.lastSeen, expired: isExpired(i, t),
+            online: live.has(i.id) || (i.lastSeen && t - i.lastSeen < 60000),
+        }));
+    }
+
+    info() {
         return {
             on: this.on,
             port: this.port,
@@ -246,12 +275,15 @@ export class ShareGate {
             options: {...this.opts},
             tunnel: this.#tunnelInfo(),
             discord: this.discord?.info() ?? null,
-            invites: [...this.invites.values()].map((i) => ({
-                id: i.id, name: i.name, scope: i.scope, createdAt: i.createdAt, expiresAt: i.expiresAt,
-                opened: !!i.openedAt, lastSeen: i.lastSeen, expired: isExpired(i, t),
-                online: live.has(i.id) || (i.lastSeen && t - i.lastSeen < 60000),
-            })),
+            invites: this.#invitesInfo(),
+            ...this.about?.(),
         };
+    }
+
+    /** For the strip at the top of the app: friends who opened their link, and how many look now. */
+    friendsNow() {
+        const mine = this.#invitesInfo().filter((i) => i.opened && !i.expired);
+        return {friends: mine.length, online: mine.filter((i) => i.online).length};
     }
 
     #tunnelInfo() {
@@ -433,7 +465,10 @@ export class ShareGate {
 
     /** Publish the address for every live invite and the link for everyone. Calls while one runs are folded into one more run. */
     publish() {
-        if (!this.directory) return Promise.resolve();
+        if (!this.directory) {
+            if (this.forgotten) this.#remove();
+            return Promise.resolve();
+        }
         if (this.publishing) {
             this.publishAgain = true;
             return this.publishing;
@@ -444,6 +479,7 @@ export class ShareGate {
                 this.publishAgain = false;
                 await this.#publishOnce();
             } while (this.publishAgain);
+            if (this.forgotten && !this.publishError) this.#remove();
         })().finally(() => (this.publishing = null));
         return this.publishing;
     }
@@ -482,6 +518,34 @@ export class ShareGate {
         }
     }
 
+    #remove() {
+        this.fresh = true;
+        try {
+            if (this.file) rmSync(this.file, {force: true});
+        } catch { /* in use: it holds no links any more and goes at the next start */
+        }
+    }
+
+    /** The world was deleted: stop, and take every link back. The file stays until the link service has dropped them too. */
+    async forget() {
+        await this.stop();
+        this.forgotten = true;
+        for (const id of [...this.invites.keys()]) this.#signOut(id);
+        this.invites.clear();
+        this.sessions.clear();
+        this.tokens.clear();
+        this.general = this.address = this.manual = null;
+        this.opts = {...SHARE_DEFAULTS, port: this.opts.port, cloudflared: this.opts.cloudflared};
+        this.discord?.clear();
+        this.#save();
+        this.publish().catch(() => {});
+    }
+
+    /** Alerts for the host's Discord channel, if one is set. */
+    sendAlerts(list) {
+        this.discord?.send(list).catch(() => {});
+    }
+
     setGuestAccess(access) {
         if (!SCOPES.includes(access)) throw new RangeError('Access must be read or board');
         if (access === 'board' && this.guestAccess !== 'board') this.board?.backup?.(this.#world()); // a copy from before strangers can write
@@ -508,10 +572,24 @@ export class ShareGate {
         this.cache.clear(); // inventories may now show or hide
         if (this.on && rearm) this.#armAutoOff();
         this.saveOptions?.({...next});
+        if (this.world) this.#save();
         return {...next};
     }
 
-    async start() {
+    // One at a time: two starts at once would leave a listener that nothing can stop.
+    #inTurn(fn) {
+        return (this.turn = this.turn.catch(() => {}).then(fn));
+    }
+
+    start() {
+        return this.#inTurn(() => this.#start());
+    }
+
+    stop() {
+        return this.#inTurn(() => this.#stop());
+    }
+
+    async #start() {
         if (this.http) return this.info();
         const srv = http.createServer({requestTimeout: 15000, headersTimeout: 10000, keepAliveTimeout: 5000, maxHeaderSize: 16384},
             (req, res) => this.#handle(req, res).catch(() => (res.headersSent ? res.end() : fixed(res, 500, 'Something went wrong'))));
@@ -542,7 +620,7 @@ export class ShareGate {
         }
     }
 
-    async stop() {
+    async #stop() {
         clearTimeout(this.offTimer);
         clearInterval(this.pushTimer);
         clearInterval(this.beatTimer);
@@ -560,12 +638,13 @@ export class ShareGate {
         });
         await this.tunnel?.stop(); // a tunnel left running would keep an address nobody is shown
         await closed;
+        this.cache.clear();
+        this.onStop?.();
         return this.info();
     }
 
     async close() {
         clearTimeout(this.retryTimer);
-        await this.tunnel?.stop();
         await this.stop();
     }
 
@@ -580,7 +659,7 @@ export class ShareGate {
             switch (p) {
                 case '/api/share/start':
                     await this.start();
-                    if (b.tunnel === true && !this.manual) await this.tunnel?.start(this.port); // the page's one switch
+                    if (b.tunnel === true && !this.manual && this.on) await this.tunnel?.start(this.port); // the page's one switch
                     return json(res, this.info());
                 case '/api/share/stop':
                     return json(res, await this.stop());
@@ -767,7 +846,7 @@ export class ShareGate {
         const h = this.host;
         switch (p) {
             case '/share/me':
-                return jsonReply(res, {name: s.invite.name, scope: s.invite.scope, world: h.health?.world ?? null, shared: true, ...(s.guest ? {general: true} : null)});
+                return jsonReply(res, {name: s.invite.name, scope: s.invite.scope, world: this.world ?? h.health?.world ?? null, shared: true, ...(s.guest ? {general: true} : null)});
             case '/api/status':
                 return this.#cached(req, res, 'status', 1000, () => this.#statusOf());
             case '/api/live':
@@ -791,7 +870,7 @@ export class ShareGate {
             case '/api/history':
                 return this.#history(res, url, s.guest);
             case '/api/history/info':
-                return h.history ? jsonReply(res, h.history.info()) : fixed(res, 503, 'History is not available');
+                return h.history ? jsonReply(res, h.history.info(this.world ?? undefined)) : fixed(res, 503, 'History is not available');
             case '/api/board':
                 return this.board ? jsonReply(res, this.board.read(this.#world())) : fixed(res, 404, 'Not found');
             case '/api/events':
@@ -809,7 +888,7 @@ export class ShareGate {
     }
 
     #world() {
-        return this.host.health?.world || 'default';
+        return this.world ?? (this.host.health?.world || 'default');
     }
 
     #redeem(req, res) {
@@ -875,14 +954,14 @@ export class ShareGate {
         const now = s.guest ? this.guestAccess : this.sessions.has(s.hash) && this.invites.get(s.invite.id)?.scope;
         if (now !== 'board') return fixed(res, 403, denied);
         const world = this.#world();
-        // An edit made in the world the host has since left is refused, never written over another world's board.
+        // An edit made in another world is refused, never written over this world's board.
         if (b.world !== undefined && b.world !== world) return jsonReply(res, {error: 'The host plays another world now. Your last change was not saved.'}, 409);
         const r = this.board.write(world, b, {name: s.invite.name});
         if (r.status === 200) this.host.broadcast('board', boardEvent(world, r.body)); // the host's pages and every friend
         return jsonReply(res, r.body, r.status);
     }
 
-    // --- cached replies: built from the followed state, at most once per ttl, whatever the number of friends ---
+    // --- cached replies: built from what `host` gives, at most once per ttl, whatever the number of friends ---
     #cached(req, res, key, ttl, build, ref, rateKey = null) {
         const t = this.now();
         let c = this.cache.get(key);
@@ -934,10 +1013,11 @@ export class ShareGate {
 
     #forecast(req, res) {
         const h = this.host;
+        if (h.own === false) return fixed(res, 404, 'The forecast is for the world being played');
         if (!h.history || (h.worlds && !h.health)) return fixed(res, 503, 'History is not available'); // no world known: never all of them
         return this.#cached(req, res, 'forecast', 30000, () => {
             const now = this.now();
-            const data = h.history.query({from: now - h.forecastOpts.windowMin * 60000, to: now, world: h.worlds ? h.health?.world : undefined});
+            const data = h.history.query({from: now - h.forecastOpts.windowMin * 60000, to: now, world: this.world ?? (h.worlds ? h.health?.world : undefined)});
             return forecastOf({data, summary: h.summary, opts: h.forecastOpts, now});
         });
     }
@@ -1006,7 +1086,7 @@ export class ShareGate {
         this.histBudgets[who].n++;
         let data;
         try {
-            data = h.history.query({world: h.worlds ? h.health?.world : undefined, from, to, stepSeconds: step, metrics});
+            data = h.history.query({world: this.world ?? (h.worlds ? h.health?.world : undefined), from, to, stepSeconds: step, metrics});
         } catch (err) {
             if (!(err instanceof RangeError)) throw err;
             return fixed(res, 400, 'Unknown metric'); // the times and step are checked above
@@ -1067,7 +1147,7 @@ export class ShareGate {
         }
     }
 
-    // Live and status come from the followed state every 2 s, whatever the main server broadcasts.
+    // Live and status come from `host` every 2 s, whatever the main server broadcasts.
     #pushState() {
         if (!this.streams.size) return;
         const texts = new Map(); // guest or friend -> the live text, built once each
@@ -1083,9 +1163,10 @@ export class ShareGate {
         }
     }
 
-    /** From the main server's broadcast: only events that come from the followed world and hold nothing private. */
+    /** From the main server's broadcast: only events about this gate's world that hold nothing private. */
     onEvent(event, data) {
         if (!this.streams.size || !['alerts', 'tips', 'static', 'board'].includes(event)) return;
+        if (event === 'board' && data.world !== this.#world()) return;
         const texts = new Map(); // guest or friend -> the text, or null when nothing is left for them
         const textFor = (guest) => {
             if (!texts.has(guest)) {

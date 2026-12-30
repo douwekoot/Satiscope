@@ -115,7 +115,13 @@ async function readPlans(text) {
 // The buttons. Changes last until the page is reloaded, like everything else in the demo.
 async function act(data, p, body) {
     const common = data.common;
-    const share = (next) => json((common.share = next));
+    // Every world has its own sharing (src/sharehub.js). `mine` is the one the page asks about.
+    const w = body.world ?? world;
+    const mine = shareOf(data, w);
+    const share = (next) => {
+        shares[w] = next;
+        return json(shareOf(data, w));
+    };
     const changed = () => {
         rename(data.worlds[world].live);
         emit('live', data.worlds[world].live);
@@ -168,33 +174,33 @@ async function act(data, p, body) {
             common['system/cloudflared'] = {...common['system/cloudflared'], installed: null};
             return json(common['system/cloudflared']);
         case '/api/share/start':
-            return share({...data.share.on, invites: common.share.invites, ...(body.tunnel ? {address: DEMO_TUNNEL, addressFromTunnel: true, tunnel: {...data.share.on.tunnel, state: 'running', url: DEMO_TUNNEL}} : {})});
+            return share({...data.share.on, invites: mine.invites, ...(body.tunnel ? {address: DEMO_TUNNEL, addressFromTunnel: true, tunnel: {...data.share.on.tunnel, state: 'running', url: DEMO_TUNNEL}} : {})});
         case '/api/share/stop':
-            return share({...data.share.off, options: common.share.options, invites: common.share.invites});
+            return share({...data.share.off, options: mine.options, invites: mine.invites});
         case '/api/share/options':
-            return share({...common.share, options: {...common.share.options, ...body}});
+            return share({...mine, options: {...mine.options, ...body}});
         case '/api/share/invite': {
             const invite = {...data.share.invite.info.invites.at(-1), id: Math.random().toString(16).slice(2, 14), name: body.name, scope: body.scope,
                 expiresAt: body.days ? Date.now() + body.days * 86400000 : null};
-            common.share = {...common.share, invites: [...common.share.invites, invite]};
-            return json({id: invite.id, link: data.share.invite.link, info: common.share});
+            shares[w] = {...mine, invites: [...mine.invites, invite]};
+            return json({id: invite.id, link: data.share.invite.link, info: shareOf(data, w)});
         }
         case '/api/share/revoke':
-            return share({...common.share, invites: common.share.invites.filter((i) => i.id !== body.id)});
+            return share({...mine, invites: mine.invites.filter((i) => i.id !== body.id)});
         case '/api/share/tunnel': {
-            if (body.action === 'check') return json(common.share);
+            if (body.action === 'check') return json(mine);
             const url = body.action === 'start' ? DEMO_TUNNEL : null;
-            return share({...common.share, address: url, addressFromTunnel: !!url, tunnel: {...common.share.tunnel, state: url ? 'running' : 'stopped', url}});
+            return share({...mine, address: url, addressFromTunnel: !!url, tunnel: {...mine.tunnel, state: url ? 'running' : 'stopped', url}});
         }
         case '/api/share/address':
-            return share({...common.share, address: body.url ?? null, addressFromTunnel: false});
+            return share({...mine, address: body.url ?? null, addressFromTunnel: false});
         case '/api/share/link':
-            if (body.id === 'everyone') return json({id: body.id, link: 'https://satiscope.app/join/#demo', info: common.share});
+            if (body.id === 'everyone') return json({id: body.id, link: 'https://satiscope.app/join/#demo', info: shareOf(data, w)});
         // falls through
         case '/api/share/rotate':
-            return json({id: body.id, link: data.share.invite.link, info: common.share});
+            return json({id: body.id, link: data.share.invite.link, info: shareOf(data, w)});
         case '/api/share/discord':
-            return share({...common.share, discord: body.url == null ? data.share.off.discord : data.share.discord});
+            return share({...mine, discord: body.url == null ? data.share.off.discord : data.share.discord});
         default: {
             if (p.startsWith('/api/server/')) return serverAction(data, p.slice('/api/server/'.length), body);
             const recorded = data.actions[p];
@@ -231,6 +237,16 @@ function serverAction(data, what, body) {
     return json({result, server});
 }
 
+const shares = {};
+function shareOf(data, w) {
+    const label = (name) => data.common.worlds?.worlds?.find((x) => x.name === name)?.label ?? name;
+    shares[w] ??= {...data.share.off, invites: []};
+    const sharing = Object.entries(shares).filter(([, s]) => s.on).map(([name, s]) => ({
+        world: name, label: label(name), offAt: s.offAt, friends: s.invites.filter((i) => i.opened).length, online: 0,
+    }));
+    return {...shares[w], world: w, label: label(w), sharing};
+}
+
 async function answer(url, init) {
     const data = await ready;
     const p = url.pathname;
@@ -238,6 +254,7 @@ async function answer(url, init) {
     if (method !== 'GET') return act(data, p, init.body ? JSON.parse(init.body) : {});
     if (p === '/api/alerts') return json(alerts);
     const shown = data.worlds[world];
+    if (p === '/api/share') return json(shareOf(data, url.searchParams.get('world') ?? world));
     if (p === '/api/history') return json(querySeries(data, url.searchParams));
     if (p === '/api/resources') return resources(shown.live, url.searchParams);
     if (p === '/api/server/history') return json(data.serverHistory[url.searchParams.get('range') ?? '24h'] ?? data.serverHistory['24h']);
