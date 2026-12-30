@@ -97,13 +97,24 @@ Target: 2027-01-29
 | server-mod | Dedicated servers | The Server page shows live data from a server with our mod. On a rented server the owner uploads the mod by hand. | mod-rest |
 | linux | Linux and Steam Deck | Satiscope starts, finds the saves and shows live data on both. | mod-install |
 
-### 7. Release
+### 7. Sharing through satiscope.app
+
+A share can go through satiscope.app's own server and stay at its satiscope.app address. That becomes the default. The Cloudflare tunnel and your own tunnel stay as options. Nothing is built before Douwe has seen what the hosting costs.
+
+Target: 2027-01-29
+
+| Id | Task | Done when | Needs |
+|---|---|---|---|
+| relay-plan | Plan sharing through satiscope.app and estimate the hosting cost | A written plan says what passes through the server and what it stores, how it is secured, and whether a share stays up while the host's PC is off. It estimates the monthly cost for a few expected amounts of use, against today's 1 euro cap. Douwe approved the plan and the cost. | |
+| relay-build | Make satiscope.app the default way to share | A friend opens a share through satiscope.app with no tunnel on the host's PC, and its address stays the same. New shares use this by default. Cloudflare and your own tunnel can be picked instead. | relay-plan |
+
+### 8. Release
 
 Target: 2027-01-31
 
 | Id | Task | Done when | Needs |
 |---|---|---|---|
-| beta | Beta | It is published for players who opted in, after Douwe's OK. No new features after this. | drop-frm, progression-page, fluids-page, inventory-page, page-review |
+| beta | Beta | It is published for players who opted in, after Douwe's OK. No new features after this. | drop-frm, progression-page, fluids-page, inventory-page, page-review, relay-build |
 | test-day | Test day | Douwe ticked every item on the test list. | beta |
 | changelog | Changelog for 2.0 | It follows the changelog template and Douwe approved it. | beta |
 | release | Release 2.0 | Douwe published it, and the update from 1.1 works inside the app. | test-day, changelog, server-mod, linux |
