@@ -1,6 +1,5 @@
-// Multiplayer page: sharing with friends, the players of the followed world on a map, the friends and the share settings.
-// From 1100 px it is one window high (.mpgrid in pages.css).
-import {FriendsCard, ShareCard, ShareSettings, useSharing} from './SharingCard.jsx';
+// Multiplayer page: sharing, the players and the friends beside each other (.mpgrid in pages.css).
+import {FriendsCard, ShareCard, useSharing} from './SharingCard.jsx';
 import PlayersCard from './PlayersCard.jsx';
 
 export default function Multiplayer({go}) {
@@ -9,12 +8,7 @@ export default function Multiplayer({go}) {
         <div className="mpgrid">
             <ShareCard s={s}/>
             <PlayersCard go={go}/>
-            {s.ready && !s.failed ? (
-                <div className="mpside">
-                    <FriendsCard s={s}/>
-                    <ShareSettings s={s}/>
-                </div>
-            ) : null}
+            {s.ready && !s.failed ? <FriendsCard s={s}/> : null}
         </div>
     );
 }

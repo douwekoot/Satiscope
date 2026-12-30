@@ -48,7 +48,7 @@ A line has to be slow for two minutes before the Doctor lists it.
 ## A friend can't open the link
 <!-- search: sharing invite expired sharing stopped no longer works -->
 
-- The **Multiplayer** page says **Waiting**: Cloudflare hasn't published your address yet. This can take 20 minutes. Leave
+- The **Multiplayer** page says **Waiting for Cloudflare**: Cloudflare hasn't published your address yet. This can take 20 minutes. Leave
   sharing on.
 - A new link must be opened within 24 hours. **Copy link** opens it for another 24 hours.
 - Sharing turns itself off after 4 hours by default, and it is off after a restart.

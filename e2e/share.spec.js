@@ -109,9 +109,9 @@ test('a friend can get a link without an end date', async ({page}) => {
     await dlg.getByRole('button', {name: 'Create link'}).click();
     await expect(dlg.getByLabel('Friend link')).toHaveValue(/#t=/);
     await dlg.getByRole('button', {name: 'Done'}).click();
-    const row = page.getByRole('listitem', {name: 'Forever'});
+    const row = page.getByRole('row', {name: /Forever/});
     await expect(row).toContainText('No end date');
-    if (process.env.SHOTS) await page.locator('.frlist').screenshot({path: `${process.env.SHOTS}/no-end-date-list.png`});
+    if (process.env.SHOTS) await page.locator('.mplist').last().screenshot({path: `${process.env.SHOTS}/no-end-date-list.png`});
     await row.getByRole('button', {name: 'Actions for Forever'}).click();
     await page.getByRole('menuitem', {name: 'Revoke'}).click();
     await expect(row).toHaveCount(0);
@@ -231,7 +231,7 @@ test('the host copies the link for everyone: the plain address, when it can have
     await page.getByRole('button', {name: 'Copy link for everyone'}).click();
     await expect(page.getByText('Link copied')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SHARE);
-    await expect(page.getByRole('button', {name: 'Actions for sharing'})).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Actions for the link for everyone'})).toHaveCount(0);
 });
 
 test('the host replaces the lasting link for everyone', async ({page, context}) => {
@@ -248,11 +248,11 @@ test('the host replaces the lasting link for everyone', async ({page, context}) 
     await page.goto('/#/mp');
     await page.getByRole('button', {name: 'Copy link for everyone'}).click();
     await expect(page.getByText('Link copied')).toBeVisible();
-    await page.getByRole('button', {name: 'Actions for sharing'}).click();
+    await page.getByRole('button', {name: 'Actions for the link for everyone'}).click();
     await page.getByRole('menuitem', {name: 'Make new link'}).click();
     await expect(page.getByText('New link copied. The old one no longer works.')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://satiscope.app/join/#t=rotate');
-    expect(asked).toEqual([['link', 'everyone'], ['link', 'everyone'], ['rotate', 'everyone']]); // shown, copied, replaced
+    expect(asked).toEqual([['link', 'everyone'], ['rotate', 'everyone']]);
 });
 
 test('the Sharing card installs and removes the tunnel program through the demo API', async ({page}) => {
@@ -277,7 +277,11 @@ test('the Sharing card installs and removes the tunnel program through the demo 
     await page.locator('.ant-layout-sider .ant-menu-item', {hasText: 'Multiplayer'}).click();
     await expect(page.getByRole('heading', {name: 'Multiplayer', exact: true, level: 1})).toBeVisible();
     await expect(page.getByText('Not installed')).toBeVisible();
-    await expect(page.getByLabel('Your own tunnel')).toBeVisible(); // sharing works without it
+    await page.getByRole('button', {name: 'Change'}).click(); // sharing works without it
+    await page.getByRole('radio', {name: 'Your own tunnel'}).click();
+    await expect(page.getByLabel('Address of your own tunnel')).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', {name: 'Cancel'}).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     tunnelCalls.length = 0;
     await page.getByRole('button', {name: 'Install Cloudflare Tunnel'}).click();
@@ -291,10 +295,9 @@ test('the Sharing card installs and removes the tunnel program through the demo 
     await expect(page.getByText('Not installed')).toHaveCount(0);
     await expect.poll(() => tunnelCalls).toEqual(['check', 'start']); // sharing is on, so the tunnel starts by itself
 
-    await page.getByRole('button', {name: 'Actions for sharing'}).click();
-    await page.getByRole('menuitem', {name: 'Remove Cloudflare Tunnel'}).click();
-    const rmDlg = page.getByRole('dialog');
-    await expect(rmDlg).toContainText('Remove Cloudflare Tunnel?');
+    await page.getByRole('button', {name: 'Change'}).click();
+    await page.getByRole('dialog', {name: 'Tunnel'}).getByRole('button', {name: 'Remove'}).click();
+    const rmDlg = page.getByRole('dialog', {name: 'Remove Cloudflare Tunnel?'});
     await rmDlg.getByRole('button', {name: 'Remove'}).click();
     await expect(page.getByText('Not installed')).toBeVisible();
     expect(errors).toEqual([]);
@@ -399,7 +402,7 @@ test('the Sharing card shows downloading progress, failed error text, self-insta
     await page.reload();
     await expect(page.getByText('Not installed')).toBeVisible();
     await expect(page.getByRole('button', {name: 'Install Cloudflare Tunnel'})).toHaveCount(0);
-    await expect(page.getByRole('link', {name: 'Open setup guide'})).toBeVisible();
+    await expect(page.getByRole('link', {name: 'Setup guide'})).toBeVisible();
 
     // 4. Self-installed cloudflared (tunnel.found=true, installed=null) satisfies the prerequisite with no Remove button
     await page.unrouteAll({behavior: 'ignoreErrors'});
@@ -408,7 +411,9 @@ test('the Sharing card shows downloading progress, failed error text, self-insta
 
     await page.reload();
     await expect(page.getByRole('button', {name: 'Start tunnel'})).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Actions for sharing'})).toHaveCount(0); // nothing of ours to remove
+    await page.getByRole('button', {name: 'Change'}).click();
+    await expect(page.getByRole('radio', {name: 'Cloudflare Tunnel'})).toBeChecked();
+    await expect(page.getByRole('button', {name: 'Remove'})).toHaveCount(0); // nothing of ours to remove
     expect(errors).toEqual([]);
 });
 
@@ -419,7 +424,6 @@ test('one switch turns sharing and the tunnel on and off', async ({page}) => {
     const asked = [];
     await page.route('**/api/share', (r) => r.fulfill({json: now}));
     await page.route('**/api/share/tunnel', (r) => r.fulfill({json: now}));
-    await page.route('**/api/share/link', (r) => r.fulfill({json: {id: 'everyone', link: 'https://satiscope.app/join/#t=x'}}));
     await page.route(/\/api\/share\/(start|stop)$/, (r) => {
         const what = new URL(r.request().url()).pathname.split('/').at(-1);
         asked.push([what, r.request().postDataJSON()]);
@@ -431,7 +435,7 @@ test('one switch turns sharing and the tunnel on and off', async ({page}) => {
     await expect(sw).not.toBeChecked();
     await expect(page.getByRole('button', {name: 'Add friend'})).toBeDisabled();
     await sw.click();
-    await expect(page.getByLabel('Link for everyone', {exact: true})).toHaveValue('https://satiscope.app/join/#t=x');
+    await expect(page.getByRole('button', {name: 'Copy link for everyone'})).toBeEnabled();
     await expect(page.getByRole('button', {name: 'Add friend'})).toBeEnabled();
     await sw.click();
     await expect(sw).not.toBeChecked();
@@ -444,8 +448,7 @@ test('while Cloudflare has not published the address the page waits instead of s
     await page.route('**/api/share', (r) => r.fulfill({json: info}));
     await page.route('**/api/share/tunnel', (r) => r.fulfill({json: info}));
     await page.goto('/#/mp');
-    await expect(page.getByText(message)).toBeVisible();
-    await expect(page.locator('.shnode').nth(1)).toContainText('Waiting');
+    await expect(page.locator('.shnode').nth(1)).toContainText('Waiting for Cloudflare, up to 20 min');
     await expect(page.locator('.shnode.lit')).toHaveCount(1);
     await expect(page.getByRole('button', {name: 'Copy link for everyone'})).toBeDisabled();
     await expect(page.getByRole('button', {name: 'Start tunnel'})).toHaveCount(0); // a new address starts the wait over
@@ -509,26 +512,23 @@ test('a link from satiscope.app offers the app once, on top of the factory', asy
     await ctx.close();
 });
 
-test('the Multiplayer page shows the link for everyone, never the tunnel address', async ({page}) => {
-    const link = 'https://satiscope.app/join/#h=HZ8koVJq-PlVjcjAClgjI2&to=quiet-river.trycloudflare.com&t=xyz';
+test('the Multiplayer page never shows the tunnel address', async ({page}) => {
     let up = true;
     await page.route('**/api/share', async (r) => {
         const info = await (await r.fetch()).json();
         const url = up ? 'https://quiet-river.trycloudflare.com' : null;
         return r.fulfill({json: {...info, on: true, address: url, lastingGuestLink: up, tunnel: {found: true, state: up ? 'running' : 'stopped', url, message: null}}});
     });
-    await page.route('**/api/share/link', (r) => r.fulfill({json: {id: 'everyone', link}}));
     await page.goto('/#/mp');
-    const field = page.getByLabel('Link for everyone', {exact: true});
-    await expect(field).toHaveValue(link);
-    await expect(page.getByLabel('Tunnel address')).toHaveCount(0);
+    const copy = page.getByRole('button', {name: 'Copy link for everyone'});
+    await expect(copy).toBeEnabled();
     await expect(page.getByText('trycloudflare.com')).toHaveCount(0);
     const card = page.locator('.mpgrid > .ant-card').first();
     if (process.env.SHOTS) await card.screenshot({path: `${process.env.SHOTS}/link-on.png`});
     up = false;
     await page.reload();
     await expect(page.getByRole('button', {name: 'Start tunnel'})).toBeVisible();
-    await expect(page.getByText('Stopped')).toBeVisible();
-    await expect(field).toHaveCount(0);
+    await expect(page.getByRole('status')).toHaveText('Stopped');
+    await expect(copy).toBeDisabled();
     if (process.env.SHOTS) await card.screenshot({path: `${process.env.SHOTS}/link-off.png`});
 });

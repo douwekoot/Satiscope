@@ -1447,14 +1447,13 @@ button.fig:hover {
     }
 }
 
-/* ---- Multiplayer ---- */
-.mpgrid, .mpside {
+/* ---- Multiplayer ----
+   Sharing, players and friends: beside each other from 1100 px, below each other in a smaller window. */
+.mpgrid {
     display: grid;
     gap: 12px;
+    align-content: start;
     min-width: 0;
-}
-
-.mpgrid {
     padding: 12px;
 }
 
@@ -1464,35 +1463,89 @@ button.fig:hover {
 }
 
 .mpgrid .ant-card-small > .ant-card-body {
-    padding: 12px 16px;
+    padding: 0;
+}
+
+.mpgrid .ant-table-cell:first-child {
+    padding-left: 16px !important;
+}
+
+.mpgrid .ant-table-cell:last-child {
+    padding-right: 12px !important;
+}
+
+.mpgrid .ant-table-tbody > tr:last-child > td {
+    border-bottom: 0;
+}
+
+.mpgrid .ant-table-tbody > tr > td {
+    height: 35px;
+}
+
+.mpgrid tr.go {
+    cursor: pointer;
+}
+
+.mpgrid tr.away > td, .mpgrid .dim {
+    color: var(--text3);
 }
 
 .mpgrid .attn {
     color: var(--orange);
 }
 
-.shgrid {
-    display: grid;
-    gap: 16px 32px;
-    align-items: center;
+.mpnone {
+    padding: 12px 16px;
+    color: var(--text2);
 }
 
-.shside {
+.shpart {
     display: grid;
+    gap: 8px;
+    padding: 12px 16px;
+}
+
+.shpart + .shpart {
+    padding-top: 0;
+}
+
+.shpart.shopts {
+    gap: 2px;
+    padding-block: 8px;
+    border-top: 1px solid var(--border);
+}
+
+.shrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 30px;
+}
+
+.shrow > span:first-child {
+    color: var(--text3);
+}
+
+.shrow > span:last-child {
+    display: inline-flex;
+    align-items: center;
     gap: 8px;
     min-width: 0;
 }
 
-.shlink > .ant-input {
-    flex: 1 1 160px;
-    min-width: 0;
+.shrow .ant-select-disabled {
+    background: none;
+}
+
+.shrow .ant-select {
+    margin-right: -8px;
 }
 
 /* The way to friends: three steps with a pipe between them, filled as far as it works. */
 .shroute {
     display: grid;
-    grid-template-columns: 72px minmax(16px, 1fr) 96px minmax(16px, 1fr) 72px;
-    min-height: 92px;
+    grid-template-columns: 46px minmax(16px, 1fr) 96px minmax(16px, 1fr) 46px;
 }
 
 .shnode {
@@ -1500,6 +1553,7 @@ button.fig:hover {
     flex-direction: column;
     align-items: center;
     grid-row: 1;
+    line-height: 18px;
     white-space: nowrap;
 }
 
@@ -1510,9 +1564,9 @@ button.fig:hover {
 .shicon {
     display: grid;
     place-items: center;
-    width: 52px;
-    height: 52px;
-    margin-bottom: 5px;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 4px;
     background: var(--raised);
     border: 1px solid var(--line);
     color: var(--text3);
@@ -1530,237 +1584,33 @@ button.fig:hover {
 .shpipe {
     grid-row: 1;
     height: 10px;
-    margin: 21px -10px 0;
+    margin: 18px 0 0;
     border: 1px solid var(--line);
 }
 
-.shpipe.p1 { grid-column: 2; margin-right: -22px; }
-.shpipe.p2 { grid-column: 4; margin-left: -22px; }
+.shpipe.p1 { grid-column: 2; margin-right: -25px; }
+.shpipe.p2 { grid-column: 4; margin-left: -25px; }
 
 .shpipe.lit {
     background: var(--teal);
     border-color: var(--teal);
 }
 
-.mpgrid .plcard > .ant-card-body, .mpgrid .frcard > .ant-card-body {
-    padding: 0;
-}
-
-.plmap {
-    position: relative;
-    height: 340px;
+.mplist .ant-table-cell {
     overflow: hidden;
-    background: #0c131b;
-}
-
-.plmap > canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-}
-
-.plmark {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-    transform: translate(-15px, -50%);
-}
-
-button.plmark {
-    cursor: pointer;
-}
-
-.plmark.left {
-    flex-direction: row-reverse;
-    transform: translate(calc(-100% + 15px), -50%);
-}
-
-.plmark > b {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 30px;
-    height: 30px;
-    box-sizing: border-box;
-    border: 2px solid var(--text);
-    border-radius: 50%;
-    background: var(--teal);
-    font-weight: 600;
-}
-
-.plmark.off > b {
-    border-color: var(--line);
-    background: var(--ground);
-    color: var(--text3);
-}
-
-.plmark > span {
-    display: grid;
-    padding: 2px 8px;
-    background: rgba(26, 26, 28, .88);
-    line-height: 16px;
     white-space: nowrap;
-}
-
-.plmark > span > span {
-    max-width: 160px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.plmark.off > span {
-    color: var(--text3);
-}
-
-.frrow {
-    display: grid;
-    grid-template-columns: 9px minmax(60px, 1fr) 84px minmax(76px, 1.1fr) auto 24px;
-    gap: 12px;
-    align-items: center;
-    box-sizing: border-box;
-    height: 53px;
-    padding: 0 10px 0 16px;
-    border-bottom: 1px solid var(--border);
-}
-
-.frdot {
-    box-sizing: border-box;
-    width: 9px;
-    height: 9px;
-    border: 2px solid var(--line);
-    border-radius: 50%;
-}
-
-.frdot.on {
-    border: 0;
-    background: var(--teal);
-}
-
-.frname {
-    display: grid;
-    min-width: 0;
-    line-height: 17px;
-}
-
-.frname > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-
-.fraccess > .anticon {
-    margin-right: 4px;
-}
-
-.fraccess {
-    color: var(--text2);
-    white-space: nowrap;
-}
-
-.frleft {
-    display: grid;
-    gap: 4px;
-    font-size: 12px;
-    white-space: nowrap;
-}
-
-.frbar {
-    height: 8px;
-    background: #3a3a3f;
-}
-
-.frbar > i {
-    display: block;
-    height: 100%;
-    background: var(--teal);
-}
-
-.frbar > i.soon {
-    background: var(--orange);
-}
-
-.frnone {
-    padding: 16px;
-}
-
-.shset {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr);
-    gap: 8px 12px;
-    align-items: center;
-}
-
-.shset > span {
-    color: var(--text3);
-}
-
-@media (max-width: 767px) {
-    .shlink {
-        flex-wrap: wrap;
-    }
-
-    .shlink > .ant-input {
-        flex-basis: 100%;
-    }
-
-    .frrow {
-        grid-template-columns: 9px minmax(60px, 1fr) minmax(70px, 1fr) auto 24px;
-        gap: 8px;
-    }
-
-    .fraccess {
-        display: none;
-    }
+    padding-inline: 8px !important;
 }
 
 @media (min-width: 1100px) {
     .mpgrid {
-        flex: 1 0 600px;
-        box-sizing: border-box;
-        height: 0;
         padding: 16px 24px;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: minmax(360px, 1fr) minmax(0, .82fr) minmax(0, 1.2fr);
     }
+}
 
-    .mpgrid > .ant-card:first-child {
-        grid-column: 1 / -1;
-    }
-
-    .shgrid {
-        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    }
-
-    .mpside {
-        grid-template-rows: minmax(0, 1fr) auto;
-        min-height: 0;
-    }
-
-    .plcard, .frcard {
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-    }
-
-    .plcard > .ant-card-body, .frcard > .ant-card-body {
-        display: flex;
-        flex: 1;
-        min-height: 0;
-    }
-
-    .plmap, .frlist {
-        flex: 1;
-        min-width: 0;
-        height: auto;
-        overflow: hidden;
+@media (min-width: 1500px) {
+    .mpgrid {
+        grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.1fr);
     }
 }

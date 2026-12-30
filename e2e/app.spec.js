@@ -1225,12 +1225,12 @@ test('Work: a task can be assigned to a player and filtered by them', async ({pa
     await expect(page.locator('.taskrow')).toHaveCount(1);
 });
 
-test('Multiplayer shows the players on a map, fits the window and opens the online one on the Map page', async ({page}) => {
+test('Multiplayer lists the players, fits the window and opens the online one on the Map page', async ({page}) => {
     await page.setViewportSize({width: 1366, height: 736}); // 768 less the app's own title bar
     await openApp(page, '#/mp');
-    const card = page.locator('.plcard');
+    const card = page.locator('.mplist', {hasText: 'Players'});
     await expect(card).toContainText('1 of 2 online');
-    await expect(card.locator('.plmark', {hasText: 'Player2'})).toHaveClass(/off/);
+    await expect(card.getByRole('row', {name: /Player2/})).toHaveClass(/away/);
     expect(await page.locator('.content').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
     await expect(card.getByRole('button')).toHaveCount(1); // an offline player is not on the Map page
     await card.getByRole('button', {name: 'Show Player1 on the map'}).click();

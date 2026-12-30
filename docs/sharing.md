@@ -30,22 +30,22 @@ Satiscope starts and stops `cloudflared` with the **Sharing** switch. If it is n
 Cloudflare Tunnel** on the **Multiplayer** page. If the tunnel stops by itself, the page shows where the connection breaks
 and has a **Start tunnel** button.
 
-Cloudflare can take up to 20 minutes to publish a new address. The page says **Waiting** until the address works, and then
-shows the link. Leave sharing on while it waits: turning it off and on gets another address and starts the wait over.
+Cloudflare can take up to 20 minutes to publish a new address. The page says **Waiting for Cloudflare** until the address
+works. Leave sharing on while it waits: turning it off and on gets another address and starts the wait over.
 
 - Satiscope asks GitHub for the newest release and shows its version and size. Nothing is downloaded until you confirm.
 - The program comes from `github.com/cloudflare/cloudflared`. Its size, SHA-256 checksum and Cloudflare's signature are
   checked before it is kept.
 - It is stored in `%APPDATA%\Satiscope\system\cloudflared` and only runs while you share.
-- **Remove Cloudflare Tunnel**, under the three dots at **Sharing**, stops the tunnel and deletes it. A `cloudflared` you installed yourself is never touched.
+- **Remove**, under **Change** at **Tunnel**, stops the tunnel and deletes it. A `cloudflared` you installed yourself is never touched.
 
 Friends see changes every 3 seconds, because this tunnel has no live stream.
 
 ### Tailscale Funnel
 
 Funnel gives a free public address on port 443, 8443 or 10000. Point it at `http://127.0.0.1:8092`, then enter the
-address on the **Multiplayer** page, at **Your own tunnel**. Satiscope then uses that address and doesn't start the
-Cloudflare tunnel.
+address on the **Multiplayer** page: press **Change** at **Tunnel** and pick **Your own tunnel**. Satiscope then uses that
+address and doesn't start the Cloudflare tunnel.
 
 A Funnel address is listed in public certificate logs, so strangers can find it.
 
@@ -58,7 +58,7 @@ tunnel** too. Tailscale's own invite links last up to 30 days.
 <!-- search: invite link expire copy permission -->
 
 1. Press **Add friend** and enter a name of up to 40 characters. "Guest" and "Host" are taken.
-2. Choose **View**, or **View and edit Work**.
+2. Choose **View** or **Edit Work**.
 3. Choose how long the link works: 1, 3, 7, 14 or 30 days, or **No end date**. The default is 7 days.
 4. Send the link. It must be opened within 24 hours.
 
@@ -144,7 +144,7 @@ This needs the installed Windows app.
 Pick a shared factory in the world switcher and the whole app shows it. Pick your own world to go back.
 
 - It updates every 3 seconds. When your friend stops sharing, the last figures stay on screen.
-- **Work** shows your friend's list. You can change it when your link has **View and edit Work**.
+- **Work** shows your friend's list. You can change it when your link has **Edit Work**.
 - **Settings**, **Multiplayer** and **Server** stay your own.
 - After a restart Satiscope starts on your own world.
 
@@ -178,18 +178,18 @@ them.
 - Change settings.
 - Restore backups.
 - Launch or quit the game, or stop Satiscope.
-- Change the work list, unless their link has **View and edit Work**.
+- Change the work list, unless their link has **Edit Work**.
 
 ## Anyone with the link
 <!-- search: guest viewer editor public everyone address without friend link -->
 
-**Copy link** at **Anyone with the link** gives one link for everybody. The link is shown next to it while
-your tunnel runs. **Viewer** and **Editor** use the same link. The tunnel's address itself opens the factory too.
+**Copy link** at **Anyone with the link** gives one link for everybody. It works while your tunnel runs. **View** and
+**Edit Work** use the same link. The tunnel's address itself opens the factory too.
 These visitors are guests. The first visit shows a page that says some features need a friend link.
 
-- Pick **Viewer** (default) or **Editor**. Editor lets guests change the Work list, signed Guest.
-- Editor goes back to Viewer when sharing stops.
-- Switching to Editor makes a copy of the Work list first.
+- Pick **View** (default) or **Edit Work**. Edit Work lets guests change the Work list, signed Guest.
+- Edit Work goes back to View when sharing stops.
+- Switching to Edit Work makes a copy of the Work list first.
 - Guests never get inventories or plugin data. They see at most a day of history.
 <!-- join page on -->
 - For a Cloudflare or Tailscale tunnel the link goes through satiscope.app and follows your tunnel to a new address. It has
@@ -201,11 +201,11 @@ These visitors are guests. The first visit shows a page that says some features 
 ## Players and tasks
 <!-- search: play time online joined left assign -->
 
-The Multiplayer page shows each player on a map, with where they are or when they were last seen. Press an online player to
-open the Map there. Point at a player to see how long they played, today and in total. Play time counts only while
+The Multiplayer page lists each player with where they are, when they were last seen and how long they played today. A
+wide window also shows the play time in total. Press an online player to open the Map there. Play time counts only while
 Satiscope runs. A player joining or leaving raises an alert, which you can switch off in **Settings > Alerts**.
 
-A Work task can be assigned to a player. Friends with **View and edit Work** can assign tasks too. A shared Work list
+A Work task can be assigned to a player. Friends with **Edit Work** can assign tasks too. A shared Work list
 holds up to 500 tasks and 100 projects. A longer list stays in your own browser.
 
 ## Revoking a friend

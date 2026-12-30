@@ -60,7 +60,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - A friend link can have no end date. 7 days stays the default. (2026-12-27)
 - A link opens in the browser and offers the app. In the app a friend's factory opens like a normal world picked in the world switcher. No separate window or view: the companion reads its data and the app never loads the friend's page. (2026-12-27)
 - One Sharing switch starts and stops the tunnel too. Start tunnel shows only when the tunnel stopped by itself. (2026-12-29)
-- The Multiplayer page is one window high: the way to friends as a drawing, the players on a map, friends with the time left on their link, and the settings below them. Play time shows on hover. (2026-12-29)
+- The Multiplayer page is three cards beside each other: Sharing (the switch, the way to friends as a small drawing, the options), Players and Friends as tables. No map, no shown link address, no tips. A Play time chart was turned down. (2026-12-29)
 
 ## Process
 
