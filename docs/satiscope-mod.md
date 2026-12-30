@@ -103,14 +103,15 @@ Collected tests to run once Douwe confirms the PC is free. No task is marked don
 
 Order for one session, so that the game starts as few times as possible. Every start needs Douwe's yes, and Douwe names the worlds that may be copied. The originals are never opened.
 
-1. Close the game normally. Unpack the newest `SatiscopeLink-Windows.zip` into `FactoryGame/Mods/SatiscopeLink`, with the other mods moved aside, as in the earlier tests. Copy the chosen worlds under a `ModTest_` name.
+1. With the game closed, unpack the newest `SatiscopeLink-Windows.zip` into `FactoryGame/Mods/SatiscopeLink`. Leave the other mods in: the copied world needs them, and the runs with and without our mod then differ in one thing only.
+   Copy the chosen world as `ModTest_<name>.sav` and also change the session name inside the copy. The game names autosaves after that name, so a plain copy can autosave over the original's. Right after loading, `getSessionInfo` must show the new name. If it shows the old one, close the game normally before the first autosave.
 2. Small ModTest world: `mod-power`, including the switch and the `-Solo` pause check.
 3. World switch: go from there to the copied advanced world without leaving the game.
 4. Copied advanced world: `node mod/check-answers.mjs`, then compare part A with the game's own screens.
 5. Save in the game, then `node mod/game-test.mjs ids <that save>`: building IDs must all be in the save.
 6. `node mod/game-test.mjs soak 10` on the largest copied world. Memory must level off.
 7. Frame time on that same world from one spot: the game's own frame counter with the mod, then a second start without it. The game log also names every endpoint that held the game up for more than 2 ms in one tick (`<endpoint> took N ms in one tick`).
-8. Put the other mods back.
+8. Take `SatiscopeLink` out of `Mods/` again and compare the original saves with their backup.
 
 - **World switch in one session (open from `mod-gate`, 2026-12-29):** Load a ModTest world, check `getSatiscopeInfo` and `getSessionInfo`, then switch to a different world in the same game session. Must see the new world's `SessionName` and data, with nothing left over from the first world. If the known in-game menu hang after a `game.ps1` launch prevents switching, record that.
 - **`mod-power` (`getSessionInfo` and `getPower`):** In a ModTest world with power generation, a battery, an unwired machine, and two circuits (each with its own generator and consumer) joined by a power switch, run `node mod/check-answers.mjs`. Must see `getSatiscopeInfo`, `getSessionInfo`, and `getPower` pass `checkAnswer` with 0 problems, and the MW/MWh/battery percentage/fuse numbers match the in-game power screen. With the switch **on**, verify the joined group's figures match the game's power screen (testing whether `Circuits[0]` holds group totals or needs summing); with the switch **off**, verify two separate groups with their own figures. Launch with `-Solo` and press Esc to pause: `getSessionInfo.IsPaused` must turn `true` while answers still return cleanly.
