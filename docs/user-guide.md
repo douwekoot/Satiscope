@@ -43,7 +43,7 @@ this comes from your newest save.
 | [Transport](factory-pages.md#transport) | Check trains, trucks and drones.                                      |
 | [Resources](factory-pages.md#resources) | See what you make and use per item, and what is stored.               |
 | [AWESOME Sink](factory-pages.md#awesome-sink) | See points and the time to the next coupon.                           |
-| [Multiplayer](sharing.md) | Share your world with friends and see who is online.                  |
+| [Multiplayer](sharing.md) | Share a world with friends and see who is online.                  |
 | [Server](server.md) | Watch and manage a dedicated server.                                  |
 
 ## Alerts and overlay

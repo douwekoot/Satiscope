@@ -740,14 +740,14 @@ test('share: events are filtered the same way, and a reader that stops reading i
     gate.streams.clear();
 });
 
-test('share: the board of a world friends do not follow stays unmentioned', async (t) => {
+test('share: the board of another world stays unmentioned', async (t) => {
     const board = new BoardStore();
     const srv = new CompanionServer({port: 0, fetchFn: async () => [], board, share: {opts: {port: 0}, board}});
     srv.port = (await srv.listen()).port;
     t.after(() => srv.close());
     srv.updateSnapshot(makeSnapshot(), 'text', {world: 'World A'});
     const seen = [];
-    srv.share.onEvent = (e, d) => e === 'board' && seen.push(d.world);
+    srv.share.streams.add({res: {writableLength: 0, write: (x) => seen.push(JSON.parse(x.split('data: ')[1]).world), end() {}}, only: new Set(['board']), sent: {}});
     const write = (world) => rq(srv.port, {method: 'POST', path: '/api/board', host: `127.0.0.1:${srv.port}`, headers: {Origin: `http://127.0.0.1:${srv.port}`, ...J}, body: {world, set: {'sc-work-user': {rev: 0, value: []}}}});
     assert.equal((await write('Private world')).status, 200);
     assert.equal((await write('World A')).status, 200);

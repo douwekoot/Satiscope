@@ -50,6 +50,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 ## Multiplayer
 
 - Co-op is peer to peer, so no relay and no offline sync. (2026-12-12)
+- Sharing is per world. Each world has its own link, friends and settings, and a link never follows the host to another world. Several can be shared at once. (2026-12-30)
 - The host shares a read-only view on a separate share port, off by default, one revocable link per friend. (2026-12-12)
 - Transport is a Cloudflare quick tunnel first (polling, no SSE), Tailscale as the stable option. (2026-12-12)
 - The Work page is the shared board, stored on the host. A friend link edits only with the board scope. (2026-12-12)

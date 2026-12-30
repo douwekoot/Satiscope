@@ -51,6 +51,10 @@ export class WorldViews {
         const s = this.server;
         const lastWorld = s.cacheFile ? loadLastState(s.cacheFile)?.world : null;
         this.#own(chooseOwner({lastWorld, worlds: this.saves}));
+        // Links from before worlds had their own belong to the world they show: what the server picks while the game is off.
+        const last = s.cacheFile ? loadLastState(s.cacheFile) : null;
+        const newest = this.saves[0];
+        s.share?.adopt?.(last?.world && last.time >= (newest?.time ?? 0) ? last.world : newest?.name ?? last?.world);
     }
 
     #own(candidate) {
@@ -85,6 +89,7 @@ export class WorldViews {
         });
         this.changed();
         await this.sync();
+        await this.server.share?.check?.();
         this.server.broadcast('status', this.server.status());
     }
 
@@ -110,6 +115,7 @@ export class WorldViews {
     /** The followed world reported in (a poll). */
     seen(world) {
         this.#own(worldName(world));
+        this.server.share?.adopt?.(worldName(world)); // only when no world was known at the start
         this.changed();
         const pick = this.picked;
         if (pick && !this.friend && (pick === world ? this.view : !this.view)) this.sync().catch(() => {
@@ -121,6 +127,8 @@ export class WorldViews {
         this.switchedFrom = from;
         this.switchedAt = Date.now();
         this.sync().catch(() => {
+        });
+        this.server.share?.check?.().catch(() => {
         });
     }
 
@@ -159,8 +167,10 @@ export class WorldViews {
     update(name) {
         return (this.queue = this.queue.catch(() => {
         }).then(async () => {
-            if (this.view?.name !== name) return;
+            const shared = () => this.server.share?.serves?.(name);
+            if (this.view?.name !== name && !shared()) return;
             const view = await this.build(name);
+            if (view && shared()) this.server.share.changed(name, view);
             if (!view || this.view?.name !== name || this.picked !== name) return;
             const moved = JSON.stringify(view.static) !== JSON.stringify(this.view.static);
             this.view = view;
@@ -251,8 +261,8 @@ export class WorldViews {
             if (!r) return null;
             const bundle = s.dataBundle(r.data, {time: r.time}, {file: null, time: r.time, rates: 'game'}, r.live ? r.history : null);
             if (r.live) {
-                this.feedDoctor ??= new Doctor(s.doctorOpts);
-                bundle.live.doctor = this.feedDoctor.update(r.data, bundle.live.areas, {now: r.time});
+                if (this.feedDoctor?.name !== name) this.feedDoctor = {name, doctor: new Doctor(s.doctorOpts)};
+                bundle.live.doctor = this.feedDoctor.doctor.update(r.data, bundle.live.areas, {now: r.time});
             }
             return {name, ...bundle, static: r.static, from: r.live ? 'live' : 'save', time: r.time};
         }
@@ -269,6 +279,16 @@ export class WorldViews {
         if (last && (!save || last.time >= save.time - SLACK_MS)) return {name, ...s.stateBundle(last), static: layers, from: 'last', time: last.time};
         if (save) return {name, ...s.carry(s.saveBundle(save), last), static: layers, from: 'save', time: save.time};
         return null;
+    }
+
+    /** Is this a world of this PC or of the dedicated server, with data to show? */
+    known(name) {
+        return this.#entries().some((w) => w.name === name && !w.placeholder);
+    }
+
+    /** Changes when a world has a newer save. */
+    stamp(name) {
+        return `${this.saves.find((w) => w.name === name)?.time}|${this.source.remote?.list().find((w) => w.name === name)?.time}`;
     }
 
     label(name) {
@@ -318,8 +338,7 @@ export class WorldViews {
     }
 
     /** Alerts are always about the followed world; while you look at another one, the title says which. */
-    markAlerts(list) {
-        const world = this.server.health?.world;
+    markAlerts(list, world = this.server.health?.world) {
         if (!world) return;
         for (const a of list) {
             if (a.server) continue; // about the dedicated server, not a world on this PC
@@ -387,6 +406,7 @@ export class WorldViews {
         s.areaIds.forget(name);
         s.board?.forget(name);
         s.players?.forget(name);
+        await s.share?.forget?.(name);
         for (const key of ['areaEdits', 'floorNames']) {
             if (!s[key][name]) continue;
             const next = {...s[key]};

@@ -131,7 +131,7 @@ Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub 
 
 ## Sharing with friends
 
-Satiscope can share the world you follow with friends in co-op. On the **Multiplayer** page, turn on **Sharing**. That starts a tunnel too. The share port listens on `127.0.0.1:8092` only, and sharing is off at every start. Friends read the followed world and cannot change settings. Invite links are stored as hashes. See [`docs/sharing.md`](docs/sharing.md) for the tunnels and how to add a friend.
+Satiscope can share a world with friends in co-op. Pick it in the world menu and turn on **Sharing** on the **Multiplayer** page. That starts a tunnel too. Every world has its own link. The share ports listen on `127.0.0.1` only, from 8092 up, and sharing is off at every start. Friends cannot change settings. Invite links are stored as hashes. See [`docs/sharing.md`](docs/sharing.md) for the tunnels and how to add a friend.
 
 ## Code signing policy
 
