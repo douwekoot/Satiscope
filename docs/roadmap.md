@@ -150,6 +150,7 @@ Unproven:
 Other:
 
 - Factory simulator: 9.0 points off on the first real save, against 36.3 for the best simple guess.
+- Student and free hosting offers for sharing through satiscope.app: [`relay-hosting.md`](relay-hosting.md).
 - Plugin follow-ups: decide on WebRTC in plugin pages, reload the plugin folder without a restart.
 - Post the FRM power switch priority report (`docs/frm-issue-power-switch-priority.md`).
 
