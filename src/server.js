@@ -1084,6 +1084,17 @@ export class CompanionServer {
         return json(res, {plans: comparePlans(plans, items, this.recipes), source: plans, live: !!live?.factories});
     }
 
+    /**
+     * The save part behind the Progression, Inventory and Fluids pages ({ data, time } or null). While another world than
+     * the followed one is picked it is that world's own save, never the followed world's.
+     */
+    #stored(kind) {
+        const view = this.worlds?.view;
+        if (!view) return {progression: this.saveProgression, inventory: this.saveInventory, fluids: this.saveFluids}[kind] ?? null;
+        const data = view.stored?.[kind];
+        return data ? {data, time: view.stored.time} : null;
+    }
+
     // GET /api/fluids: analyzed pipe networks, problems, buffers, pumps and balance (src/fluids.js).
     // Walks the pipe graph once per new raw answer (cached by reference + areas), not per page view.
     async #getFluids(res) {
@@ -1095,7 +1106,7 @@ export class CompanionServer {
         const balance = live?.factories
             ? resourcesOf(live, areas).items.filter((i) => i.fluid || /Water|Oil|Fuel|Gas|Acid|Alumina|Residue/i.test(i.name))
             : [];
-        if (this.source?.current === 'mod') {
+        if (this.source?.current === 'mod' && !this.worlds?.view) {
             const now = Date.now();
             if (!this.modFluids || now - this.modFluids.at > 5000) {
                 try {
@@ -1115,12 +1126,13 @@ export class CompanionServer {
             }
             return json(res, this.fluidsResult.value);
         }
-        if (this.saveFluids?.data) {
-            if (!this.fluidsResult || this.fluidsResult.ref !== this.saveFluids.data || this.fluidsResult.areas !== areas) {
+        const fluids = this.#stored('fluids');
+        if (fluids?.data) {
+            if (!this.fluidsResult || this.fluidsResult.ref !== fluids.data || this.fluidsResult.areas !== areas) {
                 this.fluidsResult = {
-                    ref: this.saveFluids.data,
+                    ref: fluids.data,
                     areas,
-                    value: analyzeFluids(this.saveFluids.data, {source: 'save', areas, balance, factories: live?.factories ?? []}),
+                    value: analyzeFluids(fluids.data, {source: 'save', areas, balance, factories: live?.factories ?? []}),
                 };
             }
             return json(res, this.fluidsResult.value);
@@ -1134,7 +1146,7 @@ export class CompanionServer {
         if (this.mode === 'demo' && this.source?.current !== 'mod') {
             return json(res, demoInventory());
         }
-        if (this.source?.current === 'mod') {
+        if (this.source?.current === 'mod' && !this.worlds?.view) {
             const now = Date.now();
             if (!this.modInventory || now - this.modInventory.at > 2000) {
                 try {
@@ -1152,11 +1164,12 @@ export class CompanionServer {
                 lastSeen: this.players?.info?.(this.health?.world) ?? null,
             }));
         }
-        if (this.saveInventory?.data) {
-            return json(res, shapeInventory(this.saveInventory.data.players, this.saveInventory.data.depot, {
+        const inventory = this.#stored('inventory');
+        if (inventory?.data) {
+            return json(res, shapeInventory(inventory.data.players, inventory.data.depot, {
                 source: 'save',
                 book: this.recipes,
-                saveTime: this.saveInventory.time,
+                saveTime: inventory.time,
             }));
         }
         return json(res, {error: 'No inventory data available yet'}, 503);
@@ -1173,7 +1186,7 @@ export class CompanionServer {
         if (this.mode === 'demo' && this.source?.current !== 'mod') {
             return json(res, demoProgression());
         }
-        if (this.source?.current === 'mod') {
+        if (this.source?.current === 'mod' && !this.worlds?.view) {
             const now = Date.now();
             if (!this.modProgression || now - this.modProgression.at > 5000) {
                 try {
@@ -1185,12 +1198,13 @@ export class CompanionServer {
             }
             return json(res, shapeProgression(this.modProgression.data, {source: 'mod', rates}));
         }
-        if (this.saveProgression?.data) {
-            return json(res, shapeProgression(this.saveProgression.data, {
+        const progression = this.#stored('progression');
+        if (progression?.data) {
+            return json(res, shapeProgression(progression.data, {
                 source: 'save',
                 book: this.recipes,
                 rates: Object.keys(rates).length ? rates : null,
-                saveTime: this.saveProgression.time,
+                saveTime: progression.time,
             }));
         }
         return json(res, {error: 'No progression data available yet'}, 503);
@@ -1261,7 +1275,7 @@ export class CompanionServer {
         if (p === '/api/forecast') return f.forecast();
         if (p === '/api/refresh') return f.refresh().then((body) => ({status: 200, body}), (e) => ({status: 503, body: {error: e.message}}));
         // Not shared by the host (src/share.js ROUTES), and nothing of it is on this PC.
-        if (p.startsWith('/api/history/') || p === '/api/flow' || p === '/api/suggest') return {status: 404, body: {error: 'Only the host can see this'}};
+        if (p.startsWith('/api/history/') || ['/api/flow', '/api/suggest', '/api/progression', '/api/inventory', '/api/fluids'].includes(p)) return {status: 404, body: {error: 'Only the host can see this'}};
         return null;
     }
 
