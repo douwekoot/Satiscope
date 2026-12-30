@@ -25,4 +25,7 @@ namespace Satiscope
 
     // Creates the sliced job that builds GET /getHyperEntrance (hypertube entrances, refreshed every 15 s).
     TUniquePtr<ISlicedJob> CreateHyperEntranceJob();
+
+    // Creates the sliced job that builds GET /getResourceNode (resource nodes, wells, geysers, refreshed every 15 s).
+    TUniquePtr<ISlicedJob> CreateResourceNodeJob();
 }

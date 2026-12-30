@@ -8,11 +8,14 @@
 #include "Buildables/FGBuildableWire.h"
 #include "Buildables/FGPipeHyperStart.h"
 #include "Components/SplineComponent.h"
+#include "EngineUtils.h"
 #include "FGBuildableSubsystem.h"
 #include "FGCircuitConnectionComponent.h"
 #include "FGConnectionComponent.h"
 #include "FGLightweightBuildableSubsystem.h"
 #include "FGSplineBuildableInterface.h"
+#include "Resources/FGResourceNode.h"
+#include "Resources/FGResourceNodeBase.h"
 #include "SatiscopeHelpers.h"
 
 namespace Satiscope
@@ -586,6 +589,147 @@ namespace Satiscope
             TArray<FPointRow> Rows;
             bool bLoggedMissing = false;
         };
+        FString ResourcePurityToString(EResourcePurity Purity)
+        {
+            switch (Purity)
+            {
+            case EResourcePurity::RP_Inpure: return TEXT("Impure");
+            case EResourcePurity::RP_Normal: return TEXT("Normal");
+            case EResourcePurity::RP_Pure: return TEXT("Pure");
+            default: return FString();
+            }
+        }
+
+        FString ResourceNodeTypeToString(EResourceNodeType NodeType)
+        {
+            switch (NodeType)
+            {
+            case EResourceNodeType::Node: return TEXT("Node");
+            case EResourceNodeType::FrackingCore: return TEXT("Fracking Core");
+            case EResourceNodeType::FrackingSatellite: return TEXT("Fracking Satellite");
+            case EResourceNodeType::Geyser: return TEXT("Geyser");
+            default: return FString();
+            }
+        }
+
+        struct FResourceNodeRow
+        {
+            FString ID;
+            FString Name;
+            FString ClassName;
+            FVector Location = FVector::ZeroVector;
+            FRotator Rotation = FRotator::ZeroRotator;
+            FString Purity;
+            FString ResourceForm;
+            FString NodeType;
+            bool bExploited = false;
+        };
+
+        class FResourceNodeSlicedJob final : public ISlicedJob
+        {
+        public:
+            FResourceNodeSlicedJob()
+                : ISlicedJob(TEXT("getResourceNode"), StaticLayerRefreshSeconds)
+            {
+            }
+
+        protected:
+            virtual void ResetWorkBuffers() override
+            {
+                Rows.Reset();
+            }
+
+            virtual bool BeginCopy(UWorld* World) override
+            {
+                ResetWorkBuffers();
+                Queue.Reset();
+                if (!World)
+                {
+                    return false;
+                }
+
+                for (TActorIterator<AFGResourceNodeBase> It(World); It; ++It)
+                {
+                    AFGResourceNodeBase* Node = *It;
+                    if (!IsValid(Node))
+                    {
+                        continue;
+                    }
+                    const EResourceNodeType NodeType = Node->GetResourceNodeType();
+                    if (NodeType == EResourceNodeType::Deposit || NodeType == EResourceNodeType::Invalid)
+                    {
+                        continue;
+                    }
+                    Queue.Add(Node);
+                }
+                Rows.Reserve(Queue.Num());
+                return true;
+            }
+
+            virtual void ProcessItem(UObject* Obj) override
+            {
+                AFGResourceNodeBase* Node = Cast<AFGResourceNodeBase>(Obj);
+                if (!Node)
+                {
+                    return;
+                }
+
+                const TSubclassOf<UFGResourceDescriptor> ResClass = Node->GetResourceClass();
+                FString Name = Node->GetResourceName().ToString();
+                if (Name.IsEmpty() && ResClass)
+                {
+                    Name = ItemNameOf(ResClass);
+                }
+                const FString ClassName = ResClass ? ClassNameOf(ResClass) : ClassNameOf(Node->GetClass());
+                if (Name.IsEmpty())
+                {
+                    Name = ClassName;
+                }
+
+                FResourceNodeRow Row;
+                Row.ID = Node->GetName();
+                Row.Name = Name;
+                Row.ClassName = ClassName;
+                Row.Location = Node->GetActorLocation();
+                Row.Rotation = Node->GetActorRotation();
+                if (const AFGResourceNode* ResNode = Cast<AFGResourceNode>(Node))
+                {
+                    Row.Purity = ResourcePurityToString(ResNode->GetResourcePurity());
+                }
+                Row.ResourceForm = ResourceFormToString(Node->GetResourceForm());
+                Row.NodeType = ResourceNodeTypeToString(Node->GetResourceNodeType());
+                Row.bExploited = Node->IsOccupied();
+                Rows.Add(MoveTemp(Row));
+            }
+
+            virtual FString FinishCopy() override
+            {
+                FString Out;
+                TSharedRef<FCompactJsonWriter> Writer =
+                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+                Writer->WriteArrayStart();
+                for (const FResourceNodeRow& R : Rows)
+                {
+                    Writer->WriteObjectStart();
+                    Writer->WriteValue(TEXT("ID"), R.ID);
+                    Writer->WriteValue(TEXT("Name"), R.Name);
+                    WriteNullableString(*Writer, TEXT("ClassName"), R.ClassName);
+                    WriteLocationFull(*Writer, TEXT("location"), R.Location, R.Rotation);
+                    WriteNullableString(*Writer, TEXT("Purity"), R.Purity);
+                    WriteNullableString(*Writer, TEXT("ResourceForm"), R.ResourceForm);
+                    WriteNullableString(*Writer, TEXT("NodeType"), R.NodeType);
+                    Writer->WriteValue(TEXT("Exploited"), R.bExploited);
+                    Writer->WriteObjectEnd();
+                }
+                Writer->WriteArrayEnd();
+                Writer->Close();
+                ResetWorkBuffers();
+                return Out;
+            }
+
+        private:
+            TArray<FResourceNodeRow> Rows;
+        };
     }
 
     TUniquePtr<ISlicedJob> CreateBeltsJob()
@@ -621,5 +765,10 @@ namespace Satiscope
     TUniquePtr<ISlicedJob> CreateHyperEntranceJob()
     {
         return MakeUnique<TPointLayerSlicedJob<AFGPipeHyperStart>>(TEXT("getHyperEntrance"));
+    }
+
+    TUniquePtr<ISlicedJob> CreateResourceNodeJob()
+    {
+        return MakeUnique<FResourceNodeSlicedJob>();
     }
 }
