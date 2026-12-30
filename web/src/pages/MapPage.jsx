@@ -24,6 +24,7 @@ import {
     Tooltip,
     Typography,
 } from 'antd';
+import PageTabs from '../pagetabs.jsx';
 import {
     AimOutlined,
     CloseOutlined,
@@ -1621,8 +1622,8 @@ export default function MapPage({go}) {
     const sidePanel = showPanel ? (
         <aside className="mapside" aria-label="Key and layers">
             <div className="mapside-tabs">
-                <Segmented block aria-label="Map panel tab" value={tab} onChange={setPanelTab}
-                           options={[{value: 'key', label: 'Key'}, {
+                <PageTabs label="Map panel tab" value={tab} onChange={setPanelTab}
+                          items={[{value: 'key', label: 'Key'}, {
                                value: 'layers',
                                label: <>Layers{anyFilter ? <Badge dot color={C.text} offset={[4, -8]}/> : null}</>
                            }, ...(flowOn ? [{value: 'causes', label: 'Causes'}] : [])]}/>

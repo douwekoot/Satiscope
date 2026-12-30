@@ -20,6 +20,7 @@ import {
     Tooltip,
     Typography,
 } from 'antd';
+import PageTabs from '../pagetabs.jsx';
 import {
     AimOutlined,
     BuildOutlined,
@@ -308,11 +309,11 @@ export default function Doctor({go}) {
 
     // Improvements come from the save, so they work without the game. Not on a friend's link.
     const views = (
-        <Segmented
-            aria-label="Doctor view"
+        <PageTabs
+            label="Doctor view"
             value={c.limited && view === 'improve' ? 'diagnoses' : view}
             onChange={setView}
-            options={[
+            items={[
                 {value: 'diagnoses', label: 'Problems'},
                 {value: 'factories', label: 'By factory'},
                 ...(c.limited ? [] : [{value: 'improve', label: 'Improvements'}]),
@@ -359,7 +360,7 @@ export default function Doctor({go}) {
     const byFac = view === 'factories';
     const tools = (
         <div className="pgtools">
-                <Flex gap={10} wrap align="center">
+                <Flex gap={24} wrap align="center">
                     {views}
                     {view === 'diagnoses' ? (
                         <Segmented

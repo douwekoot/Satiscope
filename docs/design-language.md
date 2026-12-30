@@ -120,7 +120,7 @@ columns. Long tables scroll inside the card.
 
 Coverage bars. Ant Progress, small. Grey while covered, orange when below 100%.
 
-Figure and filter controls. Segmented, small, for view switches (Short, Surplus, All). Counts go inside the label.
+Figure and filter controls. Segmented, small, for filters (Short, Surplus, All). Counts go inside the label. Pages and views switch with `PageTabs`: Ant Tabs with an orange underline.
 
 Map page. A toolbar above the map: an AutoComplete search grouped by Areas, Trains and stations, and Machines (selecting
 flies to the result), Pin, an All / Problems only Segmented and Hide panel (Key and layers when hidden). A 300 px panel

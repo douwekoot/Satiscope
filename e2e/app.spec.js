@@ -6,7 +6,7 @@ import {boxGlb} from './boxglb.js';
 test.afterEach(({page}) => page.unrouteAll({behavior: 'ignoreErrors'}));
 
 /* The layers sit on their own tab in the panel beside the map. */
-const openLayers = (page) => page.locator('.mapside-tabs .ant-segmented-item', {hasText: 'Layers'}).click();
+const openLayers = (page) => page.locator('.mapside-tabs .ant-tabs-tab', {hasText: 'Layers'}).click();
 
 async function openApp(page, hash = '') {
     const errors = [];
@@ -351,7 +351,7 @@ test('a factory without power says so in its window, also under Diagnosis', asyn
 
 test('Resources, Containers: filters full ones, picks one and shows it on the map; the menu stays on Resources', async ({page}) => {
     const errors = await openApp(page, '#/resources');
-    await page.locator('.ant-segmented-item', {hasText: /^Containers$/}).click();
+    await page.getByRole('tab', {name: 'Containers', exact: true}).click();
     await expect(page).toHaveURL(/#\/storage/);
     await expect(page.getByRole('menuitem', {name: 'Resources'})).toHaveClass(/ant-menu-item-selected/);
     await page.locator('.ant-segmented-item', {hasText: /^Full/}).click();
@@ -860,11 +860,11 @@ test('Doctor lists diagnoses with exact fixes, adds a fix to Work, filters by ty
     await page.locator('.ant-segmented-item', {hasText: /^Supply/}).click();
     await expect(page.locator('.doclist .ant-table-row', {hasText: 'Belt limit'})).toHaveCount(0);
     await page.locator('.ant-segmented-item', {hasText: /^All/}).click();
-    await page.locator('.ant-segmented-item', {hasText: 'By factory'}).click();
+    await page.getByRole('tab', {name: 'By factory'}).click();
     // Picking a factory stays on the page and shows its problem; one without power says so.
     await page.locator('.doclist .ant-table-row', {hasText: 'Concrete factory'}).click();
     await expect(page.locator('.dacttext')).toContainText('2 machines without power');
-    await page.locator('.ant-segmented-item', {hasText: /^Problems/}).click();
+    await page.getByRole('tab', {name: /^Problems/}).click();
     await page.getByRole('button', {name: 'Show on map'}).click();
     await expect(page).toHaveURL(/#\/map\?show=doc-/);
     await expect(page.locator('canvas.bigmap')).toBeVisible();
@@ -1169,7 +1169,7 @@ test('Overview switches between its pages; Recap has figures and power chart fro
     for (const name of ['Flow', 'Timeline', 'Overview', 'Recap']) {
         await tabs.getByText(name, {exact: true}).click();
         await expect(page.getByRole('heading', {name, level: 1})).toBeVisible();
-        await expect(tabs.locator('.ant-segmented-item-selected')).toHaveText(name);
+        await expect(tabs.locator('.ant-tabs-tab-active')).toHaveText(name);
     }
     const recap = page.locator('.content');
     await expect(recap.getByText('Active play')).toBeVisible();
@@ -1348,15 +1348,15 @@ test('Progression: Milestones, Research, and Alternate recipes fit 1366x768 and 
     await expect(page.getByRole('heading', {name: 'Progression', exact: true})).toBeVisible();
     await expect(page.getByRole('heading', {name: 'Phase 3: Main Body'})).toBeVisible();
     await expect(page.getByText('Monorail Train Technology')).toBeVisible();
-    await page.getByRole('button', {name: 'Research', exact: true}).click();
+    await page.getByRole('tab', {name: 'Research', exact: true}).click();
     await expect(page.getByText('Alien Technology')).toBeVisible();
     await expect(page.getByText('Collectibles found')).toBeVisible();
-    await page.getByRole('button', {name: 'Alternate recipes', exact: true}).click();
+    await page.getByRole('tab', {name: 'Alternate recipes', exact: true}).click();
     await expect(page.getByText('Cast Screw')).toBeVisible();
     await expect(page.getByText('Sloppy Alumina')).toHaveCount(0);
     await page.getByRole('switch', {name: 'Show later tiers'}).click();
     await expect(page.getByText('Sloppy Alumina')).toBeVisible();
-    await page.getByRole('button', {name: 'Milestones', exact: true}).click();
+    await page.getByRole('tab', {name: 'Milestones', exact: true}).click();
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(4);
     expect(errors).toEqual([]);
@@ -1380,7 +1380,7 @@ test('Progression: save fallback shows plain message and hides unknown pickup co
     await openApp(page, '#/progression');
     await expect(page.getByText('Showing what the save holds.')).toBeVisible();
     await expect(page.getByRole('heading', {name: 'Phase 4: Propulsion'})).toBeVisible();
-    await page.getByRole('button', {name: 'Research', exact: true}).click();
+    await page.getByRole('tab', {name: 'Research', exact: true}).click();
     await expect(page.getByText('No MAM data available.')).toBeVisible();
     await expect(page.getByText('14 collected pickups without their type.')).toBeVisible();
 });
