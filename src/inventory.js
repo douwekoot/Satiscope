@@ -100,16 +100,18 @@ export function shapeInventory(rawPlayers, rawDepot, {source = 'mod', lastSeen =
 
     let depot = null;
     if (rawDepot && typeof rawDepot === 'object') {
+        const stacks = fin(rawDepot.Stacks);
         const items = (Array.isArray(rawDepot.Items ?? rawDepot.items) ? (rawDepot.Items ?? rawDepot.items) : []).map((it) => {
             const className = it.ClassName ?? it.className ?? null;
             return {
                 className,
                 name: nameOf(className, it.Name ?? it.name ?? niceClass(className) ?? 'Unknown item'),
                 amount: amountOf(className, fin(it.Amount ?? it.amount) ?? 0),
-                limit: fin(it.Limit ?? it.limit),
+                // A save has no limit per item: it is the item's stack size times the stacks researched.
+                limit: fin(it.Limit ?? it.limit) ?? (fromSave && stacks ? (book.stackSize(className) ?? 0) * stacks || null : null),
                 uploadRate: source === 'save' ? null : (fin(it.UploadRate ?? it.uploadRate) ?? 0),
             };
-        });
+        }).filter((it) => source !== 'save' || it.amount > 0); // a save keeps a row for everything ever stored
         depot = {
             researched: typeof (rawDepot.Researched ?? rawDepot.researched) === 'boolean'
                 ? (rawDepot.Researched ?? rawDepot.researched)
@@ -136,7 +138,9 @@ export function inventoryFromSaveObjects(objects, book = null) {
     const readStackItem = (refPath) => {
         const inv = byName.get(refPath);
         if (!inv) return null;
-        const first = stacksOf(inv).find((s) => s.item && s.n > 0);
+        const stacks = stacksOf(inv);
+        const active = stacks[fin(val(inv, 'mActiveEquipmentIndex')) ?? 0];
+        const first = active?.item ? active : stacks.find((s) => s.item && s.n > 0);
         if (!first) return null;
         return {ClassName: first.item, Name: book?.itemName?.(first.item) ?? niceClass(first.item)};
     };
@@ -195,7 +199,9 @@ export function inventoryFromSaveObjects(objects, book = null) {
         }).filter((x) => x.ClassName);
         const purchased = (vals(sm, 'mPurchasedSchematics') ?? []).map((x) => clsOf(x?.pathName ?? x) ?? '');
         const researched = sm ? purchased.some((c) => /CentralStorage|Depot/i.test(c)) || Items.length > 0 : (Items.length > 0 ? true : null);
-        depot = {Researched: researched, Built: Items.length > 0 ? true : null, Items};
+        // One stack per item, plus one for each Depot expansion researched.
+        const stacks = sm ? 1 + purchased.filter((c) => /CentralStackExpansion/i.test(c)).length : null;
+        depot = {Researched: researched, Built: Items.length > 0 ? true : null, Stacks: stacks, Items};
     }
 
     if (!players.length && !depot) return null;

@@ -125,3 +125,15 @@ test('the Depot amounts in a save are read', () => {
     }}]);
     assert.equal(out.depot.Items[0].Amount, 12);
 });
+
+test('a save gets its Depot limits from the stacks researched, and drops what is no longer stored', () => {
+    const ref = (n) => ({pathName: `/Game/${n}.${n}`});
+    const raw = inventoryFromSaveObjects([
+        {typePath: '/Script/FactoryGame.FGCentralStorageSubsystem', properties: {mStoredItems: {values: [['Desc_Cement_C', 1000], ['Desc_Wire_C', 0]]
+            .map(([c, n]) => ({properties: {ItemClass: {value: ref(c)}, amount: {value: n}}}))}}},
+        {typePath: '/Game/BP_SchematicManager.BP_SchematicManager_C', properties: {mPurchasedSchematics: {values: [ref('Research_Alien_CentralStorage_C'), ref('Research_Alien_CentralStackExpansion_01_C')]}}},
+    ]);
+    const book = {itemName: () => null, amount: (c, n) => n, stackSize: () => 500};
+    const out = shapeInventory(raw.players, raw.depot, {source: 'save', book});
+    assert.deepEqual(out.depot.items.map((i) => [i.name, i.amount, i.limit]), [['Cement', 1000, 1000]]);
+});

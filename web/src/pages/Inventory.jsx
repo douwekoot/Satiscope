@@ -6,7 +6,7 @@ import {CheckOutlined, SearchOutlined, UploadOutlined} from '@ant-design/icons';
 import {fmt} from '../common.jsx';
 import './inventory.css';
 
-const EQ = [['hands', 'Hands'], ['body', 'Body'], ['head', 'Head'], ['legs', 'Legs']];
+const EQ = [['hands', 'Hands'], ['body', 'Body'], ['back', 'Back'], ['head', 'Head'], ['legs', 'Legs']];
 
 const agoText = (ms) => {
     if (!ms) return null;

@@ -170,9 +170,9 @@ function Hub({hub, est}) {
                     const lock = hub.highestTier !== null && n > openTier;
                     const on = activeTier !== null && n === activeTier;
                     const inTier = hub.milestones.filter((m) => m.tier === n);
-                    // Done when everything listed for it is bought; without a list, below the tier being worked on.
-                    const done = !lock && (inTier.length ? inTier.every((m) => m.state === 'Purchased')
-                        : hub.highestTier !== null && activeTier !== null && n < activeTier);
+                    // Below the tier being worked on, or fully bought when the list is known to be complete.
+                    const below = hub.highestTier !== null && activeTier !== null && n < activeTier;
+                    const done = !lock && inTier.every((m) => m.state === 'Purchased') && (below || (hub.listsAll && inTier.length > 0));
                     return (
                         <div key={n} className={`pg-tier${on ? ' on' : lock ? ' lock' : ''}`}>
                             <small>

@@ -111,6 +111,13 @@ const phaseNumberOf = (raw) => {
     return e[key] ?? null;
 };
 
+const TREE_NAMES = {AlienTech: 'Alien Technology', XMas: 'FICSMAS'};
+// BPD_ResearchTree_PowerSlugs_C -> Power Slugs; a mod's InfiniteZoop_ResearchTree_C -> Infinite Zoop.
+const treeName = (cls) => {
+    const stem = cls.replace(/_C$/, '').replace(/^BPD?_/, '').replace(/_?ResearchTree_?/, '');
+    return TREE_NAMES[stem] ?? niceClass(stem);
+};
+
 const readItemAmounts = (arr) => {
     if (!Array.isArray(arr)) return [];
     const out = [];
@@ -241,6 +248,7 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
             milestones.sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || String(a.className).localeCompare(String(b.className), 'en', {numeric: true}));
         }
         hub = {
+            listsAll: source === 'save' && !!book?.schematics?.size, // every milestone of every tier is in the list
             highestTier,
             activeMilestone: hubRaw.ActiveMilestone ?? hubRaw.activeMilestone ?? null,
             shipAtHub: typeof (hubRaw.ShipAtHub ?? hubRaw.shipAtHub) === 'boolean' ? (hubRaw.ShipAtHub ?? hubRaw.shipAtHub) : null,
@@ -533,7 +541,7 @@ export function progressionFromSaveObjects(objects) {
             HardDrives: hardDrives,
             Trees: unlockedTrees.map((cls) => ({
                 ClassName: cls,
-                Name: niceClass(cls.replace(/^BPD?_(ResearchTree_?)?/, '')),
+                Name: treeName(cls),
                 Unlocked: true,
                 Status: 'Unlocked',
                 Nodes: [],
