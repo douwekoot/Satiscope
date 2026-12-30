@@ -2,6 +2,7 @@
 // Trains read from a save are parked: a save holds no speeds. So is one that you left standing after driving it by hand.
 import {useMemo, useState} from 'react';
 import {Button, Card, Empty, Flex, Segmented, Table, Tooltip} from 'antd';
+import PageTabs from '../pagetabs.jsx';
 import {AimOutlined, EyeOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {withContext} from '../contextmenu.jsx';
@@ -79,7 +80,7 @@ export default function Transport({go}) {
     const [sel, setSel] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('show'));
     const all = useMemo(() => rowsOf(M), [M]);
     // Analytics reads the recorded trips, so it also works with no train on the map now. Not on a friend's link.
-    const views = limited ? null : <Segmented aria-label="Transport view" value={view} onChange={setView} options={[{value: 'list', label: 'List'}, {value: 'stats', label: 'Analytics'}]}/>;
+    const views = limited ? null : <PageTabs label="Transport view" value={view} onChange={setView} items={[{value: 'list', label: 'List'}, {value: 'stats', label: 'Analytics'}]}/>;
     if (view === 'stats' && !limited) {
         const names = new Map([...M.trains.map((t) => [t.id, t.name]), ...M.vehicles.map((v) => [`${v.type === 'Drone' ? 'drone' : 'vehicle'}:${v.id}`, v.name])]);
         // What is in the list now can be shown on the map, under the same ids the recorded trips use.

@@ -202,8 +202,8 @@ test('a factory a friend shares opens like a world of your own', async ({page}) 
     }
     // What needs the friend's own PC is not there; your own pages are.
     await rail(page, 'Overview').click();
-    await expect(page.getByRole('radio', {name: 'Flow'})).toBeAttached();
-    await expect(page.getByRole('radio', {name: 'Recap'})).toHaveCount(0);
+    await expect(page.getByRole('tab', {name: 'Flow'})).toBeAttached();
+    await expect(page.getByRole('tab', {name: 'Recap'})).toHaveCount(0);
     await page.goto('/#/recap');
     await expect(page.getByRole('heading', {name: 'Dashboard', level: 1})).toBeVisible();
     await rail(page, 'Map').click();

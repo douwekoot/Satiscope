@@ -3,6 +3,7 @@
 // Host only (not on the share port).
 import {useEffect, useMemo, useState} from 'react';
 import {Card, Empty, Flex, Segmented, Skeleton, Table} from 'antd';
+import PageTabs from './pagetabs.jsx';
 import {C} from './theme.js';
 import {Figs} from './parts.jsx';
 import {fmt} from './common.jsx';
@@ -217,14 +218,15 @@ export default function Recap() {
         : !s ? 'No play sessions recorded yet.' : null;
 
     return (
+        <>
+        <div className="pgtools">
+            <PageTabs label="Recap" value={tab} onChange={setTab}
+                      items={[{value: 'session', label: 'Sessions'}, {value: 'away', label: 'While away'}, {value: 'week', label: 'Week'}]}/>
+            {s && tab === 'session' ? <span className="sub">
+                {dayShort(s.startT)}, {hm(s.startT)} – {hm(s.endT)} · {durShort(s.activeMs)} active · {fmt(s.sampleCount)} samples
+            </span> : null}
+        </div>
         <Flex vertical gap={12} className="recappage">
-            <Flex justify="space-between" align="center" wrap gap={8}>
-                <Segmented aria-label="Recap" value={tab} onChange={setTab}
-                           options={[{value: 'session', label: 'Sessions'}, {value: 'away', label: 'While away'}, {value: 'week', label: 'Week'}]}/>
-                {s && tab === 'session' ? <span className="sub">
-                    {dayShort(s.startT)}, {hm(s.startT)} – {hm(s.endT)} · {durShort(s.activeMs)} active · {fmt(s.sampleCount)} samples
-                </span> : null}
-            </Flex>
             {state === 'loading' ? <Card size="small"><Skeleton active paragraph={{rows: 6}}/></Card>
                 : message ? <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={message}/></Card>
                 : tab !== 'session' ? <Card size="small"><Period kind={tab} sessions={sessions}/></Card>
@@ -289,5 +291,6 @@ export default function Recap() {
                     </Flex>
                 )}
         </Flex>
+        </>
     );
 }

@@ -3,6 +3,7 @@
 // counts are yours. The plan is kept per world in sc-rebuild; nothing changes in the game.
 import {Suspense, lazy, useEffect, useMemo, useState} from 'react';
 import {App as AntApp, Button, Card, Empty, Flex, InputNumber, Modal, Segmented, Select, Table} from 'antd';
+import PageTabs from '../pagetabs.jsx';
 import {CheckOutlined, DeleteOutlined, DownloadOutlined, LeftOutlined, PlusOutlined, WarningFilled} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {buildModel, plural} from '../model.jsx';
@@ -117,7 +118,7 @@ export default function Rebuild({go}) {
                 <Button icon={<LeftOutlined/>} onClick={() => go('map', `area:${area.id}`)}>Map</Button>
                 <Select value={area.id} aria-label="Area" style={{minWidth: 200}} onChange={(id) => go('rebuild', id)}
                         options={M.areas.filter((a) => M.machines.some((x) => x.area === a.id)).map((a) => ({value: a.id, label: a.name}))}/>
-                <Segmented options={['Rebuild', 'Compare']} value={view} onChange={setView}/>
+                <PageTabs label="Rebuild view" value={view} onChange={setView} items={['Rebuild', 'Compare'].map((v) => ({value: v, label: v}))}/>
                 <span style={{flex: 1}}/>
                 <Button onClick={startOver} disabled={!plans[area.id]}>Start over from as built</Button>
                 <Button icon={<DownloadOutlined/>} onClick={download}>Export</Button>

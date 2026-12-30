@@ -2,6 +2,7 @@
 // Reads GET /api/progression (src/progression.js). Figures a save cannot give stay absent and are explained in plain words.
 import {useEffect, useMemo, useState} from 'react';
 import {Alert, Button, Card, Empty, Flex, Input, Segmented, Switch} from 'antd';
+import PageTabs from '../pagetabs.jsx';
 import {AimOutlined, CheckOutlined, LockFilled, SearchOutlined} from '@ant-design/icons';
 import {fmt} from '../common.jsx';
 import {C} from '../theme.js';
@@ -543,13 +544,10 @@ export default function Progression({go}) {
 
     return (
         <div className="pg-root">
-            <nav className="pg-views" aria-label="Progression">
-                {[['milestones', 'Milestones'], ['research', 'Research'], ['recipes', 'Alternate recipes']].map(([k, label]) => (
-                    <button key={k} type="button" className={k === view ? 'on' : ''}
-                            aria-current={k === view ? 'page' : undefined}
-                            onClick={() => setView(k)}>{label}</button>
-                ))}
-            </nav>
+            <div className="pgtools">
+                <PageTabs label="Progression" value={view} onChange={setView}
+                          items={[{value: 'milestones', label: 'Milestones'}, {value: 'research', label: 'Research'}, {value: 'recipes', label: 'Alternate recipes'}]}/>
+            </div>
             {partialNote ? (
                 <div style={{padding: '8px 16px 0'}}>
                     <Alert type="info" showIcon={false} title={partialNote}/>

@@ -62,7 +62,8 @@ is a last resort and needs a reason in a comment.
 | Destructive action                       | `Button` (plain in rows/menus; `danger` in modals) | Plain neutral buttons in rows, cards, lists and menus. `danger` is reserved for `Modal` footers, irreversible `Popconfirm` actions, and rail `Quit Satisfactory`. |
 | Icon-only action                         | `Button` + `aria-label`                           | 30 px target.                                                                                                                                         |
 | Link-like action                         | `Button type="link"` or `type="text"`             | Colour text, not orange.                                                                                                                              |
-| View switch, filter, range               | `Segmented size="small"`                          | Counts inside the label.                                                                                                                              |
+| Page or view switch                      | `PageTabs` (`web/src/pagetabs.jsx`)               | Ant Tabs with an orange underline, in a band under the page head.                                                                                     |
+| Filter, range                            | `Segmented size="small"`                          | Counts inside the label.                                                                                                                              |
 | On/off setting                           | `Switch`                                          | Light grey, never orange.                                                                                                                             |
 | Tables                                   | `Table size="small"`, no pagination               | Header on surface, text3 labels, right-aligned tabular numbers, clickable rows with pointer cursor, one line per row, picked row = `--picked` fill + 3 px teal left edge.  |
 | Figures                                  | `Figs` in `parts.jsx`, one strip under the head    | At most one short note per figure. Selected cell: 3 px teal underline. Dashboard only (`fit`): when the names do not fit on one line, icons replace them and the name shows in a tooltip. When the icons do not fit either, cells tighten and the "/ total" part moves to the tooltip.                                                                                                   |
@@ -183,7 +184,7 @@ item; large text boxes stay. Dense overview area icons (and co-located badges) n
 
 ### 4.6a Factory doctor
 
-Doctor page (`pages/Doctor.jsx`, parts in `doctor.jsx`): one toolbar row (Problems / By factory, type Segmented with
+Doctor page (`pages/Doctor.jsx`, parts in `doctor.jsx`): one toolbar row (Problems / By factory tabs, type Segmented with
 counts, search, and a **Show** Dropdown with Root causes only, Backed up lines, Filling up and Hidden with their counts,
 and an "n extra on" `Tag`). Below it the list beside the picked one's detail; both views keep the same split. Problems
 has one line per row: mark and title, Factory (wide windows), Loss, Arrives. By factory lists Machines, Productivity and
@@ -244,7 +245,7 @@ page. Simple mode is one window high with no scroll.
 | `C.orange` from `theme.js`           | a hex literal in a component                                     |
 | Ant `Modal` for details              | a side `Drawer` for details                                      |
 | `message` with Undo and `maxCount` 3 | a toast library, `alert()`, `Modal.confirm` for undoable actions |
-| `Segmented` for views                | custom tab buttons                                               |
+| `PageTabs` for pages and views       | `Segmented` or custom tab buttons                                |
 | one "What to do" sentence            | a paragraph, an Alert box, a Descriptions table                  |
 | grey for ok, full, backed up         | green for ok, orange for ok                                      |
 | dash and marker per chart series     | colour-only series                                               |

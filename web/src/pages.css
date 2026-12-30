@@ -37,7 +37,7 @@
     min-width: 0;
 }
 
-.content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner, .ovtabs, .mpgrid) {
+.content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner, .pgtools, .pg-root, .mpgrid) {
     margin: 24px;
 }
 
@@ -76,10 +76,40 @@
     height: auto;
 }
 
-/* The switch between Overview's four pages (ovtabs.jsx). */
-.ovtabs {
-    justify-content: flex-end;
+/* The tabs that switch pages and views (pagetabs.jsx). A toolbar that holds them is their band. */
+.pagetabs {
+    flex: none;
+    max-width: 100%;
+}
+
+.pagetabs .ant-tabs-nav {
+    margin: 0;
+}
+
+.pagetabs .ant-tabs-nav::before {
+    border: 0;
+}
+
+.pagetabs .ant-tabs-tab {
+    padding: 8px 0;
+}
+
+.pagetabs .ant-tabs-tab-active {
+    font-weight: 500;
+}
+
+.pagetabs .ant-tabs-ink-bar {
+    height: 3px;
+}
+
+.pgtools:has(.pagetabs) {
+    padding-block: 0;
+    min-height: 39px;
     background: var(--surface);
+}
+
+.ovtabs {
+    justify-content: flex-start;
 }
 
 :is(.pgfill, .pgtwo, .pgthree, .ovcards, .workgrid, .stack:has(> .pgthree)) > :is(.ant-card, .ovcard),
@@ -969,7 +999,7 @@ button.fig:hover {
         line-height: 40px;
     }
 
-    .content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner, .ovtabs, .mpgrid) {
+    .content > :not(.pagehead, .pgfill, .mapwrap, .workgrid, .stack:has(> .pgthree, > .pgsplit), .plugin-page, .modal, .sharebanner, .pgtools, .pg-root, .mpgrid) {
         margin: 12px;
     }
 

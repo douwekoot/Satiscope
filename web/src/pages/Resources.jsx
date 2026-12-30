@@ -4,6 +4,7 @@
 // attention colour; spare is grey.
 import {useEffect, useMemo, useState} from 'react';
 import {Button, Card, Empty, Flex, Grid, Input, InputNumber, Segmented, Select, Table, Tooltip, Typography} from 'antd';
+import PageTabs from '../pagetabs.jsx';
 import {AimOutlined, SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {Mark, Split, fmt} from '../common.jsx';
@@ -294,15 +295,19 @@ export default function Resources({go}) {
     );
 
     return (
+        <>
+        <div className="pgtools">
+            <PageTabs label="View" value={plansOpen ? 'plans' : invOpen ? 'inventory' : view}
+                      onChange={(v) => go(v === 'containers' ? 'storage' : 'resources', v === 'plans' ? 'plans' : v === 'inventory' ? 'inventory' : undefined)}
+                      items={[{value: 'items', label: 'Items'}, {value: 'containers', label: 'Containers'}, ...(guest ? [] : [{value: 'inventory', label: 'Inventory'}, {value: 'plans', label: 'Plans'}])]}/>
+        </div>
         <div className="stack edge">
             <Figs items={[
                 {k: 's', label: 'Short at full speed', value: nShort},
                 {k: 'm', label: 'Raw mined', value: `${fmt(Math.round(mined))} /min`},
                 {k: 'i', label: 'In containers', value: fmt(stock)},
                 {k: 'c', label: 'Containers full', value: (live?.storage || []).filter((x) => fullIds.has(x.id)).length, of: ` / ${(live?.storage || []).length}`},
-            ]} extra={<Segmented aria-label="View" value={plansOpen ? 'plans' : invOpen ? 'inventory' : view}
-                                 onChange={(v) => go(v === 'containers' ? 'storage' : 'resources', v === 'plans' ? 'plans' : v === 'inventory' ? 'inventory' : undefined)}
-                                 options={[{value: 'items', label: 'Items'}, {value: 'containers', label: 'Containers'}, ...(guest ? [] : [{value: 'inventory', label: 'Inventory'}, {value: 'plans', label: 'Plans'}])]}/>}/>
+            ]}/>
             {plansOpen ? <Plans/> : invOpen ? <Inventory/> : view === 'containers' ? <Containers go={go}/> : (
                 <div className="pgsplit">
                     <Split id="resources" cls="pgtwo" bp={1100} init={58} min={30}>
@@ -312,5 +317,6 @@ export default function Resources({go}) {
                 </div>
             )}
         </div>
+        </>
     );
 }

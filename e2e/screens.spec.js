@@ -36,7 +36,7 @@ test('Timeline lists what changed, filters to problems and shows an event on the
 
 test('Transport analytics shows routes, stops and where each train spends its time', async ({page}) => {
     const errors = await open(page, '#/trains');
-    await page.getByRole('radiogroup', {name: 'Transport view'}).getByText('Analytics').click();
+    await page.getByRole('tab', {name: 'Analytics'}).click();
     await expect(page.getByText('Median round trip')).toBeVisible();
     await expect(page.getByText('Stops, longest wait first')).toBeVisible();
     await expect(page.getByRole('cell', {name: /Oil Refinery/}).first()).toBeVisible();
