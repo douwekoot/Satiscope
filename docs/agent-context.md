@@ -17,7 +17,7 @@ Solo, Multiplayer, Server and public launch are done. 1.0.0 is released and the 
 - Set your roadmap task's status when you start, get stuck or finish, with the `satiscope-roadmap` skill. Antigravity can't reach the page, so it puts the task id and new status in its workboard post, and Claude updates the page.
 - Bugs found while playing or testing go in `docs/bugs.md`.
 - The weekly untested-features routine is in `docs/test-slot.md`. No new feature thread starts until the last list is ticked.
-- Merges (including into dev), releases, deletes, new public artifacts and anything else public need Douwe's typed OK.
+- Merges (including into dev), releases, deletes, new public artifacts and anything else public need Douwe's OK. Ask with a card that has a yes button. Never ask Douwe to type a phrase.
 - Co-develop. When a choice is unsure, ask Douwe instead of guessing.
 - New pages and sections get a mock-up first. Once a mock-up is approved and ported, later mock-up changes are ported too.
 - Keep tasks small and in one code area. Run `npm test` and `npm run web:build` before reporting done.
@@ -37,7 +37,7 @@ Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or mo
 
 - AGY on Gemini 4 Neon and Hydrogen: UI, design, mock-ups, UI ports, new-feature design and small isolated features.
 - Claude: core, API, security, Multiplayer, data side, coupled work, tests, git and merges. Anything that needs deep knowledge of the codebase and roadmap goes to Claude, since Neon and Hydrogen fell short there.
-- Claude models by task: Sonnet 5.6 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes and repeated packets. Opus 5.6 advises only, with one plan review per task for security, schema and core API changes. A second consult needs Douwe's typed yes.
+- Claude models by task: Sonnet 5.6 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes and repeated packets. Opus 5.6 advises only, with one plan review per task for security, schema and core API changes. A second consult needs Douwe's OK.
 - Review: Sonnet reviews AGY's changes to core code (`src/`, `electron/`, `scripts/`, `build/`, tests, API and security). Douwe checks AGY's UI diffs himself.
 - Tests: AGY runs `npm test` and `npm run web:build` (and `npm run test:e2e` for browser changes) after its changes and says in its report that they passed. Claude does the same for its own changes.
 - Tasks reach AGY through the workboard (`C:\Users\Douwe\Projects\workboard`), tagged by model.
