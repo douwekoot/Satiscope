@@ -99,14 +99,14 @@ Target: 2027-01-29
 
 ### 7. Sharing through satiscope.app
 
-A share can go through satiscope.app's own server and stay at its satiscope.app address. That becomes the default. The Cloudflare tunnel and your own tunnel stay as options. Nothing is built before Douwe has seen what the hosting costs.
+A share can go through satiscope.app's own server and stay at its satiscope.app address. A friend can still view it while the host's PC is off, from the last data stored on the server. That becomes the default. The Cloudflare tunnel and your own tunnel stay as options. Nothing is built before Douwe has seen what the hosting costs.
 
 Target: 2027-01-29
 
 | Id | Task | Done when | Needs |
 |---|---|---|---|
-| relay-plan | Plan sharing through satiscope.app and estimate the hosting cost | A written plan says what passes through the server and what it stores, how it is secured, and whether a share stays up while the host's PC is off. It estimates the monthly cost for a few expected amounts of use, against today's 1 euro cap. Douwe approved the plan and the cost. | |
-| relay-build | Make satiscope.app the default way to share | A friend opens a share through satiscope.app with no tunnel on the host's PC, and its address stays the same. New shares use this by default. Cloudflare and your own tunnel can be picked instead. | relay-plan |
+| relay-plan | Plan sharing through satiscope.app and estimate the hosting cost | A written plan says what passes through the server and what it stores, how it is secured, and how the last data is stored so a share stays viewable while the host's PC is off, including privacy. It estimates the monthly cost for a few expected amounts of use, against today's 1 euro cap. Douwe approved the plan and the cost. | |
+| relay-build | Make satiscope.app the default way to share | A friend opens a share through satiscope.app with no tunnel on the host's PC, and its address stays the same. With the host's PC off, the friend sees the last data. New shares use this by default. Cloudflare and your own tunnel can be picked instead. | relay-plan |
 
 ### 8. Release
 

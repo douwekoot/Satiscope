@@ -62,7 +62,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - A link opens in the browser and offers the app. In the app a friend's factory opens like a normal world picked in the world switcher. No separate window or view: the companion reads its data and the app never loads the friend's page. (2026-12-27)
 - One Sharing switch starts and stops the tunnel too. Start tunnel shows only when the tunnel stopped by itself. (2026-12-29)
 - The Multiplayer page is three cards beside each other: Sharing (the switch, the way to friends as a small drawing, the options), Players and Friends as tables. No map, no shown link address, no tips. A Play time chart was turned down. (2026-12-29)
-- 2.0 adds sharing through satiscope.app's own server, where the share stays. It becomes the default, with Cloudflare or your own tunnel as options. The hosting cost is estimated before any build. Replaces "no relay" of 2026-12-12 and 2026-12-27. (2026-12-30)
+- 2.0 adds sharing through satiscope.app's own server, where the share stays. It becomes the default, with Cloudflare or your own tunnel as options. A share stays viewable while the host's PC is off, from data stored on the server. The hosting cost is estimated before any build. Replaces "no relay" of 2026-12-12 and 2026-12-27. (2026-12-30)
 
 ## Process
 
