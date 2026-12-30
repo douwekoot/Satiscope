@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {parsePlan, syncOps, FILE} from '../scripts/roadmap.js';
 
-const read = () => parsePlan(fs.readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n'));
+const read = () => parsePlan(fs.readFileSync(FILE, 'utf8'));
 
 test('the roadmap can be read: every task is complete and its needs exist', () => {
     const {plan, stages, tasks} = read();
@@ -16,6 +16,12 @@ test('the roadmap can be read: every task is complete and its needs exist', () =
         assert.ok(t.title && t.done, `${t.id} has a title and a done line`);
         for (const n of t.needs) assert.ok(ids.includes(n), `${t.id} needs ${n}, which does not exist`);
     }
+});
+
+test('CRLF line endings give the same plan', () => {
+    const lf = fs.readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n');
+    assert.ok(parsePlan(lf).tasks.length);
+    assert.deepEqual(parsePlan(lf.replace(/\n/g, '\r\n')), parsePlan(lf));
 });
 
 test('no task waits for itself', () => {

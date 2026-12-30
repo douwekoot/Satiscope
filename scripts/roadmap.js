@@ -16,7 +16,8 @@ const section = (md, name) => (md.split(/^## /m).find(s => s.startsWith(name + '
 const bullets = s => [...s.matchAll(/^- (.+)$/gm)].map(m => plain(m[1]));
 const target = s => (s.match(/^Target: (\d{4}-\d{2}-\d{2})$/m) || [])[1] || null;
 
-export function parsePlan(md) {
+export function parsePlan(text) {
+    const md = text.replace(/\r\n/g, '\n'); // a Windows checkout can have CRLF
     const intro = md.split(/^## /m)[0];
     const plan = {
         goal: plain((intro.split(/\n\n/)[1] || '')),
@@ -76,7 +77,7 @@ export function readSaved(files) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-    const parsed = parsePlan(fs.readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n'));
+    const parsed = parsePlan(fs.readFileSync(FILE, 'utf8'));
     const at = process.argv.indexOf('--ops');
     if (at < 0) {
         console.log(JSON.stringify(parsed, null, 1));
