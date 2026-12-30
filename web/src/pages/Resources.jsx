@@ -16,6 +16,7 @@ import {ItemIcon} from '../itemicon.jsx';
 import {C} from '../theme.js';
 import {Figs} from '../parts.jsx';
 import Containers from './Containers.jsx';
+import Inventory from './Inventory.jsx';
 import Plans from './Plans.jsx';
 import ItemHistory from '../itemhistory.jsx';
 
@@ -124,6 +125,7 @@ export default function Resources({go}) {
     const book = useBook();
     const show = new URLSearchParams(window.location.hash.split('?')[1] || '').get('show');
     const plansOpen = show === 'plans' && !guest; // #/resources?show=plans; in the address, since a new address opens the page anew
+    const invOpen = show === 'inventory' && !guest;
     const [scope, setScope] = useStore('sc-res-area', undefined);
     const [filter, setFilter] = useStore('sc-res-filter', 'all');
     const [q, setQ] = useState('');
@@ -298,10 +300,10 @@ export default function Resources({go}) {
                 {k: 'm', label: 'Raw mined', value: `${fmt(Math.round(mined))} /min`},
                 {k: 'i', label: 'In containers', value: fmt(stock)},
                 {k: 'c', label: 'Containers full', value: (live?.storage || []).filter((x) => fullIds.has(x.id)).length, of: ` / ${(live?.storage || []).length}`},
-            ]} extra={<Segmented aria-label="View" value={plansOpen ? 'plans' : view}
-                                 onChange={(v) => go(v === 'containers' ? 'storage' : 'resources', v === 'plans' ? 'plans' : undefined)}
-                                 options={[{value: 'items', label: 'Items'}, {value: 'containers', label: 'Containers'}, ...(guest ? [] : [{value: 'plans', label: 'Plans'}])]}/>}/>
-            {plansOpen ? <Plans/> : view === 'containers' ? <Containers go={go}/> : (
+            ]} extra={<Segmented aria-label="View" value={plansOpen ? 'plans' : invOpen ? 'inventory' : view}
+                                 onChange={(v) => go(v === 'containers' ? 'storage' : 'resources', v === 'plans' ? 'plans' : v === 'inventory' ? 'inventory' : undefined)}
+                                 options={[{value: 'items', label: 'Items'}, {value: 'containers', label: 'Containers'}, ...(guest ? [] : [{value: 'inventory', label: 'Inventory'}, {value: 'plans', label: 'Plans'}])]}/>}/>
+            {plansOpen ? <Plans/> : invOpen ? <Inventory/> : view === 'containers' ? <Containers go={go}/> : (
                 <div className="pgsplit">
                     <Split id="resources" cls="pgtwo" bp={1100} init={58} min={30}>
                         {list}

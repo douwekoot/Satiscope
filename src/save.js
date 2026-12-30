@@ -5,6 +5,9 @@ import path from 'node:path';
 import {Worker} from 'node:worker_threads';
 import {flattenHeights, flattenPath} from './geometry.js';
 import {saveFacts} from './savefacts.js';
+import {progressionFromSaveObjects} from './progression.js';
+import {inventoryFromSaveObjects} from './inventory.js';
+import {fluidsFromSaveObjects} from './fluids.js';
 
 export function defaultSaveDir() {
     const base = process.env.LOCALAPPDATA;
@@ -230,6 +233,9 @@ export async function parseSave(file, time) {
         ...layersFromObjects(objects),
         wires: wireNetsFromObjects(objects),
         facts: saveFacts(objects),
+        progression: progressionFromSaveObjects(objects),
+        inventory: inventoryFromSaveObjects(objects),
+        fluids: fluidsFromSaveObjects(objects),
     };
 }
 

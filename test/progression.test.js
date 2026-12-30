@@ -1,0 +1,149 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {demoProgression, progressionFromSaveObjects, shapeProgression} from '../src/progression.js';
+
+test('shapeProgression normalizes a mod getProgression payload with real phase 4 and Aeronautical Engineering figures', () => {
+    const raw = {
+        SpaceElevator: {
+            CurrentPhase: {Number: 4, Name: 'Propulsion', LastTier: 8},
+            TargetPhase: {Number: 4, Name: 'Propulsion', LastTier: 8},
+            Completed: false,
+            Parts: [
+                {ClassName: 'Desc_SpaceElevatorPart_6_C', Name: 'Assembly Director System', Needed: 500, Delivered: 100, Remaining: 400},
+                {ClassName: 'Desc_SpaceElevatorPart_7_C', Name: 'Magnetic Field Generator', Needed: 500, Delivered: 500, Remaining: 0},
+                {ClassName: 'Desc_SpaceElevatorPart_8_C', Name: 'Thermal Propulsion Rocket', Needed: 250, Delivered: 50, Remaining: 200},
+                {ClassName: 'Desc_SpaceElevatorPart_9_C', Name: 'Nuclear Pasta', Needed: 100, Delivered: 10, Remaining: 90},
+            ],
+        },
+        Hub: {
+            HighestTier: 8,
+            ActiveMilestone: 'Schematic_8-1_C',
+            ShipAtHub: true,
+            ShipReturnSeconds: 0,
+            Milestones: [{
+                ClassName: 'Schematic_8-1_C',
+                Name: 'Aeronautical Engineering',
+                Tier: 8,
+                State: 'Available',
+                IsActive: true,
+                Cost: [
+                    {ClassName: 'Desc_AluminumPlate_C', Name: 'Alclad Aluminum Sheet', Needed: 50, PaidOff: 50, Remaining: 0},
+                    {ClassName: 'Desc_Motor_C', Name: 'Motor', Needed: 100, PaidOff: 40, Remaining: 60},
+                    {ClassName: 'Desc_SteelPlateReinforced_C', Name: 'Encased Industrial Beam', Needed: 200, PaidOff: 100, Remaining: 100},
+                    {ClassName: 'Desc_AluminumCasing_C', Name: 'Aluminum Casing', Needed: 300, PaidOff: 0, Remaining: 300},
+                ],
+                Rewards: [{Type: 'Recipe', ClassName: 'Recipe_Drone_C', Name: 'Drone'}],
+            }],
+        },
+        Mam: {
+            Activated: true,
+            Ongoing: null,
+            CompletedUnclaimed: [],
+            HardDrives: [{Id: 1, Choices: 2, RerollsUsed: 0, Rewards: []}],
+            Trees: [{
+                ClassName: 'Research_AlienTech_C',
+                Name: 'Alien Technology',
+                Unlocked: true,
+                Status: 'Started',
+                Nodes: [{
+                    ClassName: 'n1',
+                    Name: 'SAM Analysis',
+                    State: 'Available',
+                    Coordinates: {X: 0, Y: 0},
+                    Parents: [],
+                    Cost: [{ClassName: 'Desc_SAM_C', Name: 'SAM', Amount: 10}],
+                }],
+            }],
+        },
+        AlternateRecipes: [
+            {ClassName: 'Alt_CastScrew_C', Name: 'Cast Screw', Tier: 1, Unlocked: true, Available: true, Recipes: [{ClassName: 'R_1', Name: 'Screw'}]},
+            {ClassName: 'Alt_Late_C', Name: 'Nitro Rocket Fuel', Tier: 9, Unlocked: false, Available: false, Recipes: [{ClassName: 'R_2', Name: 'Rocket Fuel'}]},
+        ],
+        Collectibles: {
+            Pickups: [{ClassName: 'BP_WAT2_C', Total: 298, Remaining: 250, Collected: 48}],
+            DropPods: {Total: 118, Looted: 12, Remaining: 106},
+        },
+    };
+    const out = shapeProgression(raw, {
+        source: 'mod',
+        rates: {'Assembly Director System': 4, 'Motor': 10},
+        have: {SAM: 25},
+    });
+    assert.equal(out.source, 'mod');
+    assert.equal(out.estimated, false);
+    assert.deepEqual(out.missing, []);
+    assert.deepEqual(out.spaceElevator.parts.map((p) => p.needed), [500, 500, 250, 100]);
+    assert.equal(out.spaceElevator.parts[0].rate, 4);
+    assert.equal(out.spaceElevator.parts[2].rate, null);
+    assert.deepEqual(out.hub.milestones[0].cost.map((c) => c.needed), [50, 100, 200, 300]);
+    assert.equal(out.hub.milestones[0].cost[1].rate, 10);
+    assert.equal(out.mam.trees[0].nodes[0].cost[0].have, 25);
+    assert.equal(out.alternateRecipes[0].later, false);
+    assert.equal(out.alternateRecipes[1].later, true);
+    assert.equal(out.collectibles.find((c) => c.key === 'mercer').found, 48);
+    assert.equal(out.collectibles.find((c) => c.key === 'drive').found, 12);
+    assert.equal(out.collectibles.find((c) => c.key === 'blue').found, null);
+});
+
+test('progressionFromSaveObjects never invents 0 for unknown save fields', () => {
+    const objects = [
+        {
+            typePath: '/Script/FactoryGame.FGGamePhaseManager',
+            properties: {
+                mCurrentGamePhase: {value: {pathName: '/Game/GP_Project_Assembly_Phase_4.GP_Project_Assembly_Phase_4'}},
+                mTargetGamePhase: {value: {pathName: '/Game/GP_Project_Assembly_Phase_4.GP_Project_Assembly_Phase_4'}},
+                mTargetGamePhasePaidOffCosts: {
+                    values: [{properties: {ItemClass: {value: {pathName: 'Desc_SpaceElevatorPart_6_C'}}, Amount: {value: 120}}}],
+                },
+                mIsGameCompleted: {value: false},
+            },
+        },
+        {
+            typePath: '/Script/FactoryGame.FGSchematicManager',
+            properties: {
+                mActiveSchematic: {value: {pathName: '/Game/Schematic_8-1_C.Schematic_8-1_C'}},
+                mPurchasedSchematics: {values: [{pathName: 'Schematic_1-1_C'}, {pathName: 'Schematic_Alternate_CastScrew_C'}]},
+            },
+        },
+        {
+            typePath: '/Script/FactoryGame.FGScannableSubsystem',
+            properties: {
+                mDestroyedPickups: {values: ['a', 'b', 'c']},
+                mLootedDropPods: {values: ['p1', 'p2']},
+            },
+        },
+    ];
+    const raw = progressionFromSaveObjects(objects);
+    const out = shapeProgression(raw, {source: 'save', saveTime: 1700000000000});
+    assert.equal(out.estimated, true);
+    assert.equal(out.spaceElevator.currentPhase.number, 4);
+    assert.equal(out.spaceElevator.parts[0].delivered, 120);
+    assert.equal(out.spaceElevator.parts[0].needed, null);
+    assert.equal(out.spaceElevator.parts[0].remaining, null);
+    assert.ok(out.missing.includes('mam'));
+    assert.equal(out.collectibles.find((c) => c.key === 'drive').found, 2);
+    assert.equal(out.collectibles.find((c) => c.key === 'mercer').found, null);
+    assert.equal(out.collectiblesExtra.pickupsDestroyedTotal, 3);
+    assert.equal(out.alternateRecipes.length, 1);
+    assert.equal(out.alternateRecipes[0].unlocked, true);
+});
+
+test('shapeProgression reports all sections missing when raw is null', () => {
+    const out = shapeProgression(null, {source: 'save'});
+    assert.equal(out.spaceElevator, null);
+    assert.equal(out.hub, null);
+    assert.equal(out.mam, null);
+    assert.equal(out.alternateRecipes, null);
+    assert.equal(out.collectibles, null);
+    assert.equal(out.missing.length, 5);
+});
+
+test('demoProgression returns a complete valid shaped object', () => {
+    const d = demoProgression();
+    assert.equal(d.source, 'demo');
+    assert.deepEqual(d.missing, []);
+    assert.equal(d.spaceElevator.currentPhase.number, 3);
+    assert.ok(d.hub.milestones.some((m) => m.isActive));
+    assert.ok(d.alternateRecipes.some((a) => a.later));
+    assert.equal(d.collectibles.length, 6);
+});

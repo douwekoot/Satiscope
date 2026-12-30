@@ -11,6 +11,9 @@ import {sameFloor} from './levels.js';
 import {areasOf, stockList, phasesOf, StorageWatch} from './areas.js';
 import {cleanPlans, comparePlans, parseSft} from './sftplan.js';
 import {resourcesOf, checkNeeds, whereItem} from './resources.js';
+import {demoProgression, shapeProgression} from './progression.js';
+import {demoInventory, shapeInventory} from './inventory.js';
+import {analyzeFluids, demoFluids} from './fluids.js';
 import {USER_DIR, saveSetting} from './config.js';
 import {ALERT_DEFAULTS, cleanAlertSettings} from './alerts.js';
 import {HISTORY_DEFAULTS, cleanHistorySettings} from './history.js';
@@ -330,6 +333,13 @@ export class CompanionServer {
         this.staticJsonOf = null;
         this.keptStatic = null;
         this.cacheWrittenAt = 0;
+        this.modProgression = null;
+        this.saveProgression = null;
+        this.modInventory = null;
+        this.saveInventory = null;
+        this.modFluids = null;
+        this.saveFluids = null;
+        this.fluidsResult = null;
         if (this.live?.sink) delete this.live.sink.asOf;
         if (!this.online) {
             Object.assign(this, {live: null, health: null, summaryText: '', cached: null, save: null, areaCtx: null});
@@ -442,6 +452,13 @@ export class CompanionServer {
         this.staticGen++;
         this.memoryWorld = null;
         this.playedWorld = null;
+        this.modProgression = null;
+        this.saveProgression = null;
+        this.modInventory = null;
+        this.saveInventory = null;
+        this.modFluids = null;
+        this.saveFluids = null;
+        this.fluidsResult = null;
     }
 
     updateSnapshot(snapshot, summaryText, health = null, extra = {}) {
@@ -669,6 +686,9 @@ export class CompanionServer {
         // Game not running: fall back to the newest save, if a loader is configured.
         if (this.loadSave) {
             let s = await this.loadSave();
+            if (s?.progression) this.saveProgression = {data: s.progression, time: s.time ?? null};
+            if (s?.inventory) this.saveInventory = {data: s.inventory, time: s.time ?? null};
+            if (s?.fluids) this.saveFluids = {data: s.fluids, time: s.time ?? null};
             if (!this.online) s = await this.#offlineState(s);
             this.static = this.withCachedStatic(s.static, this.health?.world);
             this.staticRaw = {};
@@ -1064,6 +1084,116 @@ export class CompanionServer {
         return json(res, {plans: comparePlans(plans, items, this.recipes), source: plans, live: !!live?.factories});
     }
 
+    // GET /api/fluids: analyzed pipe networks, problems, buffers, pumps and balance (src/fluids.js).
+    // Walks the pipe graph once per new raw answer (cached by reference + areas), not per page view.
+    async #getFluids(res) {
+        if (this.mode === 'demo' && this.source?.current !== 'mod') {
+            return json(res, demoFluids());
+        }
+        const live = this.shown.live;
+        const areas = live?.areas ?? [];
+        const balance = live?.factories
+            ? resourcesOf(live, areas).items.filter((i) => i.fluid || /Water|Oil|Fuel|Gas|Acid|Alumina|Residue/i.test(i.name))
+            : [];
+        if (this.source?.current === 'mod') {
+            const now = Date.now();
+            if (!this.modFluids || now - this.modFluids.at > 5000) {
+                try {
+                    const data = await this.fetchFn('getFluids', {host: this.frmHost, timeoutMs: 8000});
+                    this.modFluids = {at: now, data};
+                    this.fluidsResult = null; // new answer: walk the graph once
+                } catch {
+                    if (!this.modFluids) return json(res, {error: 'Fluid data is not ready yet'}, 503);
+                }
+            }
+            if (!this.fluidsResult || this.fluidsResult.ref !== this.modFluids.data || this.fluidsResult.areas !== areas) {
+                this.fluidsResult = {
+                    ref: this.modFluids.data,
+                    areas,
+                    value: analyzeFluids(this.modFluids.data, {source: 'mod', areas, balance, factories: live?.factories ?? []}),
+                };
+            }
+            return json(res, this.fluidsResult.value);
+        }
+        if (this.saveFluids?.data) {
+            if (!this.fluidsResult || this.fluidsResult.ref !== this.saveFluids.data || this.fluidsResult.areas !== areas) {
+                this.fluidsResult = {
+                    ref: this.saveFluids.data,
+                    areas,
+                    value: analyzeFluids(this.saveFluids.data, {source: 'save', areas, balance, factories: live?.factories ?? []}),
+                };
+            }
+            return json(res, this.fluidsResult.value);
+        }
+        return json(res, {error: 'No fluid data available yet'}, 503);
+    }
+
+    // GET /api/inventory: ordered player slots, equipment and Dimensional Depot (src/inventory.js).
+    // Private to the host: never exposed on src/share.js.
+    async #getInventory(res) {
+        if (this.mode === 'demo' && this.source?.current !== 'mod') {
+            return json(res, demoInventory());
+        }
+        if (this.source?.current === 'mod') {
+            const now = Date.now();
+            if (!this.modInventory || now - this.modInventory.at > 2000) {
+                try {
+                    const [players, depot] = await Promise.all([
+                        this.fetchFn('getPlayer', {host: this.frmHost, timeoutMs: 5000}),
+                        this.fetchFn('getCentralStorage', {host: this.frmHost, timeoutMs: 5000}),
+                    ]);
+                    this.modInventory = {at: now, players, depot};
+                } catch {
+                    if (!this.modInventory) return json(res, {error: 'Inventory data is not ready yet'}, 503);
+                }
+            }
+            return json(res, shapeInventory(this.modInventory.players, this.modInventory.depot, {
+                source: 'mod',
+                lastSeen: this.players?.info?.(this.health?.world) ?? null,
+            }));
+        }
+        if (this.saveInventory?.data) {
+            return json(res, shapeInventory(this.saveInventory.data.players, this.saveInventory.data.depot, {
+                source: 'save',
+                saveTime: this.saveInventory.time,
+            }));
+        }
+        return json(res, {error: 'No inventory data available yet'}, 503);
+    }
+
+    // GET /api/progression: Space Elevator, HUB milestones, MAM, alternate recipes and collectibles (src/progression.js).
+    // Mod-first when active (cached 5 s), else from the loaded save, else demo payload in --demo mode. Host-only.
+    async #getProgression(res) {
+        const live = this.shown.live;
+        const rates = {};
+        if (live?.factories) {
+            for (const it of resourcesOf(live, live.areas).items) rates[it.name] = it.made;
+        }
+        if (this.mode === 'demo' && this.source?.current !== 'mod') {
+            return json(res, demoProgression());
+        }
+        if (this.source?.current === 'mod') {
+            const now = Date.now();
+            if (!this.modProgression || now - this.modProgression.at > 5000) {
+                try {
+                    const data = await this.fetchFn('getProgression', {host: this.frmHost, timeoutMs: 5000});
+                    this.modProgression = {at: now, data};
+                } catch {
+                    if (!this.modProgression) return json(res, {error: 'Progression data is not ready yet'}, 503);
+                }
+            }
+            return json(res, shapeProgression(this.modProgression.data, {source: 'mod', rates}));
+        }
+        if (this.saveProgression?.data) {
+            return json(res, shapeProgression(this.saveProgression.data, {
+                source: 'save',
+                rates: Object.keys(rates).length ? rates : null,
+                saveTime: this.saveProgression.time,
+            }));
+        }
+        return json(res, {error: 'No progression data available yet'}, 503);
+    }
+
     // GET /api/forecast: rule-based power and battery outlook from the last windowMin of history plus the live Summary.
     // GET /api/resources: flows and stock per item for the world, each area and floor. With `need=Name:amount` and/or
     // `rate=Name:perMin` (repeatable) and optional `area`, `floor`: the shortfall check (src/resources.js).
@@ -1399,6 +1529,9 @@ export class CompanionServer {
         }
         if (p === '/api/forecast') return this.#getForecast(res);
         if (p === '/api/resources') return this.#getResources(url, res);
+        if (p === '/api/progression') return this.#getProgression(res);
+        if (p === '/api/inventory') return this.#getInventory(res);
+        if (p === '/api/fluids') return this.#getFluids(res);
         if (p === '/api/flow') return this.#getFlow(url, res);
         if (p === '/api/suggest') return this.#getSuggest(url, res);
         if (p === '/api/recipes') return json(res, {recipes: this.recipes.machineRecipes()});

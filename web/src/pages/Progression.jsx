@@ -1,0 +1,600 @@
+// Progression page (approved version 8 design): Space Elevator, HUB milestones, MAM research, collectibles, and alternate recipes.
+// Reads GET /api/progression (src/progression.js). Figures a save cannot give stay absent and are explained in plain words.
+import {useEffect, useMemo, useState} from 'react';
+import {Alert, Button, Card, Empty, Flex, Input, Segmented, Switch} from 'antd';
+import {AimOutlined, CheckOutlined, LockFilled, SearchOutlined} from '@ant-design/icons';
+import {fmt} from '../common.jsx';
+import {C} from '../theme.js';
+import {Tabler} from '../tabler.jsx';
+import {useCompanion} from '../companion.jsx';
+import './progression.css';
+
+const PHASE_OF = {3: 1, 4: 1, 5: 2, 6: 2, 7: 3, 8: 3, 9: 4};
+
+const eta = (min) => {
+    const m = Math.max(1, Math.round(min));
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+};
+
+const secText = (sec) => {
+    const s = Math.max(0, Math.round(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m ? `${m} min${r ? ` ${r} s` : ''}` : `${r} s`;
+};
+
+const initials = (name) => {
+    const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+    return (parts.length >= 2 ? parts[0][0] + parts[1][0] : (parts[0] || '?').slice(0, 2)).toUpperCase();
+};
+
+/** Item tile matching the game's light square. Falls back to initials when no icon is cached locally. */
+function Pic({name, state, size = 36}) {
+    const guest = !!useCompanion()?.guest;
+    const [failed, setFailed] = useState(false);
+    useEffect(() => setFailed(false), [name]);
+    const showImg = !guest && name && !failed;
+    return (
+        <div className={`pg-pic${state === 'locked' ? ' dim' : ''}`}>
+            {showImg ? (
+                <img src={`/api/icon/${encodeURIComponent(name)}`} alt="" width={size} height={size}
+                     loading="lazy" onError={() => setFailed(true)}/>
+            ) : (
+                <span className="pg-pic-fb" aria-hidden="true">{initials(name)}</span>
+            )}
+            {state === 'done' ? <span className="pg-bdg"><CheckOutlined aria-label="Done"/></span> : null}
+            {state === 'locked' ? <span className="pg-bdg"><LockFilled aria-label="Locked"/></span> : null}
+        </div>
+    );
+}
+
+function Bar({got, need, slow}) {
+    if (got === null || got === undefined || !need) return <div className="pg-bar" role="progressbar" aria-label="Unknown"/>;
+    const pct = Math.min(100, Math.max(0, (got / need) * 100));
+    return (
+        <div className={`pg-bar${pct >= 100 ? ' full' : slow ? ' slow' : ''}`}
+             role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+            <i style={{width: `${pct}%`}}/>
+        </div>
+    );
+}
+
+function slowestOf(list, gotKey) {
+    const open = (list ?? []).filter((p) => p.needed !== null && p[gotKey] !== null && p[gotKey] < p.needed);
+    if (!open.length) return null;
+    const t = (p) => (p.rate > 0 ? (p.needed - p[gotKey]) / p.rate : p.rate === 0 ? Infinity : -1);
+    const ranked = [...open].sort((a, b) => t(b) - t(a));
+    return t(ranked[0]) < 0 ? null : ranked[0];
+}
+
+function Elevator({se, est}) {
+    if (!se) {
+        return (
+            <Card size="small" title="Space Elevator">
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No Space Elevator data yet."/>
+            </Card>
+        );
+    }
+    const phase = se.targetPhase ?? se.currentPhase;
+    const num = phase?.number ?? 1;
+    const slow = slowestOf(se.parts, 'delivered');
+    const time = !slow ? null : slow.rate > 0 ? `${est ? '~' : ''}${eta((slow.needed - slow.delivered) / slow.rate)}` : 'Not being made';
+    return (
+        <Card size="small" className="pg-flush" title="Space Elevator">
+            <div className="pg-elev">
+                <div className="pg-monitor">
+                    <div className="pg-monitor-icon" aria-hidden="true">
+                        <Tabler name="arrow-bar-up" size={56} stroke={1.4}/>
+                    </div>
+                    <div className="pg-phases" role="img" aria-label={`Phase ${num} of 5`}>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                            <span key={n} className={n < num || se.completed ? 'ok' : n === num ? 'on' : ''}>
+                                {n < num || se.completed ? <CheckOutlined/> : n}
+                            </span>
+                        ))}
+                    </div>
+                </div>
+                <div className="pg-elev-r">
+                    <div className="pg-elev-h">
+                        <h2 className="pg-big">{phase ? `Phase ${phase.number}: ${phase.name}` : 'Space Elevator'}</h2>
+                        {se.completed || !time ? null : (
+                            <div className="pg-big num" style={{color: C.orange}}>
+                                {time === 'Not being made' ? time : `${time} left`}
+                            </div>
+                        )}
+                    </div>
+                    {se.parts?.length ? (
+                        <div className="pg-parts">
+                            {se.parts.map((p) => {
+                                const done = p.needed !== null && p.delivered !== null && p.delivered >= p.needed;
+                                const isSlow = slow && p.name === slow.name && p.className === slow.className;
+                                const left = p.needed !== null && p.delivered !== null ? p.needed - p.delivered : null;
+                                return (
+                                    <div key={p.className || p.name} className={`pg-part${isSlow ? ' slow' : ''}`}>
+                                        <Pic name={p.name} state={done ? 'done' : null}/>
+                                        <span className="pg-nm">{p.name}</span>
+                                        <Bar got={p.delivered} need={p.needed} slow={isSlow}/>
+                                        <div className="pg-row num">
+                                            <span>
+                                                {p.delivered !== null ? fmt(p.delivered) : '—'}
+                                                {p.needed !== null ? <span className="sub"> / {fmt(p.needed)}</span> : null}
+                                            </span>
+                                            <span style={{color: isSlow ? C.orange : C.text2}}>
+                                                {done || left === null ? null
+                                                    : p.rate > 0 ? `${fmt(p.rate, 1).replace(/\.0$/, '')} /min, ${eta(left / p.rate)}`
+                                                        : p.rate === 0 ? 'Stopped' : null}
+                                            </span>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <span className="sub">{se.completed ? 'All phases completed.' : 'This save does not list the parts needed for this phase.'}</span>
+                    )}
+                </div>
+            </div>
+        </Card>
+    );
+}
+
+function Hub({hub, est}) {
+    if (!hub) {
+        return (
+            <Card size="small" title="HUB milestones">
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No HUB milestone data yet."/>
+            </Card>
+        );
+    }
+    const openTier = hub.highestTier ?? 0;
+    const active = hub.milestones.find((m) => m.isActive) ?? null;
+    const activeTier = active?.tier ?? (hub.highestTier !== null ? hub.highestTier : null);
+    const tierMilestones = activeTier !== null
+        ? hub.milestones.filter((m) => m.tier === activeTier)
+        : hub.milestones;
+    const slow = slowestOf(active?.cost, 'paidOff');
+    const headerEta = !slow ? null : slow.rate > 0 ? `${est ? '~' : ''}${eta((slow.needed - slow.paidOff) / slow.rate)} left` : 'Stopped';
+    return (
+        <Card size="small" className="pg-flush" title="HUB milestones" extra={headerEta ? <span className="sub num">{headerEta}</span> : null}>
+            <div className="pg-tiers" style={tierMilestones.length ? undefined : {paddingBottom: 12}}>
+                {Array.from({length: 10}, (_, n) => {
+                    const lock = hub.highestTier !== null && n > openTier;
+                    const on = activeTier !== null && n === activeTier;
+                    const done = hub.highestTier !== null && activeTier !== null && n < activeTier;
+                    return (
+                        <div key={n} className={`pg-tier${on ? ' on' : lock ? ' lock' : ''}`}>
+                            <small>
+                                {lock ? <LockFilled aria-label="Locked"/> : done ? <CheckOutlined aria-label="Done"/> : 'Tier'}
+                            </small>
+                            <b>{n}</b>
+                            {lock && PHASE_OF[n] ? <small>Phase {PHASE_OF[n]}</small> : null}
+                        </div>
+                    );
+                })}
+            </div>
+            {tierMilestones.length ? (
+                <>
+                    <div className="pg-miles">
+                        {tierMilestones.map((m) => {
+                            const purchased = m.state === 'Purchased';
+                            return (
+                                <div key={m.className || m.name} aria-current={m.isActive ? 'step' : undefined}
+                                     className={`pg-mile${m.isActive ? ' on' : purchased ? ' ok' : ''}`}>
+                                    <span>{m.name}</span>
+                                    {purchased ? <span className="pg-bdg"><CheckOutlined aria-label="Unlocked"/></span> : null}
+                                </div>
+                            );
+                        })}
+                    </div>
+                    {active && (active.cost?.length || active.rewards?.length) ? (
+                        <div className="pg-hubb">
+                            <div className="pg-well">
+                                <h4>Cost</h4>
+                                {active.cost?.length ? (
+                                    <div className="pg-costs">
+                                        {active.cost.map((c) => {
+                                            const done = c.needed !== null && c.paidOff !== null && c.paidOff >= c.needed;
+                                            const isSlow = slow && c.name === slow.name && c.className === slow.className;
+                                            const left = c.needed !== null && c.paidOff !== null ? c.needed - c.paidOff : null;
+                                            return (
+                                                <div key={c.className || c.name} className={`pg-cost${isSlow ? ' slow' : ''}`}>
+                                                    <Pic name={c.name} state={done ? 'done' : null}/>
+                                                    <div>
+                                                        <span style={{fontWeight: 500}}>{c.name}</span>
+                                                        <Bar got={c.paidOff} need={c.needed} slow={isSlow}/>
+                                                        <div className="pg-row num">
+                                                            <span>
+                                                                {c.paidOff !== null ? fmt(c.paidOff) : '—'}
+                                                                {c.needed !== null ? <span className="sub"> / {fmt(c.needed)}</span> : null}
+                                                            </span>
+                                                            <span className={isSlow ? 'pg-hold' : 'sub'}>
+                                                                {done || left === null ? null
+                                                                    : c.rate > 0 ? `${est ? '~' : ''}${eta(left / c.rate)} left`
+                                                                        : c.rate === 0 ? 'Stopped' : null}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ) : <div style={{padding: 12}}><span className="sub">No milestone cost recorded.</span></div>}
+                            </div>
+                            <div className="pg-well">
+                                <h4>Rewards</h4>
+                                {active.rewards?.length ? (
+                                    <div className="pg-rews">
+                                        {active.rewards.map((r, i) => (
+                                            <div key={`${r.name || r.className || i}`} className="pg-rew">
+                                                <Pic name={r.name || r.type}/>
+                                                <span>{(r.name || r.type).replace(' (FICSIT)', '')}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : <div style={{padding: 12}}><span className="sub">Rewards are only shown while the game runs with SatiscopeLink.</span></div>}
+                            </div>
+                        </div>
+                    ) : null}
+                </>
+            ) : null}
+        </Card>
+    );
+}
+
+const fitTree = () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (w <= 1100) return {PX: 76, PY: 74, N: 52};
+    const W = Math.max(360, w - 690);
+    const H = Math.max(260, h - (h < 820 ? 350 : 410));
+    const N = Math.max(44, Math.floor(Math.min(68, W / 9.5, H / 6.5)));
+    return {N, PX: Math.floor(Math.min(N * 1.65, W / 6)), PY: Math.floor(Math.min(N * 1.5, H / 5))};
+};
+
+function useTreeSize() {
+    const [size, setSize] = useState(fitTree);
+    useEffect(() => {
+        const f = () => setSize(fitTree());
+        window.addEventListener('resize', f);
+        return () => window.removeEventListener('resize', f);
+    }, []);
+    return size;
+}
+
+const nodeStateKey = (n) => {
+    const st = String(n?.state || '').toLowerCase();
+    if (st === 'researched' || st === 'completed' || st === 'done') return 'done';
+    if (st === 'locked') return 'locked';
+    const hasAll = (n?.cost ?? []).every((c) => c.have === null || c.amount === null || c.have >= c.amount);
+    const knowsAny = (n?.cost ?? []).some((c) => c.have !== null);
+    if (st === 'available' || st === 'ready') return knowsAny && !hasAll ? 'short' : 'ready';
+    return 'locked';
+};
+
+function Mam({mam, est}) {
+    const trees = mam?.trees ?? [];
+    const [treeIdx, setTreeIdx] = useState(0);
+    const tree = trees[treeIdx] ?? trees[0] ?? null;
+    const nodes = tree?.nodes ?? [];
+    const [selKey, setSelKey] = useState(null);
+    const {PX, PY, N} = useTreeSize();
+
+    const layoutNodes = useMemo(() => {
+        if (!nodes.length) return [];
+        const hasCoords = nodes.every((n) => n.coordinates && Number.isFinite(n.coordinates.x) && Number.isFinite(n.coordinates.y));
+        if (hasCoords) {
+            const minX = Math.min(...nodes.map((n) => n.coordinates.x));
+            const minY = Math.min(...nodes.map((n) => n.coordinates.y));
+            const xs = [...new Set(nodes.map((n) => n.coordinates.x - minX))].sort((a, b) => a - b);
+            const ys = [...new Set(nodes.map((n) => n.coordinates.y - minY))].sort((a, b) => a - b);
+            const xMap = new Map(xs.map((v, i) => [v, i]));
+            const yMap = new Map(ys.map((v, i) => [v, i]));
+            return nodes.map((n) => ({
+                ...n,
+                gx: xMap.get(n.coordinates.x - minX) ?? 0,
+                gy: yMap.get(n.coordinates.y - minY) ?? 0,
+            }));
+        }
+        return nodes.map((n, i) => ({...n, gx: i % 5, gy: Math.floor(i / 5)}));
+    }, [nodes]);
+
+    if (!mam) {
+        return (
+            <Card size="small" title="MAM research">
+                <span className="sub">No MAM data available. The rest of this page is shown.</span>
+            </Card>
+        );
+    }
+    if (!mam.activated && !trees.length) {
+        return (
+            <Card size="small" title="MAM research">
+                <span className="sub">No MAM yet. The Field Research milestone in Tier 1 unlocks it.</span>
+            </Card>
+        );
+    }
+
+    const sel = layoutNodes.find((n) => (n.className || n.name) === selKey)
+        ?? layoutNodes.find((n) => nodeStateKey(n) === 'ready')
+        ?? layoutNodes[0]
+        ?? null;
+    const byId = new Map(layoutNodes.map((n) => [n.className || n.name, n]));
+    const maxGX = layoutNodes.length ? Math.max(...layoutNodes.map((n) => n.gx)) : 0;
+    const maxGY = layoutNodes.length ? Math.max(...layoutNodes.map((n) => n.gy)) : 0;
+    const readyDrives = mam.hardDrives?.length ?? 0;
+    const ongoing = mam.ongoing;
+    const drivePct = ongoing?.durationSeconds && ongoing?.timeLeftSeconds !== null
+        ? Math.min(100, Math.max(0, ((ongoing.durationSeconds - ongoing.timeLeftSeconds) / ongoing.durationSeconds) * 100))
+        : null;
+
+    const selState = sel ? nodeStateKey(sel) : null;
+    const stateLabel = {
+        done: 'Researched',
+        ready: 'Ready to start',
+        short: 'Not enough items',
+        locked: 'Locked',
+    };
+
+    return (
+        <Card size="small" className="pg-flush pg-research-card" title="MAM research">
+            {(ongoing || readyDrives > 0) ? (
+                <div className="pg-ana">
+                    <Pic name="Hard Drive"/>
+                    <div>
+                        <div className="pg-row">
+                            <span style={{fontWeight: 500}}>
+                                {readyDrives > 0 && !ongoing ? 'Hard drive analysed' : `Analysing ${ongoing?.name || 'research'}`}
+                            </span>
+                            <span className="num" style={readyDrives > 0 ? {color: C.orange} : undefined}>
+                                {readyDrives > 0 && !ongoing
+                                    ? `${readyDrives} ${readyDrives === 1 ? 'drive' : 'drives'} ready to pick`
+                                    : ongoing?.timeLeftSeconds !== null
+                                        ? `${est ? 'About ' : ''}${secText(ongoing.timeLeftSeconds)} left`
+                                        : 'In progress'}
+                            </span>
+                        </div>
+                        <Bar got={readyDrives > 0 && !ongoing ? 100 : drivePct} need={100}/>
+                    </div>
+                </div>
+            ) : null}
+            <div className="pg-mam">
+                <div className="pg-trees" role="tablist" aria-label="Research trees">
+                    {trees.map((t, idx) => {
+                        const total = t.nodes?.length ?? 0;
+                        const done = (t.nodes ?? []).filter((n) => nodeStateKey(n) === 'done').length;
+                        return (
+                            <button key={t.className || t.name} type="button" role="tab"
+                                    aria-selected={idx === treeIdx}
+                                    className={`${idx === treeIdx ? 'on' : ''}${t.unlocked ? '' : ' un'}`}
+                                    onClick={() => { setTreeIdx(idx); setSelKey(null); }}>
+                                <span>{t.name}</span>
+                                {total ? <span className="num" style={{flex: 'none'}}>{done}/{total}</span> : null}
+                            </button>
+                        );
+                    })}
+                </div>
+                <div className="pg-treebox">
+                    {layoutNodes.length ? (
+                        <>
+                            <div className="pg-tree" style={{width: maxGX * PX + N, height: maxGY * PY + N, '--n': `${N}px`}}>
+                                <svg width="100%" height="100%" aria-hidden="true">
+                                    {layoutNodes.flatMap((n) => (n.parents ?? []).map((pid) => {
+                                        const parent = byId.get(pid);
+                                        if (!parent) return null;
+                                        const x1 = parent.gx * PX + N;
+                                        const y1 = parent.gy * PY + N / 2;
+                                        const x2 = n.gx * PX;
+                                        const y2 = n.gy * PY + N / 2;
+                                        const mid = (x1 + x2) / 2;
+                                        return (
+                                            <path key={`${pid}-${n.className || n.name}`} fill="none" strokeWidth="4"
+                                                  stroke={nodeStateKey(parent) === 'done' ? '#8f8f94' : '#3d3d42'}
+                                                  d={`M${x1} ${y1}H${mid}V${y2}H${x2}`}/>
+                                        );
+                                    }))}
+                                </svg>
+                                {layoutNodes.map((n) => {
+                                    const st = nodeStateKey(n);
+                                    const key = n.className || n.name;
+                                    const isSel = sel && (sel.className || sel.name) === key;
+                                    return (
+                                        <button key={key} type="button"
+                                                className={`pg-node ${st}${isSel ? ' sel' : ''}`}
+                                                aria-pressed={isSel}
+                                                aria-label={`${n.name}, ${stateLabel[st].toLowerCase()}`}
+                                                style={{left: n.gx * PX, top: n.gy * PY}}
+                                                onClick={() => setSelKey(key)}>
+                                            <Pic name={n.name} state={st === 'locked' ? 'locked' : null}/>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <div className="pg-legend">
+                                <span><i/>Researched</span>
+                                <span><i className="r"/>Ready to start</span>
+                                <span><i className="s"/>Not enough items</span>
+                                <span><i className="l"/><LockFilled/> Locked</span>
+                            </div>
+                        </>
+                    ) : (
+                        <span className="sub">Node details are shown while the game runs with SatiscopeLink.</span>
+                    )}
+                </div>
+                <div className="pg-nodeinfo">
+                    {sel ? (
+                        <>
+                            <Pic name={sel.name}/>
+                            <div>
+                                <div style={{fontSize: 15, fontWeight: 500}}>{sel.name}</div>
+                                <span style={{color: selState === 'ready' ? C.orange : C.text3}}>
+                                    {stateLabel[selState]}
+                                </span>
+                            </div>
+                            {sel.cost?.length ? (
+                                <div>
+                                    <div className="sub" style={{marginBottom: 6}}>Cost</div>
+                                    <div className="pg-minis">
+                                        {sel.cost.map((c) => (
+                                            <div key={c.name} className="pg-mini">
+                                                <Pic name={c.name}/>
+                                                <span className="num">
+                                                    {selState === 'done' || c.have === null
+                                                        ? fmt(c.amount)
+                                                        : <>{fmt(c.have)} <span className="sub">/ {fmt(c.amount)}</span></>}
+                                                </span>
+                                                <span className="sub">{c.name}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ) : null}
+                        </>
+                    ) : <span className="sub">Select a tree to inspect it.</span>}
+                </div>
+            </div>
+        </Card>
+    );
+}
+
+function Recipes({alts}) {
+    const [later, setLater] = useState(false);
+    const [filter, setFilter] = useState('all');
+    const [q, setQ] = useState('');
+    if (!alts) {
+        return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No alternate recipe data yet."/></Card>;
+    }
+    const pool = alts.filter((a) => later || !a.later);
+    const got = pool.filter((a) => a.unlocked).length;
+    const ql = q.trim().toLowerCase();
+    const rows = pool.filter((a) => (filter === 'all' || a.unlocked === (filter === 'unlocked'))
+        && (!ql || `${a.name} ${a.output ?? ''}`.toLowerCase().includes(ql)));
+    const hidden = alts.filter((a) => a.later).length;
+    return (
+        <Card size="small" className="pg-altcard" title={
+            <Flex align="center" gap={12} wrap>
+                <Input size="small" prefix={<SearchOutlined/>} placeholder="Search recipe or item"
+                       aria-label="Search recipe or item" value={q} onChange={(e) => setQ(e.target.value)}
+                       allowClear style={{width: 220}}/>
+                <Segmented size="small" value={filter} onChange={setFilter} aria-label="Filter recipes"
+                           options={[
+                               {value: 'all', label: `All ${pool.length}`},
+                               {value: 'unlocked', label: `Unlocked ${got}`},
+                               {value: 'locked', label: `Locked ${pool.length - got}`},
+                           ]}/>
+                {hidden ? (
+                    <Flex component="label" align="center" gap={8} style={{marginLeft: 'auto', fontSize: 12, color: C.text2}}>
+                        <Switch size="small" checked={later} onChange={setLater} aria-label="Show later tiers"/>
+                        Show later tiers ({hidden})
+                    </Flex>
+                ) : null}
+            </Flex>
+        }>
+            {rows.length ? (
+                <div className="pg-alts" tabIndex={0} role="region" aria-label="Alternate recipes">
+                    {rows.map((a) => (
+                        <div key={a.className || a.name} className={`pg-alt${a.unlocked ? '' : ' lock'}`}>
+                            <Pic name={a.output || a.name} state={a.unlocked ? 'done' : 'locked'}/>
+                            <div style={{minWidth: 0}}>
+                                <div className="pg-nm">{a.name}</div>
+                                {!a.unlocked && a.tier !== null ? <div className="sub">Tier {a.tier}</div> : null}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            ) : <div style={{padding: 20}}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No recipe matches."/></div>}
+        </Card>
+    );
+}
+
+export default function Progression({go}) {
+    const [view, setView] = useState('milestones');
+    const [data, setData] = useState(null);
+    const [err, setErr] = useState(null);
+
+    useEffect(() => {
+        let on = true;
+        const load = () => fetch('/api/progression')
+            .then(async (r) => {
+                if (!r.ok) {
+                    const d = await r.json().catch(() => ({}));
+                    throw new Error(d.error || `HTTP ${r.status}`);
+                }
+                return r.json();
+            })
+            .then((d) => { if (on) { setData(d); setErr(null); } })
+            .catch((e) => { if (on) setErr(e.message); });
+        load();
+        const id = setInterval(load, 10000);
+        return () => { on = false; clearInterval(id); };
+    }, []);
+
+    if (err && !data) {
+        return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Could not load progression: ${err}.`}/></Card>;
+    }
+    if (!data) {
+        return <Card size="small" loading/>;
+    }
+
+    const est = !!data.estimated;
+    const partialNote = data.source === 'save'
+        ? 'Showing what the save holds. Some details only appear while the game runs with SatiscopeLink.'
+        : data.missing?.length
+            ? `Some progression sections are missing (${data.missing.join(', ')}).`
+            : null;
+
+    return (
+        <div className="pg-root">
+            <nav className="pg-views" aria-label="Progression">
+                {[['milestones', 'Milestones'], ['research', 'Research'], ['recipes', 'Alternate recipes']].map(([k, label]) => (
+                    <button key={k} type="button" className={k === view ? 'on' : ''}
+                            aria-current={k === view ? 'page' : undefined}
+                            onClick={() => setView(k)}>{label}</button>
+                ))}
+            </nav>
+            {partialNote ? (
+                <div style={{padding: '8px 16px 0'}}>
+                    <Alert type="info" showIcon={false} title={partialNote}/>
+                </div>
+            ) : null}
+            {view === 'milestones' ? (
+                <div className="pg-pad">
+                    <Elevator se={data.spaceElevator} est={est}/>
+                    <Hub hub={data.hub} est={est}/>
+                </div>
+            ) : view === 'recipes' ? (
+                <div className="pg-pad recipes">
+                    <Recipes alts={data.alternateRecipes}/>
+                </div>
+            ) : (
+                <div className="pg-pad research">
+                    <Mam mam={data.mam} est={est}/>
+                    <Card size="small" className="pg-flush" title="Collectibles found"
+                          extra={<Button size="small" icon={<AimOutlined/>} onClick={() => go('map')}>Show on map</Button>}>
+                        {data.collectibles ? (
+                            <>
+                                <div className="pg-cols">
+                                    {data.collectibles.map((c) => (
+                                        <div key={c.key} className="pg-col">
+                                            <Pic name={c.item} state={c.found !== null && c.found === c.total ? 'done' : null}/>
+                                            <span style={{fontWeight: 500}}>{c.label}</span>
+                                            <Bar got={c.found} need={c.total}/>
+                                            <span className="num">
+                                                {c.found !== null ? fmt(c.found) : '—'} <span className="sub">/ {fmt(c.total)}</span>
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                                {data.collectiblesExtra?.pickupsDestroyedTotal != null && data.collectibles.some((c) => c.found === null) ? (
+                                    <div className="sub" style={{padding: '0 16px 10px'}}>
+                                        This save records {fmt(data.collectiblesExtra.pickupsDestroyedTotal)} collected pickups without their type.
+                                    </div>
+                                ) : null}
+                            </>
+                        ) : (
+                            <div style={{padding: 12}}><span className="sub">No collectibles data available.</span></div>
+                        )}
+                    </Card>
+                </div>
+            )}
+        </div>
+    );
+}

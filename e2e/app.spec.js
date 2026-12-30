@@ -1341,3 +1341,99 @@ test('Settings > Updates: early versions are one opt-in switch, and a beta says 
     await page.reload();
     await expect(page.getByText(/^Waiting for the next full release \(/)).toBeVisible();
 });
+
+test('Progression: Milestones, Research, and Alternate recipes fit 1366x768 and handle save fallback', async ({page}) => {
+    await page.setViewportSize({width: 1366, height: 768});
+    const errors = await openApp(page, '#/progression');
+    await expect(page.getByRole('heading', {name: 'Progression', exact: true})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Phase 3: Main Body'})).toBeVisible();
+    await expect(page.getByText('Monorail Train Technology')).toBeVisible();
+    await page.getByRole('button', {name: 'Research', exact: true}).click();
+    await expect(page.getByText('Alien Technology')).toBeVisible();
+    await expect(page.getByText('Collectibles found')).toBeVisible();
+    await page.getByRole('button', {name: 'Alternate recipes', exact: true}).click();
+    await expect(page.getByText('Cast Screw')).toBeVisible();
+    await expect(page.getByText('Sloppy Alumina')).toHaveCount(0);
+    await page.getByRole('switch', {name: 'Show later tiers'}).click();
+    await expect(page.getByText('Sloppy Alumina')).toBeVisible();
+    await page.getByRole('button', {name: 'Milestones', exact: true}).click();
+    const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    expect(overflow).toBeLessThanOrEqual(4);
+    expect(errors).toEqual([]);
+});
+
+test('Progression: save fallback shows plain message and hides unknown pickup counts', async ({page}) => {
+    await page.route('**/api/progression', (r) => r.fulfill({
+        json: {
+            source: 'save',
+            estimated: true,
+            saveTime: Date.now(),
+            missing: ['mam'],
+            spaceElevator: {currentPhase: {number: 4, name: 'Propulsion', lastTier: 8}, targetPhase: {number: 4, name: 'Propulsion', lastTier: 8}, completed: false, parts: [{className: 'P1', name: 'Assembly Director System', needed: 500, delivered: 120, remaining: 380, rate: null}]},
+            hub: {highestTier: 8, activeMilestone: null, shipAtHub: null, shipReturnSeconds: null, milestones: []},
+            mam: null,
+            alternateRecipes: [],
+            collectibles: [{key: 'mercer', item: 'Mercer Sphere', label: 'Mercer Spheres', found: null, total: 298}, {key: 'drive', item: 'Hard Drive', label: 'Hard drives', found: 5, total: 118}],
+            collectiblesExtra: {pickupsDestroyedTotal: 14},
+        },
+    }));
+    await openApp(page, '#/progression');
+    await expect(page.getByText('Showing what the save holds.')).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Phase 4: Propulsion'})).toBeVisible();
+    await page.getByRole('button', {name: 'Research', exact: true}).click();
+    await expect(page.getByText('No MAM data available.')).toBeVisible();
+    await expect(page.getByText('14 collected pickups without their type.')).toBeVisible();
+});
+
+test('Inventory: search bar, player slots, equipment, and Dimensional Depot states', async ({page}) => {
+    await page.setViewportSize({width: 1366, height: 768});
+    const errors = await openApp(page, '#/resources?show=inventory');
+    await expect(page.getByLabel('Find an item')).toBeVisible();
+    await expect(page.getByRole('tab', {name: 'Player 1'})).toBeVisible();
+    await expect(page.getByText('16 free slots')).toBeVisible();
+    await expect(page.getByText('Dimensional Depot')).toBeVisible();
+    await expect(page.getByText('15 /min')).toBeVisible();
+    await page.getByLabel('Find an item').fill('Computer');
+    await expect(page.getByRole('status')).toContainText('149'); // 92 Depot + 45 P1 + 12 P2
+    await page.getByRole('tab', {name: /Player 3/}).click();
+    await expect(page.getByText('42 free slots')).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('Inventory: depot not researched and save mode hide upload rates', async ({page}) => {
+    await page.route('**/api/inventory', (r) => r.fulfill({
+        json: {
+            source: 'save',
+            saveTime: Date.now(),
+            players: [{id: 'p1', name: 'P1', online: null, lastSeenMs: null, slotsTotal: 4, slotsUsed: 1, slotsFree: 3, slots: [{index: 0, className: 'Desc_Wire_C', name: 'Wire', amount: 100}, {index: 1, className: null, name: null, amount: 0}, {index: 2, className: null, name: null, amount: 0}, {index: 3, className: null, name: null, amount: 0}], equipment: {hands: null, body: null, head: null, legs: null, back: null}}],
+            depot: {researched: false, built: false, items: []},
+        },
+    }));
+    await openApp(page, '#/resources?show=inventory');
+    await expect(page.getByText("The Dimensional Depot isn't researched yet.")).toBeVisible();
+    await expect(page.getByText('3 free slots')).toBeVisible();
+});
+
+test('Fluids: problem drawings, fix preview, buffers, pumps, and fluid balance', async ({page}) => {
+    await page.setViewportSize({width: 1366, height: 768});
+    const errors = await openApp(page, '#/fluids');
+    await expect(page.getByRole('heading', {name: 'Fluids', exact: true})).toBeVisible();
+    await page.getByRole('tab', {name: /Head lift too low/}).click();
+    await expect(page.getByRole('button', {name: /Replace with a Mk\.2 pump/})).toBeVisible();
+    await page.getByRole('button', {name: /Replace with a Mk\.2 pump/}).click();
+    await expect(page.getByRole('img', {name: /Lifts 50 m, needs 26 m/})).toBeVisible();
+    await page.getByRole('tab', {name: /Pipe at Mk\.1 limit/}).click();
+    await expect(page.getByRole('img', {name: /Carries 300, needs 360/})).toBeVisible();
+    await expect(page.getByText('Buffers')).toBeVisible();
+    await expect(page.getByText('Pumps')).toBeVisible();
+    await expect(page.getByText('Fluid balance')).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('Fluids: empty world and save mode show plain text without invented problems', async ({page}) => {
+    await page.route('**/api/fluids', (r) => r.fulfill({
+        json: {source: 'save', empty: true, problems: [], buffers: [], pumps: [], balance: [], colors: {}},
+    }));
+    await openApp(page, '#/fluids');
+    await expect(page.getByText('This world has no pipes yet.')).toBeVisible();
+});

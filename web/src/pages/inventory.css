@@ -1,0 +1,347 @@
+/* Inventory tab (Resources > Inventory), scoped under .inv-root. */
+.inv-root {
+    --inv-tile: #cfcfd1;
+    --inv-upload: #9b7bff;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 16px;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.inv-sbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.inv-sbar > .ant-input-affix-wrapper {
+    width: 300px;
+    flex: none;
+}
+
+.inv-who {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    min-height: 36px;
+    padding: 0 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.inv-who strong {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.inv-who-item {
+    display: flex;
+    flex-direction: column;
+    line-height: 15px;
+    font-size: 12px;
+}
+
+.inv-who-item i {
+    font-style: normal;
+    color: var(--text3);
+    font-size: 11px;
+}
+
+.inv-who-item b {
+    font-variant-numeric: tabular-nums;
+}
+
+.inv-who-item.none {
+    color: var(--text4);
+}
+
+.inv-grid-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(290px, 1fr);
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+}
+
+.inv-card-flush > .ant-card-body {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+}
+
+.inv-card-flex {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.inv-utabs {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+}
+
+.inv-utabs button {
+    border: 0;
+    background: none;
+    color: var(--text2);
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 16px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.inv-utabs button:hover {
+    background: var(--raised);
+}
+
+.inv-utabs button.on {
+    background: var(--teal-deep);
+    color: #fff;
+    font-weight: 500;
+}
+
+.inv-utabs button.off {
+    color: var(--text4);
+}
+
+.inv-utabs button small {
+    font-size: 11px;
+    color: var(--text3);
+}
+
+.inv-utabs button.on small {
+    color: #d4d4d4;
+}
+
+.inv-utabs button:focus-visible,
+.inv-slot:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+}
+
+.inv-pgame {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    align-content: start;
+}
+
+.inv-equip {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.inv-slots {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 4px;
+    align-content: start;
+}
+
+.inv-slots.cols12 {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.inv-slot {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border: 1px solid var(--border);
+    background: var(--inv-tile);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.inv-slot.empty {
+    background: #17171a;
+    cursor: default;
+}
+
+.inv-slot.eq {
+    background: var(--inv-tile);
+    cursor: default;
+}
+
+.inv-slot.eq.empty {
+    background: #17171a;
+}
+
+.inv-slot.eq i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(29, 29, 29, 0.85);
+    color: #fff;
+    font-style: normal;
+    font-size: 11px;
+    text-align: center;
+    padding: 1px 0;
+}
+
+.inv-slot img {
+    width: 82%;
+    height: 82%;
+    object-fit: contain;
+    margin: 0 !important;
+}
+
+.inv-slot-fb {
+    font-weight: 700;
+    font-size: 13px;
+    color: #2b2b2f;
+    user-select: none;
+}
+
+.inv-slot b {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    background: #3b3b3f;
+    color: #fff;
+    font-size: 11px;
+    padding: 0 4px;
+    line-height: 15px;
+    font-variant-numeric: tabular-nums;
+}
+
+.inv-slot.lit {
+    outline: 3px solid var(--teal);
+    outline-offset: -3px;
+    z-index: 1;
+}
+
+.inv-slot.dim {
+    opacity: 0.32;
+}
+
+.inv-pfoot {
+    padding: 6px 12px;
+    border-top: 1px solid var(--border);
+    color: var(--text3);
+    font-size: 12px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Dimensional Depot */
+.inv-drows {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1;
+}
+
+.inv-drow {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.inv-drow.lit {
+    background: var(--picked);
+}
+
+.inv-drow.dim {
+    opacity: 0.35;
+}
+
+.inv-lt {
+    width: 34px;
+    height: 34px;
+    background: var(--inv-tile);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    flex: none;
+}
+
+.inv-lt img {
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    margin: 0 !important;
+}
+
+.inv-prt {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-size: 12px;
+}
+
+.inv-prt b {
+    font-weight: 500;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.inv-prt > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+}
+
+.inv-up {
+    color: var(--inv-upload);
+    font-weight: 500;
+}
+
+.inv-bar {
+    height: 6px;
+    background: #38383d;
+}
+
+.inv-bar i {
+    display: block;
+    height: 100%;
+    background: var(--teal);
+}
+
+.inv-bar.up i {
+    background: var(--inv-upload);
+}
+
+.inv-bar.full i {
+    background: var(--text3);
+}
+
+@media (max-width: 1100px) {
+    .inv-grid-wrap {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .inv-sbar > .ant-input-affix-wrapper {
+        width: 100%;
+    }
+}

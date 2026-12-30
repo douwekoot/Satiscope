@@ -69,6 +69,8 @@ const Transport = lazy(() => import('./pages/Transport.jsx'));
 const Power = lazy(() => import('./pages/Power.jsx'));
 const Work = lazy(() => import('./pages/Work.jsx'));
 const Resources = lazy(() => import('./pages/Resources.jsx'));
+const Progression = lazy(() => import('./pages/Progression.jsx'));
+const Fluids = lazy(() => import('./pages/Fluids.jsx'));
 const Sink = lazy(() => import('./pages/Sink.jsx'));
 const Flow = lazy(() => import('./pages/Flow.jsx'));
 const Multiplayer = lazy(() => import('./pages/Multiplayer.jsx'));
@@ -88,6 +90,8 @@ const NAV = [
     {key: 'power', icon: <ThunderboltOutlined/>, label: 'Power'},
     {key: 'trains', icon: <NodeIndexOutlined/>, label: 'Transport'},
     {key: 'resources', icon: <ExperimentOutlined/>, label: 'Resources'},
+    {key: 'fluids', icon: <Tabler name="droplet" size={14}/>, label: 'Fluids'},
+    {key: 'progression', icon: <Tabler name="trophy" size={14}/>, label: 'Progression'},
     {key: 'sink', icon: <Tabler name="coins" size={14}/>, label: 'AWESOME Sink'},
     {type: 'divider'},
     {key: 'mp', icon: <TeamOutlined/>, label: 'Multiplayer'},
@@ -106,6 +110,8 @@ const TITLES = {
     power: 'Power',
     storage: 'Resources', // the containers view of Resources; the address stays, links and alerts use it
     resources: 'Resources',
+    fluids: 'Fluids',
+    progression: 'Progression',
     sink: 'AWESOME Sink',
     flow: 'Flow', // a tab of Overview
     rebuild: 'Rebuild', // opened from an area on the Map
@@ -128,6 +134,8 @@ const PAGES = {
     work: Work,
     storage: Resources,
     resources: Resources,
+    fluids: Fluids,
+    progression: Progression,
     sink: Sink,
     flow: Flow,
     rebuild: Rebuild,
@@ -392,7 +400,7 @@ function RailFoot({page, go, collapsed, onPick}) {
     );
 }
 
-const OWN_PAGES = ['settings', 'server', 'plugin', 'mp']; // about this Satiscope, not about the world on screen
+const OWN_PAGES = ['settings', 'server', 'plugin', 'mp', 'progression', 'fluids']; // about this Satiscope, not about the world on screen
 const HOST_PAGES = ['timeline', 'recap', 'rebuild']; // need the saves or the history on the PC the world is played on
 
 function Shell() {
@@ -403,7 +411,7 @@ function Shell() {
     const guest = !!c.guest; // a friend's link: no Settings, no Server, nothing that changes the host
     const missing = (guest && OWN_PAGES.includes(rawPage)) || (c.limited && HOST_PAGES.includes(rawPage));
     const page = missing ? 'dashboard' : rawPage;
-    const nav = guest ? NAV.filter((n) => !n.type && n.key !== 'mp' && n.key !== 'server') : NAV;
+    const nav = guest ? NAV.filter((n) => !n.type && !['mp', 'server', 'progression', 'fluids'].includes(n.key)) : NAV;
     const narrow = !Grid.useBreakpoint().md;
     const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sc-rail-collapsed') === '1');
     const setCollapsedStored = (v) => {
@@ -502,7 +510,7 @@ function Shell() {
     }
 
     const content = (
-        <Layout.Content className={`content${page === 'map' ? ' mappage' : page === 'plugin' ? ' fitpage' : ''}`}>
+        <Layout.Content className={`content${page === 'map' ? ' mappage' : page === 'plugin' || page === 'progression' ? ' fitpage' : ''}`}>
             <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
                 <Flex align="baseline" gap={8}>
                     <h1>{page === 'plugin' ? (c.plugins?.plugins.find((x) => x.id === openId)?.page?.title ?? TITLES.plugin) : TITLES[page]}</h1>

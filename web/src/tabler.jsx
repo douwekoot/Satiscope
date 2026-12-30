@@ -61,6 +61,8 @@ import linkOff from '@tabler/icons/outline/link-off.svg?raw';
 import deviceDesktop from '@tabler/icons/outline/device-desktop.svg?raw';
 import cloud from '@tabler/icons/outline/cloud.svg?raw';
 import icTicket from '@tabler/icons/outline/ticket.svg?raw';
+import icTrophy from '@tabler/icons/outline/trophy.svg?raw';
+import icArrowBarUp from '@tabler/icons/outline/arrow-bar-up.svg?raw';
 
 export const hasTabler = (name) => Object.prototype.hasOwnProperty.call(RAW, name);
 const RAW = {
@@ -81,6 +83,8 @@ const RAW = {
     'train': icTrain,
     'truck': icTruck,
     'ticket': icTicket,
+    'trophy': icTrophy,
+    'arrow-bar-up': icArrowBarUp,
     puzzle,
     'rosette-discount-check': verified,
     'building-factory-2': buildingFactory2,
