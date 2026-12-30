@@ -155,6 +155,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getHyperEntrance"));
     RegisterEndpoint(TEXT("getResourceNode"));
     RegisterEndpoint(TEXT("getPowerSlug"));
+    RegisterEndpoint(TEXT("getArtifacts"));
     SlicedJobs.Add(Satiscope::CreateFluidsJob());
     SlicedJobs.Add(Satiscope::CreateFactoryJob());
     SlicedJobs.Add(Satiscope::CreateGeneratorsJob());
@@ -306,6 +307,10 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
         if (Satiscope::BuildPowerSlugSnapshot(World, Json))
         {
             PublishSnapshot(TEXT("getPowerSlug"), MoveTemp(Json));
+        }
+        if (Satiscope::BuildArtifactsSnapshot(World, Json))
+        {
+            PublishSnapshot(TEXT("getArtifacts"), MoveTemp(Json));
         }
     }
 

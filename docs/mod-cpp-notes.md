@@ -242,6 +242,7 @@ Map layers can contain thousands of segments, so each layer uses `ISlicedJob` wi
 - `TPointLayerSlicedJob<TBuildable>` is a sliced point-layer template that reads both persistent actors from `AFGBuildableSubsystem` and any actor-less lightweight instances from `AFGLightweightBuildableSubsystem::GetAllLightweightBuildableInstances()` (read-only, without spawning temporary actors). It powers `getPowerPoles` (`AFGBuildablePowerPole`) and `getHyperEntrance` (`AFGPipeHyperStart`).
 - `FResourceNodeSlicedJob` (`getResourceNode`) walks `AFGResourceNodeBase` via `TActorIterator` in slices (skipping surface boulder deposits) and reads `GetResourceName()`, `GetResourceClass()`, `GetResourcePurity()` (when castable to `AFGResourceNode`), `GetResourceForm()`, `GetResourceNodeType()`, and `IsOccupied()` (`Exploited`).
 - `BuildPowerSlugSnapshot` (`getPowerSlug`) reads `AFGScannableSubsystem::GetAvailableItemPickups()` every 15 seconds (never iterating loaded actors, so far-away slugs stay on the map), filters to `Crystal`/`Slug` classes where `DoesPickupExist(ActorGuid)` is true, and extracts the actor name from `Actor.ToSoftObjectPath().GetSubPathString()` without loading the actor.
+- `BuildArtifactsSnapshot` (`getArtifacts`) uses the same `AFGScannableSubsystem::GetAvailableItemPickups()` list, filtering to Somersloops (`WAT1`) and Mercer Spheres (`WAT2`) that still exist in the world.
 
 ## From world load to answer sent
 

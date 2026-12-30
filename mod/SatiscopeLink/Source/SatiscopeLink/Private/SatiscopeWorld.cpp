@@ -845,4 +845,60 @@ namespace Satiscope
         OutJson = MoveTemp(Out);
         return true;
     }
+
+    bool BuildArtifactsSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGScannableSubsystem* Scannables = World ? AFGScannableSubsystem::Get(World) : nullptr;
+        if (!Scannables)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getArtifacts: AFGScannableSubsystem not found."));
+            }
+            return false;
+        }
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (const FWorldScannableData& Pickup : Scannables->GetAvailableItemPickups())
+        {
+            if (!Scannables->DoesPickupExist(Pickup.ActorGuid))
+            {
+                continue;
+            }
+            const FString ClassName = ClassNameOf(Pickup.ActorClass);
+            FString Name;
+            if (ClassName.Contains(TEXT("WAT1"), ESearchCase::IgnoreCase) ||
+                ClassName.Contains(TEXT("Somersloop"), ESearchCase::IgnoreCase))
+            {
+                Name = TEXT("Somersloop");
+            }
+            else if (ClassName.Contains(TEXT("WAT2"), ESearchCase::IgnoreCase) ||
+                     ClassName.Contains(TEXT("Mercer"), ESearchCase::IgnoreCase))
+            {
+                Name = TEXT("Mercer Sphere");
+            }
+            else
+            {
+                continue;
+            }
+
+            Writer->WriteObjectStart();
+            Writer->WriteValue(TEXT("ID"), ScannableActorIdOf(Pickup));
+            Writer->WriteValue(TEXT("Name"), Name);
+            Writer->WriteValue(TEXT("ClassName"), ClassName);
+            WriteLocationXYZ(*Writer, TEXT("location"), Pickup.ActorLocation);
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
+    }
 }

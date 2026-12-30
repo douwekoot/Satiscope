@@ -31,4 +31,7 @@ namespace Satiscope
 
     // Builds GET /getPowerSlug from AFGScannableSubsystem (world-wide, independent of streaming).
     bool BuildPowerSlugSnapshot(UWorld* World, FString& OutJson);
+
+    // Builds GET /getArtifacts (Somersloops and Mercer Spheres) from AFGScannableSubsystem.
+    bool BuildArtifactsSnapshot(UWorld* World, FString& OutJson);
 }
