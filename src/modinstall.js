@@ -260,7 +260,8 @@ export function watchMod({enabled = true, log, delayMs = 2000, everyMs = 15 * 10
     };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--remove')) {
+// By name, not by full path: through a linked folder the two spellings differ, and nothing would be removed.
+if (path.basename(process.argv[1] ?? '') === 'modinstall.js' && process.argv.includes('--remove')) {
     const results = await syncMod({wanted: false});
     describe(results).forEach((line) => console.log(line));
     if (!results || results.some((r) => r.result === 'failed')) process.exitCode = 1;

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {MARKER, launcherBusy, modDirOf, readPackage, startsWithWindows, syncMod} from '../src/modinstall.js';
 import {packMod} from '../scripts/pack-mod.js';
 
@@ -133,6 +135,20 @@ test('no package and no game files: nothing happens', async () => {
     assert.equal(await s.sync({pkg: null}), 'none');
     assert.ok(!existsSync(s.dir));
     assert.throws(() => packMod(s.root, path.join(s.root, 'out'), 100), /uplugin/);
+});
+
+// Never on Windows: the script looks for the game through Steam's registry key and would reach a real install.
+test('the uninstaller\'s command takes the mod out', {skip: process.platform === 'win32'}, async () => {
+    const s = setup();
+    await s.sync({pkg: s.pack('1.0.0', 100)});
+    const steam = path.join(s.root, 'pf', 'Steam', 'steamapps');
+    put(path.join(steam, 'libraryfolders.vdf'), `"path" "${s.root}"`);
+    put(path.join(s.root, 'steamapps', 'appmanifest_526870.acf'), '"installdir" "Satisfactory"');
+    mkdirSync(path.join(s.game, 'FactoryGame'), {recursive: true});
+    const script = fileURLToPath(new URL('../src/modinstall.js', import.meta.url));
+    const r = spawnSync(process.execPath, [script, '--remove'], {env: {APPDATA: s.root, 'ProgramFiles(x86)': path.join(s.root, 'pf')}, encoding: 'utf8'});
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!existsSync(s.dir), r.stdout);
 });
 
 test('reads whether Steam still has an update waiting', () => {
