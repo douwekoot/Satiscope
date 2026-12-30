@@ -54,7 +54,8 @@ function rowsOf(M) {
         state: s.fuelAmount ? s.status || 'Active' : 'No fuel supply', o: 7, xy: s.xy,
         fuel: s.fuelAmount > 0 ? `${s.fuelName} · ${s.fuelAmount.toLocaleString('en-US')}` : 'Empty',
         facts: [['Mode', s.mode === 'load' ? 'Load' : s.mode === 'unload' ? 'Unload' : null],
-            ['Transfer', `${s.transferRate}${s.maxTransferRate ? ` of ${s.maxTransferRate}` : ''} stacks/min`]],
+            ['Transfer', `${Math.round(s.transferRate * 60)} items/min`],
+            ['Limit', s.maxTransferRate ? `${Math.round(s.maxTransferRate * 60)} stacks/min` : null]],
     }));
     return [...trains, ...vehicles, ...ports, ...stations].sort((a, b) => a.o - b.o || a.name.localeCompare(b.name));
 }
