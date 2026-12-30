@@ -48,7 +48,7 @@ function world(t) {
     git('pc', 'commit', '-qm', 'first');
     git('pc', 'remote', 'add', 'origin', path.join(dir, 'remote.git'));
     git('pc', 'push', '-q', '-u', 'origin', 'dev');
-    git('.', 'clone', '-q', path.join(dir, 'remote.git'), 'cloud');
+    git('.', 'clone', '-q', '-c', 'core.autocrlf=false', path.join(dir, 'remote.git'), 'cloud');
     setup('cloud');
     const pc = path.join(dir, 'pc');
     const cloudPush = file => {
