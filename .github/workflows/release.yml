@@ -246,7 +246,7 @@ jobs:
         timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
-          OLD: 1.0.0
+          OLD: 1.1.0
         run: |
           $mine = "$env:LOCALAPPDATA\Programs\Satiscope\unins000.exe"
           if (Test-Path $mine) { Start-Process $mine -Wait -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' }

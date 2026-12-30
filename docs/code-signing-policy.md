@@ -1,6 +1,6 @@
 # Code signing policy
 
-Releases up to 1.1.0 are not signed. Satiscope is applying to SignPath Foundation. Releases signed under that programme
+Releases up to 1.1.1 are not signed. Satiscope is applying to SignPath Foundation. Releases signed under that programme
 carry this line:
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
