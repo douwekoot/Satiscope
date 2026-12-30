@@ -6,6 +6,7 @@
 #include "Buildables/FGBuildablePowerPole.h"
 #include "Buildables/FGBuildableRailroadTrack.h"
 #include "Buildables/FGBuildableWire.h"
+#include "Buildables/FGPipeHyperStart.h"
 #include "Components/SplineComponent.h"
 #include "FGBuildableSubsystem.h"
 #include "FGCircuitConnectionComponent.h"
@@ -615,5 +616,10 @@ namespace Satiscope
     TUniquePtr<ISlicedJob> CreatePowerPolesJob()
     {
         return MakeUnique<TPointLayerSlicedJob<AFGBuildablePowerPole>>(TEXT("getPowerPoles"));
+    }
+
+    TUniquePtr<ISlicedJob> CreateHyperEntranceJob()
+    {
+        return MakeUnique<TPointLayerSlicedJob<AFGPipeHyperStart>>(TEXT("getHyperEntrance"));
     }
 }
