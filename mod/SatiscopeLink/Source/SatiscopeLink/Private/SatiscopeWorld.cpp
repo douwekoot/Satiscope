@@ -112,9 +112,9 @@ namespace Satiscope
             for (const FVector& P : Points)
             {
                 Writer.WriteObjectStart();
-                Writer.WriteValue(TEXT("x"), SafeNumber(P.X));
-                Writer.WriteValue(TEXT("y"), SafeNumber(P.Y));
-                Writer.WriteValue(TEXT("z"), SafeNumber(P.Z));
+                Writer.WriteValue(TEXT("x"), WholeCm(P.X));
+                Writer.WriteValue(TEXT("y"), WholeCm(P.Y));
+                Writer.WriteValue(TEXT("z"), WholeCm(P.Z));
                 Writer.WriteObjectEnd();
             }
             Writer.WriteArrayEnd();
@@ -135,18 +135,18 @@ namespace Satiscope
             double ItemsPerMinute = -1.0;
         };
 
-        class FBeltsSlicedJob final : public ISlicedJob
+        class FBeltsSlicedJob final : public FArraySlicedJob
         {
         public:
             FBeltsSlicedJob()
-                : ISlicedJob(TEXT("getBelts"), StaticLayerRefreshSeconds)
+                : FArraySlicedJob(TEXT("getBelts"), StaticLayerRefreshSeconds)
             {
             }
 
         protected:
             virtual void ResetWorkBuffers() override
             {
-                Rows.Reset();
+                FArraySlicedJob::ResetWorkBuffers();
             }
 
             virtual bool BeginCopy(UWorld* World) override
@@ -179,7 +179,6 @@ namespace Satiscope
                         Queue.Add(Belt);
                     }
                 }
-                Rows.Reserve(Queue.Num());
                 return true;
             }
 
@@ -209,50 +208,36 @@ namespace Satiscope
                 {
                     Row.ItemsPerMinute = (SpeedCmS / static_cast<double>(AFGBuildableConveyorBase::ITEM_SPACING)) * 60.0;
                 }
-                Rows.Add(MoveTemp(Row));
+                AddRow(Row, &WriteRow);
             }
 
-            virtual FString FinishCopy() override
+            static void WriteRow(FCompactJsonWriter* Writer, const FSplineRow& R)
             {
-                FString Out;
-                TSharedRef<FCompactJsonWriter> Writer =
-                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-                Writer->WriteArrayStart();
-                for (const FSplineRow& R : Rows)
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), R.ID);
+                Writer->WriteValue(TEXT("Name"), R.Name);
+                Writer->WriteValue(TEXT("ClassName"), R.ClassName);
+                WriteSplineGeometry(*Writer, R.Points);
+                if (R.ItemsPerMinute > 0.0)
                 {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), R.ID);
-                    Writer->WriteValue(TEXT("Name"), R.Name);
-                    Writer->WriteValue(TEXT("ClassName"), R.ClassName);
-                    WriteSplineGeometry(*Writer, R.Points);
-                    if (R.ItemsPerMinute > 0.0)
-                    {
-                        WriteOptionalNumber(*Writer, TEXT("ItemsPerMinute"), R.ItemsPerMinute);
-                    }
-                    Writer->WriteObjectEnd();
+                    WriteOptionalNumber(*Writer, TEXT("ItemsPerMinute"), R.ItemsPerMinute);
                 }
-                Writer->WriteArrayEnd();
-                Writer->Close();
-                ResetWorkBuffers();
-                return Out;
+                Writer->WriteObjectEnd();
             }
-
-        private:
-            TArray<FSplineRow> Rows;
         };
         template <typename TBuildable>
-        class TSplineLayerSlicedJob final : public ISlicedJob
+        class TSplineLayerSlicedJob final : public FArraySlicedJob
         {
         public:
             explicit TSplineLayerSlicedJob(FString InEndpointName)
-                : ISlicedJob(MoveTemp(InEndpointName), StaticLayerRefreshSeconds)
+                : FArraySlicedJob(MoveTemp(InEndpointName), StaticLayerRefreshSeconds)
             {
             }
 
         protected:
             virtual void ResetWorkBuffers() override
             {
-                Rows.Reset();
+                FArraySlicedJob::ResetWorkBuffers();
             }
 
             virtual bool BeginCopy(UWorld* World) override
@@ -283,7 +268,6 @@ namespace Satiscope
                         Queue.Add(Actor);
                     }
                 }
-                Rows.Reserve(Queue.Num());
                 return true;
             }
 
@@ -308,32 +292,20 @@ namespace Satiscope
                 {
                     Row.Name = Row.ClassName;
                 }
-                Rows.Add(MoveTemp(Row));
+                AddRow(Row, &WriteRow);
             }
 
-            virtual FString FinishCopy() override
+            static void WriteRow(FCompactJsonWriter* Writer, const FSplineRow& R)
             {
-                FString Out;
-                TSharedRef<FCompactJsonWriter> Writer =
-                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-                Writer->WriteArrayStart();
-                for (const FSplineRow& R : Rows)
-                {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), R.ID);
-                    Writer->WriteValue(TEXT("Name"), R.Name);
-                    Writer->WriteValue(TEXT("ClassName"), R.ClassName);
-                    WriteSplineGeometry(*Writer, R.Points);
-                    Writer->WriteObjectEnd();
-                }
-                Writer->WriteArrayEnd();
-                Writer->Close();
-                ResetWorkBuffers();
-                return Out;
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), R.ID);
+                Writer->WriteValue(TEXT("Name"), R.Name);
+                Writer->WriteValue(TEXT("ClassName"), R.ClassName);
+                WriteSplineGeometry(*Writer, R.Points);
+                Writer->WriteObjectEnd();
             }
 
         private:
-            TArray<FSplineRow> Rows;
             bool bLoggedMissing = false;
             bool bLoggedLightweight = false;
         };
@@ -346,18 +318,18 @@ namespace Satiscope
             FVector Loc1 = FVector::ZeroVector;
         };
 
-        class FCablesSlicedJob final : public ISlicedJob
+        class FCablesSlicedJob final : public FArraySlicedJob
         {
         public:
             FCablesSlicedJob()
-                : ISlicedJob(TEXT("getCables"), StaticLayerRefreshSeconds)
+                : FArraySlicedJob(TEXT("getCables"), StaticLayerRefreshSeconds)
             {
             }
 
         protected:
             virtual void ResetWorkBuffers() override
             {
-                Rows.Reset();
+                FArraySlicedJob::ResetWorkBuffers();
             }
 
             virtual bool BeginCopy(UWorld* World) override
@@ -390,7 +362,6 @@ namespace Satiscope
                         Queue.Add(Wire);
                     }
                 }
-                Rows.Reserve(Queue.Num());
                 return true;
             }
 
@@ -423,33 +394,19 @@ namespace Satiscope
                 }
                 Row.Loc0 = L0;
                 Row.Loc1 = L1;
-                Rows.Add(MoveTemp(Row));
+                AddRow(Row, &WriteRow);
             }
 
-            virtual FString FinishCopy() override
+            static void WriteRow(FCompactJsonWriter* Writer, const FCableRow& R)
             {
-                FString Out;
-                TSharedRef<FCompactJsonWriter> Writer =
-                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-                Writer->WriteArrayStart();
-                for (const FCableRow& R : Rows)
-                {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), R.ID);
-                    Writer->WriteValue(TEXT("Name"), R.Name);
-                    Writer->WriteValue(TEXT("ClassName"), R.ClassName);
-                    WriteLocationXYZ(*Writer, TEXT("location0"), R.Loc0);
-                    WriteLocationXYZ(*Writer, TEXT("location1"), R.Loc1);
-                    Writer->WriteObjectEnd();
-                }
-                Writer->WriteArrayEnd();
-                Writer->Close();
-                ResetWorkBuffers();
-                return Out;
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), R.ID);
+                Writer->WriteValue(TEXT("Name"), R.Name);
+                Writer->WriteValue(TEXT("ClassName"), R.ClassName);
+                WriteLocationXYZ(*Writer, TEXT("location0"), R.Loc0);
+                WriteLocationXYZ(*Writer, TEXT("location1"), R.Loc1);
+                Writer->WriteObjectEnd();
             }
-
-        private:
-            TArray<FCableRow> Rows;
         };
         struct FPointRow
         {
@@ -461,18 +418,18 @@ namespace Satiscope
         };
 
         template <typename TBuildable>
-        class TPointLayerSlicedJob final : public ISlicedJob
+        class TPointLayerSlicedJob final : public FArraySlicedJob
         {
         public:
             explicit TPointLayerSlicedJob(FString InEndpointName)
-                : ISlicedJob(MoveTemp(InEndpointName), StaticLayerRefreshSeconds)
+                : FArraySlicedJob(MoveTemp(InEndpointName), StaticLayerRefreshSeconds)
             {
             }
 
         protected:
             virtual void ResetWorkBuffers() override
             {
-                Rows.Reset();
+                FArraySlicedJob::ResetWorkBuffers();
             }
 
             virtual bool BeginCopy(UWorld* World) override
@@ -501,7 +458,6 @@ namespace Satiscope
                         Queue.Add(Actor);
                     }
                 }
-                Rows.Reserve(Queue.Num());
 
                 // Include any actor-less lightweight instances of this buildable class directly from runtime data.
                 if (const AFGLightweightBuildableSubsystem* Lightweight = AFGLightweightBuildableSubsystem::Get(World))
@@ -537,7 +493,7 @@ namespace Satiscope
                             Row.ClassName = ClassName;
                             Row.Location = Data.Transform.GetLocation();
                             Row.Rotation = Data.Transform.GetRotation().Rotator();
-                            Rows.Add(MoveTemp(Row));
+                            AddRow(Row, &WriteRow);
                         }
                     }
                 }
@@ -563,32 +519,20 @@ namespace Satiscope
                 }
                 Row.Location = Actor->GetActorLocation();
                 Row.Rotation = Actor->GetActorRotation();
-                Rows.Add(MoveTemp(Row));
+                AddRow(Row, &WriteRow);
             }
 
-            virtual FString FinishCopy() override
+            static void WriteRow(FCompactJsonWriter* Writer, const FPointRow& R)
             {
-                FString Out;
-                TSharedRef<FCompactJsonWriter> Writer =
-                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-                Writer->WriteArrayStart();
-                for (const FPointRow& R : Rows)
-                {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), R.ID);
-                    Writer->WriteValue(TEXT("Name"), R.Name);
-                    Writer->WriteValue(TEXT("ClassName"), R.ClassName);
-                    WriteLocationFull(*Writer, TEXT("location"), R.Location, R.Rotation);
-                    Writer->WriteObjectEnd();
-                }
-                Writer->WriteArrayEnd();
-                Writer->Close();
-                ResetWorkBuffers();
-                return Out;
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), R.ID);
+                Writer->WriteValue(TEXT("Name"), R.Name);
+                Writer->WriteValue(TEXT("ClassName"), R.ClassName);
+                WriteLocationFull(*Writer, TEXT("location"), R.Location, R.Rotation);
+                Writer->WriteObjectEnd();
             }
 
         private:
-            TArray<FPointRow> Rows;
             bool bLoggedMissing = false;
         };
         FString ResourcePurityToString(EResourcePurity Purity)
@@ -627,18 +571,18 @@ namespace Satiscope
             bool bExploited = false;
         };
 
-        class FResourceNodeSlicedJob final : public ISlicedJob
+        class FResourceNodeSlicedJob final : public FArraySlicedJob
         {
         public:
             FResourceNodeSlicedJob()
-                : ISlicedJob(TEXT("getResourceNode"), StaticLayerRefreshSeconds)
+                : FArraySlicedJob(TEXT("getResourceNode"), StaticLayerRefreshSeconds)
             {
             }
 
         protected:
             virtual void ResetWorkBuffers() override
             {
-                Rows.Reset();
+                FArraySlicedJob::ResetWorkBuffers();
             }
 
             virtual bool BeginCopy(UWorld* World) override
@@ -664,7 +608,6 @@ namespace Satiscope
                     }
                     Queue.Add(Node);
                 }
-                Rows.Reserve(Queue.Num());
                 return true;
             }
 
@@ -701,36 +644,22 @@ namespace Satiscope
                 Row.ResourceForm = ResourceFormToString(Node->GetResourceForm());
                 Row.NodeType = ResourceNodeTypeToString(Node->GetResourceNodeType());
                 Row.bExploited = Node->IsOccupied();
-                Rows.Add(MoveTemp(Row));
+                AddRow(Row, &WriteRow);
             }
 
-            virtual FString FinishCopy() override
+            static void WriteRow(FCompactJsonWriter* Writer, const FResourceNodeRow& R)
             {
-                FString Out;
-                TSharedRef<FCompactJsonWriter> Writer =
-                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-                Writer->WriteArrayStart();
-                for (const FResourceNodeRow& R : Rows)
-                {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), R.ID);
-                    Writer->WriteValue(TEXT("Name"), R.Name);
-                    WriteNullableString(*Writer, TEXT("ClassName"), R.ClassName);
-                    WriteLocationFull(*Writer, TEXT("location"), R.Location, R.Rotation);
-                    WriteNullableString(*Writer, TEXT("Purity"), R.Purity);
-                    WriteNullableString(*Writer, TEXT("ResourceForm"), R.ResourceForm);
-                    WriteNullableString(*Writer, TEXT("NodeType"), R.NodeType);
-                    Writer->WriteValue(TEXT("Exploited"), R.bExploited);
-                    Writer->WriteObjectEnd();
-                }
-                Writer->WriteArrayEnd();
-                Writer->Close();
-                ResetWorkBuffers();
-                return Out;
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), R.ID);
+                Writer->WriteValue(TEXT("Name"), R.Name);
+                WriteNullableString(*Writer, TEXT("ClassName"), R.ClassName);
+                WriteLocationFull(*Writer, TEXT("location"), R.Location, R.Rotation);
+                WriteNullableString(*Writer, TEXT("Purity"), R.Purity);
+                WriteNullableString(*Writer, TEXT("ResourceForm"), R.ResourceForm);
+                WriteNullableString(*Writer, TEXT("NodeType"), R.NodeType);
+                Writer->WriteValue(TEXT("Exploited"), R.bExploited);
+                Writer->WriteObjectEnd();
             }
-
-        private:
-            TArray<FResourceNodeRow> Rows;
         };
         FString ScannableActorIdOf(const FWorldScannableData& Entry)
         {

@@ -595,21 +595,17 @@ namespace Satiscope
                 TArray<TSubclassOf<UFGSchematic>> Alts;
                 Schematics->GetAllSchematicsOfType(ESchematicType::EST_Alternate, Alts);
                 Alts.RemoveAll([](const TSubclassOf<UFGSchematic>& S) { return !S; });
-                Alts.Sort([](const TSubclassOf<UFGSchematic>& A, const TSubclassOf<UFGSchematic>& B)
+                // Build each name once: a comparison runs hundreds of times.
+                TMap<TSubclassOf<UFGSchematic>, FString> SortNames;
+                for (const TSubclassOf<UFGSchematic>& Alt : Alts)
+                {
+                    SortNames.Add(Alt, UFGSchematic::GetSchematicDisplayName(Alt).ToString() + ClassNameOf(Alt));
+                }
+                Alts.Sort([&SortNames](const TSubclassOf<UFGSchematic>& A, const TSubclassOf<UFGSchematic>& B)
                 {
                     const int32 TierA = UFGSchematic::GetTechTier(A);
                     const int32 TierB = UFGSchematic::GetTechTier(B);
-                    if (TierA != TierB)
-                    {
-                        return TierA < TierB;
-                    }
-                    const FString NameA = UFGSchematic::GetSchematicDisplayName(A).ToString();
-                    const FString NameB = UFGSchematic::GetSchematicDisplayName(B).ToString();
-                    if (NameA != NameB)
-                    {
-                        return NameA < NameB;
-                    }
-                    return ClassNameOf(A) < ClassNameOf(B);
+                    return TierA != TierB ? TierA < TierB : SortNames[A] < SortNames[B];
                 });
 
                 for (const TSubclassOf<UFGSchematic>& Alt : Alts)

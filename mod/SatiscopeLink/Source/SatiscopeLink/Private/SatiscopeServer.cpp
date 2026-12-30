@@ -32,7 +32,13 @@ namespace
     constexpr float CoreTickIntervalSeconds = 0.5f;
     constexpr float FastSnapshotIntervalSeconds = 0.5f;
     constexpr float SlowSnapshotIntervalSeconds = 2.0f;
+    // The largest one built in one go, and it changes rarely.
+    constexpr float ProgressionIntervalSeconds = 5.0f;
     constexpr float StaticSnapshotIntervalSeconds = 15.0f;
+    // What the sliced jobs always get, also when the timed builders used up the tick.
+    constexpr double MinSliceSeconds = 0.00025;
+    // Longer than this in one tick is written to the log.
+    constexpr double SlowTickMs = 2.0;
     // Keep getDropPod out of getSatiscopeInfo.endpoints until all other endpoints pass their game test,
     // so LiveSource (src/livesource.js) stays on FRM instead of auto-switching early.
     constexpr bool bEnableDropPodEndpoint = false;
@@ -163,6 +169,25 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     {
         RegisterEndpoint(TEXT("getDropPod"));
     }
+    TimedBuilders.Add({TEXT("getPower"), FastSnapshotIntervalSeconds, &Satiscope::BuildPowerSnapshot});
+    TimedBuilders.Add({TEXT("getPlayer"), FastSnapshotIntervalSeconds, &Satiscope::BuildPlayerSnapshot});
+    TimedBuilders.Add({TEXT("getTrains"), FastSnapshotIntervalSeconds, &Satiscope::BuildTrainsSnapshot});
+    TimedBuilders.Add({TEXT("getSwitches"), FastSnapshotIntervalSeconds, &Satiscope::BuildSwitchesSnapshot});
+    TimedBuilders.Add({TEXT("getVehicles"), FastSnapshotIntervalSeconds, &Satiscope::BuildVehiclesSnapshot});
+    TimedBuilders.Add({TEXT("getDrone"), FastSnapshotIntervalSeconds, &Satiscope::BuildDroneSnapshot});
+    TimedBuilders.Add({TEXT("getProgression"), ProgressionIntervalSeconds, &Satiscope::BuildProgressionSnapshot});
+    TimedBuilders.Add({TEXT("getCentralStorage"), SlowSnapshotIntervalSeconds, &Satiscope::BuildCentralStorageSnapshot});
+    TimedBuilders.Add({TEXT("getTrainStation"), SlowSnapshotIntervalSeconds, &Satiscope::BuildTrainStationSnapshot});
+    TimedBuilders.Add({TEXT("getElevators"), SlowSnapshotIntervalSeconds, &Satiscope::BuildElevatorsSnapshot});
+    TimedBuilders.Add({TEXT("getDroneStation"), SlowSnapshotIntervalSeconds, &Satiscope::BuildDroneStationSnapshot});
+    TimedBuilders.Add({TEXT("getTruckStation"), SlowSnapshotIntervalSeconds, &Satiscope::BuildTruckStationSnapshot});
+    TimedBuilders.Add({TEXT("getResourceSink"), SlowSnapshotIntervalSeconds, &Satiscope::BuildResourceSinkSnapshot});
+    TimedBuilders.Add({TEXT("getPowerSlug"), StaticSnapshotIntervalSeconds, &Satiscope::BuildPowerSlugSnapshot});
+    TimedBuilders.Add({TEXT("getArtifacts"), StaticSnapshotIntervalSeconds, &Satiscope::BuildArtifactsSnapshot});
+    if (bEnableDropPodEndpoint)
+    {
+        TimedBuilders.Add({TEXT("getDropPod"), StaticSnapshotIntervalSeconds, &Satiscope::BuildDropPodSnapshot});
+    }
     SlicedJobs.Add(Satiscope::CreateFluidsJob());
     SlicedJobs.Add(Satiscope::CreateFactoryJob());
     SlicedJobs.Add(Satiscope::CreateGeneratorsJob());
@@ -219,12 +244,8 @@ void USatiscopeServer::Deinitialize()
     SlicedJobs.Reset();
     NextSlicedJobIndex = 0;
     Router.Reset();
-    FastTickElapsed = 0.0f;
-    bHasFastTickRun = false;
-    SlowTickElapsed = 0.0f;
-    bHasSlowTickRun = false;
-    StaticTickElapsed = 0.0f;
-    bHasStaticTickRun = false;
+    TimedBuilders.Reset();
+    SlowestTickMs.Reset();
 
     Super::Deinitialize();
 }
@@ -237,113 +258,73 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
         return;
     }
 
-    FastTickElapsed += DeltaTime;
-    if (!bHasFastTickRun || FastTickElapsed >= FastSnapshotIntervalSeconds)
+    for (FTimedBuilder& Builder : TimedBuilders)
     {
-        FastTickElapsed = 0.0f;
-        bHasFastTickRun = true;
-        FString Json;
-        if (Satiscope::BuildPowerSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getPower"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildPlayerSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getPlayer"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildTrainsSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getTrains"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildSwitchesSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getSwitches"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildVehiclesSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getVehicles"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildDroneSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getDrone"), MoveTemp(Json));
-        }
+        Builder.DueInSeconds -= DeltaTime;
     }
 
-    SlowTickElapsed += DeltaTime;
-    if (!bHasSlowTickRun || SlowTickElapsed >= SlowSnapshotIntervalSeconds)
+    // All work of one tick shares 1 ms. At least one overdue snapshot is built, so nothing waits forever.
+    const double TickDeadline = FPlatformTime::Seconds() + Satiscope::SliceTimeBudgetSeconds;
+    do
     {
-        SlowTickElapsed = 0.0f;
-        bHasSlowTickRun = true;
+        FTimedBuilder* Next = nullptr;
+        for (FTimedBuilder& Builder : TimedBuilders)
+        {
+            if (Builder.DueInSeconds <= 0.0f && (!Next || Builder.DueInSeconds < Next->DueInSeconds))
+            {
+                Next = &Builder;
+            }
+        }
+        if (!Next)
+        {
+            break;
+        }
+        const double Start = FPlatformTime::Seconds();
+        Next->DueInSeconds = Next->IntervalSeconds;
         FString Json;
-        if (Satiscope::BuildProgressionSnapshot(World, Json))
+        if (Next->Build(World, Json))
         {
-            PublishSnapshot(TEXT("getProgression"), MoveTemp(Json));
+            PublishSnapshot(Next->EndpointName, FUtf8String(Json));
         }
-        if (Satiscope::BuildCentralStorageSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getCentralStorage"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildTrainStationSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getTrainStation"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildElevatorsSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getElevators"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildDroneStationSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getDroneStation"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildTruckStationSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getTruckStation"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildResourceSinkSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getResourceSink"), MoveTemp(Json));
-        }
+        NoteTickTime(Next->EndpointName, (FPlatformTime::Seconds() - Start) * 1000.0);
     }
+    while (FPlatformTime::Seconds() < TickDeadline);
 
-    StaticTickElapsed += DeltaTime;
-    if (!bHasStaticTickRun || StaticTickElapsed >= StaticSnapshotIntervalSeconds)
-    {
-        StaticTickElapsed = 0.0f;
-        bHasStaticTickRun = true;
-        FString Json;
-        if (Satiscope::BuildPowerSlugSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getPowerSlug"), MoveTemp(Json));
-        }
-        if (Satiscope::BuildArtifactsSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getArtifacts"), MoveTemp(Json));
-        }
-        if (bEnableDropPodEndpoint && Satiscope::BuildDropPodSnapshot(World, Json))
-        {
-            PublishSnapshot(TEXT("getDropPod"), MoveTemp(Json));
-        }
-    }
-
-    // Share one 1 ms per-tick time budget across all sliced jobs, rotating the starting job each tick.
+    // The sliced jobs share what is left, rotating the starting job each tick.
     const int32 NumJobs = SlicedJobs.Num();
     if (NumJobs > 0)
     {
-        const double Deadline = FPlatformTime::Seconds() + Satiscope::SliceTimeBudgetSeconds;
+        const double Deadline = FMath::Max(TickDeadline, FPlatformTime::Seconds() + MinSliceSeconds);
         for (int32 Offset = 0; Offset < NumJobs; ++Offset)
         {
             const int32 Idx = (NextSlicedJobIndex + Offset) % NumJobs;
-            FString FinishedJson;
+            FUtf8String FinishedJson;
+            const double JobStart = FPlatformTime::Seconds();
             if (SlicedJobs[Idx]->Tick(World, DeltaTime, Deadline, FinishedJson))
             {
                 PublishSnapshot(SlicedJobs[Idx]->GetEndpointName(), MoveTemp(FinishedJson));
             }
+            NoteTickTime(SlicedJobs[Idx]->GetEndpointName(), (FPlatformTime::Seconds() - JobStart) * 1000.0);
             if (FPlatformTime::Seconds() >= Deadline)
             {
                 NextSlicedJobIndex = (Idx + 1) % NumJobs;
                 break;
             }
         }
+    }
+}
+
+void USatiscopeServer::NoteTickTime(const FString& EndpointName, double Milliseconds)
+{
+    if (Milliseconds < SlowTickMs)
+    {
+        return;
+    }
+    double& Slowest = SlowestTickMs.FindOrAdd(EndpointName, 0.0);
+    if (Milliseconds > Slowest * 1.5)
+    {
+        Slowest = Milliseconds;
+        UE_LOG(LogSatiscope, Log, TEXT("%s took %.1f ms in one tick."), *EndpointName, Milliseconds);
     }
 }
 
@@ -366,7 +347,7 @@ void USatiscopeServer::RegisterEndpoint(const FString& EndpointName)
     }
 }
 
-void USatiscopeServer::PublishSnapshot(const FString& EndpointName, FString&& JsonBody)
+void USatiscopeServer::PublishSnapshot(const FString& EndpointName, FUtf8String&& JsonBody)
 {
     Snapshots.Add(EndpointName, MoveTemp(JsonBody));
 }
@@ -429,7 +410,7 @@ void USatiscopeServer::UpdateSessionSnapshot()
     Writer->WriteObjectEnd();
     Writer->Close();
 
-    PublishSnapshot(TEXT("getSessionInfo"), MoveTemp(Out));
+    PublishSnapshot(TEXT("getSessionInfo"), FUtf8String(Out));
 }
 
 bool USatiscopeServer::HandleCoreTick(float DeltaTime)
@@ -457,7 +438,7 @@ bool USatiscopeServer::HandleEndpoint(const FHttpServerRequest& Request, const F
         OnComplete(MakeDeniedResponse());
         return true;
     }
-    const FString* Snapshot = Snapshots.Find(EndpointName);
+    const FUtf8String* Snapshot = Snapshots.Find(EndpointName);
     if (!Snapshot)
     {
         OnComplete(MakeNotReadyResponse());

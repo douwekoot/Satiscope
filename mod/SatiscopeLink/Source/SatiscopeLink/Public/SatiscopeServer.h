@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
+#include "Containers/Utf8String.h"
 #include "FGBuildableSubsystem.h"
 #include "HttpResultCallback.h"
 #include "HttpRouteHandle.h"
@@ -30,7 +31,7 @@ public:
 
 private:
     void RegisterEndpoint(const FString& EndpointName);
-    void PublishSnapshot(const FString& EndpointName, FString&& JsonBody);
+    void PublishSnapshot(const FString& EndpointName, FUtf8String&& JsonBody);
     void RebuildInfoPayload();
     void TryRegisterFactoryTickHandler();
     void UpdateSessionSnapshot();
@@ -42,17 +43,25 @@ private:
     TSharedPtr<IHttpRouter> Router;
     TArray<FHttpRouteHandle> RouteHandles;
     TArray<FString> RegisteredEndpoints;
-    TMap<FString, FString> Snapshots;
+    TMap<FString, FUtf8String> Snapshots;
     FString InfoPayload;
 
     TWeakObjectPtr<AFGBuildableSubsystem> RegisteredBuildableSubsystem;
     FTSTicker::FDelegateHandle CoreTickerHandle;
     TArray<TUniquePtr<Satiscope::ISlicedJob>> SlicedJobs;
     int32 NextSlicedJobIndex = 0;
-    float FastTickElapsed = 0.0f;
-    bool bHasFastTickRun = false;
-    float SlowTickElapsed = 0.0f;
-    bool bHasSlowTickRun = false;
-    float StaticTickElapsed = 0.0f;
-    bool bHasStaticTickRun = false;
+
+    // A snapshot built in one go. The most overdue one runs first, and what does not fit in this tick waits for the next.
+    struct FTimedBuilder
+    {
+        const TCHAR* EndpointName = nullptr;
+        float IntervalSeconds = 0.0f;
+        bool (*Build)(UWorld* World, FString& OutJson) = nullptr;
+        float DueInSeconds = 0.0f;
+    };
+    TArray<FTimedBuilder> TimedBuilders;
+
+    // Logs an endpoint that held the game up, once and again only when it gets clearly worse.
+    void NoteTickTime(const FString& EndpointName, double Milliseconds);
+    TMap<FString, double> SlowestTickMs;
 };

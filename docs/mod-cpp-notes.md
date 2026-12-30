@@ -154,7 +154,7 @@ Both check `IsLocalHost(Request)` first and return HTTP 401 (`EHttpServerRespons
 
 ### `PostFactoryTick` and `SatiscopePower.cpp` (`getPower`)
 
-Called on the game thread right after Satisfactory finishes its multi-threaded factory tick. Because no worker threads are changing machines at this moment, it is safe to read factory state and publish finished JSON copies to `Snapshots`. We run it immediately on the first tick, then throttle fast endpoints to every 0.5 seconds (`FastTickElapsed`) so we do not rebuild JSON 30 times a second.
+Called on the game thread right after Satisfactory finishes its multi-threaded factory tick. Because no worker threads are changing machines at this moment, it is safe to read factory state and publish finished JSON copies to `Snapshots`. `TimedBuilders` lists every snapshot that is built in one go, with how often it is due (0.5, 2, 5 or 15 seconds). Each tick runs the most overdue ones until 1 ms is used, and the sliced jobs get the rest of that time. `bool (*Build)(UWorld*, FString&)` in that list is a function pointer: a variable that holds a function, like passing a callback in JavaScript. `NoteTickTime` logs an endpoint that took more than 2 ms in one tick.
 
 `BuildPowerSnapshot(World)` builds the `getPower` JSON array, one entry per power circuit group:
 
@@ -167,7 +167,7 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 
 ### `SatiscopeProgression.cpp` (`getProgression` — Space Elevator, HUB, and MAM)
 
-`BuildProgressionSnapshot(World)` runs in `PostFactoryTick` every 2 seconds (progression changes rarely).
+`BuildProgressionSnapshot(World)` runs in `PostFactoryTick` every 5 seconds (progression changes rarely).
 
 - `TSubclassOf<UFGItemDescriptor>` is a type-safe Unreal class pointer (similar to passing a constructor class like `class IronPlate` in JavaScript, except the compiler guarantees it is a subclass of `UFGItemDescriptor`).
 - `AFGGamePhaseManager::Get(World)` returns the world's Space Elevator phase manager. `GetRemainingPhaseCosts(RemainingCosts)` fills an array passed by reference (an "out parameter": in C++, functions often fill a caller-provided array instead of allocating and returning a new one). Each entry holds `TotalCost` and `RemainingCost`, so `Delivered = Needed - Remaining` without touching private fields.
@@ -203,6 +203,7 @@ Large factories have thousands of pipes and machines, so copying everything in o
 - `final` on `class FFluidsSlicedJob final : public ISlicedJob` says no further class will inherit from it.
 - Between ticks, `Queue` stores `TWeakObjectPtr<UObject>` rather than raw pointers. If a player dismantles a pipe or machine while a copy is halfway done, `Queue[Cursor].Get()` safely returns `nullptr` and `ProcessItem` skips it.
 - `Snapshots` is updated only when `Cursor >= Queue.Num()` and `FinishCopy()` returns the complete JSON string, so HTTP callers never see half-built data. Completion timing is logged at `Verbose` level (debug only).
+- `FArraySlicedJob` is for answers that are one list. `ProcessItem` calls `AddRow`, which turns that one row into text at once. The text of a large world is several MB, so writing it all at the end would make the game stutter. `FUtf8String` holds the text in the form it is sent in.
 - `USatiscopeServer` holds `TArray<TUniquePtr<Satiscope::ISlicedJob>> SlicedJobs` and rotates `NextSlicedJobIndex` across ticks so every sliced endpoint gets a fair turn within the shared 1 ms budget.
 - `FFluidsSlicedJob` reflects `AFGPipeSubsystem::mNetworks`, walks every `AFGBuildablePipeBase` and `AFGBuildableFactory` in slices, extracts `Buffers`, `Pumps`, `Pipes`, and every `UFGPipeConnectionComponent` (for pipe-graph walking), multiplies `m3/s` flow values by `60` for `m3/min`, and reads `GetFluidColor` / `GetGasColor` as `#RRGGBB`.
 

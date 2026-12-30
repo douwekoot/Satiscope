@@ -20,6 +20,12 @@ namespace Satiscope
         return FMath::IsFinite(Value) ? Value : 0.0;
     }
 
+    // Positions go out in whole cm: a double is otherwise written with up to 17 digits, which doubles the big map layers.
+    inline int64 WholeCm(double Value)
+    {
+        return FMath::RoundToInt64(SafeNumber(Value));
+    }
+
     // Omit optional numbers when non-finite instead of fabricating 0.
     inline void WriteOptionalNumber(FCompactJsonWriter& Writer, const TCHAR* Key, double Value)
     {
@@ -103,18 +109,18 @@ namespace Satiscope
     inline void WriteLocationXYZ(FCompactJsonWriter& Writer, const TCHAR* Key, const FVector& Loc)
     {
         Writer.WriteObjectStart(Key);
-        Writer.WriteValue(TEXT("x"), SafeNumber(Loc.X));
-        Writer.WriteValue(TEXT("y"), SafeNumber(Loc.Y));
-        Writer.WriteValue(TEXT("z"), SafeNumber(Loc.Z));
+        Writer.WriteValue(TEXT("x"), WholeCm(Loc.X));
+        Writer.WriteValue(TEXT("y"), WholeCm(Loc.Y));
+        Writer.WriteValue(TEXT("z"), WholeCm(Loc.Z));
         Writer.WriteObjectEnd();
     }
 
     inline void WriteLocationFull(FCompactJsonWriter& Writer, const TCHAR* Key, const FVector& Loc, const FRotator& Rot)
     {
         Writer.WriteObjectStart(Key);
-        Writer.WriteValue(TEXT("x"), SafeNumber(Loc.X));
-        Writer.WriteValue(TEXT("y"), SafeNumber(Loc.Y));
-        Writer.WriteValue(TEXT("z"), SafeNumber(Loc.Z));
+        Writer.WriteValue(TEXT("x"), WholeCm(Loc.X));
+        Writer.WriteValue(TEXT("y"), WholeCm(Loc.Y));
+        Writer.WriteValue(TEXT("z"), WholeCm(Loc.Z));
         Writer.WriteValue(TEXT("rotation"), SafeNumber(Rot.Yaw));
         Writer.WriteValue(TEXT("pitch"), SafeNumber(Rot.Pitch));
         Writer.WriteObjectEnd();

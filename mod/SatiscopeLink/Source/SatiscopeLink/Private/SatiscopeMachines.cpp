@@ -51,18 +51,18 @@ namespace Satiscope
             FPowerInfoSnapshot PowerInfo;
         };
 
-        class FFactorySlicedJob final : public ISlicedJob
+        class FFactorySlicedJob final : public FArraySlicedJob
         {
         public:
             FFactorySlicedJob()
-                : ISlicedJob(TEXT("getFactory"), 1.0f)
+                : FArraySlicedJob(TEXT("getFactory"), 1.0f)
             {
             }
 
         protected:
             virtual void ResetWorkBuffers() override
             {
-                Rows.Reset();
+                FArraySlicedJob::ResetWorkBuffers();
                 CachedWorld.Reset();
             }
 
@@ -88,7 +88,6 @@ namespace Satiscope
                 TArray<AFGBuildableManufacturer*> Manufacturers;
                 Buildables->GetTypedBuildable<AFGBuildableManufacturer>(Manufacturers);
                 Queue.Reserve(Manufacturers.Num());
-                Rows.Reserve(Manufacturers.Num());
                 for (AFGBuildableManufacturer* M : Manufacturers)
                 {
                     if (IsValid(M))
@@ -180,76 +179,63 @@ namespace Satiscope
                     }
                 }
 
-                Rows.Add(MoveTemp(Row));
+                AddRow(Row, &WriteRow);
             }
 
-            virtual FString FinishCopy() override
+            static void WriteRow(FCompactJsonWriter* Writer, const FFactoryRow& Row)
             {
-                FString Out;
-                TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-                Writer->WriteArrayStart();
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), Row.ID);
+                Writer->WriteValue(TEXT("Name"), Row.Name);
+                Writer->WriteValue(TEXT("ClassName"), Row.ClassName);
+                WriteLocationFull(*Writer, TEXT("location"), Row.Location, Row.Rotation);
+                WriteNullableString(*Writer, TEXT("Recipe"), Row.Recipe);
+                WriteNullableString(*Writer, TEXT("RecipeClassName"), Row.RecipeClassName);
 
-                for (const FFactoryRow& Row : Rows)
+                Writer->WriteArrayStart(TEXT("production"));
+                for (const FRateEntry& P : Row.Production)
                 {
                     Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), Row.ID);
-                    Writer->WriteValue(TEXT("Name"), Row.Name);
-                    Writer->WriteValue(TEXT("ClassName"), Row.ClassName);
-                    WriteLocationFull(*Writer, TEXT("location"), Row.Location, Row.Rotation);
-                    WriteNullableString(*Writer, TEXT("Recipe"), Row.Recipe);
-                    WriteNullableString(*Writer, TEXT("RecipeClassName"), Row.RecipeClassName);
-
-                    Writer->WriteArrayStart(TEXT("production"));
-                    for (const FRateEntry& P : Row.Production)
-                    {
-                        Writer->WriteObjectStart();
-                        WriteNullableString(*Writer, TEXT("Name"), P.Name);
-                        Writer->WriteValue(TEXT("ClassName"), P.ClassName);
-                        Writer->WriteValue(TEXT("Amount"), P.Amount);
-                        Writer->WriteValue(TEXT("MaxAmount"), P.MaxAmount);
-                        Writer->WriteValue(TEXT("CurrentProd"), P.CurrentRate);
-                        Writer->WriteValue(TEXT("MaxProd"), P.MaxRate);
-                        Writer->WriteValue(TEXT("ProdPercent"), P.Percent);
-                        Writer->WriteObjectEnd();
-                    }
-                    Writer->WriteArrayEnd();
-
-                    Writer->WriteArrayStart(TEXT("ingredients"));
-                    for (const FRateEntry& I : Row.Ingredients)
-                    {
-                        Writer->WriteObjectStart();
-                        WriteNullableString(*Writer, TEXT("Name"), I.Name);
-                        Writer->WriteValue(TEXT("ClassName"), I.ClassName);
-                        Writer->WriteValue(TEXT("Amount"), I.Amount);
-                        Writer->WriteValue(TEXT("MaxAmount"), I.MaxAmount);
-                        Writer->WriteValue(TEXT("CurrentConsumed"), I.CurrentRate);
-                        Writer->WriteValue(TEXT("MaxConsumed"), I.MaxRate);
-                        Writer->WriteValue(TEXT("ConsPercent"), I.Percent);
-                        Writer->WriteObjectEnd();
-                    }
-                    Writer->WriteArrayEnd();
-
-                    WriteInventorySummary(*Writer, TEXT("InputInventory"), Row.InputInventory);
-                    WriteInventorySummary(*Writer, TEXT("OutputInventory"), Row.OutputInventory);
-                    Writer->WriteValue(TEXT("Productivity"), Row.Productivity);
-                    Writer->WriteValue(TEXT("ManuSpeed"), Row.ManuSpeed);
-                    Writer->WriteValue(TEXT("Somersloops"), Row.Somersloops);
-                    Writer->WriteValue(TEXT("PowerShards"), Row.PowerShards);
-                    Writer->WriteValue(TEXT("IsConfigured"), Row.bIsConfigured);
-                    Writer->WriteValue(TEXT("IsProducing"), Row.bIsProducing);
-                    Writer->WriteValue(TEXT("IsPaused"), Row.bIsPaused);
-                    WritePowerInfo(*Writer, Row.PowerInfo);
+                    WriteNullableString(*Writer, TEXT("Name"), P.Name);
+                    Writer->WriteValue(TEXT("ClassName"), P.ClassName);
+                    Writer->WriteValue(TEXT("Amount"), P.Amount);
+                    Writer->WriteValue(TEXT("MaxAmount"), P.MaxAmount);
+                    Writer->WriteValue(TEXT("CurrentProd"), P.CurrentRate);
+                    Writer->WriteValue(TEXT("MaxProd"), P.MaxRate);
+                    Writer->WriteValue(TEXT("ProdPercent"), P.Percent);
                     Writer->WriteObjectEnd();
                 }
-
                 Writer->WriteArrayEnd();
-                Writer->Close();
-                ResetWorkBuffers();
-                return Out;
+
+                Writer->WriteArrayStart(TEXT("ingredients"));
+                for (const FRateEntry& I : Row.Ingredients)
+                {
+                    Writer->WriteObjectStart();
+                    WriteNullableString(*Writer, TEXT("Name"), I.Name);
+                    Writer->WriteValue(TEXT("ClassName"), I.ClassName);
+                    Writer->WriteValue(TEXT("Amount"), I.Amount);
+                    Writer->WriteValue(TEXT("MaxAmount"), I.MaxAmount);
+                    Writer->WriteValue(TEXT("CurrentConsumed"), I.CurrentRate);
+                    Writer->WriteValue(TEXT("MaxConsumed"), I.MaxRate);
+                    Writer->WriteValue(TEXT("ConsPercent"), I.Percent);
+                    Writer->WriteObjectEnd();
+                }
+                Writer->WriteArrayEnd();
+
+                WriteInventorySummary(*Writer, TEXT("InputInventory"), Row.InputInventory);
+                WriteInventorySummary(*Writer, TEXT("OutputInventory"), Row.OutputInventory);
+                Writer->WriteValue(TEXT("Productivity"), Row.Productivity);
+                Writer->WriteValue(TEXT("ManuSpeed"), Row.ManuSpeed);
+                Writer->WriteValue(TEXT("Somersloops"), Row.Somersloops);
+                Writer->WriteValue(TEXT("PowerShards"), Row.PowerShards);
+                Writer->WriteValue(TEXT("IsConfigured"), Row.bIsConfigured);
+                Writer->WriteValue(TEXT("IsProducing"), Row.bIsProducing);
+                Writer->WriteValue(TEXT("IsPaused"), Row.bIsPaused);
+                WritePowerInfo(*Writer, Row.PowerInfo);
+                Writer->WriteObjectEnd();
             }
 
             TWeakObjectPtr<UWorld> CachedWorld;
-            TArray<FFactoryRow> Rows;
         };
     }
 
@@ -325,18 +311,18 @@ namespace Satiscope
             }
         }
 
-        class FGeneratorsSlicedJob final : public ISlicedJob
+        class FGeneratorsSlicedJob final : public FArraySlicedJob
         {
         public:
             FGeneratorsSlicedJob()
-                : ISlicedJob(TEXT("getGenerators"), 1.0f)
+                : FArraySlicedJob(TEXT("getGenerators"), 1.0f)
             {
             }
 
         protected:
             virtual void ResetWorkBuffers() override
             {
-                Rows.Reset();
+                FArraySlicedJob::ResetWorkBuffers();
             }
 
             virtual bool BeginCopy(UWorld* World) override
@@ -360,7 +346,6 @@ namespace Satiscope
                 TArray<AFGBuildableGenerator*> Generators;
                 Buildables->GetTypedBuildable<AFGBuildableGenerator>(Generators);
                 Queue.Reserve(Generators.Num());
-                Rows.Reserve(Generators.Num());
                 for (AFGBuildableGenerator* G : Generators)
                 {
                     if (IsValid(G))
@@ -508,77 +493,64 @@ namespace Satiscope
                     }
                 }
 
-                Rows.Add(MoveTemp(Row));
+                AddRow(Row, &WriteRow);
             }
 
-            virtual FString FinishCopy() override
+            static void WriteRow(FCompactJsonWriter* Writer, const FGeneratorRow& Row)
             {
-                FString Out;
-                TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-                Writer->WriteArrayStart();
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), Row.ID);
+                Writer->WriteValue(TEXT("Name"), Row.Name);
+                Writer->WriteValue(TEXT("ClassName"), Row.ClassName);
+                WriteLocationFull(*Writer, TEXT("location"), Row.Location, Row.Rotation);
+                Writer->WriteValue(TEXT("IsPaused"), Row.bIsPaused);
+                Writer->WriteValue(TEXT("LoadPercentage"), Row.LoadPercentage);
+                Writer->WriteValue(TEXT("CurrentPotential"), Row.CurrentPotential);
+                Writer->WriteValue(TEXT("ProductionCapacity"), Row.ProductionCapacity);
+                Writer->WriteValue(TEXT("DefaultProductionCapacity"), Row.DefaultProductionCapacity);
+                Writer->WriteValue(TEXT("PowerProductionPotential"), Row.PowerProductionPotential);
+                Writer->WriteValue(TEXT("Somersloops"), Row.Somersloops);
+                Writer->WriteValue(TEXT("PowerShards"), Row.PowerShards);
+                Writer->WriteValue(TEXT("FuelAmount"), Row.FuelAmount);
+                WriteNullableString(*Writer, TEXT("FuelResource"), Row.FuelResource);
+                Writer->WriteValue(TEXT("GeoMinPower"), Row.GeoMinPower);
+                Writer->WriteValue(TEXT("GeoMaxPower"), Row.GeoMaxPower);
 
-                for (const FGeneratorRow& Row : Rows)
+                if (Row.Supplement.bValid)
                 {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), Row.ID);
-                    Writer->WriteValue(TEXT("Name"), Row.Name);
-                    Writer->WriteValue(TEXT("ClassName"), Row.ClassName);
-                    WriteLocationFull(*Writer, TEXT("location"), Row.Location, Row.Rotation);
-                    Writer->WriteValue(TEXT("IsPaused"), Row.bIsPaused);
-                    Writer->WriteValue(TEXT("LoadPercentage"), Row.LoadPercentage);
-                    Writer->WriteValue(TEXT("CurrentPotential"), Row.CurrentPotential);
-                    Writer->WriteValue(TEXT("ProductionCapacity"), Row.ProductionCapacity);
-                    Writer->WriteValue(TEXT("DefaultProductionCapacity"), Row.DefaultProductionCapacity);
-                    Writer->WriteValue(TEXT("PowerProductionPotential"), Row.PowerProductionPotential);
-                    Writer->WriteValue(TEXT("Somersloops"), Row.Somersloops);
-                    Writer->WriteValue(TEXT("PowerShards"), Row.PowerShards);
-                    Writer->WriteValue(TEXT("FuelAmount"), Row.FuelAmount);
-                    WriteNullableString(*Writer, TEXT("FuelResource"), Row.FuelResource);
-                    Writer->WriteValue(TEXT("GeoMinPower"), Row.GeoMinPower);
-                    Writer->WriteValue(TEXT("GeoMaxPower"), Row.GeoMaxPower);
-
-                    if (Row.Supplement.bValid)
-                    {
-                        Writer->WriteObjectStart(TEXT("Supplement"));
-                        WriteNullableString(*Writer, TEXT("Name"), Row.Supplement.Name);
-                        Writer->WriteValue(TEXT("ClassName"), Row.Supplement.ClassName);
-                        Writer->WriteValue(TEXT("CurrentConsumed"), Row.Supplement.CurrentConsumed);
-                        Writer->WriteValue(TEXT("MaxConsumed"), Row.Supplement.MaxConsumed);
-                        Writer->WriteValue(TEXT("Amount"), Row.Supplement.Amount);
-                        Writer->WriteValue(TEXT("Capacity"), Row.Supplement.Capacity);
-                        Writer->WriteObjectEnd();
-                    }
-                    else
-                    {
-                        Writer->WriteNull(TEXT("Supplement"));
-                    }
-
-                    Writer->WriteValue(TEXT("NuclearWarning"), Row.NuclearWarning);
-
-                    Writer->WriteArrayStart(TEXT("AvailableFuel"));
-                    for (const FAvailableFuelRow& F : Row.AvailableFuel)
-                    {
-                        Writer->WriteObjectStart();
-                        WriteNullableString(*Writer, TEXT("Name"), F.Name);
-                        Writer->WriteValue(TEXT("ClassName"), F.ClassName);
-                        Writer->WriteValue(TEXT("Amount"), F.EnergyMJ);
-                        Writer->WriteObjectEnd();
-                    }
-                    Writer->WriteArrayEnd();
-
-                    WriteInventorySummary(*Writer, TEXT("FuelInventory"), Row.FuelInventory);
-                    WriteInventorySummary(*Writer, TEXT("WasteInventory"), Row.WasteInventory);
-                    WritePowerInfo(*Writer, Row.PowerInfo);
+                    Writer->WriteObjectStart(TEXT("Supplement"));
+                    WriteNullableString(*Writer, TEXT("Name"), Row.Supplement.Name);
+                    Writer->WriteValue(TEXT("ClassName"), Row.Supplement.ClassName);
+                    Writer->WriteValue(TEXT("CurrentConsumed"), Row.Supplement.CurrentConsumed);
+                    Writer->WriteValue(TEXT("MaxConsumed"), Row.Supplement.MaxConsumed);
+                    Writer->WriteValue(TEXT("Amount"), Row.Supplement.Amount);
+                    Writer->WriteValue(TEXT("Capacity"), Row.Supplement.Capacity);
                     Writer->WriteObjectEnd();
                 }
+                else
+                {
+                    Writer->WriteNull(TEXT("Supplement"));
+                }
 
+                Writer->WriteValue(TEXT("NuclearWarning"), Row.NuclearWarning);
+
+                Writer->WriteArrayStart(TEXT("AvailableFuel"));
+                for (const FAvailableFuelRow& F : Row.AvailableFuel)
+                {
+                    Writer->WriteObjectStart();
+                    WriteNullableString(*Writer, TEXT("Name"), F.Name);
+                    Writer->WriteValue(TEXT("ClassName"), F.ClassName);
+                    Writer->WriteValue(TEXT("Amount"), F.EnergyMJ);
+                    Writer->WriteObjectEnd();
+                }
                 Writer->WriteArrayEnd();
-                Writer->Close();
-                ResetWorkBuffers();
-                return Out;
+
+                WriteInventorySummary(*Writer, TEXT("FuelInventory"), Row.FuelInventory);
+                WriteInventorySummary(*Writer, TEXT("WasteInventory"), Row.WasteInventory);
+                WritePowerInfo(*Writer, Row.PowerInfo);
+                Writer->WriteObjectEnd();
             }
 
-            TArray<FGeneratorRow> Rows;
         };
     }
 
@@ -612,18 +584,18 @@ namespace Satiscope
             FPowerInfoSnapshot PowerInfo;
         };
 
-        class FExtractorSlicedJob final : public ISlicedJob
+        class FExtractorSlicedJob final : public FArraySlicedJob
         {
         public:
             FExtractorSlicedJob()
-                : ISlicedJob(TEXT("getExtractor"), 1.0f)
+                : FArraySlicedJob(TEXT("getExtractor"), 1.0f)
             {
             }
 
         protected:
             virtual void ResetWorkBuffers() override
             {
-                Rows.Reset();
+                FArraySlicedJob::ResetWorkBuffers();
             }
 
             virtual bool BeginCopy(UWorld* World) override
@@ -647,7 +619,6 @@ namespace Satiscope
                 TArray<AFGBuildableResourceExtractor*> Extractors;
                 Buildables->GetTypedBuildable<AFGBuildableResourceExtractor>(Extractors);
                 Queue.Reserve(Extractors.Num());
-                Rows.Reserve(Extractors.Num());
                 for (AFGBuildableResourceExtractor* E : Extractors)
                 {
                     if (IsValid(E))
@@ -701,54 +672,41 @@ namespace Satiscope
                     }
                 }
 
-                Rows.Add(MoveTemp(Row));
+                AddRow(Row, &WriteRow);
             }
 
-            virtual FString FinishCopy() override
+            static void WriteRow(FCompactJsonWriter* Writer, const FExtractorRow& Row)
             {
-                FString Out;
-                TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-                Writer->WriteArrayStart();
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), Row.ID);
+                Writer->WriteValue(TEXT("Name"), Row.Name);
+                Writer->WriteValue(TEXT("ClassName"), Row.ClassName);
+                WriteLocationFull(*Writer, TEXT("location"), Row.Location, Row.Rotation);
+                WriteNullableString(*Writer, TEXT("Recipe"), Row.Recipe);
 
-                for (const FExtractorRow& Row : Rows)
+                Writer->WriteArrayStart(TEXT("production"));
+                if (Row.bHasResource)
                 {
                     Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), Row.ID);
-                    Writer->WriteValue(TEXT("Name"), Row.Name);
-                    Writer->WriteValue(TEXT("ClassName"), Row.ClassName);
-                    WriteLocationFull(*Writer, TEXT("location"), Row.Location, Row.Rotation);
-                    WriteNullableString(*Writer, TEXT("Recipe"), Row.Recipe);
-
-                    Writer->WriteArrayStart(TEXT("production"));
-                    if (Row.bHasResource)
-                    {
-                        Writer->WriteObjectStart();
-                        WriteNullableString(*Writer, TEXT("Name"), Row.Recipe);
-                        Writer->WriteValue(TEXT("ClassName"), Row.ResourceClassName);
-                        Writer->WriteValue(TEXT("CurrentProd"), Row.CurrentProd);
-                        Writer->WriteValue(TEXT("MaxProd"), Row.MaxProd);
-                        Writer->WriteObjectEnd();
-                    }
-                    Writer->WriteArrayEnd();
-
-                    WriteInventorySummary(*Writer, TEXT("OutputInventory"), Row.OutputInventory);
-                    Writer->WriteValue(TEXT("Productivity"), Row.Productivity);
-                    Writer->WriteValue(TEXT("ManuSpeed"), Row.ManuSpeed);
-                    Writer->WriteValue(TEXT("PowerShards"), Row.PowerShards);
-                    Writer->WriteValue(TEXT("IsConfigured"), Row.bIsConfigured);
-                    Writer->WriteValue(TEXT("IsProducing"), Row.bIsProducing);
-                    Writer->WriteValue(TEXT("IsPaused"), Row.bIsPaused);
-                    WritePowerInfo(*Writer, Row.PowerInfo);
+                    WriteNullableString(*Writer, TEXT("Name"), Row.Recipe);
+                    Writer->WriteValue(TEXT("ClassName"), Row.ResourceClassName);
+                    Writer->WriteValue(TEXT("CurrentProd"), Row.CurrentProd);
+                    Writer->WriteValue(TEXT("MaxProd"), Row.MaxProd);
                     Writer->WriteObjectEnd();
                 }
-
                 Writer->WriteArrayEnd();
-                Writer->Close();
-                ResetWorkBuffers();
-                return Out;
+
+                WriteInventorySummary(*Writer, TEXT("OutputInventory"), Row.OutputInventory);
+                Writer->WriteValue(TEXT("Productivity"), Row.Productivity);
+                Writer->WriteValue(TEXT("ManuSpeed"), Row.ManuSpeed);
+                Writer->WriteValue(TEXT("PowerShards"), Row.PowerShards);
+                Writer->WriteValue(TEXT("IsConfigured"), Row.bIsConfigured);
+                Writer->WriteValue(TEXT("IsProducing"), Row.bIsProducing);
+                Writer->WriteValue(TEXT("IsPaused"), Row.bIsPaused);
+                WritePowerInfo(*Writer, Row.PowerInfo);
+                Writer->WriteObjectEnd();
             }
 
-            TArray<FExtractorRow> Rows;
         };
     }
 
@@ -941,7 +899,7 @@ namespace Satiscope
                 }
             }
 
-            virtual FString FinishCopy() override
+            virtual FUtf8String FinishCopy() override
             {
                 TArray<TSubclassOf<UFGItemDescriptor>> ItemClasses;
                 TotalsByItem.GetKeys(ItemClasses);
@@ -984,7 +942,7 @@ namespace Satiscope
                 Writer->WriteArrayEnd();
                 Writer->Close();
                 ResetWorkBuffers();
-                return Out;
+                return FUtf8String(Out);
             }
 
             TWeakObjectPtr<UWorld> CachedWorld;

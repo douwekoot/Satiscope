@@ -267,7 +267,7 @@ namespace Satiscope
                             Row.ConnectedOwnerID = OtherOwner->GetName();
                         }
                     }
-                    Connections.Add(MoveTemp(Row));
+                    Connections.Add(Row, &WriteConnection);
                 }
 
                 if (const AFGBuildablePipeline* Pipe = Cast<AFGBuildablePipeline>(Actor))
@@ -285,7 +285,7 @@ namespace Satiscope
                     // Headers give flow in m3/s; convert to m3/min (* 60).
                     Row.FlowLimit = SafeNumber(Pipe->GetFlowLimit() * 60.0);
                     Row.IndicatorFlow = SafeNumber(Pipe->GetIndicatorFlow() * 60.0);
-                    Pipes.Add(MoveTemp(Row));
+                    Pipes.Add(Row, &WritePipe);
                 }
                 else if (const AFGBuildablePipelinePump* Pump = Cast<AFGBuildablePipelinePump>(Actor))
                 {
@@ -314,7 +314,7 @@ namespace Satiscope
                             Row.CircuitID = Circuit->GetCircuitID();
                         }
                     }
-                    Pumps.Add(MoveTemp(Row));
+                    Pumps.Add(Row, &WritePump);
                 }
                 else if (const AFGBuildablePipeReservoir* Buffer = Cast<AFGBuildablePipeReservoir>(Actor))
                 {
@@ -335,11 +335,71 @@ namespace Satiscope
                     // Headers give fill/drain in m3/s; convert to m3/min (* 60).
                     Row.FlowFill = SafeNumber(Buffer->GetFlowFill() * 60.0);
                     Row.FlowDrain = SafeNumber(Buffer->GetFlowDrain() * 60.0);
-                    Buffers.Add(MoveTemp(Row));
+                    Buffers.Add(Row, &WriteBuffer);
                 }
             }
 
-            virtual FString FinishCopy() override
+            static void WriteBuffer(FCompactJsonWriter* Writer, const FBufferRow& Buf)
+            {
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), Buf.ID);
+                WriteNullableString(*Writer, TEXT("Name"), Buf.Name);
+                Writer->WriteValue(TEXT("ClassName"), Buf.ClassName);
+                WriteLocationXYZ(*Writer, TEXT("location"), Buf.Location);
+                Writer->WriteValue(TEXT("NetworkID"), Buf.NetworkID);
+                WriteNullableString(*Writer, TEXT("FluidClass"), Buf.FluidClass);
+                Writer->WriteValue(TEXT("Content"), Buf.Content);
+                Writer->WriteValue(TEXT("Capacity"), Buf.Capacity);
+                Writer->WriteValue(TEXT("FlowFill"), Buf.FlowFill);
+                Writer->WriteValue(TEXT("FlowDrain"), Buf.FlowDrain);
+                Writer->WriteObjectEnd();
+            }
+
+            static void WritePump(FCompactJsonWriter* Writer, const FPumpRow& Pump)
+            {
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), Pump.ID);
+                WriteNullableString(*Writer, TEXT("Name"), Pump.Name);
+                Writer->WriteValue(TEXT("ClassName"), Pump.ClassName);
+                WriteLocationXYZ(*Writer, TEXT("location"), Pump.Location);
+                Writer->WriteValue(TEXT("NetworkID"), Pump.NetworkID);
+                WriteNullableString(*Writer, TEXT("FluidClass"), Pump.FluidClass);
+                Writer->WriteValue(TEXT("DesignHeadLift"), Pump.DesignHeadLift);
+                Writer->WriteValue(TEXT("MaxHeadLift"), Pump.MaxHeadLift);
+                Writer->WriteValue(TEXT("IndicatorHeadLift"), Pump.IndicatorHeadLift);
+                Writer->WriteValue(TEXT("IndicatorFlow"), Pump.IndicatorFlow);
+                Writer->WriteValue(TEXT("Powered"), Pump.bPowered);
+                Writer->WriteValue(TEXT("CircuitID"), Pump.CircuitID);
+                Writer->WriteObjectEnd();
+            }
+
+            static void WritePipe(FCompactJsonWriter* Writer, const FPipeRow& Pipe)
+            {
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), Pipe.ID);
+                Writer->WriteValue(TEXT("ClassName"), Pipe.ClassName);
+                Writer->WriteValue(TEXT("NetworkID"), Pipe.NetworkID);
+                WriteNullableString(*Writer, TEXT("FluidClass"), Pipe.FluidClass);
+                Writer->WriteValue(TEXT("FlowLimit"), Pipe.FlowLimit);
+                Writer->WriteValue(TEXT("IndicatorFlow"), Pipe.IndicatorFlow);
+                Writer->WriteObjectEnd();
+            }
+
+            static void WriteConnection(FCompactJsonWriter* Writer, const FConnectionRow& Conn)
+            {
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("Id"), Conn.Id);
+                Writer->WriteValue(TEXT("OwnerID"), Conn.OwnerID);
+                Writer->WriteValue(TEXT("OwnerClass"), Conn.OwnerClass);
+                Writer->WriteValue(TEXT("Z"), Conn.Z);
+                Writer->WriteValue(TEXT("Direction"), Conn.Direction);
+                Writer->WriteValue(TEXT("NetworkID"), Conn.NetworkID);
+                WriteNullableString(*Writer, TEXT("ConnectedTo"), Conn.ConnectedTo);
+                WriteNullableString(*Writer, TEXT("ConnectedOwnerID"), Conn.ConnectedOwnerID);
+                Writer->WriteObjectEnd();
+            }
+
+            virtual FUtf8String FinishCopy() override
             {
                 FString Out;
                 TSharedRef<FCompactJsonWriter> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
@@ -378,86 +438,33 @@ namespace Satiscope
                 }
                 Writer->WriteArrayEnd();
 
-                Writer->WriteArrayStart(TEXT("Buffers"));
-                for (const FBufferRow& Buf : Buffers)
-                {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), Buf.ID);
-                    WriteNullableString(*Writer, TEXT("Name"), Buf.Name);
-                    Writer->WriteValue(TEXT("ClassName"), Buf.ClassName);
-                    WriteLocationXYZ(*Writer, TEXT("location"), Buf.Location);
-                    Writer->WriteValue(TEXT("NetworkID"), Buf.NetworkID);
-                    WriteNullableString(*Writer, TEXT("FluidClass"), Buf.FluidClass);
-                    Writer->WriteValue(TEXT("Content"), Buf.Content);
-                    Writer->WriteValue(TEXT("Capacity"), Buf.Capacity);
-                    Writer->WriteValue(TEXT("FlowFill"), Buf.FlowFill);
-                    Writer->WriteValue(TEXT("FlowDrain"), Buf.FlowDrain);
-                    Writer->WriteObjectEnd();
-                }
-                Writer->WriteArrayEnd();
-
-                Writer->WriteArrayStart(TEXT("Pumps"));
-                for (const FPumpRow& Pump : Pumps)
-                {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), Pump.ID);
-                    WriteNullableString(*Writer, TEXT("Name"), Pump.Name);
-                    Writer->WriteValue(TEXT("ClassName"), Pump.ClassName);
-                    WriteLocationXYZ(*Writer, TEXT("location"), Pump.Location);
-                    Writer->WriteValue(TEXT("NetworkID"), Pump.NetworkID);
-                    WriteNullableString(*Writer, TEXT("FluidClass"), Pump.FluidClass);
-                    Writer->WriteValue(TEXT("DesignHeadLift"), Pump.DesignHeadLift);
-                    Writer->WriteValue(TEXT("MaxHeadLift"), Pump.MaxHeadLift);
-                    Writer->WriteValue(TEXT("IndicatorHeadLift"), Pump.IndicatorHeadLift);
-                    Writer->WriteValue(TEXT("IndicatorFlow"), Pump.IndicatorFlow);
-                    Writer->WriteValue(TEXT("Powered"), Pump.bPowered);
-                    Writer->WriteValue(TEXT("CircuitID"), Pump.CircuitID);
-                    Writer->WriteObjectEnd();
-                }
-                Writer->WriteArrayEnd();
-
-                Writer->WriteArrayStart(TEXT("Pipes"));
-                for (const FPipeRow& Pipe : Pipes)
-                {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), Pipe.ID);
-                    Writer->WriteValue(TEXT("ClassName"), Pipe.ClassName);
-                    Writer->WriteValue(TEXT("NetworkID"), Pipe.NetworkID);
-                    WriteNullableString(*Writer, TEXT("FluidClass"), Pipe.FluidClass);
-                    Writer->WriteValue(TEXT("FlowLimit"), Pipe.FlowLimit);
-                    Writer->WriteValue(TEXT("IndicatorFlow"), Pipe.IndicatorFlow);
-                    Writer->WriteObjectEnd();
-                }
-                Writer->WriteArrayEnd();
-
-                Writer->WriteArrayStart(TEXT("Connections"));
-                for (const FConnectionRow& Conn : Connections)
-                {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("Id"), Conn.Id);
-                    Writer->WriteValue(TEXT("OwnerID"), Conn.OwnerID);
-                    Writer->WriteValue(TEXT("OwnerClass"), Conn.OwnerClass);
-                    Writer->WriteValue(TEXT("Z"), Conn.Z);
-                    Writer->WriteValue(TEXT("Direction"), Conn.Direction);
-                    Writer->WriteValue(TEXT("NetworkID"), Conn.NetworkID);
-                    WriteNullableString(*Writer, TEXT("ConnectedTo"), Conn.ConnectedTo);
-                    WriteNullableString(*Writer, TEXT("ConnectedOwnerID"), Conn.ConnectedOwnerID);
-                    Writer->WriteObjectEnd();
-                }
-                Writer->WriteArrayEnd();
-
                 Writer->WriteObjectEnd();
                 Writer->Close();
+
+                // The four long lists are already text: put them in before the closing brace.
+                Out.LeftChopInline(1);
+                FUtf8String Json(Out);
+                const auto AppendRows = [&Json](const UTF8CHAR* Key, FJsonRows& Rows)
+                {
+                    const FUtf8String Text = Rows.Take();
+                    Json.Append(Key);
+                    Json.Append(Text);
+                };
+                AppendRows(UTF8TEXT(",\"Buffers\":"), Buffers);
+                AppendRows(UTF8TEXT(",\"Pumps\":"), Pumps);
+                AppendRows(UTF8TEXT(",\"Pipes\":"), Pipes);
+                AppendRows(UTF8TEXT(",\"Connections\":"), Connections);
+                Json.Append(UTF8TEXT("}"));
                 ResetWorkBuffers();
-                return Out;
+                return Json;
             }
 
             TSet<TSubclassOf<UFGItemDescriptor>> SeenFluids;
             TArray<FFluidNetworkRow> Networks;
-            TArray<FBufferRow> Buffers;
-            TArray<FPumpRow> Pumps;
-            TArray<FPipeRow> Pipes;
-            TArray<FConnectionRow> Connections;
+            FJsonRows Buffers;
+            FJsonRows Pumps;
+            FJsonRows Pipes;
+            FJsonRows Connections;
         };
     }
 

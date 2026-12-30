@@ -46,18 +46,18 @@ namespace Satiscope
             int32 SlotsUsed = 0;
         };
 
-        class FStorageInvSlicedJob final : public ISlicedJob
+        class FStorageInvSlicedJob final : public FArraySlicedJob
         {
         public:
             FStorageInvSlicedJob()
-                : ISlicedJob(TEXT("getStorageInv"), 1.0f)
+                : FArraySlicedJob(TEXT("getStorageInv"), 1.0f)
             {
             }
 
         protected:
             virtual void ResetWorkBuffers() override
             {
-                Rows.Reset();
+                FArraySlicedJob::ResetWorkBuffers();
             }
 
             virtual bool BeginCopy(UWorld* World) override
@@ -88,7 +88,6 @@ namespace Satiscope
                         Queue.Add(Storage);
                     }
                 }
-                Rows.Reserve(Queue.Num());
                 return true;
             }
 
@@ -116,35 +115,21 @@ namespace Satiscope
                     CollectInventorySummary(Inv, Row.Inventory, &Row.Slots, &Row.SlotsUsed);
                 }
 
-                Rows.Add(MoveTemp(Row));
+                AddRow(Row, &WriteRow);
             }
 
-            virtual FString FinishCopy() override
+            static void WriteRow(FCompactJsonWriter* Writer, const FStorageRow& R)
             {
-                FString Out;
-                TSharedRef<FCompactJsonWriter> Writer =
-                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-                Writer->WriteArrayStart();
-                for (const FStorageRow& R : Rows)
-                {
-                    Writer->WriteObjectStart();
-                    Writer->WriteValue(TEXT("ID"), R.ID);
-                    Writer->WriteValue(TEXT("Name"), R.Name);
-                    Writer->WriteValue(TEXT("ClassName"), R.ClassName);
-                    WriteLocationFull(*Writer, TEXT("location"), R.Location, R.Rotation);
-                    WriteInventorySummary(*Writer, TEXT("Inventory"), R.Inventory);
-                    Writer->WriteValue(TEXT("Slots"), R.Slots);
-                    Writer->WriteValue(TEXT("SlotsUsed"), R.SlotsUsed);
-                    Writer->WriteObjectEnd();
-                }
-                Writer->WriteArrayEnd();
-                Writer->Close();
-                ResetWorkBuffers();
-                return Out;
+                Writer->WriteObjectStart();
+                Writer->WriteValue(TEXT("ID"), R.ID);
+                Writer->WriteValue(TEXT("Name"), R.Name);
+                Writer->WriteValue(TEXT("ClassName"), R.ClassName);
+                WriteLocationFull(*Writer, TEXT("location"), R.Location, R.Rotation);
+                WriteInventorySummary(*Writer, TEXT("Inventory"), R.Inventory);
+                Writer->WriteValue(TEXT("Slots"), R.Slots);
+                Writer->WriteValue(TEXT("SlotsUsed"), R.SlotsUsed);
+                Writer->WriteObjectEnd();
             }
-
-        private:
-            TArray<FStorageRow> Rows;
         };
     }
 
@@ -980,14 +965,13 @@ namespace Satiscope
             {
                 Writer->WriteObjectStart(TEXT("ActiveFuel"));
                 WriteNullableString(*Writer, TEXT("FuelName"), ItemNameOf(FuelInfo->FuelItemDescriptor));
-                Writer->WriteValue(TEXT("EstimatedFuelCostRate"), SafeNumber(FuelInfo->EstimatedFuelCostRate));
+                WriteOptionalNumber(*Writer, TEXT("EstimatedFuelCostRate"), FuelInfo->EstimatedFuelCostRate);
                 Writer->WriteObjectEnd();
             }
             else if (TSubclassOf<UFGItemDescriptor> ActiveFuelType = Info->GetDroneActiveFuelType())
             {
                 Writer->WriteObjectStart(TEXT("ActiveFuel"));
                 WriteNullableString(*Writer, TEXT("FuelName"), ItemNameOf(ActiveFuelType));
-                Writer->WriteValue(TEXT("EstimatedFuelCostRate"), 0.0);
                 Writer->WriteObjectEnd();
             }
             else
