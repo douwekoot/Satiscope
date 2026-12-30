@@ -615,3 +615,21 @@ test('server: a layer whose request failed keeps its last answer, until another 
     assert.equal(srv.static.belts.length, 1);
     assert.equal(srv.static.rails.length, 1);
 });
+
+test('server: progression, inventory and fluids follow the picked world, not the followed one', async (t) => {
+    const srv = new CompanionServer({port: 0});
+    const {port} = await srv.listen();
+    srv.port = port;
+    t.after(() => srv.close());
+    const slot = (name) => ({players: [{id: name, name, slots: []}], depot: []});
+    srv.saveInventory = {data: slot('followed'), time: 1};
+    const get = () => fetch(`http://127.0.0.1:${port}/api/inventory`);
+    srv.worlds = {view: {name: 'Picked', stored: {inventory: slot('picked'), time: 2}}};
+    const picked = await (await get()).json();
+    assert.equal(picked.players[0].name, 'picked');
+    assert.equal(picked.saveTime, 2);
+    srv.worlds = {view: {name: 'Picked', stored: null}}; // nothing of its own: say so, never the followed world's
+    assert.equal((await get()).status, 503);
+    srv.worlds = null;
+    assert.equal((await (await get()).json()).players[0].name, 'followed');
+});

@@ -272,12 +272,14 @@ export class WorldViews {
         const save = fetched ?? await this.saveOf(name);
         const last = s.cacheFile ? loadWorldState(s.cacheFile, name) : null;
         const layers = s.withCachedStatic(save?.static ?? staticLayers({}), name);
+        // What the Progression, Inventory and Fluids pages read, from this world's save also when its last state is shown.
+        const stored = save && {progression: save.progression, inventory: save.inventory, fluids: save.fluids, time: save.time ?? null};
         for (const l of layers.powerLines ?? []) {
             const w = save?.wires?.[l.id];
             if (w) Object.assign(l, w);
         }
-        if (last && (!save || last.time >= save.time - SLACK_MS)) return {name, ...s.stateBundle(last), static: layers, from: 'last', time: last.time};
-        if (save) return {name, ...s.carry(s.saveBundle(save), last), static: layers, from: 'save', time: save.time};
+        if (last && (!save || last.time >= save.time - SLACK_MS)) return {name, ...s.stateBundle(last), static: layers, stored, from: 'last', time: last.time};
+        if (save) return {name, ...s.carry(s.saveBundle(save), last), static: layers, stored, from: 'save', time: save.time};
         return null;
     }
 
