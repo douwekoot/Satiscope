@@ -23,6 +23,14 @@ Solo, Multiplayer, Server and public launch are done. 1.0.0 is released and the 
 - Keep tasks small and in one code area. Run `npm test` and `npm run web:build` before reporting done.
 - Update the matching doc in the same change (see CLAUDE.md, Keeping docs current).
 
+## Terminal sessions
+
+Claude Code sessions that Douwe starts in a terminal run two hooks from `.claude/settings.json`. They need the folder to be trusted.
+
+- Start (`.claude/hooks/session-start.mjs`): fetches `dev`, and pulls when it can fast-forward and the game is not running. It never stashes, resets or switches branch. Claude gets the newest commits, the uncommitted files and the task list of the 2.0 plan.
+- End (`.claude/hooks/session-end.mjs`): sends Claude back while its own changes are not committed and pushed, the roadmap page has no update, or a decision may be missing from the docs. It knows its own changes from the session's transcript. It sends Claude back twice at most.
+- A file that a script wrote without its name in the command is not seen. Both hooks do nothing at the end for a git email other than the owner's.
+
 ## Who does what
 
 Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or model per task; otherwise this split applies.

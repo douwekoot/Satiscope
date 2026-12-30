@@ -94,7 +94,7 @@ changing a module, read its entry in the matching file.**
 ## Rules (don't re-ask, don't break)
 
 - **Roadmap:** run the `satiscope-roadmap` skill when you start work, get stuck or finish. It sets your task's status on the
-  live 2.0 roadmap page. A Stop hook checks this in sessions on Douwe's PC. Cloud
+  live 2.0 roadmap page. Hooks check this in sessions on Douwe's PC (`docs/agent-context.md`, Terminal sessions). Cloud
   threads run no hooks, so there it is up to you.
 - **Security:** every local server binds to `127.0.0.1`, never `0.0.0.0`, including the share listener on 8092, which is reachable only through a tunnel the host starts. FRM listens on all
   interfaces; the README tells users to block its port inbound in Windows Firewall. Keep that advice. Never print or

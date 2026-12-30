@@ -43,7 +43,7 @@ The sync never touches a status, note, name or time.
 
 ## The check
 
-In sessions on Douwe's PC, a Stop hook in `.claude/settings.json` looks at the session when you finish. When you committed or pushed after your last update, it sends you back. For work without a task, run:
+In sessions on Douwe's PC, the Stop hook (`.claude/hooks/session-end.mjs`) runs this check when you finish. When you committed or pushed after your last update, it sends you back. For work without a task, run:
 
 ```sh
 node .claude/skills/satiscope-roadmap/check.mjs --none "<why>"

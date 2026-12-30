@@ -16,13 +16,25 @@
     ]
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/*; do f=\"$d/.claude/hooks/session-start.mjs\"; if [ -f \"$f\" ]; then node \"$f\"; exit; fi; done",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/*; do f=\"$d/.claude/skills/satiscope-roadmap/check.mjs\"; if [ -f \"$f\" ]; then node \"$f\"; exit; fi; done",
-            "timeout": 20
+            "command": "for d in \"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/*; do f=\"$d/.claude/hooks/session-end.mjs\"; if [ -f \"$f\" ]; then node \"$f\"; exit; fi; done",
+            "timeout": 30
           }
         ]
       }
