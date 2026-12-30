@@ -32,6 +32,7 @@ namespace
     constexpr float CoreTickIntervalSeconds = 0.5f;
     constexpr float FastSnapshotIntervalSeconds = 0.5f;
     constexpr float SlowSnapshotIntervalSeconds = 2.0f;
+    constexpr float StaticSnapshotIntervalSeconds = 15.0f;
 
     using Satiscope::FCompactJsonWriter;
 
@@ -153,6 +154,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getPowerPoles"));
     RegisterEndpoint(TEXT("getHyperEntrance"));
     RegisterEndpoint(TEXT("getResourceNode"));
+    RegisterEndpoint(TEXT("getPowerSlug"));
     SlicedJobs.Add(Satiscope::CreateFluidsJob());
     SlicedJobs.Add(Satiscope::CreateFactoryJob());
     SlicedJobs.Add(Satiscope::CreateGeneratorsJob());
@@ -213,6 +215,8 @@ void USatiscopeServer::Deinitialize()
     bHasFastTickRun = false;
     SlowTickElapsed = 0.0f;
     bHasSlowTickRun = false;
+    StaticTickElapsed = 0.0f;
+    bHasStaticTickRun = false;
 
     Super::Deinitialize();
 }
@@ -290,6 +294,18 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
         if (Satiscope::BuildResourceSinkSnapshot(World, Json))
         {
             PublishSnapshot(TEXT("getResourceSink"), MoveTemp(Json));
+        }
+    }
+
+    StaticTickElapsed += DeltaTime;
+    if (!bHasStaticTickRun || StaticTickElapsed >= StaticSnapshotIntervalSeconds)
+    {
+        StaticTickElapsed = 0.0f;
+        bHasStaticTickRun = true;
+        FString Json;
+        if (Satiscope::BuildPowerSlugSnapshot(World, Json))
+        {
+            PublishSnapshot(TEXT("getPowerSlug"), MoveTemp(Json));
         }
     }
 

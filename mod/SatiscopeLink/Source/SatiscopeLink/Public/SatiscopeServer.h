@@ -53,4 +53,6 @@ private:
     bool bHasFastTickRun = false;
     float SlowTickElapsed = 0.0f;
     bool bHasSlowTickRun = false;
+    float StaticTickElapsed = 0.0f;
+    bool bHasStaticTickRun = false;
 };

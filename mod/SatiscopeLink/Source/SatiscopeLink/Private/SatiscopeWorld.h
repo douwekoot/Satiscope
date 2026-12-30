@@ -28,4 +28,7 @@ namespace Satiscope
 
     // Creates the sliced job that builds GET /getResourceNode (resource nodes, wells, geysers, refreshed every 15 s).
     TUniquePtr<ISlicedJob> CreateResourceNodeJob();
+
+    // Builds GET /getPowerSlug from AFGScannableSubsystem (world-wide, independent of streaming).
+    bool BuildPowerSlugSnapshot(UWorld* World, FString& OutJson);
 }

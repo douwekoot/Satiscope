@@ -13,6 +13,7 @@
 #include "FGCircuitConnectionComponent.h"
 #include "FGConnectionComponent.h"
 #include "FGLightweightBuildableSubsystem.h"
+#include "FGScannableSubsystem.h"
 #include "FGSplineBuildableInterface.h"
 #include "Resources/FGResourceNode.h"
 #include "Resources/FGResourceNodeBase.h"
@@ -730,6 +731,33 @@ namespace Satiscope
         private:
             TArray<FResourceNodeRow> Rows;
         };
+        FString ScannableActorIdOf(const FWorldScannableData& Entry)
+        {
+            const FString SubPath = Entry.Actor.ToSoftObjectPath().GetSubPathString();
+            if (!SubPath.IsEmpty())
+            {
+                int32 DotIdx = INDEX_NONE;
+                if (SubPath.FindLastChar(TEXT('.'), DotIdx) && DotIdx + 1 < SubPath.Len())
+                {
+                    return SubPath.Mid(DotIdx + 1);
+                }
+                return SubPath;
+            }
+            return Entry.ActorGuid.ToString(EGuidFormats::DigitsWithHyphens);
+        }
+
+        FString PowerSlugNameOf(const FString& ClassName)
+        {
+            if (ClassName.Contains(TEXT("mk3"), ESearchCase::IgnoreCase) || ClassName.Contains(TEXT("Purple"), ESearchCase::IgnoreCase))
+            {
+                return TEXT("Purple Power Slug");
+            }
+            if (ClassName.Contains(TEXT("mk2"), ESearchCase::IgnoreCase) || ClassName.Contains(TEXT("Yellow"), ESearchCase::IgnoreCase))
+            {
+                return TEXT("Yellow Power Slug");
+            }
+            return TEXT("Blue Power Slug");
+        }
     }
 
     TUniquePtr<ISlicedJob> CreateBeltsJob()
@@ -770,5 +798,51 @@ namespace Satiscope
     TUniquePtr<ISlicedJob> CreateResourceNodeJob()
     {
         return MakeUnique<FResourceNodeSlicedJob>();
+    }
+
+    bool BuildPowerSlugSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGScannableSubsystem* Scannables = World ? AFGScannableSubsystem::Get(World) : nullptr;
+        if (!Scannables)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getPowerSlug: AFGScannableSubsystem not found."));
+            }
+            return false;
+        }
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (const FWorldScannableData& Pickup : Scannables->GetAvailableItemPickups())
+        {
+            if (!Scannables->DoesPickupExist(Pickup.ActorGuid))
+            {
+                continue;
+            }
+            const FString ClassName = ClassNameOf(Pickup.ActorClass);
+            if (!ClassName.Contains(TEXT("Crystal"), ESearchCase::IgnoreCase) &&
+                !ClassName.Contains(TEXT("Slug"), ESearchCase::IgnoreCase))
+            {
+                continue;
+            }
+
+            Writer->WriteObjectStart();
+            Writer->WriteValue(TEXT("ID"), ScannableActorIdOf(Pickup));
+            Writer->WriteValue(TEXT("Name"), PowerSlugNameOf(ClassName));
+            Writer->WriteValue(TEXT("ClassName"), ClassName);
+            WriteLocationXYZ(*Writer, TEXT("location"), Pickup.ActorLocation);
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
     }
 }
