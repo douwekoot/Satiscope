@@ -41,7 +41,9 @@ this comes from your newest save.
 | [Work](problems.md#work) | Keep a task list.                                                     |
 | [Power](factory-pages.md#power) | Follow consumption, capacity and batteries over time.                 |
 | [Transport](factory-pages.md#transport) | Check trains, trucks and drones.                                      |
-| [Resources](factory-pages.md#resources) | See what you make and use per item, and what is stored.               |
+| [Resources](factory-pages.md#resources) | See what you make and use per item, what is stored, and player inventory. |
+| [Fluids](factory-pages.md#fluids) | Check pipe problems, buffers, pumps and fluid balance. |
+| [Progression](factory-pages.md#progression) | Track the Space Elevator, HUB, MAM, collectibles and alternate recipes. |
 | [AWESOME Sink](factory-pages.md#awesome-sink) | See points and the time to the next coupon.                           |
 | [Multiplayer](sharing.md) | Share a world with friends and see who is online.                  |
 | [Server](server.md) | Watch and manage a dedicated server.                                  |

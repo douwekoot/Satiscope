@@ -28,10 +28,31 @@ round trips per train route.
 
 What you make and use per item, and what is in your containers. **Containers** shows which are full, empty or unchanged.
 
+**Inventory** shows each player's slots and equipped gear (hands, body, head, legs), plus the Dimensional Depot and live
+upload rates. A search bar finds where an item is held. This tab is hidden on shared links.
+
 **Check a build** tells whether you have, or make, enough for something you want to build.
 
 **Plans** compares a plan exported from [Satisfactory Tools](https://www.satisfactorytools.com/) with your factory and
 turns the gaps into Work tasks.
+
+## Fluids
+<!-- search: pipes pumps head lift buffers flow water oil -->
+
+Head-lift and flow problems with a drawing and fix options you can click to preview. **Buffers** shows current levels,
+capacity and, while the game runs, time until empty or full. **Pumps** compares head lift given with what is needed.
+**Fluid balance** lists made, used and left per fluid in m³/min. This page is hidden on shared links.
+
+## Progression
+<!-- search: space elevator hub milestones mam research hard drive alternate recipes collectibles -->
+
+Three views: **Milestones**, **Research** and **Alternate recipes**. **Milestones** shows the Space Elevator phase,
+HUB tiers 0–9 and the active milestone's cost and rewards. **Research** shows MAM research trees, running analysis,
+hard drives ready to pick, and collectibles found (with **Show on map**). **Alternate recipes** is a searchable list
+filtered by unlocked or locked, with a toggle for later tiers.
+
+From a save, some fields are left out. Milestone rewards and MAM node details only show while the game runs with
+SatiscopeLink. This page is hidden on shared links.
 
 ## AWESOME Sink
 <!-- search: coupon points tickets -->
