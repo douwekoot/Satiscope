@@ -58,7 +58,7 @@ Douwe chose this on 2026-12-30, to be asked less. Spare Claude usage first, then
 - Chores that need no yes run by themselves: copying Antigravity's statuses to the roadmap page, changelog drafts, test installers, the test checklist page, dependency update reports and thread cleanup. Merging a dependency update still needs a yes.
 - A thread starts Antigravity with `agy -p` on Douwe's PC through Remote Control. Give each run its own allow list in a temporary settings file, never `--dangerously-skip-permissions`. `agy -p` exits 0 even when it blocks an action, so check the commits and the test output.
 - Antigravity may not edit and push unattended yet. Douwe allowed one trial, and sees its result before any more.
-- A free Gemini API key is for second opinions and diff reviews, once the key is set up. Never send it secrets or personal data.
+- A paid Gemini API key is for second opinions and diff reviews, once it is set up. It runs on the $10 monthly credit of Douwe's AI Pro plan, with a monthly spend cap. Don't raise the cap or add money. Never send it secrets or personal data.
 
 ## Cost
 
