@@ -47,6 +47,8 @@ export const themeConfig = {
         motion: false,
     },
     components: {
+        // colorTextLightSolid is ink for the light primary button: a tooltip is dark, so it gets its own colours.
+        Tooltip: {colorBgSpotlight: C.raised, colorTextLightSolid: C.text},
         Layout: {
             siderBg: C.surface,
             headerBg: C.surface,

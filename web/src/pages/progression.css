@@ -184,7 +184,7 @@
     width: 100%;
 }
 
-.pg-phases > span {
+.pg-phases > .pg-phase {
     flex: 1;
     height: 30px;
     display: grid;
@@ -195,13 +195,13 @@
     font-weight: 500;
 }
 
-.pg-phases > span.on {
+.pg-phases > .pg-phase.on {
     background: var(--orange);
     color: var(--ink);
     font-weight: 700;
 }
 
-.pg-phases > span.ok {
+.pg-phases > .pg-phase.ok {
     background: var(--pg-tile);
     color: var(--ink);
 }
@@ -602,7 +602,7 @@
 
 .pg-minis {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
 }
 
@@ -773,4 +773,171 @@
     inset: 7%;
     width: 86%;
     height: 86%;
+}
+
+/* Clickable tiles are Ant text buttons: this takes the button look away and leaves the tile's own layout. Two classes,
+   so it also wins over Ant's runtime styles. */
+.pg-root .ant-btn.pg-hit {
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    /* Ant gives a focused button a 1px border (after its window closes), which would push the cards below down. */
+    border: 0 !important;
+    border-radius: 0;
+    color: var(--text);
+    font: inherit;
+    line-height: inherit;
+    text-align: left;
+    white-space: normal;
+    box-shadow: none;
+}
+
+.pg-root .ant-btn.pg-hit:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 1px;
+}
+
+.pg-root .ant-btn.pg-part {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.pg-root .ant-btn.pg-cost {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+}
+
+.pg-cost-t {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.pg-root .ant-btn.pg-phase {
+    flex: 1;
+    height: 30px;
+    background: #38383d;
+    color: var(--text3);
+    font-size: 14px;
+    font-weight: 500;
+    justify-content: center;
+}
+
+.pg-root .ant-btn.pg-phase.on {
+    background: var(--orange);
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.pg-root .ant-btn.pg-phase.ok {
+    background: var(--pg-tile);
+    color: var(--ink);
+}
+
+.pg-root .ant-btn.pg-tier {
+    height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    line-height: 15px;
+    background: #38383d;
+    color: var(--text2);
+}
+
+.pg-root .ant-btn.pg-tier.on {
+    background: var(--orange);
+    color: var(--ink);
+}
+
+.pg-root .ant-btn.pg-tier.lock {
+    flex-flow: row wrap;
+    gap: 0 4px;
+    align-content: center;
+    background: #29292c;
+    color: var(--text4);
+}
+
+.pg-root .ant-btn.pg-mile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 68px;
+    padding: 8px 10px;
+    text-align: center;
+    line-height: 18px;
+    background: #303034;
+    color: var(--text2);
+}
+
+.pg-root .ant-btn.pg-mile.on {
+    background: var(--orange);
+    color: var(--ink);
+    font-weight: 500;
+}
+
+/* The picked phase, tier and milestone, as the picked research step. */
+.pg-root .ant-btn.pg-phase.sel,
+.pg-root .ant-btn.pg-tier.sel,
+.pg-root .ant-btn.pg-mile.sel {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+}
+
+.pg-root .ant-btn.pg-phase:hover,
+.pg-root .ant-btn.pg-tier:hover,
+.pg-root .ant-btn.pg-mile:hover {
+    filter: brightness(1.2);
+}
+
+.pg-root .ant-btn.pg-alt {
+    display: flex;
+    justify-content: flex-start;
+    gap: 12px;
+}
+
+.pg-alt .pg-nm,
+.pg-alt .sub {
+    display: block;
+}
+
+.pg-root .ant-btn.pg-col {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 2px 10px;
+}
+
+.pg-root .ant-btn.pg-mini {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+}
+
+.pg-root .ant-btn.pg-part:hover,
+.pg-root .ant-btn.pg-cost:hover,
+.pg-root .ant-btn.pg-alt:hover,
+.pg-root .ant-btn.pg-col:hover,
+.pg-root .ant-btn.pg-mini:hover {
+    background: var(--raised);
+    color: var(--text);
+}
+
+@media (max-height: 820px) and (min-width: 1101px) {
+    .pg-root .ant-btn.pg-tier {
+        height: 40px;
+    }
+
+    .pg-root .ant-btn.pg-mile {
+        min-height: 54px;
+        padding: 6px 8px;
+    }
 }

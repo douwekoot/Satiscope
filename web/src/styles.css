@@ -2495,9 +2495,17 @@ html.overlay, html.overlay body, html.overlay #root {
     outline: none;
 }
 
-/* The app's frame is not text to copy: a drag or double click must not select it. */
-.ant-layout-sider, .pagehead, .pgtools, .ant-card-head, .ant-segmented, .ant-tabs-nav, .ant-statistic-title, th, .skiplink {
+/* Nothing in the app selects by drag or double click: it is an app, not a document. What people copy opts back in:
+   fields, commands and paths, and error messages. */
+body, a.ant-typography {
+    -webkit-user-select: none;
     user-select: none;
+}
+
+input, textarea, [contenteditable="true"], code, pre, .selectable, .selectable *, [role="alert"], .ant-message-error,
+.ant-alert-error, .ant-result-subtitle {
+    -webkit-user-select: text;
+    user-select: text;
 }
 
 /* A sortable column header shows keyboard focus with an outline, not only a colour. */

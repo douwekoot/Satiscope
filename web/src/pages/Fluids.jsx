@@ -6,6 +6,7 @@ import {Button, Card, Empty, Select} from 'antd';
 import {Mark, fmt} from '../common.jsx';
 import {C} from '../theme.js';
 import {Tabler} from '../tabler.jsx';
+import ItemModal, {itemRow} from '../itemmodal.jsx';
 import './fluids.css';
 
 const MAX_LIFT = 50;
@@ -174,7 +175,8 @@ const BALANCE_ORDER = {
     Name: (a, b) => a.fluid.localeCompare(b.fluid),
 };
 
-export default function Fluids() {
+export default function Fluids({go}) {
+    const [item, open] = useState(null);
     const [data, setData] = useState(null);
     const [err, setErr] = useState(null);
     const [problemId, setProblemId] = useState(null);
@@ -442,7 +444,7 @@ export default function Fluids() {
                             {balance.map((b) => {
                                 const left = leftOf(b);
                                 return (
-                                    <div key={b.fluid} className="fl-bal-row">
+                                    <div key={b.fluid} className="fl-bal-row" {...itemRow(b.fluid, {open, go})}>
                                         <Pic name={b.fluid} size={18}/>
                                         <span style={{overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{b.fluid}</span>
                                         <span className="fl-two">
@@ -459,6 +461,7 @@ export default function Fluids() {
                     )}
                 </Card>
             </div>
+            <ItemModal item={item} go={go} onClose={() => open(null)}/>
         </div>
     );
 }

@@ -23,6 +23,17 @@ body {
     padding: 0 0 16px;
 }
 
+/* As in the app: no selecting by drag, except fields and commands. */
+body {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+input, textarea, [contenteditable="true"], code, pre, .selectable, .selectable * {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
 h1, h2, h3 {
     font-weight: 500;
     margin: 0 0 8px;

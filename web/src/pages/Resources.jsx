@@ -5,7 +5,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {Button, Card, Empty, Flex, Grid, Input, InputNumber, Segmented, Select, Table, Tooltip, Typography} from 'antd';
 import PageTabs from '../pagetabs.jsx';
-import {AimOutlined, SearchOutlined} from '@ant-design/icons';
+import {SearchOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
 import {Mark, Split, fmt} from '../common.jsx';
 import {needLine, shortLine, taskText} from '../resourcetext.js';
@@ -20,6 +20,7 @@ import Containers from './Containers.jsx';
 import Inventory from './Inventory.jsx';
 import Plans from './Plans.jsx';
 import ItemHistory from '../itemhistory.jsx';
+import {WhereBlock, whereRowsOf} from '../whereblock.jsx';
 
 const POLL_MS = 10000;
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), 1).replace(/\.0$/, '');
@@ -71,42 +72,6 @@ function useCheck(needs, area, floor, tick) {
         };
     }, [qs, tick]);
     return res;
-}
-
-function whereRowsOf(w) {
-    if (!w) return [];
-    const count = (n) => String(Math.round(n * 10) / 10).replace(/\.0$/, '');
-    return [
-        ...w.containers.map((c) => ({key: `c${c.id}`, kind: 'Holds', area: c.areaName, what: 'Container', amount: `${c.amount.toLocaleString('en-US')}`, ids: [c.id]})),
-        ...w.makers.map((g, i) => ({key: `m${i}`, kind: 'Makes', area: g.areaName, what: `${g.count} × ${g.building}${g.recipe ? `, ${g.recipe}` : ''}`, amount: `${count(g.perMin)}/min`, ids: g.ids})),
-        ...w.users.map((g, i) => ({key: `u${i}`, kind: 'Uses', area: g.areaName, what: `${g.count} × ${g.building}${g.recipe ? `, ${g.recipe}` : ''}`, amount: `${count(g.perMin)}/min`, ids: g.ids})),
-        ...w.extractors.map((x) => ({key: `e${x.id}`, kind: 'Mines', area: x.areaName, what: 'Extractor', amount: `${count(x.perMin)}/min`, ids: [x.id]})),
-    ];
-}
-
-function WhereBlock({rows, go}) {
-    const show = (ids) => go('map', `ids:${ids.join(',')}`);
-    const num = (v) => <span className="num">{v}</span>;
-    if (!rows.length) return null;
-    return (
-        <Flex vertical gap={8} style={{borderTop: '1px solid var(--border)', paddingTop: 12}}>
-            <Flex align="center" justify="space-between" gap={8}>
-                <Typography.Text strong>Where it is</Typography.Text>
-                <Button size="small" icon={<AimOutlined/>}
-                        onClick={() => show(rows.flatMap((r) => r.ids))}>Show all on map</Button>
-            </Flex>
-            <Table size="small" pagination={rows.length > 8 ? {pageSize: 8, size: 'small', showSizeChanger: false} : false}
-                   rowKey="key" dataSource={rows} scroll={{x: 420}}
-                   columns={[
-                       {title: <span className="vh">Kind</span>, dataIndex: 'kind', width: 64},
-                       {title: 'Area', dataIndex: 'area'},
-                       {title: 'Where', dataIndex: 'what'},
-                       {title: 'Amount', dataIndex: 'amount', align: 'right', render: (v) => num(v)},
-                       {title: <span className="vh">Map</span>, key: 'go', width: 40, render: (_, r) => <Button type="text" size="small" aria-label="Show on map"
-                                                                                     icon={<AimOutlined/>} onClick={() => show(r.ids)}/>},
-                   ]}/>
-        </Flex>
-    );
 }
 
 /* How long a stock lasts at the rate it runs out. */
@@ -308,7 +273,7 @@ export default function Resources({go}) {
                 {k: 'i', label: 'In containers', value: fmt(stock)},
                 {k: 'c', label: 'Containers full', value: (live?.storage || []).filter((x) => fullIds.has(x.id)).length, of: ` / ${(live?.storage || []).length}`},
             ]}/>
-            {plansOpen ? <Plans/> : invOpen ? <Inventory/> : view === 'containers' ? <Containers go={go}/> : (
+            {plansOpen ? <Plans/> : invOpen ? <Inventory go={go}/> : view === 'containers' ? <Containers go={go}/> : (
                 <div className="pgsplit">
                     <Split id="resources" cls="pgtwo" bp={1100} init={58} min={30}>
                         {list}

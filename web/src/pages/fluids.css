@@ -424,3 +424,12 @@
         gap: 6px;
     }
 }
+
+.fl-bal-row[role='button'] {
+    cursor: pointer;
+}
+
+.fl-bal-row[role='button']:hover,
+.fl-bal-row[role='button']:focus-visible {
+    background: var(--raised);
+}

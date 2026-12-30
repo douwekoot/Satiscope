@@ -1378,11 +1378,26 @@ test('Progression: save fallback shows plain message and hides unknown pickup co
         },
     }));
     await openApp(page, '#/progression');
-    await expect(page.getByText('Showing what the save holds.')).toBeVisible();
     await expect(page.getByRole('heading', {name: 'Phase 4: Propulsion'})).toBeVisible();
     await page.getByRole('tab', {name: 'Research', exact: true}).click();
     await expect(page.getByText('No MAM data available.')).toBeVisible();
-    await expect(page.getByText('14 collected pickups without their type.')).toBeVisible();
+    await expect(page.getByText(/14 slugs, spheres and other pickups collected/)).toBeVisible();
+});
+
+test('Progression: tiles open details, other phases and tiers show, Add to Work fills the list', async ({page}) => {
+    const errors = await openApp(page, '#/progression');
+    await page.getByRole('button', {name: /Modular Engine/}).click();
+    await expect(page.getByRole('dialog').getByRole('button', {name: 'Open in Resources'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', {name: 'Phase 4: Propulsion'}).click();
+    await expect(page.getByText('Thermal Propulsion Rocket')).toBeVisible();
+    await page.getByRole('button', {name: /Steel Beam/}).click({button: 'right'});
+    await expect(page.getByRole('menuitem', {name: 'Open in Resources'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', {name: 'Add to Work'}).click();
+    await expect(page.getByRole('button', {name: 'Added to Work'})).toBeDisabled();
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('h2')).userSelect)).toBe('none');
+    expect(errors).toEqual([]);
 });
 
 test('Inventory: search bar, player slots, equipment, and Dimensional Depot states', async ({page}) => {

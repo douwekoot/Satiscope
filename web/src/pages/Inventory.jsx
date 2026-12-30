@@ -4,6 +4,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {Card, Empty, Input, Select} from 'antd';
 import {CheckOutlined, SearchOutlined, UploadOutlined} from '@ant-design/icons';
 import {fmt} from '../common.jsx';
+import ItemModal, {itemMenu, itemRow} from '../itemmodal.jsx';
 import './inventory.css';
 
 const EQ = [['hands', 'Hands'], ['body', 'Body'], ['back', 'Back'], ['head', 'Head'], ['legs', 'Legs']];
@@ -43,7 +44,8 @@ const DEPOT_ORDER = {
     Name: (a, b) => a.name.localeCompare(b.name),
 };
 
-export default function Inventory() {
+export default function Inventory({go}) {
+    const [item, open] = useState(null);
     const [data, setData] = useState(null);
     const [err, setErr] = useState(null);
     const [q, setQ] = useState('');
@@ -180,6 +182,7 @@ export default function Inventory() {
                                                             className={`inv-slot${q.trim() ? (lit ? ' lit' : ' dim') : ''}`}
                                                             title={`${s.name}: ${fmt(s.amount)}`}
                                                             aria-label={`${fmt(s.amount)} ${s.name}`}
+                                                            onContextMenu={itemMenu(s.name, {open, go})}
                                                             onClick={() => setQ((prev) => (prev === s.name ? '' : s.name))}>
                                                         <TilePic name={s.name} size={40}/>
                                                         <b>{fmt(s.amount)}</b>
@@ -221,7 +224,7 @@ export default function Inventory() {
                                 const pct = d.limit ? Math.min(100, (d.amount / d.limit) * 100) : 0;
                                 const titleText = `${d.name}: ${fmt(d.amount)}${d.limit != null ? ` of ${fmt(d.limit)}` : ''}${uploading ? `, ${fmt(d.uploadRate)} per minute` : ''}`;
                                 return (
-                                    <div key={d.className || d.name} title={titleText}
+                                    <div key={d.className || d.name} title={titleText} {...itemRow(d.name, {open, go})}
                                          className={`inv-drow${q.trim() ? (hit(q, d.name) ? ' lit' : ' dim') : ''}`}>
                                         <span className="inv-lt"><TilePic name={d.name} size={26}/></span>
                                         <div style={{minWidth: 0}}>
@@ -247,6 +250,7 @@ export default function Inventory() {
                     )}
                 </Card>
             </div>
+            <ItemModal item={item} go={go} onClose={() => open(null)}/>
         </div>
     );
 }

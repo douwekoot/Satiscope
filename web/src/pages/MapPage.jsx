@@ -1267,6 +1267,17 @@ export default function MapPage({go}) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [M, target]);
 
+    // Show on map from Progression: collect:<kind> turns that kind on and flies to the nearest one, collect:all the layer.
+    const collectShownOnce = useRef(false);
+    useEffect(() => {
+        if (collectShownOnce.current || !initialShow?.startsWith('collect:') || !canvas.current || !S.collect.length) return;
+        collectShownOnce.current = true;
+        const type = initialShow.slice(8);
+        if (type === 'all') showLayer('collect');
+        else onFind(`col:${type}`);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [S]);
+
     useEffect(() => {
         if (!placing && !pinForm) setLinkTask(null);
     }, [placing, pinForm]);

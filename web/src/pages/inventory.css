@@ -207,6 +207,15 @@
     margin: 0 !important;
 }
 
+.inv-drow[role='button'] {
+    cursor: pointer;
+}
+
+.inv-drow[role='button']:hover,
+.inv-drow[role='button']:focus-visible {
+    background: var(--raised);
+}
+
 .inv-slot-fb {
     font-weight: 700;
     font-size: 13px;

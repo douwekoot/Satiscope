@@ -52,6 +52,10 @@ HUB tiers 0–9 and the active milestone's cost and rewards. **Research** shows 
 hard drives ready to pick, and collectibles found (with **Show on map**). **Alternate recipes** is a searchable list
 filtered by unlocked or locked, with a toggle for later tiers.
 
+Pick a Space Elevator phase, a HUB tier or a milestone to see what it takes. Click an item, a part or a recipe for what
+your factory makes, uses and stores of it. Right-click it to open it in Resources. **Add to Work** puts what is still
+missing on your Work list. Click a kind of collectible to see the nearest one on the map.
+
 From a save, Space Elevator part numbers are the standard ones, and rewards and alternate recipes come from the game
 files. Research shows the unlocked trees without their steps, and only hard drives are counted as collectibles. This page
 is hidden on shared links.

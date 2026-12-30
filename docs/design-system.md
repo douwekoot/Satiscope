@@ -223,6 +223,8 @@ page. Simple mode is one window high with no scroll.
 - No taglines, card subtitles, footnotes or "how this works" lines. Keep only labels, empty states, errors and the one
   "What to do".
 - Buttons say the action ("Mark fixed", "Show on map"), not "OK" or "Submit".
+- Text is not selectable (`styles.css`, on `body`). Fields, commands, paths and error messages opt back in; give anything else
+  people copy the `selectable` class.
 - No native `title` that only repeats a control's own text (`web/src/notitles.js` removes the ones Ant Design adds). An icon button
   gets its name from `aria-label`.
 - Errors say what failed and what to do. Empty states are one sentence.

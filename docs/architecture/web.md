@@ -169,3 +169,7 @@ React state out of pointer moves and zoom steps (the cursor readout writes the D
 `/api/static` answers that did not change keep the same objects (`companion.jsx`), so nothing is redrawn for them.
 `npm run map:bench` measures all this on a made-up factory of 4,000 machines (`test/helpers/bigfactory.js`; run it before and
 after a change to the drawing, on the same machine). The Map page's detail card and pin form float over the map, so the canvas never changes size.
+
+`web/src/itemmodal.jsx` is the item window (made, used, in containers, history, where it is) that Progression, Fluids and
+Inventory open; `itemMenu` and `itemRow` give anything that stands for an item its right-click menu and click. The "Where
+it is" table is in `web/src/whereblock.jsx`, shared with Resources. `#/map?show=collect:<kind|all>` shows collectibles.
