@@ -131,7 +131,20 @@ Found:
 - In the main menu the mod answers `getSessionInfo` with `SessionName: null`.
 - The session name is in the save three times: in the header, in `mSaveSessionName` and in `mReplicatedSessionName`. Change all of them in a copy, or the game keeps the original name.
 
-Still to do: frame time with and without the mod, IDs against a save made during the test, MAM and hard drives by eye, a fluid buffer, wheeled vehicles, truck stations and drones (the copied world has no truck stations or drones), map layers, and `getDropPod`.
+Still to do: frame time with and without the mod, IDs against a save made during the test, MAM and hard drives by eye, a fluid buffer, wheeled vehicles, truck stations and drones (the copied world has no truck stations or drones) and map layers.
+
+### Evening of 30 December 2026 (installed by the test installer, ModTest only)
+
+Passed:
+- The installer put the mod in; every endpoint passes `check-answers.mjs`, `getDropPod` included, so drop pods stay on. The companion reports `source: "mod"`.
+- `/getChanges`: the first call answers at once; of nine waiting calls eight are held and the ninth gets HTTP 503.
+- 10 minutes of asking everything: 19,008 answers, 0 failed, the game stayed between 7.2 and 7.3 GB.
+- `SatiscopeLink.uplugin` deleted while the game ran: the game kept running and the mod kept answering.
+
+Found:
+- `Hub.ShipReturnSeconds` kept counting below zero with the ship at the HUB, which pushed `getProgression` every 4.5 s. The code now stops at 0; check it in the game.
+
+Not covered: the pause, main menu and world switch parts of `/getChanges`, and IDs against a save (this world has nothing built).
 
 - **`mod-install`:** pack the newest zip with `npm run mod:pack` and build the installer. (a) Install with the game closed: `FactoryGame/Mods/SatiscopeLink` appears, without `.pdb` files, and `getSatiscopeInfo` answers after a game start. Remove any hand copy first. (b) Delete `SatiscopeLink.uplugin` while the game runs: the game keeps running. (c) Start the game with the `Binaries` folder still there and no `.uplugin`: it must start normally. (d) Uninstall Satiscope: the folder is gone and the game starts. (e) Untick "Start when you load a world" in the installer: the mod is removed. (f) Check that Steam's `StateFlags` is 4 when idle, or nothing installs. (g) Epic is untried.
 - **World switch in one session (open from `mod-gate`, 2026-12-29):** Load a ModTest world, check `getSatiscopeInfo` and `getSessionInfo`, then switch to a different world in the same game session. Must see the new world's `SessionName` and data, with nothing left over from the first world. If the known in-game menu hang after a `game.ps1` launch prevents switching, record that.

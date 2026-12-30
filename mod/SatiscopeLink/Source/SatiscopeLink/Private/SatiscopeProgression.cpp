@@ -304,7 +304,7 @@ namespace Satiscope
             Writer.WriteValue(TEXT("HighestTier"), HighestTier);
             WriteNullableString(Writer, TEXT("ActiveMilestone"), ClassNameOf(ActiveSchematic));
             Writer.WriteValue(TEXT("ShipAtHub"), Schematics->IsShipAtTradingPost());
-            Writer.WriteValue(TEXT("ShipReturnSeconds"), SafeNumber(Schematics->GetTimeUntilShipReturn()));
+            Writer.WriteValue(TEXT("ShipReturnSeconds"), FMath::Max(0.0, static_cast<double>(SafeNumber(Schematics->GetTimeUntilShipReturn()))));
 
             TArray<TSubclassOf<UFGSchematic>> AllHub;
             TArray<TSubclassOf<UFGSchematic>> TutorialSchematics;

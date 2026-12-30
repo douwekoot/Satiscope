@@ -49,7 +49,7 @@ namespace
     constexpr double SlowTickMs = 2.0;
     // Keep getDropPod out of getSatiscopeInfo.endpoints until all other endpoints pass their game test,
     // so LiveSource (src/livesource.js) stays on FRM instead of auto-switching early.
-    constexpr bool bEnableDropPodEndpoint = false;
+    constexpr bool bEnableDropPodEndpoint = true;
 
     using Satiscope::FCompactJsonWriter;
 
