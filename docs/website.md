@@ -15,8 +15,10 @@ The demo keeps nothing between visits: a refresh clears what it saved in the bro
 - The Releases page (`site/releases.html`, `.css`, `.js`) is made from the published GitHub releases, whose texts are the
   files in `docs/release-notes/`. `scripts/build-website.js` writes them into the page. The page asks GitHub again in the
   browser, so a new version shows before the next build. The workflow passes `GITHUB_TOKEN`, for GitHub's higher limit.
-  Each full release is a band, orange for the latest and teal for older ones, with the pre-releases before it in columns
-  below. The latest pre-release is purple. Versions like 1.2.1 get no picture.
+  Each full release is a band, with its pre-releases in columns
+  below. Only what is current is coloured: the latest full release (orange, on top), and the latest alpha (purple) and
+  beta (teal) newer than it, which stand right below. A newer beta makes the alpha outdated. Everything outdated is grey.
+  Newer means a higher version number, not a later publishing day. Versions like 1.2.1 get no picture.
 - The home page, the Releases page and the docs (`docs-site/template.html`) have the same header and footer links. Change them in all three.
 - On phones (up to 760 px) the screenshots are the desktop ones at a readable size and scroll sideways. Dashboard and Resources
   start past the app's side menu. Try the demo comes before Download, because the installer only runs on Windows.

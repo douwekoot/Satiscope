@@ -17,6 +17,7 @@ export const releases = (answer) => answer.filter((r) => !r.draft && r.published
         return {
             id: r.tag_name.replace(/[^a-z0-9]+/gi, '-'),
             name: (r.name || r.tag_name).replace(/^Satiscope /, ''),
+            tag: r.tag_name,
             test: r.prerelease,
             date: r.published_at,
             url: r.html_url,
@@ -71,10 +72,31 @@ const MACHINES = [
 const machines = ([w, blocks], p) => `<svg class="front" aria-hidden="true" width="${w * p}" height="${21 * p}" viewBox="0 0 ${w * p} ${21 * p}" shape-rendering="crispEdges">`
     + `${blocks.map(block(p, 21 * p, 'ink')).join('')}</svg>`;
 
-/** The page: a coloured band per full release, with the pre-releases that came before it in columns below. */
+/** A tag as numbers: major, minor, patch, stage (alpha, beta, full) and the stage's own number. */
+const version = (r) => {
+    const [, major = 0, minor = 0, patch = 0, stage, n = 0] = /^v?(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)\.?(\d*))?/i.exec(r.tag) ?? [];
+    // A pre-release with a plain number counts as a beta (docs/versioning.md).
+    return [+major, +minor, +patch, !r.test ? 2 : stage === 'alpha' ? 0 : 1, +n];
+};
+const compare = (a, b) => {
+    const [x, y] = [version(a), version(b)];
+    const i = x.findIndex((n, j) => n !== y[j]);
+    return i < 0 ? 0 : x[i] - y[i];
+};
+
+/**
+ * The page: a band per full release, with its pre-releases in columns below. Only what is current has a colour: the
+ * latest full release (orange, on top), and the latest alpha (purple) and beta (teal) newer than it. A newer beta makes
+ * the alpha outdated. Everything outdated is grey.
+ */
 export const html = (list) => {
-    const latest = list.find((r) => !r.test);
-    const newest = list.find((r) => r.test);
+    const sorted = [...list].sort((a, b) => compare(b, a)); // highest version first
+    const latest = sorted.find((r) => !r.test);
+    const ahead = sorted.filter((r) => r.test && (!latest || compare(r, latest) > 0));
+    const beta = ahead.find((r) => version(r)[3] === 1);
+    let alpha = ahead.find((r) => version(r)[3] === 0);
+    if (alpha && beta && compare(beta, alpha) > 0) alpha = undefined;
+    const current = (r) => r === alpha || r === beta;
     const release = (r, kind, scene = '') => {
         const get = r.setup && `<a class="get" href="${escape(r.setup.url)}"><span>Download for Windows</span> <span>${r.setup.mb} MB</span></a>`;
         const links = [
@@ -91,15 +113,19 @@ export const html = (list) => {
     const order = (r) => list.length - 1 - list.indexOf(r);
     const scene = (r) => {
         if (r === latest) return `<div class="scene">${distance(r.id, 230, 7)}${machines(SMELTERS, 7)}</div>`;
-        if (r !== newest && (r.test || !r.id.endsWith('-0'))) return ''; // nor for a small one like 1.2.1
+        if (!current(r) && (r.test || !r.id.endsWith('-0'))) return ''; // nor for a small one like 1.2.1
         return `<div class="scene">${distance(r.id, 92, 4, (40 * order(r)) % REPEAT)}${machines(MACHINES[order(r) % MACHINES.length], 4)}</div>`;
     };
+    const columns = (pre) => pre.length ? `<div class="pre${pre.length < 3 ? ` n${pre.length}` : ''}">${pre.map((r) => release(r,
+        current(r) ? ` current ${r === alpha ? 'alpha' : 'beta'}` : '', scene(r))).join('\n')}</div>` : '';
+    const band = (r) => release(r, r === latest ? ' full latest' : ' full prev', scene(r));
     const groups = [];
-    for (const r of list) {
+    for (const r of sorted.filter((r) => !ahead.includes(r))) {
         if (!r.test) groups.push({full: r, pre: []});
-        else if (groups.length) groups.at(-1).pre.push(r);
-        else groups.push({pre: [r]});
+        else groups.at(-1).pre.push(r);
     }
-    return groups.map(({full, pre}) => (full ? release(full, full === latest ? ' full latest' : ' full prev', scene(full)) : '')
-        + (pre.length ? `<div class="pre${pre.length < 3 ? ` n${pre.length}` : ''}">${pre.map((r) => release(r, r === newest ? ' newest' : '', scene(r))).join('\n')}</div>` : '')).join('\n');
+    // What is newer than the latest full release stands right below it, the coloured ones first.
+    const newer = columns([...ahead.filter(current), ...ahead.filter((r) => !current(r))]);
+    if (!latest) return newer;
+    return groups.map(({full, pre}) => band(full) + (full === latest ? newer : '') + columns(pre)).join('\n');
 };
