@@ -1155,6 +1155,7 @@ export class CompanionServer {
         if (this.saveInventory?.data) {
             return json(res, shapeInventory(this.saveInventory.data.players, this.saveInventory.data.depot, {
                 source: 'save',
+                book: this.recipes,
                 saveTime: this.saveInventory.time,
             }));
         }
@@ -1187,6 +1188,7 @@ export class CompanionServer {
         if (this.saveProgression?.data) {
             return json(res, shapeProgression(this.saveProgression.data, {
                 source: 'save',
+                book: this.recipes,
                 rates: Object.keys(rates).length ? rates : null,
                 saveTime: this.saveProgression.time,
             }));

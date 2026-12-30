@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {analyzeFluids, demoFluids} from '../src/fluids.js';
+import {analyzeFluids, demoFluids, fluidsFromSaveObjects} from '../src/fluids.js';
 
 test('analyzeFluids detects head lift shortfall on a small pipe network', () => {
     const out = analyzeFluids({
@@ -104,4 +104,16 @@ test('demoFluids provides the approved mock-up sections', () => {
     assert.equal(d.buffers.length, 4);
     assert.equal(d.pumps.length, 3);
     assert.equal(d.balance.length, 6);
+});
+
+test('a save lists pipe network members on the network, and tanks hold their own content', () => {
+    const at = (name) => 'Persistent_Level:PersistentLevel.' + name;
+    const raw = fluidsFromSaveObjects([
+        {typePath: '/Script/FactoryGame.FGPipeNetwork', properties: {
+            mPipeNetworkID: {value: 4}, mFluidDescriptor: {value: {pathName: '/Game/Desc_Water.Desc_Water_C'}},
+            mFluidIntegrantScriptInterfaces: {values: [{pathName: at('Build_IndustrialTank_C_1')}]},
+        }},
+        {typePath: '/Game/Build_IndustrialTank.Build_IndustrialTank_C', instanceName: at('Build_IndustrialTank_C_1'), properties: {mFluidBox: {value: {value: 2100}}}},
+    ]);
+    assert.deepEqual([raw.Buffers[0].NetworkID, raw.Buffers[0].FluidClass, raw.Buffers[0].Content], [4, 'Desc_Water_C', 2100]);
 });

@@ -367,12 +367,17 @@ export function fluidsFromSaveObjects(objects) {
     const Buffers = [];
     const Connections = [];
     const fluidByNet = new Map();
+    // Which network a pipe, pump or tank is in: the save lists the members on the network, not the other way round.
+    const netOf = new Map();
     for (const o of objects) {
         const cls = clsOf(o?.typePath) ?? '';
         if (cls === 'FGPipeNetwork') {
             const id = fin(val(o, 'mPipeNetworkID'));
             const f = clsOf(val(o, 'mFluidDescriptor')?.pathName);
             if (id !== null && f) fluidByNet.set(id, f);
+            for (const m of id === null ? [] : o.properties?.mFluidIntegrantScriptInterfaces?.values ?? []) {
+                netOf.set(String(m?.pathName ?? '').replace(SHORT_PREFIX, '').split('.')[0], id);
+            }
         }
     }
     for (const o of objects) {
@@ -380,13 +385,14 @@ export function fluidsFromSaveObjects(objects) {
         const id = String(o?.instanceName ?? '').replace(SHORT_PREFIX, '');
         const t = o?.transform?.translation;
         const location = t && Number.isFinite(t.x) ? {x: Math.round(t.x), y: Math.round(t.y), z: Math.round(t.z ?? 0)} : null;
+        const network = netOf.get(id) ?? fin(val(o, 'mPipeNetworkID'));
         if (/^Build_Pipeline(?!Pump|Junction|Support)/i.test(cls)) {
-            Pipes.push({ID: id, ClassName: cls, location, NetworkID: fin(val(o, 'mPipeNetworkID')), FlowLimit: PIPE_LIMIT(cls), IndicatorFlow: null});
+            Pipes.push({ID: id, ClassName: cls, location, NetworkID: network, FlowLimit: PIPE_LIMIT(cls), IndicatorFlow: null});
         } else if (/^Build_PipelinePump/i.test(cls)) {
-            Pumps.push({ID: id, ClassName: cls, location, NetworkID: fin(val(o, 'mPipeNetworkID')), DesignHeadLift: DESIGN_HEAD_LIFT(cls), MaxHeadLift: null, Powered: null, CircuitID: -1});
+            Pumps.push({ID: id, ClassName: cls, location, NetworkID: network, DesignHeadLift: DESIGN_HEAD_LIFT(cls), MaxHeadLift: null, Powered: null, CircuitID: -1});
         } else if (/^Build_(IndustrialTank|PipeStorageTank)/i.test(cls)) {
             const cap = /Industrial/i.test(cls) ? 2400 : 400;
-            Buffers.push({ID: id, ClassName: cls, location, NetworkID: fin(val(o, 'mPipeNetworkID')), Content: null, Capacity: cap, FlowFill: null, FlowDrain: null});
+            Buffers.push({ID: id, ClassName: cls, location, NetworkID: network, Content: fin(val(o, 'mFluidBox')?.value) ?? 0, Capacity: cap, FlowFill: null, FlowDrain: null});
         }
     }
     for (const list of [Pipes, Pumps, Buffers]) {

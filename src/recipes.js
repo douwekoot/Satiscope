@@ -26,6 +26,7 @@ export class RecipeBook {
         this.extractors = new Map(); // building class -> { perMin } on a normal node at 100% (purity unknown)
         this.generators = new Map(); // generator class -> { mw, water }: water litres per MJ (coal, nuclear)
         this.extractorRates = new Map(); // extractor id -> { item, perMin } at 100%, learned from live data
+        this.schematics = new Map(); // schematic class -> { name, tier, cost: [[itemClass, amount]] }
         this.learned = new Map(); // recipe display name -> { out: [[itemName, perMin]], in: [...] } at 100% clock
         this.source = null; // the docs file read, or null
     }
@@ -39,6 +40,9 @@ export class RecipeBook {
                 // Items: every class with a stack size (parts, resources, ammo, equipment), whatever its native class.
                 if (c.mStackSize && c.mDisplayName && !/^(Recipe_|Build_)/.test(c.ClassName)) {
                     this.items.set(c.ClassName, {name: c.mDisplayName, fluid: fluid(c.mForm), stack: STACK[c.mStackSize] ?? null, energy: num(c.mEnergyValue), points: num(c.mResourceSinkPoints), raw: /FGResourceDescriptor'/.test(nc)});
+                }
+                if (/FGSchematic'/.test(nc) && c.ClassName && c.mDisplayName) {
+                    this.schematics.set(c.ClassName, {name: c.mDisplayName, tier: num(c.mTechTier), cost: parseItemList(c.mCost)});
                 }
                 if (/FGRecipe'/.test(nc) && c.ClassName) {
                     const s = num(c.mManufactoringDuration);
@@ -88,6 +92,10 @@ export class RecipeBook {
             out.push({recipe: name, building: building.name, mw: building.mw || null, in: inp, out: made});
         }
         return out;
+    }
+
+    schematic(cls) {
+        return this.schematics.get(cls) ?? null;
     }
 
     stackSize(cls) {

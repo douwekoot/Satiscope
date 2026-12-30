@@ -90,7 +90,9 @@ function shapePhase(p) {
  * Normalize a `getProgression` mod response or save-extracted progression object into the single shape
  * consumed by GET /api/progression and web/src/pages/Progression.jsx.
  */
-export function shapeProgression(raw, {source = 'mod', rates = null, have = null, saveTime = null} = {}) {
+export function shapeProgression(raw, {source = 'mod', rates = null, have = null, saveTime = null, book = null} = {}) {
+    // A save only holds class names: the game's Docs file (RecipeBook) has the display names and milestone costs.
+    const known = (cls) => book?.schematic?.(cls) ?? null;
     const missing = [];
     if (!raw || typeof raw !== 'object') {
         return {
@@ -139,8 +141,14 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
         const milestones = Array.isArray(hubRaw.Milestones ?? hubRaw.milestones)
             ? (hubRaw.Milestones ?? hubRaw.milestones).map((m) => {
                 const className = m.ClassName ?? m.className ?? null;
-                const cost = Array.isArray(m.Cost ?? m.cost)
-                    ? (m.Cost ?? m.cost).map((c) => {
+                const doc = known(className);
+                let rawCost = m.Cost ?? m.cost;
+                if (doc?.cost.length && (m.State ?? m.state) !== 'Purchased') {
+                    const paid = new Map((rawCost ?? []).map((c) => [c.ClassName, c.PaidOff]));
+                    rawCost = doc.cost.map(([cls, needed]) => ({ClassName: cls, Name: book.itemName(cls), Needed: book.amount(cls, needed), PaidOff: paid.has(cls) ? book.amount(cls, paid.get(cls)) : null}));
+                }
+                const cost = Array.isArray(rawCost)
+                    ? rawCost.map((c) => {
                         const cCls = c.ClassName ?? c.className ?? null;
                         const cName = c.Name ?? c.name ?? niceClass(cCls) ?? 'Unknown item';
                         const needed = fin(c.Needed ?? c.needed);
@@ -161,8 +169,8 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
                     : [];
                 return {
                     className,
-                    name: m.Name ?? m.name ?? niceClass(className) ?? 'Unknown milestone',
-                    tier: fin(m.Tier ?? m.tier),
+                    name: doc?.name ?? m.Name ?? m.name ?? niceClass(className) ?? 'Unknown milestone',
+                    tier: fin(m.Tier ?? m.tier) ?? doc?.tier ?? null,
                     state: m.State ?? m.state ?? 'Available',
                     isActive: !!(m.IsActive ?? m.isActive),
                     cost,
@@ -263,7 +271,7 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
                 : (highestTier !== null && tier !== null && tier > highestTier);
             return {
                 className: a.ClassName ?? a.className ?? null,
-                name: a.Name ?? a.name ?? niceClass(a.ClassName ?? a.className) ?? 'Unknown recipe',
+                name: known(a.ClassName ?? a.className)?.name.replace(/^Alternate:\s*/, '') ?? a.Name ?? a.name ?? niceClass(a.ClassName ?? a.className) ?? 'Unknown recipe',
                 tier,
                 unlocked,
                 available: typeof (a.Available ?? a.available) === 'boolean' ? (a.Available ?? a.available) : null,
@@ -325,7 +333,9 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
  */
 export function progressionFromSaveObjects(objects) {
     if (!Array.isArray(objects)) return null;
-    const find = (cls) => objects.find((o) => clsOf(o?.typePath) === cls) ?? null;
+    // A save names most of these after their Blueprint: BP_SchematicManager_C for FGSchematicManager.
+    const native = (t) => clsOf(t)?.replace(/^BP_/, 'FG').replace(/_C$/, '');
+    const find = (cls) => objects.find((o) => native(o?.typePath) === cls) ?? null;
     const gpm = find('FGGamePhaseManager');
     const sm = find('FGSchematicManager');
     const rm = find('FGResearchManager');

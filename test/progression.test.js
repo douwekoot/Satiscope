@@ -147,3 +147,14 @@ test('demoProgression returns a complete valid shaped object', () => {
     assert.ok(d.alternateRecipes.some((a) => a.later));
     assert.equal(d.collectibles.length, 6);
 });
+
+test('a save names its managers after their Blueprint, and the Docs give the milestone its name', () => {
+    const raw = progressionFromSaveObjects([{
+        typePath: '/Game/FactoryGame/Schematics/Progression/BP_SchematicManager.BP_SchematicManager_C',
+        properties: {mActiveSchematic: {value: {pathName: '/Game/Schematic_7-4.Schematic_7-4_C'}}, mPurchasedSchematics: {values: []}},
+    }]);
+    const book = {schematic: () => ({name: 'Control System Development', tier: 7, cost: [['Desc_A_C', 100]]}), itemName: () => 'Part A', amount: (c, n) => n};
+    const [milestone] = shapeProgression(raw, {source: 'save', book}).hub.milestones;
+    assert.equal(milestone.name, 'Control System Development');
+    assert.deepEqual([milestone.cost[0].needed, milestone.cost[0].paidOff, milestone.cost[0].remaining], [100, null, null]);
+});

@@ -118,3 +118,10 @@ test('ShareGate never exposes /api/inventory to guests', async () => {
         await gate.close();
     }
 });
+
+test('the Depot amounts in a save are read', () => {
+    const out = inventoryFromSaveObjects([{typePath: '/Script/FactoryGame.FGCentralStorageSubsystem', properties: {
+        mStoredItems: {values: [{properties: {ItemClass: {value: {pathName: '/Game/Desc_Nut.Desc_Nut_C'}}, amount: {value: 12}}}]},
+    }}]);
+    assert.equal(out.depot.Items[0].Amount, 12);
+});

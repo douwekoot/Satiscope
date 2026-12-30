@@ -38,7 +38,15 @@ const equipEntry = (raw) => {
  * Normalize mod (`getPlayer`, `getCentralStorage`) or save-extracted inventory into one shape for
  * GET /api/inventory and web/src/pages/Inventory.jsx.
  */
-export function shapeInventory(rawPlayers, rawDepot, {source = 'mod', lastSeen = null, saveTime = null} = {}) {
+export function shapeInventory(rawPlayers, rawDepot, {source = 'mod', lastSeen = null, saveTime = null, book = null} = {}) {
+    // A save only holds class names and, for fluids, litres: the game's Docs file (RecipeBook) has the rest.
+    const fromSave = source === 'save' && book;
+    const nameOf = (cls, fallback) => (fromSave ? book.itemName(cls) : null) ?? fallback;
+    const amountOf = (cls, n) => (fromSave && cls && n ? book.amount(cls, n) : n);
+    const equip = (raw) => {
+        const e = equipEntry(raw);
+        return e && {...e, name: nameOf(e.className, e.name)};
+    };
     const players = (Array.isArray(rawPlayers) ? rawPlayers : []).map((p, idx) => {
         const name = p.Name ?? p.name ?? `Player ${idx + 1}`;
         const rawSlots = Array.isArray(p.Slots ?? p.slots) ? (p.Slots ?? p.slots) : null;
@@ -46,14 +54,14 @@ export function shapeInventory(rawPlayers, rawDepot, {source = 'mod', lastSeen =
         if (rawSlots) {
             slots = rawSlots.map((s, i) => {
                 const className = s.ClassName ?? s.className ?? null;
-                const amount = fin(s.Amount ?? s.amount) ?? 0;
-                const sName = amount > 0 ? (s.Name ?? s.name ?? niceClass(className)) : null;
+                const amount = amountOf(className, fin(s.Amount ?? s.amount) ?? 0);
+                const sName = amount > 0 ? nameOf(className, s.Name ?? s.name ?? niceClass(className)) : null;
                 return {
                     index: fin(s.Index ?? s.index) ?? i,
                     className: amount > 0 ? className : null,
                     name: sName,
                     amount,
-                    maxAmount: fin(s.MaxAmount ?? s.maxAmount),
+                    maxAmount: fin(s.MaxAmount ?? s.maxAmount) ?? (fromSave && amount > 0 ? book.stackSize(className) : null),
                 };
             });
         } else {
@@ -81,11 +89,11 @@ export function shapeInventory(rawPlayers, rawDepot, {source = 'mod', lastSeen =
             slotsFree: Math.max(0, slotsTotal - slotsUsed),
             slots,
             equipment: {
-                hands: equipEntry(eq.Hands ?? eq.hands),
-                body: equipEntry(eq.Body ?? eq.body),
-                head: equipEntry(eq.Head ?? eq.head),
-                legs: equipEntry(eq.Legs ?? eq.legs),
-                back: equipEntry(eq.Back ?? eq.back),
+                hands: equip(eq.Hands ?? eq.hands),
+                body: equip(eq.Body ?? eq.body),
+                head: equip(eq.Head ?? eq.head),
+                legs: equip(eq.Legs ?? eq.legs),
+                back: equip(eq.Back ?? eq.back),
             },
         };
     });
@@ -96,8 +104,8 @@ export function shapeInventory(rawPlayers, rawDepot, {source = 'mod', lastSeen =
             const className = it.ClassName ?? it.className ?? null;
             return {
                 className,
-                name: it.Name ?? it.name ?? niceClass(className) ?? 'Unknown item',
-                amount: fin(it.Amount ?? it.amount) ?? 0,
+                name: nameOf(className, it.Name ?? it.name ?? niceClass(className) ?? 'Unknown item'),
+                amount: amountOf(className, fin(it.Amount ?? it.amount) ?? 0),
                 limit: fin(it.Limit ?? it.limit),
                 uploadRate: source === 'save' ? null : (fin(it.UploadRate ?? it.uploadRate) ?? 0),
             };
@@ -169,14 +177,14 @@ export function inventoryFromSaveObjects(objects, book = null) {
     }
 
     const cs = objects.find((o) => clsOf(o?.typePath) === 'FGCentralStorageSubsystem');
-    const sm = objects.find((o) => clsOf(o?.typePath) === 'FGSchematicManager');
+    const sm = objects.find((o) => /^(FG|BP_)SchematicManager(_C)?$/.test(clsOf(o?.typePath) ?? ''));
     let depot = null;
     if (cs || sm) {
         const stored = vals(cs, 'mStoredItems') ?? [];
         const Items = stored.map((entry) => {
             const p = entry?.properties ?? entry;
             const cls = clsOf(p?.ItemClass?.value?.pathName ?? p?.ItemClass?.pathName);
-            const rawAmt = fin(p?.Amount?.value ?? p?.Amount) ?? 0;
+            const rawAmt = fin(p?.amount?.value ?? p?.amount ?? p?.Amount?.value ?? p?.Amount) ?? 0;
             return {
                 ClassName: cls,
                 Name: book?.itemName?.(cls) ?? niceClass(cls) ?? 'Unknown item',
