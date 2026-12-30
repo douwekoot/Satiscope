@@ -21,6 +21,7 @@ test('website: the Releases page lists published versions, newest first', () => 
         release('v2.0.0', '30', {draft: true, published_at: null}),
         release('v0.9.0', '20'),
         release('v1.0.0', '25', {name: '<1.0.0>'}),
+        release('mod-0.2.0-588266', '28', {prerelease: true}), // the game mod's file, no Satiscope version
     ]);
     assert.deepEqual([...page.matchAll(/<h2 id="([^"]*)"/g)].map((m) => m[1]), ['v1-0-0', 'v0-9-0', 'v0-1-0-alpha-2']);
     assert.match(page, /<section class="release full latest" aria-labelledby="v1-0-0">/);

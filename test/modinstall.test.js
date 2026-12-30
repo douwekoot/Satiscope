@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {MARKER, launcherBusy, modDirOf, readPackage, startsWithWindows, syncMod} from '../src/modinstall.js';
-import {packMod} from '../scripts/pack-mod.js';
+import {bundleMod, packMod} from '../scripts/pack-mod.js';
+import {fetchMod} from '../scripts/fetch-mod.js';
 
 const put = (file, text) => {
     mkdirSync(path.dirname(file), {recursive: true});
@@ -168,4 +169,23 @@ test('knows whether Windows starts Satiscope', () => {
     assert.equal(startsWithWindows(env, () => ''), true);
     assert.equal(startsWithWindows(env, () => '    Satiscope.lnk    REG_BINARY    020000000000000000000000'), true);
     assert.equal(startsWithWindows(env, () => '    Satiscope.lnk    REG_BINARY    030000006A1B2C3D4E5F6071'), false);
+});
+
+test('a build downloads the named mod file and checks it', async () => {
+    const s = setup();
+    const out = path.join(s.root, 'build');
+    const pinFile = path.join(s.root, 'release.json');
+    const get = (data, status = 200) => async () => new Response(data, {status});
+    assert.equal(await fetchMod({pinFile, out, fetchFn: get('')}), 'none');
+
+    const packed = s.pack('1.0.0', 100);
+    const {tag, file} = bundleMod(packed.dir, packed.manifest, path.join(s.root, 'dist'), pinFile);
+    assert.equal(tag, 'mod-1.0.0-100');
+    const good = readFileSync(file);
+    await assert.rejects(fetchMod({pinFile, out, fetchFn: get('', 404)}), /HTTP 404/);
+    await assert.rejects(fetchMod({pinFile, out, fetchFn: get('something else')}), /checksum/);
+    assert.equal(readPackage([out]), null);
+    assert.equal(await fetchMod({pinFile, out, fetchFn: get(good)}), 'fetched');
+    assert.deepEqual(readPackage([out]).manifest, packed.manifest);
+    assert.equal(await fetchMod({pinFile, out, fetchFn: get('', 500)}), 'current');
 });

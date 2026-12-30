@@ -1,6 +1,8 @@
 // Makes the mod package Satiscope ships from Alpakit's output: only what the game loads, no debug files.
 // Usage: npm run mod:pack -- <unpacked SatiscopeLink-Windows folder> --build <game changelist the mod was built for>
-// Writes build/mod/SatiscopeLink with a manifest of checksums. `npm run app:installer` ships it (docs/satiscope-mod.md).
+// Writes build/mod/SatiscopeLink with a manifest of checksums, the same files as one file in dist/mod to upload, and
+// mod/release.json, which names that upload. Release builds download it (scripts/fetch-mod.js, docs/satiscope-mod.md).
+import {createHash} from 'node:crypto';
 import {copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -31,11 +33,31 @@ export function packMod(from, to, gameBuild) {
     return manifest;
 }
 
+/** Writes the packed folder as one file into `dist` and the pin that names its upload. Returns {tag, file}. */
+export function bundleMod(packed, manifest, dist, pinFile) {
+    const tag = `mod-${manifest.modVersion}-${manifest.gameBuild}`; // not "v…": that would start the installer workflow
+    const name = `${MOD_REF}-${manifest.modVersion}-${manifest.gameBuild}.json`;
+    const data = JSON.stringify({
+        ...manifest,
+        files: Object.fromEntries(Object.keys(manifest.files).map((f) => [f, readFileSync(path.join(packed, f)).toString('base64')])),
+    });
+    mkdirSync(dist, {recursive: true});
+    writeFileSync(path.join(dist, name), data);
+    writeFileSync(pinFile, `${JSON.stringify({
+        url: `https://github.com/douwekoot/Satiscope/releases/download/${tag}/${name}`,
+        sha256: createHash('sha256').update(data).digest('hex'),
+        ...manifest,
+    }, null, 2)}\n`);
+    return {tag, file: path.join(dist, name)};
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const {values, positionals} = parseArgs({allowPositionals: true, options: {build: {type: 'string'}}});
     if (positionals.length !== 1) throw new Error('usage: npm run mod:pack -- <folder> --build <changelist>');
     const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
     const out = path.join(root, 'build', 'mod', MOD_REF);
     const manifest = packMod(path.resolve(positionals[0]), out, Number(values.build));
+    const {tag, file} = bundleMod(out, manifest, path.join(root, 'dist', 'mod'), path.join(root, 'mod', 'release.json'));
     console.log(`Mod ${manifest.modVersion} for game build ${manifest.gameBuild}: ${Object.keys(manifest.files).length} files in ${out}`);
+    console.log(`To release it: upload ${file} to a GitHub pre-release tagged ${tag}, then commit mod/release.json.`);
 }
