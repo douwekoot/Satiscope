@@ -46,6 +46,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - The power chart uses game colours: orange Consumption, cyan Max consumption, light grey Capacity. (2026-12-02)
 - Details open as centred windows, not drawers. Lists show one row per item, no group header rows. Long lists show about 6 with Show all. (2026-11-29)
 - Right-click menus: element actions only on elements, app-wide items only on the background. (2026-11-29)
+- Text in the app, buttons and components included, is not selectable. Fields, commands, paths and error messages stay selectable. (2026-12-30)
 
 ## Multiplayer
 
