@@ -19,8 +19,8 @@ test('second opinion sends tracked files only', () => {
     assert.throws(() => request(['Is this right?', '.env'], dir), /not tracked/);
     assert.throws(() => request([], dir), /Usage/);
     assert.equal(request(['q', '--model', 'gemini-4-hydrogen'], dir).model, 'gemini-4-hydrogen');
-    fs.writeFileSync(path.join(dir, '*'), 'untracked');
-    if (process.platform !== 'win32') {
+    if (process.platform !== 'win32') { // Windows allows no * in a name, and links need extra rights
+        fs.writeFileSync(path.join(dir, '*'), 'untracked');
         assert.throws(() => request(['q', '*'], dir), /not tracked/);
         fs.symlinkSync('.env', path.join(dir, 'link'));
         execFileSync('git', ['-C', dir, 'add', 'link']);
