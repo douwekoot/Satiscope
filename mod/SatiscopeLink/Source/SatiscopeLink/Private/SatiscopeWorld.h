@@ -19,4 +19,7 @@ namespace Satiscope
 
     // Creates the sliced job that builds GET /getCables (power lines, refreshed every 15 s).
     TUniquePtr<ISlicedJob> CreateCablesJob();
+
+    // Creates the sliced job that builds GET /getPowerPoles (power poles, wall outlets, power towers, refreshed every 15 s).
+    TUniquePtr<ISlicedJob> CreatePowerPolesJob();
 }

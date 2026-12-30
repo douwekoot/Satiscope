@@ -3,6 +3,7 @@
 #include "Buildables/FGBuildableConveyorBelt.h"
 #include "Buildables/FGBuildablePipeHyper.h"
 #include "Buildables/FGBuildablePipeline.h"
+#include "Buildables/FGBuildablePowerPole.h"
 #include "Buildables/FGBuildableRailroadTrack.h"
 #include "Buildables/FGBuildableWire.h"
 #include "Components/SplineComponent.h"
@@ -444,6 +445,146 @@ namespace Satiscope
         private:
             TArray<FCableRow> Rows;
         };
+        struct FPointRow
+        {
+            FString ID;
+            FString Name;
+            FString ClassName;
+            FVector Location = FVector::ZeroVector;
+            FRotator Rotation = FRotator::ZeroRotator;
+        };
+
+        template <typename TBuildable>
+        class TPointLayerSlicedJob final : public ISlicedJob
+        {
+        public:
+            explicit TPointLayerSlicedJob(FString InEndpointName)
+                : ISlicedJob(MoveTemp(InEndpointName), StaticLayerRefreshSeconds)
+            {
+            }
+
+        protected:
+            virtual void ResetWorkBuffers() override
+            {
+                Rows.Reset();
+            }
+
+            virtual bool BeginCopy(UWorld* World) override
+            {
+                ResetWorkBuffers();
+                Queue.Reset();
+
+                AFGBuildableSubsystem* Buildables = World ? AFGBuildableSubsystem::Get(World) : nullptr;
+                if (!Buildables)
+                {
+                    if (!bLoggedMissing)
+                    {
+                        bLoggedMissing = true;
+                        UE_LOG(LogSatiscope, Warning, TEXT("%s: AFGBuildableSubsystem not found."), *GetEndpointName());
+                    }
+                    return false;
+                }
+
+                TArray<TBuildable*> Actors;
+                Buildables->GetTypedBuildable<TBuildable>(Actors);
+                Queue.Reserve(Actors.Num());
+                for (TBuildable* Actor : Actors)
+                {
+                    if (IsValid(Actor))
+                    {
+                        Queue.Add(Actor);
+                    }
+                }
+                Rows.Reserve(Queue.Num());
+
+                // Include any actor-less lightweight instances of this buildable class directly from runtime data.
+                if (const AFGLightweightBuildableSubsystem* Lightweight = AFGLightweightBuildableSubsystem::Get(World))
+                {
+                    for (const TPair<TSubclassOf<AFGBuildable>, TArray<FRuntimeBuildableInstanceData>>& Pair :
+                         Lightweight->GetAllLightweightBuildableInstances())
+                    {
+                        if (!Pair.Key || !Pair.Key->IsChildOf(TBuildable::StaticClass()))
+                        {
+                            continue;
+                        }
+                        const FString ClassName = ClassNameOf(Pair.Key);
+                        FString DisplayName;
+                        if (const AFGBuildable* Cdo = Pair.Key->GetDefaultObject<AFGBuildable>())
+                        {
+                            DisplayName = Cdo->mDisplayName.ToString();
+                        }
+                        if (DisplayName.IsEmpty())
+                        {
+                            DisplayName = ClassName;
+                        }
+                        const TArray<FRuntimeBuildableInstanceData>& Instances = Pair.Value;
+                        for (int32 Idx = 0; Idx < Instances.Num(); ++Idx)
+                        {
+                            const FRuntimeBuildableInstanceData& Data = Instances[Idx];
+                            if (!Data.IsValid())
+                            {
+                                continue;
+                            }
+                            FPointRow Row;
+                            Row.ID = FString::Printf(TEXT("%s_LW_%d"), *ClassName, Idx);
+                            Row.Name = DisplayName;
+                            Row.ClassName = ClassName;
+                            Row.Location = Data.Transform.GetLocation();
+                            Row.Rotation = Data.Transform.GetRotation().Rotator();
+                            Rows.Add(MoveTemp(Row));
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            virtual void ProcessItem(UObject* Obj) override
+            {
+                TBuildable* Actor = Cast<TBuildable>(Obj);
+                if (!Actor)
+                {
+                    return;
+                }
+
+                FPointRow Row;
+                Row.ID = Actor->GetName();
+                Row.ClassName = ClassNameOf(Actor->GetClass());
+                Row.Name = Actor->mDisplayName.ToString();
+                if (Row.Name.IsEmpty())
+                {
+                    Row.Name = Row.ClassName;
+                }
+                Row.Location = Actor->GetActorLocation();
+                Row.Rotation = Actor->GetActorRotation();
+                Rows.Add(MoveTemp(Row));
+            }
+
+            virtual FString FinishCopy() override
+            {
+                FString Out;
+                TSharedRef<FCompactJsonWriter> Writer =
+                    TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+                Writer->WriteArrayStart();
+                for (const FPointRow& R : Rows)
+                {
+                    Writer->WriteObjectStart();
+                    Writer->WriteValue(TEXT("ID"), R.ID);
+                    Writer->WriteValue(TEXT("Name"), R.Name);
+                    Writer->WriteValue(TEXT("ClassName"), R.ClassName);
+                    WriteLocationFull(*Writer, TEXT("location"), R.Location, R.Rotation);
+                    Writer->WriteObjectEnd();
+                }
+                Writer->WriteArrayEnd();
+                Writer->Close();
+                ResetWorkBuffers();
+                return Out;
+            }
+
+        private:
+            TArray<FPointRow> Rows;
+            bool bLoggedMissing = false;
+        };
     }
 
     TUniquePtr<ISlicedJob> CreateBeltsJob()
@@ -469,5 +610,10 @@ namespace Satiscope
     TUniquePtr<ISlicedJob> CreateCablesJob()
     {
         return MakeUnique<FCablesSlicedJob>();
+    }
+
+    TUniquePtr<ISlicedJob> CreatePowerPolesJob()
+    {
+        return MakeUnique<TPointLayerSlicedJob<AFGBuildablePowerPole>>(TEXT("getPowerPoles"));
     }
 }

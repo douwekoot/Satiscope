@@ -239,6 +239,7 @@ Map layers can contain thousands of segments, so each layer uses `ISlicedJob` wi
 - `FBeltsSlicedJob` (`getBelts`) walks `AFGBuildableConveyorBelt` and computes `ItemsPerMinute = (GetSpeed() / ITEM_SPACING) * 60` (`120 cm` spacing -> 60/120/270/480/780/1200 items/min).
 - `TSplineLayerSlicedJob<TBuildable>` is a C++ class template (like a generic class in TypeScript) that turns any `IFGSplineBuildableInterface` subclass into a 15-second sliced job without duplicating code. It powers `getPipes` (`AFGBuildablePipeline`), `getTrainRails` (`AFGBuildableRailroadTrack`), and `getHypertube` (`AFGBuildablePipeHyper`).
 - `FCablesSlicedJob` (`getCables`) walks `AFGBuildableWire` in slices and emits `location0` and `location1` (including `.z` for 3D cable lines) from the connected `UFGCircuitConnectionComponent` positions, falling back to `GetConnectionLocation(0/1)`.
+- `TPointLayerSlicedJob<TBuildable>` is a sliced point-layer template that reads both persistent actors from `AFGBuildableSubsystem` and any actor-less lightweight instances from `AFGLightweightBuildableSubsystem::GetAllLightweightBuildableInstances()` (read-only, without spawning temporary actors). It powers `getPowerPoles` (`AFGBuildablePowerPole`).
 
 ## From world load to answer sent
 

@@ -150,6 +150,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getTrainRails"));
     RegisterEndpoint(TEXT("getHypertube"));
     RegisterEndpoint(TEXT("getCables"));
+    RegisterEndpoint(TEXT("getPowerPoles"));
     SlicedJobs.Add(Satiscope::CreateFluidsJob());
     SlicedJobs.Add(Satiscope::CreateFactoryJob());
     SlicedJobs.Add(Satiscope::CreateGeneratorsJob());
@@ -161,6 +162,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     SlicedJobs.Add(Satiscope::CreateTrainRailsJob());
     SlicedJobs.Add(Satiscope::CreateHypertubeJob());
     SlicedJobs.Add(Satiscope::CreateCablesJob());
+    SlicedJobs.Add(Satiscope::CreatePowerPolesJob());
     UpdateSessionSnapshot();
 
     TryRegisterFactoryTickHandler();
