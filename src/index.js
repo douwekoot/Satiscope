@@ -88,6 +88,7 @@ try {
         serve: !opts['no-serve'],
         once: opts.once,
         saveDir: opts['save-dir'],
+        gameMod: cfg.gameMod,
         areas: cfg.areas,
         areaEdits: cfg.areaEdits,
         dedicated: cfg.server,

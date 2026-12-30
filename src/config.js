@@ -13,6 +13,7 @@ export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'
 
 export const DEFAULTS = {
     world: null, // autostart: only start for this world (session name); null = any world
+    gameMod: true, // put Satiscope's mod in the game while Satiscope starts with Windows (src/modinstall.js); false takes it out
     host: 'http://127.0.0.1:8080', // Ficsit Remote Monitoring web server
     port: 8091, // local map server (always bound to 127.0.0.1)
     interval: 10, // seconds between polls (a poll takes ~100 ms on localhost); with push, the spacing of the short history

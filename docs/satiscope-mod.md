@@ -133,6 +133,7 @@ Found:
 
 Still to do: frame time with and without the mod, IDs against a save made during the test, MAM and hard drives by eye, a fluid buffer, wheeled vehicles, truck stations and drones (the copied world has no truck stations or drones), map layers, and `getDropPod`.
 
+- **`mod-install`:** pack the newest zip with `npm run mod:pack` and build the installer. (a) Install with the game closed: `FactoryGame/Mods/SatiscopeLink` appears, without `.pdb` files, and `getSatiscopeInfo` answers after a game start. Remove any hand copy first. (b) Delete `SatiscopeLink.uplugin` while the game runs: the game keeps running. (c) Start the game with the `Binaries` folder still there and no `.uplugin`: it must start normally. (d) Uninstall Satiscope: the folder is gone and the game starts. (e) Untick "Start when you load a world" in the installer: the mod is removed. (f) Check that Steam's `StateFlags` is 4 when idle, or nothing installs. (g) Epic is untried.
 - **World switch in one session (open from `mod-gate`, 2026-12-29):** Load a ModTest world, check `getSatiscopeInfo` and `getSessionInfo`, then switch to a different world in the same game session. Must see the new world's `SessionName` and data, with nothing left over from the first world. If the known in-game menu hang after a `game.ps1` launch prevents switching, record that.
 - **`mod-power` (`getSessionInfo` and `getPower`):** In a ModTest world with power generation, a battery, an unwired machine, and two circuits (each with its own generator and consumer) joined by a power switch, run `node mod/check-answers.mjs`. Must see `getSatiscopeInfo`, `getSessionInfo`, and `getPower` pass `checkAnswer` with 0 problems, and the MW/MWh/battery percentage/fuse numbers match the in-game power screen. With the switch **on**, verify the joined group's figures match the game's power screen (testing whether `Circuits[0]` holds group totals or needs summing); with the switch **off**, verify two separate groups with their own figures. Launch with `-Solo` and press Esc to pause: `getSessionInfo.IsPaused` must turn `true` while answers still return cleanly.
 - **`mod-push` (`/getChanges`):** run `node mod/game-test.mjs changes 5` against a loaded world. Verify the first call returns immediately with `World`, `Seq > 0`, and the populated endpoint names; later calls wait until a snapshot changes (batched for ~250 ms) or return empty `Changed` after ~20 s. Press Esc in `-Solo` play: `getSessionInfo` should arrive promptly while paused and timeouts should still fire after `wait` seconds. Open 9 simultaneous requests: the 9th must get HTTP 503. Reload or exit to the main menu while requests are waiting: waiting requests must receive HTTP 503 and the game must not crash. On the new world, `World` must be a new ID and `Seq` must start from 0 again.
@@ -146,6 +147,20 @@ Still to do: frame time with and without the mod, IDs against a save made during
   - Check the game log for any `AFGLightweightBuildableSubsystem` warning on spline layers and verify all map layers match the world.
   - Run a 10-minute memory soak test asking every endpoint continuously while watching the game's memory for leaks.
   - Only after all 27 registered FRM endpoints pass above: flip `bEnableDropPodEndpoint = true` in `mod/SatiscopeLink/Source/SatiscopeLink/Private/SatiscopeServer.cpp`, rebuild/repackage, verify `getDropPod` passes `checkAnswer`, confirm the running companion reports `source: "mod"` on `/api/status`, and confirm it falls back cleanly to FRM or the save once `SatiscopeLink` is removed from `Mods/`.
+
+## Automatic install
+
+`src/modinstall.js`, added 2026-12-30. It does nothing until a package ships with Satiscope, and no build holds one yet.
+
+- **Package:** `npm run mod:pack -- <unpacked SatiscopeLink-Windows folder> --build <game changelist>` copies the `.uplugin`, `.dll` and `.modules` files into `build/mod/SatiscopeLink` (gitignored) with a manifest of checksums. Debug files are left out. The installer and portable build ship that folder. How it reaches release builds is Douwe's choice (open).
+- **When:** the autostart watcher and the companion look every 15 seconds. The installer's setup step looks once. No step for the player.
+- **Install:** only if the installed game's changelist (`Engine/Binaries/Win64/FactoryGame{Steam,EGS}-Win64-Shipping.version`) is the package's, the game is closed, and Steam or Epic has nothing pending. A dedicated server never gets it.
+- **Only while Satiscope starts with Windows.** The watcher is what takes a stale mod out. Without the Startup entry, or with it switched off in Task Manager, the mod is removed. So the portable build alone never installs it.
+- **Removal:** another game build, `"gameMod": false` in the settings file, `autostart:uninstall`, or uninstalling Satiscope.
+- **Safety:** the game only loads a folder that holds a `.uplugin`. That file is written last and removed first, so a half-finished copy or a locked DLL leaves nothing the game loads.
+- **Hands off:** a `SatiscopeLink` folder or link without our `satiscope-mod.json` is never changed.
+
+Left for `mod-guard`: an update that Steam applies at the moment Play is pressed can start the game before the watcher has looked. Left for later: telling the player when the folder can't be written.
 
 ## Open risks
 

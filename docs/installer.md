@@ -53,6 +53,9 @@ click, Tab or eight seconds it stops doing that.
 - `@todo|<step>|<title>|<detail>` when the player has to do something. For FRM in the Mod Manager it goes on with
   `|<link>|<folder>...`: the link that opens the mod there, and the folders it can land in.
 
+Setup also puts Satiscope's own game mod in place, or takes it out, without a line on screen. Uninstalling removes it.
+[`satiscope-mod.md`](satiscope-mod.md), Automatic install.
+
 A step that fails never stops the installation. The world map and icons are always downloaded to the player's PC. The
 installer holds no game art.
 

@@ -65,6 +65,7 @@ npm run map:fetch          # download world map image to public/assets/ (gitigno
 npm run map:extract        # HD world map (8192 px) from the installed game's own files into %APPDATA%/Satiscope/assets/world-map-hd.jpg (needs .NET 10 SDK; tools/map-extract; the map prefers it over world-map.jpg)
 npm run buildings:extract  # real building models from the installed game's Paks into %APPDATA%/Satiscope/assets/models (.NET 10 SDK; docs/3d-view.md)
 npm run extractor:build    # publish tools/building-export as a self-contained exe into build/extractor (.NET 10 SDK); app:installer runs it
+npm run mod:pack           # mod package for the installer from Alpakit's output, without debug files (-- <folder> --build <changelist>; docs/satiscope-mod.md)
 npm run flow:check         # factory simulator against the newest save: predicted machine speeds next to the ones the save measured (reads files only; --save, --state, --docs, --why <id>, --json)
 npm run flow:suggest       # rebuild suggestions for the newest save, ranked by predicted gain (reads files only; --save, --state, --docs, --top, --seconds, --json)
 npm run watch              # autostart watcher (src/autostart.js)

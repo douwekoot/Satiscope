@@ -228,10 +228,27 @@ begin
   StopSatiscopeIn(InstalledAppDir);
 end;
 
+{ Without Satiscope nothing takes its mod out after a game update, and the game would then not start. }
+procedure RemoveGameMod;
+var
+  ResultCode: Integer;
+  Done: Boolean;
+begin
+  SetEnvironmentVariableW('ELECTRON_RUN_AS_NODE', '1');
+  Done := Exec(ExpandConstant('{app}\Satiscope.exe'), '"' + ExpandConstant('{app}\resources\app\src\modinstall.js') + '" --remove',
+    ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+  SetEnvironmentVariableW('ELECTRON_RUN_AS_NODE', '');
+  if not Done then
+    SuppressibleMsgBox('Satiscope couldn''t remove its mod from the game. Delete the SatiscopeLink folder in Satisfactory''s FactoryGame\Mods folder.',
+      mbError, MB_OK, IDOK);
+end;
+
 { Uninstalling: a running app or watcher would keep its files in place and start again. After the confirmation. }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usUninstall then StopSatiscopeIn(ExpandConstant('{app}'));
+  if CurUninstallStep <> usUninstall then Exit;
+  StopSatiscopeIn(ExpandConstant('{app}'));
+  RemoveGameMod;
 end;
 
 function InitializeSetup: Boolean;

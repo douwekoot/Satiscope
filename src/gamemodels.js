@@ -53,8 +53,8 @@ const alive = (pid) => {
     }
 };
 
-/** One extractor at a time: the companion and the autostart watcher both look. */
-async function takeLock(file) {
+/** One at a time: the companion and the autostart watcher both look. */
+export async function takeLock(file) {
     for (let i = 0; i < 2; i++) {
         try {
             await writeFile(file, String(process.pid), {flag: 'wx'});

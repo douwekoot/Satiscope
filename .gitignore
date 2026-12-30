@@ -43,5 +43,8 @@ tools/oodle-shim/bin/
 tools/oodle-shim/obj/
 build/extractor/
 
+# The packaged game mod (npm run mod:pack), built on a PC with the Unreal toolchain
+build/mod/
+
 # Scratch screenshots
 .shots/

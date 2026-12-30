@@ -5,6 +5,7 @@ import {writeFileSync, rmSync, existsSync} from 'node:fs';
 import {spawn, execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {describe, syncMod} from '../src/modinstall.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const startup = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
@@ -43,6 +44,7 @@ if (cmd === 'install') {
     rmSync(legacy, {force: true});
     console.log(`Removed: ${target}`);
     stopWatchers();
+    describe(await syncMod({wanted: false})).forEach((line) => console.log(line)); // nothing would guard it now
 } else {
     console.log('usage: node scripts/autostart.js install|uninstall [watcher args]');
 }

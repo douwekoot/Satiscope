@@ -42,6 +42,7 @@ import {Updater, DemoUpdater} from './updater.js';
 import {loadRecipeBook} from './recipes.js';
 import {IconStore} from './icons.js';
 import {watchModels} from './gamemodels.js';
+import {watchMod} from './modinstall.js';
 import {VehicleWatch, vehicleSummary} from './vehicles.js';
 import {SinkWatch} from './sink.js';
 import {PluginHost, localGet} from './plugins/host.js';
@@ -147,6 +148,7 @@ export async function startCore(o = {}) {
 
     let server = null;
     let stopModels = null;
+    let stopMod = null;
     let plugins = null;
     const playerWatch = new PlayerWatch({dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'players'), gapMs});
     if (serve && !once) {
@@ -311,7 +313,10 @@ export async function startCore(o = {}) {
         await plugins.start().catch((e) => log(`Plugins unavailable (${e.message}); continuing without them.`));
         if (demoMenu) server.setGameRunning(true);
         updater?.start();
-        if (!demo) stopModels = watchModels({log});
+        if (!demo) {
+            stopModels = watchModels({log});
+            stopMod = watchMod({enabled: o.gameMod !== false, log});
+        }
         server.startGameWatch();
         server.onCacheCleared = () => {
             vehicleWatch.reset();
@@ -516,6 +521,7 @@ export async function startCore(o = {}) {
             }
             updater?.stop();
             stopModels?.();
+            stopMod?.();
             await plugins?.stop();
             await server?.close();
             history?.close();

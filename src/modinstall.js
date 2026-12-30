@@ -1,0 +1,267 @@
+// Puts our own game mod (mod/SatiscopeLink) into Satisfactory for Steam and Epic, and takes it out again.
+// Design and reasons: docs/satiscope-mod.md, "Automatic install".
+//
+// A plugin whose code doesn't fit the game stops the game from starting, so:
+// - the mod is only put in when the installed game is the build the package was made for;
+// - only while Satiscope starts with Windows, because the autostart watcher is what takes a stale mod out again;
+// - the game only loads a folder that holds a .uplugin file, so that file is written last and removed first.
+// Only a folder with our marker file is ever changed: a copy put there by hand is left alone.
+// Usage: node src/modinstall.js --remove   (the uninstaller and `npm run autostart:uninstall`)
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {existsSync, lstatSync, readdirSync, readFileSync} from 'node:fs';
+import {copyFile, mkdir, rename, rm, rmdir, writeFile} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {USER_DIR} from './config.js';
+import {STEAM_APP_ID, findGameDirs} from './deps.js';
+import {gameRunning} from './game.js';
+import {takeLock} from './gamemodels.js';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const MOD_REF = 'SatiscopeLink';
+export const MARKER = 'satiscope-mod.json';
+export const UPLUGIN = `${MOD_REF}.uplugin`;
+// Installed: resources/mod beside resources/app. From source: build/mod (npm run mod:pack).
+const PACKAGE_DIRS = [path.join(ROOT, '..', 'mod', MOD_REF), path.join(ROOT, 'build', 'mod', MOD_REF)];
+export const PACKAGE_FILE = /^(SatiscopeLink\.uplugin|Binaries\/Win64\/[\w.-]+\.(dll|modules))$/;
+// The client's two builds. A dedicated server has neither and gets no mod.
+export const LAUNCHER_BUILDS = ['FactoryGameSteam', 'FactoryGameEGS'];
+
+const readJson = (file) => {
+    try {
+        return JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, ''));
+    } catch {
+        return null;
+    }
+};
+export const sha256Of = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
+export const modDirOf = (gameDir) => path.join(gameDir, 'FactoryGame', 'Mods', MOD_REF);
+
+/** True when the files hold everything the game needs for this launcher. */
+export const hasBuildFor = (files, target) => ['.dll', '.modules']
+    .every((ext) => files.some((f) => f.startsWith(`Binaries/Win64/${target}-`) && f.endsWith(ext)));
+
+/** The package that ships with Satiscope, or null (none, or not complete). */
+export function readPackage(dirs = PACKAGE_DIRS) {
+    for (const dir of dirs) {
+        const manifest = readJson(path.join(dir, MARKER));
+        const files = Object.keys(manifest?.files ?? {});
+        if (Number.isInteger(manifest?.gameBuild) && files.includes(UPLUGIN)
+            && files.every((f) => PACKAGE_FILE.test(f) && existsSync(path.join(dir, f)))) return {dir, manifest};
+    }
+    return null;
+}
+
+/** { target, build } of the installed game, or null (a dedicated server, or unreadable). */
+export function gameBuildOf(gameDir) {
+    for (const target of LAUNCHER_BUILDS) {
+        const v = readJson(path.join(gameDir, 'Engine', 'Binaries', 'Win64', `${target}-Win64-Shipping.version`));
+        if (Number.isInteger(v?.Changelist)) return {target, build: v.Changelist};
+    }
+    return null;
+}
+
+/** True while Steam or Epic still has something to download or finish for the game. */
+export function launcherBusy(gameDir, env = process.env) {
+    const steamapps = path.resolve(gameDir, '..', '..');
+    try {
+        const acf = readFileSync(path.join(steamapps, `appmanifest_${STEAM_APP_ID}.acf`), 'utf8');
+        return acf.match(/"StateFlags"\s+"(\d+)"/)?.[1] !== '4'; // 4 = installed, nothing pending
+    } catch { /* not a Steam install */
+    }
+    try {
+        const epic = path.join(env.ProgramData, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
+        const same = (a) => a && path.resolve(a).toLowerCase() === path.resolve(gameDir).toLowerCase();
+        return readdirSync(epic).filter((n) => n.endsWith('.item'))
+            .map((n) => readJson(path.join(epic, n)))
+            .some((m) => same(m?.InstallLocation) && m.bIsIncompleteInstall === true);
+    } catch {
+        return false;
+    }
+}
+
+/** True when Windows starts Satiscope at logon: the installer's shortcut or `npm run autostart:install`. */
+export function startsWithWindows(env = process.env, query = startupApproval) {
+    if (!env.APPDATA) return false;
+    const startup = path.join(env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+    return ['Satiscope.lnk', 'Satiscope.vbs'].some((name) => existsSync(path.join(startup, name)) && !isSwitchedOff(query(name)));
+}
+
+/** `reg query` output for a Startup entry's on/off switch in Task Manager, or '' when it was never touched. */
+function startupApproval(name) {
+    try {
+        return execFileSync('reg.exe', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder', '/v', name],
+            {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true});
+    } catch {
+        return '';
+    }
+}
+
+// The value's first byte is odd when the entry is switched off.
+const isSwitchedOff = (out) => parseInt(String(out).match(/REG_BINARY\s+([0-9A-F]{2})/i)?.[1] ?? '00', 16) % 2 === 1;
+
+/** What is in the game's Mods folder under our name: null (nothing), {foreign} (not ours) or {marker, active, whole}. */
+function installedIn(gameDir) {
+    const dir = modDirOf(gameDir);
+    let stat;
+    try {
+        stat = lstatSync(dir);
+    } catch {
+        return null;
+    }
+    if (!stat.isDirectory()) return {foreign: true}; // a link to a developer's copy, or a file
+    const marker = readJson(path.join(dir, MARKER));
+    if (!marker) return readdirSync(dir).some((f) => f !== `${MARKER}.tmp`) ? {foreign: true} : null;
+    return {
+        marker,
+        active: existsSync(path.join(dir, UPLUGIN)),
+        whole: Object.keys(marker.files ?? {}).every((f) => existsSync(path.join(dir, f))),
+    };
+}
+
+/** Takes our mod out. Removing the .uplugin is what counts; the rest can fail while the game holds the DLL. */
+async function takeOut(gameDir) {
+    const dir = modDirOf(gameDir);
+    await rm(path.join(dir, UPLUGIN), {force: true});
+    try {
+        await rm(path.join(dir, `${UPLUGIN}.tmp`), {force: true});
+        await rm(path.join(dir, 'Binaries'), {recursive: true, force: true});
+        await rm(path.join(dir, `${MARKER}.tmp`), {force: true});
+        await rm(path.join(dir, MARKER), {force: true}); // last: the folder stays ours until the code is gone
+        await rmdir(dir);
+    } catch { /* tried again next time */
+    }
+}
+
+/** Copies the package in. `ready` is asked right before the .uplugin makes it count. */
+async function putIn(gameDir, pkg, ready) {
+    const dir = modDirOf(gameDir);
+    const marker = path.join(dir, MARKER);
+    await rm(path.join(dir, UPLUGIN), {force: true});
+    await mkdir(dir, {recursive: true});
+    await writeFile(`${marker}.tmp`, JSON.stringify(pkg.manifest, null, 2));
+    await rename(`${marker}.tmp`, marker);
+    await rm(path.join(dir, 'Binaries'), {recursive: true, force: true});
+    const copy = async (file, to) => {
+        await mkdir(path.dirname(to), {recursive: true});
+        await copyFile(path.join(pkg.dir, file), to);
+        if (sha256Of(to) !== pkg.manifest.files[file]) throw new Error(`${file} does not match the package's checksum`);
+    };
+    for (const file of Object.keys(pkg.manifest.files)) {
+        if (file !== UPLUGIN) await copy(file, path.join(dir, file));
+    }
+    await copy(UPLUGIN, path.join(dir, `${UPLUGIN}.tmp`));
+    if (!(await ready())) return false;
+    await rename(path.join(dir, `${UPLUGIN}.tmp`), path.join(dir, UPLUGIN));
+    return true;
+}
+
+const numbers = (v) => String(v ?? '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+const newer = (a, b) => {
+    const [x, y] = [numbers(a), numbers(b)];
+    for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+    return false;
+};
+
+async function syncOne(gameDir, {pkg, wanted, isGameRunning, isBusy}) {
+    const found = installedIn(gameDir);
+    if (found?.foreign) return 'foreign';
+    if (!wanted) {
+        if (!found) return 'none';
+        await takeOut(gameDir);
+        return 'removed';
+    }
+    const game = gameBuildOf(gameDir);
+    const works = !!found?.active && found.whole && found.marker.gameBuild === game?.build;
+    const fits = !!pkg && !!game && pkg.manifest.gameBuild === game.build && hasBuildFor(Object.keys(pkg.manifest.files), game.target);
+    if (fits) {
+        const same = works && JSON.stringify(found.marker.files) === JSON.stringify(pkg.manifest.files);
+        if (same || (works && newer(found.marker.modVersion, pkg.manifest.modVersion))) return 'current';
+        const ready = async () => !(await isGameRunning()) && !isBusy(gameDir) && gameBuildOf(gameDir)?.build === game.build;
+        if (!(await ready())) return 'waiting';
+        if (!(await putIn(gameDir, pkg, ready))) return 'waiting';
+        return found ? 'updated' : 'installed';
+    }
+    if (works) return 'current';
+    if (!found) return 'none';
+    await takeOut(gameDir);
+    return 'removed';
+}
+
+/**
+ * Brings every installed game in line. `wanted` false takes our mod out. Returns [{gameDir, result}] with 'installed',
+ * 'updated', 'current', 'removed', 'waiting' (game running or the launcher busy), 'none', 'foreign' or 'failed', or
+ * null when another Satiscope process is at it.
+ */
+export async function syncMod({
+                                  wanted = true,
+                                  gameDirs = findGameDirs(),
+                                  pkg = readPackage(),
+                                  isGameRunning = () => gameRunning(true), // unknown counts as running
+                                  isBusy = launcherBusy,
+                                  dataDir = USER_DIR,
+                              } = {}) {
+    if (!dataDir) return [];
+    await mkdir(dataDir, {recursive: true});
+    const lock = path.join(dataDir, 'mod.lock');
+    if (!(await takeLock(lock))) return null;
+    try {
+        const results = [];
+        for (const gameDir of gameDirs) {
+            try {
+                results.push({gameDir, result: await syncOne(gameDir, {pkg, wanted, isGameRunning, isBusy})});
+            } catch (e) {
+                results.push({gameDir, result: 'failed', error: e.message});
+            }
+        }
+        return results;
+    } finally {
+        await rm(lock, {force: true});
+    }
+}
+
+const SAYS = {
+    installed: 'Added Satiscope\'s mod to the game',
+    updated: 'Updated Satiscope\'s mod in the game',
+    removed: 'Took Satiscope\'s mod out of the game',
+    foreign: 'Left the mod folder alone, Satiscope did not make it',
+    failed: 'Could not change Satiscope\'s mod in the game',
+};
+
+/** Log lines for the results that changed something or need a look. */
+export const describe = (results) => (results ?? []).filter((r) => SAYS[r.result])
+    .map((r) => `${SAYS[r.result]}: ${modDirOf(r.gameDir)}${r.error ? ` (${r.error})` : ''}`);
+
+/** Looks now and then while this process runs. Windows only. `enabled` is the settings file's "gameMod". */
+export function watchMod({enabled = true, log, delayMs = 2000, everyMs = 15 * 1000} = {}) {
+    if (process.platform !== 'win32') return () => {
+    };
+    let timer;
+    let stopped = false;
+    let said = '';
+    const tick = async () => {
+        try {
+            const results = await syncMod({wanted: enabled && startsWithWindows()});
+            const lines = describe(results).join('\n');
+            if (results && lines !== said) {
+                if (lines) log?.(lines);
+                said = lines;
+            }
+        } catch (e) {
+            log?.(`Satiscope's mod: ${e.message}`);
+        }
+        if (!stopped) timer = setTimeout(tick, everyMs).unref();
+    };
+    timer = setTimeout(tick, delayMs).unref();
+    return () => {
+        stopped = true;
+        clearTimeout(timer);
+    };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--remove')) {
+    const results = await syncMod({wanted: false});
+    describe(results).forEach((line) => console.log(line));
+    if (!results || results.some((r) => r.result === 'failed')) process.exitCode = 1;
+}

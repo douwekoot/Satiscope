@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {MARKER, launcherBusy, modDirOf, readPackage, startsWithWindows, syncMod} from '../src/modinstall.js';
+import {packMod} from '../scripts/pack-mod.js';
+
+const put = (file, text) => {
+    mkdirSync(path.dirname(file), {recursive: true});
+    writeFileSync(file, text);
+};
+
+/** A fake Alpakit folder, packed, and a fake game install. */
+function setup({build = 100, target = 'FactoryGameSteam'} = {}) {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'mod-'));
+    const game = path.join(root, 'steamapps', 'common', 'Satisfactory');
+    const setBuild = (n) => put(path.join(game, 'Engine', 'Binaries', 'Win64', `${target}-Win64-Shipping.version`), JSON.stringify({Changelist: n}));
+    setBuild(build);
+    const pack = (version, gameBuild, code = `dll ${version}`) => {
+        const from = path.join(root, 'alpakit');
+        rmSync(from, {recursive: true, force: true});
+        put(path.join(from, 'SatiscopeLink.uplugin'), JSON.stringify({VersionName: version}));
+        for (const t of ['FactoryGameSteam', 'FactoryGameEGS']) {
+            put(path.join(from, 'Binaries', 'Win64', `${t}-SatiscopeLink-Win64-Shipping.dll`), code);
+            put(path.join(from, 'Binaries', 'Win64', `${t}-SatiscopeLink-Win64-Shipping.pdb`), 'debug');
+            put(path.join(from, 'Binaries', 'Win64', `${t}-Win64-Shipping.modules`), '{}');
+        }
+        const out = path.join(root, 'package', version);
+        packMod(from, out, gameBuild);
+        return readPackage([out]);
+    };
+    const dir = modDirOf(game);
+    const uplugin = path.join(dir, 'SatiscopeLink.uplugin');
+    const dll = path.join(dir, 'Binaries', 'Win64', `${target}-SatiscopeLink-Win64-Shipping.dll`);
+    const sync = async (more) => (await syncMod({
+        gameDirs: [game], dataDir: path.join(root, 'data'), isGameRunning: async () => false, isBusy: () => false, ...more,
+    }))[0].result;
+    return {root, game, dir, uplugin, dll, setBuild, pack, sync};
+}
+
+test('installs without the debug files, then leaves it', async () => {
+    for (const target of ['FactoryGameSteam', 'FactoryGameEGS']) {
+        const s = setup({target});
+        const pkg = s.pack('1.0.0', 100);
+        assert.equal(await s.sync({pkg}), 'installed');
+        assert.ok(existsSync(s.uplugin) && existsSync(s.dll));
+        assert.ok(!existsSync(s.dll.replace(/dll$/, 'pdb')));
+        assert.equal(await s.sync({pkg}), 'current');
+    }
+});
+
+test('updates, repairs a missing file and never goes back a version', async () => {
+    const s = setup();
+    const old = s.pack('1.0.0', 100);
+    await s.sync({pkg: old});
+    const next = s.pack('1.1.0', 100);
+    assert.equal(await s.sync({pkg: next}), 'updated');
+    assert.equal(readFileSync(s.dll, 'utf8'), 'dll 1.1.0');
+    assert.equal(await s.sync({pkg: old}), 'current');
+    rmSync(s.dll);
+    assert.equal(await s.sync({pkg: next}), 'updated');
+    assert.ok(existsSync(s.dll));
+});
+
+test('takes the mod out when the game is another build, and puts the new one in', async () => {
+    const s = setup();
+    const old = s.pack('1.0.0', 100);
+    await s.sync({pkg: old});
+    s.setBuild(101);
+    assert.equal(await s.sync({pkg: old}), 'removed');
+    assert.ok(!existsSync(s.dir));
+    assert.equal(await s.sync({pkg: old}), 'none');
+    assert.equal(await s.sync({pkg: s.pack('1.0.1', 101)}), 'installed');
+    // an older Satiscope beside this one does not take a fitting mod out
+    assert.equal(await s.sync({pkg: old}), 'current');
+    assert.equal(await s.sync({pkg: null}), 'current');
+});
+
+test('waits while the game runs or the launcher is busy', async () => {
+    const s = setup();
+    const pkg = s.pack('1.0.0', 100);
+    assert.equal(await s.sync({pkg, isGameRunning: async () => true}), 'waiting');
+    assert.equal(await s.sync({pkg, isBusy: () => true}), 'waiting');
+    assert.ok(!existsSync(s.dir));
+    // the game starting during the copy leaves a folder it does not load
+    let asked = 0;
+    assert.equal(await s.sync({pkg, isGameRunning: async () => ++asked > 1}), 'waiting');
+    assert.ok(!existsSync(s.uplugin));
+    assert.equal(await s.sync({pkg}), 'updated');
+    assert.ok(existsSync(s.uplugin));
+});
+
+test('a damaged package never becomes a mod the game loads', async () => {
+    const s = setup();
+    const pkg = s.pack('1.0.0', 100);
+    writeFileSync(path.join(pkg.dir, 'Binaries', 'Win64', 'FactoryGameSteam-SatiscopeLink-Win64-Shipping.dll'), 'cut off');
+    assert.equal(await s.sync({pkg}), 'failed');
+    assert.ok(!existsSync(s.uplugin));
+});
+
+test('removes it when unwanted, also while the game runs', async () => {
+    const s = setup();
+    const pkg = s.pack('1.0.0', 100);
+    await s.sync({pkg});
+    assert.equal(await s.sync({pkg, wanted: false, isGameRunning: async () => true}), 'removed');
+    assert.ok(!existsSync(s.dir));
+    assert.equal(await s.sync({pkg, wanted: false}), 'none');
+});
+
+test('leaves a folder it did not make alone', async () => {
+    const s = setup();
+    const pkg = s.pack('1.0.0', 100);
+    put(s.uplugin, 'by hand');
+    assert.equal(await s.sync({pkg}), 'foreign');
+    assert.equal(await s.sync({pkg, wanted: false}), 'foreign');
+    assert.equal(readFileSync(s.uplugin, 'utf8'), 'by hand');
+});
+
+test('leaves a linked developer folder alone', {skip: process.platform === 'win32'}, async () => {
+    const s = setup();
+    const mine = path.join(s.root, 'dev');
+    put(path.join(mine, MARKER), '{}');
+    mkdirSync(path.dirname(s.dir), {recursive: true});
+    symlinkSync(mine, s.dir);
+    assert.equal(await s.sync({pkg: null, wanted: false}), 'foreign');
+    assert.ok(existsSync(path.join(mine, MARKER)));
+});
+
+test('no package and no game files: nothing happens', async () => {
+    const s = setup();
+    assert.equal(readPackage([path.join(s.root, 'nothing')]), null);
+    assert.equal(await s.sync({pkg: null}), 'none');
+    assert.ok(!existsSync(s.dir));
+    assert.throws(() => packMod(s.root, path.join(s.root, 'out'), 100), /uplugin/);
+});
+
+test('reads whether Steam still has an update waiting', () => {
+    const s = setup();
+    const acf = path.join(s.root, 'steamapps', 'appmanifest_526870.acf');
+    put(acf, '"AppState"\n{\n\t"StateFlags"\t\t"4"\n}');
+    assert.equal(launcherBusy(s.game, {}), false);
+    put(acf, '"AppState"\n{\n\t"StateFlags"\t\t"6"\n}');
+    assert.equal(launcherBusy(s.game, {}), true);
+});
+
+test('knows whether Windows starts Satiscope', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'startup-'));
+    const env = {APPDATA: root};
+    assert.equal(startsWithWindows(env, () => ''), false);
+    put(path.join(root, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Satiscope.lnk'), '');
+    assert.equal(startsWithWindows(env, () => ''), true);
+    assert.equal(startsWithWindows(env, () => '    Satiscope.lnk    REG_BINARY    020000000000000000000000'), true);
+    assert.equal(startsWithWindows(env, () => '    Satiscope.lnk    REG_BINARY    030000006A1B2C3D4E5F6071'), false);
+});

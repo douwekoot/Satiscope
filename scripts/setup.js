@@ -37,6 +37,7 @@ import {
     findGameDirs, frmFolder, frmInstalledIn, smmInstalled, withFrmAutostart,
     FRM_INSTALL_URI, SMM_RELEASE_API, SMM_SETUP_ASSET, SMM_SIGNER,
 } from '../src/deps.js';
+import {describe, startsWithWindows, syncMod} from '../src/modinstall.js';
 import {fetchWorldMap, fetchResourceIcons} from './fetch-map.js';
 
 const {values: opts} = parseArgs({
@@ -94,6 +95,22 @@ async function step(id, name, fn, failed) {
         result = failed;
     }
     say(result?.kind ?? 'ok', id, result?.title ?? '', result?.detail ?? '', ...(result?.more ?? []));
+}
+
+// ---- Satiscope's own mod ----
+// Right away, not only when the watcher first looks: switching "start with the game" off stops the watcher, and the
+// mod may not stay without it. No line in the installer's window.
+async function gameMod() {
+    try {
+        let cfg = {};
+        try {
+            cfg = JSON.parse(readFileSync(path.join(USER_DIR, 'config.json'), 'utf8').replace(/^\uFEFF/, ''));
+        } catch { /* defaults */
+        }
+        describe(await syncMod({wanted: cfg.gameMod !== false && startsWithWindows()})).forEach(log);
+    } catch (e) {
+        log(`Satiscope's mod: ${e.message}`);
+    }
 }
 
 // ---- settings ----
@@ -245,6 +262,7 @@ function firewall() {
 
 await step('settings', 'Settings', writeSettings,
     warn('Your choices weren\'t saved', 'Satiscope uses its defaults. You can change them in Settings.'));
+if (!opts.config) await gameMod(); // a settings file of its own is a test or a second setup: the game stays as is
 if (opts.frm) await step('frm', 'FRM mod', ensureFrm, FRM_MISSING);
 if (opts['frm-autostart']) {
     await step('web', 'FRM autostart', frmAutostart,
