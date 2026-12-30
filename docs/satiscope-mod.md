@@ -104,7 +104,7 @@ Collected tests to run once Douwe confirms the PC is free. No task is marked don
 Order for one session, so that the game starts as few times as possible. Every start needs Douwe's yes, and Douwe names the worlds that may be copied. The originals are never opened.
 
 1. With the game closed, unpack the newest `SatiscopeLink-Windows.zip` into `FactoryGame/Mods/SatiscopeLink`. Leave the other mods in: the copied world needs them, and the runs with and without our mod then differ in one thing only.
-   Copy the chosen world as `ModTest_<name>.sav` and also change the session name inside the copy. The game names autosaves after that name, so a plain copy can autosave over the original's. Right after loading, `getSessionInfo` must show the new name. If it shows the old one, close the game normally before the first autosave.
+   Copy the chosen world as `ModTest_<name>.sav` and also change the session name inside the copy, in the header and in the compressed body. The game names autosaves after that name, so a plain copy can autosave over the original's. Right after loading, `getSessionInfo` must show the new name. If it shows the old one, close the game normally before the first autosave.
 2. Small ModTest world: `mod-power`, including the switch and the `-Solo` pause check.
 3. World switch: go from there to the copied advanced world without leaving the game.
 4. Copied advanced world: `node mod/check-answers.mjs`, then compare part A with the game's own screens.
@@ -112,6 +112,25 @@ Order for one session, so that the game starts as few times as possible. Every s
 6. `node mod/game-test.mjs soak 10` on the largest copied world. Memory must level off.
 7. Frame time on that same world from one spot: the game's own frame counter with the mod, then a second start without it. The game log also names every endpoint that held the game up for more than 2 ms in one tick (`<endpoint> took N ms in one tick`).
 8. Take `SatiscopeLink` out of `Mods/` again and compare the original saves with their backup.
+
+### Results of 30 December 2026 (ModTest and a copy of an advanced world)
+
+Passed:
+- All 30 endpoints pass `check-answers.mjs` in both worlds, with 351 machines, 2,505 belts and 10 trains in the advanced one.
+- Every building ID `game-test.mjs ids` compares is in the save, none double. That was the save the copy was loaded from, not one saved during the test, so buildings placed after loading are not covered.
+- The world switch from the menu: new `SessionName` and data, no hang. Start the game from Steam for this test: with `game.ps1 launch -Save`, the main menu loads that save again each time.
+- `IsPaused` turns `true` under `-Solo`.
+- By eye against the game: power figures of a group of 12 circuits (`Circuits[0]` does hold the group totals), a power switch off and on, blown fuses and their reset, Space Elevator parts, HUB milestone, inventory, worn equipment, two Dimensional Depot items, a constructor, a pump, and a train's stops and next station. After docking, `TrainStation` is the next stop, as in the game.
+- `getResourceNode` gives 696 nodes in both worlds, with the player in different places.
+- 10 minutes of asking everything: 17,820 answers, 0 failed. The game went from 8.9 to 9.7 GB and stayed at 9.6 to 9.8 GB in the last six minutes.
+
+Found:
+- `getPlayer` said `Online: false` while the player sat in a train. The code now also looks at the vehicle; check it again in a train.
+- Over 2 ms in one tick: `getProgression` (7 to 11 ms), `getPowerSlug` (3 to 4 ms), `getBelts` once 3.2, `getArtifacts` 2.4 to 2.6 and `getFluids` once 2.2. Mostly right after loading.
+- In the main menu the mod answers `getSessionInfo` with `SessionName: null`.
+- The session name is in the save three times: in the header, in `mSaveSessionName` and in `mReplicatedSessionName`. Change all of them in a copy, or the game keeps the original name.
+
+Still to do: frame time with and without the mod, IDs against a save made during the test, MAM and hard drives by eye, a fluid buffer, wheeled vehicles, truck stations and drones (the copied world has no truck stations or drones), map layers, and `getDropPod`.
 
 - **World switch in one session (open from `mod-gate`, 2026-12-29):** Load a ModTest world, check `getSatiscopeInfo` and `getSessionInfo`, then switch to a different world in the same game session. Must see the new world's `SessionName` and data, with nothing left over from the first world. If the known in-game menu hang after a `game.ps1` launch prevents switching, record that.
 - **`mod-power` (`getSessionInfo` and `getPower`):** In a ModTest world with power generation, a battery, an unwired machine, and two circuits (each with its own generator and consumer) joined by a power switch, run `node mod/check-answers.mjs`. Must see `getSatiscopeInfo`, `getSessionInfo`, and `getPower` pass `checkAnswer` with 0 problems, and the MW/MWh/battery percentage/fuse numbers match the in-game power screen. With the switch **on**, verify the joined group's figures match the game's power screen (testing whether `Circuits[0]` holds group totals or needs summing); with the switch **off**, verify two separate groups with their own figures. Launch with `-Solo` and press Esc to pause: `getSessionInfo.IsPaused` must turn `true` while answers still return cleanly.

@@ -274,7 +274,9 @@ namespace Satiscope
 
                 const FVector Loc = Player->GetActorLocation();
                 const FRotator Rot = Player->GetActorRotation();
-                const bool bOnline = Player->GetController() != nullptr;
+                // While driving, the controller sits on the vehicle and not on this character.
+                const bool bOnline = Player->GetController() != nullptr
+                    || (Player->IsDrivingVehicle() && Player->GetControllingPlayerState() != nullptr);
                 const UFGHealthComponent* Health = Player->GetHealthComponent();
                 const double PlayerHP = Health ? SafeNumber(Health->GetCurrentHealth()) : 0.0;
                 const bool bDead = !Player->IsAliveAndWell() || (Health && Health->GetCurrentHealth() <= 0.0f);
