@@ -239,6 +239,21 @@ test('a port in use by another program is skipped, unless your own tunnel points
     assert.equal(r.body.options.port, r.body.port);
 });
 
+test("a share port never takes the game mod's, also not one saved earlier", async (t) => {
+    const dir = path.join(mkdtempSync(path.join(tmpdir(), 'sc-hub-')), 'shares');
+    const one = await make(t, {dir, share: {opts: {port: 8093}}});
+    assert.equal((await one.post('/api/share/address', {world: A, url: 'https://a.example'})).status, 200);
+    assert.equal(one.srv.share.gates.get(A).opts.port, 8094);
+
+    const file = path.join(dir, readdirSync(dir).find((f) => f.endsWith('.json')));
+    const saved = JSON.parse(readFileSync(file, 'utf8'));
+    saved.address = null;
+    saved.options.port = 8093;
+    writeFileSync(file, JSON.stringify(saved));
+    const two = await make(t, {dir, share: {opts: {port: 8092}}});
+    assert.equal(two.srv.share.gates.get(A).opts.port, 8092);
+});
+
 test('each world keeps its own port, links and options over a restart', async (t) => {
     const dir = path.join(mkdtempSync(path.join(tmpdir(), 'sc-hub-')), 'shares');
     const share = {opts: {port: 18092}};

@@ -12,6 +12,9 @@ import path from 'node:path';
 import {ShareGate, SHARE_DEFAULTS, cleanShareSettings} from './share.js';
 import {sharedId} from './friendworld.js';
 
+// Our game mod listens here, fixed (MOD_HOST in src/livesource.js): a share port never takes it.
+const MOD_PORT = 8093;
+
 const idOf = (world) => createHash('sha256').update(world).digest('hex').slice(0, 16);
 
 /** What a gate sees of the companion: one world, live while it is the followed one, else its last state or save. */
@@ -160,6 +163,10 @@ export class ShareHub {
                 if (gate.forgotten) gate.publish(); // its links are still to be taken out of the link service
             } catch { /* unreadable: that world starts without links */
             }
+        }
+        // Earlier versions gave the second world the mod's port. A tunnel set up by hand points at it, so that one stays.
+        for (const gate of this.gates.values()) {
+            if (!gate.manual && gate.opts.port === MOD_PORT) gate.setOptions({port: this.#port()});
         }
     }
 
@@ -311,7 +318,7 @@ export class ShareHub {
 
     // The first port that no other world keeps. A tunnel set up by hand points at it, so a world with one keeps its port.
     #port(from = this.config.port) {
-        const used = new Set([this.host.port, ...[...this.gates.values()].filter((g) => !g.fresh).map((g) => g.opts.port)]);
+        const used = new Set([this.host.port, MOD_PORT, ...[...this.gates.values()].filter((g) => !g.fresh).map((g) => g.opts.port)]);
         let p = from;
         while (p && used.has(p) && p < 65535) p++;
         return p;

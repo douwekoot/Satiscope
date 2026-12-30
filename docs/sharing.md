@@ -58,7 +58,7 @@ Friends see changes every 3 seconds, because this tunnel has no live stream.
 ### Tailscale Funnel
 
 Funnel gives a free public address on port 443, 8443 or 10000. Point it at `http://127.0.0.1:8092`, then enter the
-address on the **Multiplayer** page. A second world uses the next port, 8093, and needs its own host name. The **Tunnel**
+address on the **Multiplayer** page. A second world uses the next free port, 8094 (8093 belongs to the Satiscope game mod), and needs its own host name. The **Tunnel**
 window shows the port: press **Change** at **Tunnel** and pick **Your own tunnel**. Satiscope then uses that
 address and doesn't start the Cloudflare tunnel.
 
