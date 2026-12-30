@@ -55,6 +55,7 @@ npm run web:watch          # rebuild public/app on every change while working on
 npm run dev                # web:watch plus the companion (scripts/dev.js): edit, press F5, no restart; dev:demo uses the recorded data; flags pass through
 npm run testing            # dev:demo plus --demo-update (a made-up newer release shows the rail update button); for the testing branch
 node scripts/roadmap.js     # the 2.0 plan as JSON; --ops lists the writes that bring the roadmap page in step (satiscope-roadmap skill)
+node scripts/second-opinion.js "<question>" [file...] [--diff <range>]   # Gemini tries to disprove it; tracked files only, paid per call (docs/agent-context.md, Automated cycle)
 npm run map:bench          # times dragging, zooming and polls of the Map page on a made-up big factory (--machines, --zoom, --profile, --shots; build first)
 npm run demo:site          # public demo as static files in dist/demo-site (app + web/demo/shim.js: replays a recorded round of --demo-alerts and answers the buttons in the browser); the website workflow publishes it at satiscope.app/demo/. Fetches the game art into the built site only. A new app /api call or game image path needs a look there
 npm run video              # films the launch video from dist/demo-site into dist/video (docs/video.md); scenes in scripts/video/scenes.js, the music (a CC0 track) and computed sound effects in sound.js; run demo:site first; -- --sound redoes only the sound
