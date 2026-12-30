@@ -1103,8 +1103,10 @@ export class CompanionServer {
         }
         const live = this.shown.live;
         const areas = live?.areas ?? [];
+        // Fluids only: the game's Docs file knows which; without it, names (packaged fluids are solid items).
         const balance = live?.factories
-            ? resourcesOf(live, areas).items.filter((i) => i.fluid || /Water|Oil|Fuel|Gas|Acid|Alumina|Residue/i.test(i.name))
+            ? resourcesOf(live, areas).items.filter((i) => this.recipes.isFluid(i.name)
+                ?? (/Water|Oil|Fuel|Gas|Acid|Alumina|Residue/i.test(i.name) && !/^(Packaged|Solid|Empty)/i.test(i.name)))
             : [];
         if (this.source?.current === 'mod' && !this.worlds?.view) {
             const now = Date.now();
@@ -1132,7 +1134,7 @@ export class CompanionServer {
                 this.fluidsResult = {
                     ref: fluids.data,
                     areas,
-                    value: analyzeFluids(fluids.data, {source: 'save', areas, balance, factories: live?.factories ?? []}),
+                    value: analyzeFluids(fluids.data, {source: 'save', areas, balance, factories: live?.factories ?? [], book: this.recipes}),
                 };
             }
             return json(res, this.fluidsResult.value);

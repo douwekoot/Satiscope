@@ -235,12 +235,17 @@
 }
 
 .fl-brows {
-    display: flex;
-    flex-direction: column;
-    padding: 6px 12px;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    align-content: start;
+    padding: 8px 12px;
+    gap: 6px 16px;
     overflow-y: auto;
     max-height: 280px;
+}
+
+.fl-brows .fl-grp {
+    grid-column: 1 / -1;
 }
 
 .fl-brow {
@@ -324,6 +329,16 @@
 
 .fl-prt b {
     font-weight: 500;
+}
+
+.fl-prows > .fl-prow > .fl-prt {
+    margin: 0;
+}
+
+.fl-pwhere {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
 }
 
 .fl-bar {

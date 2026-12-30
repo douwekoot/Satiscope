@@ -14,6 +14,8 @@ const RANK = {red: 0, orange: 1, ok: 2};
 const sevColor = (sev) => (sev === 'red' ? C.red : sev === 'orange' ? C.orange : C.tealLit);
 const markSev = (sev) => (sev === 'red' ? 'power' : sev === 'orange' ? 'orange' : 'producing');
 const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(Math.abs(n))}` : '0');
+// Under 1 m³/min either way is rounding, not a shortage.
+const leftOf = (b) => Math.round(b.made - b.used) || 0;
 const timeText = (min) => (min < 60 ? `${Math.max(1, Math.round(min))} min` : `${Math.floor(min / 60)} h${Math.round(min % 60) ? ` ${Math.round(min % 60)} min` : ''}`);
 
 const initials = (name) => {
@@ -23,24 +25,31 @@ const initials = (name) => {
 
 function Pic({name, size = 24}) {
     const [bad, setBad] = useState(false);
-    useEffect(() => setBad(false), [name]);
+    const tries = useRef(0);
+    useEffect(() => { tries.current = 0; setBad(false); }, [name]);
+    // The first request for an icon only queues its download: ask again a few seconds later.
+    useEffect(() => {
+        if (!bad || tries.current >= 2) return undefined;
+        const id = setTimeout(() => { tries.current += 1; setBad(false); }, 4000);
+        return () => clearTimeout(id);
+    }, [bad]);
     if (!name || bad) return <span className="fl-fb" aria-hidden="true">{initials(name)}</span>;
     return <img src={`/api/icon/${encodeURIComponent(name)}`} alt="" width={size} height={size}
                 loading="lazy" onError={() => setBad(true)} style={{objectFit: 'contain', display: 'block'}}/>;
 }
 
 function useBoxWidth() {
-    const ref = useRef(null);
+    const [box, ref] = useState(null);
     const [w, setW] = useState(640);
     useLayoutEffect(() => {
-        if (!ref.current) return undefined;
+        if (!box) return undefined;
         const ro = new ResizeObserver((entries) => {
             const nw = Math.round(entries[0]?.contentRect?.width ?? 0);
             if (nw > 40) setW(nw);
         });
-        ro.observe(ref.current);
+        ro.observe(box);
         return () => ro.disconnect();
-    }, []);
+    }, [box]);
     return [ref, w];
 }
 
@@ -160,7 +169,7 @@ const PUMP_ORDER = {
     'Highest first': (a, b) => (b.need ?? 0) - (a.need ?? 0),
 };
 const BALANCE_ORDER = {
-    'Shortages first': (a, b) => (a.made < a.used ? a.made - a.used : 0) - (b.made < b.used ? b.made - b.used : 0) || b.made - a.made,
+    'Shortages first': (a, b) => Math.min(0, leftOf(a)) - Math.min(0, leftOf(b)) || b.made - a.made,
     'Most made': (a, b) => b.made - a.made,
     Name: (a, b) => a.fluid.localeCompare(b.fluid),
 };
@@ -218,7 +227,14 @@ export default function Fluids() {
     const smallBuffers = buffers.length > 4;
 
     const pumps = data.pumps ?? [];
-    const balance = [...(data.balance ?? [])].sort(BALANCE_ORDER[balSort]);
+    const balance = (data.balance ?? []).filter((b) => b.made >= 0.5 || b.used >= 0.5).sort(BALANCE_ORDER[balSort]);
+    // A save has no head lift or power per pump: one row per area, fluid and tier instead of a row of unknowns each.
+    const pumpKinds = [...pumps.reduce((m, p) => {
+        const key = `${p.area}|${p.fluid}|${p.name}`;
+        const row = m.get(key) ?? m.set(key, {...p, id: key, count: 0}).get(key);
+        row.count += 1;
+        return m;
+    }, new Map()).values()];
     const topBal = Math.max(1, ...balance.map((b) => Math.max(b.made, b.used)));
     const tilde = isSave ? '~' : '';
     const colorOf = (fluid) => data.colors?.[fluid] ?? C.tealLit;
@@ -356,13 +372,25 @@ export default function Fluids() {
 
             <div className="fl-bottom">
                 <Card size="small" title="Pumps" className="fl-card-flush"
-                      extra={pumps.length ? (
+                      extra={!pumps.length ? null : isSave ? <span className="sub">Head lift shows while the game runs</span> : (
                           <Select size="small" variant="borderless" aria-label="Sort pumps"
                                   value={pumpSort} onChange={setPumpSort} popupMatchSelectWidth={false}
                                   options={['Problems first', 'Area', 'Fluid', 'Highest first'].map((o) => ({value: o, label: o}))}/>
-                      ) : null}>
+                      )}>
                     {!pumps.length ? (
                         <div style={{padding: 16}}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No pipeline pumps yet."/></div>
+                    ) : isSave ? (
+                        <div className={`fl-prows${pumpKinds.length > 6 ? ' two-col' : ''}`}>
+                            {[...pumpKinds].sort((a, b) => a.area.localeCompare(b.area) || a.fluid.localeCompare(b.fluid)).map((p) => (
+                                <div key={p.id} className="fl-prow" title={`${p.area}: ${p.count} × ${p.name}, up to ${p.designLift} m each`}>
+                                    <span className="fl-lt-sm"><Pic name={p.name} size={26}/></span>
+                                    <div className="fl-prt">
+                                        <span className="fl-pwhere"><b>{p.area}</b>{p.fluid === 'Fluid' ? null : <span className="sub">{p.fluid}</span>}</span>
+                                        <span className="num">{p.count} × {p.designLift} m</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     ) : (
                         <div className={`fl-prows${pumps.length > 6 ? ' two-col' : ''}`}>
                             <Groups groups={grouped(pumps, pumpSort, PUMP_ORDER)}>
@@ -412,14 +440,14 @@ export default function Fluids() {
                                 <span/><span/><span/><span>Made</span><span>Used</span><span>Left</span>
                             </div>
                             {balance.map((b) => {
-                                const left = Math.round((b.made - b.used) * 10) / 10;
+                                const left = leftOf(b);
                                 return (
                                     <div key={b.fluid} className="fl-bal-row">
                                         <Pic name={b.fluid} size={18}/>
                                         <span style={{overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{b.fluid}</span>
                                         <span className="fl-two">
                                             <i style={{width: `${(b.made / topBal) * 100}%`, background: C.teal}}/>
-                                            <i style={{width: `${(b.used / topBal) * 100}%`, background: b.used > b.made ? C.orange : C.line}}/>
+                                            <i style={{width: `${(b.used / topBal) * 100}%`, background: leftOf(b) < 0 ? C.orange : C.line}}/>
                                         </span>
                                         <span>{tilde}{fmt(b.made)}</span>
                                         <span>{tilde}{fmt(b.used)}</span>

@@ -41,7 +41,8 @@ turns the gaps into Work tasks.
 
 Head-lift and flow problems with a drawing and fix options you can click to preview. **Buffers** shows current levels,
 capacity and, while the game runs, time until empty or full. **Pumps** compares head lift given with what is needed.
-**Fluid balance** lists made, used and left per fluid in m³/min. This page is hidden on shared links.
+**Fluid balance** lists made, used and left per fluid in m³/min. From a save there is no head lift or power per pump:
+pumps are counted per area and fluid. This page is hidden on shared links.
 
 ## Progression
 <!-- search: space elevator hub milestones mam research hard drive alternate recipes collectibles -->
@@ -51,8 +52,9 @@ HUB tiers 0–9 and the active milestone's cost and rewards. **Research** shows 
 hard drives ready to pick, and collectibles found (with **Show on map**). **Alternate recipes** is a searchable list
 filtered by unlocked or locked, with a toggle for later tiers.
 
-From a save, some fields are left out. Milestone rewards and MAM node details only show while the game runs with
-SatiscopeLink. This page is hidden on shared links.
+From a save, Space Elevator part numbers are the standard ones, and rewards and alternate recipes come from the game
+files. Research shows the unlocked trees without their steps, and only hard drives are counted as collectibles. This page
+is hidden on shared links.
 
 ## AWESOME Sink
 <!-- search: coupon points tickets -->

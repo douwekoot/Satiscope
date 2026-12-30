@@ -60,6 +60,12 @@ const FALLBACK_COLORS = {
     'Sulfuric Acid': '#c9c43b',
     'Nitrogen Gas': '#9dc4b5',
     'Nitric Acid': '#b8cc7a',
+    'Liquid Biofuel': '#6a9a3c',
+    'Rocket Fuel': '#c9503c',
+    'Ionized Fuel': '#d9b23c',
+    'Dissolved Silica': '#c9a9b8',
+    'Dark Matter Residue': '#8a5cc9',
+    'Excited Photonic Matter': '#8fd0c4',
 };
 
 /**
@@ -167,7 +173,7 @@ function analyzeGraph(connections, machineById) {
  * Analyze a `getFluids` payload (from SatiscopeLink or save) plus optional live areas and item balance.
  * Returns { source, empty, problems, buffers, pumps, balance, colors }.
  */
-export function analyzeFluids(raw, {source = 'mod', areas = [], balance = [], factories = []} = {}) {
+export function analyzeFluids(raw, {source = 'mod', areas = [], balance = [], factories = [], book = null} = {}) {
     if (!raw || typeof raw !== 'object') {
         return {source, empty: true, problems: [], buffers: [], pumps: [], balance: [], colors: {}};
     }
@@ -185,7 +191,8 @@ export function analyzeFluids(raw, {source = 'mod', areas = [], balance = [], fa
         fluidName.set(f.ClassName, name);
         if (typeof f.Color === 'string' && /^#[0-9a-fA-F]{6}$/.test(f.Color)) colors[name] = f.Color;
     }
-    const nameOf = (cls) => (cls ? (fluidName.get(cls) ?? niceClass(cls)) : 'Fluid');
+    // A save has only class names (Desc_LiquidOil_C is Crude Oil): the game's Docs file has the real ones.
+    const nameOf = (cls) => (cls ? (fluidName.get(cls) ?? book?.itemName(cls) ?? niceClass(cls)) : 'Fluid');
 
     const machineById = new Map();
     for (const f of factories) if (f?.id) machineById.set(f.id, f);

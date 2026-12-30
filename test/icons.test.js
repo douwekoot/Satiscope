@@ -206,3 +206,9 @@ test('fetchWikiIcon validates PNG bytes and sends generic User-Agent', async () 
     });
     assert.equal(notPng, null);
 });
+
+test('a building is found by its name too, under the class its icon file has', () => {
+    const icons = new IconStore({recipes: {items: new Map(), buildings: new Map([['Build_PipelinePump_C', {name: 'Pipeline Pump Mk.1'}]])}});
+    assert.equal(icons.classOf('Pipeline Pump Mk.1'), 'Desc_PipelinePump_C');
+    assert.equal(icons.displayNameOf('Desc_PipelinePump_C'), 'Pipeline Pump Mk.1');
+});

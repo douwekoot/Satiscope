@@ -510,7 +510,7 @@ function Shell() {
     }
 
     const content = (
-        <Layout.Content className={`content${page === 'map' ? ' mappage' : page === 'plugin' || page === 'progression' ? ' fitpage' : ''}`}>
+        <Layout.Content className={`content${page === 'map' ? ' mappage' : page === 'plugin' || page === 'progression' || page === 'fluids' ? ' fitpage' : ''}`}>
             <Flex className="pagehead" align="center" justify="space-between" wrap gap={8}>
                 <Flex align="baseline" gap={8}>
                     <h1>{page === 'plugin' ? (c.plugins?.plugins.find((x) => x.id === openId)?.page?.title ?? TITLES.plugin) : TITLES[page]}</h1>

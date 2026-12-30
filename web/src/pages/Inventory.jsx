@@ -64,7 +64,6 @@ export default function Inventory() {
                 if (!on) return;
                 setData(d);
                 setErr(null);
-                if (d.source === 'save') setSort((s) => (s === 'Uploading first' ? 'Least full' : s));
             })
             .catch((e) => { if (on) setErr(e.message); });
         load();
@@ -105,8 +104,9 @@ export default function Inventory() {
         : null;
 
     const depot = data.depot;
-    const sortKey = isSave && sort === 'Uploading first' ? 'Least full' : sort;
-    const sortOpts = Object.keys(DEPOT_ORDER).filter((k) => !isSave || k !== 'Uploading first');
+    const limited = !!depot?.items?.some((d) => d.limit != null);
+    const sortOpts = Object.keys(DEPOT_ORDER).filter((k) => (!isSave || k !== 'Uploading first') && (limited || k !== 'Least full'));
+    const sortKey = sortOpts.includes(sort) ? sort : sortOpts[0];
     const depotList = [...(depot?.items ?? [])].sort(DEPOT_ORDER[sortKey]);
 
     return (
@@ -218,7 +218,7 @@ export default function Inventory() {
                             {depotList.map((d) => {
                                 const full = d.limit != null && d.amount >= d.limit;
                                 const uploading = (d.uploadRate ?? 0) > 0 && !full;
-                                const pct = d.limit ? Math.min(100, (d.amount / d.limit) * 100) : 100;
+                                const pct = d.limit ? Math.min(100, (d.amount / d.limit) * 100) : 0;
                                 const titleText = `${d.name}: ${fmt(d.amount)}${d.limit != null ? ` of ${fmt(d.limit)}` : ''}${uploading ? `, ${fmt(d.uploadRate)} per minute` : ''}`;
                                 return (
                                     <div key={d.className || d.name} title={titleText}
@@ -234,9 +234,11 @@ export default function Inventory() {
                                                     <span>{fmt(d.amount)}{d.limit != null ? ` / ${fmt(d.limit)}` : ''}</span>
                                                 </span>
                                             </div>
-                                            <div className={`inv-bar${full ? ' full' : uploading ? ' up' : ''}`}>
-                                                <i style={{width: `${pct}%`}}/>
-                                            </div>
+                                            {d.limit != null ? (
+                                                <div className={`inv-bar${full ? ' full' : uploading ? ' up' : ''}`}>
+                                                    <i style={{width: `${pct}%`}}/>
+                                                </div>
+                                            ) : null}
                                         </div>
                                     </div>
                                 );

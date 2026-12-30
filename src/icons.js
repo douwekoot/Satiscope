@@ -73,9 +73,14 @@ export class IconStore {
         if (/^Desc_[A-Za-z0-9_]+_C$/.test(s) && CLASS.test(s)) return s;
         const items = this.recipes?.items;
         if (!items) return null;
-        if (!this.byName || this.byNameSize !== items.size) {
-            this.byName = new Map([...items].map(([cls, i]) => [i.name, cls]));
-            this.byNameSize = items.size;
+        const buildings = this.recipes.buildings ?? new Map();
+        if (!this.byName || this.byNameSize !== items.size + buildings.size) {
+            // Buildings share the Desc_ class their build item has, which is also the icon's file name.
+            this.byName = new Map([
+                ...[...buildings].map(([cls, b]) => [b.name, cls.replace(/^Build_/, 'Desc_')]),
+                ...[...items].map(([cls, i]) => [i.name, cls]),
+            ]);
+            this.byNameSize = items.size + buildings.size;
         }
         const cls = this.byName.get(s) ?? null;
         return cls && CLASS.test(cls) ? cls : null;
@@ -83,7 +88,7 @@ export class IconStore {
 
     /** Official display name for a validated item class from RecipeBook, or null. */
     displayNameOf(cls) {
-        const name = this.recipes?.items?.get(cls)?.name;
+        const name = this.recipes?.items?.get(cls)?.name ?? this.recipes?.buildings?.get(cls.replace(/^Desc_/, 'Build_'))?.name;
         return typeof name === 'string' && name ? name : null;
     }
 

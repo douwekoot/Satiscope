@@ -26,7 +26,8 @@ export class RecipeBook {
         this.extractors = new Map(); // building class -> { perMin } on a normal node at 100% (purity unknown)
         this.generators = new Map(); // generator class -> { mw, water }: water litres per MJ (coal, nuclear)
         this.extractorRates = new Map(); // extractor id -> { item, perMin } at 100%, learned from live data
-        this.schematics = new Map(); // schematic class -> { name, tier, cost: [[itemClass, amount]] }
+        this.schematics = new Map(); // schematic class -> { name, tier, type, cost: [[itemClass, amount]], unlocks: [recipeClass] }
+        this.recipeNames = new Map(); // every recipe class -> name, building recipes included
         this.learned = new Map(); // recipe display name -> { out: [[itemName, perMin]], in: [...] } at 100% clock
         this.source = null; // the docs file read, or null
     }
@@ -42,9 +43,11 @@ export class RecipeBook {
                     this.items.set(c.ClassName, {name: c.mDisplayName, fluid: fluid(c.mForm), stack: STACK[c.mStackSize] ?? null, energy: num(c.mEnergyValue), points: num(c.mResourceSinkPoints), raw: /FGResourceDescriptor'/.test(nc)});
                 }
                 if (/FGSchematic'/.test(nc) && c.ClassName && c.mDisplayName) {
-                    this.schematics.set(c.ClassName, {name: c.mDisplayName, tier: num(c.mTechTier), cost: parseItemList(c.mCost)});
+                    const unlocks = (Array.isArray(c.mUnlocks) ? c.mUnlocks : []).flatMap((u) => String(u?.mRecipes ?? '').match(/Recipe_[\w-]+?_C(?=\W|$)/g) ?? []);
+                    this.schematics.set(c.ClassName, {name: c.mDisplayName, tier: num(c.mTechTier), type: c.mType ?? null, cost: parseItemList(c.mCost), unlocks: [...new Set(unlocks)]});
                 }
                 if (/FGRecipe'/.test(nc) && c.ClassName) {
+                    if (c.mDisplayName) this.recipeNames.set(c.ClassName, c.mDisplayName);
                     const s = num(c.mManufactoringDuration);
                     if (s <= 0) continue;
                     const per = ([cls, n]) => [cls, (n * 60) / s];
@@ -138,6 +141,13 @@ export class RecipeBook {
     /** Raw resources (ores, oil, water, ...) by display name: only extractors make them. */
     isRaw(name) {
         for (const i of this.items.values()) if (i.name === name) return !!i.raw;
+        return false;
+    }
+
+    /** Whether a display name is a liquid or gas. Null when the docs were not read. */
+    isFluid(name) {
+        if (!this.items.size) return null;
+        for (const i of this.items.values()) if (i.name === name) return i.fluid;
         return false;
     }
 

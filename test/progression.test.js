@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {demoProgression, progressionFromSaveObjects, shapeProgression} from '../src/progression.js';
+import {RecipeBook} from '../src/recipes.js';
 
 test('shapeProgression normalizes a mod getProgression payload with real phase 4 and Aeronautical Engineering figures', () => {
     const raw = {
@@ -156,5 +157,34 @@ test('a save names its managers after their Blueprint, and the Docs give the mil
     const book = {schematic: () => ({name: 'Control System Development', tier: 7, cost: [['Desc_A_C', 100]]}), itemName: () => 'Part A', amount: (c, n) => n};
     const [milestone] = shapeProgression(raw, {source: 'save', book}).hub.milestones;
     assert.equal(milestone.name, 'Control System Development');
-    assert.deepEqual([milestone.cost[0].needed, milestone.cost[0].paidOff, milestone.cost[0].remaining], [100, null, null]);
+    // The save lists everything handed in, so a cost it does not mention has had nothing.
+    assert.deepEqual([milestone.cost[0].needed, milestone.cost[0].paidOff, milestone.cost[0].remaining], [100, 0, 100]);
+});
+
+test('a save opens the tiers of the phase being delivered and fills the rest from the Docs', () => {
+    const book = new RecipeBook().loadDocs([
+        {NativeClass: "FGItemDescriptor'", Classes: ['Assembly Director System', 'Nuclear Pasta', 'Screw'].map((n, i) => ({ClassName: `Desc_P${i}_C`, mDisplayName: n, mStackSize: 'SS_SMALL'}))},
+        {NativeClass: "FGRecipe'", Classes: [
+            {ClassName: 'Recipe_Drone_C', mDisplayName: 'Drone', mManufactoringDuration: '0', mProduct: ''},
+            {ClassName: 'Recipe_Alternate_Screw_C', mDisplayName: 'Alternate: Cast Screw', mManufactoringDuration: '24', mProduct: '((ItemClass="Desc_P2.Desc_P2_C",Amount=20))', mIngredients: ''},
+        ]},
+        {NativeClass: "FGSchematic'", Classes: [
+            {ClassName: 'Schematic_7-1_C', mDisplayName: 'Bauxite Refinement', mType: 'EST_Milestone', mTechTier: '7', mUnlocks: []},
+            {ClassName: 'Schematic_8-1_C', mDisplayName: 'Aeronautical Engineering', mType: 'EST_Milestone', mTechTier: '8', mUnlocks: [{mRecipes: "(\"/Game/Recipe_Drone.Recipe_Drone_C'\")"}]},
+            {ClassName: 'Schematic_Alternate_Screw_C', mDisplayName: 'Alternate: Cast Screw', mType: 'EST_Alternate', mTechTier: '3', mUnlocks: [{mRecipes: "(\"/Game/Recipe_Alternate_Screw.Recipe_Alternate_Screw_C'\")"}]},
+        ]},
+    ]);
+    const phase = (n) => ({value: {pathName: `/Game/GP_Project_Assembly_Phase_${n}.GP_Project_Assembly_Phase_${n}`}});
+    const raw = progressionFromSaveObjects([
+        {typePath: '/Game/BP_GamePhaseManager.BP_GamePhaseManager_C', properties: {mCurrentGamePhase: phase(3), mTargetGamePhase: phase(4),
+            mTargetGamePhasePaidOffCosts: {values: [{properties: {ItemClass: {value: {pathName: '/Game/Desc_P0.Desc_P0_C'}}, Amount: {value: 120}}}]}}},
+        {typePath: '/Game/BP_SchematicManager.BP_SchematicManager_C', properties: {mPurchasedSchematics: {values: [{pathName: '/Game/Schematic_7-1.Schematic_7-1_C'}]}}},
+    ]);
+    const out = shapeProgression(raw, {source: 'save', book});
+    assert.equal(out.hub.highestTier, 8);
+    assert.deepEqual(out.hub.milestones.map((m) => [m.name, m.state]), [['Bauxite Refinement', 'Purchased'], ['Aeronautical Engineering', 'Available']]);
+    assert.deepEqual(out.hub.milestones[1].rewards.map((r) => r.name), ['Drone']);
+    assert.deepEqual(out.spaceElevator.parts.map((p) => [p.name, p.delivered, p.needed]),
+        [['Assembly Director System', 120, 500], ['Magnetic Field Generator', 0, 500], ['Thermal Propulsion Rocket', 0, 250], ['Nuclear Pasta', 0, 100]]);
+    assert.deepEqual(out.alternateRecipes.map((a) => [a.name, a.unlocked, a.output]), [['Cast Screw', false, 'Screw']]);
 });

@@ -117,3 +117,9 @@ test('a save lists pipe network members on the network, and tanks hold their own
     ]);
     assert.deepEqual([raw.Buffers[0].NetworkID, raw.Buffers[0].FluidClass, raw.Buffers[0].Content], [4, 'Desc_Water_C', 2100]);
 });
+
+test('a save takes its fluid names from the Docs', () => {
+    const book = {itemName: (c) => (c === 'Desc_LiquidOil_C' ? 'Crude Oil' : null)};
+    const out = analyzeFluids({Buffers: [{ID: 'b', ClassName: 'Build_IndustrialTank_C', FluidClass: 'Desc_LiquidOil_C', Content: 10, Capacity: 2400}]}, {source: 'save', book});
+    assert.equal(out.buffers[0].fluid, 'Crude Oil');
+});

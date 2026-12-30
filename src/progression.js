@@ -9,6 +9,15 @@ export const PHASE_INFO = {
     5: {number: 5, name: 'Assembly', lastTier: 9},
 };
 
+// What each Space Elevator phase takes at the standard cost (wiki, 1.0). A save only holds what has been delivered.
+export const PHASE_COSTS = {
+    1: [['Smart Plating', 50]],
+    2: [['Smart Plating', 1000], ['Versatile Framework', 1000], ['Automated Wiring', 100]],
+    3: [['Versatile Framework', 2500], ['Modular Engine', 500], ['Adaptive Control Unit', 100]],
+    4: [['Assembly Director System', 500], ['Magnetic Field Generator', 500], ['Thermal Propulsion Rocket', 250], ['Nuclear Pasta', 100]],
+    5: [['Nuclear Pasta', 1000], ['Biochemical Sculptor', 1000], ['AI Expansion Server', 256], ['Ballistic Warp Drive', 200]],
+};
+
 export const PHASE_UNLOCKS_TIER = {3: 1, 4: 1, 5: 2, 6: 2, 7: 3, 8: 3, 9: 4};
 
 // Satisfactory 1.0 wiki world totals.
@@ -51,6 +60,46 @@ const niceClass = (cls) => {
         .replace(/([a-z])([A-Z])/g, '$1 $2')
         .trim() || null;
 };
+
+const MILESTONE = /^Schematic_(\d+)-\d+/i;
+const unique = (list) => [...new Set(list.filter(Boolean))];
+const isMilestone = (cls, s) => (s.type ? s.type === 'EST_Milestone' : MILESTONE.test(cls));
+
+// The phase's parts with what was delivered. Null when a delivered part is not in the table (a mod, or a raised
+// cost multiplier delivering more than the standard amount): the page then shows only what the save holds.
+function phaseParts(number, parts, book) {
+    const table = PHASE_COSTS[number];
+    if (!table || parts.some((p) => p.needed !== null)) return null;
+    const paid = new Map(parts.map((p) => [book?.itemName(p.className) ?? p.name, p]));
+    if ([...paid].some(([name, p]) => !table.some(([n, needed]) => n === name && !(p.delivered > needed)))) return null;
+    return table.map(([name, needed]) => {
+        const delivered = paid.get(name)?.delivered ?? 0;
+        return {className: paid.get(name)?.className ?? null, name, needed, delivered, remaining: needed - delivered};
+    });
+}
+
+const rewardsOf = (book, doc) => unique((doc?.unlocks ?? []).map((r) => book.recipeNames.get(r)))
+    .map((name) => ({type: 'Recipe', className: null, name: name.replace(/^Alternate:\s*/, ''), amount: null}));
+
+// Every alternate recipe the game has, with the ones in the save marked unlocked.
+function bookAlternates(book, purchased, highestTier) {
+    const out = [];
+    for (const [cls, s] of book.schematics) {
+        if (s.type !== 'EST_Alternate' || !s.unlocks.some((r) => book.recipeNames.has(r))) continue;
+        const made = s.unlocks.map((r) => book.recipes.get(r)?.out[0]?.[0]).find(Boolean);
+        out.push({
+            className: cls,
+            name: s.name.replace(/^Alternate:\s*/, ''),
+            tier: s.tier,
+            unlocked: purchased.has(cls),
+            available: null,
+            output: book.itemName(made) ?? null,
+            later: !purchased.has(cls) && highestTier !== null && s.tier > highestTier,
+            recipes: [],
+        });
+    }
+    return out.length ? out.sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name)) : null;
+}
 
 const phaseNumberOf = (raw) => {
     if (raw === null || raw === undefined) return null;
@@ -130,6 +179,9 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
             completed: !!(seRaw.Completed ?? seRaw.completed),
             parts,
         };
+        const number = spaceElevator.targetPhase?.number;
+        const full = source === 'save' && !spaceElevator.completed ? phaseParts(number, parts, book) : null;
+        if (full) spaceElevator.parts = full.map((p) => ({...p, rate: lookup(rates, p.name)}));
     } else {
         missing.push('spaceElevator');
     }
@@ -145,7 +197,7 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
                 let rawCost = m.Cost ?? m.cost;
                 if (doc?.cost.length && (m.State ?? m.state) !== 'Purchased') {
                     const paid = new Map((rawCost ?? []).map((c) => [c.ClassName, c.PaidOff]));
-                    rawCost = doc.cost.map(([cls, needed]) => ({ClassName: cls, Name: book.itemName(cls), Needed: book.amount(cls, needed), PaidOff: paid.has(cls) ? book.amount(cls, paid.get(cls)) : null}));
+                    rawCost = doc.cost.map(([cls, needed]) => ({ClassName: cls, Name: book.itemName(cls), Needed: book.amount(cls, needed), PaidOff: paid.has(cls) ? book.amount(cls, paid.get(cls)) : (source === 'save' ? 0 : null)}));
                 }
                 const cost = Array.isArray(rawCost)
                     ? rawCost.map((c) => {
@@ -159,7 +211,7 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
                         return {className: cCls, name: cName, needed, paidOff, remaining, rate};
                     })
                     : [];
-                const rewards = Array.isArray(m.Rewards ?? m.rewards)
+                let rewards = Array.isArray(m.Rewards ?? m.rewards)
                     ? (m.Rewards ?? m.rewards).map((r) => ({
                         type: r.Type ?? r.type ?? 'Unlock',
                         className: r.ClassName ?? r.className ?? null,
@@ -167,6 +219,7 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
                         amount: fin(r.Amount ?? r.amount),
                     }))
                     : [];
+                if (!rewards.length && source === 'save' && book) rewards = rewardsOf(book, doc);
                 return {
                     className,
                     name: doc?.name ?? m.Name ?? m.name ?? niceClass(className) ?? 'Unknown milestone',
@@ -178,6 +231,15 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
                 };
             })
             : [];
+        // The save lists bought and started milestones only: the Docs file has the rest of each tier.
+        if (source === 'save' && book?.schematics) {
+            const present = new Set(milestones.map((m) => m.className));
+            for (const [cls, s] of book.schematics) {
+                if (present.has(cls) || !isMilestone(cls, s)) continue;
+                milestones.push({className: cls, name: s.name, tier: s.tier, state: 'Available', isActive: false, cost: [], rewards: rewardsOf(book, s)});
+            }
+            milestones.sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || String(a.className).localeCompare(String(b.className), 'en', {numeric: true}));
+        }
         hub = {
             highestTier,
             activeMilestone: hubRaw.ActiveMilestone ?? hubRaw.activeMilestone ?? null,
@@ -255,8 +317,12 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
 
     const highestTier = hub?.highestTier ?? null;
     const altRaw = raw.AlternateRecipes ?? raw.alternateRecipes ?? null;
-    let alternateRecipes = null;
-    if (Array.isArray(altRaw)) {
+    let alternateRecipes = source === 'save' && book?.schematics && Array.isArray(altRaw)
+        ? bookAlternates(book, new Set(altRaw.map((a) => a.ClassName ?? a.className)), highestTier)
+        : null;
+    if (alternateRecipes) {
+        // Built from the Docs file above.
+    } else if (Array.isArray(altRaw)) {
         alternateRecipes = altRaw.map((a) => {
             const tier = fin(a.Tier ?? a.tier);
             const recipes = Array.isArray(a.Recipes ?? a.recipes)
@@ -395,7 +461,12 @@ export function progressionFromSaveObjects(objects) {
             const m = /Schematic_(\d+)-(\d+)/i.exec(cls ?? '');
             return m ? Number(m[1]) : null;
         };
-        const highestTier = SpaceElevator?.CurrentPhase?.LastTier ?? null;
+        // Tiers open up to the phase being delivered (the save's "current" phase is the last one finished).
+        const current = SpaceElevator?.CurrentPhase?.Number;
+        const working = SpaceElevator?.TargetPhase?.Number ?? (current != null ? current + 1 : null);
+        const open = SpaceElevator?.Completed ? 9 : PHASE_INFO[working]?.lastTier;
+        const tiers = [open, ...purchased.map((c) => tierOf(c))].filter((t) => t != null);
+        const highestTier = tiers.length ? Math.max(...tiers) : null;
         const milestoneClasses = new Set([...purchased.filter((c) => /^Schematic_\d+-\d+/i.test(c)), ...paidBySchematic.keys()]);
         if (active) milestoneClasses.add(active);
         const Milestones = [...milestoneClasses].map((cls) => {
@@ -462,7 +533,7 @@ export function progressionFromSaveObjects(objects) {
             HardDrives: hardDrives,
             Trees: unlockedTrees.map((cls) => ({
                 ClassName: cls,
-                Name: niceClass(cls),
+                Name: niceClass(cls.replace(/^BPD?_(ResearchTree_?)?/, '')),
                 Unlocked: true,
                 Status: 'Unlocked',
                 Nodes: [],

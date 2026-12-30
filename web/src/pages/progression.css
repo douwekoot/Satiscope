@@ -737,3 +737,40 @@
         height: 60px;
     }
 }
+
+.pg-hubb.solo {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.pg-treenames {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+}
+
+.pg-treenames > span:not(.sub) {
+    padding: 4px 10px;
+    background: var(--raised);
+}
+
+.pg-monitor-icon .pg-pic {
+    width: 130px;
+    height: 130px;
+    background: none;
+}
+
+.pg-monitor-icon .pg-pic img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* A wide part tile: a percentage height on a grid child does not resolve, so the picture was cut off. */
+.pg-part .pg-pic img {
+    position: absolute;
+    inset: 7%;
+    width: 86%;
+    height: 86%;
+}

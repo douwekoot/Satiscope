@@ -1,6 +1,6 @@
 // Progression page (approved version 8 design): Space Elevator, HUB milestones, MAM research, collectibles, and alternate recipes.
 // Reads GET /api/progression (src/progression.js). Figures a save cannot give stay absent and are explained in plain words.
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {Alert, Button, Card, Empty, Flex, Input, Segmented, Switch} from 'antd';
 import PageTabs from '../pagetabs.jsx';
 import {AimOutlined, CheckOutlined, LockFilled, SearchOutlined} from '@ant-design/icons';
@@ -30,11 +30,19 @@ const initials = (name) => {
 };
 
 /** Item tile matching the game's light square. Falls back to initials when no icon is cached locally. */
-function Pic({name, state, size = 36}) {
+function Pic({name, state, size = 36, fallback = null}) {
     const guest = !!useCompanion()?.guest;
     const [failed, setFailed] = useState(false);
-    useEffect(() => setFailed(false), [name]);
+    const tries = useRef(0);
+    useEffect(() => { tries.current = 0; setFailed(false); }, [name]);
+    // The first request for an icon only queues its download: ask again a few seconds later.
+    useEffect(() => {
+        if (!failed || tries.current >= 2) return undefined;
+        const id = setTimeout(() => { tries.current += 1; setFailed(false); }, 4000);
+        return () => clearTimeout(id);
+    }, [failed]);
     const showImg = !guest && name && !failed;
+    if (fallback && !showImg) return fallback;
     return (
         <div className={`pg-pic${state === 'locked' ? ' dim' : ''}`}>
             {showImg ? (
@@ -85,7 +93,7 @@ function Elevator({se, est}) {
             <div className="pg-elev">
                 <div className="pg-monitor">
                     <div className="pg-monitor-icon" aria-hidden="true">
-                        <Tabler name="arrow-bar-up" size={56} stroke={1.4}/>
+                        <Pic name="Space Elevator" size={120} fallback={<Tabler name="arrow-bar-up" size={56} stroke={1.4}/>}/>
                     </div>
                     <div className="pg-phases" role="img" aria-label={`Phase ${num} of 5`}>
                         {[1, 2, 3, 4, 5].map((n) => (
@@ -161,7 +169,10 @@ function Hub({hub, est}) {
                 {Array.from({length: 10}, (_, n) => {
                     const lock = hub.highestTier !== null && n > openTier;
                     const on = activeTier !== null && n === activeTier;
-                    const done = hub.highestTier !== null && activeTier !== null && n < activeTier;
+                    const inTier = hub.milestones.filter((m) => m.tier === n);
+                    // Done when everything listed for it is bought; without a list, below the tier being worked on.
+                    const done = !lock && (inTier.length ? inTier.every((m) => m.state === 'Purchased')
+                        : hub.highestTier !== null && activeTier !== null && n < activeTier);
                     return (
                         <div key={n} className={`pg-tier${on ? ' on' : lock ? ' lock' : ''}`}>
                             <small>
@@ -188,7 +199,7 @@ function Hub({hub, est}) {
                         })}
                     </div>
                     {active && (active.cost?.length || active.rewards?.length) ? (
-                        <div className="pg-hubb">
+                        <div className={`pg-hubb${active.rewards?.length ? '' : ' solo'}`}>
                             <div className="pg-well">
                                 <h4>Cost</h4>
                                 {active.cost?.length ? (
@@ -221,9 +232,9 @@ function Hub({hub, est}) {
                                     </div>
                                 ) : <div style={{padding: 12}}><span className="sub">No milestone cost recorded.</span></div>}
                             </div>
+                            {active.rewards?.length ? (
                             <div className="pg-well">
                                 <h4>Rewards</h4>
-                                {active.rewards?.length ? (
                                     <div className="pg-rews">
                                         {active.rewards.map((r, i) => (
                                             <div key={`${r.name || r.className || i}`} className="pg-rew">
@@ -232,8 +243,8 @@ function Hub({hub, est}) {
                                             </div>
                                         ))}
                                     </div>
-                                ) : <div style={{padding: 12}}><span className="sub">Rewards are only shown while the game runs with SatiscopeLink.</span></div>}
                             </div>
+                            ) : null}
                         </div>
                     ) : null}
                 </>
@@ -314,6 +325,9 @@ function Mam({mam, est}) {
         );
     }
 
+    // A save lists the unlocked trees and no steps: their names, not an empty tree view.
+    const namesOnly = trees.length > 0 && trees.every((t) => !t.nodes?.length);
+
     const sel = layoutNodes.find((n) => (n.className || n.name) === selKey)
         ?? layoutNodes.find((n) => nodeStateKey(n) === 'ready')
         ?? layoutNodes[0]
@@ -336,7 +350,7 @@ function Mam({mam, est}) {
     };
 
     return (
-        <Card size="small" className="pg-flush pg-research-card" title="MAM research">
+        <Card size="small" className={`pg-flush${namesOnly ? '' : ' pg-research-card'}`} title="MAM research">
             {(ongoing || readyDrives > 0) ? (
                 <div className="pg-ana">
                     <Pic name="Hard Drive"/>
@@ -357,6 +371,12 @@ function Mam({mam, est}) {
                     </div>
                 </div>
             ) : null}
+            {namesOnly ? (
+                <div className="pg-treenames">
+                    {trees.map((t) => <span key={t.className || t.name}>{t.name}</span>)}
+                    <span className="sub">Research steps show while the game runs.</span>
+                </div>
+            ) : (
             <div className="pg-mam">
                 <div className="pg-trees" role="tablist" aria-label="Research trees">
                     {trees.map((t, idx) => {
@@ -452,6 +472,7 @@ function Mam({mam, est}) {
                     ) : <span className="sub">Select a tree to inspect it.</span>}
                 </div>
             </div>
+            )}
         </Card>
     );
 }
@@ -536,9 +557,9 @@ export default function Progression({go}) {
     }
 
     const est = !!data.estimated;
-    const partialNote = data.source === 'save'
-        ? 'Showing what the save holds. Some details only appear while the game runs with SatiscopeLink.'
-        : data.missing?.length
+    const counted = data.collectibles?.filter((c) => c.found !== null) ?? [];
+    const untyped = data.collectiblesExtra?.pickupsDestroyedTotal;
+    const partialNote = data.source !== 'save' && data.missing?.length
             ? `Some progression sections are missing (${data.missing.join(', ')}).`
             : null;
 
@@ -567,23 +588,23 @@ export default function Progression({go}) {
                     <Mam mam={data.mam} est={est}/>
                     <Card size="small" className="pg-flush" title="Collectibles found"
                           extra={<Button size="small" icon={<AimOutlined/>} onClick={() => go('map')}>Show on map</Button>}>
-                        {data.collectibles ? (
+                        {counted.length || untyped != null ? (
                             <>
                                 <div className="pg-cols">
-                                    {data.collectibles.map((c) => (
+                                    {counted.map((c) => (
                                         <div key={c.key} className="pg-col">
                                             <Pic name={c.item} state={c.found !== null && c.found === c.total ? 'done' : null}/>
                                             <span style={{fontWeight: 500}}>{c.label}</span>
                                             <Bar got={c.found} need={c.total}/>
                                             <span className="num">
-                                                {c.found !== null ? fmt(c.found) : '—'} <span className="sub">/ {fmt(c.total)}</span>
+                                                {fmt(c.found)} <span className="sub">/ {fmt(c.total)}</span>
                                             </span>
                                         </div>
                                     ))}
                                 </div>
-                                {data.collectiblesExtra?.pickupsDestroyedTotal != null && data.collectibles.some((c) => c.found === null) ? (
+                                {untyped != null && counted.length < data.collectibles.length ? (
                                     <div className="sub" style={{padding: '0 16px 10px'}}>
-                                        This save records {fmt(data.collectiblesExtra.pickupsDestroyedTotal)} collected pickups without their type.
+                                        {fmt(untyped)} slugs, spheres and other pickups collected. The save doesn't say which.
                                     </div>
                                 ) : null}
                             </>
