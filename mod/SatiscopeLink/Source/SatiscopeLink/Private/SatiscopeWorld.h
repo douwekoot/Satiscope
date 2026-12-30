@@ -34,4 +34,7 @@ namespace Satiscope
 
     // Builds GET /getArtifacts (Somersloops and Mercer Spheres) from AFGScannableSubsystem.
     bool BuildArtifactsSnapshot(UWorld* World, FString& OutJson);
+
+    // Builds GET /getDropPod (crash sites) from AFGScannableSubsystem, enriched with loaded AFGDropPod details.
+    bool BuildDropPodSnapshot(UWorld* World, FString& OutJson);
 }

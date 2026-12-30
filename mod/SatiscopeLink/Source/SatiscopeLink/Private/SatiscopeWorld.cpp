@@ -12,6 +12,7 @@
 #include "FGBuildableSubsystem.h"
 #include "FGCircuitConnectionComponent.h"
 #include "FGConnectionComponent.h"
+#include "FGDropPod.h"
 #include "FGLightweightBuildableSubsystem.h"
 #include "FGScannableSubsystem.h"
 #include "FGSplineBuildableInterface.h"
@@ -893,6 +894,80 @@ namespace Satiscope
             Writer->WriteValue(TEXT("Name"), Name);
             Writer->WriteValue(TEXT("ClassName"), ClassName);
             WriteLocationXYZ(*Writer, TEXT("location"), Pickup.ActorLocation);
+            Writer->WriteObjectEnd();
+        }
+
+        Writer->WriteArrayEnd();
+        Writer->Close();
+        OutJson = MoveTemp(Out);
+        return true;
+    }
+
+    bool BuildDropPodSnapshot(UWorld* World, FString& OutJson)
+    {
+        static bool bLoggedMissing = false;
+        AFGScannableSubsystem* Scannables = World ? AFGScannableSubsystem::Get(World) : nullptr;
+        if (!Scannables)
+        {
+            if (!bLoggedMissing)
+            {
+                bLoggedMissing = true;
+                UE_LOG(LogSatiscope, Warning, TEXT("getDropPod: AFGScannableSubsystem not found."));
+            }
+            return false;
+        }
+
+        // Collect already-loaded drop pod actors by GUID (never sync-loading unloaded cells).
+        TMap<FGuid, AFGDropPod*> LoadedByGuid;
+        for (TActorIterator<AFGDropPod> It(World); It; ++It)
+        {
+            AFGDropPod* Pod = *It;
+            if (IsValid(Pod) && Pod->GetDropPodGuid().IsValid())
+            {
+                LoadedByGuid.Add(Pod->GetDropPodGuid(), Pod);
+            }
+        }
+
+        FString Out;
+        TSharedRef<FCompactJsonWriter> Writer =
+            TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+        Writer->WriteArrayStart();
+
+        for (const FWorldScannableData& Entry : Scannables->GetAvailableDropPods())
+        {
+            const bool bLooted = Scannables->HasDropPodBeenLooted(Entry.ActorGuid);
+            AFGDropPod* LoadedPod = LoadedByGuid.FindRef(Entry.ActorGuid);
+            const bool bOpened = IsValid(LoadedPod) ? (LoadedPod->HasBeenOpened() || bLooted) : bLooted;
+
+            Writer->WriteObjectStart();
+            Writer->WriteValue(TEXT("ID"), IsValid(LoadedPod) ? LoadedPod->GetName() : ScannableActorIdOf(Entry));
+            WriteLocationXYZ(*Writer, TEXT("location"), IsValid(LoadedPod) ? LoadedPod->GetActorLocation() : Entry.ActorLocation);
+            Writer->WriteValue(TEXT("Opened"), bOpened);
+            Writer->WriteValue(TEXT("Looted"), bLooted);
+
+            bool bWroteRequiredItem = false;
+            if (IsValid(LoadedPod))
+            {
+                const FFGDropPodUnlockCost Cost = LoadedPod->GetUnlockCost();
+                if (Cost.CostType == EFGDropPodUnlockCostType::Item && Cost.ItemCost.ItemClass && Cost.ItemCost.Amount > 0)
+                {
+                    Writer->WriteObjectStart(TEXT("RequiredItem"));
+                    WriteNullableString(*Writer, TEXT("Name"), ItemNameOf(Cost.ItemCost.ItemClass));
+                    Writer->WriteValue(TEXT("ClassName"), ClassNameOf(Cost.ItemCost.ItemClass));
+                    Writer->WriteValue(TEXT("Amount"), Cost.ItemCost.Amount);
+                    Writer->WriteObjectEnd();
+                    bWroteRequiredItem = true;
+                }
+                else if (Cost.CostType == EFGDropPodUnlockCostType::Power)
+                {
+                    WriteOptionalNumber(*Writer, TEXT("RequiredPower"), static_cast<double>(Cost.PowerConsumption));
+                }
+            }
+            if (!bWroteRequiredItem)
+            {
+                Writer->WriteNull(TEXT("RequiredItem"));
+            }
+
             Writer->WriteObjectEnd();
         }
 

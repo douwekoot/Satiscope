@@ -33,6 +33,9 @@ namespace
     constexpr float FastSnapshotIntervalSeconds = 0.5f;
     constexpr float SlowSnapshotIntervalSeconds = 2.0f;
     constexpr float StaticSnapshotIntervalSeconds = 15.0f;
+    // Keep getDropPod out of getSatiscopeInfo.endpoints until all other endpoints pass their game test,
+    // so LiveSource (src/livesource.js) stays on FRM instead of auto-switching early.
+    constexpr bool bEnableDropPodEndpoint = false;
 
     using Satiscope::FCompactJsonWriter;
 
@@ -156,6 +159,10 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     RegisterEndpoint(TEXT("getResourceNode"));
     RegisterEndpoint(TEXT("getPowerSlug"));
     RegisterEndpoint(TEXT("getArtifacts"));
+    if (bEnableDropPodEndpoint)
+    {
+        RegisterEndpoint(TEXT("getDropPod"));
+    }
     SlicedJobs.Add(Satiscope::CreateFluidsJob());
     SlicedJobs.Add(Satiscope::CreateFactoryJob());
     SlicedJobs.Add(Satiscope::CreateGeneratorsJob());
@@ -311,6 +318,10 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
         if (Satiscope::BuildArtifactsSnapshot(World, Json))
         {
             PublishSnapshot(TEXT("getArtifacts"), MoveTemp(Json));
+        }
+        if (bEnableDropPodEndpoint && Satiscope::BuildDropPodSnapshot(World, Json))
+        {
+            PublishSnapshot(TEXT("getDropPod"), MoveTemp(Json));
         }
     }
 
