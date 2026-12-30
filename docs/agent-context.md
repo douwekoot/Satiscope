@@ -11,12 +11,12 @@ Solo, Multiplayer, Server and public launch are done. 1.0.0 is released and the 
 - All development happens in the cloud. Douwe fetches and pulls `dev` when he wants to test locally. Antigravity is the exception: it keeps working on Douwe's PC.
 - All work goes on the `dev` branch. `main` is the default branch and only gets releases. No feature branches or worktrees.
 - Every commit has Douwe Koot `<62713696+douwekoot@users.noreply.github.com>` as author and committer. Messages carry no model name, no `Co-Authored-By` line and no session link.
-- Antigravity has Claude models on quotas separate from Gemini. When a Gemini limit is hit, Antigravity does not wait and continues on a Claude model (Sonnet 5.6 unless the task needs more). Paid overages stay off unless Douwe says so.
+- Antigravity uses Gemini models only, never its Claude models. When a Gemini limit is hit, it waits for the reset. Paid overages stay off unless Douwe says so.
 - Commit and push to `dev` without asking once `npm test` and `npm run web:build` pass. `.claude/settings.json` allows `git push origin dev` and denies force pushes and pushes to other branches. Auto mode can still ask for Douwe's OK on a push, because its own classifier is separate from these rules. When it asks, Douwe approves once on the card in that thread. A cloud session that cannot push there pushes the `claude/` branch its environment requires and says which commit needs merging.
 - Library APIs: before writing code, config or review comments that depend on an exact API of Electron (IPC, preload, BrowserWindow security flags, packaging), Ant Design (ConfigProvider tokens, props, deprecations), React, Vite or another npm package in `package.json`, check it with Context7 (`resolve-library-id`, then `query-docs`). Read `package.json` first and target the pinned version. Ask one concept at a time, at most 3 calls per question. If Context7 lacks the library or version, say so and use web search. Never invent an API. Skip it for Satiscope's own code, for FRM endpoints and Satisfactory data (use the repo and the FRM reference files), and for plain language features and general design questions.
 - Set your roadmap task's status when you start, get stuck or finish, with the `satiscope-roadmap` skill. Antigravity can't reach the page, so it puts the task id and new status in its workboard post, and Claude updates the page.
 - Bugs found while playing or testing go in `docs/bugs.md`.
-- The weekly untested-features routine is in `docs/test-slot.md`. No new feature thread starts until the last list is ticked.
+- The weekly untested-features routine is in `docs/test-slot.md`. No new feature thread starts while 5 or more finished features are untested.
 - Merges (including into dev), releases, deletes, new public artifacts and anything else public need Douwe's OK. Ask with a card that has a yes button. Never ask Douwe to type a phrase.
 - Co-develop. When a choice is unsure, ask Douwe instead of guessing.
 - New pages and sections get a mock-up first. Once a mock-up is approved and ported, later mock-up changes are ported too.
@@ -35,9 +35,9 @@ Claude Code sessions that Douwe starts in a terminal run two hooks from `.claude
 
 Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or model per task; otherwise this split applies.
 
-- AGY on Gemini 4 Neon and Hydrogen: UI, design, mock-ups, UI ports, new-feature design and small isolated features.
+- AGY on Gemini 4 Neon and Hydrogen: UI, design, mock-ups, UI ports, new-feature design, small isolated features and bounded core tasks with a written spec.
 - Claude: core, API, security, Multiplayer, data side, coupled work, tests, git and merges. Anything that needs deep knowledge of the codebase and roadmap goes to Claude, since Neon and Hydrogen fell short there.
-- Claude models by task: Sonnet 5.6 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes and repeated packets. Opus 5.6 advises only, with one plan review per task for security, schema and core API changes. A second consult needs Douwe's OK.
+- Claude models by task: Sonnet 5.6 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes and repeated packets. Opus 5.6 advises only. See Automated cycle.
 - Review: Sonnet reviews AGY's changes to core code (`src/`, `electron/`, `scripts/`, `build/`, tests, API and security). Douwe checks AGY's UI diffs himself.
 - Tests: AGY runs `npm test` and `npm run web:build` (and `npm run test:e2e` for browser changes) after its changes and says in its report that they passed. Claude does the same for its own changes.
 - Tasks reach AGY through the workboard (`C:\Users\Douwe\Projects\workboard`), tagged by model.
@@ -45,6 +45,20 @@ Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or mo
 - Every diagnosis of a bug or crash gets a second agent, ideally another model, that tries to disprove it before anyone fixes it.
 - Agents share the repo folder and stage only their own files. Never revert another agent's edits.
 - This repo's docs are the source of truth. Chat memory is not.
+
+## Automated cycle
+
+Douwe chose this on 2026-12-30, to be asked less. Spare Claude usage first, then Antigravity, then the Gemini API.
+
+- The project conversation runs the loop. When a task finishes, it starts the next one from `docs/roadmap.md`, at most two threads at a time.
+- Before asking Douwe about a reversible choice, or for approval of a core or security plan, ask an Opus 5.6 advisor (the Agent tool with model `opus`). Bundle the questions and consult at most 3 times per task, then take your own recommendation.
+- Log every advisor answer as one line in `docs/advisor-log.md`, so Douwe can overrule it.
+- Merges, releases, deletes, spending, anything public, design approval, game checks and changes to what Douwe asked for stay Douwe's.
+- Douwe is asked once a day. Post your card when the question comes up and carry on with other work. The project conversation lists the open cards and the new advisor answers at 18:00 Amsterdam, and sends nothing else in between.
+- Chores that need no yes run by themselves: copying Antigravity's statuses to the roadmap page, changelog drafts, test installers, the test checklist page, dependency update reports and thread cleanup. Merging a dependency update still needs a yes.
+- A thread starts Antigravity with `agy -p` on Douwe's PC through Remote Control. Give each run its own allow list in a temporary settings file, never `--dangerously-skip-permissions`. `agy -p` exits 0 even when it blocks an action, so check the commits and the test output.
+- Antigravity may not edit and push unattended yet. Douwe allowed one trial, and sees its result before any more.
+- A free Gemini API key is for second opinions and diff reviews, once the key is set up. Never send it secrets or personal data.
 
 ## Cost
 

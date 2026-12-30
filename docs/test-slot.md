@@ -11,7 +11,7 @@ Once a week Douwe tries the features that have never been tested on a real game.
 
 ## Rules
 
-- No new feature thread starts until the last list is fully ticked or its leftovers are in `docs/bugs.md`.
+- New features continue while fewer than 5 finished features are untested. From 5 on, only bug fixes and docs until the list is ticked or its leftovers are in `docs/bugs.md`.
 - Bug fixes and docs are allowed at any time.
 - Results live in `docs/bugs.md` and the roadmap, not in chat.
 - Agents never test against the running game while Douwe plays (see `docs/agent-context.md`, The game).

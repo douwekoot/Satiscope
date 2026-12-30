@@ -84,3 +84,8 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - These docs are the source of truth for both Claude and Antigravity. Decisions made in chat go here in the same session. (2026-12-13)
 - Ask Douwe with one question per card, always with an Other option. Act on mock-up comments only after a clear go-ahead. When he lists bugs with "don't fix yet", collect them and wait. (2026-11-28 to 2026-12-02)
 - When a job finishes, name the next roadmap job with numbered steps.
+- The project conversation runs an automated cycle and asks Douwe once a day. See `docs/agent-context.md`, Automated cycle. (2026-12-30)
+- An Opus 5.6 advisor answers reversible choices and approves core and security plans. (2026-12-30)
+- A thread starts Antigravity on Douwe's PC. It may take bounded core tasks and uses Gemini models only. Unattended editing gets one trial first. (2026-12-30)
+- A free Gemini API key is used for second opinions and diff reviews. (2026-12-30)
+- Up to 4 finished features may be untested before new features stop. (2026-12-30)
