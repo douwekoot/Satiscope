@@ -20,7 +20,7 @@ foreach (var (n, x, y) in new[] { ("0-0", 0, 0), ("1-0", 1, 0), ("0-1", 0, 1), (
 {
     var path = $"FactoryGame/Content/FactoryGame/Interface/UI/Assets/MapTest/SlicedMap/Map_{n}";
     var tex = provider.LoadPackageObject<UTexture2D>($"{path}.Map_{n}");
-    using var tile = tex.Decode()?.ToSkBitmap();
+    using var tile = tex.Decode(new CUE4Parse_Conversion.Options.ExportOptions())?.ToSkBitmap();
     if (tile == null) { Console.Error.WriteLine($"Could not decode tile {n}"); return 1; }
     canvas.DrawBitmap(tile, x * T, y * T);
 }
