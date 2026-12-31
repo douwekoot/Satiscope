@@ -58,6 +58,24 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {status,
 
 const friend = () => !!view?.link?.sets.includes('friend');
 
+const DOWN = ['gone', 'off', 'full', 'busy']; // the relay's states in which the host's data is not to be had
+const silent = () => DOWN.includes(view.state) || !parts.head;
+
+// The app hears of a lost or returned share as it does from a companion: its event stream fails or opens.
+function tell(es) {
+    const up = !silent();
+    if (es.up === up) return;
+    es.up = up;
+    es.readyState = up ? 1 : 0;
+    if (!up) return void es.onerror?.();
+    es.onopen?.();
+    es.emit('status', statusNow());
+    es.emit('tips', cleaned().tips);
+}
+
+// Streams that have had their first word; the others wait for `ready`.
+const retell = () => streams.forEach((es) => es.up !== undefined && tell(es));
+
 function cleaned() {
     if (fresh) return fresh;
     const head = parts.head ?? {};
@@ -118,12 +136,14 @@ function received(name, value) {
         const b = boardNow();
         if (b) emit('board', {world: b.world, rev: b.rev, keys: Object.fromEntries(Object.entries(b.keys).map(([k, e]) => [k, {rev: e.rev}]))});
     }
+    retell();
 }
 
 function changed() {
     fresh = null;
-    if (['gone', 'off', 'full', 'busy'].includes(view.state)) opened();
+    if (DOWN.includes(view.state)) opened();
     else if (parts.head) emit('status', statusNow());
+    retell();
 }
 
 function start() {
@@ -160,13 +180,13 @@ async function answer(url, init) {
     await ready;
     const p = url.pathname;
     const method = (init?.method ?? 'GET').toUpperCase();
+    // This page is never the host's own, whatever became of the share: without an answer here the app waits for ever.
+    if (p === '/share/me') {
+        return json({name: 'Guest', scope: view.link?.scope === 'board' ? 'board' : 'read', world: cleaned().world, shared: true, ...(!view.link || friend() ? null : {general: true})});
+    }
     // What the app already knows how to show: 401 = the link is over, no answer = the host does not share.
     if (view.state === 'gone' || view.state === 'full') return json({error: 'This link no longer works'}, 401);
-    if (p === '/share/me') {
-        if (!view.link) return json({error: 'Not shared'}, 503);
-        return json({name: 'Guest', scope: view.link.scope === 'board' ? 'board' : 'read', world: cleaned().world, shared: true, ...(friend() ? null : {general: true})});
-    }
-    if (view.state === 'off' || view.state === 'busy' || !parts.head) return json({error: 'Not shared right now'}, 503);
+    if (silent()) return json({error: 'Not shared right now'}, 503);
     const c = cleaned();
     if (p === '/api/board') {
         if (method === 'GET') {
@@ -214,20 +234,14 @@ window.fetch = (input, init) => {
     return answer(url, init);
 };
 
-// /api/events: the current state once, then whatever arrives.
+// /api/events: the current state once, then whatever arrives; an error while nothing is shared.
 window.EventSource = class {
     readyState = 0;
     listeners = {};
 
     constructor() {
         streams.add(this);
-        ready.then(() => {
-            if (!streams.has(this) || !parts.head) return;
-            this.readyState = 1;
-            this.onopen?.();
-            this.emit('status', statusNow());
-            this.emit('tips', cleaned().tips);
-        });
+        ready.then(() => streams.has(this) && tell(this));
     }
 
     addEventListener(name, fn) {
