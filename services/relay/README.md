@@ -1,7 +1,7 @@
 # Relay
 
 Sharing through satiscope.app ([plan](../../docs/relay-plan.md)): a Cloudflare Worker with one Durable Object per shared
-world. **Not deployed yet.**
+world. Live at view.satiscope.app. The app does not offer it yet.
 
 The data is encrypted and signed on the host's PC. The relay checks who may send and read, passes messages on and keeps
 the last copy. The protocol is `src/relayproto.js`, shared with the companion and the viewer.

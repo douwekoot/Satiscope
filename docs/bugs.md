@@ -6,7 +6,7 @@ Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <com
 Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Windows and partly fixed bugs stay; git history has the rest.
 
 - 2026-12-31 | Game mod | Switching Look for updates off did not stop mod downloads until Satiscope restarted | fixed, not yet tried on Windows
-- 2026-12-31 | Sharing (satiscope.app) | A friend link could send changes without limit, using up the relay's free quota | fixed, takes effect at the next relay deploy
+- 2026-12-31 | Sharing (satiscope.app) | A friend link could send changes without limit, using up the relay's free quota | fixed, on the relay since 2026-12-31, checked there with a throwaway share
 - 2026-12-31 | AWESOME Sink (FRM) | The way to the next coupon showed as 1% where it was 99.6% | fixed, not yet tried with FRM
 - 2026-12-31 | Sharing (satiscope.app) | With sharing off, or a removed link, the page stayed on its loading screen | fixed, not yet tried with a friend
 - 2026-12-31 | Progression | Read from a save, Magnetic Field Generator and Assembly Director System swapped their delivered counts | fixed, not yet tried with a save
