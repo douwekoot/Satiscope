@@ -79,10 +79,11 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
 - **Linux and Steam Deck (2.0, not tried on a real one):** `userDir` follows XDG, `steamLibraryDirs` knows the usual
   and Flatpak Steam, `defaultSaveDir` reads the Proton prefix, and `src/game.js` finds the game in `/proc`, starts it
   with `xdg-open` and can quit it. Autostart is an XDG entry (`src/loginentry.js`; Desktop Mode only, not the Deck's
-  Game Mode). The AppImage is in `docs/architecture/desktop.md`. Live data needs FRM. Our mod is **not** installed on
-  Linux: nothing guards it while the watcher isn't running, and it is untried under Proton. Still Windows only too:
+  Game Mode). The AppImage is in `docs/architecture/desktop.md`. Our mod: the systemd user service of
+  `src/guardservice.js` runs `src/modguard.js`, which alone puts it in; it also runs in Game Mode (see
+  `docs/satiscope-mod.md`, Linux and Steam Deck; untried under Proton). Still Windows only too:
   alerts' toasts, stored tokens, updating and the installer's setup step (so no world map image by itself). Tests:
-  `test/linux.test.js`, `test/loginentry.test.js`.
+  `test/linux.test.js`, `test/loginentry.test.js`, `test/guardservice.test.js`.
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`
   (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).

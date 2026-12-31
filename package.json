@@ -18,7 +18,7 @@
     "app:build": "electron-builder --win portable",
     "preapp:installer": "npm run web:build && npm run extractor:build && node scripts/fetch-mod.js",
     "app:installer": "node scripts/build-installer.js",
-    "preapp:linux": "npm run web:build",
+    "preapp:linux": "npm run web:build && node scripts/fetch-mod.js",
     "app:linux": "electron-builder --linux AppImage",
     "app:installer-art": "node scripts/installer-art.js",
     "app:shortcuts": "node scripts/app-shortcuts.js",
@@ -113,7 +113,13 @@
       "icon": "electron/icon.png",
       "category": "Game",
       "executableArgs": [],
-      "artifactName": "Satiscope-${version}-${arch}.AppImage"
+      "artifactName": "Satiscope-${version}-${arch}.AppImage",
+      "extraResources": [
+        {
+          "from": "build/mod",
+          "to": "mod"
+        }
+      ]
     },
     "portable": {
       "artifactName": "Satiscope-${version}-portable.exe"

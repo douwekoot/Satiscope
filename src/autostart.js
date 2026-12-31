@@ -15,6 +15,7 @@ import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {fetchEndpoint, DEFAULT_HOST} from './frm.js';
 import {loadConfig, USER_DIR} from './config.js';
+import {MOD_HOST, MOD_PROBE_TIMEOUT_MS} from './livesource.js';
 import {loadedWorld, WindowRule} from './watchsession.js';
 import {gameRunning} from './game.js';
 import {watchModels} from './gamemodels.js';
@@ -55,14 +56,19 @@ const log = (msg) => {
     process.stdout.write(line);
 };
 
-/** Loaded world name, or null when FRM is not answering. Only while no companion runs (src/watchsession.js). */
+/**
+ * Loaded world name, or null when neither our mod nor FRM answers. Only while no companion runs (src/watchsession.js).
+ * Our mod is asked first: with it there is no request to FRM, and without FRM the companion still starts.
+ */
 export async function currentSession(host) {
-    try {
-        const s = await fetchEndpoint('getSessionInfo', {host, timeoutMs: 5000});
-        return (Array.isArray(s) ? s[0] : s)?.SessionName ?? null;
-    } catch {
-        return null;
+    for (const from of [MOD_HOST, host]) {
+        try {
+            const s = await fetchEndpoint('getSessionInfo', {host: from, timeoutMs: from === MOD_HOST ? MOD_PROBE_TIMEOUT_MS : 5000});
+            return (Array.isArray(s) ? s[0] : s)?.SessionName ?? null;
+        } catch { /* the next one */
+        }
     }
+    return null;
 }
 
 let child = null;

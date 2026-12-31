@@ -35,6 +35,13 @@ export function installLoginEntry(argv, env = process.env) {
     return file;
 }
 
+/** True while our entry is there and not switched off; `appImage`: only an entry an AppImage wrote. */
+export function loginEntryOn(env = process.env, appImage = false) {
+    const file = loginEntryFile(env);
+    const text = file && read(file);
+    return !!text && !/^Hidden=true$/m.test(text) && (!appImage || /^Exec=.*"--watch"$/m.test(text));
+}
+
 export function removeLoginEntry(env = process.env) {
     const file = loginEntryFile(env);
     if (file) rmSync(file, {force: true});

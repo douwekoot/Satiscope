@@ -203,7 +203,7 @@ A rented server's owner uploads the mod by hand, and uploads it again after a ga
 - **Release builds** get it from a GitHub release, not from git (Douwe, 2026-12-30). `mod:pack` also writes `dist/mod/SatiscopeLink-<version>-<build>.json` and `mod/release.json`, which holds its address and checksum. Upload the file to a release tagged `mod-<version>-<build>`, marked **pre-release** so the download buttons keep pointing at Satiscope. Then commit `mod/release.json`. `scripts/fetch-mod.js` runs before each app build. Without `mod/release.json` the app ships without the mod. With it, a build that can't get the exact file fails. Published files can't be replaced, so a rebuilt mod needs a new version number. Uploading needs Douwe's OK.
 - **When:** the autostart watcher and the companion look every 15 seconds. The installer's setup step looks once. No step for the player.
 - **Install:** only if the installed game's changelist (`Engine/Binaries/Win64/FactoryGame{Steam,EGS}-Win64-Shipping.version`) is the package's, the game is closed, and Steam or Epic has nothing pending. A dedicated server never gets it.
-- **Only while Satiscope starts with Windows.** The watcher is what takes a stale mod out. Without the Startup entry, or with it switched off in Task Manager, the mod is removed. So the portable build alone never installs it.
+- **Only while Satiscope starts with Windows** (Linux has its own rule, below). The watcher is what takes a stale mod out. Without the Startup entry, or with it switched off in Task Manager, the mod is removed. So the portable build alone never installs it.
 - **Removal:** another game build, `"gameMod": false` in the settings file, `autostart:uninstall`, or uninstalling Satiscope.
 - **Safety:** the game only loads a folder that holds a `.uplugin`. That file is written last and removed first, so a half-finished copy or a locked DLL leaves nothing the game loads.
 - **Hands off:** a `SatiscopeLink` folder or link without our `satiscope-mod.json` is never changed.
@@ -214,6 +214,19 @@ A rented server's owner uploads the mod by hand, and uploads it again after a ga
 - **At once:** the watcher also watches the launchers' own folders, so it doesn't wait for the next 15-second look.
 - **Not proven:** pressing Play the moment an update arrives still needs a try on a real PC. So does whether Epic marks anything before it updates.
 - **Meanwhile** Satiscope uses FRM or the save, as for any missing mod.
+
+### Linux and Steam Deck
+
+The game runs under Proton, so it takes the same Windows package and the same folder. Untried on a real PC. Steam only: Epic through Heroic is not found, so it gets no mod.
+
+- **The guard:** XDG autostart does not run in the Deck's Game Mode, so a systemd user service (`satiscope-guard.service`, `src/guardservice.js`) does. It runs `src/modguard.js`, the only process on Linux that puts the mod in. It follows the autostart switch.
+- **Only in while the guard lives:** before every start and after every stop, a shell script removes `SatiscopeLink.uplugin` from the folders in `mod-folders.txt`, only where our marker is. A deleted, moved or broken AppImage, a crash or a shutdown takes the mod out.
+- **No systemd user session:** no guard and no mod.
+- **Left open:** a game library on a card or drive that is used on another PC keeps the mod there. So does one that is not mounted when autostart is switched off. Pressing Play as an update lands is as unproven as on Windows.
+- **Cost:** the guard holds about 110 MB of memory.
+- **Tried in the cloud (2026-12-31):** the built AppImage under a real systemd user manager with a fake game. The mod went in, came out when the manifest showed a waiting update, and came out on stop, on kill and with the AppImage gone.
+
+To test on the Linux PC, with a package in the AppImage: `./Satiscope-*.AppImage --autostart on`, then check that the folder appears, the game starts under Proton and `http://127.0.0.1:8093/getSatiscopeInfo` answers. Then repeat in Game Mode after a restart. `--autostart off` must remove the folder.
 
 ### A newer mod after an update
 

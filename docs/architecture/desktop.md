@@ -25,7 +25,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   - One question at a time: any website can open such a link.
   - Without a window (`"app": false`) the question is a Windows dialog, and the app's page opens in the browser.
 - `electron/quitscript.cjs`: the PowerShell behind Quit Satiscope completely. Compares full paths as plain text; never widen it to process names alone.
-- `src/watchsession.js`: the watcher asks a running companion which world is loaded, and FRM only when no companion runs. `WindowRule`: no window in a world where you ran and closed Satiscope yourself.
+- `src/watchsession.js`: the watcher asks a running companion which world is loaded. With no companion it asks our mod, then FRM. `WindowRule`: no window in a world where you ran and closed Satiscope yourself.
 - `src/autostart.js` + `scripts/autostart.js`: start the companion while a world (or the configured `world`) is loaded,
   and open the
   map app with `--attach` (no own companion, shown inactive, quits ~15 s after the companion stops). `--no-app` skips
@@ -73,10 +73,12 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
 ## Linux AppImage (2.0, built locally only, never published)
 
 `npm run app:linux` writes `dist/Satiscope-<version>-x86_64.AppImage` (electron-builder, static runtime, so no FUSE 2).
-It holds neither the model extractor nor the mod.
+It holds the mod package when `mod/release.json` or `build/mod` has one, and no model extractor.
 
-- `--autostart on|off` writes or removes the XDG entry (`src/loginentry.js`) and starts or stops the watcher. A normal
-  start points the entry at the AppImage's current place.
+- `--autostart on|off` writes or removes the XDG entry (`src/loginentry.js`) and starts or stops the watcher. It also
+  adds or removes the mod's guard service (`src/guardservice.js`). A normal start points both at the AppImage's current
+  place.
+- The guard runs the AppImage as Node (`ELECTRON_RUN_AS_NODE`), so it needs no display.
 - `--watch` keeps the first process alive, because the AppImage is unmounted when it ends. On Windows it still detaches.
 - The launcher adds `--no-sandbox` where user namespaces are blocked (Ubuntu 24 by default). The app then refuses to
   start. `executableArgs: []` stops electron-builder adding the flag always.

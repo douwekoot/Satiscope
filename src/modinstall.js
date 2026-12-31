@@ -3,7 +3,8 @@
 //
 // A plugin whose code doesn't fit the game stops the game from starting, so:
 // - the mod is only put in when the installed game is the build the package was made for;
-// - only while Satiscope starts with Windows, because the autostart watcher is what takes a stale mod out again;
+// - only while something takes a stale mod out again: on Windows the autostart watcher, so only while Satiscope
+//   starts with Windows; on Linux the guard service (src/guardservice.js), which alone puts the mod in;
 // - the game only loads a folder that holds a .uplugin file, so that file is written last and removed first;
 // - as soon as Steam or Epic has an update waiting the mod comes out, before the new game lands.
 // Only a folder with our marker file is ever changed: a copy put there by hand is left alone.
@@ -11,7 +12,7 @@
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync, lstatSync, readdirSync, readFileSync, watch} from 'node:fs';
-import {copyFile, mkdir, rename, rm, rmdir, writeFile} from 'node:fs/promises';
+import {copyFile, mkdir, readFile, rename, rm, rmdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {USER_DIR} from './config.js';
@@ -24,6 +25,8 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MOD_REF = 'SatiscopeLink';
 export const MARKER = 'satiscope-mod.json';
 export const UPLUGIN = `${MOD_REF}.uplugin`;
+/** Every mod folder we may have written, one a line, in the data folder. The Linux guard's clean-up script reads it. */
+export const FOLDER_LIST = 'mod-folders.txt';
 // Installed: resources/mod beside resources/app. From source: build/mod (npm run mod:pack).
 const PACKAGE_DIRS = [path.join(ROOT, '..', 'mod', MOD_REF), path.join(ROOT, 'build', 'mod', MOD_REF)];
 export const PACKAGE_FILE = /^(SatiscopeLink\.uplugin|Binaries\/Win64\/[\w.-]+\.(dll|modules))$/;
@@ -149,6 +152,12 @@ function installedIn(gameDir) {
     };
 }
 
+async function remember(dataDir, dir) {
+    const file = path.join(dataDir, FOLDER_LIST);
+    const known = (await readFile(file, 'utf8').catch(() => '')).split('\n').filter(Boolean);
+    if (!known.includes(dir)) await writeFile(file, `${[...known, dir].join('\n')}\n`);
+}
+
 /** Takes our mod out. Removing the .uplugin is what counts; the rest can fail while the game holds the DLL. */
 async function takeOut(gameDir) {
     const dir = modDirOf(gameDir);
@@ -256,6 +265,7 @@ export async function syncMod({
         const results = [];
         for (const gameDir of gameDirs) {
             try {
+                if (wanted) await remember(dataDir, modDirOf(gameDir)); // before anything can go in
                 results.push({gameDir, result: await syncOne(gameDir, {pkgs, wanted, isGameRunning, isBusy, isPending})});
             } catch (e) {
                 results.push({gameDir, result: 'failed', error: e.message});
@@ -299,11 +309,16 @@ export function watchLaunchers(changed, {gameDirs = findGameDirs(), env = proces
 }
 
 /**
- * Looks now and then while this process runs, and at once when a launcher changes the game. Windows only. `enabled` is
- * the settings file's "gameMod", `fetch` its "updates.enabled" (look for a newer mod after a game update).
+ * Looks now and then while this process runs, and at once when a launcher changes the game. `enabled` is the settings
+ * file's "gameMod", `fetch` its "updates.enabled" (look for a newer mod after a game update). `guarded` says whether
+ * something would take a stale mod out again. Without it this does nothing outside Windows: on Linux only the guard
+ * service (src/modguard.js) may touch the mod.
  */
-export function watchMod({enabled = true, fetch: mayFetch = true, log, delayMs = 2000, everyMs = 15 * 1000} = {}) {
-    if (process.platform !== 'win32') return () => {
+export function watchMod({
+                             enabled = true, fetch: mayFetch = true, log, delayMs = 2000, everyMs = 15 * 1000,
+                             guarded = process.platform === 'win32' ? startsWithWindows : null,
+                         } = {}) {
+    if (!guarded) return () => {
     };
     let timer;
     let soon;
@@ -325,7 +340,7 @@ export function watchMod({enabled = true, fetch: mayFetch = true, log, delayMs =
         again = false;
         let results = [];
         try {
-            const wanted = enabled && startsWithWindows();
+            const wanted = enabled && guarded();
             const gameDirs = findGameDirs();
             results = await syncMod({wanted, gameDirs});
             const lines = describe(results).join('\n');

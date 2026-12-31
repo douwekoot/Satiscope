@@ -32,7 +32,9 @@ const {pathToFileURL} = require('node:url');
 const ROOT = path.join(__dirname, '..');
 const LINUX = process.platform === 'linux';
 const APPIMAGE = LINUX && app.isPackaged ? process.env.APPIMAGE : undefined;
-const loginEntry = () => import(pathToFileURL(path.join(ROOT, 'src', 'loginentry.js')).href);
+const source = (file) => import(pathToFileURL(path.join(ROOT, 'src', file)).href);
+const loginEntry = () => source('loginentry.js');
+const guardService = () => source('guardservice.js'); // our game mod's systemd user service
 
 // The AppImage's launcher adds --no-sandbox where the system forbids user namespaces. Never run that way.
 if (LINUX && app.isPackaged && app.commandLine.hasSwitch('no-sandbox')) {
@@ -65,10 +67,14 @@ if (process.argv.includes('--watch')) {
 const autostartAt = process.argv.indexOf('--autostart');
 if (autostartAt > 0 && APPIMAGE) {
     const on = process.argv[autostartAt + 1] !== 'off';
-    loginEntry().then(({installLoginEntry, removeLoginEntry, stopWatchers}) => {
-        stopWatchers();
-        console.log(on ? `Installed: ${installLoginEntry([APPIMAGE, '--watch'])}` : `Removed: ${removeLoginEntry()}`);
+    Promise.all([loginEntry(), guardService(), source('modinstall.js')]).then(async ([entry, guard, mod]) => {
+        entry.stopWatchers();
+        console.log(on ? `Installed: ${entry.installLoginEntry([APPIMAGE, '--watch'])}` : `Removed: ${entry.removeLoginEntry()}`);
         if (on) spawn(APPIMAGE, ['--watch'], {detached: true, stdio: 'ignore'}).unref();
+        if (guard.syncGuard({appImage: APPIMAGE, enable: on}) === 'no-systemd') {
+            console.log('No systemd user session: Satiscope\'s game mod stays out.');
+        }
+        if (!on) mod.describe(await mod.syncMod({wanted: false})).forEach((line) => console.log(line));
         app.exit(0);
     }).catch((e) => {
         console.error(e.message);
@@ -870,7 +876,11 @@ if (!app.requestSingleInstanceLock()) {
     app.whenReady().then(async () => {
         Menu.setApplicationMenu(null);
         fixDevShortcut();
-        if (APPIMAGE) loginEntry().then(({refreshLoginEntry}) => refreshLoginEntry(APPIMAGE)).catch(() => {});
+        // A moved or renamed AppImage: point the autostart entry and the mod's service at this one.
+        if (APPIMAGE) {
+            loginEntry().then(({refreshLoginEntry}) => refreshLoginEntry(APPIMAGE))
+                .then(guardService).then(({syncGuard}) => syncGuard({appImage: APPIMAGE})).catch(() => {});
+        }
         // The map needs no camera, microphone, notifications or the like. The one exception is writing to the clipboard
         // (the Copy buttons), for the app's own page only: not for frames inside it, such as plugin pages.
         const copying = (permission, url, mainFrame) => {

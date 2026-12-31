@@ -5,6 +5,7 @@ import {writeFileSync, rmSync, existsSync} from 'node:fs';
 import {spawn, execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {removeGuard, syncGuard} from '../src/guardservice.js';
 import {describe, syncMod} from '../src/modinstall.js';
 import {installLoginEntry, removeLoginEntry, stopWatchers as stopLinuxWatchers} from '../src/loginentry.js';
 
@@ -34,7 +35,12 @@ if (process.platform === 'linux' && !process.env.APPDATA && (cmd === 'install' |
         console.log(`Installed: ${installLoginEntry(watcher)}`);
         spawn(watcher[0], watcher.slice(1), {detached: true, stdio: 'ignore'}).unref();
         console.log('Watcher started. Log: logs/autostart.log');
-    } else console.log(`Removed: ${removeLoginEntry()}`);
+        if (syncGuard({enable: true}) === 'no-systemd') console.log('No systemd user session: Satiscope\'s game mod stays out.');
+    } else {
+        console.log(`Removed: ${removeLoginEntry()}`);
+        removeGuard();
+        describe(await syncMod({wanted: false})).forEach((line) => console.log(line));
+    }
 } else if (cmd === 'install') {
     if (!existsSync(startup)) throw new Error(`Startup folder not found: ${startup}`);
     const line = [q(process.execPath), q(path.join(ROOT, 'src', 'autostart.js')), ...watcherArgs.map(q)].join(' ');
