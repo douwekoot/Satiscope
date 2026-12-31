@@ -5,7 +5,7 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, w
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {MARKER, launcherBusy, modDirOf, readPackage, startsWithWindows, syncMod, unfittedBuilds, updatePending} from '../src/modinstall.js';
+import {MARKER, launcherBusy, lookForMods, modDirOf, readPackage, startsWithWindows, syncMod, unfittedBuilds, updatePending} from '../src/modinstall.js';
 import {downloadedPackageDirs, fetchSignedMod} from '../src/modfetch.js';
 import {generateKeyPairSync} from 'node:crypto';
 import {bundleMod, packMod} from '../scripts/pack-mod.js';
@@ -248,4 +248,18 @@ test('downloads a newer mod only when it is signed', async () => {
     assert.equal(await get(), 'fetched');
     assert.deepEqual(readPackage(downloadedPackageDirs(dataDir)).manifest, packed.manifest);
     assert.equal(await get({now}), 'waiting');
+});
+
+test('switching the update check off stops mod downloads without a restart', async () => {
+    const s = setup({build: 102});
+    let on = true;
+    const asked = [];
+    const look = () => lookForMods({
+        mayFetch: () => on, gameDirs: [s.game], pkgs: [], dataDir: s.root,
+        fetchMod: async ({build}) => (asked.push(build), 'fetched'),
+    });
+    assert.deepEqual(await look(), [102]);
+    on = false;
+    assert.deepEqual(await look(), []);
+    assert.deepEqual(asked, [102]);
 });

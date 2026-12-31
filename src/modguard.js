@@ -11,7 +11,7 @@ if (!process.env.SATISCOPE_GUARD) {
 }
 const cfg = loadConfig();
 watchMod({
-    enabled: cfg.gameMod !== false, fetch: cfg.updates?.enabled !== false, guarded: () => true,
+    enabled: cfg.gameMod !== false, fetch: () => loadConfig().updates?.enabled !== false, guarded: () => true,
     log: (line) => console.log(line),
 });
 setInterval(() => {}, 60 * 60 * 1000); // watchMod's own timers don't keep a process alive

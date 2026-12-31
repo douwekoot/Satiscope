@@ -309,8 +309,22 @@ export function watchLaunchers(changed, {gameDirs = findGameDirs(), env = proces
 }
 
 /**
+ * Downloads a newer mod for each game no package fits. `mayFetch` (a boolean, or a function that answers now) is asked
+ * before every download, so switching the update check off holds at once. Resolves the builds that were fetched.
+ */
+export async function lookForMods({mayFetch, gameDirs, pkgs = availablePackages(), dataDir = USER_DIR, fetchMod = fetchSignedMod}) {
+    const fetched = [];
+    if (!dataDir) return fetched;
+    for (const build of unfittedBuilds(gameDirs, pkgs)) {
+        if (!(typeof mayFetch === 'function' ? mayFetch() : mayFetch)) break;
+        if (await fetchMod({build, dataDir}) === 'fetched') fetched.push(build);
+    }
+    return fetched;
+}
+
+/**
  * Looks now and then while this process runs, and at once when a launcher changes the game. `enabled` is the settings
- * file's "gameMod", `fetch` its "updates.enabled" (look for a newer mod after a game update). `guarded` says whether
+ * file's "gameMod", `fetch` its "updates.enabled" (look for a newer mod after a game update; see lookForMods). `guarded` says whether
  * something would take a stale mod out again. Without it this does nothing outside Windows: on Linux only the guard
  * service (src/modguard.js) may touch the mod.
  */
@@ -352,12 +366,10 @@ export function watchMod({
                 clearTimeout(soon);
                 soon = setTimeout(tick, 250).unref();
             }, {gameDirs}) : undefined;
-            if (wanted && mayFetch && USER_DIR) {
-                for (const build of unfittedBuilds(gameDirs, availablePackages())) {
-                    if (await fetchSignedMod({build, dataDir: USER_DIR}) === 'fetched') {
-                        log?.(`Downloaded Satiscope's mod for game build ${build}`);
-                        again = true;
-                    }
+            if (wanted) {
+                for (const build of await lookForMods({mayFetch, gameDirs})) {
+                    log?.(`Downloaded Satiscope's mod for game build ${build}`);
+                    again = true;
                 }
             }
         } catch (e) {

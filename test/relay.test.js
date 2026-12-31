@@ -288,3 +288,13 @@ test('the registry caps how many shares there are and how many are new a day', a
     await reg.release('a');
     assert.equal(await reg.admit('d'), true);
 });
+
+test('a friend who floods changes is closed, also on a link that may not change anything', async () => {
+    const {w, host} = await setup();
+    const link = await host.addLink();
+    await host.publish();
+    const ws = await view(w, host, link);
+    const edit = JSON.stringify({type: 'edit', iv: 'a'.repeat(16), ct: 'a'});
+    for (let i = 0; i < 25 && !ws.code; i++) await w.share.message(ws, edit);
+    assert.equal(ws.code, CLOSE.busy);
+});

@@ -147,8 +147,9 @@ export class Share {
                 return undefined;
             }
             if (!a.ready) return msg?.type === 'open' ? this.#open(ws, a, msg) : this.#close(ws, CLOSE.refused);
-            if (msg?.type === 'edit') return this.#edit(ws, a, msg);
+            // Before anything is read: a refused edit costs storage too, and only closing ends a flood.
             if (!this.#take(`v:${a.id}`, 1, 20)) return this.#close(ws, CLOSE.busy);
+            if (msg?.type === 'edit') return this.#edit(ws, a, msg);
             return undefined;
         });
     }
