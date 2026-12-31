@@ -64,6 +64,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - One Sharing switch starts and stops the tunnel too. Start tunnel shows only when the tunnel stopped by itself. (2026-12-29)
 - The Multiplayer page is three cards beside each other: Sharing (the switch, the way to friends as a small drawing, the options), Players and Friends as tables. No map, no shown link address, no tips. A Play time chart was turned down. (2026-12-29)
 - 2.0 adds sharing through satiscope.app's own server, where the share stays. It becomes the default, with Cloudflare or your own tunnel as options. A share stays viewable while the host's PC is off, from data stored on the server. The hosting cost is estimated before any build. Replaces "no relay" of 2026-12-12 and 2026-12-27. (2026-12-30)
+- That sharing runs on Cloudflare's free plan, encrypted on the host's PC, with the viewer at `view.satiscope.app`. The switch stays on across restarts with no auto-off, and switching it off removes the copy. Guest Edit still resets. Plan in [`relay-plan.md`](relay-plan.md). (2026-12-31)
 
 ## Process
 

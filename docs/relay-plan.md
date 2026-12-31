@@ -1,6 +1,6 @@
 # Sharing through satiscope.app: plan
 
-Roadmap task `relay-plan`. Written 2026-12-31. **Not approved yet, nothing is built.**
+Roadmap task `relay-plan`. Written and approved by Douwe on 2026-12-31. The build is task `relay-build`.
 
 ## Summary
 
@@ -59,7 +59,7 @@ map and icons as the demo.
 
 ## Switching sharing on and off
 
-This differs from tunnel sharing. **These are the choices to approve.**
+This differs from tunnel sharing.
 
 - The switch stays on after a restart, and there is no auto-off. Otherwise nothing would be there with the PC off.
 - Switching it off deletes the copy on the relay. Links stop showing it at once and say the host is not sharing.
