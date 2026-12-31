@@ -69,3 +69,15 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   `docs/versioning.md`). `src/deps.js` holds
   the detection (Steam/Epic installs, Steam's folder from the registry, mods, SMM) and the ini edit (`test/deps.test.js`). Never read or print other
   entries of GameUserSettings.ini: it holds the FRM token.
+
+## Linux AppImage (2.0, built locally only, never published)
+
+`npm run app:linux` writes `dist/Satiscope-<version>-x86_64.AppImage` (electron-builder, static runtime, so no FUSE 2).
+It holds neither the model extractor nor the mod.
+
+- `--autostart on|off` writes or removes the XDG entry (`src/loginentry.js`) and starts or stops the watcher. A normal
+  start points the entry at the AppImage's current place.
+- `--watch` keeps the first process alive, because the AppImage is unmounted when it ends. On Windows it still detaches.
+- The launcher adds `--no-sandbox` where user namespaces are blocked (Ubuntu 24 by default). The app then refuses to
+  start. `executableArgs: []` stops electron-builder adding the flag always.
+- "Quit Satiscope completely" ends the watcher by its command line in `/proc`.

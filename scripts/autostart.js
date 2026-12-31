@@ -1,4 +1,4 @@
-// Installs/removes a hidden launcher for the watcher in the current user's Startup folder.
+// Installs/removes a hidden launcher for the watcher in the current user's Startup folder (Linux: an XDG autostart entry).
 // npm run autostart:install [-- <watcher args>]   e.g. -- --session "My World" -- --interval 60
 // npm run autostart:uninstall
 import {writeFileSync, rmSync, existsSync} from 'node:fs';
@@ -6,6 +6,7 @@ import {spawn, execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {describe, syncMod} from '../src/modinstall.js';
+import {installLoginEntry, removeLoginEntry, stopWatchers as stopLinuxWatchers} from '../src/loginentry.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const startup = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
@@ -26,7 +27,15 @@ function stopWatchers() {
 }
 
 const q = (s) => `""${s}""`; // VBScript: "" inside a string literal is one quote
-if (cmd === 'install') {
+if (process.platform === 'linux' && !process.env.APPDATA && (cmd === 'install' || cmd === 'uninstall')) {
+    const watcher = [process.execPath, path.join(ROOT, 'src', 'autostart.js'), ...watcherArgs];
+    stopLinuxWatchers();
+    if (cmd === 'install') {
+        console.log(`Installed: ${installLoginEntry(watcher)}`);
+        spawn(watcher[0], watcher.slice(1), {detached: true, stdio: 'ignore'}).unref();
+        console.log('Watcher started. Log: logs/autostart.log');
+    } else console.log(`Removed: ${removeLoginEntry()}`);
+} else if (cmd === 'install') {
     if (!existsSync(startup)) throw new Error(`Startup folder not found: ${startup}`);
     const line = [q(process.execPath), q(path.join(ROOT, 'src', 'autostart.js')), ...watcherArgs.map(q)].join(' ');
     // Window style 0 = hidden, False = don't wait.

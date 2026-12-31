@@ -75,6 +75,7 @@ npm run app                # desktop app: Electron window on the map, starts or 
 npm run app:once           # the same window without watching
 npm run app:icon           # redraw electron/icon.png + icon.ico
 npm run app:build          # portable exe in dist/ (electron-builder, config in package.json "build", asar off)
+npm run app:linux          # Linux AppImage in dist/ (local only, not released)
 npm run app:installer      # release installer dist/Satiscope-Setup-<version>.exe (Inno Setup 6.7+, build/satiscope.iss)
 npm run app:installer-art  # redraw the installer's pictures (build/installer/img) with Playwright's Chromium
 npm run app:shortcuts      # Desktop + Start menu .lnk to dist/win-unpacked/Satiscope.exe (-- remove)

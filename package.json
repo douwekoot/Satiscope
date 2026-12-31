@@ -18,6 +18,8 @@
     "app:build": "electron-builder --win portable",
     "preapp:installer": "npm run web:build && npm run extractor:build && node scripts/fetch-mod.js",
     "app:installer": "node scripts/build-installer.js",
+    "preapp:linux": "npm run web:build",
+    "app:linux": "electron-builder --linux AppImage",
     "app:installer-art": "node scripts/installer-art.js",
     "app:shortcuts": "node scripts/app-shortcuts.js",
     "watch": "node src/autostart.js",
@@ -76,16 +78,9 @@
       "output": "dist"
     },
     "asar": false,
-    "extraResources": [
-      {
-        "from": "build/extractor",
-        "to": "extractor"
-      },
-      {
-        "from": "build/mod",
-        "to": "mod"
-      }
-    ],
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "files": [
       "electron/**",
       "src/**",
@@ -100,7 +95,24 @@
     ],
     "win": {
       "target": "portable",
-      "icon": "electron/icon.ico"
+      "icon": "electron/icon.ico",
+      "extraResources": [
+        {
+          "from": "build/extractor",
+          "to": "extractor"
+        },
+        {
+          "from": "build/mod",
+          "to": "mod"
+        }
+      ]
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "electron/icon.png",
+      "category": "Game",
+      "executableArgs": [],
+      "artifactName": "Satiscope-${version}-${arch}.AppImage"
     },
     "portable": {
       "artifactName": "Satiscope-${version}-portable.exe"

@@ -27,19 +27,54 @@ const {parseArgs} = require('node:util');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const {pathToFileURL} = require('node:url');
 
 const ROOT = path.join(__dirname, '..');
+const LINUX = process.platform === 'linux';
+const APPIMAGE = LINUX && app.isPackaged ? process.env.APPIMAGE : undefined;
+const loginEntry = () => import(pathToFileURL(path.join(ROOT, 'src', 'loginentry.js')).href);
+
+// The AppImage's launcher adds --no-sandbox where the system forbids user namespaces. Never run that way.
+if (LINUX && app.isPackaged && app.commandLine.hasSwitch('no-sandbox')) {
+    dialog.showErrorBox('Satiscope', 'This system does not allow the sandbox Satiscope needs (unprivileged user namespaces).');
+    process.exit(1);
+}
 
 if (process.argv.includes('--watch')) {
     const rest = process.argv.slice(process.argv.indexOf('--watch') + 1);
-    spawn(process.execPath, [path.join(ROOT, 'src', 'autostart.js'), ...rest], {
+    const child = spawn(process.execPath, [path.join(ROOT, 'src', 'autostart.js'), ...rest], {
         cwd: ROOT,
         env: {...process.env, ELECTRON_RUN_AS_NODE: '1'},
-        detached: true,
-        stdio: 'ignore',
+        detached: !LINUX,
+        stdio: LINUX ? 'inherit' : 'ignore',
         windowsHide: true,
-    }).unref();
-    process.exit(0);
+    });
+    if (!LINUX) {
+        child.unref();
+        process.exit(0);
+    }
+    // An AppImage is unmounted when its first process ends, so this one stays as long as the watcher does.
+    app.disableHardwareAcceleration();
+    app.on('will-quit', () => child.kill());
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill());
+    child.on('exit', (code) => process.exit(code ?? 0));
+    return;
+}
+
+// Linux: `Satiscope.AppImage --autostart on|off` (the Windows installer does this with a Startup shortcut).
+const autostartAt = process.argv.indexOf('--autostart');
+if (autostartAt > 0 && APPIMAGE) {
+    const on = process.argv[autostartAt + 1] !== 'off';
+    loginEntry().then(({installLoginEntry, removeLoginEntry, stopWatchers}) => {
+        stopWatchers();
+        console.log(on ? `Installed: ${installLoginEntry([APPIMAGE, '--watch'])}` : `Removed: ${removeLoginEntry()}`);
+        if (on) spawn(APPIMAGE, ['--watch'], {detached: true, stdio: 'ignore'}).unref();
+        app.exit(0);
+    }).catch((e) => {
+        console.error(e.message);
+        app.exit(1);
+    });
+    return;
 }
 
 app.setName('Satiscope'); // userData folder: %APPDATA%/Satiscope (same for dev and packaged runs)
@@ -107,11 +142,17 @@ const {values} = parseArgs({
     options: {port: {type: 'string'}, config: {type: 'string'}}
 });
 
+// %APPDATA%\Satiscope, or ~/.config/Satiscope on Linux (userDir in src/config.js).
+function userFolder() {
+    const base = process.env.APPDATA || (LINUX && (process.env.XDG_CONFIG_HOME || (process.env.HOME && path.join(process.env.HOME, '.config'))));
+    return base ? path.join(base, 'Satiscope') : null;
+}
+
 // Settings file (same lookup as src/config.js), for the port when no --port is given and for "app".
 function readConfig() {
     const explicit = values.config || process.env.SATISCOPE_CONFIG;
     const files = explicit ? [path.resolve(explicit)]
-        : [path.join(ROOT, 'companion.config.json'), process.env.APPDATA && path.join(process.env.APPDATA, 'Satiscope', 'config.json')].filter(Boolean);
+        : [path.join(ROOT, 'companion.config.json'), userFolder() && path.join(userFolder(), 'config.json')].filter(Boolean);
     for (const f of files) {
         try {
             return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')) || {};
@@ -707,6 +748,10 @@ const openInBrowser = () => shell.openExternal(`${ORIGIN}/`);
 // Stops every Satiscope process of this install: the window, the companion and the autostart watcher (they are all
 // Satiscope.exe). Ending only the window from the taskbar leaves the watcher and companion running.
 function quitEverything() {
+    if (LINUX) {
+        loginEntry().then(({stopWatchers}) => stopWatchers()).finally(() => app.quit());
+        return;
+    }
     const cmd = quitCommand({exe: process.execPath, root: ROOT});
     try {
         spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', cmd], {
@@ -825,6 +870,7 @@ if (!app.requestSingleInstanceLock()) {
     app.whenReady().then(async () => {
         Menu.setApplicationMenu(null);
         fixDevShortcut();
+        if (APPIMAGE) loginEntry().then(({refreshLoginEntry}) => refreshLoginEntry(APPIMAGE)).catch(() => {});
         // The map needs no camera, microphone, notifications or the like. The one exception is writing to the clipboard
         // (the Copy buttons), for the app's own page only: not for frames inside it, such as plugin pages.
         const copying = (permission, url, mainFrame) => {

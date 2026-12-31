@@ -151,7 +151,7 @@ See the [code signing policy](https://docs.satiscope.app/code-signing).
 | `npm run test:e2e` | Run Playwright browser tests (`npx playwright install chromium` once) |
 | `npm run app:build` | Build portable `.exe` in `dist/` |
 | `npm run app:installer` | Build Windows installer in `dist/` (requires Inno Setup and the .NET 10 SDK) |
-| `npm run autostart:install` | Install/start Windows logon watcher (`autostart:uninstall` to remove) |
+| `npm run autostart:install` | Install/start the logon watcher: Windows, or a Linux desktop session (`autostart:uninstall` to remove) |
 
 Common CLI flags: `--port <n>`, `--host <url>`, `--interval <s>`, `--push` (live WebSocket, off by default), `--no-push`, `--headless`, `--config <file>`, `--save-dir <dir>`. See [`companion.config.example.json`](companion.config.example.json) for all config keys and [`docs/client-api.md`](docs/client-api.md) for the local HTTP API.
 

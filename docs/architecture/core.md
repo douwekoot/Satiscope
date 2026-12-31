@@ -70,8 +70,11 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   Rules and reasons in `docs/satiscope-mod.md`, Automatic install. Never loosen them: a wrong mod stops the game from starting.
 - **Linux and Steam Deck (2.0, not tried on a real one):** `userDir` follows XDG, `steamLibraryDirs` knows the usual
   and Flatpak Steam, `defaultSaveDir` reads the Proton prefix, and `src/game.js` finds the game in `/proc`, starts it
-  with `xdg-open` and can quit it. Still Windows only: mod install, autostart, alerts' toasts, stored tokens, the
-  installer and updater. No Linux package is built. Tests: `test/linux.test.js`.
+  with `xdg-open` and can quit it. Autostart is an XDG entry (`src/loginentry.js`; Desktop Mode only, not the Deck's
+  Game Mode). The AppImage is in `docs/architecture/desktop.md`. Live data needs FRM. Our mod is **not** installed on
+  Linux: nothing guards it while the watcher isn't running, and it is untried under Proton. Still Windows only too:
+  alerts' toasts, stored tokens, updating and the installer's setup step (so no world map image by itself). Tests:
+  `test/linux.test.js`, `test/loginentry.test.js`.
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`
   (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).
