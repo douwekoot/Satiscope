@@ -108,15 +108,16 @@ test('satiscope.app sharing: the link for everyone, inventories and switching of
     assert.equal((await open(w, everyone)).hello.link.scope, 'board');
 
     gate.setOptions({showInventory: true});
+    const phone = b64u(random(16)); // one device for every try: a link takes three, and a slow PC needs more tries
     const kim = await until(async () => {
-        const ws = await open(w, friend);
+        const ws = await open(w, friend, phone);
         return ws.hello?.link.sets.includes('inv') ? ws : null;
     }, 'inventories');
     await until(() => kim.has('inv'), 'the inventories');
     const v = kim.hello.v;
     gate.setOptions({showInventory: false});
     await until(() => kim.code !== null, 'the keys to change');
-    const again = await open(w, friend);
+    const again = await open(w, friend, phone);
     assert.ok(again.hello.v > v);
     assert.equal(w.ctx.storage.data.has('part:inv'), false);
 
