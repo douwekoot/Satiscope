@@ -17,6 +17,7 @@ let cache = {at: 0, data: null, world: null};
 
 export function useForecast() {
     const c = useCompanion();
+    const {updatedAt} = c;
     const world = worldKey(c.status) ?? null;
     if (cache.world !== world) cache = {at: 0, data: null, world};
     // A factory a friend shares has their companion's forecast while it is live.
@@ -41,7 +42,7 @@ export function useForecast() {
             live = false;
             clearInterval(id);
         };
-    }, [world]);
+    }, [world, updatedAt]);
     // A forecast looks forward from now. With the game off or at the main menu the figures are old, and without a
     // known capacity there is nothing to compare use against, so there is none to show.
     if (noForecast) return null;

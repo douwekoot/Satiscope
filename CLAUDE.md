@@ -89,7 +89,7 @@ changing a module, read its entry in the matching file.**
 
 | File | Modules it describes |
 |---|---|
-| `docs/architecture/core.md` | `src/`: frm, source, livesource, contract, frmsocket, frmgate (FRM/mod access), poller, config, worlds, backups, savesource, save, geometry, laststate, game, server, core, index, history, eventlog, icons, demo; `e2e/` |
+| `docs/architecture/core.md` | `src/`: frm, source, livesource, contract, frmsocket, frmgate, modfeed (FRM/mod access), poller, config, worlds, backups, savesource, save, geometry, laststate, game, server, core, index, history, eventlog, icons, demo; `e2e/` |
 | `docs/architecture/rules-engines.md` | `src/`: analysis, tips, alerts, areas, areaids, levels, simulator, rebuild suggestions, saverepair, model (3D), forecast, resources, sftplan, vehicles, sink, doctor |
 | `docs/architecture/server-sharing-plugins.md` | dedicated server, players, sharing and tunnel, Work board, Discord, plugins |
 | `docs/architecture/web.md` | `web/` (React + Ant Design), the map and its layers (Predicted speed is one), Rebuild and Flow pages, `public/` (map worker, plugin SDK), `site/`, `docs-site/`, map performance |

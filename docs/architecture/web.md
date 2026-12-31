@@ -167,6 +167,11 @@ frames. The zoom plan (`planOf`) runs on every zoom step, so `placeClear` looks 
 own size, or at a half or quarter (`smaller`, made in `public/ink.js`) when zoomed out; only its visible part is copied. Keep
 React state out of pointer moves and zoom steps (the cursor readout writes the DOM directly, `ScaleBar` renders alone).
 `/api/static` answers that did not change keep the same objects (`companion.jsx`), so nothing is redrawn for them.
+Trains, vehicles and players are not part of the scene: `drawMovers` draws them on every frame, on top of the kept
+picture, with positions from `moves.js` (the `move` event, kept outside React state). So something moving redraws one
+frame and renders nothing. Area icons, badges and problem marks still win over what passes under them, and names keep
+clear of a train or vehicle that stands still. A new snapshot that arrives during a drag is drawn when the button comes
+up. Pages with their own figures reload on `changed` (`useOnChange`) or on a new snapshot (`updatedAt`).
 `npm run map:bench` measures all this on a made-up factory of 4,000 machines (`test/helpers/bigfactory.js`; run it before and
 after a change to the drawing, on the same machine). The Map page's detail card and pin form float over the map, so the canvas never changes size.
 

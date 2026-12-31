@@ -19,6 +19,7 @@ import {useWorldBg} from '../map/worldbg.js';
 import {turnBetween} from '../map/zoom.js';
 import {LAYERS0} from '../shared.js';
 import {useMotion} from '../motion.js';
+import {moved, onMoves} from '../moves.js';
 
 const NONE = new Set();
 const OVERLAY0 = {enabled: true, size: 260, viewM: 800, shape: 'round', clickThrough: false, turn: false};
@@ -91,12 +92,19 @@ export default function OverlayView() {
     const py = player?.xy?.[1];
     const facing = player?.rot || 0;
     const scale = o.size / o.viewM; // px per metre
-    // The companion's data arrives once per FRM push (1 to 5 s). The view glides between samples instead of jumping:
+    // The companion's data arrives every half second to 5 s. The view glides between samples instead of jumping:
     // the drawn position and facing ease toward the newest sample. Nothing is predicted: it never goes beyond the data.
     const sm = useRef({s: null, cur: null, rot: null, turn: o.turn});
     sm.current.turn = o.turn;
     const [motion] = useMotion();
     sm.current.still = motion === 'off';
+    // Between two snapshots the player's position comes on its own (moves.js).
+    const who = useRef(player?.name);
+    who.current = player?.name;
+    useEffect(() => onMoves(() => {
+        const p = moved([{name: who.current}], 'players')[0];
+        if (p.xy && sm.current.s) sm.current.s = {x: p.xy[0], y: p.xy[1], r: p.rot || 0, t: performance.now()};
+    }), []);
     useEffect(() => {
         if (px == null) return;
         const now = performance.now();

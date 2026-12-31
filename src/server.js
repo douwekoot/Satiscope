@@ -56,6 +56,8 @@ export const STATIC_ENDPOINTS = [
     'getCables', 'getPowerPoles', 'getResourceNode', 'getHyperEntrance',
     'getPowerSlug', 'getArtifacts', 'getDropPod',
 ];
+// What a page asks for by itself: it is told when one changed (the `changed` event).
+const PAGE_ENDPOINTS = ['getFluids', 'getCentralStorage', 'getPlayer', 'getProgression'];
 // Map data only FRM has (a save lists none of it): kept per world for when the game is off.
 const STATIC_KEPT = ['getResourceNode', 'getPowerSlug', 'getArtifacts', 'getDropPod'];
 // After Play, the launcher may update the game before it starts: the button shows Starting for up to this long.
@@ -95,6 +97,8 @@ export class CompanionServer {
                     port = 8091,
                     frmHost,
                     staticTtlMs = 60 * 1000,
+                    staticLiveMs = 30 * 1000, // how often changed map lines reload while the mod reports changes
+                    changedMs = 1000, // how often pages are told what changed
                     fetchFn = fetchEndpoint,
                     loadWires = null, // async () => ({ file, time, wires }): which power lines the newest save wires together
                     loadSave = null, // async () => ({ static, live, file, time }) when the game is not running
@@ -187,6 +191,12 @@ export class CompanionServer {
             seed: (world) => (cacheFile ? knownFromLive(loadWorldState(cacheFile, world)?.live) : null),
         });
         this.game = null; // { running, launcher, starting } while the game watch is on
+        this.changedNames = new Set(); // endpoints pages have not been told about yet (endpointsChanged)
+        this.changedTimer = null;
+        this.changedAt = 0;
+        this.changedMs = changedMs;
+        this.linesTimer = null;
+        this.staticLiveMs = staticLiveMs;
         this.launchedAt = 0; // Play was pressed: the launcher may first update the game, so wait up to STARTING_MS for it
         this.launcher = undefined;
         this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
@@ -529,6 +539,71 @@ export class CompanionServer {
         if (this.staticOf?.layers === this.static) return;
         this.staticOf = {layers: this.static, world: this.health?.world ?? null};
         this.share?.onEvent('static', {at: this.staticAt});
+    }
+
+    /**
+     * What moves, between two polls (our mod, src/poller.js 'move'): positions of the trains, players and vehicles
+     * already known are brought up to date, and the pages of this PC get them as a small `move` event. Anything new
+     * or gone waits for the next snapshot.
+     */
+    moved(data, vehicles) {
+        const live = this.live;
+        if (!live || this.held || live.world !== this.health?.world) return;
+        const fresh = liveLayers({getTrains: data.getTrains, getPlayer: data.getPlayer});
+        const patch = (old = [], list, key, fields) => {
+            const by = new Map(list.map((x) => [x[key], x]));
+            return old.map((o) => {
+                const f = by.get(o[key]);
+                return f ? {...o, ...Object.fromEntries(fields.filter((k) => f[k] !== undefined).map((k) => [k, f[k]]))} : o;
+            });
+        };
+        const next = {
+            trains: patch(live.trains, fresh.trains, 'id', ['x', 'y', 'z', 'to', 'speed', 'derailed', 'docked', 'manual']),
+            players: patch(live.players, fresh.players, 'name', ['x', 'y', 'z', 'online', 'hp', 'rot', 'dead', 'speed']),
+            vehicles: patch(live.vehicles, vehicles, 'id', ['x', 'y', 'speed', 'state', 'stuckSec', 'docking', 'flying']),
+        };
+        if (['trains', 'players', 'vehicles'].every((k) => JSON.stringify(next[k]) === JSON.stringify(live[k] ?? []))) return;
+        this.live = {...live, ...next}; // a new object: cached answers are kept per object
+        if (this.worlds?.view || !this.listening('move')) return;
+        const pick = (list, keys) => list.map((o) => Object.fromEntries(keys.map((k) => [k, o[k]])));
+        this.toPages('move', {
+            trains: pick(next.trains, ['id', 'x', 'y', 'to', 'speed', 'derailed', 'docked']),
+            players: pick(next.players, ['name', 'x', 'y', 'online', 'rot', 'dead']),
+            vehicles: pick(next.vehicles, ['id', 'x', 'y', 'speed', 'state', 'stuckSec']),
+        });
+    }
+
+    /**
+     * Endpoints the mod reports as changed. What a page asks for by itself (fluids, inventory, progression) is read
+     * again on its next request, and open pages are told at most once a second. Changed map lines reload, at most
+     * every `staticLiveMs`.
+     */
+    endpointsChanged(endpoints) {
+        if (endpoints.includes('getFluids') && this.modFluids) this.modFluids.at = 0;
+        if (this.modInventory && (endpoints.includes('getPlayer') || endpoints.includes('getCentralStorage'))) this.modInventory.at = 0;
+        if (endpoints.includes('getProgression') && this.modProgression) this.modProgression.at = 0;
+        for (const e of endpoints) if (PAGE_ENDPOINTS.includes(e)) this.changedNames.add(e);
+        if (this.changedNames.size && !this.changedTimer) {
+            this.changedTimer = setTimeout(() => {
+                this.changedTimer = null;
+                this.toPages('changed', {endpoints: [...this.changedNames]});
+                this.changedNames.clear();
+            }, Math.max(0, this.changedAt + this.changedMs - Date.now()));
+            this.changedTimer.unref?.();
+            this.changedAt = Math.max(Date.now(), this.changedAt + this.changedMs);
+        }
+        if (endpoints.some((e) => STATIC_ENDPOINTS.includes(e))) this.#linesChanged();
+    }
+
+    #linesChanged() {
+        if (this.linesTimer) return;
+        this.linesTimer = setTimeout(() => {
+            this.linesTimer = null;
+            // Nothing to do without an open map or a friend: the next request finds the copy expired.
+            if (!this.online || (!this.listening('static') && !this.share?.on)) this.staticAt = 0;
+            else this.refreshStatic().catch(() => {});
+        }, Math.max(0, this.staticAt + this.staticLiveMs - Date.now()));
+        this.linesTimer.unref?.();
     }
 
     /** Plugins changed between polls. Only for a state that came from a poll: saves and stored states carry no plugin problems. */
@@ -1650,6 +1725,8 @@ export class CompanionServer {
 
     close() {
         clearInterval(this.gameTimer);
+        clearTimeout(this.changedTimer);
+        clearTimeout(this.linesTimer);
         this.worlds?.stop();
         this.dedicated?.stop();
         const shares = this.share?.close();

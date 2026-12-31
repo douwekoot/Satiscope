@@ -11,6 +11,7 @@ import {fetchEndpoint, setGate} from './frm.js';
 import {FRM_INSTALL_URI, findGameDirs, smmInstalled} from './deps.js';
 import {LiveSource, MOD_HOST, REQUIRED_ENDPOINTS} from './livesource.js';
 import {runCompare} from './compare.js';
+import {ModFeed} from './modfeed.js';
 import {blameEndpoint} from './blame.js';
 import {analyze, compactSnapshot, formatSummary, healthOf} from './analysis.js';
 import {markPower} from './powercause.js';
@@ -92,6 +93,7 @@ export async function startCore(o = {}) {
         frmHost: host,
         ...(fetchFn ? {fetchFn} : {}),
         ...(o.modFetchFn ? {modFetchFn: o.modFetchFn} : {}),
+        ...(o.modHost ? {modHost: o.modHost} : {}),
         enableMod,
         ...(o.requiredEndpoints ? {requiredEndpoints: o.requiredEndpoints} : {}),
     });
@@ -333,7 +335,11 @@ export async function startCore(o = {}) {
     const socket = push && !demo && !once && !o.fetchFn
         ? new FrmSocket({host, endpoints: FAST_ENDPOINTS, accept: (e, json) => source.accept(e, json)})
         : null;
+    // Our mod says what changes, so it is read at once (src/modfeed.js). Only while the mod is the source.
+    const modFeed = enableMod && !once ? new ModFeed({host: source.modHost}) : null;
     const poller = new Poller({
+        changes: modFeed,
+        ...(o.live || {}), // tests: shorter live gaps
         host,
         intervalMs: intervalS * 1000,
         historySize: Math.max(Number(historySize) || 10, idlePolls, trainPolls),
@@ -356,19 +362,24 @@ export async function startCore(o = {}) {
                 setGate(host, null);
             }
         }
+        if (source.modPushes) modFeed?.start();
+        else modFeed?.stop();
         server?.sourcesChanged();
     });
     source.on('switch', () => {
+        modFeed?.stop(); // the 'change' that follows starts it again if the mod is the new source
         poller.resetSource();
         server?.sourceChanged();
     });
     poller.on('feed', (feed) => {
-        log(`[${new Date().toLocaleTimeString()}] ${feed === 'push' ? 'Live: FRM pushes over its WebSocket' : `Polling FRM every ${intervalS} s`}`);
+        const mod = source.current === 'mod';
+        log(`[${new Date().toLocaleTimeString()}] ${feed === 'push' ? (mod ? 'Live: the Satiscope mod sends changes' : 'Live: FRM pushes over its WebSocket') : `Polling ${mod ? 'the Satiscope mod' : 'FRM'} every ${intervalS} s`}`);
         server?.setFeed(feed);
     });
     poller.on('unpushed', (list) => log(`[${new Date().toLocaleTimeString()}] Not pushed by FRM, polled every ${intervalS} s: ${list.join(', ')}`));
     let done;
     const finished = new Promise((r) => (done = r));
+    modFeed?.on('changed', (endpoints) => server?.endpointsChanged(endpoints));
     const finish = () => {
         poller.stop();
         done();
@@ -508,6 +519,16 @@ export async function startCore(o = {}) {
         if (once) finish();
     };
     poller.on('snapshot', onSnapshot);
+    // What moves, between two snapshots: positions only, for the map (the mod only).
+    poller.on('move', (data, time) => {
+        const session = [].concat(data.getSessionInfo ?? [])[0];
+        if (session?.IsPaused || !session?.SessionName || session.SessionName.trim() !== lastWorld) return;
+        try {
+            server?.moved(data, vehicleWatch.update(data, time));
+        } catch (e) {
+            log(`[${ts()}] Could not read what moved (${e.message}).`); // the next snapshot finds the endpoint to blame
+        }
+    });
 
     poller.start();
 
@@ -517,6 +538,7 @@ export async function startCore(o = {}) {
         compare: () => runCompare({mod: source.modSource.fetch, frm: source.frmSource.fetch, endpoints: REQUIRED_ENDPOINTS}),
         /** Stop polling and backups, close the server and the history file. */
         async stop() {
+            modFeed?.stop();
             poller.stop();
             backups?.stop();
             try {

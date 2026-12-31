@@ -29,9 +29,9 @@ const isShort = (r) => r.netMax < 0 && (r.made > 0 || r.used > 0);
 const stateOf = (r) => (isShort(r) ? 'short' : r.netMax < 0 ? 'unused' : r.netMax === 0 ? 'balanced' : 'spare');
 const STATE = {short: ['orange', 'Short'], unused: ['idle', 'Not in use'], balanced: ['idle', 'Balanced'], spare: ['producing', 'Spare']};
 
-/* The book (null while loading, false without live data); reloads every 10 s and when the shown world changes. */
+/* The book (null while loading, false without live data); reloads with every new state of the factory and every 10 s. */
 function useBook() {
-    const {live} = useCompanion();
+    const {live, updatedAt} = useCompanion();
     const [book, setBook] = useState(null);
     const has = !!live?.factories;
     useEffect(() => {
@@ -44,7 +44,7 @@ function useBook() {
             on = false;
             clearInterval(id);
         };
-    }, [has]);
+    }, [has, updatedAt]);
     return book;
 }
 

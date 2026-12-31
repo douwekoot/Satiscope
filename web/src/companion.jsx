@@ -6,6 +6,7 @@ import {message} from 'antd';
 import {setGuestScope, setWorldScope, storeKey, worldKey} from './worldscope.js';
 import {configureBoard, loadBoard, noteBoard} from './boardstore.js';
 import {onStoreFail} from './store.js';
+import {emitChanged, setMoves} from './moves.js';
 import GuestEnded from './guestended.jsx';
 import GuestWelcome from './guestwelcome.jsx';
 
@@ -163,6 +164,7 @@ export function CompanionProvider({children}) {
             if (world.current !== shown) {
                 world.current = shown;
                 staticCache = null;
+                setMoves(null);
             }
             // Another world is followed: the feed and the alert list were about the previous one.
             const now = d.world?.followed ?? null;
@@ -176,6 +178,7 @@ export function CompanionProvider({children}) {
         });
         on('board', (d) => noteBoard(d, storeKey));
         on('live', (d) => {
+            setMoves(null); // it holds where everything is
             setLive(d);
             setUpdatedAt(Date.now());
         });
@@ -189,6 +192,8 @@ export function CompanionProvider({children}) {
             alertListeners.current.forEach((fn) => fn(d));
         });
         on('static', (d) => setStaticAt(d.at));
+        on('move', (d) => setMoves(d));
+        on('changed', (d) => emitChanged(d.endpoints));
         on('settings', (d) => d.overlay && setOverlay(d.overlay));
         on('update', (d) => setUpdate(d));
         on('server', (d) => setServer(d));

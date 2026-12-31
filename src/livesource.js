@@ -22,10 +22,11 @@ export async function probeModInfo({
     fetchFn = fetchEndpoint,
     timeoutMs = MOD_PROBE_TIMEOUT_MS,
     required = REQUIRED_ENDPOINTS,
+    host = MOD_HOST,
 } = {}) {
     let info;
     try {
-        info = await fetchFn('getSatiscopeInfo', {host: MOD_HOST, timeoutMs});
+        info = await fetchFn('getSatiscopeInfo', {host, timeoutMs});
     } catch {
         return {ok: false};
     }
@@ -47,14 +48,16 @@ export class LiveSource extends EventEmitter {
         fetchFn = fetchEndpoint,
         modFetchFn = fetchFn,
         enableMod = true,
+        modHost = MOD_HOST, // tests point it at a stand-in mod; no flag or setting reaches it
         requiredEndpoints = REQUIRED_ENDPOINTS,
         probeTimeoutMs = MOD_PROBE_TIMEOUT_MS,
         quarantineMs = QUARANTINE_MS,
         now = Date.now,
     } = {}) {
         super();
-        Object.assign(this, {frmHost, fetchFn, modFetchFn, enableMod, requiredEndpoints, probeTimeoutMs, quarantineMs, now});
-        this.modSource = new FrmSource({host: MOD_HOST, fetchFn: modFetchFn, quarantineMs, now});
+        Object.assign(this, {frmHost, fetchFn, modFetchFn, enableMod, modHost, requiredEndpoints, probeTimeoutMs, quarantineMs, now});
+        this.modInfo = null; // the last getSatiscopeInfo that was accepted
+        this.modSource = new FrmSource({host: modHost, fetchFn: modFetchFn, quarantineMs, now});
         this.frmSource = new FrmSource({host: frmHost, fetchFn, quarantineMs, now});
         this.active = 'save'; // confirmed active source: 'mod' | 'frm' | 'save'
         this.chosen = null; // selected backend for the current session: 'mod' | 'frm' | null (needs probe)
@@ -70,6 +73,11 @@ export class LiveSource extends EventEmitter {
     /** Selected backend for the current session, or null while awaiting the next choice. */
     get selected() {
         return this.chosen;
+    }
+
+    /** The mod is the source and can say what changed (src/modfeed.js). */
+    get modPushes() {
+        return this.active === 'mod' && !!this.modInfo?.endpoints.includes('getChanges');
     }
 
     #backend() {
@@ -99,8 +107,12 @@ export class LiveSource extends EventEmitter {
                     fetchFn: this.modFetchFn,
                     timeoutMs: this.probeTimeoutMs,
                     required: this.requiredEndpoints,
+                    host: this.modHost,
                 });
-                if (probe.ok) next = 'mod';
+                if (probe.ok) {
+                    next = 'mod';
+                    this.modInfo = probe.info;
+                }
             }
             if (this.generation !== startGen) return this.chosen;
             this.chosen = next;
@@ -130,7 +142,7 @@ export class LiveSource extends EventEmitter {
         if (!target) throw new FrmError(`${endpoint}: no live source selected`, {endpoint, kind: 'offline'});
         const gen = this.generation;
         const backend = target === 'mod' ? this.modSource : this.frmSource;
-        const host = target === 'mod' ? MOD_HOST : this.frmHost;
+        const host = target === 'mod' ? this.modHost : this.frmHost;
         const data = await backend.fetch(endpoint, {host, timeoutMs});
         if (gen !== this.generation) {
             throw new FrmError(`${endpoint}: ignored late answer after source switch`, {endpoint, kind: 'stale'});

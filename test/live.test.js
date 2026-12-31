@@ -1,0 +1,254 @@
+// Live updates from our mod, against a stand-in (test/helpers/fakemod.js): the long poll, the companion passing
+// changes on without waiting for a poll, and the small `move` event for what moves.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {EventEmitter} from 'node:events';
+import {ModFeed} from '../src/modfeed.js';
+import {Poller} from '../src/poller.js';
+import {startCore} from '../src/core.js';
+import {fetchEndpoint} from '../src/frm.js';
+import {createFakeMod} from './helpers/fakemod.js';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(check, what, ms = 5000) {
+    const end = Date.now() + ms;
+    for (;;) {
+        const got = await check();
+        if (got) return got;
+        if (Date.now() > end) assert.fail(`timed out: ${what}`);
+        await sleep(10);
+    }
+}
+
+test('the long poll reports what changed, a new world, and a mod that stops answering', async () => {
+    const mod = await createFakeMod();
+    const feed = new ModFeed({host: mod.host, minGapMs: 5, backoffStartMs: 10, backoffMaxMs: 20});
+    const events = [];
+    for (const name of ['up', 'down', 'world']) feed.on(name, () => events.push(name));
+    const batches = [];
+    feed.on('changed', (list) => batches.push(list));
+    try {
+        feed.start();
+        await until(() => batches.length === 1, 'the first answer names everything');
+        assert.ok(batches[0].includes('getFactory'));
+        await until(() => mod.waiting === 1, 'the next request waits');
+        mod.set('getTrains', []);
+        await until(() => batches.length === 2, 'a change is reported');
+        assert.deepEqual(batches[1], ['getTrains']);
+
+        await until(() => mod.waiting === 1, 'waiting again');
+        mod.loadWorld('Other World');
+        await until(() => events.includes('world'), 'the new world is noticed');
+        await until(() => batches.length === 3, 'and everything in it is named again');
+        assert.ok(batches[2].includes('getFactory'));
+        assert.deepEqual(events.filter((e) => e !== 'world'), ['up', 'down', 'up']);
+
+        await mod.close();
+        await until(() => feed.connected === false, 'the closed game is noticed');
+    } finally {
+        feed.stop();
+    }
+});
+
+test('stop() ends a waiting request at once', async () => {
+    const mod = await createFakeMod();
+    const feed = new ModFeed({host: mod.host, minGapMs: 5});
+    try {
+        feed.start();
+        await until(() => mod.waiting === 1, 'a request waits');
+        feed.stop();
+        await until(() => mod.waiting === 0, 'the request is dropped');
+    } finally {
+        feed.stop();
+        await mod.close();
+    }
+});
+
+// A feed the test drives by hand, and a source whose answers carry their version.
+function rig(opts = {}) {
+    const changes = Object.assign(new EventEmitter(), {connected: true});
+    const version = {getSessionInfo: 0, getFactory: 0, getTrains: 0};
+    const asked = [];
+    const fetchFn = async (e) => {
+        asked.push(e);
+        return e === 'getSessionInfo' ? [{SessionName: 'W', v: version[e]}] : [{ID: e, v: version[e]}];
+    };
+    const poller = new Poller({
+        host: 'x', endpoints: Object.keys(version), intervalMs: 60000, fetchFn, changes, liveGapMs: 40, liveCostFactor: 0, moveGapMs: 10, ...opts,
+    });
+    const change = (...list) => {
+        for (const e of list) version[e]++;
+        changes.emit('changed', list);
+    };
+    return {poller, changes, asked, change, version};
+}
+
+test('only the changed endpoints are read, laid over the last snapshot, at most once per gap', async () => {
+    const {poller, asked, change} = rig();
+    const snapshots = [];
+    poller.on('snapshot', (s) => snapshots.push(s));
+    poller.start();
+    try {
+        await until(() => snapshots.length === 1, 'the first poll');
+        asked.length = 0;
+        await sleep(50);
+        change('getFactory');
+        await until(() => snapshots.length === 2, 'the change arrives long before the next poll', 1000);
+        assert.deepEqual(asked, ['getFactory']);
+        assert.equal(snapshots[1].data.getFactory[0].v, 1);
+        assert.equal(snapshots[1].data.getTrains, snapshots[0].data.getTrains, 'what did not change is carried over');
+
+        // Changes in quick succession share one snapshot.
+        for (let i = 0; i < 5; i++) change('getFactory');
+        await until(() => snapshots.length === 3, 'one snapshot for the burst');
+        await sleep(80);
+        assert.equal(snapshots.length, 3);
+        assert.equal(snapshots[2].data.getFactory[0].v, 6);
+    } finally {
+        poller.stop();
+    }
+});
+
+test('the history keeps its spacing in time however often snapshots arrive', async () => {
+    const {poller, change} = rig({liveGapMs: 5, historySize: 10, intervalMs: 60000});
+    let count = 0;
+    poller.on('snapshot', () => count++);
+    poller.start();
+    try {
+        await until(() => count === 1, 'the first poll');
+        for (let i = 0; i < 6; i++) {
+            change('getFactory');
+            await until(() => count === i + 2, 'a merged snapshot');
+        }
+        assert.equal(poller.history.length, 2, 'the newest is replaced until the interval has passed');
+    } finally {
+        poller.stop();
+    }
+});
+
+test('what moves is also read on its own, between snapshots', async () => {
+    const {poller, asked, change} = rig({liveGapMs: 60000});
+    const moves = [];
+    let count = 0;
+    poller.on('snapshot', () => count++);
+    poller.on('move', (data) => moves.push(data));
+    poller.start();
+    try {
+        await until(() => count === 1, 'the first poll');
+        asked.length = 0;
+        change('getTrains', 'getFactory');
+        await until(() => moves.length === 1, 'the move', 1000);
+        assert.deepEqual(asked, ['getTrains']);
+        assert.equal(moves[0].getTrains[0].v, 1);
+        assert.equal(count, 1, 'no snapshot for it');
+    } finally {
+        poller.stop();
+    }
+});
+
+test('another world is read in full, never laid over the one before', async () => {
+    const {poller, changes, asked, version} = rig();
+    let count = 0;
+    poller.on('snapshot', () => count++);
+    poller.start();
+    try {
+        await until(() => count === 1, 'the first poll');
+        asked.length = 0;
+        version.getSessionInfo++;
+        changes.emit('world');
+        await until(() => count === 2, 'a whole cycle', 1000);
+        assert.deepEqual(asked, ['getSessionInfo', 'getFactory', 'getTrains']);
+    } finally {
+        poller.stop();
+    }
+});
+
+/** The companion's event stream, as [event, data] pairs. */
+function listen(port) {
+    const events = [];
+    let buffer = '';
+    const req = http.get({host: '127.0.0.1', port, path: '/api/events', headers: {Host: `127.0.0.1:${port}`}}, (res) => {
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+            buffer += chunk;
+            let end;
+            while ((end = buffer.indexOf('\n\n')) >= 0) {
+                const frame = buffer.slice(0, end);
+                buffer = buffer.slice(end + 2);
+                const event = /^event: (.*)$/m.exec(frame)?.[1];
+                const data = /^data: (.*)$/m.exec(frame)?.[1];
+                if (event && data) events.push([event, JSON.parse(data)]);
+            }
+        });
+    });
+    return {events, of: (name) => events.filter(([e]) => e === name).map(([, d]) => d), close: () => req.destroy()};
+}
+
+const freePort = () => new Promise((resolve) => {
+    const s = http.createServer().listen(0, '127.0.0.1', () => {
+        const {port} = s.address();
+        s.close(() => resolve(port));
+    });
+});
+
+test('a change in the mod reaches an open page without waiting for the next poll', async () => {
+    const mod = await createFakeMod();
+    const port = await freePort();
+    const core = await startCore({
+        demo: true, // no saves, game watch or files of this PC
+        fetchFn: async () => {
+            throw new Error('FRM must not be asked while the mod answers');
+        },
+        enableMod: true,
+        modFetchFn: fetchEndpoint,
+        modHost: mod.host,
+        intervalS: 3600,
+        port,
+        history: {enabled: false},
+        live: {liveGapMs: 600, liveCostFactor: 0, moveGapMs: 20}, // moves arrive well before the next snapshot
+    });
+    const page = listen(port);
+    let closed = false;
+    try {
+        const live = async () => (await (await fetch(`http://127.0.0.1:${port}/api/live`)).json());
+        await until(async () => (await live()).factories?.length, 'the first snapshot');
+        await until(() => mod.waiting === 1, 'the companion waits on the mod');
+        assert.equal((await (await fetch(`http://127.0.0.1:${port}/api/status`)).json()).source, 'mod');
+
+        // A machine stops: the next live event says so.
+        const factory = mod.get('getFactory');
+        const machine = factory[0];
+        Object.assign(machine, {IsPaused: true, IsProducing: false});
+        const before = page.of('live').length;
+        mod.set('getFactory', factory);
+        await until(() => page.of('live').slice(before).some((l) => l.factories.find((f) => f.id === machine.ID)?.state === 'paused'),
+            'the stopped machine reaches the page', 2000);
+
+        // A train and a player move: a small `move` event carries the new places.
+        const trains = mod.get('getTrains');
+        trains[0].location.x += 5000;
+        const players = mod.get('getPlayer');
+        players[0].location.x += 700;
+        mod.set('getTrains', trains);
+        mod.set('getPlayer', players);
+        await until(() => page.of('move').some((m) => m.trains.some((t) => t.id === trains[0].ID && t.x === Math.round(trains[0].location.x))), 'the train moves', 2000);
+        await until(() => page.of('move').some((m) => m.players.some((p) => p.x === Math.round(players[0].location.x))), 'the player moves', 2000);
+        const moved = page.of('move').at(-1);
+        assert.ok(moved.players.every((p) => !('inv' in p)), 'no inventories in it');
+        assert.equal((await live()).trains.find((t) => t.id === trains[0].ID).x, Math.round(trains[0].location.x), '/api/live is up to date too');
+
+        // Fluids are asked for by their page: it is told they changed.
+        mod.set('getFluids', {});
+        await until(() => page.of('changed').some((c) => c.endpoints.includes('getFluids')), 'the page hears about fluids', 3000);
+
+        // The game is closed: the companion notices long before the next poll is due.
+        await mod.close();
+        closed = true;
+        await until(async () => (await (await fetch(`http://127.0.0.1:${port}/api/status`)).json()).online === false, 'offline is noticed', 5000);
+    } finally {
+        page.close();
+        await core.stop();
+        if (!closed) await mod.close();
+    }
+});

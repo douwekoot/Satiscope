@@ -4,6 +4,7 @@ import {Button, Flex, Modal} from 'antd';
 import {ExperimentOutlined, InfoCircleOutlined} from '@ant-design/icons';
 import {withContext} from './contextmenu.jsx';
 import {fmt} from './common.jsx';
+import {useCompanion} from './companion.jsx';
 import {ItemIcon} from './itemicon.jsx';
 import ItemHistory from './itemhistory.jsx';
 import {useWhere} from './usewhere.js';
@@ -37,13 +38,14 @@ export const itemRow = (name, act) => ({
 export default function ItemModal({item, go, onClose}) {
     const name = item?.name;
     const [book, setBook] = useState(null);
+    const {updatedAt} = useCompanion();
+    useEffect(() => setBook(null), [name]);
     useEffect(() => {
         if (!name) return undefined;
         let on = true;
-        setBook(null);
         fetch('/api/resources').then((r) => (r.ok ? r.json() : false)).catch(() => false).then((x) => on && setBook(x));
         return () => { on = false; };
-    }, [name]);
+    }, [name, updatedAt]);
     const where = useWhere(name, book);
     const now = book?.items?.find((r) => r.name === name);
     const rows = whereRowsOf(where);

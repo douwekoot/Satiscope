@@ -6,6 +6,7 @@ import {Button, Card, Empty, Select} from 'antd';
 import {Mark, fmt} from '../common.jsx';
 import {C} from '../theme.js';
 import {Tabler} from '../tabler.jsx';
+import {useOnChange} from '../moves.js';
 import ItemModal, {itemRow} from '../itemmodal.jsx';
 import './fluids.css';
 
@@ -186,6 +187,7 @@ export default function Fluids({go}) {
     const [balSort, setBalSort] = useState('Shortages first');
     const [drawRef, drawW] = useBoxWidth();
 
+    const reload = useRef(null);
     useEffect(() => {
         let on = true;
         const load = () => fetch('/api/fluids')
@@ -204,9 +206,11 @@ export default function Fluids({go}) {
             })
             .catch((e) => { if (on) setErr(e.message); });
         load();
+        reload.current = load;
         const id = setInterval(load, 5000);
         return () => { on = false; clearInterval(id); };
     }, []);
+    useOnChange(['getFluids'], () => reload.current?.());
 
     if (err && !data) {
         return <div className="fl-root"><Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Could not load fluids: ${err}.`}/></Card></div>;

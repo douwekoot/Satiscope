@@ -109,6 +109,7 @@ import {
     usePinUndo,
     usePins
 } from '../map/pins.jsx';
+import {moved, onMoves} from '../moves.js';
 
 const LAYER_GROUPS = [
     ['Factory', [['machines', 'Machines'], ['generators', 'Generators'], ['extractors', 'Extractors'], ['storage', 'Storage']]],
@@ -1643,6 +1644,8 @@ export default function MapPage({go}) {
         </aside>
     ) : null;
     const player = M.players.find((p) => p.online) || M.players[0];
+    // Follow mode also keeps up between two snapshots (moves.js).
+    const followRef = useRef(null);
     // Follow mode: the view stays centred on the player at the current zoom until you drag the map or switch it off.
     const [follow, setFollow] = useState(false);
     const px = player?.xy?.[0];
@@ -1650,6 +1653,11 @@ export default function MapPage({go}) {
     useEffect(() => {
         if (follow && px != null) canvas.current?.centerOn([px, py]);
     }, [follow, px, py]);
+    followRef.current = follow ? player?.name : null;
+    useEffect(() => onMoves(() => {
+        const now = followRef.current && moved([{name: followRef.current}], 'players')[0]?.xy;
+        if (now) canvas.current?.centerOn(now);
+    }), []);
     useEffect(() => {
         if (follow && px == null) setFollow(false);
     }, [follow, px]);

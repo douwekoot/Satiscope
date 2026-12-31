@@ -22,6 +22,14 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   a time and only in the gap right after a push burst (`windowMs` 250); with no live socket nothing waits. Never add an
   FRM request that bypasses `source.fetch`, and never query FRM beside the companion while the game runs (its crashes
   take the game down). `--no-push` avoids the push side entirely.
+  **Live from our mod** (on by itself while the mod is the source and lists `getChanges`; never with FRM):
+  `src/modfeed.js` `ModFeed` long-polls `/getChanges` with its own request, outside the queue that would block behind
+  a waiting one. The poller reads only the named endpoints and lays them over the last snapshot (`via: 'push'`, so
+  history spacing stays). Whole snapshots are at least 1 s apart, and 30 times their own processing time, so a large
+  factory costs little. Trains, players and vehicles also go out on their own every 0.5 s (`move`). The server drops
+  its cached figures for changed fluids, inventory and progression and tells pages (`changed`, `endpointsChanged`);
+  changed static layers are reloaded at most every 30 s. Tested against a stand-in (`test/helpers/fakemod.js`,
+  `test/live.test.js`), not yet against the game.
 - `src/config.js`: optional settings file (`--config`, `SATISCOPE_CONFIG`, `companion.config.json` in the
   project, `%APPDATA%/Satiscope/config.json`): world, host, port, interval, saveDir, app (false = browser + tray instead
   of a window), `areas`, `alerts`, `history`, `backups`, `plugins`. `USER_DIR` is `%APPDATA%/Satiscope` (settings, window state,

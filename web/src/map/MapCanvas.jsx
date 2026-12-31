@@ -29,6 +29,7 @@ import {drawAreaIcon, iconFor} from './areaicons.js';
 import {flowDetail, flowPlan} from './flowcore.js';
 import {drawFlowBelts, drawFlowMarks, drawFlowWay, drawGauge} from './flowdraw.js';
 import {HYDRO_NODES, nodesHere} from '../modnodes.js';
+import {moved, onMoves} from '../moves.js';
 
 export const WORLD = {x0: -3246.98832, x1: 4253.01832, y0: -3750, y1: 3750};
 const WW = WORLD.x1 - WORLD.x0;
@@ -665,38 +666,6 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
             }
         }
     }
-    if (L.has('vehicles')) {
-        for (const v of m.vehicles ?? []) {
-            if (!inView(v.xy) || gone(v.id)) continue;
-            const x = sx(v.xy[0]);
-            const y = sy(v.xy[1]);
-            ctx.globalAlpha = dim(v.id);
-            ctx.save();
-            const [dy, r] = drawVehicle(ctx, v, x, y);
-            ctx.restore();
-            ctx.globalAlpha = 1;
-            if (rings.has(v.id)) ring(x, y + dy, r + 2, C.orange);
-            if (sel === v.id) selRing(x, y + dy, r + 5);
-        }
-    }
-    if (L.has('trains')) {
-        for (const t of m.trains) {
-            if (!inView(t.xy) || gone(t.id)) continue;
-            const x = sx(t.xy[0]);
-            const y = sy(t.xy[1]);
-            ctx.globalAlpha = dim(t.id);
-            ctx.save();
-            if (pids.has(t.id)) {
-                big(x, y, 1.4);
-                label(t.name, x + 16, y + 16);
-            }
-            const [dy, r] = drawTrain(ctx, t, x, y);
-            ctx.restore();
-            ctx.globalAlpha = 1;
-            if (rings.has(t.id)) ring(x, y + dy, r + 2, C.orange);
-            if (sel === t.id) selRing(x, y + dy, r + 5);
-        }
-    }
     const zoomedOut = plan?.band === 'overview';
     if (L.has('areaboxes') && !zoomedOut) { // the boxes the areas are made of: dashed outlines, so an area can be seen and clicked
         ctx.save();
@@ -820,11 +789,12 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
         for (const p of m.players.filter((q) => q.online && inView(q.xy))) {
             const x = sx(p.xy[0]);
             const y = sy(p.xy[1]);
-            block(x, y, 10);
-            if (v.scale > 0.1) {
-                name(3.2, p.name, [[x + 12, y], [x - 12, y, 'right'], [x, y - 18, 'center'], [x, y + 19, 'center']], {font: '500 11px Roboto, sans-serif'});
-            }
+            block(x, y, 10); // other names keep clear of where the player is; drawMovers draws the player and the name
         }
+    }
+    // A train or vehicle standing still (mostly at a station) is drawn over the names, so they keep clear of it.
+    for (const o of [...(L.has('trains') ? m.trains : []), ...(L.has('vehicles') ? m.vehicles ?? [] : [])]) {
+        if (!o.speed && inView(o.xy) && !gone(o.id)) block(sx(o.xy[0]), sy(o.xy[1]), 9);
     }
     // Place the names, each clear of marks where it can be (nameSpot).
     const taken = new BoxGrid();
@@ -859,15 +829,6 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
             ctx.globalAlpha = 1;
         }
     }
-    if (L.has('players')) {
-        for (const p of m.players.filter((q) => q.online)) {
-            if (!inView(p.xy)) continue;
-            const x = sx(p.xy[0]);
-            const y = sy(p.xy[1]);
-            drawPlayer(ctx, p, x, y);
-            if (sel === `player-${p.name}`) selRing(x, y, 14);
-        }
-    }
     if (L.has('pins') && pinList.length) drawPins(ctx, pinList.filter((p) => !p.shape && !areaHidden?.has(p.id)), {
         sx,
         sy,
@@ -881,7 +842,72 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
     });
     drawMarks();
     if (flow && flowWay) drawFlowMarks(ctx, flow, flowWay, {sx, sy});
+    // A map that keeps its picture ('overlay') draws what moves itself, on top, every time it moves.
+    if (part !== 'overlay') drawMovers(ctx, v, w, h, P, plan);
     return plan;
+}
+
+/* Vehicles, trains and players, where they are now (moves.js). Nothing else on the map moves between two snapshots. */
+function drawMovers(ctx, v, w, h, P, plan) {
+    const {M: m, layers: L, onlyProblems: only, problemIds: pids, ringIds: rings, floorIds, selId: sel} = P;
+    const sx = (x) => (x - v.cx) * v.scale + w / 2;
+    const sy = (y) => (y - v.cy) * v.scale + h / 2;
+    const inView = (xy) => xy[0] >= v.cx - w / 2 / v.scale - 5 && xy[0] <= v.cx + w / 2 / v.scale + 5 && xy[1] >= v.cy - h / 2 / v.scale - 5 && xy[1] <= v.cy + h / 2 / v.scale + 5;
+    const gone = (id) => !!plan?.hidden.has(id);
+    // A train with a problem mark of its own is drawn by drawScene as that mark.
+    const marked = new Set((plan?.marks || []).filter((k) => k.list.length === 1 && k.list[0].ref === 'train').map((k) => k.list[0].unit?.id));
+    const dim = (id) => (floorIds && !floorIds.has(id) ? 0.12 : pids.has(id) ? 1 : only ? 0.22 : pids.size ? 0.45 : 1);
+    const ring = (x, y, r, width = 1.5) => {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, 6.2832);
+        ctx.lineWidth = width;
+        ctx.strokeStyle = C.orange;
+        ctx.stroke();
+    };
+    const name = (text, x, y) => {
+        ctx.font = '500 11px Roboto, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = C.ground;
+        ctx.strokeText(text, x, y);
+        ctx.fillStyle = C.text;
+        ctx.fillText(text, x, y);
+    };
+    // Area icons, badges and problem marks win over what passes under them; a picked or problem unit stays on top.
+    const covers = [...(plan?.icons || []).map((i) => [i.xy, ICON_PX / 2]), ...(plan?.badges || []).map((b) => [b.xy, 12]),
+        ...(plan?.marks || []).map((k) => [k.xy, 11])].filter(([xy]) => inView(xy)).map(([xy, r]) => [sx(xy[0]), sy(xy[1]), r]);
+    const unit = (o, draw, big = 1) => {
+        const x = sx(o.xy[0]);
+        const y = sy(o.xy[1]);
+        if (sel !== o.id && !rings.has(o.id) && !pids.has(o.id) && covers.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < r * r)) return;
+        ctx.globalAlpha = dim(o.id);
+        ctx.save();
+        if (big !== 1) {
+            ctx.translate(x, y);
+            ctx.scale(big, big);
+            ctx.translate(-x, -y);
+        }
+        const [dy, r] = draw(ctx, o, x, y);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+        if (rings.has(o.id)) ring(x, y + dy, r + 2);
+        if (sel === o.id) ring(x, y + dy, r + 5, 2.5);
+    };
+    if (L.has('vehicles')) for (const o of moved(m.vehicles, 'vehicles')) if (inView(o.xy) && !gone(o.id)) unit(o, drawVehicle);
+    if (L.has('trains')) for (const t of moved(m.trains, 'trains')) {
+        if (!inView(t.xy) || gone(t.id) || marked.has(t.id)) continue;
+        unit(t, drawTrain, pids.has(t.id) ? 1.4 : 1);
+        if (pids.has(t.id)) name(t.name, sx(t.xy[0]) + 16, sy(t.xy[1]) + 16);
+    }
+    if (L.has('players')) for (const p of moved(m.players, 'players')) {
+        if (!p.online || !inView(p.xy)) continue;
+        const x = sx(p.xy[0]);
+        const y = sy(p.xy[1]);
+        if (v.scale > 0.1) name(p.name, x + 12, y);
+        drawPlayer(ctx, p, x, y);
+        if (sel === `player-${p.name}`) ring(x, y, 14, 2.5);
+    }
 }
 
 export const problemIdsOf = (M) => new Set([...M.machines.filter((m) => m.state === 'unpowered').map((m) => m.id),
@@ -1144,14 +1170,17 @@ const MapCanvas = forwardRef(function MapCanvas({
         ctx.fillStyle = md === 'dark' ? 'rgb(12,19,27)' : C.ground;
         ctx.fillRect(0, 0, w, h);
         const groundOk = inside(ground.current) && current(ground.current);
-        if (groundOk && !zooming && (stale.current || !inside(cache.current) || cache.current.cx !== ground.current.cx || cache.current.cy !== ground.current.cy)) drawCache();
-        if (groundOk && !stale.current && inside(cache.current)) put(cache.current);
+        // Redrawing the whole scene would make a drag stutter: a new snapshot waits for the button to come up.
+        const held = stale.current && drag.current?.cx !== undefined && inside(cache.current);
+        if (groundOk && !zooming && !held && (stale.current || !inside(cache.current) || cache.current.cx !== ground.current.cx || cache.current.cy !== ground.current.cy)) drawCache();
+        if (groundOk && (!stale.current || held) && inside(cache.current)) put(cache.current);
         else {
             if (!zooming) drawGround(v, w, h, dpr);
             if (covers(ground.current) && current(ground.current)) put(ground.current); else scene(ctx, v, w, h, 'bg', 'low');
             report(scene(ctx, v, w, h, 'overlay'));
             dirty.current = true; // the scene follows in the next frame, or once the wheel rests
         }
+        drawMovers(ctx, v, w, h, props.current, getPlan(v.scale));
         if (hovered.current && hovered.current.id !== props.current.selId) drawHover(ctx, v, w, h, props.current, hovered.current);
         gridLabels(ctx, v, w, h);
         // An element pinned to a map point (the pin form) follows the view without a React render.
@@ -1208,6 +1237,11 @@ const MapCanvas = forwardRef(function MapCanvas({
         return () => ro.disconnect();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // Something moved: the kept picture stays, only the next frame is drawn again.
+    useEffect(() => onMoves(() => {
+        dirty.current = true;
+    }), []);
 
     // wheel zoom (not passive, so the page does not scroll)
     useEffect(() => {
@@ -1302,9 +1336,9 @@ const MapCanvas = forwardRef(function MapCanvas({
             }
         };
         const flt = mergeFilters(props.current.filters);
-        if (L.has('vehicles')) for (const v of m.vehicles ?? []) if (!gone(v)) consider(v.xy, 10, v, {kind: 'vehicle'});
-        if (L.has('trains')) for (const t of m.trains) if (!gone(t)) consider(t.xy, 12, t, {kind: 'train'});
-        if (L.has('players')) for (const p of m.players) if (p.online) consider(p.xy, 12, p, {id: `player-${p.name}`, kind: 'player'});
+        if (L.has('vehicles')) for (const v of moved(m.vehicles, 'vehicles')) if (!gone(v)) consider(v.xy, 10, v, {kind: 'vehicle'});
+        if (L.has('trains')) for (const t of moved(m.trains, 'trains')) if (!gone(t)) consider(t.xy, 12, t, {kind: 'train'});
+        if (L.has('players')) for (const p of moved(m.players, 'players')) if (p.online) consider(p.xy, 12, p, {id: `player-${p.name}`, kind: 'player'});
         const F = props.current.flow;
         for (const u of flowUnits(props.current, plan)) consider(u.xy, 9, u.o);
         if (L.has('machines') && !F) for (const x of m.machines) if (unitShown(x, flt.machines) && !gone(x)) consider(x.xy, 9, x, KIND.machine);
@@ -1383,6 +1417,12 @@ const MapCanvas = forwardRef(function MapCanvas({
             ctx.stroke();
         };
         ctx.save();
+        // The thing under the mouse may have moved since it was found.
+        if (hov.kind === 'train' || hov.kind === 'vehicle' || hov.kind === 'player') {
+            const list = moved(hov.kind === 'player' ? P.M.players : hov.kind === 'train' ? P.M.trains : P.M.vehicles, `${hov.kind}s`);
+            const now = list.find((o) => (hov.kind === 'player' ? o.name === hov.name : o.id === hov.id));
+            if (now) hov = {...hov, xy: now.xy};
+        }
         if (hov.kind === 'line' && hov.p) {
             const p = hov.p;
             ctx.beginPath();
@@ -1565,6 +1605,7 @@ const MapCanvas = forwardRef(function MapCanvas({
     const onUp = (e) => {
         const d = drag.current;
         drag.current = null;
+        if (stale.current) dirty.current = true; // what arrived during the drag is drawn now
         if (d?.box) {
             if (rubber.current) rubber.current.style.display = 'none';
             const ed = props.current.edit;
@@ -1610,6 +1651,7 @@ const MapCanvas = forwardRef(function MapCanvas({
                     aria-label="Factory map. Drag or use the arrow keys to pan, scroll or plus and minus to zoom, click for details. The picked item opens in a card; every problem is also listed on Dashboard and Doctor."
                     onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => {
                 drag.current = null;
+                if (stale.current) dirty.current = true;
                 hideTip();
                 onHover?.(null);
             }} onKeyDown={onKey}

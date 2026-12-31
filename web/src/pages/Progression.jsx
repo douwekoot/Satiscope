@@ -11,6 +11,7 @@ import {useCompanion} from '../companion.jsx';
 import ItemModal, {itemMenu} from '../itemmodal.jsx';
 import {addTasks, isOpenTask} from '../addtasks.js';
 import {useStore} from '../store.js';
+import {useOnChange} from '../moves.js';
 import {canWriteBoard} from '../boardstore.js';
 import {PHASE_COSTS, PHASE_INFO} from '../../../src/progression.js';
 import './progression.css';
@@ -611,6 +612,7 @@ export default function Progression({go}) {
     const [data, setData] = useState(null);
     const [err, setErr] = useState(null);
 
+    const reload = useRef(null);
     useEffect(() => {
         let on = true;
         const load = () => fetch('/api/progression')
@@ -624,9 +626,11 @@ export default function Progression({go}) {
             .then((d) => { if (on) { setData(d); setErr(null); } })
             .catch((e) => { if (on) setErr(e.message); });
         load();
+        reload.current = load;
         const id = setInterval(load, 10000);
         return () => { on = false; clearInterval(id); };
     }, []);
+    useOnChange(['getProgression'], () => reload.current?.());
 
     if (err && !data) {
         return <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Could not load progression: ${err}.`}/></Card>;

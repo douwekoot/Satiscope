@@ -1,9 +1,10 @@
 // Inventory tab inside Resources (approved final mock-up): search bar, player ordered slot grid + equipment, and Dimensional Depot list.
 // Reads host-only GET /api/inventory (src/inventory.js). Never rendered for guests.
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {Card, Empty, Input, Select} from 'antd';
 import {CheckOutlined, SearchOutlined, UploadOutlined} from '@ant-design/icons';
 import {fmt} from '../common.jsx';
+import {useOnChange} from '../moves.js';
 import ItemModal, {itemMenu, itemRow} from '../itemmodal.jsx';
 import './inventory.css';
 
@@ -52,6 +53,7 @@ export default function Inventory({go}) {
     const [playerIdx, setPlayerIdx] = useState(0);
     const [sort, setSort] = useState('Uploading first');
 
+    const reload = useRef(null);
     useEffect(() => {
         let on = true;
         const load = () => fetch('/api/inventory')
@@ -69,9 +71,11 @@ export default function Inventory({go}) {
             })
             .catch((e) => { if (on) setErr(e.message); });
         load();
+        reload.current = load;
         const id = setInterval(load, 5000);
         return () => { on = false; clearInterval(id); };
     }, []);
+    useOnChange(['getPlayer', 'getCentralStorage'], () => reload.current?.());
 
     const totals = useMemo(() => {
         if (!data) return [];

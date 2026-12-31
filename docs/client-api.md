@@ -191,6 +191,8 @@ Folders in the plugin folder that add problems, alert rules, alert delivery, tip
 | `tips`   | array of new tips (the whole feed on connect and after viewing another world; skip ids you have) | tips raised by a poll                              |
 | `alerts` | array of alerts                                | the alert engine raised or reminded an alert, or a test alert was sent |
 | `static` | `{ at }`                                      | new static layers are ready; refetch `/api/static` |
+| `move`   | `{ trains, vehicles, players }`: ids (players: names) with `x`, `y` in cm and speed | between two `live` events while our mod is the source; the next `live` replaces it. Host pages only |
+| `changed` | `{ endpoints }`: FRM names out of `getFluids`, `getCentralStorage`, `getPlayer`, `getProgression` | our mod changed them; refetch the page's own endpoint now. At most once a second. Host pages only |
 | `board`  | `{ world, rev }`                              | the Work board was changed                          |
 | `update` | same as `GET /api/update`                     | update state changed                               |
 | `settings` | `{ overlay }`                               | the overlay options changed (the desktop app moves and shows its overlay window) |

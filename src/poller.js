@@ -1,6 +1,9 @@
 // Reads FRM's fast endpoints and keeps a short in-memory history of snapshots.
 // - Live: with a `socket` (src/frmsocket.js) FRM pushes every cycle and each push becomes a snapshot. HTTP polling only
 //   runs while the socket delivers nothing (not connected, an older FRM, or quiet for `staleMs`).
+// - With `changes` (src/modfeed.js, our mod) the endpoints that changed are read at once and merged into the last
+//   snapshot, at most every `liveGapMs` (longer on a large factory, whose processing takes longer). What moves (trains,
+//   players, vehicles, drones) is also read on its own, faster, and emitted as 'move'. The full poll keeps running.
 // - Polled cycles never overlap (the next one is scheduled after the current one finishes).
 // - When the game/FRM is unreachable it backs off exponentially and keeps retrying.
 // - History keeps about `intervalMs` between snapshots whatever the feed's rate (the newest one is replaced until the
@@ -34,6 +37,8 @@ const KEEP = ['getFactory', 'getStorageInv', 'getTrains'];
 const KEEP_MS = 60000;
 const MAX_SILENT = 2; // requests in a row without an answer: FRM is gone or hangs, so the rest is not asked
 
+export const MOVING_ENDPOINTS = ['getTrains', 'getPlayer', 'getVehicles', 'getDrone'];
+
 const worldOf = (session) => [].concat(session ?? [])[0]?.SessionName?.trim() || null;
 
 export class Poller extends EventEmitter {
@@ -51,6 +56,10 @@ export class Poller extends EventEmitter {
                     autoStartSocket = true,
                     staleMs = 15000,
                     compact = null, // (snapshot) -> drops what nothing reads once a newer one exists
+                    changes = null, // ModFeed: started and stopped by the caller
+                    liveGapMs = 1000,
+                    liveCostFactor = 30, // processing may take 1/30 of the time between two live snapshots
+                    moveGapMs = 500,
                 } = {}) {
         super();
         Object.assign(this, {
@@ -66,8 +75,23 @@ export class Poller extends EventEmitter {
             socket,
             autoStartSocket,
             staleMs,
-            compact
+            compact,
+            changes,
+            liveGapMs,
+            liveCostFactor,
+            moveGapMs
         });
+        this.pending = new Set(); // endpoints the mod says changed, not read yet
+        this.pendingMoves = new Set();
+        this.fullTimer = null;
+        this.moveTimer = null;
+        this.tookAt = 0; // when the last snapshot was processed
+        this.costMs = 0; // and how long that took
+        this.movedAt = 0;
+        this.needsFull = false; // another world: only a whole cycle counts
+        this.busy = Promise.resolve(); // a polled cycle and a live merge never run side by side
+        this.looping = false;
+        this.again = false;
         this.feed = 'poll'; // 'push' while the socket delivers
         this.pushedAt = {}; // endpoint -> last time the socket delivered it
         this.pulled = {}; // endpoint -> {data, time}: fetched over HTTP because the socket does not deliver it
@@ -95,6 +119,10 @@ export class Poller extends EventEmitter {
             this.socket.on('close', this.#onClose);
             if (this.autoStartSocket) this.socket.start();
         }
+        this.changes?.on('changed', this.#onChanged);
+        this.changes?.on('world', this.#onNewWorld);
+        this.changes?.on('up', this.#onUp);
+        this.changes?.on('down', this.#onDown);
         this.#loop();
     }
 
@@ -107,6 +135,8 @@ export class Poller extends EventEmitter {
         this.pulled = {};
         this.pushedAt = {};
         this.asked = false;
+        this.#dropPending();
+        this.needsFull = false;
     }
 
     stop() {
@@ -115,6 +145,11 @@ export class Poller extends EventEmitter {
         this.socket?.off('cycle', this.#onPush);
         this.socket?.off('close', this.#onClose);
         this.socket?.stop();
+        this.changes?.off('changed', this.#onChanged);
+        this.changes?.off('world', this.#onNewWorld);
+        this.changes?.off('up', this.#onUp);
+        this.changes?.off('down', this.#onDown);
+        this.#dropPending();
     }
 
     /** True while FRM's pushes arrive: polling waits. */
@@ -122,18 +157,142 @@ export class Poller extends EventEmitter {
         return !!this.socket?.connected && Date.now() - this.socket.lastCycle < this.staleMs;
     }
 
+    /** True while our mod says what changes. */
+    get live() {
+        return !!this.changes?.connected;
+    }
+
     async #loop() {
         if (!this.running) return;
+        clearTimeout(this.timer);
+        this.looping = true;
         let delay = this.intervalMs;
-        if (this.pushing) {
-            this.#setFeed('push');
-            await this.#topUp();
-        } else {
-            this.#setFeed('poll');
-            delay = await this.pollOnce();
+        try {
+            if (this.pushing) {
+                this.#setFeed('push');
+                await this.#topUp();
+            } else {
+                this.#setFeed(this.live ? 'push' : 'poll');
+                delay = await (this.changes ? this.#exclusive(() => this.pollOnce()) : this.pollOnce());
+            }
+        } finally {
+            this.looping = false;
+        }
+        if (this.again) {
+            this.again = false;
+            delay = 0;
         }
         // While pushes arrive, look again soon so a stalled socket falls back to polling within staleMs.
         if (this.running) this.timer = setTimeout(() => this.#loop(), this.pushing ? Math.min(delay, this.staleMs / 3) : delay);
+    }
+
+    /** Poll now instead of at the next turn (after the running cycle, if one is). */
+    #wake() {
+        if (!this.running) return;
+        if (this.looping) this.again = true;
+        else this.#loop();
+    }
+
+    #exclusive(fn) {
+        const result = this.busy.then(fn);
+        this.busy = result.catch(() => {});
+        return result;
+    }
+
+    #dropPending() {
+        this.pending.clear();
+        this.pendingMoves.clear();
+        clearTimeout(this.fullTimer);
+        clearTimeout(this.moveTimer);
+        this.fullTimer = this.moveTimer = null;
+    }
+
+    #onUp = () => {
+        this.#setFeed('push');
+    };
+
+    // The mod stopped answering: find out now whether the game is gone.
+    #onDown = () => {
+        this.#setFeed('poll');
+        this.#wake();
+    };
+
+    #onNewWorld = () => {
+        this.connection++; // answers on their way are from the world before
+        this.#dropPending();
+        this.kept = {};
+        this.needsFull = true;
+        this.#wake();
+    };
+
+    #onChanged = (changed) => {
+        for (const e of changed) {
+            if (!this.endpoints.includes(e)) continue;
+            this.pending.add(e);
+            if (MOVING_ENDPOINTS.includes(e)) this.pendingMoves.add(e);
+        }
+        this.#schedule();
+    };
+
+    /** The shortest time between two live snapshots. */
+    get gapMs() {
+        return Math.max(this.liveGapMs, this.costMs * this.liveCostFactor);
+    }
+
+    #schedule() {
+        if (!this.running) return;
+        const wait = (at, gap) => Math.max(0, at + gap - Date.now());
+        // What moves first: it is small, and its answer should not wait behind the whole factory's.
+        if (this.pendingMoves.size && !this.moveTimer) {
+            this.moveTimer = setTimeout(() => this.#move().catch(() => {}).finally(() => {
+                this.moveTimer = null;
+                if (!this.needsFull && this.online === true) this.#schedule();
+            }), wait(this.movedAt, this.moveGapMs));
+        }
+        if (this.pending.size && !this.fullTimer) {
+            this.fullTimer = setTimeout(() => this.#exclusive(() => this.#merge()).catch(() => {}).finally(() => {
+                this.fullTimer = null;
+                if (!this.needsFull && this.online === true) this.#schedule();
+            }), wait(this.tookAt, this.gapMs));
+        }
+    }
+
+    // What moves, on its own: a few small answers, no history and no analysis.
+    async #move() {
+        const due = [...this.pendingMoves];
+        this.pendingMoves.clear();
+        this.movedAt = Date.now();
+        if (!due.length || !this.latest || this.needsFull || this.online !== true) return;
+        const connection = this.connection;
+        const {data, stale} = await this.#ask(due);
+        if (stale || connection !== this.connection || !Object.keys(data).length) return;
+        this.emit('move', {...this.latest.data, ...data}, Date.now());
+    }
+
+    // The changed endpoints, read now and laid over the last snapshot.
+    async #merge() {
+        // Without a full snapshot of this world there is nothing to lay them over: the polled cycle reads everything.
+        if (!this.running || !this.pending.size || this.needsFull || !this.latest || this.online !== true) return;
+        const due = this.endpoints.filter((e) => this.pending.has(e));
+        this.pending.clear();
+        const connection = this.connection;
+        const time = Date.now();
+        const {data, errors: failed, away, stale} = await this.#ask(due);
+        if (stale || connection !== this.connection || !this.latest) return;
+        if (away) {
+            this.#wake();
+            return;
+        }
+        const base = this.latest;
+        const merged = {...base.data, ...data};
+        // Machines are marked again from the new power figures, and lists are cached by identity: a new list each time.
+        for (const e of ['getFactory', 'getExtractor']) if (!(e in data) && Array.isArray(merged[e])) merged[e] = merged[e].slice();
+        const errors = {...base.errors};
+        for (const e of Object.keys(data)) delete errors[e];
+        for (const [e, err] of Object.entries(failed)) if (!(e in merged)) errors[e] = err.message;
+        const world = worldOf(merged.getSessionInfo);
+        for (const e of KEEP) if (e in data) this.kept[e] = {data: data[e], time, world};
+        this.#took({time, durationMs: Date.now() - time, data: merged, errors, via: 'push'});
     }
 
     #setFeed(feed) {
@@ -235,6 +394,11 @@ export class Poller extends EventEmitter {
 
     /** Runs one cycle. Returns the delay before the next cycle. */
     async pollOnce() {
+        if (this.changes) {
+            // This cycle reads everything the mod has reported up to now.
+            this.pending.clear();
+            this.needsFull = false;
+        }
         if (this.beforePoll) await this.beforePoll();
         const started = Date.now();
         const conn = this.connection;
@@ -259,6 +423,8 @@ export class Poller extends EventEmitter {
             durationMs: Date.now() - started,
             data,
             errors: Object.fromEntries(Object.entries(errors).map(([k, v]) => [k, v.message])),
+            // While live, polled and merged snapshots share one spacing in the history.
+            ...(this.live ? {via: 'push'} : {}),
         });
         return this.intervalMs;
     }
@@ -273,11 +439,14 @@ export class Poller extends EventEmitter {
         else h.push(snapshot);
         if (h.length > this.historySize) h.shift();
         if (h.length > 1) this.compact?.(h.at(-2));
+        const before = performance.now();
         try {
             this.emit('snapshot', snapshot, this.history);
         } catch (err) {
             // Processing broke on this poll's data: keep polling (core.js quarantines the endpoint to blame).
             this.emit('process-error', err, snapshot);
         }
+        this.costMs = performance.now() - before;
+        this.tookAt = Date.now();
     }
 }

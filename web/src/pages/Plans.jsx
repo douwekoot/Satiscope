@@ -6,6 +6,7 @@ import {canWriteBoard} from '../boardstore.js';
 import {addTasks, isOpenTask} from '../addtasks.js';
 import {fmt} from '../common.jsx';
 import {planTaskKey} from '../resourcetext.js';
+import {useCompanion} from '../companion.jsx';
 
 const TOOLS = 'https://www.satisfactorytools.com/';
 
@@ -14,13 +15,19 @@ const ask = (body) => fetch('/api/plans/import', {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
 }).then((x) => x.json().then((b) => ({ok: x.ok, b}))).catch(() => null);
 
-/* The kept plans are the source; the comparison is asked again every 30 s so it follows the factory. */
+/* The kept plans are the source; the comparison is asked again as the factory changes (at most every 5 s) and every 30 s. */
 function useCompared(files, setFiles) {
     const [plans, setPlans] = useState([]);
     const [error, setError] = useState(null);
+    const {updatedAt} = useCompanion();
+    const again = useRef({run: null, at: 0});
+    useEffect(() => {
+        if (Date.now() - again.current.at > 5000) again.current.run?.();
+    }, [updatedAt]);
     useEffect(() => {
         let dead = false;
         const run = async () => {
+            again.current.at = Date.now();
             const out = [];
             const kept = []; // a file kept whole by an older version becomes its plans
             for (const f of files) {
@@ -32,6 +39,7 @@ function useCompared(files, setFiles) {
             if (!dead && kept.some((f, i) => f !== files[i])) setFiles(kept);
             if (!dead) { setPlans(out); if (out.length || !files.length) setError(null); }
         };
+        again.current.run = run;
         run();
         const t = setInterval(run, 30000);
         return () => { dead = true; clearInterval(t); };
