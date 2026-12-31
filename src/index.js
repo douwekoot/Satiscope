@@ -4,6 +4,8 @@
 //   --port 8091        local web server on 127.0.0.1 (app at /). --no-serve disables it.
 //   --open             open the map in the default browser.
 //   --save-dir <dir>   where to look for .sav files when the game isn't running (default: the game's save folder, on Linux its Proton one).
+// --compare: read every endpoint from our mod and from FRM, list what differs (compare-report.json beside the settings, or
+//   --compare-out <file>), then stop. For work on the mod. It starts the companion itself, so it never runs beside one.
 // --demo: replay the recorded FRM data in test/fixtures (no game, any OS); no save fallback. See src/demo.js.
 // --demo-menu (with --demo): simulate the game running at its main menu, where FRM is unreachable.
 // --demo-alerts (with --demo): a looping script of problems (fuse, batteries, derailed train, full storage), each lasting two polls,
@@ -13,10 +15,13 @@
 // --config <file>: settings file (default: companion.config.json, then %APPDATA%\Satiscope\config.json).
 //   Flags override the file; see src/config.js and companion.config.example.json.
 
+import {writeFileSync} from 'node:fs';
+import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {spawn} from 'node:child_process';
 import {DEFAULT_HOST} from './frm.js';
-import {loadConfig, settingsFile} from './config.js';
+import {loadConfig, settingsFile, ROOT, USER_DIR} from './config.js';
+import {formatReport} from './compare.js';
 import {startCore} from './core.js';
 
 const {values: opts} = parseArgs({
@@ -38,6 +43,8 @@ const {values: opts} = parseArgs({
         'demo-board': {type: 'boolean', default: false}, // the shared Work board in memory (the browser tests of sharing); without it --demo keeps Work in the browser
         'no-push': {type: 'boolean', default: false}, // kept: push is off unless the config key push is true
         push: {type: 'boolean', default: false}, // turn on FRM's WebSocket push for this run (crashes FRM before the fix for issue 337)
+        compare: {type: 'boolean', default: false},
+        'compare-out': {type: 'string'},
     },
 });
 
@@ -49,6 +56,11 @@ try {
     process.exit(1);
 }
 if (cfg.file) console.log(`Settings: ${cfg.file}`);
+// Before the defaults are filled in: the configured port is what keeps a second companion (and its FRM requests) out.
+if (opts.compare && (opts.once || opts['no-serve'] || opts.port || opts.demo || opts.push)) {
+    console.error('--compare cannot be combined with --once, --no-serve, --port, --push or --demo.');
+    process.exit(1);
+}
 opts.host ??= cfg.host || DEFAULT_HOST;
 opts.interval ??= String(cfg.interval);
 opts.port ??= String(cfg.port);
@@ -107,7 +119,7 @@ try {
         demoAlerts: opts['demo-alerts'],
         demoUpdate: opts['demo-update'],
         demoBoard: opts['demo-board'],
-        printSummary: !opts.headless,
+        printSummary: !opts.headless && !opts.compare,
         log: (line) => console.log(line),
         onStop: () => shutdown(),
     });
@@ -122,6 +134,22 @@ if (core.server) {
         detached: true,
         stdio: 'ignore'
     }).unref();
+}
+
+if (opts.compare) {
+    const file = path.resolve(opts['compare-out'] ?? path.join(USER_DIR ?? ROOT, 'compare-report.json'));
+    let failed = false;
+    try {
+        const report = await core.compare();
+        writeFileSync(file, JSON.stringify(report, null, 2));
+        console.log(formatReport(report).join('\n'));
+        console.log(`Every difference: ${file}`);
+    } catch (e) {
+        failed = true;
+        console.error(`Could not compare (${e.message}). The game must be running with both our mod and FRM.`);
+    }
+    await core.stop();
+    process.exit(failed ? 1 : 0);
 }
 
 if (opts.once) {

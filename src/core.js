@@ -9,7 +9,8 @@ import {FrmSocket} from './frmsocket.js';
 import {FrmGate} from './frmgate.js';
 import {fetchEndpoint, setGate} from './frm.js';
 import {FRM_INSTALL_URI, findGameDirs, smmInstalled} from './deps.js';
-import {LiveSource, MOD_HOST} from './livesource.js';
+import {LiveSource, MOD_HOST, REQUIRED_ENDPOINTS} from './livesource.js';
+import {runCompare} from './compare.js';
 import {blameEndpoint} from './blame.js';
 import {analyze, compactSnapshot, formatSummary, healthOf} from './analysis.js';
 import {markPower} from './powercause.js';
@@ -511,6 +512,8 @@ export async function startCore(o = {}) {
 
     return {
         poller, server, source, alerts, tips, history, backups, plugins, finished,
+        /** --compare: our mod's answers against FRM's (src/compare.js). Each keeps to its own request queue. */
+        compare: () => runCompare({mod: source.modSource.fetch, frm: source.frmSource.fetch, endpoints: REQUIRED_ENDPOINTS}),
         /** Stop polling and backups, close the server and the history file. */
         async stop() {
             poller.stop();

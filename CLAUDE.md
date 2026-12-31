@@ -45,6 +45,7 @@ running, the map falls back to the newest `.sav` file. Windows only (Startup fol
 ```sh
 npm start                  # builds the new app, then poll + summary + tips, server on 127.0.0.1:8091 (app at /)
 npm start -- --once        # one cycle, no server (quick live check)
+npm start -- --compare     # read every endpoint from our mod and FRM, list what differs, stop (--compare-out; docs/satiscope-mod.md)
 npm test                   # node --test, uses fixtures in test/fixtures (no game needed)
                            # CI: .github/workflows/test.yml runs it and test:e2e on PRs into dev (Linux, Node 24)
 npm run demo               # companion on the recorded fixtures (--demo): map, tips, Work layer, any OS, no game

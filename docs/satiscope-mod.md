@@ -112,7 +112,8 @@ Order for one session, so that the game starts as few times as possible. Every s
 5. Save in the game, then `node mod/game-test.mjs ids <that save>`: building IDs must all be in the save.
 6. `node mod/game-test.mjs soak 10` on the largest copied world. Memory must level off.
 7. Frame time on that same world from one spot: the game's own frame counter with the mod, then a second start without it. The game log also names every endpoint that held the game up for more than 2 ms in one tick (`<endpoint> took N ms in one tick`).
-8. Take `SatiscopeLink` out of `Mods/` again and compare the original saves with their backup.
+8. `npm start -- --compare` on the copied world, paused. Each difference is fixed or explained here (`compare`).
+9. Take `SatiscopeLink` out of `Mods/` again and compare the original saves with their backup.
 
 ### Results of 30 December 2026 (ModTest and a copy of an advanced world)
 
@@ -160,6 +161,16 @@ Not covered: the pause, main menu and world switch parts of `/getChanges`, and I
   - Check the game log for any `AFGLightweightBuildableSubsystem` warning on spline layers and verify all map layers match the world.
   - Run a 10-minute memory soak test asking every endpoint continuously while watching the game's memory for leaks.
   - Only after all 27 registered FRM endpoints pass above: flip `bEnableDropPodEndpoint = true` in `mod/SatiscopeLink/Source/SatiscopeLink/Private/SatiscopeServer.cpp`, rebuild/repackage, verify `getDropPod` passes `checkAnswer`, confirm the running companion reports `source: "mod"` on `/api/status`, and confirm it falls back cleanly to FRM or the save once `SatiscopeLink` is removed from `Mods/`.
+
+## Comparing with FRM
+
+`npm start -- --compare` (`src/compare.js`, task `compare`) reads every endpoint Satiscope uses from the mod and from FRM and lists what differs. It prints a summary and writes every difference to `compare-report.json` beside the settings file, or to `--compare-out <file>`. The report holds player and world names, so don't commit it.
+
+- Both mods must be in the game, and Satiscope must be closed: the command starts its own companion, so FRM still gets one request at a time.
+- Only the fields in `src/contract.js` are compared. Each endpoint is asked FRM, mod, FRM. A mod value differs when it matches neither FRM answer, or lies outside the two numbers by more than the tolerance for its unit (1 m for positions, 1 point for percentages, 1% for power and rates, exact for IDs and counts).
+- Belts, pipes, rails, hypertubes and cables are compared by their two ends.
+- Pause the game (`scripts/game.ps1 launch -Solo`, then Esc) for the fewest differences that come from timing.
+- Tried against a fake mod and FRM only.
 
 ## Automatic install
 
