@@ -162,6 +162,28 @@ Not covered: the pause, main menu and world switch parts of `/getChanges`, and I
   - Run a 10-minute memory soak test asking every endpoint continuously while watching the game's memory for leaks.
   - Only after all 27 registered FRM endpoints pass above: flip `bEnableDropPodEndpoint = true` in `mod/SatiscopeLink/Source/SatiscopeLink/Private/SatiscopeServer.cpp`, rebuild/repackage, verify `getDropPod` passes `checkAnswer`, confirm the running companion reports `source: "mod"` on `/api/status`, and confirm it falls back cleanly to FRM or the save once `SatiscopeLink` is removed from `Mods/`.
 
+### Results of 31 December 2026 (copy of an advanced world)
+
+Comparison with FRM, game paused (`--compare`): 15 of 28 endpoints are the same and 13 differ. Nothing below is explained or fixed yet.
+
+- Names: `getSwitches` gives "Power Switch" instead of the switch's own name, and `getPlayer` gives the character ID instead of the player's name. Player rotation is 90 degrees apart.
+- Units: `getResourceSink.Percent` is 0-100 from the mod (as the contract says) and 0-1 from FRM. `getGenerators.AvailableFuel[].Amount` is 0.75 against 750.
+- Missing from the mod: water in `getGenerators.FuelInventory`, four Dimensional Depot uploaders in `getStorageInv`, and `getDropPod` required items.
+- Different sets: `getPowerSlug`, `getArtifacts` and `getDropPod` list many pickups FRM does not. `getResourceNode` differs both ways.
+- Smaller: `getFactory`, `getExtractor` and `getGenerators` also differ in inventories, power drawn and supplements. `getPower` and `getTrains` differ by small values.
+
+Frame rate, same save and spot, VSync on, 60 seconds each, counted from Windows' DXGI present events:
+
+| Run | Average fps | 99th percentile frame |
+|---|---|---|
+| No mod | 106 | 11.8 ms |
+| Mod, nothing asking it | 108 | 10.8 ms |
+| Mod, Satiscope reading it | 89 and 87 | 16.8 and 19.4 ms |
+
+The mod alone costs nothing. Reading it costs about 18 fps, so `mod-machines` does not pass yet. Which part of the reading costs it is not known.
+
+Also passed: a walking player moves on the map, the game starts normally with the `.uplugin` removed, and every building ID is in an autosave made during the test.
+
 ## Comparing with FRM
 
 `npm start -- --compare` (`src/compare.js`, task `compare`) reads every endpoint Satiscope uses from the mod and from FRM and lists what differs. It prints a summary and writes every difference to `compare-report.json` beside the settings file, or to `--compare-out <file>`. The report holds player and world names, so don't commit it.
