@@ -1,7 +1,9 @@
 // Fallback when the game isn't running: build map layers from the newest autosave/save.
 // Uses @etothepii/satisfactory-file-parser (optional dependency, loaded on demand).
 import {readdir, stat, readFile} from 'node:fs/promises';
+import {readdirSync, statSync} from 'node:fs';
 import path from 'node:path';
+import {STEAM_APP_ID, steamLibraryDirs} from './deps.js';
 import {Worker} from 'node:worker_threads';
 import {flattenHeights, flattenPath} from './geometry.js';
 import {saveFacts} from './savefacts.js';
@@ -9,9 +11,24 @@ import {progressionFromSaveObjects} from './progression.js';
 import {inventoryFromSaveObjects} from './inventory.js';
 import {fluidsFromSaveObjects} from './fluids.js';
 
-export function defaultSaveDir() {
-    const base = process.env.LOCALAPPDATA;
-    return base ? path.join(base, 'FactoryGame', 'Saved', 'SaveGames') : null;
+// On Linux and Steam Deck the game runs under Proton, which keeps its Windows folders beside the Steam library.
+const PROTON_SAVES = `steamapps/compatdata/${STEAM_APP_ID}/pfx/drive_c/users/steamuser/AppData/Local/FactoryGame/Saved/SaveGames`;
+
+export function defaultSaveDir(env = process.env, platform = process.platform) {
+    const base = env.LOCALAPPDATA;
+    if (base) return path.join(base, 'FactoryGame', 'Saved', 'SaveGames');
+    if (platform !== 'linux') return null;
+    // A game moved between libraries can leave an old prefix behind: take the folder changed last.
+    const found = steamLibraryDirs(env, null, platform).map((lib) => path.join(lib, PROTON_SAVES))
+        .flatMap((dir) => {
+            try {
+                const changed = [dir, ...readdirSync(dir).map((n) => path.join(dir, n))].map((p) => statSync(p).mtimeMs);
+                return [{dir, time: Math.max(...changed)}];
+            } catch {
+                return [];
+            }
+        });
+    return found.sort((a, b) => b.time - a.time)[0]?.dir ?? null;
 }
 
 // Game-wide files that sit next to the world saves but aren't worlds (e.g. the dedicated-server list).
@@ -19,7 +36,7 @@ const NOT_WORLD = /^ServerManager/i;
 
 /** World .sav files under dir (searches one level of <id> subfolders), newest first. Optional name prefix filter. */
 export async function saveFiles(dir = defaultSaveDir(), prefix = '') {
-    if (!dir) throw new Error('LOCALAPPDATA not set; pass --save-dir');
+    if (!dir) throw new Error('No save folder found; pass --save-dir');
     const files = [];
     const scan = async (d, depth) => {
         for (const e of await readdir(d, {withFileTypes: true}).catch(() => [])) {

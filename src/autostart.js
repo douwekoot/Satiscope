@@ -7,7 +7,7 @@
 // --session: only start for this world (save session name); default: "world" in companion.config.json, else any world.
 // Started hidden at Windows logon by `npm run autostart:install` (see scripts/autostart.js), or by the installer's
 // Startup shortcut `Satiscope.exe --watch` (see electron/main.cjs).
-import {spawn, execFile} from 'node:child_process';
+import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {parseArgs} from 'node:util';
 import {appendFileSync, mkdirSync, renameSync, statSync} from 'node:fs';
@@ -16,6 +16,7 @@ import path from 'node:path';
 import {fetchEndpoint, DEFAULT_HOST} from './frm.js';
 import {loadConfig, USER_DIR} from './config.js';
 import {loadedWorld, WindowRule} from './watchsession.js';
+import {gameRunning} from './game.js';
 import {watchModels} from './gamemodels.js';
 import {watchMod} from './modinstall.js';
 
@@ -24,7 +25,6 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // writable, so logs go to the user folder.
 const PACKAGED = !!process.versions.electron;
 const LOG_MAX = 5e6; // companion.log above this starts a new file
-const GAME_EXE = /^FactoryGame.*-Win64-Shipping\.exe$/i;
 
 const {values: opts, positionals} = parseArgs({
     allowPositionals: true,
@@ -54,15 +54,6 @@ const log = (msg) => {
     }
     process.stdout.write(line);
 };
-
-export function gameRunning() {
-    return new Promise((resolve) => {
-        execFile('tasklist.exe', ['/FO', 'CSV', '/NH'], {windowsHide: true, maxBuffer: 8 * 1024 * 1024}, (err, out) => {
-            if (err) return resolve(false);
-            resolve(String(out).split(/\r?\n/).some((l) => GAME_EXE.test(l.split(',')[0]?.replace(/"/g, '') ?? '')));
-        });
-    });
-}
 
 /** Loaded world name, or null when FRM is not answering. Only while no companion runs (src/watchsession.js). */
 export async function currentSession(host) {

@@ -1,7 +1,7 @@
 // What Satiscope needs outside itself, for the installer's setup step (scripts/setup.js): the game, the
 // Ficsit Remote Monitoring mod (installed through Satisfactory Mod Manager) and FRM's web server autostart.
 // Read-only helpers plus one pure ini edit; scripts/setup.js does the downloads and writes.
-import {readFileSync, existsSync, readdirSync} from 'node:fs';
+import {readFileSync, existsSync, readdirSync, realpathSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 
@@ -39,24 +39,42 @@ function steamFolder() {
     return steamDir;
 }
 
-/** Folders that hold a Satisfactory install (Steam and Epic). `steam`: where Steam itself is, which can be any folder. */
-export function findGameDirs(env = process.env, steam = env === process.env ? steamFolder() : null) {
-    const dirs = new Set();
+// Where Steam itself lives on Linux and Steam Deck: the usual install, its links, and the Flatpak.
+const LINUX_STEAM = ['.local/share/Steam', '.steam/steam', '.var/app/com.valvesoftware.Steam/.local/share/Steam'];
+
+const linkTarget = (dir) => {
+    try {
+        return realpathSync(dir);
+    } catch {
+        return dir;
+    }
+};
+
+/** Steam's library folders that may hold the game: each Steam install and what its libraryfolders.vdf lists. */
+export function steamLibraryDirs(env = process.env, steam = env === process.env ? steamFolder() : null, platform = process.platform) {
     const steamRoots = [env['ProgramFiles(x86)'] && path.join(env['ProgramFiles(x86)'], 'Steam'), env.ProgramFiles && path.join(env.ProgramFiles, 'Steam')].filter(Boolean);
+    if (platform === 'linux' && env.HOME) steamRoots.push(...LINUX_STEAM.map((r) => path.join(env.HOME, r)));
     if (steam && !steamRoots.some((r) => r.toLowerCase() === steam.toLowerCase())) steamRoots.push(steam);
-    for (const root of steamRoots) {
-        let libs = [root];
+    const libs = steamRoots.flatMap((root) => {
         try {
-            libs = [root, ...steamLibraries(readFileSync(path.join(root, 'steamapps', 'libraryfolders.vdf'), 'utf8'))];
-        } catch { /* no Steam here */
+            return [root, ...steamLibraries(readFileSync(path.join(root, 'steamapps', 'libraryfolders.vdf'), 'utf8'))];
+        } catch {
+            return [root]; // no list: at most Steam's own folder
         }
-        for (const lib of libs) {
-            try {
-                const acf = readFileSync(path.join(lib, 'steamapps', `appmanifest_${STEAM_APP_ID}.acf`), 'utf8');
-                const dir = acf.match(/"installdir"\s+"([^"]+)"/)?.[1];
-                if (dir) dirs.add(path.join(lib, 'steamapps', 'common', dir));
-            } catch { /* not in this library */
-            }
+    });
+    // ~/.steam/steam is a link to the install: the same library must not count twice.
+    return [...new Set(platform === 'linux' ? libs.map(linkTarget) : libs)];
+}
+
+/** Folders that hold a Satisfactory install (Steam and Epic). `steam`: where Steam itself is, which can be any folder. */
+export function findGameDirs(env = process.env, steam = env === process.env ? steamFolder() : null, platform = process.platform) {
+    const dirs = new Set();
+    for (const lib of steamLibraryDirs(env, steam, platform)) {
+        try {
+            const acf = readFileSync(path.join(lib, 'steamapps', `appmanifest_${STEAM_APP_ID}.acf`), 'utf8');
+            const dir = acf.match(/"installdir"\s+"([^"]+)"/)?.[1];
+            if (dir) dirs.add(path.join(lib, 'steamapps', 'common', dir));
+        } catch { /* not in this library */
         }
     }
     const epic = env.ProgramData && path.join(env.ProgramData, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');

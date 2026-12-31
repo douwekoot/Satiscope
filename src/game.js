@@ -7,14 +7,41 @@ import {STEAM_APP_ID, findGameDirs} from './deps.js';
 
 const GAME_EXE = /^FactoryGame.*-Win64-Shipping\.exe$/i;
 
-/** `unknown` is the answer when the process list cannot be read (default false; a guard passes true to stay safe). */
-export function gameRunning(unknown = false) {
+/**
+ * The game's processes as [{name, pid}], or null when they can't be listed. On Linux the game runs under Proton, so
+ * its process is found by the Windows path it was started with.
+ */
+export function gameProcesses({platform = process.platform, procDir = '/proc'} = {}) {
+    if (platform === 'linux') {
+        try {
+            return Promise.resolve(readdirSync(procDir).filter((n) => /^\d+$/.test(n)).flatMap((n) => {
+                try {
+                    const [exe] = readFileSync(path.join(procDir, n, 'cmdline'), 'utf8').split('\0');
+                    const name = exe.split(/[\\/]/).pop();
+                    return GAME_EXE.test(name) ? [{name, pid: Number(n)}] : [];
+                } catch {
+                    return []; // gone, or another user's
+                }
+            }));
+        } catch {
+            return Promise.resolve(null);
+        }
+    }
     return new Promise((resolve) => {
         execFile('tasklist.exe', ['/FO', 'CSV', '/NH'], {windowsHide: true, maxBuffer: 8 * 1024 * 1024}, (err, out) => {
-            if (err) return resolve(unknown);
-            resolve(String(out).split(/\r?\n/).some((l) => GAME_EXE.test(l.split(',')[0]?.replace(/"/g, '') ?? '')));
+            if (err) return resolve(null);
+            resolve(String(out).split(/\r?\n/)
+                .map((l) => l.split(',').map((c) => c.replace(/"/g, '')))
+                .filter(([name]) => GAME_EXE.test(name ?? ''))
+                .map(([name, pid]) => ({name, pid: Number(pid)})));
         });
     });
+}
+
+/** `unknown` is the answer when the process list cannot be read (default false; a guard passes true to stay safe). */
+export async function gameRunning(unknown = false, options) {
+    const processes = await gameProcesses(options);
+    return processes === null ? unknown : processes.length > 0;
 }
 
 /** { kind: 'steam' | 'epic', uri } for the installed game, or null (not found: the button is not offered). */
@@ -41,24 +68,24 @@ export function gameLauncher(env = process.env) {
 }
 
 /** Opens the launcher URL like a double click would. */
-export function launchGame(launcher = gameLauncher()) {
+export function launchGame(launcher = gameLauncher(), platform = process.platform) {
     if (!launcher) throw new Error('Satisfactory was not found on this PC.');
-    spawn('cmd.exe', ['/c', 'start', '', launcher.uri], {detached: true, stdio: 'ignore', windowsHide: true}).unref();
+    const [cmd, args] = platform === 'linux' ? ['xdg-open', [launcher.uri]] : ['cmd.exe', ['/c', 'start', '', launcher.uri]];
+    const child = spawn(cmd, args, {detached: true, stdio: 'ignore', windowsHide: true});
+    child.on('error', () => {}); // no opener: the button then does nothing rather than end the companion
+    child.unref();
     return launcher.kind;
 }
 
 /** Stops the running Satisfactory processes (force, with children). Resolves false when the game is not running. */
-export async function quitGame() {
-    const processes = await new Promise((resolve) => {
-        execFile('tasklist.exe', ['/FO', 'CSV', '/NH'], {windowsHide: true, maxBuffer: 8 * 1024 * 1024}, (err, out) => {
-            if (err) return resolve([]);
-            resolve(String(out).split(/\r?\n/)
-                .map((l) => l.split(',')[0]?.replace(/"/g, ''))
-                .filter((name) => name && GAME_EXE.test(name)));
-        });
-    });
+export async function quitGame({platform = process.platform, procDir, kill = process.kill.bind(process)} = {}) {
+    const processes = await gameProcesses({platform, procDir}) ?? [];
     if (!processes.length) return false;
-    await Promise.all(processes.map((name) => new Promise((resolve, reject) => {
+    if (platform === 'linux') {
+        for (const {pid} of processes) kill(pid, 'SIGKILL');
+        return true;
+    }
+    await Promise.all(processes.map(({name}) => new Promise((resolve, reject) => {
         execFile('taskkill.exe', ['/IM', name, '/T', '/F'], {windowsHide: true}, (err) => {
             if (err) return reject(err);
             resolve();

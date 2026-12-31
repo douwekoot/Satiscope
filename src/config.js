@@ -31,8 +31,16 @@ export const DEFAULTS = {
     plugins: {}, // plugins: checkList (fetch the curated list), items per plugin id (enabled, granted, settings); see src/plugins/host.js
 };
 
+/** %APPDATA%\Satiscope on Windows; $XDG_CONFIG_HOME/Satiscope or ~/.config/Satiscope on Linux, where Electron puts it too. */
+export function userDir(env = process.env, platform = process.platform) {
+    if (env.APPDATA) return path.join(env.APPDATA, 'Satiscope');
+    if (platform !== 'linux') return null;
+    const base = env.XDG_CONFIG_HOME || (env.HOME && path.join(env.HOME, '.config'));
+    return base ? path.join(base, 'Satiscope') : null;
+}
+
 // Per-user folder: settings file, window state, and the world map image the installer downloads.
-export const USER_DIR = process.env.APPDATA ? path.join(process.env.APPDATA, 'Satiscope') : null;
+export const USER_DIR = userDir();
 
 export function configPaths(explicit = process.env.SATISCOPE_CONFIG) {
     if (explicit) return [path.resolve(explicit)];
@@ -70,7 +78,7 @@ export function loadConfig(explicit) {
     };
 }
 
-/** Where settings changed in the app are saved: the file in use, else %APPDATA%\\Satiscope\\config.json (null off Windows). */
+/** Where settings changed in the app are saved: the file in use, else %APPDATA%\\Satiscope\\config.json (null without a per-user folder). */
 export function settingsFile(cfg) {
     return cfg?.file ?? (USER_DIR ? path.join(USER_DIR, 'config.json') : null);
 }

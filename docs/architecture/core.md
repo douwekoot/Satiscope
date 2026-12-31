@@ -67,6 +67,10 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   a save has no node purity). `save.js` `readNewestSave` parses once per file and mtime for layers, wires and facts, in a worker (`saveworker.js`) so the server never stalls.
 - `src/modinstall.js`: puts our own game mod into the Steam and Epic installs and takes it out (watcher, companion, setup, uninstaller). Out as soon as an update is waiting; `src/modfetch.js` downloads a newer signed mod (off until it has a key). See docs/satiscope-mod.md.
   Rules and reasons in `docs/satiscope-mod.md`, Automatic install. Never loosen them: a wrong mod stops the game from starting.
+- **Linux and Steam Deck (2.0, not tried on a real one):** `userDir` follows XDG, `steamLibraryDirs` knows the usual
+  and Flatpak Steam, `defaultSaveDir` reads the Proton prefix, and `src/game.js` finds the game in `/proc`, starts it
+  with `xdg-open` and can quit it. Still Windows only: mod install, autostart, alerts' toasts, stored tokens, the
+  installer and updater. No Linux package is built. Tests: `test/linux.test.js`.
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
   `src/save.js` builds the same shapes from a `.sav`
   (newest world save; skips `ServerManager*.sav`, falls back to the next of the newest 3 if one fails to parse).
@@ -79,7 +83,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   `last-states/*.static.json` and merged into save layers. A shown save gets the world's last Doctor and Sink figures
   (`asOf`). Settings > Cache (`POST /api/cache/clear`) deletes all of this and nothing else. Poll interval is 10 s by default (with push, FRM's push cycle sets the pace); offline
   probing retries every 2-10 s, so a loading world shows up within seconds.
-- `src/game.js`: game process check (`tasklist`) and launcher URL (Steam `steam://rungameid/526870`, Epic manifest
+- `src/game.js`: game process check (`tasklist`, on Linux `/proc`) and launcher URL (Steam `steam://rungameid/526870`, Epic manifest
   `AppName`); the server looks every 10 s while FRM is unreachable (`status.game`) and `POST /api/game/launch` starts it
   (the banner's Play Satisfactory button, only when the game is not running at all).
 - `src/server.js`: static pages plus `/api/static`, `/api/live`, `/api/status`, `/api/tips`, `/api/alerts`,

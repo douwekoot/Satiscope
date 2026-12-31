@@ -3,7 +3,7 @@
 // Map (steps 4-5):
 //   --port 8091        local web server on 127.0.0.1 (app at /). --no-serve disables it.
 //   --open             open the map in the default browser.
-//   --save-dir <dir>   where to look for .sav files when the game isn't running (default: LOCALAPPDATA).
+//   --save-dir <dir>   where to look for .sav files when the game isn't running (default: the game's save folder, on Linux its Proton one).
 // --demo: replay the recorded FRM data in test/fixtures (no game, any OS); no save fallback. See src/demo.js.
 // --demo-menu (with --demo): simulate the game running at its main menu, where FRM is unreachable.
 // --demo-alerts (with --demo): a looping script of problems (fuse, batteries, derailed train, full storage), each lasting two polls,
