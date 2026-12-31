@@ -6,6 +6,10 @@
 //    opens that link's copy of the keys, `edit` encrypts its changes. The relay gets `auth` only.
 //  - Data is encrypted with the key of its set (guest, friend, inventories) and signed by the host. The signed header is
 //    sent as it was signed and is never written out again.
+// The relay for sharing through satiscope.app (services/relay). null until it is deployed: sharing is then by tunnel only
+// and the app takes no such link.
+export const RELAY = null; // 'https://view.satiscope.app'
+
 export const PROTOCOL = 1;
 
 // Which set every part belongs to. A link gets the parts of its sets only.
@@ -175,7 +179,8 @@ const signed = (h, iv, ct) => concat(`satiscope-relay-part-v${PROTOCOL}\n${h}\n$
 
 /** One part, packed, encrypted with its set's key and signed: the message the host sends. */
 export async function sealPart({privateKey, key, shareId, part, v, seq, time, packed, save = false}) {
-    const h = JSON.stringify({p: PROTOCOL, s: shareId, part, set: PARTS[part], v, seq, time});
+    // `kept` is signed: it tells a reader that the relay holds this one, so nothing older may follow it.
+    const h = JSON.stringify({p: PROTOCOL, s: shareId, part, set: PARTS[part], v, seq, time, ...(save ? {kept: true} : null)});
     const {iv, ct} = await seal(key, packed, h);
     return frame({type: 'put', h, iv, sig: await sign(privateKey, signed(h, iv, ct)), save}, ct);
 }

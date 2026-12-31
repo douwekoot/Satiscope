@@ -3,7 +3,8 @@
 //
 // Rules, don't weaken:
 //  - Nothing is used that does not open with the link's keys and carry the host's signature.
-//  - A part older than one seen before is refused, also after a reload (`seen`).
+//  - A part older than one seen before is refused. After a reload the floor is the newest one the relay kept (`seen`):
+//    with the host's PC off it has nothing later than that.
 //  - What arrives is still somebody else's data: the caller cleans it (src/friendshape.js).
 import {CLOSE, b64u, linkSecrets, older, openAnswer, openKeys, openPart, random, sealEdit, shareIdOf} from './relayproto.js';
 
@@ -23,7 +24,7 @@ export function readRelayHash(hash) {
 export class RelayView {
     /**
      * @param relay the relay's address; h and t: the link; device: a random id this browser keeps
-     * @param seen part -> {v, seq}, what `onSeen` got before
+     * @param seen part -> {v, seq}, what `onSeen` got before: the newest kept parts
      * @param onPart (name, value) => void; onChange () => void when `state`, `host` or `link` changed
      */
     constructor({relay, h, t, device, seen = {}, onSeen = () => {}, onPart, onChange = () => {}, WebSocket = globalThis.WebSocket, now = Date.now}) {
@@ -33,6 +34,7 @@ export class RelayView {
         this.token = t;
         this.device = device;
         this.seen = {...seen};
+        this.newest = {}; // part -> {v, seq} of this run
         this.onSeen = onSeen;
         this.onPart = onPart;
         this.onChange = onChange;
@@ -138,10 +140,13 @@ export class RelayView {
 
     async #part(data) {
         const {header, value} = await openPart({pub: this.pub, keys: this.keys, shareId: this.shareId, data});
-        const before = this.seen[header.part];
+        const before = this.newest[header.part] ?? this.seen[header.part];
         if (header.v !== this.v || (before && older(header, before))) return;
-        this.seen[header.part] = {v: header.v, seq: header.seq};
-        this.onSeen(this.seen);
+        this.newest[header.part] = {v: header.v, seq: header.seq};
+        if (header.kept) {
+            this.seen[header.part] = this.newest[header.part];
+            this.onSeen(this.seen);
+        }
         if (!this.time || header.time > this.time) {
             this.time = header.time;
             this.at = this.now();

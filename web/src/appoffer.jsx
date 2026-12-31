@@ -1,5 +1,6 @@
 // Offers a friend to open the shared factory in the Satiscope app. The website's join page asks for it once per host
-// (site/join/join.js, app=1), and the page behind the link (src/share.js) leaves the link in this tab for one read.
+// (site/join/join.js, app=1), and the page behind the link (src/share.js) leaves the link in this tab for one read. The
+// viewer of satiscope.app sharing asks the same way (web/view/shim.js).
 import {useState} from 'react';
 import {Button, Flex, Modal, Typography} from 'antd';
 
@@ -7,9 +8,12 @@ const DOWNLOAD = 'https://github.com/douwekoot/Satiscope/releases/latest/downloa
 
 function readOffer() {
     try {
-        const {h, t} = JSON.parse(sessionStorage.getItem('satiscope.offer')) ?? {};
+        const {h, t, relay} = JSON.parse(sessionStorage.getItem('satiscope.offer')) ?? {};
         sessionStorage.removeItem('satiscope.offer');
-        return /^[\w-]{20,64}$/.test(t) ? `satiscope://join#${/^[\w-]{22}$/.test(h) ? `h=${h}&` : ''}to=${window.location.host}&t=${t}` : null;
+        const share = /^[\w-]{22}$/.test(h) ? `h=${h}&` : '';
+        // A link through satiscope.app names no host: the app asks the relay.
+        if (!/^[\w-]{20,64}$/.test(t) || (relay && !share)) return null;
+        return `satiscope://join#${share}${relay ? '' : `to=${window.location.host}&`}t=${t}`;
     } catch {
         return null;
     }

@@ -8,6 +8,7 @@ import {staticLayers} from './geometry.js';
 import {Doctor} from './doctor.js';
 import {saveNameOf} from './backups.js';
 import {FriendWorld, sharedId} from './friendworld.js';
+import {FriendRelay} from './friendrelay.js';
 import {chooseOwner, detectPlaying, listSaveWorlds, worldName} from './worlds.js';
 
 const SCAN_MS = 30000;
@@ -219,7 +220,8 @@ export class WorldViews {
             return;
         }
         this.opening?.close();
-        const f = this.opening = new FriendWorld(this.friends, id, {
+        const Kind = this.friends.items.get(id).relay ? FriendRelay : FriendWorld;
+        const f = this.opening = new Kind(this.friends, id, {
             listening: () => this.server.listening('live'),
             onChange: (what) => this.#fromFriend(f, what),
         });

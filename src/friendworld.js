@@ -81,7 +81,8 @@ export class FriendWorld {
     }
 
     // --- requests ---
-    #fetch(path, {method = 'GET', body = null, headers = {}, timeoutMs = 10000} = {}) {
+    /** One request to the host. src/friendrelay.js answers it from what satiscope.app sends instead. */
+    request(path, {method = 'GET', body = null, headers = {}, timeoutMs = 10000} = {}) {
         const {to} = this.item;
         if (!this.friends.hostOk(to)) throw new FriendError('closed', 'Not a tunnel address');
         const origin = this.friends.origin(to);
@@ -96,7 +97,7 @@ export class FriendWorld {
     async #redeem() {
         const {to} = this.item;
         const old = this.friends.sessions.get(this.id);
-        const r = await this.#fetch('/share/redeem', {
+        const r = await this.request('/share/redeem', {
             method: 'POST', body: JSON.stringify({t: await this.friends.token(this.id)}),
             headers: old?.host === to && old.cookie ? {Cookie: old.cookie} : {}, // takes its own place again
         });
@@ -116,7 +117,7 @@ export class FriendWorld {
         const send = async () => {
             if (this.friends.sessions.get(this.id)?.host !== this.item.to) await this.#login(); // the cookie is for one address
             const cookie = this.friends.sessions.get(this.id)?.cookie;
-            return this.#fetch(path, {...options, headers: {...options.headers, ...(cookie ? {Cookie: cookie} : null)}});
+            return this.request(path, {...options, headers: {...options.headers, ...(cookie ? {Cookie: cookie} : null)}});
         };
         const r = await send();
         if (r.status !== 401) return r;

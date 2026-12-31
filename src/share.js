@@ -29,7 +29,7 @@ import {MAX_BODY_BYTES} from './boardlimits.js';
 import {dpapiProtectAsync, dpapiUnprotectAsync} from './updater.js';
 import {DIRECTORY, MAX_ENTRIES, TUNNEL_HOST, buildRecord, hostKeys, keyOf, slotOf} from './directory.js';
 import {RelayShare} from './relayhost.js';
-import {linkSecrets} from './relayproto.js';
+import {RELAY, linkSecrets} from './relayproto.js';
 
 export const SHARE_DEFAULTS = {
     port: 8092, // the share listener (127.0.0.1)
@@ -42,8 +42,7 @@ export const SHARE_DEFAULTS = {
 
 // The website page that passes friends on to a tunnel (site/join/). null: links go straight to the tunnel.
 export const JOIN_PAGE = 'https://satiscope.app/join/';
-// The relay for sharing through satiscope.app (services/relay). null until it is deployed: sharing is then by tunnel only.
-export const RELAY = null; // 'https://view.satiscope.app'
+export {RELAY};
 const GUEST_EDIT_MS = 4 * 3600000; // over the relay sharing stays on, so guests' Edit Work ends by itself
 const SCOPES = ['read', 'board'];
 const COOKIE = '__Host-sc_share';

@@ -4,12 +4,13 @@
 import {RelayView, readRelayHash} from '../../src/relayview.js';
 import {b64u, random} from '../../src/relayproto.js';
 import {
-    cleanBoardKeys, cleanForecast, cleanHealth, cleanHistory, cleanHistoryInfo, cleanLive, cleanNotes, cleanPlugins,
-    cleanStatic, cleanStatus, text,
+    cleanBoardKeys, cleanForecast, cleanHealth, cleanHistoryInfo, cleanLive, cleanNotes, cleanPlugins, cleanStatic, cleanStatus,
+    text,
 } from '../../src/friendshape.js';
+import {liveWithInventories, mergeHistory} from '../../src/relayanswers.js';
 import {METRICS} from '../../src/metrics.js';
 import {checkNeeds, resourcesOf, whereItem} from '../../src/resources.js';
-import {querySeries} from '../demo/series.js';
+import {querySeries} from '../../src/series.js';
 
 const realFetch = window.fetch.bind(window);
 const FIRST_MS = 15000; // how long the first calls wait for the relay
@@ -33,6 +34,14 @@ const asked = readRelayHash(window.location.hash);
 if (asked) {
     keep('sv.link', asked);
     window.history.replaceState(null, '', window.location.pathname);
+    // Offer the Windows app once per host (web/src/appoffer.jsx reads it).
+    if (/Windows NT/.test(navigator.userAgent) && !read(`sv.offered.${asked.h}`)) {
+        keep(`sv.offered.${asked.h}`, 1);
+        try {
+            sessionStorage.setItem('satiscope.offer', JSON.stringify({...asked, relay: true}));
+        } catch { /* no storage: no offer */
+        }
+    }
 }
 const link = asked ?? read('sv.link');
 
@@ -57,9 +66,7 @@ function cleaned() {
     const health = cleanHealth(status.health, world);
     let live = null;
     if (parts.live) {
-        const inv = new Map((Array.isArray(parts.inv?.players) ? parts.inv.players : []).map((p) => [p?.name, p?.inv]));
-        const players = Array.isArray(parts.live.players) ? parts.live.players.map((p) => (inv.get(p?.name) ? {...p, inv: inv.get(p.name)} : p)) : [];
-        live = cleanLive({...parts.live, players}, world);
+        live = cleanLive(liveWithInventories(parts.live, parts.inv), world);
         if (live && parts.extra?.plugins) live.plugins = cleanPlugins(parts.extra.plugins);
     }
     const layers = cleanStatic(parts.static);
@@ -81,20 +88,6 @@ function statusNow() {
         last: live ? null : {time: c.status.time ?? view.time, world: c.world},
         game: null, shared: true,
     };
-}
-
-function history() {
-    const sets = [friend() ? parts.history31 : null, parts.history].filter(Boolean).map(cleanHistory);
-    const out = {t: [], series: Object.fromEntries(Object.keys(METRICS).map((k) => [k, []]))};
-    for (const [i, part] of sets.entries()) {
-        const until = sets[i + 1]?.t[0] ?? Infinity; // the finer day takes over from the month
-        part.t.forEach((t, at) => {
-            if (t >= until) return;
-            out.t.push(t);
-            for (const k of Object.keys(METRICS)) out.series[k].push(part.series[k]?.[at] ?? null);
-        });
-    }
-    return out;
 }
 
 const boardNow = () => {
@@ -203,11 +196,11 @@ async function answer(url, init) {
         case '/api/resources':
             return c.live ? resources(c.live, url.searchParams) : json({error: 'No live game data'}, 503);
         case '/api/history': {
-            const series = history();
+            const series = mergeHistory(parts, friend());
             return json(querySeries({series, metrics: METRICS}, url.searchParams, series.t.at(-1) ?? Date.now()));
         }
         case '/api/history/info':
-            return json(cleanHistoryInfo({...parts.history?.info, oldest: history().t[0]}));
+            return json(cleanHistoryInfo({...parts.history?.info, oldest: mergeHistory(parts, friend()).t[0]}));
         case '/api/refresh':
             return json({ok: true});
         default:

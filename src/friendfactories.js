@@ -1,21 +1,35 @@
 // Factories friends share with you, saved from their link so you can open them again (docs/sharing.md). The link's
 // token is encrypted for this Windows user; without that it lasts until the companion stops, and no endpoint gives it
 // back. Every request to a host goes to a tunnel address only. This file asks nothing but /share/me and reads a few
-// kilobytes at most; src/friendworld.js reads the factory of the one on show.
+// kilobytes at most; src/friendworld.js reads the factory of the one on show. A link through satiscope.app has no host
+// address: the relay is asked instead (src/friendrelay.js).
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {DIRECTORY, TUNNEL_HOST, readEntry, slotOf} from './directory.js';
 import {dpapiProtectAsync, dpapiUnprotectAsync} from './updater.js';
+import {RELAY, b64u, random} from './relayproto.js';
+import {probeRelay} from './relayreader.js';
 
 const MAX = 30;
 const FRESH_MS = 10000; // a second look within this time gets the last answer
+const SEEN_SAVE_MS = 60000;
 const LINK = /^(?:satiscope:\/\/join\/?|https:\/\/satiscope\.app\/join\/?)#([\w=&.:-]{20,300})$/;
 
-/** The parts of a friend link, or null. It may come from any website (satiscope://), so nothing else is accepted. */
-export function parseLink(link, hostOk = (h) => TUNNEL_HOST.test(h)) {
-    const m = LINK.exec(String(link ?? ''));
+/**
+ * The parts of a friend link, or null. It may come from any website (satiscope://), so nothing else is accepted.
+ * `relay`: the address of sharing through satiscope.app; its links name no tunnel.
+ */
+export function parseLink(link, hostOk = (h) => TUNNEL_HOST.test(h), relay = RELAY) {
+    const s = String(link ?? '');
+    const viewer = relay && s.startsWith(`${relay}/#`) ? s.slice(relay.length + 2) : null;
+    const m = viewer === null ? LINK.exec(s) : /^([\w=&-]{20,300})$/.exec(viewer);
     if (!m) return null;
     const q = new URLSearchParams(m[1]);
+    if (relay && !q.has('to') && (viewer !== null || s.startsWith('satiscope:'))) {
+        const [h, t] = [q.get('h') ?? '', q.get('t') ?? ''];
+        return /^[\w-]{22}$/.test(h) && /^[\w-]{43}$/.test(t) ? {h, to: null, t, relay: true} : null;
+    }
+    if (viewer !== null) return null;
     const [h, to, t] = ['h', 'to', 't'].map((k) => q.get(k) ?? '');
     if (!hostOk(to) || !/^[\w-]{20,64}$/.test(t) || (h && !/^[\w-]{22}$/.test(h))) return null;
     return {h: h || null, to, t};
@@ -39,7 +53,8 @@ export class FriendFactories {
     /** origin and hostOk are for tests only: they let a share port on this PC stand in for a tunnel. No setting reaches them. */
     constructor({file = null, directory = DIRECTORY, fetch = globalThis.fetch, now = Date.now,
                     protect = process.platform === 'win32' ? dpapiProtectAsync : null, unprotect = dpapiUnprotectAsync,
-                    origin = (to) => `https://${to}`, hostOk = (h) => TUNNEL_HOST.test(h)} = {}) {
+                    origin = (to) => `https://${to}`, hostOk = (h) => TUNNEL_HOST.test(h),
+                    relay = RELAY, WebSocket = globalThis.WebSocket} = {}) {
         this.file = file;
         this.directory = directory;
         this.fetch = fetch;
@@ -48,6 +63,9 @@ export class FriendFactories {
         this.unprotect = unprotect;
         this.origin = origin;
         this.hostOk = hostOk;
+        this.relay = relay;
+        this.WebSocket = WebSocket;
+        this.savedSeen = new Map(); // id -> when what was seen of a relay share was last written
         this.onChange = null; // a name, a state or the list itself changed (src/worldviews.js tells the pages)
         this.items = new Map(); // id -> {id, h, to, seq, name, addedAt, tokenEnc}
         this.tokens = new Map(); // id -> token, this run only
@@ -72,7 +90,8 @@ export class FriendFactories {
     }
 
     list() {
-        return [...this.items.values()].map((i) => ({id: i.id, name: i.name, host: i.to, addedAt: i.addedAt, state: this.states.get(i.id)?.state ?? null}));
+        const host = (i) => (i.relay ? 'satiscope.app' : i.to);
+        return [...this.items.values()].map((i) => ({id: i.id, name: i.name, host: host(i), addedAt: i.addedAt, state: this.states.get(i.id)?.state ?? null}));
     }
 
     #changed(id) {
@@ -98,9 +117,20 @@ export class FriendFactories {
         return this.#token(this.items.get(id));
     }
 
+    /** What was last kept of a relay share, so an older copy is not taken. Written now and then; `now` at once. */
+    saveSeen(id, seen, {now = false} = {}) {
+        const i = this.items.get(id);
+        if (!i) return;
+        i.seen = seen;
+        if (!now && this.now() - (this.savedSeen.get(id) ?? 0) < SEEN_SAVE_MS) return;
+        this.savedSeen.set(id, this.now());
+        this.#save();
+    }
+
     /** Look the host's address up. Answers 'gone', 'closed' or null as #resolve. */
     async locate(id) {
         const i = this.items.get(id);
+        if (i.relay) return null; // the link itself says where it is
         const to = i.to;
         const state = await this.#resolve(i);
         if (i.to !== to) this.#save();
@@ -134,7 +164,9 @@ export class FriendFactories {
         if (!i || (last && this.now() - last.at < FRESH_MS)) return last?.state ?? null;
         let state = await this.locate(id);
         let name = null;
-        if (!state) {
+        if (i.relay) {
+            ({state, name} = await probeRelay(this, id).catch(() => ({state: 'closed', name: null})));
+        } else if (!state) {
             state = 'closed';
             try {
                 if (!this.hostOk(i.to)) throw new Error('address');
@@ -161,20 +193,21 @@ export class FriendFactories {
 
     /** What a link holds, before anything is saved. */
     preview(link) {
-        const l = parseLink(link, this.hostOk);
+        const l = parseLink(link, this.hostOk, this.relay);
         if (!l) throw new RangeError('This link is incomplete. Ask the host for a new one.');
         const id = slotOf(l.t);
-        return {id, host: l.to, known: this.items.has(id), name: this.items.get(id)?.name ?? null};
+        return {id, host: l.relay ? 'satiscope.app' : l.to, known: this.items.has(id), name: this.items.get(id)?.name ?? null};
     }
 
     async add(link) {
         const {id, known} = this.preview(link);
         if (!known) {
             if (this.items.size >= MAX) throw new RangeError('Remove a shared factory first');
-            const {h, to, t} = parseLink(link, this.hostOk);
+            const {h, to, t, relay} = parseLink(link, this.hostOk, this.relay);
             this.tokens.set(id, t);
             const tokenEnc = this.protect ? await this.protect(t).catch(() => null) : null;
-            this.items.set(id, {id, h, to, seq: 0, name: 'Shared factory', addedAt: this.now(), ...(tokenEnc ? {tokenEnc} : null)});
+            const where = relay ? {relay: true, h, device: b64u(random(16)), seen: {}} : {h, to, seq: 0};
+            this.items.set(id, {id, ...where, name: 'Shared factory', addedAt: this.now(), ...(tokenEnc ? {tokenEnc} : null)});
             this.#save();
             this.#changed(id);
         }

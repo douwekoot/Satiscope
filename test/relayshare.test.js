@@ -8,6 +8,8 @@ import path from 'node:path';
 import {CompanionServer} from '../src/server.js';
 import {BoardStore} from '../src/board.js';
 import {RelayView, readRelayHash} from '../src/relayview.js';
+import {FriendFactories, parseLink} from '../src/friendfactories.js';
+import {FriendRelay} from '../src/friendrelay.js';
 import {CLOSE, b64u, linkSecrets, openAnswer, openKeys, openPart, random, sealEdit, unframe} from '../src/relayproto.js';
 import {FakeSocket, until, webSocketTo, world} from './helpers/relayfake.js';
 import {makeSnapshot} from './fixtures/load.js';
@@ -194,4 +196,70 @@ test('satiscope.app sharing: the reader the viewer uses follows the host, edits 
     gate.revoke(id);
     await until(() => view.state === 'gone', 'the revoke');
     assert.equal((await view.edit({})).status, 503);
+});
+
+test('satiscope.app sharing: the app keeps a link and shows the factory, also with the PC off', async (t) => {
+    const w = world({now: Date.now()});
+    const {srv, gate} = await companion(t, w);
+    await gate.start();
+    await connected(gate);
+    const {link} = await gate.createInvite({name: 'Kim', scope: 'board'});
+
+    assert.equal(parseLink(link, undefined, null), null, 'no link of this kind without a relay');
+    const {h, t: token} = readRelayHash(new URL(link).hash);
+    assert.deepEqual(parseLink(`satiscope://join#h=${h}&t=${token}`, undefined, RELAY), {h, to: null, t: token, relay: true});
+    assert.equal(parseLink(`https://evil.example/#h=${h}&t=${token}`, undefined, RELAY), null);
+
+    const friends = new FriendFactories({directory: null, relay: RELAY, WebSocket: webSocketTo(w), protect: null});
+    const added = await friends.add(link);
+    assert.equal(added.host, 'satiscope.app');
+    assert.equal(added.state, 'open');
+    assert.equal(added.name, 'World A');
+
+    const changes = [];
+    const factory = new FriendRelay(friends, added.id, {onChange: (what) => changes.push(what)});
+    t.after(() => factory.close());
+    await factory.open();
+    const view = factory.view();
+    assert.equal(view.friend.scope, 'board');
+    assert.equal(view.health.world, `shared:${added.id}`);
+    assert.ok(view.live.factories.length);
+    await until(() => factory.view().static.belts.length, 'the map');
+
+    const read = await factory.getBoard();
+    assert.equal(read.status, 200);
+    const posted = await factory.postBoard({set: {'sc-work-user': {rev: 0, value: [{key: 'k', text: 'from the app'}]}}});
+    assert.equal(posted.status, 200, JSON.stringify(posted.body));
+    assert.equal(gate.board.read('World A').keys['sc-work-user'].value[0].text, 'from the app');
+    assert.equal(factory.history(new URLSearchParams()) instanceof Promise, true);
+
+    await srv.close();
+    await until(async () => (await factory.tick(true), factory.view().from === 'last'), 'the last data');
+    assert.equal(factory.state, 'open');
+    assert.ok(factory.view().live.factories.length);
+
+    // A later start of the app: only what the relay kept is left, and that is taken.
+    const again = new FriendRelay(friends, added.id);
+    t.after(() => again.close());
+    await again.open();
+    assert.equal(again.view().from, 'last');
+});
+
+test('satiscope.app sharing: a reader takes the kept copy after the newer unkept one', async (t) => {
+    const w = world({now: Date.now()});
+    const {gate} = await companion(t, w);
+    await gate.start();
+    await connected(gate);
+    const {link} = await gate.createInvite({name: 'Kim'});
+    const {h, t: token} = readRelayHash(new URL(link).hash);
+    let seen = {};
+    const got = {};
+    const view = new RelayView({relay: RELAY, h, t: token, device: b64u(random(16)), onSeen: (s) => (seen = structuredClone(s)),
+        onPart: (name, value) => (got[name] = value), WebSocket: webSocketTo(w)});
+    t.after(() => view.close());
+    await view.start();
+    await until(() => got.live, 'the parts');
+    view.close();
+    const kept = w.ctx.storage.data.get('part:live');
+    assert.ok(seen.live.seq <= kept.seq, 'the floor is what the relay holds');
 });
