@@ -8,7 +8,7 @@ export default function GuestWelcome({world, scope, onOpen}) {
     return (
         <main style={{minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: C.ground}}>
             <section aria-labelledby="guest-welcome" style={{
-                width: '100%', maxWidth: 440, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 6,
+                width: '100%', maxWidth: 440, background: C.surface, border: `1px solid ${C.border}`,
                 padding: 24, display: 'flex', flexDirection: 'column', gap: 16,
             }}>
                 <div style={{display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600, color: C.text}}>

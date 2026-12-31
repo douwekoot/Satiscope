@@ -19,7 +19,7 @@ export default function GuestEnded({kind, world, updatedAt, onRetry, retrying}) 
     return (
         <main style={{minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: C.ground}}>
             <section aria-labelledby="guest-ended" style={{
-                width: '100%', maxWidth: 440, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 6,
+                width: '100%', maxWidth: 440, background: C.surface, border: `1px solid ${C.border}`,
                 padding: 24, display: 'flex', flexDirection: 'column', gap: 16,
             }}>
                 <div style={{display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600, color: C.text}}>
@@ -33,7 +33,7 @@ export default function GuestEnded({kind, world, updatedAt, onRetry, retrying}) 
                 </div>
                 <p style={{margin: 0, color: C.text2}}>{t.body}</p>
                 {kind === 'stopped' && (world || time) ? (
-                    <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, padding: 12, background: C.raised, border: `1px solid ${C.border}`, borderRadius: 4}}>
+                    <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, padding: 12, background: C.raised, border: `1px solid ${C.border}`}}>
                         {world ? <div><div style={fact}>World</div><div>{world}</div></div> : <div/>}
                         {time ? <div><div style={fact}>Last updated</div><div style={{fontVariantNumeric: 'tabular-nums'}}>{time}</div></div> : null}
                     </div>

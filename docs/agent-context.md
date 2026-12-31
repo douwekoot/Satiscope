@@ -35,6 +35,7 @@ Claude Code sessions that Douwe starts in a terminal run two hooks from `.claude
 
 Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or model per task; otherwise this split applies.
 
+- Send every task that fits to AGY, to save Claude usage: any edit except risky ones, which are security, data, git and releases. Claude checks the diff and commits (Douwe, 2026-12-31). This wins over the split below where they differ.
 - AGY on Gemini 4 Neon and Hydrogen: UI, design, mock-ups, UI ports, new-feature design, small isolated features and bounded core tasks with a written spec.
 - Claude: core, API, security, Multiplayer, data side, coupled work, tests, git and merges. Anything that needs deep knowledge of the codebase and roadmap goes to Claude, since Neon and Hydrogen fell short there.
 - Claude models by task: Sonnet 5.6 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes and repeated packets. Opus 5.6 advises only. See Automated cycle.
