@@ -30,6 +30,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - Factory Doctor: its own page, plus a part in each Overview factory window and the Dashboard list. Fixes give exact numbers. Belt and pipe limits are tagged Likely. Root causes are traced across factories. (2026-11-30)
 - Factory simulator: shown as a layer on the existing Map, not as a page of its own. (2026-12-22)
 - No telemetry in the desktop app and no visit counter on the website. Downloads come from GitHub's own counts, in the weekly summary. (2026-12-28)
+- The project's address is info@satiscope.app, on free plans: the domain's DNS and incoming mail at Cloudflare (Email Routing), sending through Brevo. The website stays on GitHub Pages. (2026-12-31)
 
 ## Design
 
@@ -65,6 +66,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - The Multiplayer page is three cards beside each other: Sharing (the switch, the way to friends as a small drawing, the options), Players and Friends as tables. No map, no shown link address, no tips. A Play time chart was turned down. (2026-12-29)
 - 2.0 adds sharing through satiscope.app's own server, where the share stays. It becomes the default, with Cloudflare or your own tunnel as options. A share stays viewable while the host's PC is off, from data stored on the server. The hosting cost is estimated before any build. Replaces "no relay" of 2026-12-12 and 2026-12-27. (2026-12-30)
 - That sharing runs on Cloudflare's free plan, encrypted on the host's PC, with the viewer at `view.satiscope.app`. The switch stays on across restarts with no auto-off, and switching it off removes the copy. Guest Edit still resets. Plan in [`relay-plan.md`](relay-plan.md). (2026-12-31)
+- The relay may be deployed to `view.satiscope.app`, which moves the domain's name servers to Cloudflare. (2026-12-31)
 
 ## Process
 
