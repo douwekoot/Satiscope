@@ -3,6 +3,7 @@
   "name": "satiscope-relay",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
+  "routes": [{"pattern": "view.satiscope.app", "custom_domain": true}],
   "workers_dev": false,
   "preview_urls": false,
   // No request logs: they would hold visitors' addresses.

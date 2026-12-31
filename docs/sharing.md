@@ -18,6 +18,33 @@ settings. A link always shows the world it was made for, whatever you pick or pl
 
 Links made before this change stay with the world they showed.
 
+## Sharing through satiscope.app
+
+**Not on yet.** It comes with a later version. Until then, sharing uses a tunnel as described below.
+
+Friends open the factory at `view.satiscope.app`, without a tunnel. It is the default for new shares. A tunnel can still be
+picked at **Sharing through > Change** while sharing is off.
+
+It differs from tunnel sharing:
+
+- With your PC off, friends see the last copy and its time. The Work list is then read only.
+- The switch stays on after a restart, and there is no auto-off.
+- Switching sharing off deletes the copy on the server. Cloudflare can keep a recoverable encrypted copy for up to 30 days.
+- The copy is also deleted 30 days after your PC last connected.
+- **Edit Work** for the link for everyone goes back to **View** after 4 hours or a restart.
+
+### What the server stores
+
+Your PC encrypts the factory data and the Work list before sending them, with keys that are in your links. The server,
+a Cloudflare Worker, stores them without being able to read them. Stored data is kept in the EU.
+
+It can see IP addresses, message sizes, times and how many are watching. It does not store IP addresses, and request logs
+are off. For each link it stores a fingerprint of its password, view or edit, the end date, when it was first opened and
+which devices use it. Friend names, settings, backups, saves, tokens and the map from your game files are not uploaded.
+
+Whoever controls `view.satiscope.app` could change the page to read keys. The encryption protects stored data and a
+broken-into server, not a dishonest operator.
+
 ## Turning it on
 <!-- search: enable start tunnel stop share -->
 

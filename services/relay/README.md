@@ -49,4 +49,22 @@ idle and can hibernate, so 2 hours of play use a few GB-seconds of the free 13,0
 
 ## Deploying
 
-Needs a Cloudflare account that holds `satiscope.app`, and the viewer's files. Steps follow with the viewer.
+Publishing is public, so it needs the owner's go-ahead. Once, by the owner:
+
+1. Make a free Cloudflare account and add `satiscope.app`.
+2. Before changing anything at Name.com, check that Cloudflare copied every DNS record: the four `A` records on
+   `satiscope.app`, the `CNAME` records on `www` and `docs` ([website notes](../../docs/website.md)), GitHub's
+   verification `TXT` record and any mail record. Set the website records to **DNS only**.
+3. At Name.com, set the name servers to the two Cloudflare shows. Check that the website and the docs still open.
+4. Make an API token from the **Edit Cloudflare Workers** template, for this account and `satiscope.app` only. Keep it
+   out of the repository.
+
+Then, with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` set:
+
+```sh
+npm run view:site                              # in the repo's root
+cd services/relay && npm ci && npm run deploy
+```
+
+After a check on `view.satiscope.app`, set `RELAY` in `src/relayproto.js` to `'https://view.satiscope.app'` and release.
+Until then the app offers tunnels only. A new viewer goes out with the same two commands.
