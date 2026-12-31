@@ -3,7 +3,7 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directories: [ /, /services/link-directory ]
+    directories: [ /, /services/link-directory, /services/relay ]
     target-branch: dev
     schedule:
       interval: weekly

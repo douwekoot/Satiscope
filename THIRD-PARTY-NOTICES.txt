@@ -1792,7 +1792,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-antd 6.7.4
+antd 6.7.5
 Licence: MIT
 
 MIT LICENSE

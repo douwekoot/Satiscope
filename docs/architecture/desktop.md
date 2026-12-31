@@ -54,6 +54,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   has its own lock; start the app, companion and watcher, then run the newer setup with the updater's flags and no
   `ELECTRON_RUN_AS_NODE`.
 - Signing: `release.yml` signs `v*` tags through SignPath once the repo variable `SIGNPATH_ORGANIZATION_ID` exists (`build-installer.js --prepare-signing`, then `--signed`). Policy and artifact configurations: `docs/code-signing.md`.
+- `package.json` `overrides` force patched build tools (tar, minimatch, semver) under electron-builder. node-gyp 12 cannot
+  download Node headers with tar 8, so a dependency that compiles native code would fail to build; none does today.
 - Installer (`npm run app:installer` = `scripts/build-installer.js`: electron-builder `--win dir`, then ISCC on
   `build/satiscope.iss`, version from package.json, e.g. 0.1.0-alpha.1): Inno Setup, per user, no admin; ticked tasks
   and the world/port page are remembered by Inno for the next install or update (silent: `/VERYSILENT`, `/World=`,
