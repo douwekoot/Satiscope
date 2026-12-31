@@ -58,6 +58,8 @@ export const STATIC_ENDPOINTS = [
 ];
 // What a page asks for by itself: it is told when one changed (the `changed` event).
 const PAGE_ENDPOINTS = ['getFluids', 'getCentralStorage', 'getPlayer', 'getProgression'];
+// source.fetch puts an answer that is one object in a list (src/source.js): these pages want the object itself.
+const one = (data) => Array.isArray(data) ? data[0] : data;
 // Map data only FRM has (a save lists none of it): kept per world for when the game is off.
 const STATIC_KEPT = ['getResourceNode', 'getPowerSlug', 'getArtifacts', 'getDropPod'];
 // After Play, the launcher may update the game before it starts: the button shows Starting for up to this long.
@@ -1190,7 +1192,7 @@ export class CompanionServer {
             if (!this.modFluids || now - this.modFluids.at > 5000) {
                 try {
                     const data = await this.fetchFn('getFluids', {host: this.frmHost, timeoutMs: 8000});
-                    this.modFluids = {at: now, data};
+                    this.modFluids = {at: now, data: one(data)};
                     this.fluidsResult = null; // new answer: walk the graph once
                 } catch {
                     if (!this.modFluids) return json(res, {error: 'Fluid data is not ready yet'}, 503);
@@ -1233,7 +1235,7 @@ export class CompanionServer {
                         this.fetchFn('getPlayer', {host: this.frmHost, timeoutMs: 5000}),
                         this.fetchFn('getCentralStorage', {host: this.frmHost, timeoutMs: 5000}),
                     ]);
-                    this.modInventory = {at: now, players, depot};
+                    this.modInventory = {at: now, players, depot: one(depot)};
                 } catch {
                     if (!this.modInventory) return json(res, {error: 'Inventory data is not ready yet'}, 503);
                 }
@@ -1270,7 +1272,7 @@ export class CompanionServer {
             if (!this.modProgression || now - this.modProgression.at > 5000) {
                 try {
                     const data = await this.fetchFn('getProgression', {host: this.frmHost, timeoutMs: 5000});
-                    this.modProgression = {at: now, data};
+                    this.modProgression = {at: now, data: one(data)};
                 } catch {
                     if (!this.modProgression) return json(res, {error: 'Progression data is not ready yet'}, 503);
                 }

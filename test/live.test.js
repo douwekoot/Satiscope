@@ -300,6 +300,15 @@ test('a change in the mod reaches an open page without waiting for the next poll
         mod.set('getFluids', {});
         await until(() => page.of('changed').some((c) => c.endpoints.includes('getFluids')), 'the page hears about fluids', 3000);
 
+        // These three answers are one object, not a list: the pages still get what is in them.
+        mod.set('getFluids', {Buffers: [{ID: 'Buffer1', FluidClass: 'Desc_Water_C', Content: 100, Capacity: 400}]});
+        mod.set('getCentralStorage', {Researched: true, Built: true, Items: []});
+        mod.set('getProgression', {SpaceElevator: {CurrentPhase: {Number: 3}, Parts: []}});
+        const page3 = async (name) => (await (await fetch(`http://127.0.0.1:${port}/api/${name}`)).json());
+        await until(async () => (await page3('fluids')).buffers?.length === 1, 'the fluid buffer reaches its page', 8000);
+        await until(async () => (await page3('inventory')).depot?.researched === true, 'the Depot reaches its page', 8000);
+        await until(async () => (await page3('progression')).spaceElevator, 'the Space Elevator reaches its page', 8000);
+
         // The game is closed: the companion notices long before the next poll is due.
         await mod.close();
         closed = true;

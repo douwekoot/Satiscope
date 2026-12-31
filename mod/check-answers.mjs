@@ -59,7 +59,9 @@ async function main() {
     );
 
     let failed = 0;
-    for (const endpoint of info.endpoints) {
+    // getChanges is the long poll, not data: it has no fields to check (mod/game-test.mjs changes tests it).
+    const endpoints = info.endpoints.filter((e) => e !== 'getChanges');
+    for (const endpoint of endpoints) {
         if (typeof endpoint !== 'string' || !SAFE_ENDPOINT.test(endpoint)) {
             console.error(`${String(endpoint)}: invalid endpoint name`);
             failed++;
@@ -99,10 +101,10 @@ async function main() {
     }
 
     if (failed > 0) {
-        console.error(`\n${failed} of ${info.endpoints.length} endpoint(s) failed.`);
+        console.error(`\n${failed} of ${endpoints.length} endpoint(s) failed.`);
         process.exit(1);
     }
-    console.log(`\nAll ${info.endpoints.length} endpoint(s) passed.`);
+    console.log(`\nAll ${endpoints.length} endpoint(s) passed.`);
 }
 
 main();

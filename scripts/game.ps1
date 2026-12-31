@@ -27,11 +27,16 @@ function Get-State {
 function Say($m) { if ($DryRun) { Write-Output "[dry run] $m" } else { Write-Output $m } }
 
 function Send-Esc {
-  Add-Type -AssemblyName System.Windows.Forms
-  Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
+  Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, System.UIntPtr e);'
+  # A background process may not take the foreground until it has sent a key: tap Alt first.
+  [W.U]::keybd_event(0x12, 0, 0, [System.UIntPtr]::Zero)
+  [W.U]::keybd_event(0x12, 0, 2, [System.UIntPtr]::Zero)
   [void][W.U]::SetForegroundWindow($proc.MainWindowHandle)
   Start-Sleep -Milliseconds 400
-  [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+  if ([W.U]::GetForegroundWindow() -ne $proc.MainWindowHandle) { throw 'Could not bring the game to the front: no key sent.' }
+  [W.U]::keybd_event(0x1B, 1, 0, [System.UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 150
+  [W.U]::keybd_event(0x1B, 1, 2, [System.UIntPtr]::Zero)
 }
 
 $state = Get-State
