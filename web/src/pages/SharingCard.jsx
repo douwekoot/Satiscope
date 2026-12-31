@@ -1,5 +1,6 @@
 // Sharing on the Multiplayer page: the state (useSharing) and two cards. ShareCard has the one switch (share port and
 // tunnel together), the way from this PC to friends, the link for everyone and the options; FriendsCard the invite links.
+// The way is a tunnel or, once there is a relay (info.relayAvailable), satiscope.app.
 // Each world has its own state: `world` goes along with every request, so a click never lands on another world.
 // Reads GET /api/share?world= (every 5 s while on, 15 s while off); changes go through POST /api/share/*. Errors come as {error}.
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -129,7 +130,7 @@ export function useSharing(world) {
         setNow(Date.now());
     }).catch(() => setErr(NO_ANSWER)), [world]);
 
-    const starting = info?.tunnel?.state === 'starting';
+    const starting = info?.tunnel?.state === 'starting' || (on && info.via === 'relay' && info.relay.state === 'connecting');
     useEffect(() => {
         load();
         const t = setInterval(load, starting ? 1000 : on ? 5000 : 15000);
@@ -155,7 +156,7 @@ export function useSharing(world) {
     const cf = useCloudflared({
         onInstalled: async () => {
             await checkTunnel();
-            if (on && !info.address) await startTunnel(); // it was the missing step
+            if (on && info.via !== 'relay' && !info.address) await startTunnel(); // it was the missing step
         },
         onRemoved: load,
     });
@@ -171,7 +172,8 @@ export function useSharing(world) {
         else checkTunnel().finally(() => setLooking(false));
     }, [info, checkTunnel]);
 
-    const address = on ? info.address : null;
+    // Is there something for a link to lead to? Through satiscope.app the address is always there.
+    const address = !on ? null : info.via === 'relay' ? 'relay' : info.address;
 
     // "Copy link" gives the same link again; "Make new link" replaces it and the old one stops working.
     const getLink = (inv, what) => post(`/api/share/${what}`, {world, id: inv.id})
@@ -194,10 +196,17 @@ export function useSharing(world) {
         else if (['running', 'starting'].includes(info.tunnel?.state)) await act('/api/share/tunnel', {action: 'stop'});
         return true;
     };
+    /* `way`: 'relay' (satiscope.app), or a tunnel with `url` as your own address ('' for Cloudflare's). */
+    const saveWay = async (way, url) => {
+        const via = way === 'relay' ? 'relay' : 'tunnel';
+        if (info.relayAvailable && info.via !== via && !await act('/api/share/options', {via})) return false;
+        if (way === 'relay') return true;
+        return info.relayAvailable && url === own ? true : saveAddress(url);
+    };
+    const own = info?.address && !info.addressFromTunnel ? info.address : '';
 
     return {
-        world, info, now, on, address, looking, switching, cf, act, apply, copy, getLink, toggle, startTunnel, saveAddress,
-        own: info?.address && !info.addressFromTunnel ? info.address : '',
+        world, info, now, on, address, own, looking, switching, cf, act, apply, copy, getLink, toggle, startTunnel, saveWay,
         failed: (!info && err) || (!cf.info && cf.loadErr) || null,
         ready: !!info && !!cf.info,
         retry: () => {
@@ -209,6 +218,10 @@ export function useSharing(world) {
 
 /* What the tunnel step of the drawing says, and what helps: {text, bad, act}. */
 function tunnelState({info, on, address, looking, cf}) {
+    if (info.via === 'relay') {
+        if (!on) return {};
+        return info.relay.state === 'on' ? {open: true} : {text: 'Connecting', bad: !!info.relay.error};
+    }
     const t = info.tunnel || {};
     if (cf.info.busy === 'downloading') return {text: 'Installing', act: 'progress'};
     if (cf.info.busy === 'removing') return {text: 'Removing'};
@@ -222,10 +235,9 @@ function tunnelState({info, on, address, looking, cf}) {
     return {bad: true, text: 'Stopped', act: 'start'};
 }
 
-const NODES = [['device-desktop', 'Your PC'], ['cloud', 'Tunnel'], ['users', 'Friends']];
-
-/** The way from this PC through the tunnel to friends: filled as far as it works. */
-function Route({on, step}) {
+/** The way from this PC through the tunnel or satiscope.app to friends: filled as far as it works. */
+function Route({on, step, middle}) {
+    const NODES = [['device-desktop', 'Your PC'], ['cloud', middle], ['users', 'Friends']];
     const lit = [on, step.open, step.open];
     return (
         <div className="shroute">
@@ -263,34 +275,40 @@ function AddressModal({title, label, placeholder, value = '', onSave, onClose}) 
     );
 }
 
-/** Which tunnel friends come through: Cloudflare's, or an address of your own. */
+/** The way friends come in: satiscope.app (once there is a relay), Cloudflare's tunnel, or an address of your own. */
 function TunnelModal({s, onClose}) {
-    const {cf, own} = s;
-    const [kind, setKind] = useState(own ? 'own' : 'cf');
+    const {cf, own, on, info} = s;
+    const relayed = info.via === 'relay';
+    const [kind, setKind] = useState(relayed ? 'relay' : own ? 'own' : 'cf');
     const [url, setUrl] = useState(own);
     const [busy, setBusy] = useState(false);
     const want = kind === 'own' ? url.trim() : '';
     const save = async () => {
         setBusy(true);
-        if (await s.saveAddress(want)) onClose();
+        if (await s.saveWay(kind, want)) onClose();
         else setBusy(false);
     };
     const inst = cf.info.installed;
     return (
-        <Modal open centered width={480} title="Tunnel" onCancel={onClose} okText="Save" onOk={save} confirmLoading={busy}
-               okButtonProps={{disabled: want === own || (kind === 'own' && !want)}} cancelButtonProps={{type: 'text'}}>
+        <Modal open centered width={480} title={info.relayAvailable ? 'Sharing through' : 'Tunnel'} onCancel={onClose} okText="Save" onOk={save}
+               confirmLoading={busy} cancelButtonProps={{type: 'text'}}
+               okButtonProps={{disabled: kind === 'relay' ? relayed : (kind === 'own' && !want) || (!relayed && want === own)}}>
             <Flex vertical gap={12}>
+                {info.relayAvailable ? (
+                    <Radio checked={kind === 'relay'} disabled={on && !relayed} onChange={() => setKind('relay')}>satiscope.app</Radio>
+                ) : null}
                 <Flex justify="space-between" align="center">
-                    <Radio checked={kind === 'cf'} onChange={() => setKind('cf')}>Cloudflare Tunnel{inst ? <span className="sub num"> {inst.version}</span> : null}</Radio>
+                    <Radio checked={kind === 'cf'} disabled={on && relayed} onChange={() => setKind('cf')}>Cloudflare Tunnel{inst ? <span className="sub num"> {inst.version}</span> : null}</Radio>
                     {inst ? <Button size="small" disabled={!!cf.info.busy} onClick={cf.confirmRemove}>Remove</Button> : null}
                 </Flex>
-                <Radio checked={kind === 'own'} onChange={() => setKind('own')}>Your own tunnel</Radio>
+                <Radio checked={kind === 'own'} disabled={on && relayed} onChange={() => setKind('own')}>Your own tunnel</Radio>
                 {kind === 'own' ? (
                     <>
                         <Input value={url} placeholder="https://" aria-label="Address of your own tunnel" onChange={(e) => setUrl(e.target.value)}/>
                         <Typography.Text type="secondary">Point it at http://127.0.0.1:{s.info.options.port}</Typography.Text>
                     </>
                 ) : null}
+                {info.relayAvailable && on ? <Typography.Text type="secondary">Turn sharing off to switch between satiscope.app and a tunnel.</Typography.Text> : null}
             </Flex>
         </Modal>
     );
@@ -324,7 +342,10 @@ export function ShareCard({s}) {
     const step = tunnelState(s);
     const o = info.options || {};
     const {discord} = info;
-    const why = cf.error || (step.overdue || (step.act === 'start' && info.tunnel?.message !== PLAIN_STOP) ? info.tunnel.message : null);
+    const relayed = info.via === 'relay';
+    const why = relayed ? info.relay.error
+        : cf.error || (step.overdue || (step.act === 'start' && info.tunnel?.message !== PLAIN_STOP) ? info.tunnel.message : null);
+    const way = relayed ? 'satiscope.app' : s.own ? (info.relayAvailable ? 'Your own tunnel' : 'Your own') : 'Cloudflare';
     const saveDiscord = (url) => act('/api/share/discord', {url}, url ? 'Discord address saved' : 'Discord address removed');
     return (
         <Card size="small" title="Sharing" extra={(
@@ -333,7 +354,7 @@ export function ShareCard({s}) {
                 <Switch aria-label="Share with friends" checked={on} loading={s.switching} onChange={s.toggle}/>
             </Flex>
         )}>
-            <div className="shpart"><Route on={on} step={step}/></div>
+            <div className="shpart"><Route on={on} step={step} middle={relayed ? 'satiscope.app' : 'Tunnel'}/></div>
             {step.act || why ? (
                 <div className="shpart">
                     {step.act === 'progress' ? <CloudflaredProgress progress={cf.info.progress}/> : null}
@@ -366,17 +387,19 @@ export function ShareCard({s}) {
                 <Row label="Show inventories">
                     <Switch size="small" aria-label="Show inventories" checked={!!o.showInventory} onChange={(v) => act('/api/share/options', {showInventory: v})}/>
                 </Row>
-                <Row label="Turn off after">
-                    <Select size="small" variant="borderless" aria-label="Turn off after" value={o.autoOffHours ?? 0} popupMatchSelectWidth={false}
-                            options={HOURS.map(([value, label]) => ({value, label}))} onChange={(v) => act('/api/share/options', {autoOffHours: v})}/>
-                </Row>
+                {relayed ? null : (
+                    <Row label="Turn off after">
+                        <Select size="small" variant="borderless" aria-label="Turn off after" value={o.autoOffHours ?? 0} popupMatchSelectWidth={false}
+                                options={HOURS.map(([value, label]) => ({value, label}))} onChange={(v) => act('/api/share/options', {autoOffHours: v})}/>
+                    </Row>
+                )}
                 <Row label="Discord alerts">
                     {discord?.lastError ? <span role="alert"><ExclamationCircleFilled className="attn" aria-hidden="true"/> {discord.lastError}</span> : discord?.set ? 'On' : null}
                     {discord?.set ? <Button size="small" onClick={() => saveDiscord(null)}>Remove</Button>
                         : <Button size="small" onClick={() => setOpen('discord')}>Set up</Button>}
                 </Row>
-                <Row label="Tunnel">
-                    {s.own ? 'Your own' : 'Cloudflare'}
+                <Row label={info.relayAvailable ? 'Sharing through' : 'Tunnel'}>
+                    {way}
                     <Button size="small" onClick={() => setOpen('tunnel')}>Change</Button>
                 </Row>
             </div>
