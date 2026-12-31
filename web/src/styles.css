@@ -2002,7 +2002,7 @@ html.electron #root {
     margin: 0 8px 4px;
     padding: 4px 12px;
     border: 0;
-    border-radius: 4px;
+    border-radius: 6px;
     background: transparent;
     color: var(--text3);
     font: inherit;
@@ -2372,7 +2372,7 @@ html.overlay, html.overlay body, html.overlay #root {
 }
 
 .mmroot.square {
-    border-radius: 6px;
+    border-radius: 0;
 }
 
 .mmmap {

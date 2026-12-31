@@ -234,7 +234,7 @@ export function ManageNetworks({open, onClose, N, S, ctx, message, flyTo, resolv
                           ) : (
                               <Flex vertical gap={6} style={{minWidth: 0}}>
                                   <Flex align="center" gap={8}><span
-                                      style={{width: 18, height: 4, borderRadius: 2, background: n.color, flex: 'none'}}/><b
+                                      style={{width: 18, height: 4, borderRadius: 0, background: n.color, flex: 'none'}}/><b
                                       style={{fontWeight: 500}}>{n.name || `${NET_LAYERS[n.layer]} network`}</b><Typography.Text
                                       type="secondary"
                                       style={{fontSize: 12}}>{NET_LAYERS[n.layer]}{n.custom ? ' · Custom' : ''}</Typography.Text></Flex>

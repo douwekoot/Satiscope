@@ -168,7 +168,7 @@ function Swatches({value, onChange}) {
                         style={{
                             width: 24,
                             height: 24,
-                            borderRadius: 4,
+                            borderRadius: 0,
                             border: `1px solid ${C.line}`,
                             background: col,
                             cursor: 'pointer',
