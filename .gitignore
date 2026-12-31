@@ -48,3 +48,6 @@ build/mod/
 
 # Scratch screenshots
 .shots/
+
+# Wrangler local state (services/relay)
+.wrangler/
