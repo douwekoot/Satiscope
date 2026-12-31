@@ -246,13 +246,14 @@ test('sockets that prove nothing are limited and dropped', async () => {
         idle.push(new FakeSocket(w.ctx));
         await w.share.connect(idle[i], {role: 'view', shareId: host.shareId});
     }
-    assert.equal(idle[9].code, null);
-    assert.equal(idle[10].code, CLOSE.busy);
+    assert.equal(idle[0].code, CLOSE.busy); // the oldest made room, so nobody can hold the others off
+    assert.equal(idle[1].code, null);
+    assert.equal(idle[10].code, null);
     w.clock.t += PENDING_MS + 1;
     const next = new FakeSocket(w.ctx);
     await w.share.connect(next, {role: 'view', shareId: host.shareId});
     assert.equal(next.code, null);
-    assert.equal(idle[0].code, CLOSE.refused);
+    assert.equal(idle[1].code, CLOSE.refused);
     await w.share.message(next, JSON.stringify({type: 'edit'}));
     assert.equal(next.code, CLOSE.refused);
 });

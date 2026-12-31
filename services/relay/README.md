@@ -22,7 +22,7 @@ the last copy. The protocol is `src/relayproto.js`, shared with the companion an
 | Friend links and the link for everyone | 20 |
 | One message | 2 MB |
 | Kept per share | 8 MB |
-| Sockets that have not proved anything | 10 per share, 10 seconds |
+| Sockets that have not proved anything | 10 per share, 10 seconds; the oldest makes room for a new one |
 | Messages from a host | 20 a second |
 | Changes to the Work list | 1 a second per share |
 | Connections per address | 60 a minute, per Cloudflare location |

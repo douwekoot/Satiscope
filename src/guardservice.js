@@ -74,10 +74,11 @@ export function installGuard(command, {env = process.env, run = systemctl, enabl
     const extra = env.XDG_CONFIG_HOME ? {XDG_CONFIG_HOME: env.XDG_CONFIG_HOME} : {};
     const text = guardUnit({argv: command.argv, env: {...command.env, ...extra}}, script, path.join(data, FOLDER_LIST));
     const had = read(unit);
-    if (had === text && !enable) return true;
+    // Also when the service stays as it is: a new version's script, or one that was deleted.
     mkdirSync(data, {recursive: true});
+    if (read(script) !== cleanupScript()) writeFileSync(script, cleanupScript());
+    if (had === text && !enable) return true;
     mkdirSync(path.dirname(unit), {recursive: true});
-    writeFileSync(script, cleanupScript());
     writeFileSync(unit, text);
     try {
         run('daemon-reload');

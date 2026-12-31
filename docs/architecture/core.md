@@ -26,7 +26,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   `src/modfeed.js` `ModFeed` long-polls `/getChanges` with its own request, outside the queue that would block behind
   a waiting one. The poller reads only the named endpoints and lays them over the last snapshot (`via: 'push'`, so
   history spacing stays). Whole snapshots are at least 1 s apart, and 30 times their own processing time, so a large
-  factory costs little. Trains, players and vehicles also go out on their own every 0.5 s (`move`). The server drops
+  factory costs little. Trains, players and vehicles also go out on their own every 0.5 s (`move`); a slower snapshot takes
+  the newest answer for them, never its own older one. The server drops
   its cached figures for changed fluids, inventory and progression and tells pages (`changed`, `endpointsChanged`);
   changed static layers are reloaded at most every 30 s. Tested against a stand-in (`test/helpers/fakemod.js`,
   `test/live.test.js`), not yet against the game.

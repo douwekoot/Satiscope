@@ -5,6 +5,12 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Windows and partly fixed bugs stay; git history has the rest.
 
+- 2026-12-31 | Progression | Read from a save, Magnetic Field Generator and Assembly Director System swapped their delivered counts | fixed, not yet tried with a save
+- 2026-12-31 | Live data (mod) | A slow update could put trains, players and vehicles back where they were and record wrong truck round trips | fixed, not yet tried in the game
+- 2026-12-31 | Map (mod) | A belt, pipe or cable built while the map lines reloaded stayed off the map | fixed, not yet tried in the game
+- 2026-12-31 | Sharing (satiscope.app) | A link removed while sharing was off kept the keys that open later data | fixed, the relay is not deployed yet
+- 2026-12-31 | Sharing (satiscope.app) | Anyone with a share's name could keep its PC and friends from connecting | fixed, the relay is not deployed yet
+- 2026-12-31 | Mod (Linux) | A deleted or older clean-up script was never written again | fixed, not yet tried on real Linux
 - 2026-12-31 | Tabs (game test 1) | "The icons still dont work, even when max amount of favs is selected" (Douwe's note; which icons still to be confirmed) | open
 - 2026-12-30 | Live data (mod) | Drop pods, slugs and artifacts stayed listed as failed (HTTP 503) after loading a world, until the map layers were next refreshed | open
 - 2026-12-29 | Sharing | Links didn't open: Cloudflare publishes new tunnel addresses up to 20 minutes late, and the app showed the link as working | the app now waits for the address, not yet tried on Windows; the delay itself is Cloudflare's (cloudflared issue 1835)

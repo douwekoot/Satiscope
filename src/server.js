@@ -599,6 +599,8 @@ export class CompanionServer {
         if (this.linesTimer) return;
         this.linesTimer = setTimeout(() => {
             this.linesTimer = null;
+            // A reload under way may have read the changed lines already: look again after it.
+            if (this.staticLoading) return void this.staticLoading.catch(() => {}).then(() => this.#linesChanged());
             // Nothing to do without an open map or a friend: the next request finds the copy expired.
             if (!this.online || (!this.listening('static') && !this.share?.on)) this.staticAt = 0;
             else this.refreshStatic().catch(() => {});

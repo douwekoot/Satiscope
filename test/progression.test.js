@@ -10,8 +10,8 @@ test('shapeProgression normalizes a mod getProgression payload with real phase 4
             TargetPhase: {Number: 4, Name: 'Propulsion', LastTier: 8},
             Completed: false,
             Parts: [
-                {ClassName: 'Desc_SpaceElevatorPart_6_C', Name: 'Assembly Director System', Needed: 500, Delivered: 100, Remaining: 400},
-                {ClassName: 'Desc_SpaceElevatorPart_7_C', Name: 'Magnetic Field Generator', Needed: 500, Delivered: 500, Remaining: 0},
+                {ClassName: 'Desc_SpaceElevatorPart_6_C', Name: 'Magnetic Field Generator', Needed: 500, Delivered: 100, Remaining: 400},
+                {ClassName: 'Desc_SpaceElevatorPart_7_C', Name: 'Assembly Director System', Needed: 500, Delivered: 500, Remaining: 0},
                 {ClassName: 'Desc_SpaceElevatorPart_8_C', Name: 'Thermal Propulsion Rocket', Needed: 250, Delivered: 50, Remaining: 200},
                 {ClassName: 'Desc_SpaceElevatorPart_9_C', Name: 'Nuclear Pasta', Needed: 100, Delivered: 10, Remaining: 90},
             ],
@@ -67,7 +67,7 @@ test('shapeProgression normalizes a mod getProgression payload with real phase 4
     };
     const out = shapeProgression(raw, {
         source: 'mod',
-        rates: {'Assembly Director System': 4, 'Motor': 10},
+        rates: {'Magnetic Field Generator': 4, 'Motor': 10},
         have: {SAM: 25},
     });
     assert.equal(out.source, 'mod');

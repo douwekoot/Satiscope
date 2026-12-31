@@ -7,6 +7,7 @@ import {EventEmitter} from 'node:events';
 import {ModFeed} from '../src/modfeed.js';
 import {Poller} from '../src/poller.js';
 import {startCore} from '../src/core.js';
+import {CompanionServer} from '../src/server.js';
 import {fetchEndpoint} from '../src/frm.js';
 import {createFakeMod} from './helpers/fakemod.js';
 
@@ -145,6 +146,63 @@ test('what moves is also read on its own, between snapshots', async () => {
     } finally {
         poller.stop();
     }
+});
+
+test('a slow cycle does not put a train back where it was before the last move', async () => {
+    let release = null;
+    let hold = false;
+    const version = {getSessionInfo: 0, getTrains: 0, getFactory: 0};
+    const fetchFn = async (e) => {
+        const answer = e === 'getSessionInfo' ? [{SessionName: 'W'}] : [{ID: e, v: version[e]}];
+        if (e === 'getFactory' && hold) await new Promise((resolve) => (release = resolve));
+        return answer;
+    };
+    const {poller, changes} = rig({fetchFn});
+    const snapshots = [];
+    const moves = [];
+    poller.on('snapshot', (s) => snapshots.push(s));
+    poller.on('move', (data) => moves.push(data));
+    poller.start();
+    try {
+        await until(() => snapshots.length === 1, 'the first poll');
+        hold = true;
+        version.getTrains = 1;
+        changes.emit('changed', ['getTrains', 'getFactory']);
+        await until(() => release, 'the merge waits on the factory, with the trains already read', 1000);
+        const seen = moves.length;
+        version.getTrains = 2;
+        changes.emit('changed', ['getTrains']);
+        await until(() => moves.slice(seen).some((m) => m.getTrains[0].v === 2), 'the newer move', 1000);
+        hold = false;
+        release();
+        await until(() => snapshots.length >= 2, 'the merged snapshot', 1000);
+        assert.equal(snapshots[1].data.getTrains[0].v, 2);
+    } finally {
+        hold = false;
+        release?.();
+        poller.stop();
+    }
+});
+
+test('a line built while the lines reload is read after that reload', async (t) => {
+    let belts = 0;
+    let release = null;
+    const fetchFn = async (e) => {
+        if (e === 'getBelts') belts++;
+        if (e === 'getPipes' && !release) await new Promise((resolve) => (release = resolve));
+        return [];
+    };
+    const srv = new CompanionServer({port: 0, fetchFn, staticLiveMs: 0});
+    t.after(() => srv.close());
+    srv.online = true;
+    srv.listening = () => true;
+    srv.endpointsChanged(['getBelts']);
+    await until(() => release, 'the first reload', 1000);
+    srv.endpointsChanged(['getBelts']);
+    await sleep(20);
+    assert.equal(belts, 1);
+    release();
+    await until(() => belts === 2, 'the second reload', 1000);
 });
 
 test('another world is read in full, never laid over the one before', async () => {

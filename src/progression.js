@@ -20,7 +20,7 @@ export const PHASE_COSTS = {
 
 // The parts by class name, so a save reads right without the game's Docs file.
 const PART_NAMES = Object.fromEntries(['Smart Plating', 'Versatile Framework', 'Automated Wiring', 'Modular Engine', 'Adaptive Control Unit',
-    'Assembly Director System', 'Magnetic Field Generator', 'Thermal Propulsion Rocket', 'Nuclear Pasta', 'Biochemical Sculptor',
+    'Magnetic Field Generator', 'Assembly Director System', 'Thermal Propulsion Rocket', 'Nuclear Pasta', 'Biochemical Sculptor',
     'Ballistic Warp Drive', 'AI Expansion Server'].map((name, i) => [`Desc_SpaceElevatorPart_${i + 1}_C`, name]));
 
 export const PHASE_UNLOCKS_TIER = {3: 1, 4: 1, 5: 2, 6: 2, 7: 3, 8: 3, 9: 4};

@@ -108,13 +108,15 @@ export class Share {
     connect(ws, {role, shareId, relayHost}) {
         return this.#run(() => {
             const t = this.now();
-            let pending = 0;
+            const pending = [];
             for (const [other, a] of [...this.#sockets('host'), ...this.#sockets('view')]) {
                 if (other === ws || a.ready) continue;
                 if (t - a.at > PENDING_MS) this.#close(other, CLOSE.refused);
-                else pending++;
+                else pending.push([other, a]);
             }
-            if (pending >= PENDING) return this.#close(ws, CLOSE.busy);
+            // Full: the oldest makes room. Turning the newcomer away would let anyone who knows the share keep all out.
+            pending.sort(([, x], [, y]) => x.at - y.at);
+            for (const [other] of pending.splice(0, Math.max(0, pending.length - PENDING + 1))) this.#close(other, CLOSE.busy);
             const a = {role, shareId, relayHost, id: b64u(random(9)), at: t, ready: false};
             if (role === 'host') a.nonce = b64u(random(24));
             ws.serializeAttachment(a);

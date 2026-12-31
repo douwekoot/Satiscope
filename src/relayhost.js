@@ -93,6 +93,7 @@ export class RelayShare {
                 this.seq = this.ceil = kept.ceil;
                 this.off = kept.off === true;
                 this.gone = kept.gone === true;
+                this.holders = kept.holders ?? [];
             } else {
                 const made = await newHostKey();
                 this.pub = made.pub;
@@ -102,6 +103,7 @@ export class RelayShare {
                 this.v = 1;
                 this.seq = this.ceil = 0;
                 this.off = false;
+                this.holders = [];
                 await this.#keep();
             }
             this.privateKey = await importPrivate(this.secret);
@@ -115,7 +117,7 @@ export class RelayShare {
     async #keep() {
         const text = JSON.stringify({secret: this.secret, keys: this.keys});
         const keys = this.protect ? await this.protect(text) : text;
-        this.state = {pub: this.pub, keys, encrypted: !!this.protect, lv: this.lv, v: this.v, ceil: this.ceil, off: this.off, gone: this.gone};
+        this.state = {pub: this.pub, keys, encrypted: !!this.protect, lv: this.lv, v: this.v, ceil: this.ceil, off: this.off, gone: this.gone, holders: this.holders};
         this.persist(this.state);
     }
 
@@ -343,17 +345,24 @@ export class RelayShare {
 
     async #publish({rotate = false} = {}) {
         await this.open();
+        const list = this.ready && !this.off ? await this.links() : null;
+        // A link that had these keys is gone, replaced or may see less: also when that happened while nothing was
+        // connected (sharing off, the companion closed).
+        if (list && this.holders.some(([id, rev, sets]) => !list.some((l) => l.id === id && l.rev === rev
+            && sets.every((s) => l.sets.includes(s))))) rotate = true;
         if (rotate) {
             this.v++;
             this.keys = Object.fromEntries(SETS.map((s) => [s, newKey()]));
+            this.holders = [];
             this.blobs.clear();
             this.sent.clear();
             this.saved.clear();
         }
+        if (list) this.holders = list.map((l) => [l.id, l.rev, l.sets]);
         this.lv++;
         await this.#keep(); // before anything leaves this PC
-        if (!this.ready || this.off) return;
-        this.current = await this.links();
+        if (!list || !this.ready || this.off) return;
+        this.current = list;
         const links = [];
         for (const l of this.current) {
             const key = `${l.id}|${l.rev}|${this.v}|${l.sets.join(',')}`;

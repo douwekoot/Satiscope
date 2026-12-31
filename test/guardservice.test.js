@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {GUARD_UNIT, cleanupScript, guardCommand, guardUnit, guardUnitFile, syncGuard} from '../src/guardservice.js';
@@ -74,6 +74,23 @@ test('the service follows the autostart switch', {skip}, () => {
     calls.length = 0;
     assert.match(readFileSync(unit, 'utf8'), /\/new\/S\.AppImage/);
     assert.ok(existsSync(path.join(env.HOME, '.config', 'Satiscope', 'mod-out.sh')));
+});
+
+test('the clean-up script is brought up to date while the service stays as it is', {skip}, () => {
+    const env = {HOME: tmp()};
+    const calls = [];
+    const sync = () => syncGuard({env, run: (...a) => calls.push(a.join(' ')), packages: [{}], appImage: '/x/S.AppImage'});
+    installLoginEntry(['/x/S.AppImage', '--watch'], env);
+    sync();
+    calls.length = 0;
+    const script = path.join(env.HOME, '.config', 'Satiscope', 'mod-out.sh');
+    writeFileSync(script, '# an older version\n');
+    sync();
+    assert.equal(readFileSync(script, 'utf8'), cleanupScript());
+    rmSync(script);
+    sync();
+    assert.ok(existsSync(script));
+    assert.deepEqual(calls, []);
 });
 
 test('without a systemd user session no service stays behind', {skip}, () => {

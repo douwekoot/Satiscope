@@ -100,6 +100,8 @@ export class Poller extends EventEmitter {
         this.lostAt = 0;
         this.asked = false; // the top-up has run on this connection
         this.kept = {}; // endpoint of KEEP -> {data, time, world}: its last answer
+        this.asks = 0;
+        this.newest = {}; // moving endpoint -> {seq, data}: the answer to the latest request, whichever cycle made it
         this.history = []; // oldest first; each: { time, durationMs, data: {endpoint: json}, errors: {endpoint: msg} }
         this.online = null; // unknown until the first cycle
         this.backoffMs = backoffStartMs;
@@ -132,6 +134,7 @@ export class Poller extends EventEmitter {
         this.lostAt = Date.now();
         this.history = [];
         this.kept = {};
+        this.newest = {};
         this.pulled = {};
         this.pushedAt = {};
         this.asked = false;
@@ -221,6 +224,7 @@ export class Poller extends EventEmitter {
         this.connection++; // answers on their way are from the world before
         this.#dropPending();
         this.kept = {};
+        this.newest = {};
         this.needsFull = true;
         this.#wake();
     };
@@ -266,7 +270,9 @@ export class Poller extends EventEmitter {
         const connection = this.connection;
         const {data, stale} = await this.#ask(due);
         if (stale || connection !== this.connection || !Object.keys(data).length) return;
-        this.emit('move', {...this.latest.data, ...data}, Date.now());
+        const laid = {...this.latest.data, ...data};
+        this.#latestMoving(laid);
+        this.emit('move', laid, Date.now());
     }
 
     // The changed endpoints, read now and laid over the last snapshot.
@@ -285,6 +291,7 @@ export class Poller extends EventEmitter {
         }
         const base = this.latest;
         const merged = {...base.data, ...data};
+        this.#latestMoving(merged);
         // Machines are marked again from the new power figures, and lists are cached by identity: a new list each time.
         for (const e of ['getFactory', 'getExtractor']) if (!(e in data) && Array.isArray(merged[e])) merged[e] = merged[e].slice();
         const errors = {...base.errors};
@@ -306,6 +313,7 @@ export class Poller extends EventEmitter {
     #onClose = () => {
         this.connection++;
         this.lostAt = Date.now();
+        this.newest = {};
         this.pulled = {};
         this.pushedAt = {};
         this.asked = false;
@@ -333,6 +341,7 @@ export class Poller extends EventEmitter {
         if (!this.running) return;
         const errors = Object.fromEntries(Object.entries(b.errors).map(([k, v]) => [k, v?.message ?? String(v)]));
         if (!Object.keys(b.data).length) return;
+        this.newest = {}; // the push is newer than anything asked for
         for (const e of [...Object.keys(b.data), ...Object.keys(b.errors)]) this.pushedAt[e] = b.time;
         // The first pushes after a lost connection lack what FRM does not push. Wait for the answer instead of guessing.
         if (this.connection && !this.asked) {
@@ -370,8 +379,11 @@ export class Poller extends EventEmitter {
         let silent = 0;
         for (const e of endpoints) {
             try {
+                const seq = ++this.asks;
+                const connection = this.connection;
                 data[e] = await this.fetchFn(e, {host: this.host, timeoutMs: this.timeoutMs});
                 silent = 0;
+                if (MOVING_ENDPOINTS.includes(e) && connection === this.connection && !(this.newest[e]?.seq > seq)) this.newest[e] = {seq, data: data[e]};
             } catch (err) {
                 if (err?.kind === 'stale') return {data: {}, errors: {}, away: null, stale: true};
                 errors[e] = err;
@@ -380,6 +392,11 @@ export class Poller extends EventEmitter {
             }
         }
         return {data, errors, away: null, stale: false};
+    }
+
+    // What moves is also read between cycles: a slow cycle must not put it back where it was.
+    #latestMoving(data) {
+        for (const [e, n] of Object.entries(this.newest)) if (e in data) data[e] = n.data;
     }
 
     // One request failed: use its last answer, if that is recent and from the same world.
@@ -417,6 +434,7 @@ export class Poller extends EventEmitter {
             return delay;
         }
         this.#fillIn(data, errors, started);
+        this.#latestMoving(data);
 
         this.#took({
             time: started,

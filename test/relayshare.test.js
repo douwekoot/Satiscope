@@ -263,3 +263,34 @@ test('satiscope.app sharing: a reader takes the kept copy after the newer unkept
     const kept = w.ctx.storage.data.get('part:live');
     assert.ok(seen.live.seq <= kept.seq, 'the floor is what the relay holds');
 });
+
+test('satiscope.app sharing: a link removed while sharing was off cannot read with its old keys', async (t) => {
+    const w = world({now: Date.now()});
+    const {gate} = await companion(t, w);
+    await gate.start();
+    await connected(gate);
+    const kim = await gate.createInvite({name: 'Kim'});
+    const sam = (await gate.createInvite({name: 'Sam'})).link;
+    const before = await open(w, sam);
+
+    // Off and on with the same links: the keys stay.
+    await gate.stop();
+    await gate.start();
+    await connected(gate);
+    const same = await until(async () => {
+        const ws = await open(w, sam);
+        return ws.hello ? ws : null;
+    }, 'the link again');
+    assert.deepEqual(same.keys, before.keys);
+
+    await gate.stop();
+    gate.revoke(kim.id);
+    await gate.start();
+    await connected(gate);
+    const after = await until(async () => {
+        const ws = await open(w, sam);
+        return ws.hello ? ws : null;
+    }, 'the link after the revoke');
+    assert.ok(after.hello.v > before.hello.v);
+    assert.notEqual(after.keys.guest, before.keys.guest);
+});
