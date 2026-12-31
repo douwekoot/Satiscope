@@ -94,7 +94,7 @@ test('progressionFromSaveObjects never invents 0 for unknown save fields', () =>
                 mCurrentGamePhase: {value: {pathName: '/Game/GP_Project_Assembly_Phase_4.GP_Project_Assembly_Phase_4'}},
                 mTargetGamePhase: {value: {pathName: '/Game/GP_Project_Assembly_Phase_4.GP_Project_Assembly_Phase_4'}},
                 mTargetGamePhasePaidOffCosts: {
-                    values: [{properties: {ItemClass: {value: {pathName: 'Desc_SpaceElevatorPart_6_C'}}, Amount: {value: 120}}}],
+                    values: [{properties: {ItemClass: {value: {pathName: 'Desc_ModPart_C'}}, Amount: {value: 120}}}],
                 },
                 mIsGameCompleted: {value: false},
             },
@@ -187,4 +187,13 @@ test('a save opens the tiers of the phase being delivered and fills the rest fro
     assert.deepEqual(out.spaceElevator.parts.map((p) => [p.name, p.delivered, p.needed]),
         [['Assembly Director System', 120, 500], ['Magnetic Field Generator', 0, 500], ['Thermal Propulsion Rocket', 0, 250], ['Nuclear Pasta', 0, 100]]);
     assert.deepEqual(out.alternateRecipes.map((a) => [a.name, a.unlocked, a.output]), [['Cast Screw', false, 'Screw']]);
+});
+
+test('a save lists the Space Elevator parts without the game\'s Docs file', () => {
+    const phase = {value: {pathName: '/Game/GP_Project_Assembly_Phase_2.GP_Project_Assembly_Phase_2'}};
+    const paid = (n, amount) => ({properties: {ItemClass: {value: {pathName: `/Game/Desc_SpaceElevatorPart_${n}.Desc_SpaceElevatorPart_${n}_C`}}, Amount: {value: amount}}});
+    const raw = progressionFromSaveObjects([{typePath: '/Script/FactoryGame.FGGamePhaseManager',
+        properties: {mCurrentGamePhase: phase, mTargetGamePhase: phase, mTargetGamePhasePaidOffCosts: {values: [paid(1, 200), paid(3, 100)]}}}]);
+    assert.deepEqual(shapeProgression(raw, {source: 'save'}).spaceElevator.parts.map((p) => [p.name, p.delivered, p.needed]),
+        [['Smart Plating', 200, 1000], ['Versatile Framework', 0, 1000], ['Automated Wiring', 100, 100]]);
 });
