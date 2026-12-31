@@ -15,6 +15,12 @@
         "value": "roboto",
         "createdAt": "2026-11-29T21:00:06.783Z",
         "reason": "DESIGN.md and docs/design-system.md pin Roboto as the one typeface (no second typeface); project decision, not confirmed in this session"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "roboto flex",
+        "createdAt": "2026-12-31T14:22:21.654Z",
+        "reason": "DESIGN.md names Roboto Flex for titles; checked by Claude"
       }
     ]
   }
