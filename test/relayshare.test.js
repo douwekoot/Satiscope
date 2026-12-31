@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {CompanionServer} from '../src/server.js';
 import {BoardStore} from '../src/board.js';
+import {RelayView, readRelayHash} from '../src/relayview.js';
 import {CLOSE, b64u, linkSecrets, openAnswer, openKeys, openPart, random, sealEdit, unframe} from '../src/relayproto.js';
 import {FakeSocket, until, webSocketTo, world} from './helpers/relayfake.js';
 import {makeSnapshot} from './fixtures/load.js';
@@ -162,4 +163,35 @@ test('satiscope.app sharing stays on over a restart and keeps serving while the 
     await third.gate.resume();
     await until(() => !w.ctx.storage.data.has('part:live'), 'the copy to be deleted');
     assert.equal(third.gate.on, false);
+});
+
+test('satiscope.app sharing: the reader the viewer uses follows the host, edits and notices a revoke', async (t) => {
+    const w = world({now: Date.now()});
+    const {gate} = await companion(t, w);
+    await gate.start();
+    await connected(gate);
+    const {id, link} = await gate.createInvite({name: 'Kim', scope: 'board'});
+    const {h, t: token} = readRelayHash(new URL(link).hash);
+    assert.equal(readRelayHash('#h=short&t=x'), null);
+    const got = {};
+    let seen = {};
+    const reader = () => new RelayView({
+        relay: RELAY, h, t: token, device: b64u(random(16)), seen, onSeen: (s) => (seen = structuredClone(s)),
+        onPart: (name, value) => (got[name] = value), WebSocket: webSocketTo(w),
+    });
+    const view = reader();
+    t.after(() => view.close());
+    await view.start();
+    await until(() => got.live && got.head && got.static, 'the parts');
+    assert.equal(view.state, 'open');
+    assert.equal(view.host, true);
+    assert.equal(view.link.scope, 'board');
+    const r = await view.edit({set: {'sc-work-user': {rev: 0, value: [{key: 'a'}]}}});
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await until(() => got.board?.keys['sc-work-user']?.value.length === 1, 'the new list');
+    assert.ok(seen.live.seq > 0);
+
+    gate.revoke(id);
+    await until(() => view.state === 'gone', 'the revoke');
+    assert.equal((await view.edit({})).status, 503);
 });

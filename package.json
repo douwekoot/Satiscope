@@ -30,6 +30,7 @@
     "test:e2e": "playwright test",
     "web:build": "vite build --config web/vite.config.js",
     "demo:site": "node scripts/build-demo-site.js",
+    "view:site": "node scripts/build-view-site.js",
     "video": "node scripts/video/record.js",
     "docs:site": "node scripts/build-docs-site.js",
     "website": "node scripts/build-website.js",

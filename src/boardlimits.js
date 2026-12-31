@@ -1,4 +1,6 @@
 // What the shared Work board takes. Pure, so the page checks an edit against the same limits before it sends it.
+// The Work data: one store per key (src/board.js).
+export const BOARD_KEYS = ['sc-work-done', 'sc-work-extra', 'sc-work-projects', 'sc-work-user', 'sc-work-phases'];
 export const MAX_VALUE_BYTES = 200000; // one store
 export const MAX_BODY_BYTES = 262144; // one request
 export const MAX_USER = 500;

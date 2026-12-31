@@ -7,9 +7,9 @@
 import {createHash} from 'node:crypto';
 import {copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {valueOk} from './boardlimits.js';
+import {BOARD_KEYS, valueOk} from './boardlimits.js';
 
-export const BOARD_KEYS = ['sc-work-done', 'sc-work-extra', 'sc-work-projects', 'sc-work-user', 'sc-work-phases'];
+export {BOARD_KEYS};
 
 const MAX_FILE_BYTES = 1000000;
 const MAX_WORLD = 200;

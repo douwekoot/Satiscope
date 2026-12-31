@@ -1,9 +1,8 @@
 // What a friend's companion answers, rebuilt to the shape this one makes itself (src/friendworld.js). It comes from
 // somebody else's computer, so nothing of it is trusted: only the layers known here, lists that are lists, entries that
 // are objects with an id, numbers where the map draws, and limits on length and depth. Nothing here throws.
-import {METRICS} from './history.js';
-import {BOARD_KEYS} from './board.js';
-import {valueOk} from './boardlimits.js';
+import {METRICS} from './metrics.js';
+import {BOARD_KEYS, valueOk} from './boardlimits.js';
 
 const MAX_LIST = 100000;
 const MAX_KEYS = 5000;
@@ -170,6 +169,14 @@ export function cleanStatus(d) {
 }
 
 export const cleanStatic = (d) => layers(isObject(d) ? d : {}, STATIC);
+
+/** Plugin findings in /api/live, for a friend who may see them. */
+export const cleanPlugins = (d) => shaped(d, {heard: [SCALAR], problems: [REC], [FILL]: true});
+
+/** Alerts or tips: a list of flat records. A list of words stays; anything else nested is left out. */
+export const cleanNotes = (d) => (Array.isArray(d) ? d.slice(0, 200).filter(isObject).map((o) => Object.fromEntries(Object.entries(o)
+    .filter(([k, v]) => !UNSAFE.has(k) && k.length <= 100 && (v === null || typeof v !== 'object' || (Array.isArray(v) && v.every((x) => typeof x !== 'object'))))
+    .map(([k, v]) => [k, plain(v)]))) : []);
 
 export function cleanHistory(d) {
     const s = isObject(d) ? d : {};

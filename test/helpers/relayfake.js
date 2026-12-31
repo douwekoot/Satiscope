@@ -159,6 +159,7 @@ export function webSocketTo(w) {
                 if (w.down) return this.lost(1006);
                 this.readyState = 1;
                 await w.share.connect(server, {role, shareId, relayHost: this.url.host});
+                this.emit('open', {});
             });
         }
 

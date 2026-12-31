@@ -156,6 +156,7 @@ export class Share {
             const a = ws.deserializeAttachment();
             if (!a) return;
             ws.serializeAttachment({...a, closed: true});
+            if (a.role === 'host' && a.ready && !this.#host) for (const [viewer] of this.#viewers()) this.#send(viewer, {type: 'host', on: false});
             if (a.role !== 'view' || !a.ready) return;
             const links = await this.#linkList();
             const device = links.find((l) => l.id === a.linkId)?.devices.find((d) => d.id === a.device);
@@ -218,6 +219,7 @@ export class Share {
             const e = await this.#part(name);
             if (e) parts[name] = {v: e.v, seq: e.seq};
         }
+        for (const [viewer] of this.#viewers()) this.#send(viewer, {type: 'host', on: true});
         this.#send(ws, {
             type: 'ready', lv: meta.lv, v: meta.v, off: meta.off, parts, watchers: this.#viewers().length,
             watching: [...new Set(this.#viewers().map(([, v]) => v.linkId))],

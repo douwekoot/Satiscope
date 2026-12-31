@@ -7,6 +7,8 @@
   "preview_urls": false,
   // No request logs: they would hold visitors' addresses.
   "observability": {"enabled": false},
+  // The viewer, built by `npm run view:site` in the repo's root.
+  "assets": {"directory": "../../dist/view", "binding": "ASSETS"},
   "vars": {"JURISDICTION": "eu", "RELAY_OFF": "0"},
   "durable_objects": {
     "bindings": [
