@@ -7,6 +7,7 @@ import {useStaticLayers} from '../companion.jsx';
 import {useStore} from '../store.js';
 import {useWorldBg} from './worldbg.js';
 import {drawScene, prepStatic, problemIdsOf} from './MapCanvas.jsx';
+import {onMoves} from '../moves.js';
 
 const LAYERS0 = ['machines', 'generators', 'extractors', 'storage', 'belts', 'rails', 'trains', 'stations', 'nodes', 'pipes', 'hypertubes'];
 const prepped = new WeakMap();
@@ -112,6 +113,7 @@ export default function MiniMap({M, focus = [], trains = [], box, picked, label,
     useEffect(() => {
         drawRef.current();
     });
+    useEffect(() => onMoves(() => drawRef.current()), []);
     useEffect(() => {
         const cv = canvas.current;
         if (!cv) return undefined;

@@ -989,10 +989,10 @@ export default function MapPage({go}) {
     const flowLayer = !limited && layers.includes('flow');
     const flowOn = flowLayer || view3d;
     const flow = useFlow(flowOn, M, world);
-    const picked = useMemo(() => samePick(flow.F, livePick(M, pickedAt)), [flow.F, M, pickedAt]);
+    const picked = useMemo(() => samePick(flow.F, livePick(M, pickedAt, st ? S : null)), [flow.F, M, pickedAt, st, S]);
     useEffect(() => {
-        if (pickedAt && !livePick(M, pickedAt)) setPicked(null); // taken down or gone: its card closes
-    }, [M, pickedAt]);
+        if (pickedAt && !livePick(M, pickedAt, st ? S : null)) setPicked(null); // taken down, collected or resolved: its card closes
+    }, [M, pickedAt, st, S]);
     const flowUnit = flow.F && ['machine', 'extractor', 'generator'].includes(picked?.kind) ? flow.F.unitById.get(picked.id) ?? null : null;
     const flowWay = useMemo(() => {
         if (!flow.F || !picked) return null;

@@ -1,6 +1,6 @@
 // The recap over a longer stretch (GET /api/history/recap): since you last had the app open, against the session before
 // that, or the last 7 days against the 7 before. Numbers only; a difference is never turned into advice.
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Empty, Flex, Progress, Skeleton, Table} from 'antd';
 import {Figs} from './parts.jsx';
 import {fmt} from './common.jsx';
@@ -40,10 +40,14 @@ function fig(k, label, c, unit) {
 
 export default function Period({kind, sessions}) {
     const [res, setRes] = useState(null);
+    const lastKind = useRef(kind);
 
     useEffect(() => {
         let on = true;
-        setRes(null);
+        if (lastKind.current !== kind) {
+            lastKind.current = kind;
+            setRes(null);
+        }
         const to = Date.now();
         let from = to - 7 * DAY;
         let compare = 'window';

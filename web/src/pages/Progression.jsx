@@ -612,6 +612,8 @@ export default function Progression({go}) {
     const [data, setData] = useState(null);
     const [err, setErr] = useState(null);
 
+    const {updatedAt, staticAt, status} = useCompanion();
+    const source = status?.source;
     const reload = useRef(null);
     useEffect(() => {
         let on = true;
@@ -630,6 +632,14 @@ export default function Progression({go}) {
         const id = setInterval(load, 10000);
         return () => { on = false; clearInterval(id); };
     }, []);
+    const synced = useRef(false);
+    useEffect(() => {
+        if (!synced.current) {
+            synced.current = true;
+            return;
+        }
+        reload.current?.();
+    }, [updatedAt, staticAt, source]);
     useOnChange(['getProgression'], () => reload.current?.());
 
     if (err && !data) {

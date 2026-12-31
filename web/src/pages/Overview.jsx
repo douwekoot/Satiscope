@@ -574,7 +574,7 @@ export default function Overview({go}) {
     const cats = useCategories(M.world);
     const {message, modal} = AntApp.useApp();
     const [custom, setCustom] = useStore('sc-factories', []);
-    const [open, setOpen] = useState(null);
+    const [openId, setOpenId] = useState(null);
     // #/overview?show=area:<id> (the Doctor's By factory list) opens that area's factory window.
     const [pending, setPending] = useState(() => {
         const v = new URLSearchParams(window.location.hash.split('?')[1] || '').get('show');
@@ -588,10 +588,11 @@ export default function Overview({go}) {
     const saved = !!status?.save && !status.online; // shown from a save: no power figures
     const rows = useMemo(() => rowsOf(M, custom), [M, custom]);
 
-    const shown = open || (pending ? rows.find((r) => r.f.auto && r.f.areas.includes(pending))?.f || null : null);
+    const shown = (openId ? rows.find((r) => r.f.id === openId)?.f ?? null : null)
+        || (pending ? rows.find((r) => r.f.auto && r.f.areas.includes(pending))?.f || null : null);
     const removeFactory = (f) => {
         setCustom(custom.filter((x) => x.id !== f.id));
-        setOpen(null);
+        setOpenId(null);
         message.info('Factory removed.');
     };
     const ctxItems = (f) => [
@@ -600,7 +601,7 @@ export default function Overview({go}) {
         ...(f.auto ? [] : [{type: 'divider'}, {key: 'delete', icon: <DeleteOutlined/>, label: 'Remove factory', danger: true}]),
     ];
     const ctxPick = (f, key) => {
-        if (key === 'open') setOpen(f);
+        if (key === 'open') setOpenId(f.id);
         else if (key === 'map') go('map', 'area:' + f.areas[0]);
         else if (key === 'delete') modal.confirm({
             title: 'Remove this factory?',
@@ -695,7 +696,7 @@ export default function Overview({go}) {
                                 r={r}
                                 catName={r.f.auto ? cats.catOf(areaKey(r.f.areas[0]))?.name : null}
                                 saved={saved}
-                                onOpen={() => setOpen(r.f)}
+                                onOpen={() => setOpenId(r.f.id)}
                                 ctx={menuOf(r.f)}
                             />
                         ))}
@@ -710,7 +711,7 @@ export default function Overview({go}) {
     );
     return (
         <div className={all ? 'stack' : 'pgfill'}>
-            {all ? listCard : <OverviewCards M={M} rows={rows} saved={saved} go={go} onAll={() => setAll(true)} onOpen={setOpen} menuOf={menuOf}/>}
+            {all ? listCard : <OverviewCards M={M} rows={rows} saved={saved} go={go} onAll={() => setAll(true)} onOpen={(f) => setOpenId(f.id)} menuOf={menuOf}/>}
             {shown ? (
                 <FactoryModal
                     f={shown}
@@ -718,7 +719,7 @@ export default function Overview({go}) {
                     go={go}
                     saved={saved}
                     onClose={() => {
-                        setOpen(null);
+                        setOpenId(null);
                         setPending(null);
                     }}
                     onDelete={() => removeFactory(shown)}

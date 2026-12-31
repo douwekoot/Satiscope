@@ -1,5 +1,6 @@
 // Predicted speed layer, the part without React or canvas: the simulator's answer (GET /api/flow, src/flowview.js)
 // joined to the live model, the list of causes, and the ways to light up on the map.
+import {isStopped} from './zoom.js';
 
 const box0 = (p) => {
     const b = [Infinity, Infinity, -Infinity, -Infinity];
@@ -127,11 +128,47 @@ const LISTS = {machine: 'machines', extractor: 'extractors', storage: 'storage',
 const NAMED = {station: ['stations', 'st-']};
 const PLACED = {generator: ['generators', 'gen-'], switch: ['switches', 'sw-']}; // their id is a place in the list, so they are found by position
 
+function liveProblem(M, q) {
+    if (!q) return null;
+    if (q.unit) {
+        const u = livePick(M, {...q.unit, kind: q.ref});
+        if (!u) return null;
+        if (q.type === 'power' && u.state !== 'unpowered') return null;
+        if (q.type === 'derail' && !u.derailed) return null;
+        if (q.type === 'stopped' && !isStopped(u)) return null;
+        if (q.type === 'full' && !u.full) return null;
+        return {...q, unit: u, xy: u.xy, where: u.name || q.where};
+    }
+    if (q.doc) {
+        const d = (M.doctor ?? []).find((x) => x.key === q.doc.key);
+        if (!d) return null;
+        return {
+            ...q,
+            doc: d,
+            ids: (d.machines || []).map((m) => m.id),
+            title: d.item && !d.title.includes(d.item) ? `${d.title}: ${d.item}` : d.title,
+            where: `${d.areaName} · ${d.where}`,
+            red: d.sev === 'red',
+        };
+    }
+    if (q.docs) {
+        const list = (M.doctor ?? []).filter((x) => x.sev === 'blocked' && x.area === q.area);
+        if (!list.length) return null;
+        return {
+            ...q,
+            docs: list,
+            ids: list.flatMap((d) => (d.machines || []).map((m) => m.id)),
+            where: list[0].areaName,
+        };
+    }
+    return q;
+}
+
 /**
- * What is picked on the map, looked up again in the newest live data, so its card stays true. Null when it is gone.
- * Badges, problems, lines and what only the save holds come back as they are.
+ * What is picked on the map, looked up again in the newest live (and static) data, so its card stays true. Null when
+ * it is gone or resolved. Badges, areas and what only the save holds come back as they are.
  */
-export function livePick(M, o) {
+export function livePick(M, o, S = null) {
     const found = (x, id = o.id) => (x ? {...x, id, kind: o.kind} : o.saved && o.kind !== 'train' ? o : null);
     if (LISTS[o?.kind]) return found((M[LISTS[o.kind]] ?? []).find((x) => x.id === o.id));
     const near = (x) => Math.hypot(x.xy[0] - o.xy[0], x.xy[1] - o.xy[1]);
@@ -149,6 +186,24 @@ export function livePick(M, o) {
         const [list, pre] = PLACED[o.kind];
         const i = (M[list] ?? []).findIndex((x) => near(x) < 1);
         return i < 0 ? null : found(M[list][i], pre + i);
+    }
+    if (o?.kind === 'problem') {
+        const p = liveProblem(M, o.problem);
+        return p ? {...o, problem: p} : null;
+    }
+    if (o?.kind === 'pcluster') {
+        const list = (o.list ?? []).map((q) => liveProblem(M, q)).filter(Boolean);
+        return list.length ? {...o, list} : null;
+    }
+    if (S) {
+        if (o?.kind === 'node') return (S.nodes ?? []).find((x) => near(x) < 1) ?? null;
+        if (o?.kind === 'collect') return (S.collect ?? []).find((x) => x.id === o.id) ?? null;
+        if (o?.kind === 'line' && o.flow == null) {
+            const l = S.lineById?.get(o.id);
+            return l ? {...l, at: o.at} : null;
+        }
+        if (o?.kind === 'pole') return (S.poles ?? []).find((x) => near(x) < 1) ?? null;
+        if (o?.kind === 'entrance') return (S.entrances ?? []).find((x) => near(x) < 1) ?? null;
     }
     return o;
 }

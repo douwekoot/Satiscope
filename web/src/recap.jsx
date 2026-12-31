@@ -1,7 +1,7 @@
 // Recap, a tab of Overview. Sessions: play sessions from GET /api/history/sessions with KPIs, rule-based What changed
 // bullets, a power curve over the session, and start/end/peak figures. While away and Week: recapperiod.jsx.
 // Host only (not on the share port).
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {Card, Empty, Flex, Segmented, Skeleton, Table} from 'antd';
 import PageTabs from './pagetabs.jsx';
 import {C} from './theme.js';
@@ -13,6 +13,7 @@ import Period from './recapperiod.jsx';
 
 /* Line colours of the in-game power graph, matching Power.jsx. */
 const GAME = {used: '#e8923a', max: '#5bb5c8', cap: '#c8c8c8'};
+const POLL_MS = 30000;
 
 const hm = (t) => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
 const dayShort = (t) => new Date(t).toLocaleDateString([], {day: 'numeric', month: 'short'});
@@ -127,33 +128,40 @@ export default function Recap() {
     const [hover, setHover] = useState(null);
     const [tab, setTab] = useState('session');
 
+    const chartId = useRef(null);
+
     useEffect(() => {
         let dead = false;
         setState('loading');
-        const about = fetch('/api/history/info').then((r) => (r.ok ? r.json() : null)).catch(() => null);
-        fetch('/api/history/sessions?limit=5')
-            .then(async (r) => {
-                if (dead) return;
-                if (r.status === 503) { // the database could not be opened
-                    setState('none');
-                    return;
-                }
-                if (!r.ok) {
-                    setState('error');
-                    return;
-                }
-                const d = await r.json();
-                const i = await about;
-                if (dead) return;
-                const list = d?.sessions || [];
-                setInfo(i);
-                setSessions(list);
-                setSelId(list[0]?.id ?? null);
-                setState(!list.length && i?.active === false ? 'off' : 'ok');
-            })
-            .catch(() => !dead && setState('error'));
+        const load = () => {
+            const about = fetch('/api/history/info').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+            fetch('/api/history/sessions?limit=5')
+                .then(async (r) => {
+                    if (dead) return;
+                    if (r.status === 503) { // the database could not be opened
+                        setState('none');
+                        return;
+                    }
+                    if (!r.ok) {
+                        setState((cur) => (cur === 'ok' ? cur : 'error'));
+                        return;
+                    }
+                    const d = await r.json();
+                    const i = await about;
+                    if (dead) return;
+                    const list = d?.sessions || [];
+                    setInfo(i);
+                    setSessions(list);
+                    setSelId((cur) => (cur && list.some((x) => x.id === cur) ? cur : list[0]?.id ?? null));
+                    setState(!list.length && i?.active === false ? 'off' : 'ok');
+                })
+                .catch(() => !dead && setState((cur) => (cur === 'ok' ? cur : 'error')));
+        };
+        load();
+        const id = setInterval(() => document.hidden || load(), POLL_MS);
         return () => {
             dead = true;
+            clearInterval(id);
         };
     }, []);
 
@@ -162,7 +170,10 @@ export default function Recap() {
     useEffect(() => {
         if (!s) return undefined;
         let dead = false;
-        setChart(null);
+        if (chartId.current !== s.id) {
+            chartId.current = s.id;
+            setChart(null);
+        }
         const spanSec = Math.max(60, Math.ceil((s.endT - s.startT) / 1000));
         const step = Math.max(60, Math.ceil(spanSec / 120));
         getHistory(s.startT, s.endT + 1000, step, ['powerUsedMW', 'powerCapacityMW', 'powerMaxMW', 'fuseTripped'])

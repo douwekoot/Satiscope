@@ -4,6 +4,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {Card, Empty, Input, Select} from 'antd';
 import {CheckOutlined, SearchOutlined, UploadOutlined} from '@ant-design/icons';
 import {fmt} from '../common.jsx';
+import {useCompanion} from '../companion.jsx';
 import {useOnChange} from '../moves.js';
 import ItemModal, {itemMenu, itemRow} from '../itemmodal.jsx';
 import './inventory.css';
@@ -53,6 +54,8 @@ export default function Inventory({go}) {
     const [playerIdx, setPlayerIdx] = useState(0);
     const [sort, setSort] = useState('Uploading first');
 
+    const {staticAt, status} = useCompanion();
+    const source = status?.source;
     const reload = useRef(null);
     useEffect(() => {
         let on = true;
@@ -75,6 +78,14 @@ export default function Inventory({go}) {
         const id = setInterval(load, 5000);
         return () => { on = false; clearInterval(id); };
     }, []);
+    const synced = useRef(false);
+    useEffect(() => {
+        if (!synced.current) {
+            synced.current = true;
+            return;
+        }
+        reload.current?.();
+    }, [staticAt, source]);
     useOnChange(['getPlayer', 'getCentralStorage'], () => reload.current?.());
 
     const totals = useMemo(() => {

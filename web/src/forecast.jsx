@@ -36,10 +36,13 @@ export function useForecast() {
                 cache = {at: Date.now(), data: v, world};
                 setD(v);
             });
-        if (Date.now() - cache.at > 5000) load();
+        const wait = Math.max(0, 5000 - (Date.now() - cache.at));
+        const soon = wait ? setTimeout(load, wait) : null;
+        if (!wait) load();
         const id = setInterval(load, POLL_MS);
         return () => {
             live = false;
+            clearTimeout(soon);
             clearInterval(id);
         };
     }, [world, updatedAt]);

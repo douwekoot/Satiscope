@@ -22,7 +22,14 @@ function useCompared(files, setFiles) {
     const {updatedAt} = useCompanion();
     const again = useRef({run: null, at: 0});
     useEffect(() => {
-        if (Date.now() - again.current.at > 5000) again.current.run?.();
+        if (!updatedAt) return undefined;
+        const wait = Math.max(0, 5000 - (Date.now() - again.current.at));
+        if (!wait) {
+            again.current.run?.();
+            return undefined;
+        }
+        const id = setTimeout(() => again.current.run?.(), wait);
+        return () => clearTimeout(id);
     }, [updatedAt]);
     useEffect(() => {
         let dead = false;

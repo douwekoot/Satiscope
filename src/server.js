@@ -199,6 +199,7 @@ export class CompanionServer {
         this.changedTimer = null;
         this.changedAt = 0;
         this.changedMs = changedMs;
+        this.modGen = {fluids: 0, inventory: 0, progression: 0}; // bumped when invalidated so an in-flight read never caches stale data
         this.linesTimer = null;
         this.staticLiveMs = staticLiveMs;
         this.staticRetryMs = staticRetryMs;
@@ -242,6 +243,7 @@ export class CompanionServer {
         if (!online) {
             this.playedWorld = null;
             this.#clearStaticRetry();
+            this.#dropModCaches();
         }
         this.worlds?.changed();
         this.broadcast('status', this.status());
@@ -358,13 +360,10 @@ export class CompanionServer {
         this.staticJsonOf = null;
         this.keptStatic = null;
         this.cacheWrittenAt = 0;
-        this.modProgression = null;
+        this.#dropModCaches();
         this.saveProgression = null;
-        this.modInventory = null;
         this.saveInventory = null;
-        this.modFluids = null;
         this.saveFluids = null;
-        this.fluidsResult = null;
         if (this.live?.sink) delete this.live.sink.asOf;
         if (!this.online) {
             Object.assign(this, {live: null, health: null, summaryText: '', cached: null, save: null, areaCtx: null});
@@ -453,11 +452,22 @@ export class CompanionServer {
         this.broadcast('status', this.status());
     }
 
-    /** Active live data source changed: drop cached raw static layers so two sources never mix. */
+    #dropModCaches() {
+        this.modGen.fluids++;
+        this.modGen.inventory++;
+        this.modGen.progression++;
+        this.modProgression = null;
+        this.modInventory = null;
+        this.modFluids = null;
+        this.fluidsResult = null;
+    }
+
+    /** Active live data source changed: drop cached raw static layers and mod page caches so two sources never mix. */
     sourceChanged() {
         this.staticRaw = {};
         this.staticGen++;
         this.#clearStaticRetry();
+        this.#dropModCaches();
         this.broadcast('status', this.status());
     }
 
@@ -479,13 +489,10 @@ export class CompanionServer {
         this.#clearStaticRetry();
         this.memoryWorld = null;
         this.playedWorld = null;
-        this.modProgression = null;
+        this.#dropModCaches();
         this.saveProgression = null;
-        this.modInventory = null;
         this.saveInventory = null;
-        this.modFluids = null;
         this.saveFluids = null;
-        this.fluidsResult = null;
     }
 
     updateSnapshot(snapshot, summaryText, health = null, extra = {}) {
@@ -608,9 +615,18 @@ export class CompanionServer {
      * every `staticLiveMs`.
      */
     endpointsChanged(endpoints) {
-        if (endpoints.includes('getFluids') && this.modFluids) this.modFluids.at = 0;
-        if (this.modInventory && (endpoints.includes('getPlayer') || endpoints.includes('getCentralStorage'))) this.modInventory.at = 0;
-        if (endpoints.includes('getProgression') && this.modProgression) this.modProgression.at = 0;
+        if (endpoints.includes('getFluids')) {
+            this.modGen.fluids++;
+            if (this.modFluids) this.modFluids.at = 0;
+        }
+        if (endpoints.includes('getPlayer') || endpoints.includes('getCentralStorage')) {
+            this.modGen.inventory++;
+            if (this.modInventory) this.modInventory.at = 0;
+        }
+        if (endpoints.includes('getProgression')) {
+            this.modGen.progression++;
+            if (this.modProgression) this.modProgression.at = 0;
+        }
         for (const e of endpoints) if (PAGE_ENDPOINTS.includes(e)) this.changedNames.add(e);
         if (this.changedNames.size && !this.changedTimer) {
             this.changedTimer = setTimeout(() => {
@@ -958,6 +974,7 @@ export class CompanionServer {
                 this.wireNets = r;
                 if (this.#applyWires(this.static)) {
                     this.staticJsonOf = null;
+                    this.staticAt = Math.max(Date.now(), this.staticAt + 1);
                     this.broadcast('static', {at: this.staticAt});
                 }
             }
@@ -1277,18 +1294,26 @@ export class CompanionServer {
         if (this.source?.current === 'mod' && !this.worlds?.view) {
             const now = Date.now();
             if (!this.modFluids || now - this.modFluids.at > 5000) {
+                const gen = this.modGen.fluids;
                 try {
                     const data = await this.fetchFn('getFluids', {host: this.frmHost, timeoutMs: 8000});
-                    this.modFluids = {at: now, data: one(data)};
+                    this.modFluids = {at: this.modGen.fluids === gen ? Date.now() : 0, data: one(data)};
                     this.fluidsResult = null; // new answer: walk the graph once
                 } catch {
                     if (!this.modFluids) return json(res, {error: 'Fluid data is not ready yet'}, 503);
                 }
             }
-            if (!this.fluidsResult || this.fluidsResult.ref !== this.modFluids.data || this.fluidsResult.areas !== areas) {
+            if (!this.fluidsResult || this.fluidsResult.source !== 'mod' || this.fluidsResult.ref !== this.modFluids.data
+                || this.fluidsResult.areas !== areas || this.fluidsResult.items !== live?.items || this.fluidsResult.factories !== live?.factories
+                || this.fluidsResult.extractors !== live?.extractors || this.fluidsResult.generators !== live?.generators) {
                 this.fluidsResult = {
+                    source: 'mod',
                     ref: this.modFluids.data,
                     areas,
+                    items: live?.items,
+                    factories: live?.factories,
+                    extractors: live?.extractors,
+                    generators: live?.generators,
                     value: analyzeFluids(this.modFluids.data, {source: 'mod', areas, balance, factories: live?.factories ?? []}),
                 };
             }
@@ -1296,10 +1321,17 @@ export class CompanionServer {
         }
         const fluids = this.#stored('fluids');
         if (fluids?.data) {
-            if (!this.fluidsResult || this.fluidsResult.ref !== fluids.data || this.fluidsResult.areas !== areas) {
+            if (!this.fluidsResult || this.fluidsResult.source !== 'save' || this.fluidsResult.ref !== fluids.data
+                || this.fluidsResult.areas !== areas || this.fluidsResult.items !== live?.items || this.fluidsResult.factories !== live?.factories
+                || this.fluidsResult.extractors !== live?.extractors || this.fluidsResult.generators !== live?.generators) {
                 this.fluidsResult = {
+                    source: 'save',
                     ref: fluids.data,
                     areas,
+                    items: live?.items,
+                    factories: live?.factories,
+                    extractors: live?.extractors,
+                    generators: live?.generators,
                     value: analyzeFluids(fluids.data, {source: 'save', areas, balance, factories: live?.factories ?? [], book: this.recipes}),
                 };
             }
@@ -1317,12 +1349,13 @@ export class CompanionServer {
         if (this.source?.current === 'mod' && !this.worlds?.view) {
             const now = Date.now();
             if (!this.modInventory || now - this.modInventory.at > 2000) {
+                const gen = this.modGen.inventory;
                 try {
                     const [players, depot] = await Promise.all([
                         this.fetchFn('getPlayer', {host: this.frmHost, timeoutMs: 5000}),
                         this.fetchFn('getCentralStorage', {host: this.frmHost, timeoutMs: 5000}),
                     ]);
-                    this.modInventory = {at: now, players, depot: one(depot)};
+                    this.modInventory = {at: this.modGen.inventory === gen ? Date.now() : 0, players, depot: one(depot)};
                 } catch {
                     if (!this.modInventory) return json(res, {error: 'Inventory data is not ready yet'}, 503);
                 }
@@ -1357,9 +1390,10 @@ export class CompanionServer {
         if (this.source?.current === 'mod' && !this.worlds?.view) {
             const now = Date.now();
             if (!this.modProgression || now - this.modProgression.at > 5000) {
+                const gen = this.modGen.progression;
                 try {
                     const data = await this.fetchFn('getProgression', {host: this.frmHost, timeoutMs: 5000});
-                    this.modProgression = {at: now, data: one(data)};
+                    this.modProgression = {at: this.modGen.progression === gen ? Date.now() : 0, data: one(data)};
                 } catch {
                     if (!this.modProgression) return json(res, {error: 'Progression data is not ready yet'}, 503);
                 }

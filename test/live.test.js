@@ -510,3 +510,164 @@ test('poller retries not-ready fast endpoints with backoff and clears them once 
     ok = true;
     assert.equal(await p2.pollOnce(), 60000);
 });
+
+test('mod page caches drop on in-flight invalidation, source change, offline, and live balance updates', async (t) => {
+    const port = await freePort();
+    const source = {current: 'mod', info: () => []};
+    let fluidsVersion = 1;
+    let fluidsHold = true;
+    let releaseFluids = null;
+    let fluidsCalls = 0;
+    let progVersion = 3;
+    let progCalls = 0;
+    let invVersion = 1;
+    let invCalls = 0;
+    const fetchFn = async (endpoint) => {
+        if (endpoint === 'getFluids') {
+            fluidsCalls++;
+            const v = fluidsVersion;
+            if (fluidsHold) await new Promise((r) => (releaseFluids = r));
+            return {Buffers: [{ID: 'Buffer1', FluidClass: 'Desc_Water_C', Content: v * 100, Capacity: 400}]};
+        }
+        if (endpoint === 'getProgression') {
+            progCalls++;
+            return {SpaceElevator: {CurrentPhase: {Number: progVersion}, Parts: []}};
+        }
+        if (endpoint === 'getPlayer') {
+            invCalls++;
+            return [{ID: 'p1', Name: 'Sam', Online: true, Slots: []}];
+        }
+        if (endpoint === 'getCentralStorage') {
+            return {Researched: true, Built: true, Items: [{ClassName: 'Desc_IronPlate_C', Name: 'Iron Plate', Amount: invVersion * 10}]};
+        }
+        return [];
+    };
+    const srv = new CompanionServer({port, source, fetchFn, changedMs: 10});
+    await srv.listen();
+    t.after(() => srv.close());
+    const get = async (p) => (await fetch(`http://127.0.0.1:${port}${p}`)).json();
+
+    // An endpoint changes while an older read is still in flight: the old answer must not stay cached for its TTL.
+    const first = get('/api/fluids');
+    await until(() => releaseFluids, 'in-flight fluids read', 1000);
+    fluidsVersion = 2;
+    srv.endpointsChanged(['getFluids']);
+    fluidsHold = false;
+    releaseFluids();
+    assert.equal((await first).buffers[0].now, 100);
+    assert.equal((await get('/api/fluids')).buffers[0].now, 200);
+    assert.equal(fluidsCalls, 2);
+
+    // Live production changes recompute fluid balance without re-reading getFluids; move-only patches reuse the cached result.
+    srv.updateSnapshot({
+        time: Date.now(),
+        data: {
+            getSessionInfo: [{SessionName: 'W'}],
+            getFactory: [{ID: 'f1', Name: 'Refinery', location: {x: 0, y: 0, z: 0}}],
+            getProdStats: [{Name: 'Water', CurrentProd: 120, MaxProd: 120, CurrentConsumed: 60, MaxConsumed: 60}],
+            getTrains: [{ID: 't1', Name: 'T1', location: {x: 0, y: 0, z: 0}}],
+        },
+    }, '', {world: 'W'});
+    const f1 = await get('/api/fluids');
+    assert.equal(f1.balance.find((b) => b.fluid === 'Water')?.made, 120);
+    assert.equal(fluidsCalls, 2);
+    const cachedResult = srv.fluidsResult;
+    srv.moved({getTrains: [{ID: 't1', Name: 'T1', location: {x: 500, y: 0, z: 0}}]}, []);
+    await get('/api/fluids');
+    assert.equal(srv.fluidsResult, cachedResult, 'move-only update reuses analyzed fluid result');
+
+    srv.updateSnapshot({
+        time: Date.now(),
+        data: {
+            getSessionInfo: [{SessionName: 'W'}],
+            getFactory: [{ID: 'f1', Name: 'Refinery', location: {x: 0, y: 0, z: 0}}],
+            getProdStats: [{Name: 'Water', CurrentProd: 300, MaxProd: 300, CurrentConsumed: 60, MaxConsumed: 60}],
+            getTrains: [{ID: 't1', Name: 'T1', location: {x: 500, y: 0, z: 0}}],
+        },
+    }, '', {world: 'W'});
+    const f2 = await get('/api/fluids');
+    assert.equal(f2.balance.find((b) => b.fluid === 'Water')?.made, 300);
+    assert.equal(fluidsCalls, 2);
+
+    // sourceChanged() and setOnline(false) both drop the mod page caches.
+    assert.equal((await get('/api/progression')).spaceElevator.currentPhase.number, 3);
+    assert.equal((await get('/api/inventory')).depot.items[0].amount, 10);
+    progVersion = 4;
+    invVersion = 2;
+    assert.equal((await get('/api/progression')).spaceElevator.currentPhase.number, 3, 'still cached within TTL');
+    assert.equal((await get('/api/inventory')).depot.items[0].amount, 10, 'still cached within TTL');
+    srv.sourceChanged();
+    assert.equal((await get('/api/progression')).spaceElevator.currentPhase.number, 4);
+    assert.equal((await get('/api/inventory')).depot.items[0].amount, 20);
+    assert.equal(progCalls, 2);
+    assert.equal(invCalls, 2);
+
+    progVersion = 5;
+    srv.setOnline(false);
+    assert.equal((await get('/api/progression')).spaceElevator.currentPhase.number, 5);
+    assert.equal(progCalls, 3);
+});
+
+test('livePick tracks static map objects and problem marks as live and static layers update', () => {
+    const line1 = {id: 'b1', kind: 'line', layer: 'belts', name: 'Conveyor Belt Mk.3', ipm: 270, xy: [10, 20]};
+    const S1 = {
+        nodes: [{id: 'node-0', kind: 'node', name: 'Iron Ore', purity: 'Pure', used: false, xy: [100, 200]}],
+        collect: [
+            {id: 'col-pod', kind: 'collect', ckind: 'dropPod', name: 'Drop pod', opened: false, looted: false, xy: [50, 60]},
+            {id: 'col-slug', kind: 'collect', ckind: 'slugBlue', name: 'Blue Power Slug', xy: [70, 80]},
+        ],
+        poles: [{id: 'pole-0', kind: 'pole', name: 'Power Pole Mk.1', xy: [30, 40]}],
+        entrances: [{id: 'ent-0', kind: 'entrance', name: 'Hypertube Entrance', xy: [15, 25]}],
+        lineById: new Map([['b1', line1]]),
+    };
+    const S2 = {
+        nodes: [{id: 'node-0', kind: 'node', name: 'Iron Ore', purity: 'Pure', used: true, xy: [100, 200]}],
+        collect: [{id: 'col-pod', kind: 'collect', ckind: 'dropPod', name: 'Drop pod', opened: true, looted: true, xy: [50, 60]}],
+        poles: [],
+        entrances: [{id: 'ent-0', kind: 'entrance', name: 'Hypertube Entrance', xy: [15, 25]}],
+        lineById: new Map([['b1', {...line1, name: 'Conveyor Belt Mk.4', ipm: 480}]]),
+    };
+    const M0 = {machines: [], extractors: [], generators: [], storage: [], trains: [], vehicles: [], stations: [], switches: [], players: [], doctor: []};
+
+    assert.equal(livePick(M0, S1.nodes[0], S2)?.used, true);
+    assert.deepEqual(
+        [livePick(M0, S1.collect[0], S2)?.opened, livePick(M0, S1.collect[0], S2)?.looted],
+        [true, true],
+    );
+    assert.equal(livePick(M0, S1.collect[1], S2), null, 'picked-up collectible closes its card');
+    const updatedLine = livePick(M0, {...line1, at: [12, 22]}, S2);
+    assert.equal(updatedLine?.ipm, 480);
+    assert.deepEqual(updatedLine?.at, [12, 22]);
+    assert.equal(livePick(M0, {...line1, at: [12, 22]}, {...S2, lineById: new Map()}), null, 'dismantled belt closes its card');
+    assert.equal(livePick(M0, S1.poles[0], S2), null, 'dismantled pole closes its card');
+    assert.equal(livePick(M0, S1.entrances[0], S2)?.name, 'Hypertube Entrance');
+
+    // Problem marks follow live machine state and doctor diagnoses, and clear once resolved.
+    const M1 = {
+        ...M0,
+        machines: [{id: 'm1', name: 'Smelter', state: 'unpowered', xy: [10, 10]}],
+        doctor: [
+            {key: 'd1', sev: 'orange', title: 'Starved', item: 'Iron Ore', area: 'a1', areaName: 'North', where: '2 Smelters', machines: [{id: 'm2'}]},
+            {key: 'd2', sev: 'blocked', title: 'Backed up', area: 'a1', areaName: 'North', machines: [{id: 'm3'}]},
+        ],
+    };
+    const pPower = {id: 'prob-p', kind: 'problem', problem: {type: 'power', ref: 'machine', unit: M1.machines[0], xy: [10, 10], where: 'Smelter'}};
+    const pDoc = {id: 'prob-d', kind: 'problem', problem: {type: 'supply', doc: M1.doctor[0], ids: ['m2'], title: 'Starved: Iron Ore', where: 'North · 2 Smelters', red: false}};
+    const pBacked = {id: 'prob-b', kind: 'problem', problem: {type: 'backed', area: 'a1', docs: [M1.doctor[1]], ids: ['m3'], where: 'North'}};
+    const cluster = {id: 'pc-1', kind: 'pcluster', list: [pPower.problem, pDoc.problem]};
+
+    const M2 = {
+        ...M0,
+        machines: [{id: 'm1', name: 'Smelter', state: 'producing', xy: [10, 10]}],
+        doctor: [{key: 'd1', sev: 'red', title: 'Starved', item: 'Iron Ore', area: 'a1', areaName: 'North', where: '3 Smelters', machines: [{id: 'm2'}, {id: 'm4'}]}],
+    };
+    assert.equal(livePick(M2, pPower), null, 'powered machine clears its problem card');
+    const updatedDoc = livePick(M2, pDoc);
+    assert.equal(updatedDoc?.problem.red, true);
+    assert.deepEqual(updatedDoc?.problem.ids, ['m2', 'm4']);
+    assert.equal(livePick(M2, pBacked), null, 'cleared backed-up area closes its problem card');
+    const updatedCluster = livePick(M2, cluster);
+    assert.equal(updatedCluster?.list.length, 1);
+    assert.equal(updatedCluster?.list[0].red, true);
+    assert.equal(livePick(M0, cluster), null, 'cluster closes when all problems resolve');
+});
