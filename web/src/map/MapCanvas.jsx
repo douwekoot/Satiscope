@@ -906,7 +906,7 @@ function drawMovers(ctx, v, w, h, P, plan) {
         const y = sy(p.xy[1]);
         if (v.scale > 0.1) name(p.name, x + 12, y);
         drawPlayer(ctx, p, x, y);
-        if (sel === `player-${p.name}`) ring(x, y, 14, 2.5);
+        if (sel === `player-${p.id || p.name}`) ring(x, y, 14, 2.5);
     }
 }
 
@@ -1338,7 +1338,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         const flt = mergeFilters(props.current.filters);
         if (L.has('vehicles')) for (const v of moved(m.vehicles, 'vehicles')) if (!gone(v)) consider(v.xy, 10, v, {kind: 'vehicle'});
         if (L.has('trains')) for (const t of moved(m.trains, 'trains')) if (!gone(t)) consider(t.xy, 12, t, {kind: 'train'});
-        if (L.has('players')) for (const p of moved(m.players, 'players')) if (p.online) consider(p.xy, 12, p, {id: `player-${p.name}`, kind: 'player'});
+        if (L.has('players')) for (const p of moved(m.players, 'players')) if (p.online) consider(p.xy, 12, p, {id: `player-${p.id || p.name}`, kind: 'player'});
         const F = props.current.flow;
         for (const u of flowUnits(props.current, plan)) consider(u.xy, 9, u.o);
         if (L.has('machines') && !F) for (const x of m.machines) if (unitShown(x, flt.machines) && !gone(x)) consider(x.xy, 9, x, KIND.machine);
@@ -1420,7 +1420,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         // The thing under the mouse may have moved since it was found.
         if (hov.kind === 'train' || hov.kind === 'vehicle' || hov.kind === 'player') {
             const list = moved(hov.kind === 'player' ? P.M.players : hov.kind === 'train' ? P.M.trains : P.M.vehicles, `${hov.kind}s`);
-            const now = list.find((o) => (hov.kind === 'player' ? o.name === hov.name : o.id === hov.id));
+            const now = list.find((o) => (hov.kind === 'player' ? `player-${o.id || o.name}` === hov.id : o.id === hov.id));
             if (now) hov = {...hov, xy: now.xy};
         }
         if (hov.kind === 'line' && hov.p) {

@@ -707,8 +707,9 @@ function showTarget(show, M) {
         return null;
     }
     if (show.startsWith('player:')) {
-        const p = M.players.find((x) => x.name === show.slice(7) && x.online);
-        return p ? mk([], [p.xy], `${p.name}.`, {...p, id: `player-${p.name}`, kind: 'player'}) : null;
+        const key = show.slice(7);
+        const p = M.players.find((x) => x.online && x.id === key) || M.players.find((x) => x.online && x.name === key);
+        return p ? mk([], [p.xy], `${p.name}.`, {...p, id: `player-${p.id || p.name}`, kind: 'player'}) : null;
     }
     if (show.startsWith('ids:')) {
         // Machines, containers and extractors by id (Resources > Where it is).
@@ -1653,9 +1654,9 @@ export default function MapPage({go}) {
     useEffect(() => {
         if (follow && px != null) canvas.current?.centerOn([px, py]);
     }, [follow, px, py]);
-    followRef.current = follow ? player?.name : null;
+    followRef.current = follow && player ? {id: player.id, name: player.name} : null;
     useEffect(() => onMoves(() => {
-        const now = followRef.current && moved([{name: followRef.current}], 'players')[0]?.xy;
+        const now = followRef.current && moved([followRef.current], 'players')[0]?.xy;
         if (now) canvas.current?.centerOn(now);
     }), []);
     useEffect(() => {

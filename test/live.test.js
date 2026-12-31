@@ -8,7 +8,10 @@ import {ModFeed} from '../src/modfeed.js';
 import {Poller} from '../src/poller.js';
 import {startCore} from '../src/core.js';
 import {CompanionServer} from '../src/server.js';
-import {fetchEndpoint} from '../src/frm.js';
+import {fetchEndpoint, FrmError, isNotReady} from '../src/frm.js';
+import {FrmSource} from '../src/source.js';
+import {setMoves, moved} from '../web/src/moves.js';
+import {livePick} from '../web/src/map/flowcore.js';
 import {createFakeMod} from './helpers/fakemod.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -318,4 +321,192 @@ test('a change in the mod reaches an open page without waiting for the next poll
         await core.stop();
         if (!closed) await mod.close();
     }
+});
+
+test('two players with the same name move independently by ID, falling back to name only without IDs', (t) => {
+    t.after(() => setMoves(null));
+    const srv = new CompanionServer({port: 0});
+    t.after(() => srv.close());
+    const sent = [];
+    srv.listening = () => true;
+    srv.toPages = (event, data) => sent.push([event, data]);
+    srv.updateSnapshot({
+        time: Date.now(),
+        data: {
+            getSessionInfo: [{SessionName: 'W'}],
+            getPlayer: [
+                {ID: 'Char_Player_C_1', Name: 'Sam', Online: true, location: {x: 100, y: 200, z: 0, rotation: 0}, PlayerHP: 100},
+                {ID: 'Char_Player_C_2', Name: 'Sam', Online: true, location: {x: 900, y: 800, z: 0, rotation: 90}, PlayerHP: 100},
+            ],
+        },
+    }, '', {world: 'W'});
+    srv.moved({
+        getPlayer: [
+            {ID: 'Char_Player_C_1', Name: 'Sam', Online: true, location: {x: 500, y: 600, z: 0, rotation: 10}, PlayerHP: 100},
+            {ID: 'Char_Player_C_2', Name: 'Sam', Online: true, location: {x: 1500, y: 1600, z: 0, rotation: 180}, PlayerHP: 100},
+        ],
+    }, []);
+    assert.deepEqual(srv.live.players.map((p) => [p.id, p.x, p.y]), [
+        ['Char_Player_C_1', 500, 600],
+        ['Char_Player_C_2', 1500, 1600],
+    ]);
+    const ev = sent.find(([e]) => e === 'move')?.[1];
+    assert.ok(ev, 'move event sent');
+    assert.deepEqual(ev.players.map((p) => [p.id, p.name, p.x, p.y]), [
+        ['Char_Player_C_1', 'Sam', 500, 600],
+        ['Char_Player_C_2', 'Sam', 1500, 1600],
+    ]);
+
+    // Client move patching (web/src/moves.js): matches by ID, never moves a third same-name player whose ID is absent.
+    setMoves(ev);
+    const out = moved([
+        {id: 'Char_Player_C_1', name: 'Sam', xy: [1, 2]},
+        {id: 'Char_Player_C_2', name: 'Sam', xy: [9, 8]},
+        {id: 'Char_Player_C_3', name: 'Sam', xy: [30, 40]},
+    ], 'players');
+    assert.deepEqual(out.map((p) => [p.id, p.xy]), [
+        ['Char_Player_C_1', [5, 6]],
+        ['Char_Player_C_2', [15, 16]],
+        ['Char_Player_C_3', [30, 40]],
+    ]);
+
+    // Map selection tracking (web/src/map/flowcore.js): keeps the right same-name player picked after moving.
+    const picked = livePick({players: out}, {id: 'player-Char_Player_C_2', kind: 'player', name: 'Sam', xy: [9, 8]});
+    assert.deepEqual(picked?.xy, [15, 16]);
+    assert.equal(livePick({players: out.slice(0, 1)}, {id: 'player-Char_Player_C_2', kind: 'player', name: 'Sam', xy: [9, 8]}), null);
+
+    // Fallback to name when no ID is present.
+    setMoves({players: [{name: 'Ann', x: 700, y: 800, online: true}]});
+    assert.deepEqual(moved([{name: 'Ann', xy: [0, 0]}], 'players')[0].xy, [7, 8]);
+    srv.live = {...srv.live, players: [{name: 'Ann', x: 0, y: 0, online: true}]};
+    srv.moved({getPlayer: [{Name: 'Ann', Online: true, location: {x: 400, y: 500, z: 0}}]}, []);
+    assert.deepEqual([srv.live.players[0].x, srv.live.players[0].y], [400, 500]);
+});
+
+test('not-ready static map layers (HTTP 503 or "not ready") are retried with backoff and cleared from sources once ready', async (t) => {
+    const ready = new Set();
+    const tries = new Map();
+    const source = new FrmSource({
+        host: 'http://127.0.0.1:8093',
+        fetchFn: async (e) => {
+            tries.set(e, (tries.get(e) ?? 0) + 1);
+            if ((e === 'getDropPod' || e === 'getPowerSlug' || e === 'getArtifacts') && !ready.has(e)) {
+                throw new FrmError(`${e}: HTTP 503`, {endpoint: e, kind: 'http', status: 503});
+            }
+            if ((e === 'getBelts' || e === 'getResourceNode') && !ready.has(e)) {
+                return {error: 'not ready'};
+            }
+            if (e === 'getBelts') return [{ID: 'b1', Name: 'Belt', location0: {x: 0, y: 0}, location1: {x: 1000, y: 0}}];
+            if (e === 'getResourceNode') return [{ID: 'n1', Name: 'Iron Ore', Purity: 'Pure', location: {x: 10, y: 20}}];
+            if (e === 'getDropPod') return [{ID: 'p1', location: {x: 100, y: 200, z: 0}, Opened: false, Looted: false}];
+            if (e === 'getPowerSlug') return [{ID: 's1', Name: 'Blue Power Slug', ClassName: 'BP_Crystal_C', location: {x: 50, y: 60, z: 0}}];
+            if (e === 'getArtifacts') return [{ID: 'a1', Name: 'Somersloop', ClassName: 'BP_WAT1_C', location: {x: 70, y: 80, z: 0}}];
+            return [];
+        },
+    });
+    const srv = new CompanionServer({
+        port: 0,
+        source,
+        fetchFn: source.fetch,
+        staticRetryMs: 40,
+        staticRetryMaxMs: 200,
+        staticLiveMs: 60000,
+    });
+    t.after(() => srv.close());
+    const statusEvents = [];
+    const staticEvents = [];
+    const origBroadcast = srv.broadcast.bind(srv);
+    srv.broadcast = (event, data) => {
+        if (event === 'status') statusEvents.push(data);
+        if (event === 'static') staticEvents.push(data);
+        origBroadcast(event, data);
+    };
+
+    await srv.getStatic();
+    assert.deepEqual(
+        srv.status().sources.map((s) => s.endpoint).sort(),
+        ['getArtifacts', 'getBelts', 'getDropPod', 'getPowerSlug', 'getResourceNode'],
+    );
+    assert.equal(srv.static.belts.length, 0);
+    assert.equal(srv.static.collectibles.length, 0);
+    const polesBefore = tries.get('getPowerPoles');
+
+    // Layers stay not ready briefly: retries back off instead of flooding, and already-loaded layers are not re-asked.
+    await sleep(90);
+    assert.equal(tries.get('getPowerPoles'), polesBefore, 'ready layers are not re-fetched during not-ready retries');
+    assert.ok(tries.get('getDropPod') <= 3, `expected backoff without flooding, got ${tries.get('getDropPod')} tries`);
+
+    // Layers finish loading in the mod: retries succeed, map layers populate and status.sources clears.
+    for (const e of ['getDropPod', 'getPowerSlug', 'getArtifacts', 'getBelts', 'getResourceNode']) ready.add(e);
+    srv.endpointsChanged(['getDropPod', 'getBelts']);
+    await until(() => srv.status().sources.length === 0, 'all layers recover and clear from status.sources', 1000);
+    assert.equal(srv.static.belts.length, 1);
+    assert.equal(srv.static.resourceNodes.length, 1);
+    assert.equal(srv.static.collectibles.length, 3);
+    assert.ok(statusEvents.at(-1)?.sources.length === 0, 'cleared status was broadcast');
+    assert.ok(staticEvents.length >= 2, 'updated static layers were broadcast');
+});
+
+test('poller retries not-ready fast endpoints with backoff and clears them once ready', async () => {
+    assert.equal(isNotReady(new FrmError('x: HTTP 503', {endpoint: 'x', kind: 'http', status: 503})), true);
+    assert.equal(isNotReady(new FrmError('x: FRM error (not ready)', {endpoint: 'x', kind: 'shape'})), true);
+    assert.equal(isNotReady(new FrmError('x: HTTP 500', {endpoint: 'x', kind: 'http', status: 500})), false);
+
+    let ready = false;
+    let factoryTries = 0;
+    const source = new FrmSource({
+        host: 'x',
+        fetchFn: async (e) => {
+            if (e === 'getSessionInfo') return {SessionName: 'W'};
+            if (e === 'getFactory') {
+                factoryTries++;
+                if (!ready) throw new FrmError('getFactory: HTTP 503', {endpoint: e, kind: 'http', status: 503});
+                return [{ID: 'm1'}];
+            }
+            return [];
+        },
+    });
+    const changes = Object.assign(new EventEmitter(), {connected: true});
+    const poller = new Poller({
+        host: 'x',
+        endpoints: ['getSessionInfo', 'getFactory'],
+        intervalMs: 60000,
+        fetchFn: source.fetch,
+        changes,
+        liveGapMs: 10,
+        liveCostFactor: 0,
+        notReadyStartMs: 25,
+        notReadyMaxMs: 100,
+    });
+    const snapshots = [];
+    poller.on('snapshot', (s) => snapshots.push(s));
+    poller.start();
+    try {
+        await until(() => snapshots.length === 1, 'initial poll with not-ready endpoint');
+        assert.ok(snapshots[0].errors.getFactory);
+        assert.deepEqual(source.info().map((s) => s.endpoint), ['getFactory']);
+
+        ready = true;
+        await until(() => snapshots.at(-1).data.getFactory?.length === 1, 'not-ready endpoint retried and recovered', 1000);
+        assert.equal(snapshots.at(-1).errors.getFactory, undefined);
+        assert.deepEqual(source.info(), []);
+        assert.ok(factoryTries >= 2);
+    } finally {
+        poller.stop();
+    }
+
+    // Without ModFeed (plain polling), pollOnce returns a short backoff delay until the endpoint is ready.
+    let ok = false;
+    const p2 = new Poller({
+        host: 'x', endpoints: ['getSessionInfo', 'getFactory'], intervalMs: 60000, notReadyStartMs: 20, notReadyMaxMs: 50,
+        fetchFn: async (e) => {
+            if (e === 'getFactory' && !ok) throw new FrmError('getFactory: HTTP 503', {endpoint: e, kind: 'http', status: 503});
+            return [];
+        },
+    });
+    assert.equal(await p2.pollOnce(), 20);
+    assert.equal(await p2.pollOnce(), 40);
+    assert.equal(await p2.pollOnce(), 50);
+    ok = true;
+    assert.equal(await p2.pollOnce(), 60000);
 });

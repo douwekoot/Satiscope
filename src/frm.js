@@ -8,13 +8,22 @@ import {hostname, networkInterfaces} from 'node:os';
 export const DEFAULT_HOST = 'http://127.0.0.1:8080';
 
 export class FrmError extends Error {
-    constructor(message, {endpoint, kind, cause} = {}) {
+    constructor(message, {endpoint, kind, status, cause} = {}) {
         super(message, {cause});
         this.endpoint = endpoint;
         // 'offline' = connection refused/reset (game or FRM server not running)
         // 'timeout' | 'http' | 'parse'
         this.kind = kind;
+        if (status !== undefined) this.status = status;
     }
+}
+
+/** True when an endpoint answered HTTP 503 or "not ready" (e.g. our mod while a world finishes loading). */
+export function isNotReady(err) {
+    if (!err) return false;
+    if (err.status === 503) return true;
+    const msg = String(err.message ?? err);
+    return /\bHTTP 503\b|\bnot ready\b/i.test(msg);
 }
 
 const lanes = new Map(); // one per FRM: { tail, gate }
@@ -60,7 +69,7 @@ async function request(endpoint, {host = DEFAULT_HOST, timeoutMs = 15000} = {}) 
         );
     }
     if (!res.ok) {
-        throw new FrmError(`${endpoint}: HTTP ${res.status}`, {endpoint, kind: 'http'});
+        throw new FrmError(`${endpoint}: HTTP ${res.status}`, {endpoint, kind: 'http', status: res.status});
     }
     try {
         return await res.json();

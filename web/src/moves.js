@@ -16,20 +16,42 @@ const patch = (list, key) => new Map((list ?? []).map((o) => {
     return [o[key], {...rest, xy: [m(x), m(y)]}];
 }));
 
+// Match players by ID, with name only as a fallback when no ID is present.
+const patchPlayers = (list) => {
+    const byId = new Map();
+    const byName = new Map();
+    for (const o of list ?? []) {
+        const {x, y, id, name, ...rest} = o;
+        if (rest.speed !== undefined) rest.speed = Math.abs(rest.speed);
+        const entry = {...rest, xy: [m(x), m(y)]};
+        if (id) byId.set(id, entry);
+        if (name) byName.set(name, entry);
+    }
+    return {byId, byName};
+};
+
 /** A `move` event, or null: a whole snapshot arrived and says it all. */
 export function setMoves(event) {
     if (!event && !moves) return;
-    moves = event ? {trains: patch(event.trains, 'id'), vehicles: patch(event.vehicles, 'id'), players: patch(event.players, 'name')} : null;
+    moves = event ? {trains: patch(event.trains, 'id'), vehicles: patch(event.vehicles, 'id'), players: patchPlayers(event.players)} : null;
     moveListeners.forEach((fn) => fn());
 }
 
 /** The model's list of 'trains', 'vehicles' or 'players' with what moved since. */
 export function moved(list, kind) {
+    if (!list) return [];
+    if (kind === 'players') {
+        const p = moves?.players;
+        if (!p || (!p.byId.size && !p.byName.size)) return list;
+        return list.map((o) => {
+            const now = o.id && p.byId.size ? p.byId.get(o.id) : p.byName.get(o.name);
+            return now ? {...o, ...now} : o;
+        });
+    }
     const by = moves?.[kind];
-    if (!by?.size || !list) return list ?? [];
-    const key = kind === 'players' ? 'name' : 'id';
+    if (!by?.size) return list;
     return list.map((o) => {
-        const now = by.get(o[key]);
+        const now = by.get(o.id);
         return now ? {...o, ...now} : o;
     });
 }

@@ -1,7 +1,7 @@
 // Transport: trains, trucks, drones and the ports and stations they stop at, in one list with what needs attention first.
 // Trains read from a save are parked: a save holds no speeds. So is one that you left standing after driving it by hand.
 import {useMemo, useState} from 'react';
-import {Button, Card, Empty, Flex, Segmented, Table, Tooltip} from 'antd';
+import {Button, Card, Empty, Flex, Grid, Segmented, Table, Tooltip} from 'antd';
 import PageTabs from '../pagetabs.jsx';
 import {AimOutlined, EyeOutlined} from '@ant-design/icons';
 import {useCompanion} from '../companion.jsx';
@@ -73,6 +73,7 @@ function boxOf(r) {
 
 export default function Transport({go}) {
     const wide = useWide();
+    const narrow = !Grid.useBreakpoint().md;
     const {live, status, limited} = useCompanion();
     const [view, setView] = useStore('sc-transport-view', 'list');
     const M = useMemo(() => buildModel(live, status), [live, status]);
@@ -114,6 +115,7 @@ export default function Transport({go}) {
                 <Split id="transport" cls="pgtwo" bp={1100} init={54} min={30}>
                     <Card size="small" className="pglist">
                         <Table size="small" pagination={false} rowKey="key" dataSource={list}
+                               scroll={narrow ? {x: 'max-content'} : undefined}
                                locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="None in this world yet"/>}}
                                rowClassName={(x) => (x.key === r?.key ? 'picked' : '')}
                                onRow={(x) => ({
@@ -131,10 +133,10 @@ export default function Transport({go}) {
                                    ], (key) => (key === 'map' ? go('map', x.map) : setSel(x.key))),
                                })}
                                columns={[
-                                   {title: 'Name', key: 'n', ellipsis: true, render: (_, x) => <span className="pname"><Mark sev={x.sev}/><span title={x.name}>{x.name}</span></span>},
+                                   {title: 'Name', key: 'n', ellipsis: !narrow, render: (_, x) => <span className="pname"><Mark sev={x.sev}/><span title={x.name} style={narrow ? {whiteSpace: 'nowrap'} : undefined}>{x.name}</span></span>},
                                    ...(wide ? [{title: 'Type', dataIndex: 'kind', width: 108, render: (v) => <span className="sub">{v}</span>}] : []),
                                    {title: 'State', dataIndex: 'state', width: wide ? 116 : 96},
-                                   {title: 'Next stop', dataIndex: 'to', ellipsis: true, render: (v) => v || <span className="sub">–</span>},
+                                   {title: 'Next stop', dataIndex: 'to', ellipsis: !narrow, render: (v) => v || <span className="sub">–</span>},
                                    {title: 'Speed', dataIndex: 'speed', width: 88, align: 'right', render: (v) => <span className="num">{kmh(v) ?? '–'}</span>},
                                    ...(wide ? [{title: 'Fuel', dataIndex: 'fuel', width: 158, ellipsis: true, align: 'right', render: (v) => <span className="num">{v || '–'}</span>}] : []),
                                    {

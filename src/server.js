@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {fetchEndpoint} from './frm.js';
+import {fetchEndpoint, isNotReady} from './frm.js';
 import {staticLayers, liveLayers} from './geometry.js';
 import {sameFloor} from './levels.js';
 import {areasOf, stockList, phasesOf, StorageWatch} from './areas.js';
@@ -100,6 +100,8 @@ export class CompanionServer {
                     frmHost,
                     staticTtlMs = 60 * 1000,
                     staticLiveMs = 30 * 1000, // how often changed map lines reload while the mod reports changes
+                    staticRetryMs = 2000, // initial retry delay for map layers that answer HTTP 503 / "not ready"
+                    staticRetryMaxMs = 30 * 1000,
                     changedMs = 1000, // how often pages are told what changed
                     fetchFn = fetchEndpoint,
                     loadWires = null, // async () => ({ file, time, wires }): which power lines the newest save wires together
@@ -199,6 +201,13 @@ export class CompanionServer {
         this.changedMs = changedMs;
         this.linesTimer = null;
         this.staticLiveMs = staticLiveMs;
+        this.staticRetryMs = staticRetryMs;
+        this.staticRetryMaxMs = staticRetryMaxMs;
+        this.staticNotReady = new Set(); // map layers that answered HTTP 503 / "not ready" after loading a world
+        this.staticRetryTimer = null;
+        this.staticRetryDue = 0;
+        this.staticRetryDelayMs = staticRetryMs;
+        this.closed = false;
         this.launchedAt = 0; // Play was pressed: the launcher may first update the game, so wait up to STARTING_MS for it
         this.launcher = undefined;
         this.clients = new Map(); // SSE response -> Set of wanted events (null = all)
@@ -230,7 +239,10 @@ export class CompanionServer {
         }
         if (this.online && !online && !this.cached) this.#writeCache(Date.now(), true); // the game just closed: keep the very last poll
         this.online = online;
-        if (!online) this.playedWorld = null;
+        if (!online) {
+            this.playedWorld = null;
+            this.#clearStaticRetry();
+        }
         this.worlds?.changed();
         this.broadcast('status', this.status());
     }
@@ -341,6 +353,7 @@ export class CompanionServer {
         this.staticAt = 0;
         this.staticRaw = {};
         this.staticGen++;
+        this.#clearStaticRetry();
         this.staticOf = null;
         this.staticJsonOf = null;
         this.keptStatic = null;
@@ -444,6 +457,7 @@ export class CompanionServer {
     sourceChanged() {
         this.staticRaw = {};
         this.staticGen++;
+        this.#clearStaticRetry();
         this.broadcast('status', this.status());
     }
 
@@ -462,6 +476,7 @@ export class CompanionServer {
         this.staticAt = 0;
         this.staticRaw = {};
         this.staticGen++;
+        this.#clearStaticRetry();
         this.memoryWorld = null;
         this.playedWorld = null;
         this.modProgression = null;
@@ -559,9 +574,21 @@ export class CompanionServer {
                 return f ? {...o, ...Object.fromEntries(fields.filter((k) => f[k] !== undefined).map((k) => [k, f[k]]))} : o;
             });
         };
+        const patchPlayers = (old = [], list, fields) => {
+            const byId = new Map();
+            const byName = new Map();
+            for (const x of list) {
+                if (x.id) byId.set(x.id, x);
+                if (x.name) byName.set(x.name, x);
+            }
+            return old.map((o) => {
+                const f = o.id && byId.size ? byId.get(o.id) : byName.get(o.name);
+                return f ? {...o, ...Object.fromEntries(fields.filter((k) => f[k] !== undefined).map((k) => [k, f[k]]))} : o;
+            });
+        };
         const next = {
             trains: patch(live.trains, fresh.trains, 'id', ['x', 'y', 'z', 'to', 'speed', 'derailed', 'docked', 'manual']),
-            players: patch(live.players, fresh.players, 'name', ['x', 'y', 'z', 'online', 'hp', 'rot', 'dead', 'speed']),
+            players: patchPlayers(live.players, fresh.players, ['x', 'y', 'z', 'online', 'hp', 'rot', 'dead', 'speed']),
             vehicles: patch(live.vehicles, vehicles, 'id', ['x', 'y', 'speed', 'state', 'stuckSec', 'docking', 'flying']),
         };
         if (['trains', 'players', 'vehicles'].every((k) => JSON.stringify(next[k]) === JSON.stringify(live[k] ?? []))) return;
@@ -570,7 +597,7 @@ export class CompanionServer {
         const pick = (list, keys) => list.map((o) => Object.fromEntries(keys.map((k) => [k, o[k]])));
         this.toPages('move', {
             trains: pick(next.trains, ['id', 'x', 'y', 'to', 'speed', 'derailed', 'docked']),
-            players: pick(next.players, ['name', 'x', 'y', 'online', 'rot', 'dead']),
+            players: pick(next.players, ['id', 'name', 'x', 'y', 'online', 'rot', 'dead']),
             vehicles: pick(next.vehicles, ['id', 'x', 'y', 'speed', 'state', 'stuckSec']),
         });
     }
@@ -594,7 +621,43 @@ export class CompanionServer {
             this.changedTimer.unref?.();
             this.changedAt = Math.max(Date.now(), this.changedAt + this.changedMs);
         }
-        if (endpoints.some((e) => STATIC_ENDPOINTS.includes(e))) this.#linesChanged();
+        if (endpoints.some((e) => this.staticNotReady.has(e))) this.#scheduleStaticRetry(Math.min(250, this.staticRetryMs), true);
+        if (endpoints.some((e) => STATIC_ENDPOINTS.includes(e) && !this.staticNotReady.has(e))) this.#linesChanged();
+    }
+
+    #clearStaticRetry() {
+        this.staticNotReady.clear();
+        clearTimeout(this.staticRetryTimer);
+        this.staticRetryTimer = null;
+        this.staticRetryDue = 0;
+        this.staticRetryDelayMs = this.staticRetryMs;
+    }
+
+    #scheduleStaticRetry(ms, shorten = false) {
+        if (this.closed || !this.staticNotReady.size) return;
+        const due = Date.now() + ms;
+        if (this.staticRetryTimer) {
+            if (!shorten || due >= this.staticRetryDue) return;
+            clearTimeout(this.staticRetryTimer);
+        }
+        this.staticRetryDue = due;
+        this.staticRetryTimer = setTimeout(() => {
+            this.staticRetryTimer = null;
+            this.staticRetryDue = 0;
+            this.#retryStatic();
+        }, ms);
+        this.staticRetryTimer.unref?.();
+    }
+
+    #retryStatic() {
+        if (this.closed || !this.staticNotReady.size) return;
+        if (this.staticLoading) {
+            this.staticLoading.catch(() => {}).then(() => this.#scheduleStaticRetry(this.staticRetryMs));
+            return;
+        }
+        const only = [...this.staticNotReady];
+        this.staticLoading = this.#loadStatic(only).finally(() => (this.staticLoading = null));
+        this.staticLoading.catch(() => {});
     }
 
     #linesChanged() {
@@ -737,21 +800,42 @@ export class CompanionServer {
         return this.staticJsonText;
     }
 
-    async #loadStatic() {
+    async #loadStatic(only = null) {
         const gen = this.staticGen;
+        const endpoints = only ?? STATIC_ENDPOINTS;
+        const sourcesBefore = this.source ? JSON.stringify(this.source.info()) : null;
         let data = {};
+        const notReady = new Set();
         let silent = 0; // in a row without an answer: FRM is gone or hangs, and waiting out the rest would hold up the poller
-        for (const e of STATIC_ENDPOINTS) {
+        for (const e of endpoints) {
             try {
                 data[e] = await this.fetchFn(e, {host: this.frmHost, timeoutMs: 20000});
                 silent = 0;
             } catch (err) {
+                if (isNotReady(err)) notReady.add(e);
                 silent = err?.kind === 'timeout' || err?.kind === 'offline' ? silent + 1 : 0;
             }
             if (gen !== this.staticGen) return this.#loadStatic(); // another world was loaded meanwhile
             if (silent < 2) continue;
             data = {};
+            notReady.clear();
             break;
+        }
+        const notifySources = () => {
+            if (this.source && JSON.stringify(this.source.info()) !== sourcesBefore) this.sourcesChanged();
+        };
+        if (only) {
+            for (const e of endpoints) if (!notReady.has(e)) this.staticNotReady.delete(e);
+            for (const e of notReady) this.staticNotReady.add(e);
+        } else {
+            this.staticNotReady = notReady;
+        }
+        if (this.staticNotReady.size) {
+            if (!only || Object.keys(data).length > 0) this.staticRetryDelayMs = this.staticRetryMs;
+            this.#scheduleStaticRetry(this.staticRetryDelayMs);
+            this.staticRetryDelayMs = Math.min(this.staticRetryDelayMs * 2, this.staticRetryMaxMs);
+        } else {
+            this.#clearStaticRetry();
         }
         if (Object.keys(data).length) {
             this.staticRaw = {...this.staticRaw, ...data}; // one that failed this time keeps its last answer
@@ -759,9 +843,12 @@ export class CompanionServer {
             this.staticFromSave = false;
             this.staticAt = Date.now();
             this.#annotateWires(this.static);
+            notifySources();
             this.broadcast('static', {at: this.staticAt}); // open maps fetch the new layers
             return this.static;
         }
+        notifySources();
+        if (only) return this.static; // a retry of not-ready layers that all answered 503 again keeps what is shown
         // Game not running: fall back to the newest save, if a loader is configured.
         if (this.loadSave) {
             let s = await this.loadSave();
@@ -1728,9 +1815,11 @@ export class CompanionServer {
     }
 
     close() {
+        this.closed = true;
         clearInterval(this.gameTimer);
         clearTimeout(this.changedTimer);
         clearTimeout(this.linesTimer);
+        this.#clearStaticRetry();
         this.worlds?.stop();
         this.dedicated?.stop();
         const shares = this.share?.close();

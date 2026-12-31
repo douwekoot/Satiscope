@@ -24,11 +24,11 @@ export default function PlayersCard({go}) {
     const n = rows.filter((p) => p.online).length;
     const wide = useWide();
     const seen = (p) => (p.lastSeen ? when(p.lastSeen) : '–');
-    const show = (p) => go('map', `player:${p.name}`);
+    const show = (p) => go('map', `player:${p.id || p.name}`);
     return (
         <Card size="small" className="mplist" title="Players" extra={rows.length ? <span className="sub num">{n} of {rows.length} online</span> : null}>
             {rows.length ? (
-                <Table size="small" pagination={false} rowKey="name" dataSource={rows} tableLayout="fixed"
+                <Table size="small" pagination={false} rowKey={(p) => p.id || p.name} dataSource={rows} tableLayout="fixed"
                        rowClassName={(p) => (p.online ? 'go' : 'away')} onRow={(p) => (p.online ? {onClick: () => show(p)} : {})}
                        columns={[
                            {title: 'Player', dataIndex: 'name', ellipsis: true},

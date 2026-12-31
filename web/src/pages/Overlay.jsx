@@ -99,11 +99,11 @@ export default function OverlayView() {
     const [motion] = useMotion();
     sm.current.still = motion === 'off';
     // Between two snapshots the player's position comes on its own (moves.js).
-    const who = useRef(player?.name);
-    who.current = player?.name;
+    const who = useRef(null);
+    who.current = player ? {id: player.id, name: player.name} : null;
     useEffect(() => onMoves(() => {
-        const p = moved([{name: who.current}], 'players')[0];
-        if (p.xy && sm.current.s) sm.current.s = {x: p.xy[0], y: p.xy[1], r: p.rot || 0, t: performance.now()};
+        const p = who.current && moved([who.current], 'players')[0];
+        if (p?.xy && sm.current.s) sm.current.s = {x: p.xy[0], y: p.xy[1], r: p.rot || 0, t: performance.now()};
     }), []);
     useEffect(() => {
         if (px == null) return;

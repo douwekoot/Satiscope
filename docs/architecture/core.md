@@ -31,6 +31,8 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   its cached figures for changed fluids, inventory and progression and tells pages (`changed`, `endpointsChanged`);
   changed static layers are reloaded at most every 30 s. Tested against a stand-in (`test/helpers/fakemod.js`,
   `test/live.test.js`), not yet against the game.
+  An endpoint or map layer that answers HTTP 503 or "not ready" (right after a world loads) is asked again with a
+  growing delay, through the same queue, until it answers.
 - `src/config.js`: optional settings file (`--config`, `SATISCOPE_CONFIG`, `companion.config.json` in the
   project, `%APPDATA%/Satiscope/config.json`): world, host, port, interval, saveDir, app (false = browser + tray instead
   of a window), `areas`, `alerts`, `history`, `backups`, `plugins`. `USER_DIR` is `%APPDATA%/Satiscope` (settings, window state,

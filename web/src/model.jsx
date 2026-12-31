@@ -168,6 +168,7 @@ export function buildModel(live, status) {
     const dronePorts = (live?.dronePorts || []).map((p) => ({...p, xy: [m(p.x), m(p.y)]}));
     const truckStations = (live?.truckStations || []).map((p) => ({...p, xy: [m(p.x), m(p.y)]}));
     const players = (live?.players || []).map((p) => ({
+        id: p.id,
         name: p.name,
         online: p.online,
         hp: p.hp,

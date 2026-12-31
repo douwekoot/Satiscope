@@ -124,7 +124,7 @@ export function wayOfGroup(F, g) {
 }
 
 const LISTS = {machine: 'machines', extractor: 'extractors', storage: 'storage', train: 'trains', vehicle: 'vehicles'};
-const NAMED = {player: ['players', 'player-'], station: ['stations', 'st-']};
+const NAMED = {station: ['stations', 'st-']};
 const PLACED = {generator: ['generators', 'gen-'], switch: ['switches', 'sw-']}; // their id is a place in the list, so they are found by position
 
 /**
@@ -135,6 +135,12 @@ export function livePick(M, o) {
     const found = (x, id = o.id) => (x ? {...x, id, kind: o.kind} : o.saved && o.kind !== 'train' ? o : null);
     if (LISTS[o?.kind]) return found((M[LISTS[o.kind]] ?? []).find((x) => x.id === o.id));
     const near = (x) => Math.hypot(x.xy[0] - o.xy[0], x.xy[1] - o.xy[1]);
+    if (o?.kind === 'player') {
+        const list = M.players ?? [];
+        const byId = list.find((x) => x.id && `player-${x.id}` === o.id);
+        return found(byId ?? list.filter((x) => !x.id && `player-${x.name}` === o.id).sort((a, b) => near(a) - near(b))[0]
+            ?? list.filter((x) => `player-${x.name}` === o.id).sort((a, b) => near(a) - near(b))[0]);
+    }
     if (NAMED[o?.kind]) {
         const [list, pre] = NAMED[o.kind];
         return found(M[list].filter((x) => pre + x.name === o.id).sort((a, b) => near(a) - near(b))[0]);

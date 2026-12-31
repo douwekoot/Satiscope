@@ -10,7 +10,7 @@
 //   gap is reached; polls always append), so streak counts in analysis.js and the tips' poll thresholds keep their meaning in time.
 
 import {EventEmitter} from 'node:events';
-import {fetchEndpoint} from './frm.js';
+import {fetchEndpoint, isNotReady} from './frm.js';
 
 export const FAST_ENDPOINTS = [
     'getPower',
@@ -60,6 +60,8 @@ export class Poller extends EventEmitter {
                     liveGapMs = 1000,
                     liveCostFactor = 30, // processing may take 1/30 of the time between two live snapshots
                     moveGapMs = 500,
+                    notReadyStartMs = backoffStartMs,
+                    notReadyMaxMs = backoffMaxMs,
                 } = {}) {
         super();
         Object.assign(this, {
@@ -79,10 +81,15 @@ export class Poller extends EventEmitter {
             changes,
             liveGapMs,
             liveCostFactor,
-            moveGapMs
+            moveGapMs,
+            notReadyStartMs,
+            notReadyMaxMs
         });
         this.pending = new Set(); // endpoints the mod says changed, not read yet
         this.pendingMoves = new Set();
+        this.notReady = new Set(); // endpoints that answered HTTP 503 / "not ready" after loading a world
+        this.notReadyTimer = null;
+        this.notReadyBackoffMs = notReadyStartMs;
         this.fullTimer = null;
         this.moveTimer = null;
         this.tookAt = 0; // when the last snapshot was processed
@@ -205,9 +212,41 @@ export class Poller extends EventEmitter {
     #dropPending() {
         this.pending.clear();
         this.pendingMoves.clear();
+        this.notReady.clear();
         clearTimeout(this.fullTimer);
         clearTimeout(this.moveTimer);
-        this.fullTimer = this.moveTimer = null;
+        clearTimeout(this.notReadyTimer);
+        this.fullTimer = this.moveTimer = this.notReadyTimer = null;
+        this.notReadyBackoffMs = this.notReadyStartMs;
+    }
+
+    // Endpoints that answered HTTP 503 or "not ready" (e.g. while a world finishes loading) are retried with backoff
+    // so they recover promptly without flooding the mod.
+    #trackNotReady(data, errors) {
+        let progress = false;
+        for (const e of Object.keys(data)) if (this.notReady.delete(e)) progress = true;
+        for (const [e, err] of Object.entries(errors)) {
+            if (isNotReady(err)) this.notReady.add(e);
+            else this.notReady.delete(e);
+        }
+        if (!this.notReady.size) {
+            clearTimeout(this.notReadyTimer);
+            this.notReadyTimer = null;
+            this.notReadyBackoffMs = this.notReadyStartMs;
+            return;
+        }
+        if (progress) this.notReadyBackoffMs = this.notReadyStartMs;
+        if (this.changes && this.running && !this.notReadyTimer) {
+            const delay = this.notReadyBackoffMs;
+            this.notReadyBackoffMs = Math.min(this.notReadyBackoffMs * 2, this.notReadyMaxMs);
+            this.notReadyTimer = setTimeout(() => {
+                this.notReadyTimer = null;
+                if (!this.running || this.needsFull || this.online !== true || !this.notReady.size) return;
+                for (const e of this.notReady) this.pending.add(e);
+                this.#schedule();
+            }, delay);
+            this.notReadyTimer.unref?.();
+        }
     }
 
     #onUp = () => {
@@ -300,6 +339,7 @@ export class Poller extends EventEmitter {
         const world = worldOf(merged.getSessionInfo);
         for (const e of KEEP) if (e in data) this.kept[e] = {data: data[e], time, world};
         this.#took({time, durationMs: Date.now() - time, data: merged, errors, via: 'push'});
+        this.#trackNotReady(data, failed);
     }
 
     #setFeed(feed) {
@@ -426,6 +466,10 @@ export class Poller extends EventEmitter {
         if (away || Object.keys(data).length === 0) {
             const reason = away ?? Object.values(errors)[0];
             this.kept = {};
+            this.notReady.clear();
+            clearTimeout(this.notReadyTimer);
+            this.notReadyTimer = null;
+            this.notReadyBackoffMs = this.notReadyStartMs;
             if (this.online !== false) this.emit('offline', reason);
             this.online = false;
             const delay = this.backoffMs;
@@ -444,6 +488,12 @@ export class Poller extends EventEmitter {
             // While live, polled and merged snapshots share one spacing in the history.
             ...(this.live ? {via: 'push'} : {}),
         });
+        this.#trackNotReady(data, errors);
+        if (!this.changes && this.notReady.size) {
+            const delay = Math.min(this.intervalMs, this.notReadyBackoffMs);
+            this.notReadyBackoffMs = Math.min(this.notReadyBackoffMs * 2, this.notReadyMaxMs);
+            return delay;
+        }
         return this.intervalMs;
     }
 
