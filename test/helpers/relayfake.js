@@ -134,3 +134,67 @@ export async function leave(w, ws) {
     ws.gone = true;
     await w.share.closed(ws);
 }
+
+/** A WebSocket class for the companion whose other end is the Share of `w`. */
+export function webSocketTo(w) {
+    return class {
+        constructor(url) {
+            this.url = new URL(url);
+            this.readyState = 0;
+            this.listeners = {};
+            const [, , shareId, role] = this.url.pathname.split('/');
+            const server = new FakeSocket(w.ctx);
+            this.server = server;
+            server.send = (data) => {
+                if (server.code !== null) throw new Error('closed');
+                server.sent.push(data);
+                setImmediate(() => this.readyState === 1 && this.emit('message', {data}));
+            };
+            server.close = (code) => {
+                if (server.code !== null) return;
+                server.code = code;
+                setImmediate(() => this.lost(code));
+            };
+            setImmediate(async () => {
+                if (w.down) return this.lost(1006);
+                this.readyState = 1;
+                await w.share.connect(server, {role, shareId, relayHost: this.url.host});
+            });
+        }
+
+        addEventListener(name, fn) {
+            (this.listeners[name] ??= []).push(fn);
+        }
+
+        emit(name, e) {
+            for (const fn of this.listeners[name] ?? []) fn(e);
+        }
+
+        lost(code) {
+            if (this.readyState === 3) return;
+            this.readyState = 3;
+            this.server.gone = true;
+            w.share.closed(this.server);
+            this.emit('close', {code});
+        }
+
+        send(data) {
+            if (data === 'ping') return void setImmediate(() => this.emit('message', {data: 'pong'}));
+            w.share.message(this.server, typeof data === 'string' ? data : new Uint8Array(data).slice().buffer);
+        }
+
+        close(code = 1000) {
+            setImmediate(() => this.lost(code));
+        }
+    };
+}
+
+/** Wait for something that happens a few turns later. */
+export async function until(fn, what = 'it') {
+    for (let i = 0; i < 400; i++) {
+        const v = await fn();
+        if (v) return v;
+        await new Promise((r) => setTimeout(r, 5));
+    }
+    throw new Error(`Timed out waiting for ${what}`);
+}

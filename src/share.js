@@ -28,6 +28,8 @@ import {boardEvent} from './board.js';
 import {MAX_BODY_BYTES} from './boardlimits.js';
 import {dpapiProtectAsync, dpapiUnprotectAsync} from './updater.js';
 import {DIRECTORY, MAX_ENTRIES, TUNNEL_HOST, buildRecord, hostKeys, keyOf, slotOf} from './directory.js';
+import {RelayShare} from './relayhost.js';
+import {linkSecrets} from './relayproto.js';
 
 export const SHARE_DEFAULTS = {
     port: 8092, // the share listener (127.0.0.1)
@@ -35,10 +37,14 @@ export const SHARE_DEFAULTS = {
     showInventory: false, // friends see what players carry
     expiryDays: 7, // default life of an invite
     cloudflared: null, // path to cloudflared when it is not on the PATH; settings file only, it names a program to run
+    via: null, // 'relay' (satiscope.app) or 'tunnel'; null = satiscope.app for a new share, once there is a relay
 };
 
 // The website page that passes friends on to a tunnel (site/join/). null: links go straight to the tunnel.
 export const JOIN_PAGE = 'https://satiscope.app/join/';
+// The relay for sharing through satiscope.app (services/relay). null until it is deployed: sharing is then by tunnel only.
+export const RELAY = null; // 'https://view.satiscope.app'
+const GUEST_EDIT_MS = 4 * 3600000; // over the relay sharing stays on, so guests' Edit Work ends by itself
 const SCOPES = ['read', 'board'];
 const COOKIE = '__Host-sc_share';
 const DAY = 86400000;
@@ -78,6 +84,8 @@ export function cleanShareSettings(p, base = SHARE_DEFAULTS) {
         const v = p[k];
         if (k === 'showInventory') {
             if (typeof v !== 'boolean') throw new RangeError('showInventory must be true or false');
+        } else if (k === 'via') {
+            if (v !== null && v !== 'relay' && v !== 'tunnel') throw new RangeError('via must be relay or tunnel');
         } else if (k === 'cloudflared') {
             if (v !== null && (typeof v !== 'string' || v.length > 400 || /[\r\n\0]/.test(v))) throw new RangeError('cloudflared must be a path or null');
         } else if (k === 'port') {
@@ -141,7 +149,8 @@ export class ShareGate {
      */
     constructor({host, file = null, opts = {}, version = null, board = null, saveOptions = null, tunnel = null, discord = null, now = Date.now,
                     protect = process.platform === 'win32' ? dpapiProtectAsync : null, unprotect = dpapiUnprotectAsync, joinPage = JOIN_PAGE,
-                    directory = DIRECTORY, fetch = globalThis.fetch, world = null, from = null, about = null, onStop = null}) {
+                    directory = DIRECTORY, fetch = globalThis.fetch, world = null, from = null, about = null, onStop = null,
+                    relay = RELAY, relayOpts = null}) {
         this.host = host;
         this.file = file;
         try {
@@ -195,6 +204,13 @@ export class ShareGate {
         this.histBudgets = {friend: {n: 0, at: 0}, guest: {n: 0, at: 0}};
         this.inflight = 0;
         this.guestInflight = 0;
+        this.relayUrl = relay;
+        this.relayOpts = relayOpts; // tests: how often the relay is told, another WebSocket
+        this.relay = null; // RelayShare, while this world is shared through satiscope.app
+        this.relayState = null; // its keys and numbers, kept in `file`
+        this.relayOn = false; // the switch: it stays on over a restart
+        this.histParts = {};
+        this.tunnelLinks = false; // it had tunnel links before there was a relay: it stays on the tunnel
         this.#load(from ?? file);
         if (tunnel) {
             tunnel.on('url', (url) => this.setAddress(url, {tunnel: true}));
@@ -216,7 +232,10 @@ export class ShareGate {
             this.lastTo = raw.lastTo ?? null;
             if (raw.address?.url) this.address = this.manual = {...raw.address, tunnel: false};
             this.forgotten = raw.forgotten === true;
+            this.relayState = raw.relay ?? null;
+            this.relayOn = raw.relayOn === true && !!this.relayUrl;
             if (raw.options) this.opts = cleanShareSettings({...raw.options, cloudflared: this.opts.cloudflared}, this.opts);
+            this.tunnelLinks = !raw.relay && !!(this.invites.size || this.general || this.manual);
         } catch { /* no file yet, or unreadable: start empty */
         }
     }
@@ -241,6 +260,7 @@ export class ShareGate {
                 general: this.general,
                 sessions: [...this.sessions].map(([hash, s]) => ({hash, inviteId: s.inviteId, createdAt: s.createdAt, lastSeen: s.lastSeen, host: s.host})),
                 hostKey: this.savedKey, seq: this.seq, lastTo: this.lastTo,
+                ...(this.relayState ? {relay: this.relayState, relayOn: this.relayOn} : null),
             }), {mode: 0o600});
             renameSync(tmp, this.file);
         } catch { /* the invites then last until the companion stops */
@@ -249,12 +269,24 @@ export class ShareGate {
 
     // --- the host's side (main port, POST routes need the same-origin guard) ---
     get on() {
-        return !!this.http;
+        return !!this.http || this.relayOn;
+    }
+
+    /** Which way friends reach this world now: 'relay' (satiscope.app) or 'tunnel'. */
+    get via() {
+        if (!this.relayUrl) return 'tunnel';
+        return this.opts.via ?? (this.tunnelLinks ? 'tunnel' : 'relay');
+    }
+
+    // Once a share goes through satiscope.app it stays so until the host picks a tunnel.
+    #relayShare() {
+        this.opts = {...this.opts, via: 'relay'};
+        return (this.relay ??= this.#newRelay());
     }
 
     #invitesInfo() {
         const t = this.now();
-        const live = new Set([...this.streams].map((s) => s.inviteId));
+        const live = new Set([...[...this.streams].map((s) => s.inviteId), ...this.relay?.watching ?? []]);
         return [...this.invites.values()].map((i) => ({
             id: i.id, name: i.name, scope: i.scope, createdAt: i.createdAt, expiresAt: i.expiresAt,
             opened: !!i.openedAt, lastSeen: i.lastSeen, expired: isExpired(i, t),
@@ -266,6 +298,9 @@ export class ShareGate {
         return {
             on: this.on,
             port: this.port,
+            via: this.via,
+            relayAvailable: !!this.relayUrl,
+            relay: this.via === 'relay' ? this.relay?.info() ?? {state: 'off', watchers: 0, sentAt: null, error: null} : null,
             address: this.address?.url ?? null,
             addressFromTunnel: !!this.address?.tunnel,
             offAt: this.offAt,
@@ -322,10 +357,11 @@ export class ShareGate {
 
     /** Does a link made now follow to the next address? */
     #lasting() {
-        return !!this.directory && this.#joinable();
+        return this.via === 'relay' || (!!this.directory && this.#joinable());
     }
 
     #link(tok) {
+        if (this.via === 'relay') return `${this.relayUrl}/#h=${this.relay.shareId}&t=${tok}`;
         const a = this.address;
         if (this.#joinable()) {
             const h = this.directory && this.keys ? `h=${this.keys.id}&` : '';
@@ -346,12 +382,14 @@ export class ShareGate {
         const tok = token();
         const inv = {
             id: randomBytes(6).toString('hex'), name: n, scope, tokenHash: sha(tok), createdAt: t, expiresAt: d ? t + d * DAY : null,
-            openBy: t + OPEN_BY_MS, openedAt: null, lastSeen: null,
+            openBy: t + OPEN_BY_MS, openedAt: null, lastSeen: null, rev: 1,
         };
+        if (this.via === 'relay') await this.#relayShare().open();
         this.invites.set(inv.id, inv);
         await this.#keep(inv, tok);
         await this.#hostKey();
         this.publish();
+        await this.#relayLinks();
         return {id: inv.id, link: this.#link(tok)};
     }
 
@@ -374,6 +412,9 @@ export class ShareGate {
         delete inv.tokenOpened;
         inv.slot = slotOf(tok);
         inv.linkKey = keyOf(tok); // reads this host's address from the directory, nothing else
+        delete inv.relayKeys;
+        // Without DPAPI the token cannot be read back after a restart, so what the relay needs is kept beside it.
+        if (!this.protect && this.relayUrl && this.via === 'relay') inv.relayKeys = await linkSecrets(tok, this.relay.shareId);
         this.#save();
         if (!this.protect) return;
         try {
@@ -394,7 +435,9 @@ export class ShareGate {
     async link(id, {show = false} = {}) {
         const inv = this.#entry(id);
         if (isExpired(inv, this.now())) throw new RangeError(EXPIRED);
-        if (!this.address) throw new RangeError('Start a tunnel or set an address first');
+        const relay = this.via === 'relay';
+        if (relay) await this.#relayShare().open();
+        else if (!this.address) throw new RangeError('Start a tunnel or set an address first');
         if (id === GENERAL && !this.#lasting()) return {id, link: this.address.url};
         let tok = this.tokens.get(id);
         if (!tok && inv.tokenEnc) {
@@ -418,6 +461,7 @@ export class ShareGate {
         this.#save();
         await this.#hostKey();
         this.publish();
+        await this.#relayLinks();
         return {id, link: this.#link(tok)};
     }
 
@@ -433,13 +477,18 @@ export class ShareGate {
             if (this.#live().length >= MAX_ENTRIES) throw new RangeError('Revoke a friend link first'); // 20 from before 1.1
             this.general = inv;
         }
+        if (this.via === 'relay') await this.#relayShare().open();
         const tok = token();
+        const replaced = !!inv.tokenHash;
         if (inv.expiresAt === null) this.#signOut(id);
         inv.tokenHash = sha(tok);
         inv.openBy = this.now() + OPEN_BY_MS;
+        inv.rev = (inv.rev ?? 1) + 1;
+        inv.openedAt = null;
         await this.#keep(inv, tok);
         await this.#hostKey();
         this.publish();
+        await this.#relayLinks({rotate: replaced}); // the old link must read nothing more
         return {id, link: this.#link(tok)};
     }
 
@@ -519,6 +568,7 @@ export class ShareGate {
     }
 
     #remove() {
+        if (this.relayState?.off && !this.relayState.gone && this.relayUrl) return; // the relay still has a copy to delete
         this.fresh = true;
         try {
             if (this.file) rmSync(this.file, {force: true});
@@ -550,6 +600,12 @@ export class ShareGate {
         if (!SCOPES.includes(access)) throw new RangeError('Access must be read or board');
         if (access === 'board' && this.guestAccess !== 'board') this.board?.backup?.(this.#world()); // a copy from before strangers can write
         this.guestAccess = access;
+        clearTimeout(this.guestTimer);
+        if (access === 'board' && this.via === 'relay') {
+            this.guestTimer = setTimeout(() => this.setGuestAccess('read'), GUEST_EDIT_MS);
+            this.guestTimer.unref?.();
+        }
+        this.#relayLinks().catch(() => {});
     }
 
     revoke(id) {
@@ -558,6 +614,7 @@ export class ShareGate {
         this.#signOut(id);
         this.#save();
         this.publish();
+        this.#relayLinks({rotate: true}).catch(() => {});
     }
 
     #signOut(id) {
@@ -568,7 +625,11 @@ export class ShareGate {
     setOptions(patch) {
         const next = cleanShareSettings(patch, this.opts);
         const rearm = next.autoOffHours !== this.opts.autoOffHours;
+        const hidden = this.opts.showInventory && !next.showInventory;
+        const shown = !this.opts.showInventory && next.showInventory;
+        if (next.via !== this.opts.via && this.on) throw new RangeError('Turn sharing off first');
         this.opts = next;
+        if (hidden || shown) this.#relayLinks({rotate: hidden}).catch(() => {});
         this.cache.clear(); // inventories may now show or hide
         if (this.on && rearm) this.#armAutoOff();
         this.saveOptions?.({...next});
@@ -589,7 +650,137 @@ export class ShareGate {
         return this.#inTurn(() => this.#stop());
     }
 
+    // --- through satiscope.app (src/relayhost.js) ---
+    #newRelay() {
+        return new RelayShare({
+            relay: this.relayUrl, state: this.relayState, protect: this.protect, unprotect: this.unprotect, now: this.now, ...this.relayOpts,
+            save: (state) => {
+                this.relayState = state;
+                this.#save();
+            },
+            links: () => this.#relayList(),
+            collect: () => this.#parts(),
+            onEdit: (id, change) => this.#editFromRelay(id, change),
+            onOpened: (id, rev, at) => {
+                const inv = this.invites.get(id);
+                if (!inv || (inv.rev ?? 1) !== rev || inv.openedAt) return;
+                inv.openedAt = inv.lastSeen = at;
+                this.#save();
+            },
+            onChange: () => {
+                const t = this.now();
+                for (const id of this.relay?.watching ?? []) if (this.invites.has(id)) this.invites.get(id).lastSeen = t;
+            },
+            onGone: () => this.forgotten && this.#remove(),
+        });
+    }
+
+    /** The links the relay has to know about, with the secrets each one's token gives. */
+    async #relayList() {
+        const t = this.now();
+        const list = [...this.invites.values()].filter((i) => !isExpired(i, t));
+        if (this.general?.tokenHash) list.push(this.general);
+        const out = [];
+        for (const inv of list) {
+            let secrets = inv.relayKeys;
+            if (!secrets) {
+                try {
+                    const tok = this.tokens.get(inv.id) ?? (inv.tokenEnc ? await this.unprotect(inv.tokenEnc) : null);
+                    if (!tok || sha(tok) !== inv.tokenHash) continue; // made before links were kept: Make new link
+                    this.tokens.set(inv.id, tok);
+                    secrets = await linkSecrets(tok, this.relay.shareId);
+                } catch {
+                    continue;
+                }
+            }
+            const general = inv.id === GENERAL;
+            out.push({
+                id: inv.id, rev: inv.rev ?? 1, general, scope: general ? this.guestAccess : inv.scope,
+                sets: general ? ['guest'] : ['guest', 'friend', ...(this.opts.showInventory ? ['inv'] : [])],
+                expiresAt: inv.expiresAt, openBy: general ? 0 : inv.openBy, openedAt: general ? null : inv.openedAt, ...secrets,
+            });
+        }
+        this.relayExpired = [...this.invites.values()].filter((i) => isExpired(i, t)).length;
+        return out;
+    }
+
+    async #relayLinks(opts) {
+        if (this.relayOn) await this.relay?.publish(opts);
+    }
+
+    // One day of history in two-minute steps for everyone, a month in half hours for friends; worked out again only now and then.
+    #historyPart(key, range, step, every) {
+        const h = this.host;
+        if (!h.history || (h.worlds && !h.health)) return null;
+        const t = this.now();
+        const kept = this.histParts[key];
+        if (kept && t - kept.at < every) return kept.value;
+        const world = this.world ?? (h.worlds ? h.health?.world : undefined);
+        const {t: times, series} = h.history.query({world, from: t - range, to: t, stepSeconds: step});
+        const value = {info: h.history.info(world), t: times, series};
+        this.histParts[key] = {at: t, value};
+        return value;
+    }
+
+    /** What the relay gets: the same things a friend reads over a tunnel, split by who may see them. */
+    #parts() {
+        const h = this.host;
+        const online = !!h.online;
+        const live = h.live;
+        const parts = {};
+        try {
+            parts.board = this.board?.read(this.#world());
+        } catch { /* the board file cannot be read: the relay keeps the last one */
+        }
+        if (live || h.health) {
+            let forecast = null;
+            try {
+                forecast = this.#forecastData();
+            } catch { /* no history for it */
+            }
+            parts.head = {status: this.#statusOf(), forecast, tips: visible('tips', h.feed, true)};
+        }
+        if (h.static) parts.static = h.static;
+        parts.history = this.#historyPart('day', DAY, 120, 60000);
+        parts.history31 = this.#historyPart('month', 31 * DAY, 1800, 600000);
+        if (live) {
+            const players = live.players;
+            parts.live = this.#liveOf(true);
+            parts.extra = {plugins: live.plugins ?? [], alerts: visible('alerts', h.alerts, false), tips: visible('tips', h.feed, false)};
+            if (this.opts.showInventory && Array.isArray(players)) parts.inv = {players: players.map((p) => ({name: p.name, inv: p.inv}))};
+        }
+        return {parts, online};
+    }
+
+    async #editFromRelay(id, change) {
+        const guest = id === GENERAL;
+        const inv = guest ? this.general : this.invites.get(id);
+        const scope = guest ? this.guestAccess : inv && !isExpired(inv, this.now()) ? inv.scope : null;
+        if (!this.board || scope !== 'board') return {status: 403, body: {error: guest ? 'The host lets you view only' : 'Your link is read-only'}};
+        if (guest && !this.#take('write:guests', 0.2, 10)) return {status: 429, body: {error: 'Too many changes. Wait a moment.'}};
+        if (!change || typeof change !== 'object') return {status: 400, body: {error: 'The board change could not be read'}};
+        return this.#writeBoard(change, guest ? 'Guest' : inv.name);
+    }
+
+    #writeBoard(change, name) {
+        const world = this.#world();
+        // An edit made in another world is refused, never written over this world's board.
+        if (change.world !== undefined && change.world !== world) return {status: 409, body: {error: 'The host plays another world now. Your last change was not saved.'}};
+        const r = this.board.write(world, change, {name});
+        if (r.status === 200) this.host.broadcast('board', boardEvent(world, r.body)); // the host's pages and every friend
+        return r;
+    }
+
     async #start() {
+        if (this.via === 'relay') {
+            this.relayOn = true;
+            const relay = this.#relayShare();
+            this.#save();
+            await relay.start();
+            this.sweepTimer ??= setInterval(() => this.#sweep(), 600000);
+            this.sweepTimer.unref?.();
+            return this.info();
+        }
         if (this.http) return this.info();
         const srv = http.createServer({requestTimeout: 15000, headersTimeout: 10000, keepAliveTimeout: 5000, maxHeaderSize: 16384},
             (req, res) => this.#handle(req, res).catch(() => (res.headersSent ? res.end() : fixed(res, 500, 'Something went wrong'))));
@@ -627,6 +818,13 @@ export class ShareGate {
         clearInterval(this.sweepTimer);
         this.offAt = null;
         this.guestAccess = 'read';
+        clearTimeout(this.guestTimer);
+        this.sweepTimer = null;
+        if (this.relayOn) {
+            this.relayOn = false;
+            this.#save();
+            if (this.relayUrl) await this.#relayShare().stop();
+        }
         for (const s of [...this.streams]) this.#closeStream(s);
         const srv = this.http;
         this.http = null;
@@ -643,9 +841,22 @@ export class ShareGate {
         return this.info();
     }
 
+    /** The companion stops. A share through satiscope.app keeps its latest data there and stays on. */
     async close() {
         clearTimeout(this.retryTimer);
+        if (this.relayOn) {
+            clearInterval(this.sweepTimer);
+            clearTimeout(this.guestTimer);
+            return void await this.relay?.close();
+        }
+        this.relay?.close();
         await this.stop();
+    }
+
+    /** At the start of the companion: go on sharing through satiscope.app, or delete a copy that is still there. */
+    async resume() {
+        if (this.relayOn && this.via === 'relay') return void await this.start();
+        if (this.relayState?.off && !this.relayState.gone && this.relayUrl) await this.#relayShare().resume();
     }
 
     // POST /api/share/{start,stop,address,invite,rotate,revoke,options,tunnel}, GET /api/share
@@ -659,7 +870,7 @@ export class ShareGate {
             switch (p) {
                 case '/api/share/start':
                     await this.start();
-                    if (b.tunnel === true && !this.manual && this.on) await this.tunnel?.start(this.port); // the page's one switch
+                    if (b.tunnel === true && !this.manual && this.port) await this.tunnel?.start(this.port); // the page's one switch
                     return json(res, this.info());
                 case '/api/share/stop':
                     return json(res, await this.stop());
@@ -689,7 +900,7 @@ export class ShareGate {
                 case '/api/share/tunnel': {
                     if (!this.tunnel) return json(res, {error: 'No tunnel program in this companion'}, 409);
                     if (b.action === 'start') {
-                        if (!this.on) return json(res, {error: 'Turn sharing on first'}, 409);
+                        if (!this.port) return json(res, {error: 'Turn sharing on first'}, 409);
                         await this.tunnel.start(this.port);
                     } else if (b.action === 'stop') await this.tunnel.stop();
                     else if (b.action === 'check') await this.tunnel.detect();
@@ -730,6 +941,8 @@ export class ShareGate {
             if (!i || isExpired(i, t) || t - s.createdAt > COOKIE_DAYS * DAY) this.sessions.delete(h);
         }
         this.publish(); // drops invites that expired
+        // A link that ran out gets no more data: new keys without it.
+        if (this.relayOn && [...this.invites.values()].filter((i) => isExpired(i, t)).length > (this.relayExpired ?? 0)) this.#relayLinks({rotate: true}).catch(() => {});
     }
 
     #ip(req) {
@@ -953,11 +1166,7 @@ export class ShareGate {
         // Access is read again here: the host may have switched to Viewer, or revoked the link, while the body arrived.
         const now = s.guest ? this.guestAccess : this.sessions.has(s.hash) && this.invites.get(s.invite.id)?.scope;
         if (now !== 'board') return fixed(res, 403, denied);
-        const world = this.#world();
-        // An edit made in another world is refused, never written over this world's board.
-        if (b.world !== undefined && b.world !== world) return jsonReply(res, {error: 'The host plays another world now. Your last change was not saved.'}, 409);
-        const r = this.board.write(world, b, {name: s.invite.name});
-        if (r.status === 200) this.host.broadcast('board', boardEvent(world, r.body)); // the host's pages and every friend
+        const r = this.#writeBoard(b, s.invite.name);
         return jsonReply(res, r.body, r.status);
     }
 
@@ -1015,11 +1224,15 @@ export class ShareGate {
         const h = this.host;
         if (h.own === false) return fixed(res, 404, 'The forecast is for the world being played');
         if (!h.history || (h.worlds && !h.health)) return fixed(res, 503, 'History is not available'); // no world known: never all of them
-        return this.#cached(req, res, 'forecast', 30000, () => {
-            const now = this.now();
-            const data = h.history.query({from: now - h.forecastOpts.windowMin * 60000, to: now, world: this.world ?? (h.worlds ? h.health?.world : undefined)});
-            return forecastOf({data, summary: h.summary, opts: h.forecastOpts, now});
-        });
+        return this.#cached(req, res, 'forecast', 30000, () => this.#forecastData());
+    }
+
+    #forecastData() {
+        const h = this.host;
+        if (h.own === false || !h.history || (h.worlds && !h.health)) return null;
+        const now = this.now();
+        const data = h.history.query({from: now - h.forecastOpts.windowMin * 60000, to: now, world: this.world ?? (h.worlds ? h.health?.world : undefined)});
+        return forecastOf({data, summary: h.summary, opts: h.forecastOpts, now});
     }
 
     #resources(req, res, url) {
@@ -1165,7 +1378,9 @@ export class ShareGate {
 
     /** From the main server's broadcast: only events about this gate's world that hold nothing private. */
     onEvent(event, data) {
-        if (!this.streams.size || !['alerts', 'tips', 'static', 'board'].includes(event)) return;
+        if (!['alerts', 'tips', 'static', 'board'].includes(event)) return;
+        if (this.relayOn && (event !== 'board' || data.world === this.#world())) queueMicrotask(() => this.relay?.tick().catch(() => {}));
+        if (!this.streams.size) return;
         if (event === 'board' && data.world !== this.#world()) return;
         const texts = new Map(); // guest or friend -> the text, or null when nothing is left for them
         const textFor = (guest) => {

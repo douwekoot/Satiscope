@@ -213,6 +213,18 @@ export class ShareHub {
             }
         }
         this.settled?.();
+        if (!this.resumed) {
+            this.resumed = true;
+            this.resume().catch(() => {});
+        }
+    }
+
+    /** Shares through satiscope.app stay on over a restart. */
+    async resume() {
+        for (const [world, gate] of this.gates) {
+            if (gate.relayOn && !gate.host.own) await gate.host.load(this.host.worlds.stamp(world));
+            await gate.resume().catch(() => {});
+        }
     }
 
     // --- what the server tells ---

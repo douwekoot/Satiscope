@@ -263,6 +263,7 @@ export async function startCore(o = {}) {
                 dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'shares'),
                 legacy: demo || !USER_DIR ? null : {file: path.join(USER_DIR, 'share.json'), discord: path.join(USER_DIR, 'share-discord.dat')},
                 opts: o.share,
+                relay: o.relay, // tests only: another relay than RELAY in src/share.js
                 discord: (file) => new DiscordHook({file}),
                 tunnel: () => new Tunnel({command: o.share?.cloudflared, resolve: () => cloudflared.verifiedPath(), log: (m) => log(m)}),
             },

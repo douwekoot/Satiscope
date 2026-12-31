@@ -163,8 +163,14 @@ export class Share {
                 device.seen = this.now();
                 await this.ctx.storage.put('links', links);
             }
-            this.#toHost({type: 'watchers', n: this.#viewers().length});
+            this.#count();
         });
+    }
+
+    // Tells the host how many watch, and through which links.
+    #count() {
+        const viewers = this.#viewers();
+        this.#toHost({type: 'watchers', n: viewers.length, links: [...new Set(viewers.map(([, a]) => a.linkId))]});
     }
 
     // --- storage ---
@@ -214,6 +220,7 @@ export class Share {
         }
         this.#send(ws, {
             type: 'ready', lv: meta.lv, v: meta.v, off: meta.off, parts, watchers: this.#viewers().length,
+            watching: [...new Set(this.#viewers().map(([, v]) => v.linkId))],
             links: (await this.#linkList()).map((l) => ({id: l.id, rev: l.rev, openedAt: l.openedAt})),
         });
         return this.#arm();
@@ -340,7 +347,7 @@ export class Share {
         });
         for (const e of parts) this.#send(ws, e.bytes);
         if (opened) this.#toHost({type: 'opened', id: link.id, rev: link.rev, at: link.openedAt});
-        this.#toHost({type: 'watchers', n: this.#viewers().length});
+        this.#count();
         // Unsaved parts are gone when the object was dropped from memory: then the host sends everything again.
         if (!this.mem.has('head') && t - this.askedAt >= ASK_MS && this.#host) {
             this.askedAt = t;
