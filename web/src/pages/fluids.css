@@ -13,7 +13,7 @@
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
     gap: 12px;
-    min-height: 0;
+    flex: none;
 }
 
 .fl-top.no-problems {
@@ -25,7 +25,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 12px;
     flex: 1 1 auto;
-    min-height: 0;
+    min-height: 260px;
 }
 
 .fl-card-flush > .ant-card-body {

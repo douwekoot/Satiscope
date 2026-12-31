@@ -123,3 +123,13 @@ test('a save takes its fluid names from the Docs', () => {
     const out = analyzeFluids({Buffers: [{ID: 'b', ClassName: 'Build_IndustrialTank_C', FluidClass: 'Desc_LiquidOil_C', Content: 10, Capacity: 2400}]}, {source: 'save', book});
     assert.equal(out.buffers[0].fluid, 'Crude Oil');
 });
+
+test('a save without pipes reads as a world with no pipes yet, not as missing data', () => {
+    const raw = fluidsFromSaveObjects([]);
+    assert.equal(analyzeFluids(raw, {source: 'save'}).empty, true);
+});
+
+test('a valve the mod lists among the pumps is not a pump without power', () => {
+    const d = analyzeFluids({Pumps: [{ID: 'v', ClassName: 'Build_Valve_C', Powered: false, DesignHeadLift: 0, MaxHeadLift: 0, CircuitID: -1}]});
+    assert.deepEqual([d.pumps, d.problems], [[], []]);
+});

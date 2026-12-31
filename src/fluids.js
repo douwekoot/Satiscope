@@ -179,7 +179,8 @@ export function analyzeFluids(raw, {source = 'mod', areas = [], balance = [], fa
     }
     const pipes = Array.isArray(raw.Pipes ?? raw.pipes) ? (raw.Pipes ?? raw.pipes) : [];
     const rawBuffers = Array.isArray(raw.Buffers ?? raw.buffers) ? (raw.Buffers ?? raw.buffers) : [];
-    const rawPumps = Array.isArray(raw.Pumps ?? raw.pumps) ? (raw.Pumps ?? raw.pumps) : [];
+    // The game builds a valve on the pump class, so the mod lists it too. It lifts nothing and takes no power.
+    const rawPumps = (Array.isArray(raw.Pumps ?? raw.pumps) ? (raw.Pumps ?? raw.pumps) : []).filter((p) => !/Valve/i.test(p.ClassName ?? ''));
     const connections = Array.isArray(raw.Connections ?? raw.connections) ? (raw.Connections ?? raw.connections) : [];
     const fluidDefs = Array.isArray(raw.Fluids ?? raw.fluids) ? (raw.Fluids ?? raw.fluids) : [];
 
@@ -405,7 +406,6 @@ export function fluidsFromSaveObjects(objects) {
     for (const list of [Pipes, Pumps, Buffers]) {
         for (const x of list) x.FluidClass = fluidByNet.get(x.NetworkID) ?? null;
     }
-    if (!Pipes.length && !Pumps.length && !Buffers.length) return null;
     return {Fluids: [], Networks: [], Buffers, Pumps, Pipes, Connections};
 }
 

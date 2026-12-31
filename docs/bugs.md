@@ -5,6 +5,10 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Windows and partly fixed bugs stay; git history has the rest.
 
+- 2026-12-31 | Fluids (mod) | Valves were counted as pumps without power | fixed, checked on the running game
+- 2026-12-31 | Fluids (mod) | With many pumps the lists covered the problem drawing | fixed, checked on the running game
+- 2026-12-31 | Fluids | A world without pipes said the data could not be loaded | fixed, checked with a test
+- 2026-12-31 | Transport (phone) | The Name column is too narrow and breaks names such as Train 7 mid-word | open
 - 2026-12-31 | Game mod | Switching Look for updates off did not stop mod downloads until Satiscope restarted | fixed, not yet tried on Windows
 - 2026-12-31 | Sharing (satiscope.app) | A friend link could send changes without limit, using up the relay's free quota | fixed, on the relay since 2026-12-31, checked there with a throwaway share
 - 2026-12-31 | Map (players) | Two players with the same name show at the same place when they move (positions are matched by name) | open
