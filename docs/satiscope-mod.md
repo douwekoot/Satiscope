@@ -180,7 +180,7 @@ Frame rate, same save and spot, VSync on, 60 seconds each, counted from Windows'
 | Mod, nothing asking it | 108 | 10.8 ms |
 | Mod, Satiscope reading it | 89 and 87 | 16.8 and 19.4 ms |
 
-The mod alone costs nothing. Reading it costs about 18 fps, so `mod-machines` does not pass yet. The likely cause, not yet confirmed: the engine waits 1 ms per idle connection every frame (`HTTPServer.Connections` `BeginReadWaitTimeMS`).
+The mod alone costs nothing. Reading it costs about 18 fps, so `mod-machines` does not pass yet. The cause: the engine waits 1 ms per idle connection every frame (`HTTPServer.Connections` `BeginReadWaitTimeMS`), and Satiscope keeps its connections open. The mod now sets 0.001 ms. With that, same save and spot, Satiscope reading the mod gave 103 and 102 fps (99th percentile 12.7 and 13.1 ms), against 92 fps (14.4 ms) with the build before it, measured the same hour.
 
 Also passed: a walking player moves on the map, the game starts normally with the `.uplugin` removed, and every building ID is in an autosave made during the test.
 

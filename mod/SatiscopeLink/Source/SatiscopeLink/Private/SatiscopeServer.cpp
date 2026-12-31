@@ -69,6 +69,20 @@ namespace
         }
     }
 
+    // The engine waits BeginReadWaitTimeMS on the game thread for every idle connection, every frame; a companion keeps
+    // its connections open, so the default 1 ms each costs frames. Not zero: the idle timeout would then never run out.
+    // The engine reads this when a connection opens. A value the player set themselves stays.
+    void ShortenReadWait()
+    {
+        const TCHAR* Section = TEXT("HTTPServer.Connections");
+        const TCHAR* Key = TEXT("BeginReadWaitTimeMS");
+        float Current = 0.0f;
+        if (!GConfig->GetFloat(Section, Key, Current, GEngineIni))
+        {
+            GConfig->SetFloat(Section, Key, 0.001f, GEngineIni);
+        }
+    }
+
     // SML writes every loaded mod into the save, and warns when one is missing later. We add nothing to the world,
     // so put only our own name on SML's list of mods to leave out. SML reads it after this, at the end of BeginPlay.
     // The list is looked up by name: without SML, or if SML changes it, nothing happens.
@@ -203,6 +217,7 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
 
     LeaveOutOfSaveModList(World);
     ForceLoopback();
+    ShortenReadWait();
 
     FHttpServerModule& Server = FHttpServerModule::Get();
     Router = Server.GetHttpRouter(Port, true);
