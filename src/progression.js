@@ -18,6 +18,11 @@ export const PHASE_COSTS = {
     5: [['Nuclear Pasta', 1000], ['Biochemical Sculptor', 1000], ['AI Expansion Server', 256], ['Ballistic Warp Drive', 200]],
 };
 
+// The parts by class name, so a save reads right without the game's Docs file.
+const PART_NAMES = Object.fromEntries(['Smart Plating', 'Versatile Framework', 'Automated Wiring', 'Modular Engine', 'Adaptive Control Unit',
+    'Assembly Director System', 'Magnetic Field Generator', 'Thermal Propulsion Rocket', 'Nuclear Pasta', 'Biochemical Sculptor',
+    'Ballistic Warp Drive', 'AI Expansion Server'].map((name, i) => [`Desc_SpaceElevatorPart_${i + 1}_C`, name]));
+
 export const PHASE_UNLOCKS_TIER = {3: 1, 4: 1, 5: 2, 6: 2, 7: 3, 8: 3, 9: 4};
 
 // Satisfactory 1.0 wiki world totals.
@@ -437,7 +442,7 @@ export function progressionFromSaveObjects(objects) {
             const remaining = needed !== null && delivered !== null ? Math.max(0, needed - delivered) : null;
             return {
                 ClassName: className,
-                Name: niceClass(className),
+                Name: PART_NAMES[className] ?? niceClass(className),
                 Needed: needed,
                 Delivered: delivered,
                 Remaining: remaining,
