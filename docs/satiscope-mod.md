@@ -196,7 +196,7 @@ Also passed: a walking player moves on the map, the game starts normally with th
 
 ### Comparison after the second run
 
-Second `--compare` run in `ModTest_Satisc` (paused): 13 of 28 endpoints matched and 15 differed. The fixes below compile and package, and are not yet compared again.
+Second `--compare` run in `ModTest_Satisc` (paused): 13 of 28 endpoints matched and 15 differed. The third run below checks the fixes.
 
 - `getPower` (`PowerConsumed`), `getProdStats` (`CurrentProd`), `getFactory` (rates, `IsProducing`, `PowerConsumed`, inventories), `getGenerators` (5 geothermal capacities, 3 coal fuel and 5 water amounts), `getStorageInv` (1 passing container) and `getTrains` (6 moving trains): **fixed in C++** (`SatiscopeServer.cpp`, `SatiscopeSlicer.h`) — `PostFactoryTick` stopped on pause while FRM read live actors, leaving snapshots pre-pause; `HandleCoreTick` now runs a one-shot 1 ms-budgeted refresh when the world pauses.
 - `getExtractor` (`OutputInventory[].MaxAmount`): **fixed in C++** (`SatiscopeHelpers.h`, `SatiscopeMachines.cpp`) — `CollectInventorySummary` used `GetStackSizeConverted` (50 m³) instead of `UFGInventoryComponent::GetSlotSize`, reporting 50 m³ on 200 m³ Water Extractors and tripping `src/doctor.js`'s backed-up check; generator fuel and supplement slots now use `GetSlotSize` too.
@@ -214,6 +214,12 @@ Second `--compare` run in `ModTest_Satisc` (paused): 13 of 28 endpoints matched 
 - `getResourceNode` (20 `BP_FrackingCore` / `BP_RP_DeaniumCore` only in mod): **stays** — `AFGResourceNodeFrackingCore` inherits from `AFGResourceNodeBase` rather than `AFGResourceNode`, so FRM omits cores from `getResourceNode`; `src/contract.js` includes `"Fracking Core"`.
 - `getPowerSlug` (1,174 only in mod) and `getArtifacts` (367 only in mod): **stays** — mod reads `AFGScannableSubsystem::GetAvailableItemPickups()` across the whole map and excludes collected ones via `DoesPickupExist` (372 of 404 1.0 artifacts left; 0 diffs on loaded items), while FRM lists loaded actors only.
 - `getDropPod` (91 only in mod; `RequiredItem` 25, `RequiredPower` 5): **stays** (plus `LoadedPod->HasBeenLooted()` check in `SatiscopeWorld.cpp`) — mod lists all 118 map pods from `AFGScannableSubsystem` with `Looted` flags (`web/src/map/collect.jsx` hides looted pods by default), and follows `EFGDropPodUnlockCostType` instead of leaking stale hidden `ItemCost` data on 14 `Power` pods or `"N/A"`/`0` placeholders as FRM does.
+
+### Third run, with those fixes (31 December)
+
+12 of 28 endpoints differ, and every difference is one of the ones explained above. `getPower`, `getProdStats` and `getTrains` are now the same, and `getFactory` differs only in the unwired `MaxPowerConsumed`. One is new: on the 282 Refined Power nodes now listed, `NodeType` is `null` where FRM says `"Unknown"`. It stays, because the app only reads `NodeType` to tell the fracking kinds apart.
+
+The field test (`node mod/check-answers.mjs`) passed on all 31 endpoints in the same world, which has trains, vehicles, a drone, truck and drone stations and players. The saves were unchanged afterwards.
 
 ## Dedicated servers
 
