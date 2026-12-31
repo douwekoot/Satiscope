@@ -267,6 +267,11 @@ namespace Satiscope
                         PlayerName = PlayerState->GetPlayerName();
                     }
                 }
+                // A player who is not connected has no state; the character keeps the name it had.
+                if (PlayerName.IsEmpty())
+                {
+                    PlayerName = Player->GetCachedPlayerName();
+                }
                 if (PlayerName.IsEmpty())
                 {
                     PlayerName = Player->GetName();
@@ -292,7 +297,8 @@ namespace Satiscope
                 Writer->WriteValue(TEXT("x"), SafeNumber(Loc.X));
                 Writer->WriteValue(TEXT("y"), SafeNumber(Loc.Y));
                 Writer->WriteValue(TEXT("z"), SafeNumber(Loc.Z));
-                Writer->WriteValue(TEXT("rotation"), SafeNumber(Rot.Yaw));
+                // A compass heading, as FRM gives it: 0 is north, where Unreal yaw 0 is east.
+                Writer->WriteValue(TEXT("rotation"), SafeNumber(FMath::Fmod(Rot.Yaw + 450.0, 360.0)));
                 Writer->WriteValue(TEXT("pitch"), SafeNumber(Rot.Pitch));
                 Writer->WriteObjectEnd();
 

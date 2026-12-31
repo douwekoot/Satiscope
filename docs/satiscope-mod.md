@@ -164,7 +164,7 @@ Not covered: the pause, main menu and world switch parts of `/getChanges`, and I
 
 ### Results of 31 December 2026 (copy of an advanced world)
 
-Comparison with FRM, game paused (`--compare`): 15 of 28 endpoints are the same and 13 differ. Nothing below is explained or fixed yet.
+Comparison with FRM, game paused (`--compare`): 15 of 28 endpoints are the same and 13 differ. Since then fixed in code, not yet compared again: the player name of a player who is away, player rotation, fluid fuel amounts and FRM's sink percentage. On purpose: `getSwitches` `Name` (the app reads `SwitchTag`), water listed as a supplement, and uploaders left out of storage. The rest is open.
 
 - Names: `getSwitches` gives "Power Switch" instead of the switch's own name, and `getPlayer` gives the character ID instead of the player's name. Player rotation is 90 degrees apart.
 - Units: `getResourceSink.Percent` is 0-100 from the mod (as the contract says) and 0-1 from FRM. `getGenerators.AvailableFuel[].Amount` is 0.75 against 750.
@@ -180,7 +180,7 @@ Frame rate, same save and spot, VSync on, 60 seconds each, counted from Windows'
 | Mod, nothing asking it | 108 | 10.8 ms |
 | Mod, Satiscope reading it | 89 and 87 | 16.8 and 19.4 ms |
 
-The mod alone costs nothing. Reading it costs about 18 fps, so `mod-machines` does not pass yet. Which part of the reading costs it is not known.
+The mod alone costs nothing. Reading it costs about 18 fps, so `mod-machines` does not pass yet. The likely cause, not yet confirmed: the engine waits 1 ms per idle connection every frame (`HTTPServer.Connections` `BeginReadWaitTimeMS`).
 
 Also passed: a walking player moves on the map, the game starts normally with the `.uplugin` removed, and every building ID is in an autosave made during the test.
 

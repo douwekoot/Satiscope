@@ -29,9 +29,15 @@ export function sanitize(endpoint, json) {
         : json;
 }
 
+// FRM gives the sink's way to the next coupon as a fraction (0.996). The contract, and our mod, count 0-100.
+export function fromFrm(endpoint, data) {
+    if (endpoint !== 'getResourceSink') return data;
+    return data.map((x) => (typeof x.Percent === 'number' && x.Percent <= 1 ? {...x, Percent: x.Percent * 100} : x));
+}
+
 export class FrmSource {
-    constructor({host, fetchFn = fetchEndpoint, quarantineMs = QUARANTINE_MS, now = Date.now} = {}) {
-        Object.assign(this, {host, fetchFn, quarantineMs, now});
+    constructor({host, fetchFn = fetchEndpoint, quarantineMs = QUARANTINE_MS, now = Date.now, tidy = (endpoint, data) => data} = {}) {
+        Object.assign(this, {host, fetchFn, quarantineMs, now, tidy});
         this.health = new Map(); // endpoint -> { ok, kind, message, at, since, quarantinedUntil, reason }
     }
 
@@ -55,7 +61,7 @@ export class FrmSource {
             this.release(endpoint);
         }
         try {
-            const data = sanitize(endpoint, await this.#inTurn(() => this.fetchFn(endpoint, {host, timeoutMs})));
+            const data = this.tidy(endpoint, sanitize(endpoint, await this.#inTurn(() => this.fetchFn(endpoint, {host, timeoutMs}))));
             this.#mark(endpoint, {ok: true});
             return data;
         } catch (e) {
@@ -73,7 +79,7 @@ export class FrmSource {
             this.release(endpoint);
         }
         try {
-            const data = sanitize(endpoint, json);
+            const data = this.tidy(endpoint, sanitize(endpoint, json));
             this.#mark(endpoint, {ok: true});
             return data;
         } catch (e) {

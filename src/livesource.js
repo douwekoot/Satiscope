@@ -4,7 +4,7 @@
 
 import {EventEmitter} from 'node:events';
 import {fetchEndpoint, FrmError} from './frm.js';
-import {FrmSource, QUARANTINE_MS} from './source.js';
+import {FrmSource, fromFrm, QUARANTINE_MS} from './source.js';
 import {FAST_ENDPOINTS} from './poller.js';
 import {STATIC_ENDPOINTS} from './server.js';
 
@@ -58,7 +58,7 @@ export class LiveSource extends EventEmitter {
         Object.assign(this, {frmHost, fetchFn, modFetchFn, enableMod, modHost, requiredEndpoints, probeTimeoutMs, quarantineMs, now});
         this.modInfo = null; // the last getSatiscopeInfo that was accepted
         this.modSource = new FrmSource({host: modHost, fetchFn: modFetchFn, quarantineMs, now});
-        this.frmSource = new FrmSource({host: frmHost, fetchFn, quarantineMs, now});
+        this.frmSource = new FrmSource({host: frmHost, fetchFn, quarantineMs, now, tidy: fromFrm});
         this.active = 'save'; // confirmed active source: 'mod' | 'frm' | 'save'
         this.chosen = null; // selected backend for the current session: 'mod' | 'frm' | null (needs probe)
         this.lastLive = null; // the source of what the poller and the map layers still hold: 'mod' | 'frm' | null

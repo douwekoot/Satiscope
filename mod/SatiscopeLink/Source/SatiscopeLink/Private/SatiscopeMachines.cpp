@@ -424,7 +424,9 @@ namespace Satiscope
                         FAvailableFuelRow F;
                         F.Name = ItemNameOf(FuelClass);
                         F.ClassName = ClassNameOf(FuelClass);
-                        F.EnergyMJ = SafeNumber(UFGItemDescriptor::GetEnergyValue(FuelClass));
+                        // The game gives a fluid's energy per litre; the answer counts fluids in m3.
+                        F.EnergyMJ = SafeNumber(UFGItemDescriptor::GetEnergyValue(FuelClass))
+                            * (IsFluidForm(UFGItemDescriptor::GetForm(FuelClass)) ? 1000.0 : 1.0);
                         Row.AvailableFuel.Add(MoveTemp(F));
                     }
 

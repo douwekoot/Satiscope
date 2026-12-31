@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FrmSource, sanitize} from '../src/source.js';
+import {FrmSource, fromFrm, sanitize} from '../src/source.js';
 import {networkInterfaces} from 'node:os';
 import {FrmError, fetchEndpoint} from '../src/frm.js';
 import {blameEndpoint, tryProcess} from '../src/blame.js';
@@ -176,4 +176,11 @@ test('source: an FRM error object is refused, data with an error field is not, a
     assert.equal(source.isQuarantined('getX'), false);
     assert.deepEqual(await source.fetch('getX'), []);
     assert.deepEqual(source.info(), []);
+});
+
+test('source: FRM\'s sink fraction becomes 0-100', async () => {
+    const source = new FrmSource({fetchFn: async () => [{Percent: 0.996}], tidy: fromFrm});
+    assert.equal((await source.fetch('getResourceSink'))[0].Percent, 99.6);
+    assert.equal(source.accept('getResourceSink', [{Percent: 0.5}])[0].Percent, 50);
+    assert.equal((await source.fetch('getPower'))[0].Percent, 0.996);
 });
