@@ -9,3 +9,5 @@ One line per answer, newest last: date, task, question, answer. Douwe can overru
 | 2026-12-31 | mod-guard | How to close the update-at-Play gap? | Take the mod out on Steam's update flags or a differing TargetBuildID, and watch the launchers' folders. Still needs a PC test. |
 | 2026-12-31 | mod-update | New app release per game update, or download the mod? | Download it, only when signed with Douwe's Ed25519 key. Off until the public key is in the app. |
 | 2026-12-31 | linux | What to do without a Linux machine? | Config folder, Steam and Flatpak libraries, Proton saves, game detection and launch. Leave mod install, autostart and packaging for a real machine. |
+| 2026-12-31 | server-mod | How should the companion reach the mod on a dedicated server? | A read-only function in the game's own HTTPS API. No code until it is checked against the game's headers. An open listener needs Douwe's OK and TLS. |
+| 2026-12-31 | mod-more | Is the task done once every FRM endpoint is listed? | No. It waits for the `mod-rest` game test. Check the list against the planned 2.0 pages too. |

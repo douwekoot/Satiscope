@@ -172,6 +172,29 @@ Not covered: the pause, main menu and world switch parts of `/getChanges`, and I
 - Pause the game (`scripts/game.ps1 launch -Solo`, then Esc) for the fewest differences that come from timing.
 - Tried against a fake mod and FRM only.
 
+## Dedicated servers
+
+For the roadmap task `server-mod`: the Server page shows live data from a server with our mod. Nothing of this is built. The mod listens on `127.0.0.1` only, so the companion on another PC can't reach it.
+
+| Route | How | For | Against |
+|---|---|---|---|
+| **A (recommended)** | The mod adds one read-only function to the game's own HTTPS API on port 7777. | No new port. Same TLS, pinned certificate and token the Server page already uses (`src/dedicated.js`). Works on rented servers. | Not checked that a mod without SML can do this. |
+| B | On a dedicated server only, the mod's own listener takes outside connections and asks for a token. | Sure to work in the engine. | Breaks the rule that nothing listens on `0.0.0.0`. Needs TLS and a second open port, which rented hosts may not give. Needs Douwe's OK. |
+| C | An SSH tunnel to the server's `127.0.0.1:8093`. | No mod change. | Rented hosts give no SSH. |
+
+FRM answers through the game API too ([its docs](https://docs.ficsit.app/ficsitremotemonitoring/latest/dedicatedserver.html)), with SML. That suggests route A can work, and does not prove it without SML.
+
+To check against the game's headers on Douwe's PC before any code:
+
+- Can a mod without SML register a function, and is that part of the API exported to mods?
+- Is the token checked before our code runs? If not, the mod checks it.
+- Do large answers such as belts go through? Can a held `/getChanges` block the game's own API? Until that is proven, ask at intervals instead.
+- Do the Windows and Linux server builds compile? The Linux one needs the Linux toolchain.
+
+Rules for route A: a fixed list of read-only endpoints, the 8093 listener stays on loopback, the certificate stays pinned, and a 401, 403 or changed certificate stops all calls. On the companion side `ServerFeed` already takes a `fetchFn`, so it only needs one that goes through `DedicatedApi.call`.
+
+A rented server's owner uploads the mod by hand, and uploads it again after a game update.
+
 ## Automatic install
 
 `src/modinstall.js`, added 2026-12-30. It does nothing until a package ships with Satiscope, and no build holds one yet.

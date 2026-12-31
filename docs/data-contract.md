@@ -359,6 +359,34 @@ Every record must provide either `SplineData` (at least 2 points) or both `locat
 | `RequiredItem` (`.Name`, `.Amount`) | object / string / number | count | seen in code | no | RequiredItem/Name yes | `geometry.js` |
 | `RequiredPower` | number | MW | seen in code | no | no | `geometry.js` |
 
+## The rest of FRM
+
+Every other endpoint in [FRM's documentation](https://docs.ficsit.app/ficsitremotemonitoring/latest/json/Read/Read.html) (read on 2026-12-31), for the roadmap task `mod-more`. "Covered" means our mod gives the data Satiscope shows, possibly under another name. "Not needed" means no page, the planned 2.0 pages included, shows it. None of them needs new mod code.
+
+| FRM endpoint | Outcome | Where, or why not |
+|---|---|---|
+| `getAssembler`, `getBlender`, `getConstructor`, `getConverter`, `getEncoder`, `getFoundry`, `getManufacturer`, `getPackager`, `getParticle`, `getRefinery`, `getSmelter` | Covered | `getFactory` lists every production building. |
+| `getBiomassGenerator`, `getCoalGenerator`, `getFuelGenerator`, `getGeothermalGenerator`, `getNuclearGenerator` | Covered | `getGenerators` lists every generator. |
+| `getExplorer`, `getFactoryCart`, `getTractor`, `getTruck` | Covered | `getVehicles` lists every vehicle the game's vehicle subsystem knows. Not yet tried in a game. |
+| `getFluidBuffer`, `getPump` | Covered | `getFluids` (buffers and pumps). |
+| `getCloudInv` | Covered | `getCentralStorage`. |
+| `getSpaceElevator`, `getHUBTerminal`, `getTradingPost`, `getResearchTrees` | Covered | `getProgression`. |
+| `getSchematics`, `getUnlockItems` | Covered | `getProgression` gives the milestones, research and alternate recipes the Progression page shows. |
+| `getResourceGeyser`, `getResourceWell` | Covered | `getResourceNode` includes geysers and resource wells, told apart by `NodeType`. |
+| `getResourceDeposit` | Not needed | Loose deposits run out and are not on the map. |
+| `getWorldInv` | Not needed | Satiscope adds up storage itself from `getStorageInv`. |
+| `getRecipes` | Not needed | Satiscope reads recipes from the game's docs file. |
+| `getPowerUsage` | Not needed | Power comes from `getPower` and each building's `PowerInfo`. |
+| `getLifts`, `getPipeJunctions`, `getSplitterMerger` | Not needed | The map draws belts and pipes, not these parts. |
+| `getFrackingActivator` | Not needed | Not shown. Its satellites are in `getExtractor`, and its use is in the circuit totals of `getPower`. |
+| `getResourceSinkBuilding`, `getExplorationSink`, `getSinkList` | Not needed | The AWESOME Sink page shows the points and coupons from `getResourceSink`. |
+| `getRadarTower`, `getPortal`, `getMapMarkers`, `getVehiclePaths` | Not needed | The map has no layer for them. |
+| `getTapes`, `getDoggo`, `getCreatures`, `getHazards`, `getCrateInv`, `getSPWN` | Not needed | Satiscope shows nothing about tapes, creatures, hazards, crates or SPWN toilets. |
+| `getModList`, `getUObjectCount` | Not needed | Diagnostics of the modded game. |
+| `getChatMessages` | Not needed | Satiscope has no chat. |
+| `getAll` | Not needed | Retired in FRM. |
+| `sendChatMessage`, `setEnabled`, `setSwitches`, `createPing`, `setModSetting` | After 2.0 | They write to the game. Our mod only reads. |
+
 ## Only from our mod
 
 New endpoints served only by `SatiscopeLink` (FRM does not have them). They live in `MOD_ONLY_CONTRACT` in `src/contract.js` so `checkAnswer` validates them without adding them to `FAST_ENDPOINTS`, `STATIC_ENDPOINTS`, or `REQUIRED_ENDPOINTS`.
