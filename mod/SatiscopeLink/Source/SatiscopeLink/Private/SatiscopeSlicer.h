@@ -26,6 +26,7 @@ namespace Satiscope
         virtual ~ISlicedJob() = default;
 
         const FString& GetEndpointName() const { return EndpointName; }
+        bool IsActive() const { return bActive; }
 
         // Advances this job within the given wall-clock deadline.
         // Returns true when a complete JSON snapshot has been written to OutJson.

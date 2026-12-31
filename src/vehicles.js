@@ -12,7 +12,7 @@ const TYPE = [[/Tractor/i, 'Tractor'], [/Truck/i, 'Truck'], [/Explorer/i, 'Explo
 const typeOf = (e) => TYPE.find(([re]) => re.test(`${e.ClassName ?? ''} ${e.Name ?? ''}`))?.[1] ?? String(e.Name ?? 'Vehicle');
 const stack = (i) => ({name: i.Name, amount: num(i.Amount), max: num(i.MaxAmount)});
 
-const named = (s) => (typeof s === 'string' && s && s !== 'None' ? s : '');
+const named = (s) => (typeof s === 'string' && s && s !== 'None' && s !== 'N/A' ? s : '');
 const stacks = (list) => arr(list).filter(Boolean).map(stack).filter((i) => i.name && i.amount > 0);
 const rate = (v) => Math.round(num(v) * 10) / 10;
 const place = (e) => ({id: e.ID, name: String(e.Name ?? ''), x: r(e.location.x), y: r(e.location.y)});

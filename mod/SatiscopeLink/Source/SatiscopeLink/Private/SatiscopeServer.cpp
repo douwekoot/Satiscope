@@ -232,6 +232,13 @@ void USatiscopeServer::OnWorldBeginPlay(UWorld& World)
     EndpointSeqs.Reset();
     PendingWaiters.Reset();
     SessionUpdateDueSeconds = SessionSnapshotIntervalSeconds;
+    bHasTickedFactory = false;
+    bWasPaused = false;
+    bPauseRefreshActive = false;
+    PauseRefreshDelayTicks = 0;
+    PauseRefreshTimedIndex = 0;
+    PauseRefreshSlicedIndex = 0;
+    bPauseRefreshStartJob = true;
 
     RebuildInfoPayload();
     if (FHttpRouteHandle Handle = Router->BindRoute(
@@ -376,6 +383,13 @@ void USatiscopeServer::Deinitialize()
     SessionUpdateDueSeconds = 0.0f;
     SlicedJobs.Reset();
     NextSlicedJobIndex = 0;
+    bHasTickedFactory = false;
+    bWasPaused = false;
+    bPauseRefreshActive = false;
+    PauseRefreshDelayTicks = 0;
+    PauseRefreshTimedIndex = 0;
+    PauseRefreshSlicedIndex = 0;
+    bPauseRefreshStartJob = true;
     Router.Reset();
     TimedBuilders.Reset();
     SlowestTickMs.Reset();
@@ -390,6 +404,11 @@ void USatiscopeServer::PostFactoryTick(AFGBuildableSubsystem* Subsystem, float D
     {
         return;
     }
+
+    bHasTickedFactory = true;
+    bWasPaused = false;
+    bPauseRefreshActive = false;
+    PauseRefreshDelayTicks = 0;
 
     for (FTimedBuilder& Builder : TimedBuilders)
     {
@@ -568,6 +587,71 @@ void USatiscopeServer::UpdateSessionSnapshot()
     PublishSnapshot(TEXT("getSessionInfo"), FUtf8String(Out));
 }
 
+void USatiscopeServer::RunPauseRefreshStep(UWorld* World)
+{
+    if (!World || !World->IsPaused())
+    {
+        bPauseRefreshActive = false;
+        return;
+    }
+
+    const double TickDeadline = FPlatformTime::Seconds() + Satiscope::SliceTimeBudgetSeconds;
+    while (PauseRefreshTimedIndex < TimedBuilders.Num())
+    {
+        FTimedBuilder& Builder = TimedBuilders[PauseRefreshTimedIndex++];
+        const double Start = FPlatformTime::Seconds();
+        Builder.DueInSeconds = Builder.IntervalSeconds;
+        FString Json;
+        if (Builder.Build(World, Json))
+        {
+            PublishSnapshot(Builder.EndpointName, FUtf8String(Json));
+        }
+        NoteTickTime(Builder.EndpointName, (FPlatformTime::Seconds() - Start) * 1000.0);
+        if (FPlatformTime::Seconds() >= TickDeadline)
+        {
+            return;
+        }
+    }
+
+    while (PauseRefreshSlicedIndex < SlicedJobs.Num())
+    {
+        Satiscope::ISlicedJob* Job = SlicedJobs[PauseRefreshSlicedIndex].Get();
+        if (!Job)
+        {
+            ++PauseRefreshSlicedIndex;
+            bPauseRefreshStartJob = true;
+            continue;
+        }
+        if (bPauseRefreshStartJob)
+        {
+            Job->ResetState();
+            bPauseRefreshStartJob = false;
+        }
+        const double JobDeadline = FMath::Max(TickDeadline, FPlatformTime::Seconds() + MinSliceSeconds);
+        FUtf8String FinishedJson;
+        const double JobStart = FPlatformTime::Seconds();
+        const bool bFinished = Job->Tick(World, 0.0f, JobDeadline, FinishedJson);
+        NoteTickTime(Job->GetEndpointName(), (FPlatformTime::Seconds() - JobStart) * 1000.0);
+        if (bFinished)
+        {
+            PublishSnapshot(Job->GetEndpointName(), MoveTemp(FinishedJson));
+            ++PauseRefreshSlicedIndex;
+            bPauseRefreshStartJob = true;
+        }
+        else if (!Job->IsActive())
+        {
+            ++PauseRefreshSlicedIndex;
+            bPauseRefreshStartJob = true;
+        }
+        if (FPlatformTime::Seconds() >= TickDeadline)
+        {
+            return;
+        }
+    }
+
+    bPauseRefreshActive = false;
+}
+
 bool USatiscopeServer::HandleCoreTick(float DeltaTime)
 {
     SessionUpdateDueSeconds -= DeltaTime;
@@ -577,6 +661,40 @@ bool USatiscopeServer::HandleCoreTick(float DeltaTime)
         TryRegisterFactoryTickHandler();
         UpdateSessionSnapshot();
     }
+
+    // PostFactoryTick stops while paused; do one time-budgeted pass after a 1-tick settle so paused data is current.
+    UWorld* World = GetWorld();
+    const bool bIsPaused = World && World->IsPaused();
+    if (!bIsPaused)
+    {
+        bWasPaused = false;
+        bPauseRefreshActive = false;
+        PauseRefreshDelayTicks = 0;
+    }
+    else if (!bWasPaused)
+    {
+        bWasPaused = true;
+        if (bHasTickedFactory)
+        {
+            bPauseRefreshActive = true;
+            PauseRefreshDelayTicks = 1;
+            PauseRefreshTimedIndex = 0;
+            PauseRefreshSlicedIndex = 0;
+            bPauseRefreshStartJob = true;
+        }
+    }
+    else if (bPauseRefreshActive)
+    {
+        if (PauseRefreshDelayTicks > 0)
+        {
+            --PauseRefreshDelayTicks;
+        }
+        else
+        {
+            RunPauseRefreshStep(World);
+        }
+    }
+
     FlushChangeWaiters();
     return true;
 }

@@ -437,7 +437,12 @@ namespace Satiscope
                     if (FuelInv)
                     {
                         const int32 Size = FuelInv->GetSizeLinear();
-                        TMap<TSubclassOf<UFGItemDescriptor>, int32> FuelTotals;
+                        struct FFuelSlotTotals
+                        {
+                            int32 Amount = 0;
+                            double MaxAmount = 0.0;
+                        };
+                        TMap<TSubclassOf<UFGItemDescriptor>, FFuelSlotTotals> FuelTotals;
                         for (int32 i = 0; i < Size; ++i)
                         {
                             if (bNeedsSupp && i == SuppSlotIdx)
@@ -447,16 +452,19 @@ namespace Satiscope
                             FInventoryStack Stack;
                             if (FuelInv->GetStackFromIndex(i, Stack) && Stack.HasItems() && Stack.Item.GetItemClass())
                             {
-                                FuelTotals.FindOrAdd(Stack.Item.GetItemClass()) += Stack.NumItems;
+                                const TSubclassOf<UFGItemDescriptor> ItemClass = Stack.Item.GetItemClass();
+                                FFuelSlotTotals& Total = FuelTotals.FindOrAdd(ItemClass);
+                                Total.Amount += Stack.NumItems;
+                                Total.MaxAmount = FMath::Max(Total.MaxAmount, SlotMaxAmountOf(FuelInv, i, ItemClass));
                             }
                         }
-                        for (const TPair<TSubclassOf<UFGItemDescriptor>, int32>& Pair : FuelTotals)
+                        for (const TPair<TSubclassOf<UFGItemDescriptor>, FFuelSlotTotals>& Pair : FuelTotals)
                         {
                             FInventorySummaryEntry E;
                             E.Name = ItemNameOf(Pair.Key);
                             E.ClassName = ClassNameOf(Pair.Key);
-                            E.Amount = ConvertInventoryAmount(Pair.Key, Pair.Value);
-                            E.MaxAmount = SafeNumber(UFGItemDescriptor::GetStackSizeConverted(Pair.Key));
+                            E.Amount = ConvertInventoryAmount(Pair.Key, Pair.Value.Amount);
+                            E.MaxAmount = Pair.Value.MaxAmount;
                             Row.FuelInventory.Add(MoveTemp(E));
                         }
                     }
@@ -470,11 +478,14 @@ namespace Satiscope
                         // Headers return m3/s; multiply by 60 for m3/min.
                         Row.Supplement.CurrentConsumed = SafeNumber(FuelGen->GetSupplementalConsumptionRateCurrent() * 60.0);
                         Row.Supplement.MaxConsumed = SafeNumber(FuelGen->GetSupplementalConsumptionRateMaximum() * 60.0);
+                        const bool bValidSuppSlot = FuelInv && SuppSlotIdx >= 0 && SuppSlotIdx < FuelInv->GetSizeLinear();
                         if (SuppClass)
                         {
-                            Row.Supplement.Capacity = SafeNumber(UFGItemDescriptor::GetStackSizeConverted(SuppClass));
+                            Row.Supplement.Capacity = bValidSuppSlot
+                                ? SlotMaxAmountOf(FuelInv, SuppSlotIdx, SuppClass)
+                                : SafeNumber(UFGItemDescriptor::GetStackSizeConverted(SuppClass));
                         }
-                        if (FuelInv && SuppSlotIdx >= 0 && SuppSlotIdx < FuelInv->GetSizeLinear())
+                        if (bValidSuppSlot)
                         {
                             FInventoryStack SuppStack;
                             if (FuelInv->GetStackFromIndex(SuppSlotIdx, SuppStack) && SuppStack.HasItems() && SuppStack.Item.GetItemClass())
@@ -482,7 +493,7 @@ namespace Satiscope
                                 Row.Supplement.Amount = ConvertInventoryAmount(SuppStack.Item.GetItemClass(), SuppStack.NumItems);
                                 if (Row.Supplement.Capacity <= 0.0)
                                 {
-                                    Row.Supplement.Capacity = SafeNumber(UFGItemDescriptor::GetStackSizeConverted(SuppStack.Item.GetItemClass()));
+                                    Row.Supplement.Capacity = SlotMaxAmountOf(FuelInv, SuppSlotIdx, SuppStack.Item.GetItemClass());
                                 }
                             }
                         }

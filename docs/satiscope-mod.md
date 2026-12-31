@@ -194,6 +194,27 @@ Also passed: a walking player moves on the map, the game starts normally with th
 - Pause the game (`scripts/game.ps1 launch -Solo`, then Esc) for the fewest differences that come from timing.
 - Tried against a fake mod and FRM only.
 
+### Comparison after the second run
+
+Second `--compare` run in `ModTest_Satisc` (paused): 13 of 28 endpoints matched and 15 differed. The fixes below compile and package, and are not yet compared again.
+
+- `getPower` (`PowerConsumed`), `getProdStats` (`CurrentProd`), `getFactory` (rates, `IsProducing`, `PowerConsumed`, inventories), `getGenerators` (5 geothermal capacities, 3 coal fuel and 5 water amounts), `getStorageInv` (1 passing container) and `getTrains` (6 moving trains): **fixed in C++** (`SatiscopeServer.cpp`, `SatiscopeSlicer.h`) — `PostFactoryTick` stopped on pause while FRM read live actors, leaving snapshots pre-pause; `HandleCoreTick` now runs a one-shot 1 ms-budgeted refresh when the world pauses.
+- `getExtractor` (`OutputInventory[].MaxAmount`): **fixed in C++** (`SatiscopeHelpers.h`, `SatiscopeMachines.cpp`) — `CollectInventorySummary` used `GetStackSizeConverted` (50 m³) instead of `UFGInventoryComponent::GetSlotSize`, reporting 50 m³ on 200 m³ Water Extractors and tripping `src/doctor.js`'s backed-up check; generator fuel and supplement slots now use `GetSlotSize` too.
+- `getExtractor` (`OutputInventory`, `Productivity` null in FRM): **stays** — FRM omits both; `src/contract.js`, `src/geometry.js` and `src/doctor.js` use them.
+- `getFactory` and `getExtractor` (`PowerInfo.MaxPowerConsumed` on 2 unwired machines: mod 16 / 5, FRM 0): **stays** — unwired fallback (`GetProducingPowerConsumption()`) matches save mode (`src/savesource.js`); `MapPage.jsx` hides `maxMw` on unpowered machines and `src/areas.js` uses it for area peak draw.
+- `getGenerators` (water in `FuelInventory` on 64 coal generators): **stays (on purpose)** — water lives in `Supplement`, and `src/fuel.js` / `src/doctor.js` ignore water in `FuelInventory`.
+- `getGenerators` (`FuelResource` on 2 empty Biomass Burners: mod `"Solid"`, FRM `"Geothermal"`): **stays** — mod falls back to `GetDefaultFuelClasses()`, whereas FRM defaults empty burners to `"Geothermal"`.
+- `getGenerators` (`Supplement` on 28 Biomass/Fuel generators: mod `null`, FRM `"N/A"` / `0`): **stays** — nullable in `src/contract.js`; `src/fuel.js` and `src/doctor.js` treat both the same.
+- `getStorageInv` (4 `Build_CentralStorage_C` only in FRM): **stays (on purpose)** — Dimensional Depot uploaders belong in `getCentralStorage`.
+- `getSwitches` (`Name` on 11 switches): **stays (on purpose)** — `src/geometry.js` and `src/powercause.js` read `SwitchTag`, which matched on all 11.
+- `getDrone` (`CurrentDestination`: mod `null`, FRM `"No Destination"`): **stays** — nullable in `src/contract.js`; `src/vehicles.js` turns both into empty text.
+- `getDroneStation` (`ActiveFuel.FuelName` / `EstimatedFuelCostRate`, `PairedStation`: mod `null`, FRM `"N/A"` / `0` / `"None"`): **mod stays, companion fixed** (`src/vehicles.js`) — `null` matches `src/contract.js`; `named()` now also ignores `"N/A"` so FRM does not show `"out of N/A"`.
+- `getTruckStation` (`LoadMode` `"Loading"` vs `"Idle"`, `StationStatus` `"No Power"` vs `"Error"`): **stays** — `src/vehicles.js` expects `"Loading"`/`"Unloading"` for station mode, and `"No Power"` comes from `EDockingStationStatus::DSS_NoPowerWarning`.
+- `getResourceNode` (282 Refined Power `BP_RP_WaterDamNode` / `BP_WaterTurbineNode` only in FRM): **fixed in C++** (`SatiscopeWorld.cpp`) — `FResourceNodeSlicedJob` filtered out `EResourceNodeType::Deposit` and `Invalid`, dropping modded hydro nodes supported by `web/src/modnodes.js`; it now excludes hand-minable boulders by class (`IsA<AFGResourceDeposit>()`).
+- `getResourceNode` (20 `BP_FrackingCore` / `BP_RP_DeaniumCore` only in mod): **stays** — `AFGResourceNodeFrackingCore` inherits from `AFGResourceNodeBase` rather than `AFGResourceNode`, so FRM omits cores from `getResourceNode`; `src/contract.js` includes `"Fracking Core"`.
+- `getPowerSlug` (1,174 only in mod) and `getArtifacts` (367 only in mod): **stays** — mod reads `AFGScannableSubsystem::GetAvailableItemPickups()` across the whole map and excludes collected ones via `DoesPickupExist` (372 of 404 1.0 artifacts left; 0 diffs on loaded items), while FRM lists loaded actors only.
+- `getDropPod` (91 only in mod; `RequiredItem` 25, `RequiredPower` 5): **stays** (plus `LoadedPod->HasBeenLooted()` check in `SatiscopeWorld.cpp`) — mod lists all 118 map pods from `AFGScannableSubsystem` with `Looted` flags (`web/src/map/collect.jsx` hides looted pods by default), and follows `EFGDropPodUnlockCostType` instead of leaking stale hidden `ItemCost` data on 14 `Power` pods or `"N/A"`/`0` placeholders as FRM does.
+
 ## Dedicated servers
 
 For the roadmap task `server-mod`: the Server page shows live data from a server with our mod. Nothing of this is built. The mod listens on `127.0.0.1` only, so the companion on another PC can't reach it.
@@ -216,6 +237,12 @@ To check against the game's headers on Douwe's PC before any code:
 Rules for route A: a fixed list of read-only endpoints, the 8093 listener stays on loopback, the certificate stays pinned, and a 401, 403 or changed certificate stops all calls. On the companion side `ServerFeed` already takes a `fetchFn`, so it only needs one that goes through `DedicatedApi.call`.
 
 A rented server's owner uploads the mod by hand, and uploads it again after a game update.
+
+Header check (2026-12-31, starter project headers only):
+- **Feasible: yes**, without SML, C++ only and no assets. Entry point: `UFGServerSubsystem::GetServerAPIManager()->RegisterRequestHandler`, with handler metadata in `FactoryGame` (`FGServerRequestHandler` / `FFGRequestManagerRegistry`).
+- Module `FactoryDedicatedServer` is only allowed on `Server` and `Editor` targets, so `SatiscopeLink.Build.cs` must link it conditionally and `#ifdef`-guard server code out of client builds.
+- Header comments put token and privilege checks (`"Client"` or `"Administrator"`) in `UFGServerAPIManager` before the handler runs.
+- **Not verified against a server binary:** the starter project only has empty stubs, so runtime auth order, `APIToken` privilege checks, response size limits, binary exports/ABI, `FactoryServer` builds and non-SML plugin loading on a dedicated server remain unproven.
 
 ## Automatic install
 

@@ -16,6 +16,7 @@
 #include "FGLightweightBuildableSubsystem.h"
 #include "FGScannableSubsystem.h"
 #include "FGSplineBuildableInterface.h"
+#include "Resources/FGResourceDeposit.h"
 #include "Resources/FGResourceNode.h"
 #include "Resources/FGResourceNodeBase.h"
 #include "SatiscopeHelpers.h"
@@ -601,8 +602,9 @@ namespace Satiscope
                     {
                         continue;
                     }
-                    const EResourceNodeType NodeType = Node->GetResourceNodeType();
-                    if (NodeType == EResourceNodeType::Deposit || NodeType == EResourceNodeType::Invalid)
+                    // Skip hand-minable boulder deposits by class so modded resource nodes (e.g. Refined Power hydro
+                    // nodes) that leave mResourceNodeType as Invalid are still included.
+                    if (Node->IsA<AFGResourceDeposit>())
                     {
                         continue;
                     }
@@ -864,8 +866,9 @@ namespace Satiscope
 
         for (const FWorldScannableData& Entry : Scannables->GetAvailableDropPods())
         {
-            const bool bLooted = Scannables->HasDropPodBeenLooted(Entry.ActorGuid);
             AFGDropPod* LoadedPod = LoadedByGuid.FindRef(Entry.ActorGuid);
+            const bool bLooted = Scannables->HasDropPodBeenLooted(Entry.ActorGuid)
+                || (IsValid(LoadedPod) && LoadedPod->HasBeenLooted());
             const bool bOpened = IsValid(LoadedPod) ? (LoadedPod->HasBeenOpened() || bLooted) : bLooted;
 
             Writer->WriteObjectStart();

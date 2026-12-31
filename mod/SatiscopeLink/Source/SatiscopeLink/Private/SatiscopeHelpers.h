@@ -134,6 +134,20 @@ namespace Satiscope
         double MaxAmount = 0.0;
     };
 
+    // Use the slot's real capacity when the building sets one (for example Water Extractors hold 200 m3, not 50 m3).
+    inline double SlotMaxAmountOf(const UFGInventoryComponent* Inv, int32 SlotIndex, TSubclassOf<UFGItemDescriptor> ItemClass)
+    {
+        if (Inv && ItemClass)
+        {
+            const int32 RawSlotSize = Inv->GetSlotSize(SlotIndex, ItemClass);
+            if (RawSlotSize > 0)
+            {
+                return SafeNumber(ConvertInventoryAmount(ItemClass, RawSlotSize));
+            }
+        }
+        return ItemClass ? SafeNumber(UFGItemDescriptor::GetStackSizeConverted(ItemClass)) : 0.0;
+    }
+
     inline void CollectInventorySummary(const UFGInventoryComponent* Inv, TArray<FInventorySummaryEntry>& OutEntries, int32* OutSlotsTotal = nullptr, int32* OutSlotsUsed = nullptr)
     {
         OutEntries.Reset();
@@ -146,24 +160,32 @@ namespace Satiscope
         const int32 Size = Inv->GetSizeLinear();
         if (OutSlotsTotal) *OutSlotsTotal = Size;
         int32 Used = 0;
-        TMap<TSubclassOf<UFGItemDescriptor>, int32> Totals;
+        struct FItemTotals
+        {
+            int32 Amount = 0;
+            double MaxAmount = 0.0;
+        };
+        TMap<TSubclassOf<UFGItemDescriptor>, FItemTotals> Totals;
         for (int32 i = 0; i < Size; ++i)
         {
             FInventoryStack Stack;
             if (Inv->GetStackFromIndex(i, Stack) && Stack.HasItems() && Stack.Item.GetItemClass())
             {
                 Used++;
-                Totals.FindOrAdd(Stack.Item.GetItemClass()) += Stack.NumItems;
+                const TSubclassOf<UFGItemDescriptor> ItemClass = Stack.Item.GetItemClass();
+                FItemTotals& Total = Totals.FindOrAdd(ItemClass);
+                Total.Amount += Stack.NumItems;
+                Total.MaxAmount = FMath::Max(Total.MaxAmount, SlotMaxAmountOf(Inv, i, ItemClass));
             }
         }
         if (OutSlotsUsed) *OutSlotsUsed = Used;
-        for (const TPair<TSubclassOf<UFGItemDescriptor>, int32>& Pair : Totals)
+        for (const TPair<TSubclassOf<UFGItemDescriptor>, FItemTotals>& Pair : Totals)
         {
             FInventorySummaryEntry Entry;
             Entry.Name = ItemNameOf(Pair.Key);
             Entry.ClassName = ClassNameOf(Pair.Key);
-            Entry.Amount = ConvertInventoryAmount(Pair.Key, Pair.Value);
-            Entry.MaxAmount = SafeNumber(UFGItemDescriptor::GetStackSizeConverted(Pair.Key));
+            Entry.Amount = ConvertInventoryAmount(Pair.Key, Pair.Value.Amount);
+            Entry.MaxAmount = Pair.Value.MaxAmount;
             OutEntries.Add(MoveTemp(Entry));
         }
     }
