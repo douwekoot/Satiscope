@@ -40,6 +40,7 @@
     "map:extract": "node scripts/extract-map.js",
     "buildings:extract": "node scripts/extract-buildings.js",
     "extractor:build": "node scripts/build-extractor.js",
+    "mod:key": "node scripts/mod-key.js",
     "mod:pack": "node scripts/pack-mod.js",
     "flow:check": "node scripts/flow-check.js",
     "flow:suggest": "node scripts/flow-suggest.js"

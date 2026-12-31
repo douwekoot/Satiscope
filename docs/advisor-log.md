@@ -6,3 +6,6 @@ One line per answer, newest last: date, task, question, answer. Douwe can overru
 |---|---|---|---|
 | 2026-12-30 | mod-install | Is the install plan safe, and how should the built mod reach releases? | Install only while the autostart watcher can guard it; write `.uplugin` last and remove it first; never touch unmarked folders; wait while the launcher is busy. For releases: a release asset with a pinned checksum, which needs Douwe's OK. |
 | 2026-12-31 | relay-plan | Is the relay plan secure and the cost right? | Keep the design. One hardened viewer, separate guest and friend keys, signed uploads, relay-enforced link rules, guest Edit resets, caps and a kill switch; say that an attack means an outage until 00:00 UTC. All taken into the plan. |
+| 2026-12-31 | mod-guard | How to close the update-at-Play gap? | Take the mod out on Steam's update flags or a differing TargetBuildID, and watch the launchers' folders. Still needs a PC test. |
+| 2026-12-31 | mod-update | New app release per game update, or download the mod? | Download it, only when signed with Douwe's Ed25519 key. Off until the public key is in the app. |
+| 2026-12-31 | linux | What to do without a Linux machine? | Config folder, Steam and Flatpak libraries, Proton saves, game detection and launch. Leave mod install, autostart and packaging for a real machine. |

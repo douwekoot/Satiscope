@@ -4,12 +4,13 @@
 // A plugin whose code doesn't fit the game stops the game from starting, so:
 // - the mod is only put in when the installed game is the build the package was made for;
 // - only while Satiscope starts with Windows, because the autostart watcher is what takes a stale mod out again;
-// - the game only loads a folder that holds a .uplugin file, so that file is written last and removed first.
+// - the game only loads a folder that holds a .uplugin file, so that file is written last and removed first;
+// - as soon as Steam or Epic has an update waiting the mod comes out, before the new game lands.
 // Only a folder with our marker file is ever changed: a copy put there by hand is left alone.
 // Usage: node src/modinstall.js --remove   (the uninstaller and `npm run autostart:uninstall`)
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync, lstatSync, readdirSync, readFileSync} from 'node:fs';
+import {existsSync, lstatSync, readdirSync, readFileSync, watch} from 'node:fs';
 import {copyFile, mkdir, rename, rm, rmdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -17,6 +18,7 @@ import {USER_DIR} from './config.js';
 import {STEAM_APP_ID, findGameDirs} from './deps.js';
 import {gameRunning} from './game.js';
 import {takeLock} from './gamemodels.js';
+import {downloadedPackageDirs, fetchSignedMod} from './modfetch.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MOD_REF = 'SatiscopeLink';
@@ -42,16 +44,21 @@ export const modDirOf = (gameDir) => path.join(gameDir, 'FactoryGame', 'Mods', M
 export const hasBuildFor = (files, target) => ['.dll', '.modules']
     .every((ext) => files.some((f) => f.startsWith(`Binaries/Win64/${target}-`) && f.endsWith(ext)));
 
-/** The package that ships with Satiscope, or null (none, or not complete). */
-export function readPackage(dirs = PACKAGE_DIRS) {
-    for (const dir of dirs) {
+/** Every complete package in `dirs`. */
+export function readPackages(dirs) {
+    return dirs.flatMap((dir) => {
         const manifest = readJson(path.join(dir, MARKER));
         const files = Object.keys(manifest?.files ?? {});
-        if (Number.isInteger(manifest?.gameBuild) && files.includes(UPLUGIN)
-            && files.every((f) => PACKAGE_FILE.test(f) && existsSync(path.join(dir, f)))) return {dir, manifest};
-    }
-    return null;
+        return Number.isInteger(manifest?.gameBuild) && files.includes(UPLUGIN)
+            && files.every((f) => PACKAGE_FILE.test(f) && existsSync(path.join(dir, f))) ? [{dir, manifest}] : [];
+    });
 }
+
+/** The package that ships with Satiscope, or null (none, or not complete). */
+export const readPackage = (dirs = PACKAGE_DIRS) => readPackages(dirs)[0] ?? null;
+
+const fitsGame = (pkg, game) => !!pkg && !!game && pkg.manifest.gameBuild === game.build
+    && hasBuildFor(Object.keys(pkg.manifest.files), game.target);
 
 /** { target, build } of the installed game, or null (a dedicated server, or unreadable). */
 export function gameBuildOf(gameDir) {
@@ -62,16 +69,22 @@ export function gameBuildOf(gameDir) {
     return null;
 }
 
-/** True while Steam or Epic still has something to download or finish for the game. */
-export function launcherBusy(gameDir, env = process.env) {
-    const steamapps = path.resolve(gameDir, '..', '..');
+// Steam's StateFlags bits for an update: required, running, paused, started. Not 64 or 8192 (the game runs).
+const STEAM_UPDATE = 2 | 256 | 512 | 1024;
+
+const steamManifest = (gameDir) => {
     try {
-        const acf = readFileSync(path.join(steamapps, `appmanifest_${STEAM_APP_ID}.acf`), 'utf8');
-        return acf.match(/"StateFlags"\s+"(\d+)"/)?.[1] !== '4'; // 4 = installed, nothing pending
-    } catch { /* not a Steam install */
+        return readFileSync(path.join(path.resolve(gameDir, '..', '..'), `appmanifest_${STEAM_APP_ID}.acf`), 'utf8');
+    } catch {
+        return null; // not a Steam install
     }
+};
+const acfValue = (acf, key) => acf.match(new RegExp(`"${key}"\\s+"(\\d+)"`))?.[1];
+const epicManifests = (env) => env.ProgramData && path.join(env.ProgramData, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
+
+function epicIncomplete(gameDir, env) {
     try {
-        const epic = path.join(env.ProgramData, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
+        const epic = epicManifests(env);
         const same = (a) => a && path.resolve(a).toLowerCase() === path.resolve(gameDir).toLowerCase();
         return readdirSync(epic).filter((n) => n.endsWith('.item'))
             .map((n) => readJson(path.join(epic, n)))
@@ -79,6 +92,22 @@ export function launcherBusy(gameDir, env = process.env) {
     } catch {
         return false;
     }
+}
+
+/** True while Steam or Epic still has something to download or finish for the game. */
+export function launcherBusy(gameDir, env = process.env) {
+    const acf = steamManifest(gameDir);
+    if (acf !== null) return acfValue(acf, 'StateFlags') !== '4'; // 4 = installed, nothing pending
+    return epicIncomplete(gameDir, env);
+}
+
+/** True when an update of the game is waiting or under way: our mod has to be out before it lands. */
+export function updatePending(gameDir, env = process.env) {
+    const acf = steamManifest(gameDir);
+    if (acf === null) return epicIncomplete(gameDir, env);
+    const target = acfValue(acf, 'TargetBuildID');
+    return (Number(acfValue(acf, 'StateFlags')) & STEAM_UPDATE) !== 0
+        || (!!Number(target) && target !== acfValue(acf, 'buildid'));
 }
 
 /** True when Windows starts Satiscope at logon: the installer's shortcut or `npm run autostart:install`. */
@@ -164,7 +193,7 @@ const newer = (a, b) => {
     return false;
 };
 
-async function syncOne(gameDir, {pkg, wanted, isGameRunning, isBusy}) {
+async function syncOne(gameDir, {pkgs, wanted, isGameRunning, isBusy, isPending}) {
     const found = installedIn(gameDir);
     if (found?.foreign) return 'foreign';
     if (!wanted) {
@@ -172,13 +201,21 @@ async function syncOne(gameDir, {pkg, wanted, isGameRunning, isBusy}) {
         await takeOut(gameDir);
         return 'removed';
     }
+    if (isPending(gameDir)) {
+        if (!found) return 'waiting';
+        await takeOut(gameDir);
+        return 'removed';
+    }
     const game = gameBuildOf(gameDir);
     const works = !!found?.active && found.whole && found.marker.gameBuild === game?.build;
-    const fits = !!pkg && !!game && pkg.manifest.gameBuild === game.build && hasBuildFor(Object.keys(pkg.manifest.files), game.target);
-    if (fits) {
+    // The newest of the packages made for this build.
+    const pkg = pkgs.filter((p) => fitsGame(p, game))
+        .reduce((best, p) => (!best || newer(p.manifest.modVersion, best.manifest.modVersion) ? p : best), null);
+    if (pkg) {
         const same = works && JSON.stringify(found.marker.files) === JSON.stringify(pkg.manifest.files);
         if (same || (works && newer(found.marker.modVersion, pkg.manifest.modVersion))) return 'current';
-        const ready = async () => !(await isGameRunning()) && !isBusy(gameDir) && gameBuildOf(gameDir)?.build === game.build;
+        const ready = async () => !(await isGameRunning()) && !isBusy(gameDir) && !isPending(gameDir)
+            && gameBuildOf(gameDir)?.build === game.build;
         if (!(await ready())) return 'waiting';
         if (!(await putIn(gameDir, pkg, ready))) return 'waiting';
         return found ? 'updated' : 'installed';
@@ -189,6 +226,13 @@ async function syncOne(gameDir, {pkg, wanted, isGameRunning, isBusy}) {
     return 'removed';
 }
 
+/** What ships with Satiscope, and what it downloaded since (src/modfetch.js). */
+export const availablePackages = (dataDir = USER_DIR) => readPackages([...PACKAGE_DIRS, ...downloadedPackageDirs(dataDir)]);
+
+/** Game builds that no package fits, so a newer mod is worth looking for. */
+export const unfittedBuilds = (gameDirs, pkgs) => [...new Set(gameDirs.map(gameBuildOf)
+    .filter((g) => g && !pkgs.some((p) => fitsGame(p, g))).map((g) => g.build))];
+
 /**
  * Brings every installed game in line. `wanted` false takes our mod out. Returns [{gameDir, result}] with 'installed',
  * 'updated', 'current', 'removed', 'waiting' (game running or the launcher busy), 'none', 'foreign' or 'failed', or
@@ -197,7 +241,9 @@ async function syncOne(gameDir, {pkg, wanted, isGameRunning, isBusy}) {
 export async function syncMod({
                                   wanted = true,
                                   gameDirs = findGameDirs(),
-                                  pkg = readPackage(),
+                                  pkg,
+                                  pkgs = pkg === undefined ? availablePackages() : [pkg],
+                                  isPending = updatePending,
                                   isGameRunning = () => gameRunning(true), // unknown counts as running
                                   isBusy = launcherBusy,
                                   dataDir = USER_DIR,
@@ -210,7 +256,7 @@ export async function syncMod({
         const results = [];
         for (const gameDir of gameDirs) {
             try {
-                results.push({gameDir, result: await syncOne(gameDir, {pkg, wanted, isGameRunning, isBusy})});
+                results.push({gameDir, result: await syncOne(gameDir, {pkgs, wanted, isGameRunning, isBusy, isPending})});
             } catch (e) {
                 results.push({gameDir, result: 'failed', error: e.message});
             }
@@ -233,30 +279,85 @@ const SAYS = {
 export const describe = (results) => (results ?? []).filter((r) => SAYS[r.result])
     .map((r) => `${SAYS[r.result]}: ${modDirOf(r.gameDir)}${r.error ? ` (${r.error})` : ''}`);
 
-/** Looks now and then while this process runs. Windows only. `enabled` is the settings file's "gameMod". */
-export function watchMod({enabled = true, log, delayMs = 2000, everyMs = 15 * 1000} = {}) {
+/** Calls `changed` when Steam or Epic writes its record of the game. Only the launchers' folders are watched. */
+export function watchLaunchers(changed, {gameDirs = findGameDirs(), env = process.env} = {}) {
+    const epic = epicManifests(env);
+    const folders = [...gameDirs.filter((d) => steamManifest(d) !== null).map((d) => [path.resolve(d, '..', '..'), `appmanifest_${STEAM_APP_ID}.acf`]),
+        ...(epic && existsSync(epic) ? [[epic, '.item']] : [])];
+    const watchers = folders.flatMap(([dir, suffix]) => {
+        try {
+            const w = watch(dir, {persistent: false}, (event, file) => {
+                if (!file || String(file).endsWith(suffix)) changed();
+            });
+            w.on('error', () => w.close()); // the regular look goes on
+            return [w];
+        } catch {
+            return [];
+        }
+    });
+    return () => watchers.forEach((w) => w.close());
+}
+
+/**
+ * Looks now and then while this process runs, and at once when a launcher changes the game. Windows only. `enabled` is
+ * the settings file's "gameMod", `fetch` its "updates.enabled" (look for a newer mod after a game update).
+ */
+export function watchMod({enabled = true, fetch: mayFetch = true, log, delayMs = 2000, everyMs = 15 * 1000} = {}) {
     if (process.platform !== 'win32') return () => {
     };
     let timer;
+    let soon;
+    let unwatch;
+    let running = false;
+    let again = false;
     let stopped = false;
     let said = '';
+    const later = (ms) => {
+        clearTimeout(timer);
+        if (!stopped) timer = setTimeout(tick, ms).unref();
+    };
     const tick = async () => {
+        if (running) {
+            again = true;
+            return;
+        }
+        running = true;
+        again = false;
+        let results = [];
         try {
-            const results = await syncMod({wanted: enabled && startsWithWindows()});
+            const wanted = enabled && startsWithWindows();
+            const gameDirs = findGameDirs();
+            results = await syncMod({wanted, gameDirs});
             const lines = describe(results).join('\n');
             if (results && lines !== said) {
                 if (lines) log?.(lines);
                 said = lines;
             }
+            unwatch ??= gameDirs.length ? watchLaunchers(() => {
+                clearTimeout(soon);
+                soon = setTimeout(tick, 250).unref();
+            }, {gameDirs}) : undefined;
+            if (wanted && mayFetch && USER_DIR) {
+                for (const build of unfittedBuilds(gameDirs, availablePackages())) {
+                    if (await fetchSignedMod({build, dataDir: USER_DIR}) === 'fetched') {
+                        log?.(`Downloaded Satiscope's mod for game build ${build}`);
+                        again = true;
+                    }
+                }
+            }
         } catch (e) {
             log?.(`Satiscope's mod: ${e.message}`);
         }
-        if (!stopped) timer = setTimeout(tick, everyMs).unref();
+        running = false;
+        // Another process held the lock: look again shortly, or a launcher's change goes unhandled.
+        later(results === null ? 1000 : again ? 0 : everyMs);
     };
-    timer = setTimeout(tick, delayMs).unref();
+    later(delayMs);
     return () => {
         stopped = true;
         clearTimeout(timer);
+        clearTimeout(soon);
+        unwatch?.();
     };
 }
 

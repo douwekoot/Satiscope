@@ -5,7 +5,9 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, w
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {MARKER, launcherBusy, modDirOf, readPackage, startsWithWindows, syncMod} from '../src/modinstall.js';
+import {MARKER, launcherBusy, modDirOf, readPackage, startsWithWindows, syncMod, unfittedBuilds, updatePending} from '../src/modinstall.js';
+import {downloadedPackageDirs, fetchSignedMod} from '../src/modfetch.js';
+import {generateKeyPairSync} from 'node:crypto';
 import {bundleMod, packMod} from '../scripts/pack-mod.js';
 import {fetchMod} from '../scripts/fetch-mod.js';
 
@@ -188,4 +190,62 @@ test('a build downloads the named mod file and checks it', async () => {
     assert.equal(await fetchMod({pinFile, out, fetchFn: get(good)}), 'fetched');
     assert.deepEqual(readPackage([out]).manifest, packed.manifest);
     assert.equal(await fetchMod({pinFile, out, fetchFn: get('', 500)}), 'current');
+});
+
+test('takes the mod out as soon as an update is waiting, and puts it back after', async () => {
+    const s = setup();
+    const pkg = s.pack('1.0.0', 100);
+    const acf = path.join(s.root, 'steamapps', 'appmanifest_526870.acf');
+    const state = (flags, more = '') => put(acf, `"AppState"\n{\n\t"StateFlags"\t\t"${flags}"\n\t"buildid"\t\t"7"\n${more}}`);
+    state(4);
+    assert.equal(await s.sync({pkg, isBusy: launcherBusy}), 'installed');
+    for (const [flags, more] of [[6], [1026], [4, '\t"TargetBuildID"\t\t"8"\n']]) {
+        state(flags, more);
+        assert.equal(updatePending(s.game, {}), true);
+        assert.equal(await s.sync({pkg}), 'removed');
+        assert.ok(!existsSync(s.uplugin));
+        assert.equal(await s.sync({pkg}), 'waiting');
+        state(4, '\t"TargetBuildID"\t\t"7"\n');
+        assert.equal(await s.sync({pkg, isBusy: launcherBusy}), 'installed');
+    }
+    for (const flags of [4, 68, 8196]) { // the game runs
+        state(flags);
+        assert.equal(updatePending(s.game, {}), false);
+    }
+});
+
+test('picks the newest package made for the game\'s build', async () => {
+    const s = setup();
+    const pkgs = [s.pack('1.0.0', 100), s.pack('1.1.0', 101), s.pack('1.2.0', 100)];
+    assert.equal(await s.sync({pkgs}), 'installed');
+    assert.equal(JSON.parse(readFileSync(path.join(s.dir, MARKER))).modVersion, '1.2.0');
+    s.setBuild(101);
+    assert.equal(await s.sync({pkgs}), 'updated');
+    assert.deepEqual(unfittedBuilds([s.game], pkgs), []);
+    s.setBuild(102);
+    assert.deepEqual(unfittedBuilds([s.game], pkgs), [102]);
+});
+
+test('downloads a newer mod only when it is signed', async () => {
+    const s = setup();
+    const {privateKey, publicKey} = generateKeyPairSync('ed25519');
+    const packed = s.pack('1.3.0', 100);
+    const dist = path.join(s.root, 'dist');
+    const {tag, file} = bundleMod(packed.dir, packed.manifest, dist, path.join(s.root, 'release.json'), privateKey);
+    const name = path.basename(file);
+    const releases = [{tag_name: tag, assets: [name, `${name}.sig`].map((n) => ({name: n, browser_download_url: `https://x/${n}`}))}];
+    const serve = (bundle = readFileSync(file)) => async (url) => new Response(url.startsWith('https://api.') ? JSON.stringify(releases)
+        : url.endsWith('.sig') ? readFileSync(`${file}.sig`) : bundle);
+    const dataDir = path.join(s.root, 'data');
+    let now = 0;
+    const get = (more) => fetchSignedMod({build: 100, dataDir, publicKey, fetchFn: serve(), now: now += 4e6, ...more});
+
+    assert.equal(await get({publicKey: null}), 'off');
+    await assert.rejects(get({fetchFn: serve('{"files":{}}')}), /not signed/);
+    await assert.rejects(get({publicKey: generateKeyPairSync('ed25519').publicKey}), /not signed/);
+    assert.equal(await get({build: 101}), 'none');
+    assert.deepEqual(downloadedPackageDirs(dataDir), []);
+    assert.equal(await get(), 'fetched');
+    assert.deepEqual(readPackage(downloadedPackageDirs(dataDir)).manifest, packed.manifest);
+    assert.equal(await get({now}), 'waiting');
 });

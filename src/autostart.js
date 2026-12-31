@@ -225,4 +225,4 @@ process.on('SIGTERM', () => {
 log(`watcher started (${opts.session ? `world "${opts.session}"` : 'any world'}, every ${checkMs / 1000} s)`);
 loop();
 watchModels({log}); // the 3D map's machine models, while the game is closed
-watchMod({enabled: cfg.gameMod !== false, log}); // our mod in the game, out again after a game update
+watchMod({enabled: cfg.gameMod !== false, fetch: cfg.updates?.enabled !== false, log}); // our mod in the game, out again after a game update

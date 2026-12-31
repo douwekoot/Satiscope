@@ -315,7 +315,7 @@ export async function startCore(o = {}) {
         updater?.start();
         if (!demo) {
             stopModels = watchModels({log});
-            stopMod = watchMod({enabled: o.gameMod !== false, log});
+            stopMod = watchMod({enabled: o.gameMod !== false, fetch: o.updates?.enabled !== false, log});
         }
         server.startGameWatch();
         server.onCacheCleared = () => {

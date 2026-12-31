@@ -174,7 +174,23 @@ Not covered: the pause, main menu and world switch parts of `/getChanges`, and I
 - **Safety:** the game only loads a folder that holds a `.uplugin`. That file is written last and removed first, so a half-finished copy or a locked DLL leaves nothing the game loads.
 - **Hands off:** a `SatiscopeLink` folder or link without our `satiscope-mod.json` is never changed.
 
-Left for `mod-guard`: an update that Steam applies at the moment Play is pressed can start the game before the watcher has looked. Left for later: telling the player when the folder can't be written.
+### Game updates
+
+- **Out early:** the mod is taken out as soon as Steam marks an update as waiting or under way, or Epic calls the install incomplete. The installed build may still match. It goes back once nothing is pending and the build fits.
+- **At once:** the watcher also watches the launchers' own folders, so it doesn't wait for the next 15-second look.
+- **Not proven:** pressing Play the moment an update arrives still needs a try on a real PC. So does whether Epic marks anything before it updates.
+- **Meanwhile** Satiscope uses FRM or the save, as for any missing mod.
+
+### A newer mod after an update
+
+`src/modfetch.js`. It is off: `MOD_PUBLIC_KEY` is empty.
+
+- When no package fits the installed game build, the newest `mod-<version>-<build>` release for that build is downloaded, at most once an hour.
+- The bundle must be signed with the owner's Ed25519 key. The signed bytes hold the version, the build and every file.
+- It only runs while `gameMod` and `updates.enabled` are on and Satiscope starts with Windows.
+- **To switch on**, with Douwe's OK: run `npm run mod:key` on his PC and put the printed public key in `MOD_PUBLIC_KEY`. `mod:pack` then writes a `.sig` file to upload beside the bundle. The Updates setting must also say that it downloads the mod.
+
+Left for later: telling the player when the folder can't be written.
 
 ## Open risks
 
