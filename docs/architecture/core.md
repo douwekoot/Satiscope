@@ -75,7 +75,7 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   game's `CommunityResources/Docs/en-US.json` (UTF-16, found via `deps.js` `findGameDirs`; nothing committed), plus
   rates learned from live FRM data (`learn`, `learnLayers`: modded recipes, and each extractor's 100% rate by id, since
   a save has no node purity). `save.js` `readNewestSave` parses once per file and mtime for layers, wires and facts, in a worker (`saveworker.js`) so the server never stalls.
-- `src/modinstall.js`: puts our own game mod into the Steam and Epic installs and takes it out (watcher, companion, setup, uninstaller). Out as soon as an update is waiting; `src/modfetch.js` downloads a newer signed mod (off until it has a key). See docs/satiscope-mod.md.
+- `src/modinstall.js`: puts our own game mod into the Steam and Epic installs and takes it out (watcher, companion, setup, uninstaller). Out as soon as an update is waiting; `src/modfetch.js` downloads a newer signed mod (only one signed with our key). See docs/satiscope-mod.md.
   Rules and reasons in `docs/satiscope-mod.md`, Automatic install. Never loosen them: a wrong mod stops the game from starting.
 - **Linux and Steam Deck (2.0, not tried on a real one):** `userDir` follows XDG, `steamLibraryDirs` knows the usual
   and Flatpak Steam, `defaultSaveDir` reads the Proton prefix, and `src/game.js` finds the game in `/proc`, starts it

@@ -316,6 +316,8 @@ function UpdatesSection() {
             </Row>
             <SwitchRow id="upd-on" label="Look for updates" checked={o.enabled}
                        onChange={(enabled) => save({enabled})}/>
+            <Typography.Paragraph type="secondary">After a game update, this also downloads a new build of Satiscope’s
+                game mod.</Typography.Paragraph>
             <SwitchRow id="upd-auto" label="Install updates without asking" checked={o.auto}
                        disabled={!o.enabled || !update.canInstall} onChange={(auto) => save({auto})}/>
             <Row id="upd-token" label="GitHub token (read-only)" wide>

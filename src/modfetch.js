@@ -6,8 +6,11 @@ import {existsSync, readdirSync} from 'node:fs';
 import {mkdir, rename, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
-/** The owner's public key (PEM), as `npm run mod:key` prints it. null: downloads are off. */
-export const MOD_PUBLIC_KEY = null;
+/** The owner's public key (PEM), as `npm run mod:key` prints it. */
+export const MOD_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEA9TUhrR+WKRXcbRYEhuF23u208DL3VVoDC/0ln3EdAuU=
+-----END PUBLIC KEY-----
+`;
 // Fixed on purpose: the settings file's updates.repo must not decide where game code comes from.
 const RELEASES = 'https://api.github.com/repos/douwekoot/Satiscope/releases?per_page=100';
 const TAG = /^mod-(\d+\.\d+\.\d+)-(\d+)$/;

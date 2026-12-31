@@ -230,12 +230,12 @@ To test on the Linux PC, with a package in the AppImage: `./Satiscope-*.AppImage
 
 ### A newer mod after an update
 
-`src/modfetch.js`. It is off: `MOD_PUBLIC_KEY` is empty.
+`src/modfetch.js`. Switched on with Douwe's OK (2026-12-31).
 
 - When no package fits the installed game build, the newest `mod-<version>-<build>` release for that build is downloaded, at most once an hour.
 - The bundle must be signed with the owner's Ed25519 key. The signed bytes hold the version, the build and every file.
 - It only runs while `gameMod` and `updates.enabled` are on and Satiscope starts with Windows.
-- **To switch on**, with Douwe's OK: run `npm run mod:key` on his PC and put the printed public key in `MOD_PUBLIC_KEY`. `mod:pack` then writes a `.sig` file to upload beside the bundle. The Updates setting must also say that it downloads the mod.
+- **The key:** the private half is `%APPDATA%\Satiscope\mod-signing.key` on Douwe's PC and is never committed (made with `npm run mod:key`). `mod:pack` writes a `.sig` file to upload beside the bundle.
 
 Left for later: telling the player when the folder can't be written.
 
