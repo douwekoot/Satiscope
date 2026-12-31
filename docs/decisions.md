@@ -90,5 +90,6 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - The project conversation runs an automated cycle and asks Douwe once a day. See `docs/agent-context.md`, Automated cycle. (2026-12-30)
 - An Opus 5.6 advisor answers reversible choices and approves core and security plans. (2026-12-30)
 - A thread starts Antigravity on Douwe's PC. It may take bounded core tasks and uses Gemini models only. Unattended runs only edit files, and Claude tests, commits and pushes. (2026-12-30)
+- Send every task that fits to Antigravity, to save Claude usage: any edit except security, data, git and releases, which stay with Claude. Claude checks and commits. (2026-12-31)
 - A paid Gemini API key on AI Pro's $10 monthly credit, with a spend cap, is used for second opinions and diff reviews. (2026-12-30)
 - Up to 4 finished features may be untested before new features stop. (2026-12-30)
