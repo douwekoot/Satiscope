@@ -1398,7 +1398,7 @@ export class CompanionServer {
                     if (!this.modProgression) return json(res, {error: 'Progression data is not ready yet'}, 503);
                 }
             }
-            return json(res, shapeProgression(this.modProgression.data, {source: 'mod', rates}));
+            return json(res, shapeProgression(this.modProgression.data, {source: 'mod', rates, recipeBook: this.recipes}));
         }
         const progression = this.#stored('progression');
         if (progression?.data) {

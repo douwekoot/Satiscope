@@ -151,7 +151,7 @@ function shapePhase(p) {
  * Normalize a `getProgression` mod response or save-extracted progression object into the single shape
  * consumed by GET /api/progression and web/src/pages/Progression.jsx.
  */
-export function shapeProgression(raw, {source = 'mod', rates = null, have = null, saveTime = null, book = null} = {}) {
+export function shapeProgression(raw, {source = 'mod', rates = null, have = null, saveTime = null, book = null, recipeBook = book} = {}) {
     // A save only holds class names: the game's Docs file (RecipeBook) has the display names and milestone costs.
     const known = (cls) => book?.schematic?.(cls) ?? null;
     const missing = [];
@@ -201,7 +201,13 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
     const hubRaw = raw.Hub ?? raw.hub ?? null;
     let hub = null;
     if (hubRaw && typeof hubRaw === 'object') {
-        const highestTier = fin(hubRaw.HighestTier ?? hubRaw.highestTier);
+        let highestTier = fin(hubRaw.HighestTier ?? hubRaw.highestTier);
+        // The game's "highest available tier" also counts tiers that the phase being delivered still locks.
+        const phaseTier = source === 'mod' && !spaceElevator?.completed ? PHASE_INFO[spaceElevator?.targetPhase?.number]?.lastTier : null;
+        if (phaseTier && highestTier !== null) {
+            const bought = (hubRaw.Milestones ?? hubRaw.milestones ?? []).filter((m) => (m.State ?? m.state) === 'Purchased');
+            highestTier = Math.min(highestTier, Math.max(phaseTier, ...bought.map((m) => fin(m.Tier ?? m.tier) ?? 0)));
+        }
         const listsAll = source === 'save' && !!book?.schematics?.size;
         const listed = hubRaw.Milestones ?? hubRaw.milestones;
         let entries = Array.isArray(listed) ? listed : [];
@@ -336,12 +342,14 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
     if (alternateRecipes) {
         // Built from the Docs file above.
     } else if (Array.isArray(altRaw)) {
-        alternateRecipes = altRaw.map((a) => {
+        const plain = (name) => name?.replace(/^Alternate:\s*/, '') ?? null;
+        // A hard drive can also give something that is no recipe (inventory slots): the mod lists it without one.
+        alternateRecipes = altRaw.filter((a) => source !== 'mod' || (a.Recipes ?? a.recipes)?.length !== 0).map((a) => {
             const tier = fin(a.Tier ?? a.tier);
             const recipes = Array.isArray(a.Recipes ?? a.recipes)
                 ? (a.Recipes ?? a.recipes).map((r) => ({
                     className: r.ClassName ?? r.className ?? null,
-                    name: r.Name ?? r.name ?? niceClass(r.ClassName ?? r.className) ?? null,
+                    name: plain(r.Name ?? r.name ?? niceClass(r.ClassName ?? r.className)),
                 }))
                 : [];
             const unlocked = !!(a.Unlocked ?? a.unlocked);
@@ -350,11 +358,12 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
                 : (highestTier !== null && tier !== null && tier > highestTier);
             return {
                 className: a.ClassName ?? a.className ?? null,
-                name: known(a.ClassName ?? a.className)?.name.replace(/^Alternate:\s*/, '') ?? a.Name ?? a.name ?? niceClass(a.ClassName ?? a.className) ?? 'Unknown recipe',
+                name: plain(known(a.ClassName ?? a.className)?.name ?? a.Name ?? a.name ?? niceClass(a.ClassName ?? a.className)) ?? 'Unknown recipe',
                 tier,
                 unlocked,
                 available: typeof (a.Available ?? a.available) === 'boolean' ? (a.Available ?? a.available) : null,
-                output: a.Output ?? a.output ?? recipes[0]?.name ?? null,
+                // The mod names the recipe, not what it makes: the Docs file does.
+                output: a.Output ?? a.output ?? recipeBook?.itemName(recipes.map((r) => recipeBook.recipes.get(r.className)?.out[0]?.[0]).find(Boolean)) ?? recipes[0]?.name ?? null,
                 later,
                 recipes,
             };

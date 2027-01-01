@@ -119,6 +119,11 @@ test('ShareGate never exposes /api/inventory to guests', async () => {
     }
 });
 
+test('the Depot lists only what it holds or is taking in', () => {
+    const out = shapeInventory([], {Items: [{ClassName: 'Desc_Cable_C', Amount: 0, UploadRate: 0}, {ClassName: 'Desc_Wire_C', Amount: 0, UploadRate: 15}, {ClassName: 'Desc_Rotor_C', Amount: 4}]});
+    assert.deepEqual(out.depot.items.map((i) => i.className), ['Desc_Wire_C', 'Desc_Rotor_C']);
+});
+
 test('the Depot amounts in a save are read', () => {
     const out = inventoryFromSaveObjects([{typePath: '/Script/FactoryGame.FGCentralStorageSubsystem', properties: {
         mStoredItems: {values: [{properties: {ItemClass: {value: {pathName: '/Game/Desc_Nut.Desc_Nut_C'}}, amount: {value: 12}}}]},

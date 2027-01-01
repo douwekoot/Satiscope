@@ -73,8 +73,8 @@ export class RecipeBook {
         // Two items the Docs file names only in costs and unlocks. Without them a save calls the coupon by its class name
         // and neither gets an icon.
         if (this.items.size) {
-            for (const [cls, name] of [['Desc_HardDrive_C', 'Hard Drive'], ['Desc_ResourceSinkCoupon_C', 'FICSIT Coupon']]) {
-                if (!this.items.has(cls)) this.items.set(cls, {name, fluid: false, stack: null, energy: 0, points: 0, raw: false});
+            for (const [cls, name, stack] of [['Desc_HardDrive_C', 'Hard Drive', STACK.SS_MEDIUM], ['Desc_ResourceSinkCoupon_C', 'FICSIT Coupon', STACK.SS_HUGE]]) {
+                if (!this.items.has(cls)) this.items.set(cls, {name, fluid: false, stack, energy: 0, points: 0, raw: false});
             }
         }
         this.source = source;

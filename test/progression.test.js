@@ -205,4 +205,23 @@ test('the Docs file names the coupon and the hard drive only in costs, so the bo
     assert.equal(book.itemName('Desc_ResourceSinkCoupon_C'), 'FICSIT Coupon');
     assert.equal(book.itemName('Desc_HardDrive_C'), 'Hard Drive');
     assert.equal(new RecipeBook().loadDocs([]).items.size, 0);
+    assert.deepEqual([book.stackSize('Desc_ResourceSinkCoupon_C'), book.stackSize('Desc_HardDrive_C')], [500, 100]);
+});
+
+test('from the mod, alternates read like from a save and a tier the phase still locks stays closed', () => {
+    const book = new RecipeBook().loadDocs([
+        {NativeClass: "FGItemDescriptor'", Classes: [{ClassName: 'Desc_Screw_C', mDisplayName: 'Screw', mStackSize: 'SS_SMALL'}]},
+        {NativeClass: "FGRecipe'", Classes: [{ClassName: 'Recipe_Alternate_Screw_C', mDisplayName: 'Alternate: Cast Screw', mManufactoringDuration: '24', mProduct: '((ItemClass="Desc_Screw.Desc_Screw_C",Amount=20))', mIngredients: ''}]},
+    ]);
+    const raw = {
+        SpaceElevator: {CurrentPhase: {Number: 3}, TargetPhase: {Number: 4}, Completed: false, Parts: []},
+        Hub: {HighestTier: 9, Milestones: [{ClassName: 'Schematic_8-1_C', Name: 'Nuclear Power', Tier: 8, State: 'Purchased'}]},
+        AlternateRecipes: [
+            {ClassName: 'Schematic_Alternate_Screw_C', Name: 'Alternate: Cast Screw', Tier: 3, Unlocked: true, Recipes: [{ClassName: 'Recipe_Alternate_Screw_C', Name: 'Alternate: Cast Screw'}]},
+            {ClassName: 'Schematic_Alternate_InventorySlots1_C', Name: 'Inflated Pocket Dimension', Tier: 2, Unlocked: true, Recipes: []},
+        ],
+    };
+    const out = shapeProgression(raw, {source: 'mod', recipeBook: book});
+    assert.deepEqual(out.alternateRecipes.map((a) => [a.name, a.output, a.recipes[0].name]), [['Cast Screw', 'Screw', 'Cast Screw']]);
+    assert.equal(out.hub.highestTier, 8);
 });

@@ -5,6 +5,12 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Windows and partly fixed bugs stay; git history has the rest.
 
+- 2027-01-01 | Progression (mod) | Tier 9 showed open while Space Elevator Phase 4 was still being delivered | fixed, not yet tried in the game
+- 2027-01-01 | Progression (mod) | Alternate recipes read "Alternate: …", named the recipe as their product and listed Inflated Pocket Dimension twice | fixed, not yet tried in the game
+- 2027-01-01 | Inventory (mod) | The Dimensional Depot listed items it held none of | fixed, not yet tried in the game
+- 2027-01-01 | Inventory | Read from a save, the FICSIT Coupon had no Depot limit | fixed, not yet tried with a save
+- 2027-01-01 | Map (save) | Read from a save, belts and pipes added by mods are missing from the map (10 belts and 84 pipes in the test copy) | open
+- 2027-01-01 | Players (mod) | After loading a world from inside the game, two players called Player showed as 258. Seen after a load by the test hook, not checked with the game menu | open
 - 2027-01-01 | Progression | From a save, milestones never started showed no cost | fixed, checked from a save
 - 2027-01-01 | Map | An area card gives three machine counts: the title counts extractors, the Machines list leaves them out and the floors count generators too | open
 - 2027-01-01 | Inventory | The page opened on the first character, who can be offline with an empty inventory | fixed, checked from a save
@@ -26,8 +32,6 @@ Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Win
 - 2026-12-31 | Transport (phone) | The Name column is too narrow and breaks names such as Train 7 mid-word | fixed, not yet tried on a phone
 - 2026-12-31 | Game mod | Switching Look for updates off did not stop mod downloads until Satiscope restarted | fixed, not yet tried on Windows
 - 2026-12-31 | Sharing (satiscope.app) | A friend link could send changes without limit, using up the relay's free quota | fixed, on the relay since 2026-12-31, checked there with a throwaway share
-- 2026-12-31 | Map (players) | Two players with the same name show at the same place when they move (positions are matched by name) | fixed, not yet tried with two such players
-- 2026-12-31 | Map (mod) | After loading a world, belts, pipes, cables, rails and resource nodes can answer "not ready" and stay listed as failing; whether the map stays empty is not checked | fixed, not yet tried in the game
 - 2026-12-31 | AWESOME Sink (FRM) | The way to the next coupon showed as 1% where it was 99.6% | fixed, not yet tried with FRM
 - 2026-12-31 | Sharing (satiscope.app) | With sharing off, or a removed link, the page stayed on its loading screen | fixed, not yet tried with a friend
 - 2026-12-31 | Progression | Read from a save, Magnetic Field Generator and Assembly Director System swapped their delivered counts | fixed, not yet tried with a save
@@ -37,7 +41,6 @@ Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Win
 - 2026-12-31 | Sharing (satiscope.app) | Anyone with a share's name could keep its PC and friends from connecting | fixed, on the relay since 2026-12-31, not yet tried there
 - 2026-12-31 | Mod (Linux) | A deleted or older clean-up script was never written again | fixed, not yet tried on real Linux
 - 2026-12-31 | Tabs (game test 1) | "The icons still dont work, even when max amount of favs is selected" (Douwe's note; read as the Dashboard figure icons, which showed only when the names did not fit) | fixed: the icons now always show, not yet confirmed by Douwe
-- 2026-12-30 | Live data (mod) | Drop pods, slugs and artifacts stayed listed as failed (HTTP 503) after loading a world, until the map layers were next refreshed | fixed, not yet tried in the game
 - 2026-12-29 | Sharing | Links didn't open: Cloudflare publishes new tunnel addresses up to 20 minutes late, and the app showed the link as working | the app now waits for the address, not yet tried on Windows; the delay itself is Cloudflare's (cloudflared issue 1835)
 - 2026-12-25 | Installer | Shortcuts and automatic start you switched off stayed after installing again | fixed in the 2026-12-25 audit, not run on Windows
 - 2026-12-25 | Desktop | No Windows notification while the Satiscope window was behind the game | fixed in the 2026-12-25 audit, not run on Windows

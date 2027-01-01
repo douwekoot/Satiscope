@@ -111,7 +111,7 @@ export function shapeInventory(rawPlayers, rawDepot, {source = 'mod', lastSeen =
                 limit: fin(it.Limit ?? it.limit) ?? (fromSave && stacks ? (book.stackSize(className) ?? 0) * stacks || null : null),
                 uploadRate: source === 'save' ? null : (fin(it.UploadRate ?? it.uploadRate) ?? 0),
             };
-        }).filter((it) => source !== 'save' || it.amount > 0); // a save keeps a row for everything ever stored
+        }).filter((it) => it.amount > 0 || it.uploadRate > 0); // game and save keep a row for everything ever stored
         depot = {
             researched: typeof (rawDepot.Researched ?? rawDepot.researched) === 'boolean'
                 ? (rawDepot.Researched ?? rawDepot.researched)
