@@ -28,9 +28,9 @@ export function useWide() {
 }
 
 /* One row of figures, the same on every page. items: {k, label, value, of, sub, on, onClick, menu}; menu = [items, onSelect]
-   for the right click. With `fit` (items carry `icon`): when the names do not fit on one line, the icons stand in for
-   them, and the name moves to a tooltip. When the icons do not fit either, the cells tighten and drop the "/ total"
-   part, which the tooltip then carries. */
+   for the right click. With `fit` (items carry `icon`): each cell shows its icon beside the name. When the names do not
+   fit on one line, the names move to tooltips and only the icons stay. When the icons do not fit either, the cells
+   tighten and drop the "/ total" part, which the tooltip then carries. */
 export function Figs({items, extra, fit}) {
     const box = useRef(null);
     const [mode, setMode] = useState('');

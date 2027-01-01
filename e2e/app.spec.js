@@ -613,6 +613,7 @@ test('the Dashboard bar swaps names for icons when they do not fit', async ({pag
     await page.setViewportSize({width: 1280, height: 800});
     await expect(bar.locator('.fig')).toHaveCount(5);
     await expect(bar).not.toHaveClass(/figs-icons/);
+    await expect(bar.locator('.fig-i:visible')).toHaveCount(5);
     expect(errors).toEqual([]);
 });
 

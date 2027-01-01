@@ -27,7 +27,7 @@ Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Win
 - 2026-12-31 | Sharing (satiscope.app) | A link removed while sharing was off kept the keys that open later data | fixed, on the relay since 2026-12-31, not yet tried there
 - 2026-12-31 | Sharing (satiscope.app) | Anyone with a share's name could keep its PC and friends from connecting | fixed, on the relay since 2026-12-31, not yet tried there
 - 2026-12-31 | Mod (Linux) | A deleted or older clean-up script was never written again | fixed, not yet tried on real Linux
-- 2026-12-31 | Tabs (game test 1) | "The icons still dont work, even when max amount of favs is selected" (Douwe's note; which icons still to be confirmed) | open
+- 2026-12-31 | Tabs (game test 1) | "The icons still dont work, even when max amount of favs is selected" (Douwe's note; read as the Dashboard figure icons, which showed only when the names did not fit) | fixed: the icons now always show, not yet confirmed by Douwe
 - 2026-12-30 | Live data (mod) | Drop pods, slugs and artifacts stayed listed as failed (HTTP 503) after loading a world, until the map layers were next refreshed | fixed, not yet tried in the game
 - 2026-12-29 | Sharing | Links didn't open: Cloudflare publishes new tunnel addresses up to 20 minutes late, and the app showed the link as working | the app now waits for the address, not yet tried on Windows; the delay itself is Cloudflare's (cloudflared issue 1835)
 - 2026-12-25 | Installer | Shortcuts and automatic start you switched off stayed after installing again | fixed in the 2026-12-25 audit, not run on Windows
