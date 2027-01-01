@@ -150,7 +150,7 @@ export function check(input) {
 }
 
 // Counts how often the session was sent back in a row. Without the count, once is the limit.
-function mayBlock(input) {
+export function mayBlock(input) {
     const file = path.join(os.tmpdir(), `satiscope-end-${String(input.session_id).replace(/[^\w-]/g, '')}`);
     try {
         const n = input.stop_hook_active ? Number(fs.readFileSync(file, 'utf8')) : 0;

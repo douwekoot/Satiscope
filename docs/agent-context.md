@@ -30,6 +30,7 @@ Claude Code sessions that Douwe starts in a terminal run two hooks from `.claude
 - Start (`.claude/hooks/session-start.mjs`): fetches `dev`, and pulls when it can fast-forward and the game is not running. It never stashes, resets or switches branch. Claude gets the newest commits, the uncommitted files and the task list of the 2.0 plan.
 - End (`.claude/hooks/session-end.mjs`): sends Claude back while its own changes are not committed and pushed, the roadmap page has no update, or a decision may be missing from the docs. It knows its own changes from the session's transcript. It sends Claude back twice at most.
 - A file that a script wrote without its name in the command is not seen. Both hooks do nothing at the end for a git email other than the owner's.
+- Antigravity runs the same two hooks through `.agents/hooks.json`, and force pushes, remote deletes and pushes to `main` are blocked for it. Its end check has no roadmap step. Set `AGY_UNATTENDED=1` for an unattended run, which skips the end check.
 
 ## Who does what
 
