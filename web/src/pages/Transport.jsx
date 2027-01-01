@@ -45,14 +45,14 @@ function rowsOf(M) {
     const ports = M.dronePorts.map((p) => {
         const low = p.fuelAmount === 0 || p.status === 'Not Enough Fuel';
         return {
-            key: `port-${p.id}`, g: 'stops', kind: 'Drone Port', name: p.name, to: p.paired, sev: low ? 'orange' : p.status === 'Docked' ? 'docked' : 'producing',
+            key: `port-${p.id}`, g: 'stops', kind: 'Drone Port', name: p.name, to: p.paired, sev: low ? 'orange' : p.status === 'Docked' ? 'docked' : p.status === 'No Drone' ? 'idle' : 'producing',
             state: low ? 'No fuel' : p.status || 'Active', o: low ? 4 : 7, xy: p.xy, dest: at(M.dronePorts, p.paired), fuel: portFuel(p),
             facts: [['In', `${p.inPerMin}/min`], ['Out', `${p.outPerMin}/min`]],
         };
     });
     const stations = M.truckStations.map((s) => ({
-        key: `station-${s.id}`, g: 'stops', kind: 'Truck Station', name: s.name, to: null, sev: s.fuelAmount ? 'producing' : 'docked',
-        state: s.fuelAmount ? s.status || 'Active' : 'No fuel supply', o: 7, xy: s.xy,
+        key: `station-${s.id}`, g: 'stops', kind: 'Truck Station', name: s.name, to: null, sev: s.status === 'No Power' ? 'red' : s.fuelAmount ? 'producing' : 'docked',
+        state: s.status === 'No Power' ? 'No power' : s.fuelAmount ? s.status || 'Active' : 'No fuel supply', o: s.status === 'No Power' ? 1 : 7, xy: s.xy,
         fuel: s.fuelAmount > 0 ? `${s.fuelName} · ${s.fuelAmount.toLocaleString('en-US')}` : 'Empty',
         facts: [['Mode', s.mode === 'load' ? 'Load' : s.mode === 'unload' ? 'Unload' : null],
             ['Transfer', `${Math.round(s.transferRate * 60)} items/min`],

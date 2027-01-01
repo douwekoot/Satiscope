@@ -184,6 +184,15 @@ The mod alone costs nothing. Reading it costs about 18 fps, so `mod-machines` do
 
 Also passed: a walking player moves on the map, the game starts normally with the `.uplugin` removed, and every building ID is in an autosave made during the test.
 
+### Results of 1 January 2027 (drones and trucks, ModTest copy)
+
+The drone ports and truck stations got fuel, cargo and power (the game's No Power setting) through the test-only mod.
+
+- The drone flies its route. `getDrone` and `getDroneStation` follow it: state, next stop, speed, flying mode, home and paired port, battery count and use, round trip time and transfer rates.
+- The Transport and Map pages show the drone, its fuel, cargo and round trip. A truck shows its fuel and cargo.
+- A drone loads from a port's `InputInventory` and unloads into the other port's `OutputInventory`.
+- Not covered: a truck driving a recorded route (the trucks were only moved by script), truck station transfer rates, and the No Power row of a truck station on the Transport page.
+
 ## Comparing with FRM
 
 `npm start -- --compare` (`src/compare.js`, task `compare`) reads every endpoint Satiscope uses from the mod and from FRM and lists what differs. It prints a summary and writes every difference to `compare-report.json` beside the settings file, or to `--compare-out <file>`. The report holds player and world names, so don't commit it.

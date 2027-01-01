@@ -5,6 +5,9 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Windows and partly fixed bugs stay; git history has the rest.
 
+- 2027-01-01 | Map | Show on map of a vehicle or drone drew no marker while the Vehicles layer was off | fixed
+- 2027-01-01 | Transport | A drone port without a drone, and an unpowered truck station with fuel, had the green-light tick | fixed
+- 2027-01-01 | Map | A train's card and menu said Open in Trains for the Transport page | fixed
 - 2026-12-31 | Fluids (mod) | Valves were counted as pumps without power | fixed, checked on the running game
 - 2026-12-31 | Fluids (mod) | With many pumps the lists covered the problem drawing | fixed, checked on the running game
 - 2026-12-31 | Fluids | A world without pipes said the data could not be loaded | fixed, checked with a test

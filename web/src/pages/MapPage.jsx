@@ -633,7 +633,7 @@ function MapInfo({limited, o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, 
                                                          style={{background: s.line === 'pipes' ? PIPE_COLOR : s.line === 'hypertubes' ? TUBE_COLOR : C.text2}}/> : null}{s.title}<RefMark
                   m={s.mark} sev={s.sev}/></Flex>}
               onContextMenu={withContext([
-                  ...(o.kind === 'train' ? [{key: 'trains', icon: <AimOutlined/>, label: 'Open in Trains'}] : []),
+                  ...(o.kind === 'train' ? [{key: 'trains', icon: <AimOutlined/>, label: 'Open in Transport'}] : []),
                   {key: 'close', icon: <CloseOutlined/>, label: 'Close details'},
               ], (key) => {
                   if (key === 'trains') go('trains'); else onClose();
@@ -655,7 +655,7 @@ function MapInfo({limited, o, M, S, onClose, onPick, go, onOnly, onOnlyCollect, 
             {tasks}
             {o.kind === 'vehicle' ? <Button size="small" style={{marginTop: 12}} onClick={() => go('trains')}>Open in Transport</Button> : null}
             {o.kind === 'train' ? <Button size="small" style={{marginTop: 12}} onClick={() => go('trains')}>Open in
-                Trains</Button> : null}
+                Transport</Button> : null}
             {o.kind === 'node' ? <Button size="small" style={{marginTop: 12}} onClick={() => onOnly(o.type)}>Show
                 only {o.type} nodes</Button> : null}
             {o.kind === 'collect' ? <Flex gap={8} wrap style={{marginTop: 12}}>
@@ -1264,6 +1264,8 @@ export default function MapPage({go}) {
         if (!t || !canvas.current) return;
         if (!target) setTarget(t);
         targetApplied.current = true;
+        // Vehicles are off by default, so a vehicle shown from elsewhere turns its layer on.
+        if (initialShow?.startsWith('vehicle') && !layers.includes('vehicles')) setLayers([...layers, 'vehicles']);
         canvas.current.flyTo(t.pts, 60);
         if (t.pick) setPicked(t.pick);
         // eslint-disable-next-line react-hooks/exhaustive-deps
