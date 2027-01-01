@@ -19,6 +19,13 @@ Check that:
 Running the installer again with the game boxes ticked sets up the mod and its web server. If it can't change the game's
 settings, open **Options > Mods > Ficsit Remote Monitoring** in Satisfactory and turn on the web server's autostart there.
 
+## The figures don't change
+<!-- search: paused frozen stuck old -->
+
+If the top left says **Paused**, the game is paused and the figures are frozen until you continue. If the game is
+closed or you are looking at another world, Satiscope shows saved data; pick the world you are playing in the world
+switcher at the top left.
+
 ## No world map behind the markers
 <!-- search: black background missing image -->
 

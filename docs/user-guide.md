@@ -19,6 +19,8 @@ Satiscope shows your Satisfactory factory in a window beside the game. It runs o
 Load your world, then open Satiscope. With "Start when you load a world in Satisfactory" ticked during install, it opens by itself when a
 world loads.
 
+While the game runs, the pages and the map update on their own.
+
 The top left shows which world you are looking at. Click it to switch worlds, or to let **Auto-switch** follow the one
 you play. **All worlds** is where you rename or hide a world, choose another save folder, or delete what Satiscope saved
 about a world.
@@ -40,7 +42,7 @@ this comes from your newest save.
 | [Map](map.md) | Find machines, trains, players and collectibles. Add pins and drawings. |
 | [Work](problems.md#work) | Keep a task list.                                                     |
 | [Power](factory-pages.md#power) | Follow consumption, capacity and batteries over time.                 |
-| [Transport](factory-pages.md#transport) | Check trains, trucks and drones.                                      |
+| [Transport](factory-pages.md#transport) | Check trains, trucks and drones: what is stuck or out of fuel, and the fuel at drone ports and truck stations. |
 | [Resources](factory-pages.md#resources) | See what you make and use per item, what is stored, and player inventory. |
 | [Fluids](factory-pages.md#fluids) | Check pipe problems, buffers, pumps and fluid balance. |
 | [Progression](factory-pages.md#progression) | Track the Space Elevator, HUB, MAM, collectibles and alternate recipes. |
@@ -60,9 +62,9 @@ overlay can't show over exclusive fullscreen. Change its keys and look in **Sett
 
 ## Sharing
 
-On the **Multiplayer** page, turn **Sharing** on and add a friend. Or use **Copy link** at **Anyone with the
-link**: that one is for everybody. A factory a friend shares with you is a world in the world switcher.
-[Sharing with friends](sharing.md) has the details.
+Each world has its own sharing switch, link and friends. On the **Multiplayer** page, turn **Sharing** on and add a
+friend. Or use **Copy link** at **Anyone with the link**: that one is for everybody. A factory a friend shares with you
+is a world in the world switcher. [Sharing with friends](sharing.md) has the details.
 
 ## Backups
 <!-- search: restore save copy -->
@@ -101,7 +103,7 @@ Options without a place in the app are in the [settings file](settings-file.md).
 <!-- search: uninstall delete remove upgrade version beta alpha pre-release test -->
 
 Satiscope looks for a new version every 6 hours. **Settings > Updates** can turn that off, look now, or install updates
-without asking. While it is on, Satiscope also downloads a new build of its game mod after a game update.
+without asking.
 
 **Opt in to early versions** in the same place adds betas, or betas and alphas, to the updates you are offered. They
 come out earlier and are less tested. If you turn it off while you run one, you keep it until the next full release.
