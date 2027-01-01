@@ -6,9 +6,9 @@
 //    opens that link's copy of the keys, `edit` encrypts its changes. The relay gets `auth` only.
 //  - Data is encrypted with the key of its set (guest, friend, inventories) and signed by the host. The signed header is
 //    sent as it was signed and is never written out again.
-// The relay for sharing through satiscope.app (services/relay). null until it is deployed: sharing is then by tunnel only
-// and the app takes no such link.
-export const RELAY = null; // 'https://view.satiscope.app'
+// The relay for sharing through satiscope.app (services/relay). With null, sharing is by tunnel only and the app takes no
+// such link.
+export const RELAY = 'https://view.satiscope.app';
 
 export const PROTOCOL = 1;
 

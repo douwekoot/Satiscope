@@ -20,8 +20,6 @@ Links made before this change stay with the world they showed.
 
 ## Sharing through satiscope.app
 
-**Not on yet.** It comes with a later version. Until then, sharing uses a tunnel as described below.
-
 Friends open the factory at `view.satiscope.app`, without a tunnel. It is the default for new shares. A tunnel can still be
 picked at **Sharing through > Change** while sharing is off.
 

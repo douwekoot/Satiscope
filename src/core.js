@@ -26,6 +26,7 @@ import {SaveRepair, DemoSaveRepair} from './repairservice.js';
 import {DEFAULTS, USER_DIR, historyFile, saveSetting} from './config.js';
 import {Tunnel} from './tunnel.js';
 import {FriendFactories} from './friendfactories.js';
+import {RELAY} from './relayproto.js';
 import {CloudflaredInstaller, DemoCloudflared} from './cloudflared.js';
 import {BoardStore} from './board.js';
 import {DiscordHook} from './discord.js';
@@ -265,7 +266,8 @@ export async function startCore(o = {}) {
                 dir: demo || !USER_DIR ? null : path.join(USER_DIR, 'shares'),
                 legacy: demo || !USER_DIR ? null : {file: path.join(USER_DIR, 'share.json'), discord: path.join(USER_DIR, 'share-discord.dat')},
                 opts: o.share,
-                relay: o.relay, // tests only: another relay than RELAY in src/share.js
+                // A demo's made-up factory stays off the live relay. `o.relay` is for tests: another one than RELAY.
+                relay: o.relay !== undefined ? o.relay : demo ? null : RELAY,
                 discord: (file) => new DiscordHook({file}),
                 tunnel: () => new Tunnel({command: o.share?.cloudflared, resolve: () => cloudflared.verifiedPath(), log: (m) => log(m)}),
             },

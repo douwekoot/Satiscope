@@ -149,7 +149,7 @@ export class ShareGate {
     constructor({host, file = null, opts = {}, version = null, board = null, saveOptions = null, tunnel = null, discord = null, now = Date.now,
                     protect = process.platform === 'win32' ? dpapiProtectAsync : null, unprotect = dpapiUnprotectAsync, joinPage = JOIN_PAGE,
                     directory = DIRECTORY, fetch = globalThis.fetch, world = null, from = null, about = null, onStop = null,
-                    relay = RELAY, relayOpts = null}) {
+                    relay = null, relayOpts = null}) { // core passes RELAY: a test never reaches the live relay
         this.host = host;
         this.file = file;
         try {

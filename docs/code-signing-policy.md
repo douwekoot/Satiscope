@@ -27,12 +27,13 @@ you set. It also makes these connections:
 | During installation, if you tick the FRM mod and Satisfactory Mod Manager is missing | GitHub | Downloading Satisfactory Mod Manager. It then gets the mod from ficsit.app. |
 | By itself, while the game is closed, when the 3D map's machine models are missing | GitHub | Downloading Oodle from OodleUE, to read your game files. |
 | You install the Cloudflare tunnel program | GitHub | Downloading cloudflared. |
-| You share your factory | Cloudflare or Tailscale | Friends see your factory through the tunnel. See [sharing](sharing.md). |
+| You share your factory through satiscope.app | Satiscope's server on Cloudflare | Friends see your factory, also with your PC off. It is encrypted on your PC first. See [what the server stores](sharing.md#what-the-server-stores). |
+| You share your factory through a tunnel | Cloudflare or Tailscale | Friends see your factory through the tunnel. See [sharing](sharing.md). |
 | You turn on the plugin list | GitHub | The list of plugins, once a day. |
 | You turn on a plugin | The addresses you approve for it | What the plugin does. |
 | You share your factory with friend links | Satiscope's link service on Google Cloud | Keeping the links working when the tunnel's address changes. See [what it stores](sharing.md#what-the-link-service-stores). <!-- join page row --> |
-| You open a friend's link | satiscope.app and the link service | Finding the friend's current address. <!-- join page row --> |
-| You saved a friend's factory in the app | The link service and the friend's tunnel | Showing whether it is shared now. <!-- join page row --> |
+| You open a friend's link | satiscope.app, then Satiscope's server or the link service | Reading the friend's factory, or finding its current address. <!-- join page row --> |
+| You saved a friend's factory in the app | Satiscope's server, or the link service and the friend's tunnel | Showing whether it is shared now. <!-- join page row --> |
 | You add a Discord webhook | Discord | Sending alerts. |
 | You add a dedicated server | Your server | Watching and managing it. |
 
