@@ -337,9 +337,6 @@ export default function Fluids({go}) {
                             <Groups groups={grouped(buffers, bufSortKey, isSave ? {'Least full': BUFFER_ORDER['Least full']} : BUFFER_ORDER)}>
                                 {(b) => {
                                     const full = b.now >= b.cap;
-                                    const eta = b.rate < 0 ? `Empty in ${timeText(b.now / -b.rate)}`
-                                        : b.rate > 0 ? `Full in ${timeText((b.cap - b.now) / b.rate)}`
-                                            : null;
                                     return (
                                         <div key={b.id} className="fl-brow" title={`${b.area}, ${b.fluid}: ${fmt(b.now)} of ${fmt(b.cap)} m³`}>
                                             <span className={`fl-lt-sm${b.warn && !isSave ? ' warn' : ''}`}>
@@ -351,9 +348,10 @@ export default function Fluids({go}) {
                                                     <b>{bufSortKey === 'Fluid' ? b.area : b.fluid}</b>
                                                     <span className="num" style={b.warn && !isSave ? {color: C.orange} : undefined}>
                                                         {fmt(b.now)} m³
-                                                        {full ? ' Full' : !isSave && eta ? (
-                                                            <> {b.rate < 0 ? <ArrowDownOutlined aria-label="Draining"/> : <ArrowUpOutlined aria-label="Filling"/>}</>
-                                                        ) : null}
+                                                        {full ? ' Full'
+                                                            : !isSave && b.rate < 0 ? <> <ArrowDownOutlined aria-label="Empty in"/> {timeText(b.now / -b.rate)}</>
+                                                                : !isSave && b.rate > 0 ? <> <ArrowUpOutlined aria-label="Full in"/> {timeText((b.cap - b.now) / b.rate)}</>
+                                                                    : null}
                                                     </span>
                                                 </div>
                                             </div>

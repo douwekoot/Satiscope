@@ -5,6 +5,7 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Windows and partly fixed bugs stay; git history has the rest.
 
+- 2027-01-01 | Fluids | The buffer list showed an arrow without the time until empty or full that the mock-up has | fixed, checked with data recorded from the game
 - 2027-01-01 | Progression (mod) | Tier 9 showed open while Space Elevator Phase 4 was still being delivered | fixed, not yet tried in the game
 - 2027-01-01 | Progression (mod) | Alternate recipes read "Alternate: …", named the recipe as their product and listed Inflated Pocket Dimension twice | fixed, not yet tried in the game
 - 2027-01-01 | Inventory (mod) | The Dimensional Depot listed items it held none of | fixed, not yet tried in the game
