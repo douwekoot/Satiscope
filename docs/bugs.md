@@ -5,6 +5,12 @@ One list for every bug found while playing or testing. Douwe and agents add to i
 Format: `- date | area | what | status`. Status is `open`, `fixing`, `fixed <commit>` or `wontfix`.
 Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Windows and partly fixed bugs stay; git history has the rest.
 
+- 2027-01-01 | Map | An area card gives three machine counts: the title counts extractors, the Machines list leaves them out and the floors count generators too | open
+- 2027-01-01 | Inventory | The page opened on the first character, who can be offline with an empty inventory | fixed, checked from a save
+- 2027-01-01 | Progression | Alternate recipes without a tier read Tier 0 | fixed, checked from a save
+- 2027-01-01 | Progression, Inventory | Hard Drive and FICSIT Coupon had no icon, and from a save the coupon was called Resource Sink Coupon | fixed, checked from a save
+- 2027-01-01 | Fluids | Full buffers showed more than they hold, such as 2,420 of 2,400 m³ | fixed, checked from a save
+- 2027-01-01 | Installer | An install from before the slug, Mercer Sphere and Somersloop map icons were added never downloaded them | fixed, not yet tried with an installer
 - 2027-01-01 | Overview | Factories tiles showed orange for machines the count beside them called producing | fixed
 - 2027-01-01 | Demo | Power page: production, capacity, consumption and consumption by area contradicted each other | fixed
 - 2027-01-01 | Power | Production summed only the generators, leaving out the Alien Power Augmenter and mod power buildings; it now shows the grid's own figure. Tried in the game on 2027-01-01: that figure holds the boost (capacity and production, +10% unfuelled, +30% fuelled, paused or not) | fixed

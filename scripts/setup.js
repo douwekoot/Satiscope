@@ -38,7 +38,7 @@ import {
     FRM_INSTALL_URI, SMM_RELEASE_API, SMM_SETUP_ASSET, SMM_SIGNER,
 } from '../src/deps.js';
 import {describe, startsWithWindows, syncMod} from '../src/modinstall.js';
-import {fetchWorldMap, fetchResourceIcons} from './fetch-map.js';
+import {fetchWorldMap, fetchResourceIcons, RESOURCE_ICONS} from './fetch-map.js';
 
 const {values: opts} = parseArgs({
     options: {
@@ -245,7 +245,9 @@ async function worldMap() {
         log(`World map: saved ${(size / 1e6).toFixed(1)} MB.`);
     } else log('World map: already downloaded.');
     const res = path.join(USER_DIR, 'assets', 'res');
-    if (!existsSync(path.join(res, 'Iron_Ore.png'))) log(`Resource icons: saved ${await fetchResourceIcons(res)}.`);
+    // One by one: an install from before an icon was added to the list has the rest already.
+    const missing = RESOURCE_ICONS.filter((name) => !existsSync(path.join(res, `${name}.png`)));
+    if (missing.length) log(`Resource icons: saved ${await fetchResourceIcons(res, missing)}.`);
 }
 
 function firewall() {

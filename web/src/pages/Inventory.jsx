@@ -46,12 +46,18 @@ const DEPOT_ORDER = {
     Name: (a, b) => a.name.localeCompare(b.name),
 };
 
+const pickPlayer = (players) => {
+    if (!players.length) return null;
+    return players.find((p) => p.online === true)
+        ?? players.reduce((best, p) => ((p.slotsUsed ?? 0) > (best.slotsUsed ?? 0) ? p : best), players[0]);
+};
+
 export default function Inventory({go}) {
     const [item, open] = useState(null);
     const [data, setData] = useState(null);
     const [err, setErr] = useState(null);
     const [q, setQ] = useState('');
-    const [playerIdx, setPlayerIdx] = useState(0);
+    const [playerId, setPlayerId] = useState(null);
     const [sort, setSort] = useState('Uploading first');
 
     const {staticAt, status} = useCompanion();
@@ -71,6 +77,11 @@ export default function Inventory({go}) {
                 if (!on) return;
                 setData(d);
                 setErr(null);
+                setPlayerId((prev) => {
+                    const list = d.players ?? [];
+                    if (list.some((p) => p.id === prev)) return prev;
+                    return pickPlayer(list)?.id ?? null;
+                });
             })
             .catch((e) => { if (on) setErr(e.message); });
         load();
@@ -114,7 +125,7 @@ export default function Inventory({go}) {
     if (!data) return <Card size="small" loading/>;
 
     const players = data.players ?? [];
-    const player = players[playerIdx] ?? players[0] ?? null;
+    const player = players.find((p) => p.id === playerId) ?? pickPlayer(players);
     const isSave = data.source === 'save';
     const match = q.trim()
         ? (totals.find((t) => t.item.toLowerCase() === q.trim().toLowerCase()) ?? totals.find((t) => hit(q, t.item)))
@@ -157,14 +168,15 @@ export default function Inventory({go}) {
                     {players.length ? (
                         <>
                             <div className="inv-utabs" role="tablist" aria-label="Players">
-                                {players.map((p, idx) => {
+                                {players.map((p) => {
                                     const offline = p.online === false;
                                     const seen = offline ? agoText(p.lastSeenMs) : null;
+                                    const on = p.id === player?.id;
                                     return (
                                         <button key={p.id} type="button" role="tab"
-                                                aria-selected={idx === playerIdx}
-                                                className={`${idx === playerIdx ? 'on' : ''}${offline ? ' off' : ''}`}
-                                                onClick={() => setPlayerIdx(idx)}>
+                                                aria-selected={on}
+                                                className={`${on ? 'on' : ''}${offline ? ' off' : ''}`}
+                                                onClick={() => setPlayerId(p.id)}>
                                             {p.name}{seen ? <small>{seen}</small> : null}
                                         </button>
                                     );

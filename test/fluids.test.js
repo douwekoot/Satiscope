@@ -133,3 +133,8 @@ test('a valve the mod lists among the pumps is not a pump without power', () => 
     const d = analyzeFluids({Pumps: [{ID: 'v', ClassName: 'Build_Valve_C', Powered: false, DesignHeadLift: 0, MaxHeadLift: 0, CircuitID: -1}]});
     assert.deepEqual([d.pumps, d.problems], [[], []]);
 });
+
+test('a buffer the game overfilled reads as full, not as more than it holds', () => {
+    const out = analyzeFluids({Buffers: [{ID: 'b', ClassName: 'Build_IndustrialTank_C', FluidClass: 'Desc_Water_C', Content: 2419.6, Capacity: 2400}]}, {source: 'save'});
+    assert.equal(out.buffers[0].now, 2400);
+});

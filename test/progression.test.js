@@ -197,3 +197,10 @@ test('a save lists the Space Elevator parts without the game\'s Docs file', () =
     assert.deepEqual(shapeProgression(raw, {source: 'save'}).spaceElevator.parts.map((p) => [p.name, p.delivered, p.needed]),
         [['Smart Plating', 200, 1000], ['Versatile Framework', 0, 1000], ['Automated Wiring', 100, 100]]);
 });
+
+test('the Docs file names the coupon and the hard drive only in costs, so the book adds them', () => {
+    const book = new RecipeBook().loadDocs([{NativeClass: "FGItemDescriptor'", Classes: [{ClassName: 'Desc_Screw_C', mDisplayName: 'Screw', mStackSize: 'SS_SMALL'}]}]);
+    assert.equal(book.itemName('Desc_ResourceSinkCoupon_C'), 'FICSIT Coupon');
+    assert.equal(book.itemName('Desc_HardDrive_C'), 'Hard Drive');
+    assert.equal(new RecipeBook().loadDocs([]).items.size, 0);
+});

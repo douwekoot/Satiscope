@@ -549,7 +549,7 @@ function Mam({mam, est, open, go, work}) {
 const recipeWindow = (a) => ({
     name: a.output || a.name,
     title: a.name,
-    note: `Alternate recipe for ${a.output || a.name}. ${a.unlocked ? 'Unlocked.' : a.tier !== null ? `Locked, tier ${a.tier}.` : 'Locked.'}`,
+    note: `Alternate recipe for ${a.output || a.name}. ${a.unlocked ? 'Unlocked.' : a.tier > 0 ? `Locked, tier ${a.tier}.` : 'Locked.'}`,
 });
 
 function Recipes({alts, open, go}) {
@@ -594,7 +594,7 @@ function Recipes({alts, open, go}) {
                             <Pic name={a.output || a.name} state={a.unlocked ? 'done' : 'locked'}/>
                             <span style={{minWidth: 0}}>
                                 <span className="pg-nm">{a.name}</span>
-                                {!a.unlocked && a.tier !== null ? <span className="sub">Tier {a.tier}</span> : null}
+                                {!a.unlocked && a.tier > 0 ? <span className="sub">Tier {a.tier}</span> : null}
                             </span>
                         </Hit>
                     ))}

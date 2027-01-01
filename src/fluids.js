@@ -339,7 +339,8 @@ export function analyzeFluids(raw, {source = 'mod', areas = [], balance = [], fa
 
     const buffers = rawBuffers.map((b, idx) => {
         const cap = fin(b.Capacity) ?? (/Industrial/i.test(b.ClassName ?? '') ? 2400 : 400);
-        const now = fin(b.Content) ?? 0;
+        // The game lets a buffer hold a little more than its capacity (pipe pressure). Show it as full.
+        const now = Math.min(fin(b.Content) ?? 0, cap);
         const fill = source === 'save' ? null : fin(b.FlowFill);
         const drain = source === 'save' ? null : fin(b.FlowDrain);
         const rate = fill !== null && drain !== null ? Math.round((fill - drain) * 10) / 10 : null;
