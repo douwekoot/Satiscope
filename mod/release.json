@@ -1,0 +1,13 @@
+{
+  "url": "https://github.com/douwekoot/Foreman/releases/download/v0.2.0-588266/Foreman-0.2.0-588266.json",
+  "sha256": "bcc985c367becbb61cc62fc1e233cbe75128977cfac9ad0b588136f0074edbbb",
+  "modVersion": "0.2.0",
+  "gameBuild": 588266,
+  "files": {
+    "Binaries/Win64/FactoryGameEGS-Foreman-Win64-Shipping.dll": "95ff20cd1e426e23337b933265ab7256343d428a2f064b9ffefdbad550dea9c7",
+    "Binaries/Win64/FactoryGameEGS-Win64-Shipping.modules": "d80fab92a12c5300523f04f1466d171b220e2c443e43fa2f27642714490bc6c5",
+    "Binaries/Win64/FactoryGameSteam-Foreman-Win64-Shipping.dll": "34d561d4854b39094f237b09b02c554048678dc4ece6127ed988abde70dac755",
+    "Binaries/Win64/FactoryGameSteam-Win64-Shipping.modules": "84b42e2582ed4d30b797ab33b248e6bb9021ddd693fe3efd45a3f549f69c519e",
+    "Foreman.uplugin": "dc7fe5fabc7cb068f46eeedc7a834d74b81f9f2d8b347898354b651727332e9f"
+  }
+}
