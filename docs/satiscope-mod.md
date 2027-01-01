@@ -191,7 +191,8 @@ The drone ports and truck stations got fuel, cargo and power (the game's No Powe
 - The drone flies its route. `getDrone` and `getDroneStation` follow it: state, next stop, speed, flying mode, home and paired port, battery count and use, round trip time and transfer rates.
 - The Transport and Map pages show the drone, its fuel, cargo and round trip. A truck shows its fuel and cargo.
 - A drone loads from a port's `InputInventory` and unloads into the other port's `OutputInventory`.
-- Not covered: a truck driving a recorded route (the trucks were only moved by script), truck station transfer rates, and the No Power row of a truck station on the Transport page.
+- A truck on autopilot on a looping truck path (made by the test mod) shows as moving with its speed, fuel, round trip and place on the Transport and Map pages. `getVehicles` gives no names for waypoints that are not stations, so Next stop stays empty.
+- Not covered: truck station transfer rates (the path had no station), and the No Power row of a truck station on the Transport page.
 
 ## Comparing with FRM
 
