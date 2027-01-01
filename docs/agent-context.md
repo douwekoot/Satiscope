@@ -38,12 +38,12 @@ Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or mo
 - Send every task that fits to AGY, to save Claude usage: any edit except risky ones, which are security, data, git and releases. Claude checks the diff and commits (Douwe, 2026-12-31). This wins over the split below where they differ.
 - AGY on Gemini 4 Neon and Hydrogen: UI, design, mock-ups, UI ports, new-feature design, small isolated features and bounded core tasks with a written spec.
 - Claude: core, API, security, Multiplayer, data side, coupled work, tests, git and merges. Anything that needs deep knowledge of the codebase and roadmap goes to Claude, since Neon and Hydrogen fell short there.
-- Claude models by task: Sonnet 5.6 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes and repeated packets. Opus 5.6 advises only. See Automated cycle.
+- Claude models by task: Sonnet 5.6 is the default and handles coupled work. Haiku 5.5 handles small, obvious fixes, repeated packets and routine threads: status, checklists, alerts, thread cleanup, skill edits and hand-offs (Douwe, 2027-01-01). The coordinator stays on Sonnet. Second opinions, advice and code reviews go to Gemini, see Automated cycle.
 - Review: Sonnet reviews AGY's changes to core code (`src/`, `electron/`, `scripts/`, `build/`, tests, API and security). Douwe checks AGY's UI diffs himself.
 - Tests: AGY runs `npm test` and `npm run web:build` (and `npm run test:e2e` for browser changes) after its changes and says in its report that they passed. Claude does the same for its own changes. In unattended `agy -p` runs AGY runs nothing, see Automated cycle.
 - Tasks reach AGY through the workboard (`C:\Users\Douwe\Projects\workboard`), tagged by model.
 - AGY reply style: when a task is finished, AGY ends with 2 to 4 plain lines. Line 1 is what changed for the user. Line 2 says whether tests and the build passed, and e2e for browser changes. Line 3 is anything Douwe must decide or check. No file-by-file lists unless asked. One clause per sentence, plain words, no jargon stacking, no process narration, no taglines. Failures, skipped steps and assumptions are always stated. The same lines go into the workboard completion post and the task notes.
-- Every diagnosis of a bug or crash gets a second agent, ideally another model, that tries to disprove it before anyone fixes it.
+- Every diagnosis of a bug or crash gets a second opinion from Gemini (`node scripts/second-opinion.js`) that tries to disprove it before anyone fixes it.
 - Agents share the repo folder and stage only their own files. Never revert another agent's edits.
 - This repo's docs are the source of truth. Chat memory is not.
 
@@ -52,14 +52,14 @@ Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or mo
 Douwe chose this on 2026-12-30, to be asked less. Spare Claude usage first, then Antigravity, then the Gemini API.
 
 - The project conversation runs the loop. When a task finishes, it starts the next one from `docs/roadmap.md`, at most two threads at a time.
-- Before asking Douwe about a reversible choice, or for approval of a core or security plan, ask an Opus 5.6 advisor (the Agent tool with model `opus`). Bundle the questions and consult at most 3 times per task, then take your own recommendation.
+- Before asking Douwe about a reversible choice, or for approval of a core or security plan, ask Gemini with `node scripts/second-opinion.js`, not an Opus agent (Douwe, 2027-01-01). The same goes for code reviews. Send the files or the diff it needs, because it sees nothing else. Use an Opus 5.6 agent only when the call fails or the credit is used up. Bundle the questions and consult at most 3 times per task, then take your own recommendation.
 - Log every advisor answer as one line in `docs/advisor-log.md`, so Douwe can overrule it.
 - Merges, releases, deletes, spending, anything public, design approval, game checks and changes to what Douwe asked for stay Douwe's.
 - Douwe is asked once a day. Post your card when the question comes up and carry on with other work. The project conversation lists the open cards and the new advisor answers at 18:00 Amsterdam, and sends nothing else in between.
 - Chores that need no yes run by themselves: copying Antigravity's statuses to the roadmap page, changelog drafts, test installers, the test checklist page, dependency update reports and thread cleanup. Merging a dependency update still needs a yes.
 - A thread starts Antigravity with `agy -p` on Douwe's PC through Remote Control. Give each run its own allow list in a temporary settings file, never `--dangerously-skip-permissions`. `agy -p` exits 0 even when it blocks an action, so check the commits and the test output.
 - Unattended Antigravity only edits (Douwe, 2026-12-30). Its allow list holds file read and edit rights, with no commands and no git. Claude checks the diff, runs `npm test` and `npm run web:build`, and commits and pushes. 12 session hook tests always fail inside agy, because Git's `sh.exe` can't start there.
-- A paid Gemini API key is for second opinions and diff reviews, with `node scripts/second-opinion.js "<question>" [file...] [--diff <range>]`. Cloud sessions add the key by themselves. It runs on the $10 monthly credit of Douwe's AI Pro plan, with a monthly spend cap. Don't raise the cap or add money. Never send it secrets or personal data.
+- The paid Gemini API key is for those second opinions and diff reviews, with `node scripts/second-opinion.js "<question>" [file...] [--diff <range>]`. Cloud sessions add the key by themselves. It runs on the $10 monthly credit of Douwe's AI Pro plan, with a monthly spend cap. Don't raise the cap or add money. Never send it secrets or personal data.
 
 ## Cost
 
