@@ -878,7 +878,7 @@ button.fig:hover {
         height: 100%;
     }
 
-    .pgtwo-sp .ant-card > .ant-card-head {
+    :is(.pgtwo-sp, .pgthree) .ant-card > .ant-card-head {
         flex: none;
     }
 
@@ -891,7 +891,7 @@ button.fig:hover {
         overflow: auto;
     }
 
-    .pglist .ant-table-thead > tr > th {
+    :is(.pglist, .pgthree) .ant-table-thead > tr > th {
         position: sticky;
         top: 0;
         z-index: 2;
@@ -933,7 +933,7 @@ button.fig:hover {
 
     .stack > .pgthree {
         flex: 0 1 auto;
-        max-height: 46%;
+        max-height: 55%;
         grid-auto-flow: column;
         grid-template-columns: none;
         grid-auto-columns: minmax(0, 1fr);
@@ -1090,12 +1090,17 @@ button.fig:hover {
     fill: var(--text);
 }
 
+.flow .flabelbg {
+    fill: var(--surface);
+    pointer-events: none;
+}
+
 .flow text {
     font-size: 12px;
     fill: var(--text2);
     paint-order: stroke;
     stroke: var(--surface);
-    stroke-width: 3px;
+    stroke-width: 4px;
     stroke-linejoin: round;
 }
 

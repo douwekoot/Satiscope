@@ -139,7 +139,7 @@ function DiagTable({list, picked, onPick, onOpen, go, hid, done, userTasks, acti
                         title: 'Problem',
                         key: 'd',
                         ellipsis: true,
-                        width: wide ? '42%' : undefined,
+                        width: wide ? '32%' : undefined,
                         render: (_, d) => {
                             if (d.fold) {
                                 return (
@@ -166,7 +166,7 @@ function DiagTable({list, picked, onPick, onOpen, go, hid, done, userTasks, acti
                             return <span className="pname"><Mark sev={d.sev}/><span title={`${d.title}, ${d.areaName}, ${d.where}`}>{d.title}</span><RefMark m={d.mark} sev={d.sev}/>{note ? <span className="sub nowrap">{note}</span> : null}</span>;
                         },
                     },
-                    ...(wide ? [{title: 'Factory', dataIndex: 'areaName', ellipsis: true, render: (v) => <span className="sub">{v}</span>}] : []),
+                    ...(wide ? [{title: 'Factory', dataIndex: 'areaName', ellipsis: true, render: (v) => <span className="sub" title={v}>{v}</span>}] : []),
                     {
                         title: (
                             <Tooltip title="What the factory loses because of this problem.">
@@ -175,14 +175,15 @@ function DiagTable({list, picked, onPick, onOpen, go, hid, done, userTasks, acti
                         ),
                         dataIndex: 'loss',
                         align: 'right',
+                        ellipsis: true,
                         width: wide ? 190 : '34%', // a narrow window gives the problem's name the room
-                        render: (v) => <span className={wide ? 'num nowrap' : 'num'}>{v}</span>,
+                        render: (v) => <span className={wide ? 'num nowrap' : 'num'} title={v}>{v}</span>,
                     },
                     {
                         title: 'Arrives',
                         key: 'c',
                         align: 'right',
-                        width: 76,
+                        width: 68,
                         render: (_, d) => (d.fold ? null : <span className="num sub">{d.need > 0 && d.got != null ? `${Math.min(100, Math.round((d.got / d.need) * 100))}%` : '–'}</span>),
                     },
                 ]}

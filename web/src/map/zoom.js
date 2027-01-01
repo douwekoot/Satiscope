@@ -288,8 +288,8 @@ export function planOf(M, scale, d, {shown = () => true, keep = new Set(), iconA
             for (const p of list) folded.add(p.key);
             icons.push({area: a, xy: [(a.box[0] + a.box[2]) / 2, (a.box[1] + a.box[3]) / 2], count: list.length, red: list.some((p) => p.red)});
         }
-        // Anchor larger areas first, nudging smaller neighbours outward so icons and problem counts never overlap.
-        const iconGap = 38 / s;
+        // Anchor larger areas first, nudging smaller neighbours outward so icons and their corner count pills never overlap.
+        const iconGap = 48 / s;
         const iconObs = new Obstacles(iconGap);
         const byPri = [...icons].sort((p, q) => ((q.area.machines || 0) + (q.area.generators || 0)) - ((p.area.machines || 0) + (p.area.generators || 0))
             || q.count - p.count || String(p.area.id).localeCompare(String(q.area.id)));
@@ -311,10 +311,10 @@ export function planOf(M, scale, d, {shown = () => true, keep = new Set(), iconA
         marks.push({id: g.items.length > 1 ? `pc-${level}-${g.key}` : `pm-${g.items[0].key}`, xy: g.xy, list: g.items});
     }
     if (band === 'overview' && marks.length) {
-        const markObs = new Obstacles(34 / s, icons.map((ic) => [ic.xy[0], ic.xy[1], 34 / s]));
+        const markObs = new Obstacles(44 / s, icons.map((ic) => [ic.xy[0], ic.xy[1], 44 / s]));
         for (const mk of marks) {
             mk.xy = placeClear(mk.xy, markObs);
-            markObs.add([mk.xy[0], mk.xy[1], 26 / s]);
+            markObs.add([mk.xy[0], mk.xy[1], 36 / s]);
         }
     }
 
@@ -340,10 +340,11 @@ export function planOf(M, scale, d, {shown = () => true, keep = new Set(), iconA
         }
     }
     if (badges.length) {
-        const badgeObs = new Obstacles(26 / s, marks.map((mk) => [mk.xy[0], mk.xy[1], 26 / s]));
+        const badgeGap = 34 / s;
+        const badgeObs = new Obstacles(badgeGap, marks.map((mk) => [mk.xy[0], mk.xy[1], badgeGap]));
         for (const b of badges) {
             b.xy = placeClear(b.xy, badgeObs);
-            badgeObs.add([b.xy[0], b.xy[1], 26 / s]);
+            badgeObs.add([b.xy[0], b.xy[1], badgeGap]);
         }
     }
 

@@ -349,7 +349,7 @@ const imageFor = (back, px) => (back.smaller || []).findLast((b) => b.width / WW
 
 /* The whole scene (world image, grid lines, lines, markers, area labels, pins) for view v on a w x h px surface.
    It is drawn into the cache, not the screen: see frame() below. */
-export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
+export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high', viewSize = null) { // part: 'bg' = ground and world image, 'overlay' = everything above them, none = both
     const {
         M: m,
         S: s,
@@ -720,6 +720,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
         drawBadge(ctx, x, y, b.kind, b.n);
         ctx.globalAlpha = 1;
         block(x, y, 12);
+        block(x + 11, y - 11, 9);
         if (sel === b.id) selRing(x, y, 19);
     }
     for (const i of plan?.icons || []) {
@@ -732,6 +733,7 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
         if (i.count) drawCount(ctx, x + ICON_PX / 2, y - ICON_PX / 2, i.count, col);
         ctx.globalAlpha = 1;
         block(x, y, ICON_PX / 2);
+        if (i.count) block(x + ICON_PX / 2, y - ICON_PX / 2, 10);
         if (sel === `area-${i.area.id}`) selRing(x, y, ICON_PX / 2 + 8);
         if ((i.area.machines || 0) >= LARGE_AREA || sel === `area-${i.area.id}`) {
             name(2 + Math.min(0.5, (i.area.machines || 0) / 10000), i.area.name,
@@ -796,8 +798,15 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
     for (const o of [...(L.has('trains') ? m.trains : []), ...(L.has('vehicles') ? m.vehicles ?? [] : [])]) {
         if (!o.speed && inView(o.xy) && !gone(o.id)) block(sx(o.xy[0]), sy(o.xy[1]), 9);
     }
-    // Place the names, each clear of marks where it can be (nameSpot).
+    // Place the names, each clear of marks where it can be (nameSpot). Names for marks inside the viewport prefer
+    // spots that stay inside the visible edges, so narrow screens do not chop them off at the side.
     const taken = new BoxGrid();
+    const inX = (w - (viewSize?.w ?? w)) / 2;
+    const inY = (h - (viewSize?.h ?? h)) / 2;
+    const clipX0 = inX + 4;
+    const clipX1 = w - inX - 4;
+    const clipY0 = inY + 4;
+    const clipY1 = h - inY - 4;
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     for (const n of names.sort((a, b) => b.pri - a.pri)) {
@@ -806,11 +815,17 @@ export function drawScene(ctx, v, w, h, P, part, prePlan, quality = 'high') { //
         ctx.font = font;
         const wd = textWidth(ctx, n.text);
         const subW = n.sub ? textWidth(ctx, n.sub) * 0.92 : 0;
+        const totalW = wd + subW;
+        const inFrame = n.spots.some(([ax, ay]) => ax >= inX && ax <= w - inX && ay >= inY && ay <= h - inY);
         const places = n.spots.map(([ax, y, align]) => {
-            const x = align === 'right' ? ax - wd : align === 'center' ? ax - wd / 2 : ax;
-            return {x, y, b: [x - 2, y - 8, x + wd + subW + 2, y + 8]};
+            let x = align === 'right' ? ax - wd : align === 'center' ? ax - wd / 2 : ax;
+            if (inFrame && align === 'center' && totalW <= clipX1 - clipX0) x = Math.max(clipX0, Math.min(clipX1 - totalW, x));
+            return {x, y, b: [x - 2, y - 8, x + totalW + 2, y + 8]};
         });
-        const place = nameSpot(places, n.pri, (p) => taken.hits(p.b), (p) => blocked.hits(p.b));
+        const inside = inFrame ? places.filter((p) => p.b[0] >= clipX0 - 2 && p.b[2] <= clipX1 + 2 && p.b[1] >= clipY0 - 2 && p.b[3] <= clipY1 + 2) : places;
+        const place = nameSpot(inside, n.pri, (p) => taken.hits(p.b), (p) => blocked.hits(p.b))
+            ?? (n.pri >= 3 && inside.length < places.length ? inside.find((p) => !taken.hits(p.b)) : null) // on a mark beats cut off
+            ?? (inside.length < places.length ? nameSpot(places, n.pri, (p) => taken.hits(p.b), (p) => blocked.hits(p.b)) : null);
         if (place) {
             const {x, y} = place;
             taken.add(place.b);
@@ -1065,7 +1080,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         cachedPlan.current = {scale, plan};
         return plan;
     };
-    const scene = (ctx, v, w, h, part, quality) => drawScene(ctx, v, w, h, props.current, part, part === 'bg' ? null : getPlan(v.scale), quality);
+    const scene = (ctx, v, w, h, part, quality, viewSize) => drawScene(ctx, v, w, h, props.current, part, part === 'bg' ? null : getPlan(v.scale), quality, viewSize);
 
     /* Grid labels stick to the window edge while their cell is partly out of view, so they are drawn per frame. */
     const gridLabels = (ctx, v, w, h) => {
@@ -1122,7 +1137,7 @@ const MapCanvas = forwardRef(function MapCanvas({
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(under, 0, 0);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        report(scene(ctx, {cx: g.cx, cy: g.cy, scale: g.scale}, W, H, 'overlay'));
+        report(scene(ctx, {cx: g.cx, cy: g.cy, scale: g.scale}, W, H, 'overlay', 'high', {w: g.w, h: g.h}));
         cache.current = {...g, W, H, dpr, cv};
         stale.current = false;
     };

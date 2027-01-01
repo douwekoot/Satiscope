@@ -115,6 +115,9 @@ const Drawing = memo(function Drawing({G, info, pick, onPick, onLink, local, sta
                 const on = n.name === pick;
                 const x1 = n.x + NW;
                 const outH = Math.max(n.outH, 1.5), inH = Math.max(n.inH, 1.5);
+                const nameW = textWidth(n.name) * (on ? 1.06 : 1);
+                const rateW = textWidth(value) + (short ? 5 + textWidth(short) : 0);
+                const labelW = stacked ? Math.max(nameW, rateW) : nameW + 6 + rateW;
                 const wide = textWidth(stacked ? n.name : `${n.name}  ${value} ${short ?? ''}`) + 10; // the name is clickable, the ribbons beside the node stay free
                 const side = {stroke: C.line, strokeWidth: 1, width: SIDE};
                 return (
@@ -127,6 +130,7 @@ const Drawing = memo(function Drawing({G, info, pick, onPick, onLink, local, sta
                                onPick(n.name);
                            }
                        }}>
+                        <rect className="flabelbg" x={n.x - 2} y={n.y - (stacked ? 33 : 18)} width={Math.ceil(labelW) + 4} height={stacked ? 30 : 15}/>
                         <path className="hit" d={`M${n.x - 4} ${n.y - n.top} h${wide} v${n.top - 2} H${x1 + 4} V${n.y + n.h + 4} H${n.x - 4} Z`}/>
                         <polygon className={on ? 'body-on' : T.share.has(n.name) ? 'body-lit' : 'body'}
                                  points={!n.vIn ? face(n.x, x1, n.outY, outH, n.outY, outH) : !n.vOut ? face(n.x, x1, n.inY, inH, n.inY, inH) : face(n.x, x1, n.inY, inH, n.outY, outH)}/>

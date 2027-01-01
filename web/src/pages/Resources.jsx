@@ -157,7 +157,7 @@ export default function Resources({go}) {
                 <Segmented aria-label="Show" value={filter} onChange={setFilter}
                            options={[{value: 'all', label: 'All'}, {value: 'short', label: 'Short at full speed'}, {value: 'raw', label: 'Raw'}]}/>
             </Flex>
-            <Table size="small" className="restable" pagination={false} scroll={narrow ? {x: 680} : undefined} rowKey="name" dataSource={rows}
+            <Table size="small" className="restable" pagination={false} rowKey="name" dataSource={rows}
                    locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No items match."/>}}
                    rowClassName={(r) => (r.name === selected?.name ? 'picked' : '')}
                    onRow={(r) => ({
@@ -170,13 +170,13 @@ export default function Resources({go}) {
                        },
                    })}
                    columns={[
-                       {title: 'Item', dataIndex: 'name', width: 180, render: (v) => <><ItemIcon name={v}/>{v}</>},
-                       {title: tipCol('Made', 'Made per minute right now.'), dataIndex: 'made', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
-                       {title: tipCol('Used', 'Used per minute right now.'), dataIndex: 'used', align: 'right', render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
-                       {title: tipCol('Net', 'Made minus used per minute right now.'), dataIndex: 'net', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.net - b.net},
+                       {title: 'Item', dataIndex: 'name', width: narrow ? undefined : 180, render: (v) => <><ItemIcon name={v}/>{v}</>},
+                       {title: tipCol('Made', 'Made per minute right now.'), dataIndex: 'made', align: 'right', responsive: ['lg'], render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
+                       {title: tipCol('Used', 'Used per minute right now.'), dataIndex: 'used', align: 'right', responsive: ['lg'], render: (v) => num(fmt(v, 1).replace(/\.0$/, ''))},
+                       {title: tipCol('Net', 'Made minus used per minute right now.'), dataIndex: 'net', align: 'right', responsive: ['sm'], render: (v) => num(signed(v)), sorter: (a, b) => a.net - b.net},
                        {title: tipCol('Full speed', 'Net per minute if every machine and extractor ran flat out.'), dataIndex: 'netMax', align: 'right', render: (v) => num(signed(v)), sorter: (a, b) => a.netMax - b.netMax},
-                       {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, dataIndex: 'stock', align: 'right', width: 120, render: (v) => num(fmt(v))},
-                       {title: tipCol('Lasts', 'How long the containers last at the rate it runs out now.'), key: 'l', width: 80, align: 'right', render: (_, r) => (r.net < -0.05 && r.stock ? num(lasts(r.stock / -r.net)) : <span className="sub">–</span>)},
+                       {title: <span style={{whiteSpace: 'nowrap'}}>In containers</span>, dataIndex: 'stock', align: 'right', width: 108, responsive: ['sm'], render: (v) => num(fmt(v))},
+                       {title: tipCol('Lasts', 'How long the containers last at the rate it runs out now.'), key: 'l', width: 80, align: 'right', responsive: ['lg'], render: (_, r) => (r.net < -0.05 && r.stock ? num(lasts(r.stock / -r.net)) : <span className="sub">–</span>)},
                        {title: 'At full speed', key: 's', width: 112, render: (_, r) => <StateCell r={r}/>},
                    ]}/>
         </Card>

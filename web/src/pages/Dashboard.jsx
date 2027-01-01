@@ -400,7 +400,7 @@ function ProblemList({list, curKey, onPick, onAct, hidden, onRestore, since}) {
                        })}
                        columns={[
                            {
-                               title: 'Problem', key: 't', width: wide ? '36%' : undefined,
+                               title: 'Problem', key: 't', width: wide ? '27%' : undefined,
                                onCell: (r) => ({colSpan: r.fold ? cols : 1}),
                                render: (_, r) => (r.fold ? (
                                    <Button type="link" size="small" className="foldbtn" aria-expanded={!!r.isOpen}
@@ -417,11 +417,11 @@ function ProblemList({list, curKey, onPick, onAct, hidden, onRestore, since}) {
                                title: 'Where', key: 'w', ellipsis: true, onCell: (r) => ({colSpan: r.fold ? 0 : 1}),
                                render: (_, r) => (r.fold ? null : <span className="sub" title={r.where}>{r.item ? 'Whole world' : r.where}</span>)
                            }, {
-                               title: 'Type', key: 'g', width: 92, onCell: (r) => ({colSpan: r.fold ? 0 : 1}),
+                               title: 'Type', key: 'g', width: 82, onCell: (r) => ({colSpan: r.fold ? 0 : 1}),
                                render: (_, r) => (r.fold ? null : <span className="sub">{TYPE[r.group]}</span>)
                            }] : []),
                            {
-                               title: 'Loss', key: 'v', width: 170, align: 'right', ellipsis: true, onCell: (r) => ({colSpan: r.fold ? 0 : 1}),
+                               title: 'Loss', key: 'v', width: wide ? 156 : 170, align: 'right', ellipsis: true, onCell: (r) => ({colSpan: r.fold ? 0 : 1}),
                                render: (_, r) => (r.fold ? null : <span className="num" title={lossOf(r)}>{lossOf(r)}</span>)
                            },
                        ]}/>
@@ -637,7 +637,7 @@ export default function Dashboard({go}) {
             {M.offline ?
                 <Card size="small"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Game not running"/></Card> :
                 <section id="detail-d" className="pgsplit" aria-label="Problems">
-                    <Split id="probs" cls="pgtwo" bp={1100} init={50} min={25}>
+                    <Split id="probs" cls="pgtwo" bp={1100} init={53} min={25}>
                         <ProblemList list={list} curKey={keyOf(cur)} onPick={pick} onAct={act} hidden={hidden} onRestore={restore}
                                      since={M.stale ? seenAt(M.lastTime) : null}/>
                         <DetailPanel key={cur} M={M} s={s} go={go} curKey={keyOf(cur)} onAct={act} narrow={narrow}/>
