@@ -110,7 +110,7 @@ Teal is allowed on: picked rows, `Segmented`, `Tabs`, focus, progress towards a 
 
 Where a place has many machines, `Tiles` draws one square per machine, train or container (at most 20, keeping the
 proportions), with `TileKey` as its key: running solid teal, backed up half filled grey, idle or docked outlined, needs
-attention or stopped orange with a dark centre, no power or derailed red with a slash, containers filled as far as they are full.
+attention or stopped orange with a dark centre, producing but needing attention teal with an orange corner, no power or derailed red with a slash, containers filled as far as they are full.
 
 ### 4.2 Feedback and alerts
 

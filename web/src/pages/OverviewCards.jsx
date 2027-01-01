@@ -52,7 +52,8 @@ export default function OverviewCards({M, rows, saved, go, onAll, onOpen, menuOf
     const res = useHistory('30m');
     const f = useForecast();
     const attn = new Set(M.doctor.filter((d) => d.sev !== 'blocked').flatMap((d) => (d.machines || []).map((x) => x.id)));
-    const tileOf = (u) => ({id: u.id, name: u.name, st: u.s === 'unpowered' ? 'unpowered' : attn.has(u.id) ? 'attn' : u.s});
+    // A machine that produces but needs attention keeps the teal of the count beside it and gets an orange corner.
+    const tileOf = (u) => ({id: u.id, name: u.name, st: u.s === 'unpowered' ? 'unpowered' : attn.has(u.id) ? (u.s === 'producing' ? 'slow' : 'attn') : u.s});
     const p = M.power;
     const fulls = M.storage.filter((x) => x.full).length;
     const short = M.short;
@@ -73,7 +74,7 @@ export default function OverviewCards({M, rows, saved, go, onAll, onOpen, menuOf
                         </button>
                     ))}
                 </div>
-                <TileKey states={['unpowered', 'attn', 'blocked', 'idle', 'producing']}/></>}
+                <TileKey states={['unpowered', 'attn', 'slow', 'blocked', 'idle', 'producing']}/></>}
             </Box>
             <Box title="Problems" note={`${M.ORDER.length}`} open="Dashboard" onOpen={() => go('dashboard')}>
                 {(n) => (M.ORDER.length ? M.ORDER.slice(0, n).map((i) => <Row key={i.key} sev={i.sev} mark={i.mark} a={i.title} b={i.item ? '' : whereOf(i)} v={i.value} onClick={() => go('dashboard', i.key)}/>) : <p className="ovnone">No problems</p>)}

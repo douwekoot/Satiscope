@@ -560,6 +560,11 @@ button.fig:hover {
     background: radial-gradient(circle, var(--ink) 0 24%, var(--orange) 26%);
 }
 
+/* producing, but needs attention: teal with an orange corner */
+.tiles .t-slow {
+    background: linear-gradient(225deg, var(--orange) 34%, var(--ink) 34% 43%, var(--teal) 43%);
+}
+
 .tiles :is(.t-unpowered, .t-derailed) {
     background: linear-gradient(45deg, var(--red) 42%, var(--ink) 42% 58%, var(--red) 58%);
 }
@@ -648,6 +653,7 @@ button.fig:hover {
 .ovcard-b > .tilekey {
     padding-top: 6px;
     margin-top: auto;
+    flex: none;
 }
 
 .linerow, .facgrid button {

@@ -121,6 +121,26 @@ export function demoAlertAt(t, start, stepMs) {
 }
 
 /**
+ * The demo grid's figures, from the recorded machines and wired generators. The recorded getPower is the whole
+ * world's grid, while the fixtures hold only some of its machines and generators, so the pages contradicted it.
+ */
+export function demoPower(fx = loadFixtures()) {
+    const sum = (list, value) => Math.round((list ?? []).reduce((n, x) => n + (value(x) || 0), 0) * 100) / 100;
+    const cap = sum(
+        (fx.getGenerators ?? []).filter((g) => Number.isFinite(g.PowerInfo?.CircuitGroupID) && g.PowerInfo.CircuitGroupID >= 0),
+        (g) => g.ProductionCapacity,
+    );
+    const machines = [...(fx.getFactory ?? []), ...(fx.getExtractor ?? [])];
+    return (fx.getPower ?? []).map((c) => ({
+        ...c,
+        PowerProduction: cap,
+        PowerCapacity: cap,
+        PowerConsumed: sum(machines, (f) => f.PowerInfo?.PowerConsumed),
+        PowerMaxConsumed: sum(machines, (f) => f.PowerInfo?.MaxPowerConsumed),
+    }));
+}
+
+/**
  * A fetchFn for Poller and CompanionServer: same signature as frm.fetchEndpoint, answers from the fixtures.
  * Endpoints the fixtures don't hold answer an empty list, so the poller logs no errors.
  * alerts: true plays the --demo-alerts script on top (a new problem every other `stepMs`).
@@ -131,7 +151,7 @@ export function createDemoFetch({alerts = false, menu = false, stepMs = 20000, n
         throw new Error('Demo main menu: FRM unavailable');
     };
     const fx = loadFixtures();
-    const answers = {...demoStatic(fx), ...fx, getSessionInfo: {SessionName: DEMO_WORLD, IsPaused: false}};
+    const answers = {...demoStatic(fx), ...fx, getPower: demoPower(fx), getSessionInfo: {SessionName: DEMO_WORLD, IsPaused: false}};
     const start = now();
     return async (endpoint) => {
         const kind = alerts ? demoAlertAt(now(), start, stepMs) : null;
@@ -255,10 +275,11 @@ function seedDemoLog(store, {days, now, fx}) {
 export function seedDemoHistory(store, {days = 3, everyMin = 1, earlierDays = 0, now = Date.now(), fx = loadFixtures()} = {}) {
     const factories = fx.getFactory.length || 40;
     const trains = fx.getTrains.length || 3;
-    const cap = Math.max(100, Math.round(fx.getPower.reduce((a, c) => a + (Number(c.PowerCapacity) || 0), 0)) || 400);
+    const grid = demoPower(fx);
+    const cap = Math.max(100, Math.round(grid.reduce((a, c) => a + (Number(c.PowerCapacity) || 0), 0)) || 400);
     // The last sample equals the live reading (fixture consumption and max consumption), so stats and graph agree.
-    const liveUsed = fx.getPower.reduce((a, c) => a + (Number(c.PowerConsumed) || 0), 0) || cap * 0.5;
-    const liveMax = fx.getPower.reduce((a, c) => a + (Number(c.PowerMaxConsumed) || 0), 0) || liveUsed * 1.25;
+    const liveUsed = grid.reduce((a, c) => a + (Number(c.PowerConsumed) || 0), 0) || cap * 0.5;
+    const liveMax = grid.reduce((a, c) => a + (Number(c.PowerMaxConsumed) || 0), 0) || liveUsed * 1.25;
     const wave = (t, periodMin, phase = 0) => Math.sin((t / 60000 / periodMin) * 2 * Math.PI + phase);
     const r2 = (n) => Math.round(n * 100) / 100;
     const items = ['Iron Plate', 'Copper Ingot', 'Screw', 'Reinforced Iron Plate', 'Concrete'];

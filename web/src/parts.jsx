@@ -79,10 +79,10 @@ export function Figs({items, extra, fit}) {
 
 /* One tile per machine. Every state has its own shape as well as its colour. */
 export const TILE = {
-    unpowered: 'No power', attn: 'Needs attention', blocked: 'Backed up', idle: 'Idle', producing: 'Producing', full: 'Full', some: 'In use', stale: 'Unchanged 30+ min', empty: 'Empty',
+    unpowered: 'No power', attn: 'Needs attention', slow: 'Producing, needs attention', blocked: 'Backed up', idle: 'Idle', producing: 'Producing', full: 'Full', some: 'In use', stale: 'Unchanged 30+ min', empty: 'Empty',
     derailed: 'Derailed', moving: 'Moving', docked: 'Docked', stopped: 'Stopped', nofuel: 'Out of fuel',
 };
-const RANK = ['unpowered', 'derailed', 'stopped', 'nofuel', 'attn', 'blocked', 'idle', 'docked', 'producing', 'moving', 'full', 'some', 'stale', 'empty'];
+const RANK = ['unpowered', 'derailed', 'stopped', 'nofuel', 'attn', 'slow', 'blocked', 'idle', 'docked', 'producing', 'moving', 'full', 'some', 'stale', 'empty'];
 export function Tiles({list: given, size = 14, label}) {
     const all = given.map((x) => (TILE[x.st] ? x : {...x, st: 'idle'})); // paused and unconfigured machines
     // More than 20 machines: 20 tiles that keep the proportions, and every state that occurs keeps at least one.
