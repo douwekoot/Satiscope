@@ -42,6 +42,8 @@ Antigravity (AGY) and Claude both work on Satiscope. Douwe names the agent or mo
 - Review: Sonnet reviews AGY's changes to core code (`src/`, `electron/`, `scripts/`, `build/`, tests, API and security). Douwe checks AGY's UI diffs himself.
 - Tests: AGY runs `npm test` and `npm run web:build` (and `npm run test:e2e` for browser changes) after its changes and says in its report that they passed. Claude does the same for its own changes. In unattended `agy -p` runs AGY runs nothing, see Automated cycle.
 - Tasks reach AGY through the workboard (`C:\Users\Douwe\Projects\workboard`), tagged by model.
+- The workboard exists only on the home PC. On another machine, take tasks from `docs/roadmap.md` or from Douwe, and report in the chat.
+- Foreman, the mod, and its website live in [douwekoot/Foreman](https://github.com/douwekoot/Foreman). Read its `AGENTS.md`.
 - AGY reply style: when a task is finished, AGY ends with 2 to 4 plain lines. Line 1 is what changed for the user. Line 2 says whether tests and the build passed, and e2e for browser changes. Line 3 is anything Douwe must decide or check. No file-by-file lists unless asked. One clause per sentence, plain words, no jargon stacking, no process narration, no taglines. Failures, skipped steps and assumptions are always stated. The same lines go into the workboard completion post and the task notes.
 - Every diagnosis of a bug or crash gets a second opinion from Gemini (`node scripts/second-opinion.js`) that tries to disprove it before anyone fixes it.
 - Agents share the repo folder and stage only their own files. Never revert another agent's edits.
