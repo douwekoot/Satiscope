@@ -33,6 +33,7 @@ function powerSection(list) {
         circuits,
         consumedMW,
         capacityMW,
+        productionMW: sum('productionMW'), // the game's own figure, so power buildings that are no generator count too
         maxConsumedMW: sum('maxConsumedMW'),
         headroomMW: capacityMW - consumedMW,
         usagePct: capacityMW > 0 ? (consumedMW / capacityMW) * 100 : 0,
@@ -234,6 +235,7 @@ export function healthOf(s, {paused = false, world = null} = {}) {
             ? {
                 usedMW: Math.round(p.consumedMW),
                 capacityMW: Math.round(p.capacityMW),
+                productionMW: Math.round(p.productionMW),
                 peakMW: Math.round(p.maxConsumedMW),
                 fuse: p.anyFuseTripped,
                 // Circuits with a tripped fuse or batteries, so the app can raise them as Power problems.

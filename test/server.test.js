@@ -250,12 +250,12 @@ test('server: serves page files, refuses paths outside the allow-list', async (t
 test('analysis: healthOf keeps the sheet compact', async () => {
     const {healthOf} = await import('../src/analysis.js');
     const h = healthOf({
-        power: {circuits: [{}], consumedMW: 100.4, capacityMW: 200, maxConsumedMW: 150, anyFuseTripped: false},
+        power: {circuits: [{}], consumedMW: 100.4, capacityMW: 200, productionMW: 175.2, maxConsumedMW: 150, anyFuseTripped: false},
         items: Array.from({length: 9}, (_, i) => ({name: `I${i}`, status: 'deficit', netPerMin: -i - 0.04})),
         trains: {total: 3, moving: 1, derailed: [{id: 'a'}], stuck: [{id: 'b'}]},
         storage: {full: [{}, {}]},
     }, {paused: true, world: 'W'});
-    assert.deepEqual(h.power, {usedMW: 100, capacityMW: 200, peakMW: 150, fuse: false, circuits: []});
+    assert.deepEqual(h.power, {usedMW: 100, capacityMW: 200, productionMW: 175, peakMW: 150, fuse: false, circuits: []});
     const f = healthOf({
         power: {
             circuits: [

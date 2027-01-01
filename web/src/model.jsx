@@ -182,6 +182,7 @@ export function buildModel(live, status) {
     const power = p ? {
         used: p.usedMW,
         cap: p.capacityMW,
+        prod: p.productionMW, // missing from a friend's older companion
         peak: p.peakMW,
         fuse: p.fuse,
         circuits: p.circuits || []

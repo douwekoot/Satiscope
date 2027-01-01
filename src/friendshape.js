@@ -37,7 +37,7 @@ const OBJ = {[FILL]: true}; // an object even when none was given
 // Fields that mean the same wherever they are: a wrong type becomes 0 or ''.
 const NUMBERS = new Set(('x y z z0 z1 rot speed mw maxMw peakMw genMw capMw powerMw productivity load used use slots made makeMax useMax '
     + 'perMin amount max count number heightM producing blocked storages storageEmpty storageStale starved hp fuelPct next total moving '
-    + 'usedMW capacityMW peakMW stuckSec ipm coupons toNext percent circuit clock fuelAmount fuelPerMin fuelRate inPerMin outPerMin '
+    + 'usedMW capacityMW productionMW peakMW stuckSec ipm coupons toNext percent circuit clock fuelAmount fuelPerMin fuelRate inPerMin outPerMin '
     + 'transferRate maxTransferRate roundTripSec rate maxRate').split(' '));
 const STRINGS = new Set(['id', 'name', 'kind', 'recipe', 'state', 'role', 'key', 'title', 'to', 'status', 'text', 'item', 'where', 'stopName', 'areaName']);
 

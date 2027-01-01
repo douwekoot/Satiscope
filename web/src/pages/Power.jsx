@@ -370,7 +370,8 @@ export default function Power({go}) {
     const running = (l) => l.filter((g) => g.state === 'producing').length;
     const gensOn = running(genList);
     // The figures at the top are the whole grid's, whatever network is picked.
-    const totalProdMW = M.generators.reduce((s, g) => s + ((g.load || 0) / 100) * (g.cap || 0), 0);
+    // The grid's own figure: the Alien Power Augmenter and mod power buildings are no generators.
+    const totalProdMW = p.prod ?? M.generators.reduce((s, g) => s + ((g.load || 0) / 100) * (g.cap || 0), 0);
 
     const unpoweredByArea = unpowered.filter(onNet).reduce((acc, u) => {
         if (u.area) acc[u.area] = (acc[u.area] || 0) + 1;
