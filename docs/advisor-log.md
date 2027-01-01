@@ -15,3 +15,5 @@ One line per answer, newest last: date, task, question, answer. Douwe can overru
 | 2026-12-31 | linux | Autostart, mod and package on Linux? | XDG autostart entry, not a systemd service. No mod on Linux: nothing guards it in Game Mode. A local AppImage that refuses to run without the sandbox. |
 | 2026-12-31 | linux | Is a systemd user service with a removal script a safe way to put the mod on Linux? | Yes, with removal before every start and after every stop, restarts, a keep-alive and the AppImage as Node. Replaces the earlier "no mod on Linux". A library moved to another PC stays a gap. |
 | 2027-01-01 | bug: tab icons | Dashboard figure icons never show on a 1920 px window when the names fit. Change that? | Yes: the icon always sits beside the name, and icons alone stay for a crowded bar. |
+
+| 2027-01-01 | fluids-page, inventory-page, progression-page | Do four diagnoses from the save check hold (first player, Tier 0, coupon and drive names, overfull buffers)? | All four hold. Keep the chosen player by id, fix both Tier places, add the names only when the Docs file loaded, cap the level in analyzeFluids. |
