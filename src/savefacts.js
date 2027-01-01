@@ -31,6 +31,10 @@ const EXTRACTOR = /^Build_(Miner|OilPump|WaterPump|FrackingExtractor)/i;
 const GENERATOR = /^Build_Generator/i;
 const STORAGE = /^Build_(Storage(Container|Integrated|Player)|IndustrialTank|PipeStorageTank)/i;
 const SWITCH = /^Build_(Priority)?PowerSwitch/i;
+const AUGMENTER = /^Build_AlienPowerBuilding_C$/;
+// The share of its whole grid an Alien Power Augmenter adds: 10%, and 20% more while it burns Alien Power Matrix.
+const AUGMENTER_BOOST = 0.1;
+const MATRIX_BOOST = 0.2;
 
 function kindOf(cls) {
     if (FACTORY.test(cls)) return 'factory';
@@ -78,6 +82,7 @@ export function savePower(objects) {
     const numberOf = new Map(); // circuit object -> the game's circuit number
     const infos = []; // [owner, MW drawn, MW made]
     const batteries = new Map(); // id -> stored MWh
+    const augmenters = []; // [id, share of the grid it adds]
     const buildings = new Map(); // id -> object
     for (const o of objects) {
         const cls = clsOf(o.typePath) ?? '';
@@ -98,6 +103,9 @@ export function savePower(objects) {
         } else if (/^Build_PowerStorage/i.test(cls)) {
             feeders.push(id);
             batteries.set(id, fin(val(o, 'mPowerStore')) ?? 0);
+        } else if (AUGMENTER.test(cls)) {
+            // The game clears the fuel class once the last Matrix has burned. A paused one still boosts.
+            augmenters.push([id, AUGMENTER_BOOST + (val(o, 'mCurrentFuelClass')?.pathName ? MATRIX_BOOST : 0)]);
         } else if (SWITCH.test(cls)) switchObjects.push(o);
     }
     if (!circuitOf.size) return null;
@@ -143,6 +151,14 @@ export function savePower(objects) {
             paused: isOn(o, 'mIsProductionPaused'),
         });
     }
+    // The boosts of a grid add up and count over everything made on it, the Augmenters' own 500 MW included. The save
+    // holds the unboosted figures.
+    const boosts = new Map(); // grid -> summed share
+    for (const [id, share] of augmenters) {
+        const g = gridAt(id);
+        if (g) boosts.set(g, (boosts.get(g) ?? 0) + share);
+    }
+    for (const [g, share] of boosts) g.capacityMW *= 1 + share;
     const circuit = (id) => numberOf.get(circuitOf.get(id)?.[0]) ?? null;
     return {
         grids: [...byRoot.values()],

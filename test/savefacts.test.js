@@ -192,3 +192,25 @@ test('frmFromSave: power circuits, with closed switches joined and batteries cov
     assert.equal(d.getGenerators[0].LoadPercentage, 100);
     assert.deepEqual([d.getSwitches[0].Primary, d.getSwitches[0].Secondary], [3, 7]);
 });
+
+test('saveFacts: Augmenters boost their whole grid, more while they burn Matrix', () => {
+    const power = (augmenters) => {
+        const objects = [];
+        const add = (cls, n, info, properties = {}) => {
+            const id = `Build_${cls}_C_${n}`;
+            objects.push({typePath: `/Game/X/Build_${cls}.Build_${cls}_C`, instanceName: P + id, transform: at(0, 0, 0), properties},
+                {typePath: '/Script/FactoryGame.FGPowerInfoComponent', instanceName: `${P}${id}.powerInfo`, properties: info});
+            return id;
+        };
+        const ids = [add('GeneratorBiomass_Automated', 1, {mDynamicProductionCapacity: {value: 60}}),
+            ...augmenters.map((fuelled, i) => add('AlienPowerBuilding', i, {mBaseProduction: {value: 500}},
+                fuelled ? {mCurrentFuelClass: obj('/Game/X/Desc_AlienPowerFuel.Desc_AlienPowerFuel_C')} : {}))];
+        objects.push({typePath: '/Script/FactoryGame.FGPowerCircuit', instanceName: `${P}CircuitSubsystem.FGPowerCircuit_1`,
+            properties: {mCircuitID: {value: 1}, mComponents: {values: ids.map((id) => ({pathName: `${P}${id}.PowerConnection`}))}}});
+        return Math.round(saveFacts(objects).grids[0].capacityMW);
+    };
+    assert.equal(power([false]), 616); // (500 + 60) * 1.1, as the game showed it
+    assert.equal(power([true]), 728);
+    assert.equal(power([true, false]), 1484); // the shares add up: (1000 + 60) * 1.4
+});
+

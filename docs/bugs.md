@@ -7,9 +7,9 @@ Fixed bugs leave the list once they are confirmed. Fixes nobody has tried on Win
 
 - 2027-01-01 | Overview | Factories tiles showed orange for machines the count beside them called producing | fixed
 - 2027-01-01 | Demo | Power page: production, capacity, consumption and consumption by area contradicted each other | fixed
-- 2027-01-01 | Power | Production summed only the generators, leaving out the Alien Power Augmenter and mod power buildings; it now shows the grid's own figure. Not tried with an Augmenter in game: whether that figure holds the boost is unknown | fixed
-- 2027-01-01 | Power | From a save, Production and Capacity leave out the Alien Power Augmenter's boost, which the save does not hold | open
-- 2027-01-01 | Power | The Alien Power Augmenter and mod power buildings are not in the Generators table, so its rows can add up to less than Production | open
+- 2027-01-01 | Power | Production summed only the generators, leaving out the Alien Power Augmenter and mod power buildings; it now shows the grid's own figure. Tried in the game on 2027-01-01: that figure holds the boost (capacity and production, +10% unfuelled, +30% fuelled, paused or not) | fixed
+- 2027-01-01 | Power | From a save, Production and Capacity left out the Alien Power Augmenter's boost; it is now worked out from the Augmenters on the grid and their fuel | fixed
+- 2027-01-01 | Power | The Alien Power Augmenter and mod power buildings are not in the Generators table, so its rows could add up to less than Production; an Other sources row holds the difference | fixed
 - 2027-01-01 | Map | Show on map of a vehicle or drone drew no marker while the Vehicles layer was off | fixed
 - 2027-01-01 | Transport | A drone port without a drone, and an unpowered truck station with fuel, had the green-light tick | fixed
 - 2027-01-01 | Map | A train's card and menu said Open in Trains for the Transport page | fixed

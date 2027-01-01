@@ -372,6 +372,17 @@ export default function Power({go}) {
     // The figures at the top are the whole grid's, whatever network is picked.
     // The grid's own figure: the Alien Power Augmenter and mod power buildings are no generators.
     const totalProdMW = p.prod ?? M.generators.reduce((s, g) => s + ((g.load || 0) / 100) * (g.cap || 0), 0);
+    // Add the grid's non-generator power (Alien Power Augmenter, its boost, mod buildings) as one last row when unfiltered.
+    const genProdMW = gens.reduce((s, g) => s + g.mw, 0);
+    const otherProdMW = totalProdMW - genProdMW;
+    const otherRow = !filtered && otherProdMW >= 5 && otherProdMW >= totalProdMW * 0.01 ? {
+        key: '__other__',
+        type: 'Other sources',
+        other: true,
+        mw: otherProdMW,
+        cap: Math.max(0, (p.cap || 0) - gens.reduce((s, g) => s + g.cap, 0)),
+    } : null;
+    const genRows = otherRow ? [...gens, otherRow] : gens;
 
     const unpoweredByArea = unpowered.filter(onNet).reduce((acc, u) => {
         if (u.area) acc[u.area] = (acc[u.area] || 0) + 1;
@@ -396,11 +407,12 @@ export default function Power({go}) {
         .filter((a) => a.mw || a.peak || a.unpowered)
         .sort((a, b) => b.unpowered - a.unpowered || b.peak - a.peak);
 
+    const pinOther = (cmp) => (a, b, order) => (!!a.other !== !!b.other ? (a.other ? 1 : -1) * (order === 'descend' ? -1 : 1) : cmp(a, b));
     const mwCol = (title, key) => ({
         title,
         dataIndex: key,
         align: 'right',
-        sorter: (a, b) => a[key] - b[key],
+        sorter: pinOther((a, b) => a[key] - b[key]),
         render: (v) => <span className="num" style={{whiteSpace: 'nowrap'}}>{fmt(v)} MW</span>,
     });
     const circuitText = (c) => (c == null ? 'unknown' : `Circuit ${c}`);
@@ -462,9 +474,10 @@ export default function Power({go}) {
                         size="small"
                         pagination={false}
                         rowKey="key"
-                        dataSource={gens}
+                        dataSource={genRows}
                         locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No generators yet."/>}}
                         onRow={(g) => {
+                            if (g.other) return {};
                             const firstArea = g.units.find((u) => u.areaId)?.areaId;
                             return {
                                 tabIndex: 0,
@@ -487,20 +500,20 @@ export default function Power({go}) {
                             {
                                 title: 'Running',
                                 key: 'on',
-                                render: (_, g) => (
+                                render: (_, g) => (g.other ? <span className="sub">–</span> : (
                                     <Flex align="center" gap={6}>
                                         <Mark sev={g.on ? 'producing' : 'idle'} size={10}/>
                                         <span className="num" style={{whiteSpace: 'nowrap'}}>{g.on} / {g.n}</span>
                                     </Flex>
-                                ),
+                                )),
                             },
                             {
                                 title: 'Load',
                                 dataIndex: 'loadPct',
                                 align: 'right',
                                 responsive: ['sm'],
-                                sorter: (a, b) => a.loadPct - b.loadPct,
-                                render: (v) => <span className="num">{v}%</span>,
+                                sorter: pinOther((a, b) => a.loadPct - b.loadPct),
+                                render: (v, g) => (g.other ? <span className="sub">–</span> : <span className="num">{v}%</span>),
                             },
                             mwCol('Production', 'mw'),
                             ...(wide ? [mwCol('Capacity', 'cap')] : []),
