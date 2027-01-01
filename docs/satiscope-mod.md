@@ -1,6 +1,8 @@
-# Satiscope mod
+# Satiscope mod (Foreman)
 
 Our own mod, without the mod loader (SML), to give live data for everything with nothing to set up. It replaces Ficsit Remote Monitoring (FRM) once proven. Chosen for 2.0 (Douwe, 2026-12-28). FRM stays supported until then. Publishing it anywhere needs Douwe's OK.
+
+It is named Foreman since 2027-01-01 (before: SatiscopeLink, with `getSatiscopeInfo`), and its source is in [douwekoot/Foreman](https://github.com/douwekoot/Foreman). The check tools stay in `mod/` here. Test results dated before that use the old name.
 
 Status: compiled and packaged for Windows (Steam and Epic Shipping) on 2026-12-29. `mod-gate` ran in full on 2026-12-29: everything passed, after a fix that keeps our name out of the mod list SML writes into saves (see the evening tests). C++ walkthrough in [`docs/mod-cpp-notes.md`](mod-cpp-notes.md).
 
@@ -52,7 +54,7 @@ Loading a save through the in-game menu hangs after a `game.ps1` launch, also wi
 
 ## Plan
 
-### Mod (`mod/SatiscopeLink/`)
+### Mod (the Foreman repo)
 
 - C++ only: no Blueprints, assets or added items. No SML dependency.
 - The game loads plugins from `FactoryGame/Mods` itself ([docs](https://docs.ficsit.app/satisfactory-modding/latest/Development/Satisfactory/ModsWithoutSML.html)).
@@ -64,7 +66,7 @@ Loading a save through the in-game menu hangs after a `game.ps1` launch, also wi
 - HTTP handlers only queue work. Factory data is copied in `PostFactoryTick`, because other threads change buildables during the factory tick. `getSessionInfo` is served outside it, so a paused game still answers.
 - Large factories: copy in slices with a time budget per tick. Hold `TWeakObjectPtr` between slices. On world unload, answer 503 and unbind.
 - Collectibles and drop pods come from `AFGScannableSubsystem`, not loaded actors.
-- Same endpoint names and JSON fields Satiscope reads from FRM. IDs must match save IDs. `getSatiscopeInfo` gives mod version, schema version and the list of endpoints this build implements (`{"mod":"0.2.0","schema":1,"endpoints":[...]}`). The companion (`src/livesource.js`) only selects the mod when `schema` is known and `endpoints` covers every endpoint Satiscope reads; until then (including 0.1.0), FRM stays active.
+- Same endpoint names and JSON fields Satiscope reads from FRM. IDs must match save IDs. `getForemanInfo` gives mod version, schema version and the list of endpoints this build implements (`{"mod":"0.2.0","schema":1,"endpoints":[...]}`). The companion (`src/livesource.js`) only selects the mod when `schema` is known and `endpoints` covers every endpoint Satiscope reads; until then (including 0.1.0), FRM stays active.
 - FRM is GPL-3.0: copy no code from it.
 - Serves only with game authority (solo, host, dedicated server). Friends should need nothing; test it in co-op.
 
@@ -104,7 +106,7 @@ Collected tests to run once Douwe confirms the PC is free. No task is marked don
 
 Order for one session, so that the game starts as few times as possible. Every start needs Douwe's yes, and Douwe names the worlds that may be copied. The originals are never opened.
 
-1. With the game closed, unpack the newest `SatiscopeLink-Windows.zip` into `FactoryGame/Mods/SatiscopeLink`. Leave the other mods in: the copied world needs them, and the runs with and without our mod then differ in one thing only.
+1. With the game closed, unpack the newest `Foreman-Windows.zip` into `FactoryGame/Mods/Foreman`. Leave the other mods in: the copied world needs them, and the runs with and without our mod then differ in one thing only.
    Copy the chosen world as `ModTest_<name>.sav` and also change the session name inside the copy, in the header and in the compressed body. The game names autosaves after that name, so a plain copy can autosave over the original's. Right after loading, `getSessionInfo` must show the new name. If it shows the old one, close the game normally before the first autosave.
 2. Small ModTest world: `mod-power`, including the switch and the `-Solo` pause check.
 3. World switch: go from there to the copied advanced world without leaving the game.
@@ -113,7 +115,7 @@ Order for one session, so that the game starts as few times as possible. Every s
 6. `node mod/game-test.mjs soak 10` on the largest copied world. Memory must level off.
 7. Frame time on that same world from one spot: the game's own frame counter with the mod, then a second start without it. The game log also names every endpoint that held the game up for more than 2 ms in one tick (`<endpoint> took N ms in one tick`).
 8. `npm start -- --compare` on the copied world, paused. Each difference is fixed or explained here (`compare`).
-9. Take `SatiscopeLink` out of `Mods/` again and compare the original saves with their backup.
+9. Take `Foreman` out of `Mods/` again and compare the original saves with their backup.
 
 ### Results of 30 December 2026 (ModTest and a copy of an advanced world)
 
@@ -147,9 +149,9 @@ Found:
 
 Not covered: the pause, main menu and world switch parts of `/getChanges`, and IDs against a save (this world has nothing built).
 
-- **`mod-install`:** pack the newest zip with `npm run mod:pack` and build the installer. (a) Install with the game closed: `FactoryGame/Mods/SatiscopeLink` appears, without `.pdb` files, and `getSatiscopeInfo` answers after a game start. Remove any hand copy first. (b) Delete `SatiscopeLink.uplugin` while the game runs: the game keeps running. (c) Start the game with the `Binaries` folder still there and no `.uplugin`: it must start normally. (d) Uninstall Satiscope: the folder is gone and the game starts. (e) Untick "Start when you load a world" in the installer: the mod is removed. (f) Check that Steam's `StateFlags` is 4 when idle, or nothing installs. (g) Epic is untried.
-- **World switch in one session (open from `mod-gate`, 2026-12-29):** Load a ModTest world, check `getSatiscopeInfo` and `getSessionInfo`, then switch to a different world in the same game session. Must see the new world's `SessionName` and data, with nothing left over from the first world. If the known in-game menu hang after a `game.ps1` launch prevents switching, record that.
-- **`mod-power` (`getSessionInfo` and `getPower`):** In a ModTest world with power generation, a battery, an unwired machine, and two circuits (each with its own generator and consumer) joined by a power switch, run `node mod/check-answers.mjs`. Must see `getSatiscopeInfo`, `getSessionInfo`, and `getPower` pass `checkAnswer` with 0 problems, and the MW/MWh/battery percentage/fuse numbers match the in-game power screen. With the switch **on**, verify the joined group's figures match the game's power screen (testing whether `Circuits[0]` holds group totals or needs summing); with the switch **off**, verify two separate groups with their own figures. Launch with `-Solo` and press Esc to pause: `getSessionInfo.IsPaused` must turn `true` while answers still return cleanly.
+- **`mod-install`:** pack the newest zip with `npm run mod:pack` and build the installer. (a) Install with the game closed: `FactoryGame/Mods/Foreman` appears, without `.pdb` files, and `getForemanInfo` answers after a game start. Remove any hand copy first. (b) Delete `Foreman.uplugin` while the game runs: the game keeps running. (c) Start the game with the `Binaries` folder still there and no `.uplugin`: it must start normally. (d) Uninstall Satiscope: the folder is gone and the game starts. (e) Untick "Start when you load a world" in the installer: the mod is removed. (f) Check that Steam's `StateFlags` is 4 when idle, or nothing installs. (g) Epic is untried.
+- **World switch in one session (open from `mod-gate`, 2026-12-29):** Load a ModTest world, check `getForemanInfo` and `getSessionInfo`, then switch to a different world in the same game session. Must see the new world's `SessionName` and data, with nothing left over from the first world. If the known in-game menu hang after a `game.ps1` launch prevents switching, record that.
+- **`mod-power` (`getSessionInfo` and `getPower`):** In a ModTest world with power generation, a battery, an unwired machine, and two circuits (each with its own generator and consumer) joined by a power switch, run `node mod/check-answers.mjs`. Must see `getForemanInfo`, `getSessionInfo`, and `getPower` pass `checkAnswer` with 0 problems, and the MW/MWh/battery percentage/fuse numbers match the in-game power screen. With the switch **on**, verify the joined group's figures match the game's power screen (testing whether `Circuits[0]` holds group totals or needs summing); with the switch **off**, verify two separate groups with their own figures. Launch with `-Solo` and press Esc to pause: `getSessionInfo.IsPaused` must turn `true` while answers still return cleanly.
 - **`mod-push` (`/getChanges`):** run `node mod/game-test.mjs changes 5` against a loaded world. Verify the first call returns immediately with `World`, `Seq > 0`, and the populated endpoint names; later calls wait until a snapshot changes (batched for ~250 ms) or return empty `Changed` after ~20 s. Press Esc in `-Solo` play: `getSessionInfo` should arrive promptly while paused and timeouts should still fire after `wait` seconds. Open 9 simultaneous requests: the 9th must get HTTP 503. Reload or exit to the main menu while requests are waiting: waiting requests must receive HTTP 503 and the game must not crash. On the new world, `World` must be a new ID and `Seq` must start from 0 again.
 - **`mod-rest` part A (`getProgression`, `getCentralStorage`, `getPlayer`, `getFluids`):** Run `node mod/check-answers.mjs` and compare the returned Space Elevator phase/parts, HUB active milestone/tiers/costs, MAM trees/node coordinates/ongoing research/hard drive choices, alternate recipes, collectibles counts, Dimensional Depot items/limits/active upload rate, player ordered `Slots`/`Equipment`, and fluid buffers/pumps/pipes/connections against the game. A fresh ModTest world lacks most of these, so ask Douwe which advanced world may be **copied** for this test (never open the original).
 - **`mod-machines` (`getFactory`, `getGenerators`, `getExtractor`, `getProdStats`):** Run `node mod/check-answers.mjs` and verify 0 contract problems. Compare live `ID` values against a saved `.sav` read through `src/save.js` to confirm exact ID equality. For the speed test (same large world and vantage point, with and without the mod, frame time from the game itself), ask Douwe which large world may be **copied** (never open the original).
@@ -160,7 +162,7 @@ Not covered: the pause, main menu and world switch parts of `/getChanges`, and I
   - Verify moving trains, wheeled vehicles (including settled `FuelConsumption` and truck station `TransferRate` / `MaxTransferRate` / `FuelRate` units), and drones update live without stalling.
   - Check the game log for any `AFGLightweightBuildableSubsystem` warning on spline layers and verify all map layers match the world.
   - Run a 10-minute memory soak test asking every endpoint continuously while watching the game's memory for leaks.
-  - Only after all 27 registered FRM endpoints pass above: flip `bEnableDropPodEndpoint = true` in `mod/SatiscopeLink/Source/SatiscopeLink/Private/SatiscopeServer.cpp`, rebuild/repackage, verify `getDropPod` passes `checkAnswer`, confirm the running companion reports `source: "mod"` on `/api/status`, and confirm it falls back cleanly to FRM or the save once `SatiscopeLink` is removed from `Mods/`.
+  - Only after all 27 registered FRM endpoints pass above: flip `bEnableDropPodEndpoint = true` in `Source/Foreman/Private/ForemanServer.cpp`, rebuild/repackage, verify `getDropPod` passes `checkAnswer`, confirm the running companion reports `source: "mod"` on `/api/status`, and confirm it falls back cleanly to FRM or the save once `Foreman` is removed from `Mods/`.
 
 ### Results of 31 December 2026 (copy of an advanced world)
 
@@ -264,14 +266,14 @@ Header check (2026-12-31, starter project headers only):
 
 `src/modinstall.js`, added 2026-12-30. It does nothing until a package ships with Satiscope, and no build holds one yet.
 
-- **Package:** `npm run mod:pack -- <unpacked SatiscopeLink-Windows folder> --build <game changelist>` copies the `.uplugin`, `.dll` and `.modules` files into `build/mod/SatiscopeLink` (gitignored) with a manifest of checksums. Debug files are left out. The installer and portable build ship that folder.
-- **Release builds** get it from a GitHub release, not from git (Douwe, 2026-12-30). `mod:pack` also writes `dist/mod/SatiscopeLink-<version>-<build>.json` and `mod/release.json`, which holds its address and checksum. Upload the file to a release tagged `mod-<version>-<build>`, marked **pre-release** so the download buttons keep pointing at Satiscope. Then commit `mod/release.json`. `scripts/fetch-mod.js` runs before each app build. Without `mod/release.json` the app ships without the mod. With it, a build that can't get the exact file fails. Published files can't be replaced, so a rebuilt mod needs a new version number. Uploading needs Douwe's OK.
+- **Package:** `npm run mod:pack -- <unpacked Foreman-Windows folder> --build <game changelist>` copies the `.uplugin`, `.dll` and `.modules` files into `build/mod/Foreman` (gitignored) with a manifest of checksums. Debug files are left out. The installer and portable build ship that folder.
+- **Release builds** get it from a GitHub release, not from git (Douwe, 2026-12-30). `mod:pack` also writes `dist/mod/Foreman-<version>-<build>.json` and `mod/release.json`, which holds its address and checksum. Upload the file to a release tagged `v<version>-<build>` on douwekoot/Foreman, marked **pre-release** until the update removal has been seen on a real PC. For people who install by hand, add a zip without our marker: `tar -a -c -f dist/mod/Foreman-<version>-<build>.zip -C build/mod --exclude satiscope-mod.json Foreman`. Then commit `mod/release.json`. `scripts/fetch-mod.js` runs before each app build. Without `mod/release.json` the app ships without the mod. With it, a build that can't get the exact file fails. Published files can't be replaced, so a rebuilt mod needs a new version number. Uploading needs Douwe's OK.
 - **When:** the autostart watcher and the companion look every 15 seconds. The installer's setup step looks once. No step for the player.
 - **Install:** only if the installed game's changelist (`Engine/Binaries/Win64/FactoryGame{Steam,EGS}-Win64-Shipping.version`) is the package's, the game is closed, and Steam or Epic has nothing pending. A dedicated server never gets it.
 - **Only while Satiscope starts with Windows** (Linux has its own rule, below). The watcher is what takes a stale mod out. Without the Startup entry, or with it switched off in Task Manager, the mod is removed. So the portable build alone never installs it.
 - **Removal:** another game build, `"gameMod": false` in the settings file, `autostart:uninstall`, or uninstalling Satiscope.
 - **Safety:** the game only loads a folder that holds a `.uplugin`. That file is written last and removed first, so a half-finished copy or a locked DLL leaves nothing the game loads.
-- **Hands off:** a `SatiscopeLink` folder or link without our `satiscope-mod.json` is never changed.
+- **Hands off:** a `Foreman` folder or link without our `satiscope-mod.json` is never changed. A `SatiscopeLink` folder that has it is taken out.
 
 ### Game updates
 
@@ -285,19 +287,19 @@ Header check (2026-12-31, starter project headers only):
 The game runs under Proton, so it takes the same Windows package and the same folder. Untried on a real PC. Steam only: Epic through Heroic is not found, so it gets no mod.
 
 - **The guard:** XDG autostart does not run in the Deck's Game Mode, so a systemd user service (`satiscope-guard.service`, `src/guardservice.js`) does. It runs `src/modguard.js`, the only process on Linux that puts the mod in. It follows the autostart switch.
-- **Only in while the guard lives:** before every start and after every stop, a shell script removes `SatiscopeLink.uplugin` from the folders in `mod-folders.txt`, only where our marker is. A deleted, moved or broken AppImage, a crash or a shutdown takes the mod out.
+- **Only in while the guard lives:** before every start and after every stop, a shell script removes `Foreman.uplugin` from the folders in `mod-folders.txt`, only where our marker is. A deleted, moved or broken AppImage, a crash or a shutdown takes the mod out.
 - **No systemd user session:** no guard and no mod.
 - **Left open:** a game library on a card or drive that is used on another PC keeps the mod there. So does one that is not mounted when autostart is switched off. Pressing Play as an update lands is as unproven as on Windows.
 - **Cost:** the guard holds about 110 MB of memory.
 - **Tried in the cloud (2026-12-31):** the built AppImage under a real systemd user manager with a fake game. The mod went in, came out when the manifest showed a waiting update, and came out on stop, on kill and with the AppImage gone.
 
-To test on the Linux PC, with a package in the AppImage: `./Satiscope-*.AppImage --autostart on`, then check that the folder appears, the game starts under Proton and `http://127.0.0.1:8093/getSatiscopeInfo` answers. Then repeat in Game Mode after a restart. `--autostart off` must remove the folder.
+To test on the Linux PC, with a package in the AppImage: `./Satiscope-*.AppImage --autostart on`, then check that the folder appears, the game starts under Proton and `http://127.0.0.1:8093/getForemanInfo` answers. Then repeat in Game Mode after a restart. `--autostart off` must remove the folder.
 
 ### A newer mod after an update
 
 `src/modfetch.js`. Switched on with Douwe's OK (2026-12-31).
 
-- When no package fits the installed game build, the newest `mod-<version>-<build>` release for that build is downloaded, at most once an hour. Not while Look for updates is off.
+- When no package fits the installed game build, the newest `v<version>-<build>` release of douwekoot/Foreman for that build is downloaded, at most once an hour. Not while Look for updates is off.
 - The bundle must be signed with the owner's Ed25519 key. The signed bytes hold the version, the build and every file.
 - It only runs while `gameMod` and `updates.enabled` are on and Satiscope starts with Windows.
 - **The key:** the private half is `%APPDATA%\Satiscope\mod-signing.key` on Douwe's PC and is never committed (made with `npm run mod:key`). `mod:pack` writes a `.sig` file to upload beside the bundle.

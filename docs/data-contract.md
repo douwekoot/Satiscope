@@ -2,7 +2,7 @@
 
 Every FRM endpoint and field that Satiscope reads, with types, units, required flags and readers. The machine-readable contract and validator (`checkAnswer`) live in [`src/contract.js`](../src/contract.js) and are tested in [`test/contract.test.js`](../test/contract.test.js).
 
-Our own mod (`mod/SatiscopeLink`) must answer with these endpoint names, JSON shapes, units and IDs. Extra fields are ignored.
+Our own mod ([Foreman](https://github.com/douwekoot/Foreman)) must answer with these endpoint names, JSON shapes, units and IDs. Extra fields are ignored.
 
 ## Actor IDs (mod vs save)
 
@@ -62,7 +62,7 @@ To capture missing endpoints safely without querying FRM beside the companion:
 
 ### `getProdStats` (list, recorded fixture)
 
-How `SatiscopeLink` works out per-minute totals in `FProdStatsSlicedJob`:
+How `Foreman` works out per-minute totals in `FProdStatsSlicedJob`:
 - **Manufacturers (`AFGBuildableManufacturer`):** `CyclesPerMin = 60 / GetProductionCycleTime()`, `MaxProd += Amount * CyclesPerMin * GetCurrentProductionBoost()`, `MaxConsumed += Amount * CyclesPerMin` (Somersloops boost outputs only), and `Current* = Max* * GetProductivity()`. Fluid recipe amounts are divided by `1000` (L -> m3).
 - **Extractors (`AFGBuildableResourceExtractor`):** `MaxProd += GetExtractionPerMinute()` (already converted per form) and `CurrentProd += MaxProd * GetProductivity()`.
 - **Fuel generators (`AFGBuildableGeneratorFuel`):** fuel consumption `MaxConsumed += (GetPowerProductionCapacity() * 60) / EnergyPerUnit` (where `EnergyPerUnit` is `GetEnergyValue` in MJ/item for solids or `GetEnergyValue * 1000` in MJ/m3 for fluids) and `CurrentConsumed += MaxConsumed * GetLoadPercentage()` (`0` when paused); supplemental water adds `GetSupplementalConsumptionRateMaximum() * 60` and `GetSupplementalConsumptionRateCurrent() * 60` (m3/min).
@@ -115,7 +115,7 @@ How `SatiscopeLink` works out per-minute totals in `FProdStatsSlicedJob`:
 | `PowerInfo.PowerConsumed` | number | MW | seen in code | no | no | `geometry.js` |
 | `PowerInfo.MaxPowerConsumed` | number | MW | seen in code | no | no | `geometry.js` |
 
-### `getExtractor` (list, no fixture; header-confirmed in `SatiscopeMachines.cpp`)
+### `getExtractor` (list, no fixture; header-confirmed in `ForemanMachines.cpp`)
 
 Header-confirmed from `FGBuildableResourceExtractor.h`, `FGBuildableResourceExtractorBase.h`, and `FGExtractableResourceInterface.h`: `ID` (`GetName`), `Name` (`mDisplayName`), `location` (`GetActorLocation`, cm), `Recipe`/`production[].Name` (`GetExtractableResource()->GetResourceClass()`), `production[].MaxProd` (`GetExtractionPerMinute()`, already converted per resource form to items/min or m3/min), `OutputInventory` (`GetOutputInventory()`), `Productivity` (`GetProductivity() * 100`), `ManuSpeed` (`GetCurrentPotential() * 100`), `PowerShards` (`GetPotentialInventory()`), `IsConfigured`, `IsProducing`, `IsPaused`, and `PowerInfo`. Live FRM fixture still absent; `CurrentProd` (`MaxProd * Productivity`) and `Recipe` naming await in-game check.
 
@@ -389,7 +389,7 @@ Every other endpoint in [FRM's documentation](https://docs.ficsit.app/ficsitremo
 
 ## Only from our mod
 
-New endpoints served only by `SatiscopeLink` (FRM does not have them). They live in `MOD_ONLY_CONTRACT` in `src/contract.js` so `checkAnswer` validates them without adding them to `FAST_ENDPOINTS`, `STATIC_ENDPOINTS`, or `REQUIRED_ENDPOINTS`.
+New endpoints served only by `Foreman` (FRM does not have them). They live in `MOD_ONLY_CONTRACT` in `src/contract.js` so `checkAnswer` validates them without adding them to `FAST_ENDPOINTS`, `STATIC_ENDPOINTS`, or `REQUIRED_ENDPOINTS`.
 
 ### `getProgression` (object, mod-only)
 

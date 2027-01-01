@@ -1,6 +1,6 @@
 // Makes the mod package Satiscope ships from Alpakit's output: only what the game loads, no debug files.
-// Usage: npm run mod:pack -- <unpacked SatiscopeLink-Windows folder> --build <game changelist the mod was built for>
-// Writes build/mod/SatiscopeLink with a manifest of checksums, the same files as one file in dist/mod to upload, and
+// Usage: npm run mod:pack -- <unpacked Foreman-Windows folder> --build <game changelist the mod was built for>
+// Writes build/mod/Foreman with a manifest of checksums, the same files as one file in dist/mod to upload, and
 // mod/release.json, which names that upload. Release builds download it (scripts/fetch-mod.js, docs/satiscope-mod.md).
 import {createHash, sign} from 'node:crypto';
 import {copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -39,7 +39,7 @@ export function packMod(from, to, gameBuild) {
  * (scripts/mod-key.js) it also writes `<file>.sig`, which installed copies need to download it. Returns {tag, file}.
  */
 export function bundleMod(packed, manifest, dist, pinFile, privateKey = null) {
-    const tag = `mod-${manifest.modVersion}-${manifest.gameBuild}`; // not "v…": that would start the installer workflow
+    const tag = `v${manifest.modVersion}-${manifest.gameBuild}`; // src/modfetch.js looks for this tag
     const name = `${MOD_REF}-${manifest.modVersion}-${manifest.gameBuild}.json`;
     const data = JSON.stringify({
         ...manifest,
@@ -49,7 +49,7 @@ export function bundleMod(packed, manifest, dist, pinFile, privateKey = null) {
     writeFileSync(path.join(dist, name), data);
     if (privateKey) writeFileSync(path.join(dist, `${name}.sig`), sign(null, Buffer.from(data), privateKey));
     writeFileSync(pinFile, `${JSON.stringify({
-        url: `https://github.com/douwekoot/Satiscope/releases/download/${tag}/${name}`,
+        url: `https://github.com/douwekoot/Foreman/releases/download/${tag}/${name}`,
         sha256: createHash('sha256').update(data).digest('hex'),
         ...manifest,
     }, null, 2)}\n`);
@@ -66,5 +66,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const key = keyFile && existsSync(keyFile) ? readFileSync(keyFile, 'utf8') : null;
     const {tag, file} = bundleMod(out, manifest, path.join(root, 'dist', 'mod'), path.join(root, 'mod', 'release.json'), key);
     console.log(`Mod ${manifest.modVersion} for game build ${manifest.gameBuild}: ${Object.keys(manifest.files).length} files in ${out}`);
-    console.log(`To release it: upload ${file}${key ? ` and ${file}.sig` : ''} to a GitHub pre-release tagged ${tag}, then commit mod/release.json.`);
+    console.log(`To release it: upload ${file}${key ? ` and ${file}.sig` : ''} to a pre-release tagged ${tag} on douwekoot/Foreman, then commit mod/release.json.`);
 }

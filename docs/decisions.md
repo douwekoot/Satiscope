@@ -18,6 +18,7 @@ One line each, newest last within a topic. Douwe decided unless noted. Memory an
 - One headless Node core with an HTTP API. Electron, browser and phone are thin clients. (2026-11-28)
 - FRM resilience: one FRM adapter, the save as fallback, bugs reported upstream. (2026-12-01)
 - Satiscope gets its own SML mod, which replaces FRM once proven: `docs/satiscope-mod.md`. Replaces "no own companion mod". (2026-12-27)
+- The mod is named Foreman and has its own public repo, douwekoot/Foreman, with its releases, so other developers can use it. Satiscope downloads it from there. (2027-01-01)
 - 2.0 is live data for everything with nothing to set up, through our own mod without SML. It must not mark saves or need manual setup. Replaces the parking of 2026-12-27. (2026-12-28)
 - Everything planned for 1.2 and 1.3 goes into 2.0. Until then only fixes ship, as 1.1.x. (2026-12-28)
 - 2.0 gets three new pages: Progression, Fluids and Inventory. (2026-12-29)

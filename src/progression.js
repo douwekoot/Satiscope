@@ -202,58 +202,58 @@ export function shapeProgression(raw, {source = 'mod', rates = null, have = null
     let hub = null;
     if (hubRaw && typeof hubRaw === 'object') {
         const highestTier = fin(hubRaw.HighestTier ?? hubRaw.highestTier);
-        const milestones = Array.isArray(hubRaw.Milestones ?? hubRaw.milestones)
-            ? (hubRaw.Milestones ?? hubRaw.milestones).map((m) => {
-                const className = m.ClassName ?? m.className ?? null;
-                const doc = known(className);
-                let rawCost = m.Cost ?? m.cost;
-                if (doc?.cost.length && (m.State ?? m.state) !== 'Purchased') {
-                    const paid = new Map((rawCost ?? []).map((c) => [c.ClassName, c.PaidOff]));
-                    rawCost = doc.cost.map(([cls, needed]) => ({ClassName: cls, Name: book.itemName(cls), Needed: book.amount(cls, needed), PaidOff: paid.has(cls) ? book.amount(cls, paid.get(cls)) : (source === 'save' ? 0 : null)}));
-                }
-                const cost = Array.isArray(rawCost)
-                    ? rawCost.map((c) => {
-                        const cCls = c.ClassName ?? c.className ?? null;
-                        const cName = c.Name ?? c.name ?? niceClass(cCls) ?? 'Unknown item';
-                        const needed = fin(c.Needed ?? c.needed);
-                        const paidOff = fin(c.PaidOff ?? c.paidOff);
-                        const remaining = fin(c.Remaining ?? c.remaining)
-                            ?? (needed !== null && paidOff !== null ? Math.max(0, needed - paidOff) : null);
-                        const rate = lookup(rates, cName) ?? lookup(rates, cCls) ?? fin(c.Rate ?? c.rate);
-                        return {className: cCls, name: cName, needed, paidOff, remaining, rate};
-                    })
-                    : [];
-                let rewards = Array.isArray(m.Rewards ?? m.rewards)
-                    ? (m.Rewards ?? m.rewards).map((r) => ({
-                        type: r.Type ?? r.type ?? 'Unlock',
-                        className: r.ClassName ?? r.className ?? null,
-                        name: r.Name ?? r.name ?? niceClass(r.ClassName ?? r.className) ?? null,
-                        amount: fin(r.Amount ?? r.amount),
-                    }))
-                    : [];
-                if (!rewards.length && source === 'save' && book) rewards = rewardsOf(book, doc);
-                return {
-                    className,
-                    name: doc?.name ?? m.Name ?? m.name ?? niceClass(className) ?? 'Unknown milestone',
-                    tier: fin(m.Tier ?? m.tier) ?? doc?.tier ?? null,
-                    state: m.State ?? m.state ?? 'Available',
-                    isActive: !!(m.IsActive ?? m.isActive),
-                    cost,
-                    rewards,
-                };
-            })
-            : [];
+        const listsAll = source === 'save' && !!book?.schematics?.size;
+        const listed = hubRaw.Milestones ?? hubRaw.milestones;
+        let entries = Array.isArray(listed) ? listed : [];
         // The save lists bought and started milestones only: the Docs file has the rest of each tier.
-        if (source === 'save' && book?.schematics) {
-            const present = new Set(milestones.map((m) => m.className));
-            for (const [cls, s] of book.schematics) {
-                if (present.has(cls) || !isMilestone(cls, s)) continue;
-                milestones.push({className: cls, name: s.name, tier: s.tier, state: 'Available', isActive: false, cost: [], rewards: rewardsOf(book, s)});
-            }
-            milestones.sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || String(a.className).localeCompare(String(b.className), 'en', {numeric: true}));
+        if (listsAll) {
+            const present = new Set(entries.map((m) => m.ClassName ?? m.className));
+            entries = [...entries, ...[...book.schematics]
+                .filter(([cls, s]) => !present.has(cls) && isMilestone(cls, s))
+                .map(([cls]) => ({ClassName: cls}))];
         }
+        const milestones = entries.map((m) => {
+            const className = m.ClassName ?? m.className ?? null;
+            const doc = known(className);
+            let rawCost = m.Cost ?? m.cost;
+            if (doc?.cost.length && (m.State ?? m.state) !== 'Purchased') {
+                const paid = new Map((rawCost ?? []).map((c) => [c.ClassName, c.PaidOff]));
+                rawCost = doc.cost.map(([cls, needed]) => ({ClassName: cls, Name: book.itemName(cls), Needed: book.amount(cls, needed), PaidOff: paid.has(cls) ? book.amount(cls, paid.get(cls)) : (source === 'save' ? 0 : null)}));
+            }
+            const cost = Array.isArray(rawCost)
+                ? rawCost.map((c) => {
+                    const cCls = c.ClassName ?? c.className ?? null;
+                    const cName = c.Name ?? c.name ?? niceClass(cCls) ?? 'Unknown item';
+                    const needed = fin(c.Needed ?? c.needed);
+                    const paidOff = fin(c.PaidOff ?? c.paidOff);
+                    const remaining = fin(c.Remaining ?? c.remaining)
+                        ?? (needed !== null && paidOff !== null ? Math.max(0, needed - paidOff) : null);
+                    const rate = lookup(rates, cName) ?? lookup(rates, cCls) ?? fin(c.Rate ?? c.rate);
+                    return {className: cCls, name: cName, needed, paidOff, remaining, rate};
+                })
+                : [];
+            let rewards = Array.isArray(m.Rewards ?? m.rewards)
+                ? (m.Rewards ?? m.rewards).map((r) => ({
+                    type: r.Type ?? r.type ?? 'Unlock',
+                    className: r.ClassName ?? r.className ?? null,
+                    name: r.Name ?? r.name ?? niceClass(r.ClassName ?? r.className) ?? null,
+                    amount: fin(r.Amount ?? r.amount),
+                }))
+                : [];
+            if (!rewards.length && source === 'save' && book) rewards = rewardsOf(book, doc);
+            return {
+                className,
+                name: doc?.name ?? m.Name ?? m.name ?? niceClass(className) ?? 'Unknown milestone',
+                tier: fin(m.Tier ?? m.tier) ?? doc?.tier ?? null,
+                state: m.State ?? m.state ?? 'Available',
+                isActive: !!(m.IsActive ?? m.isActive),
+                cost,
+                rewards,
+            };
+        });
+        if (listsAll) milestones.sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || String(a.className).localeCompare(String(b.className), 'en', {numeric: true}));
         hub = {
-            listsAll: source === 'save' && !!book?.schematics?.size, // every milestone of every tier is in the list
+            listsAll, // every milestone of every tier is in the list
             highestTier,
             activeMilestone: hubRaw.ActiveMilestone ?? hubRaw.activeMilestone ?? null,
             shipAtHub: typeof (hubRaw.ShipAtHub ?? hubRaw.shipAtHub) === 'boolean' ? (hubRaw.ShipAtHub ?? hubRaw.shipAtHub) : null,

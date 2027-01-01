@@ -1,6 +1,6 @@
 // Machine-readable contract for every FRM endpoint Satiscope reads, plus a pure validator `checkAnswer(endpoint, json)`.
 // Describes only the fields Satiscope actually reads (not everything FRM returns). Used to specify what our own mod
-// (mod/SatiscopeLink) must output and to test mod and FRM answers against the same schema.
+// (Foreman, our mod) must output and to test mod and FRM answers against the same schema.
 // Pure and read-only: never called from live polling; sanitize() in src/source.js stays untouched.
 
 const field = (path, type, unit, unitSource, required, nullable, readers, extra = {}) => ({
@@ -518,7 +518,7 @@ export const CONTRACT = {
 export const CONTRACT_ENDPOINTS = Object.keys(CONTRACT);
 
 /**
- * Endpoints served only by our own mod (SatiscopeLink) and not by FRM.
+ * Endpoints served only by our own mod (Foreman) and not by FRM.
  * Kept separate from CONTRACT so FAST_ENDPOINTS / STATIC_ENDPOINTS / REQUIRED_ENDPOINTS never ask FRM for them.
  */
 export const MOD_ONLY_CONTRACT = {

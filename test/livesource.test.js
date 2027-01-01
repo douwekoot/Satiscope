@@ -17,7 +17,7 @@ test('mod complete and FRM present: only the mod is read, FRM gets zero requests
     const fetchFn = async (endpoint, {host}) => {
         calls.push({host, endpoint});
         if (host === MOD_HOST) {
-            if (endpoint === 'getSatiscopeInfo') return completeModInfo(['getPower', 'getSessionInfo']);
+            if (endpoint === 'getForemanInfo') return completeModInfo(['getPower', 'getSessionInfo']);
             if (endpoint === 'getSessionInfo') return {SessionName: 'ModWorld', IsPaused: false};
             return [{CircuitGroupID: 0, PowerConsumed: 10, PowerCapacity: 50}];
         }
@@ -34,10 +34,10 @@ test('mod complete and FRM present: only the mod is read, FRM gets zero requests
     await p.pollOnce();
     assert.equal(src.current, 'mod');
     assert.ok(calls.every((c) => c.host === MOD_HOST), `unexpected hosts: ${JSON.stringify(calls)}`);
-    assert.equal(calls.filter((c) => c.endpoint === 'getSatiscopeInfo').length, 1, 'probed once per session');
-    // Second poll in same session does not re-probe getSatiscopeInfo
+    assert.equal(calls.filter((c) => c.endpoint === 'getForemanInfo').length, 1, 'probed once per session');
+    // Second poll in same session does not re-probe getForemanInfo
     await p.pollOnce();
-    assert.equal(calls.filter((c) => c.endpoint === 'getSatiscopeInfo').length, 1);
+    assert.equal(calls.filter((c) => c.endpoint === 'getForemanInfo').length, 1);
     assert.equal(calls.filter((c) => c.host === FRM_HOST).length, 0);
 });
 
@@ -84,7 +84,7 @@ test('no mod: FRM works as today, including WebSocket push accept()', async () =
     const modSrc = new LiveSource({
         frmHost: FRM_HOST,
         requiredEndpoints: ['getPower'],
-        fetchFn: async (e, {host}) => (host === MOD_HOST && e === 'getSatiscopeInfo' ? completeModInfo(['getPower']) : [{CircuitGroupID: 9}]),
+        fetchFn: async (e, {host}) => (host === MOD_HOST && e === 'getForemanInfo' ? completeModInfo(['getPower']) : [{CircuitGroupID: 9}]),
     });
     await modSrc.choose();
     assert.equal(modSrc.current, 'mod');
@@ -94,7 +94,7 @@ test('no mod: FRM works as today, including WebSocket push accept()', async () =
 test('neither mod nor FRM: stays on save and backs off without tight probing', async () => {
     let modProbes = 0;
     const fetchFn = async (endpoint, {host}) => {
-        if (host === MOD_HOST && endpoint === 'getSatiscopeInfo') modProbes++;
+        if (host === MOD_HOST && endpoint === 'getForemanInfo') modProbes++;
         throw offline(endpoint);
     };
     const src = new LiveSource({frmHost: FRM_HOST, fetchFn, requiredEndpoints: ['getPower', 'getSessionInfo']});
@@ -121,7 +121,7 @@ test('mod disappears mid-session: no snapshot mixes data from two sources and ke
     const fetchFn = async (endpoint, {host}) => {
         if (host === MOD_HOST) {
             if (!modUp) throw offline(endpoint);
-            if (endpoint === 'getSatiscopeInfo') return completeModInfo(['getSessionInfo', 'getFactory', 'getPower']);
+            if (endpoint === 'getForemanInfo') return completeModInfo(['getSessionInfo', 'getFactory', 'getPower']);
             if (modFailAfterFirst && endpoint !== 'getSessionInfo') throw offline(endpoint);
             if (endpoint === 'getSessionInfo') return {SessionName: 'W', IsPaused: false};
             return [{ID: `mod-${endpoint}`, source: 'mod'}];
@@ -175,7 +175,7 @@ test('late answer from the old source after a switch is ignored', async () => {
     const fetchFn = async (endpoint, {host}) => {
         if (host === MOD_HOST) {
             if (!modReady) throw offline(endpoint);
-            if (endpoint === 'getSatiscopeInfo') return completeModInfo(['getPower']);
+            if (endpoint === 'getForemanInfo') return completeModInfo(['getPower']);
             markStarted();
             return slowMod;
         }
@@ -209,7 +209,7 @@ test('one mod endpoint fails: health/quarantine tracks it and it is never taken 
             frmCalls++;
             return [{from: 'frm'}];
         }
-        if (endpoint === 'getSatiscopeInfo') return completeModInfo(['getPower', 'getTrains']);
+        if (endpoint === 'getForemanInfo') return completeModInfo(['getPower', 'getTrains']);
         if (endpoint === 'getTrains') throw httpErr(endpoint, 500);
         return [{CircuitGroupID: 0}];
     };
@@ -232,7 +232,7 @@ test('world change causes live source to be chosen again', async () => {
     let probes = 0;
     const fetchFn = async (endpoint, {host}) => {
         if (host === MOD_HOST) {
-            if (endpoint === 'getSatiscopeInfo') {
+            if (endpoint === 'getForemanInfo') {
                 probes++;
                 if (!modReady) throw offline(endpoint);
                 return completeModInfo(['getSessionInfo', 'getPower']);
@@ -296,7 +296,7 @@ test('startCore exposes active source in /api/status (mod -> save -> frm)', asyn
     const fetchFn = async (endpoint, {host}) => {
         if (host === MOD_HOST) {
             if (!modUp) throw offline(endpoint);
-            if (endpoint === 'getSatiscopeInfo') return completeModInfo(allEps);
+            if (endpoint === 'getForemanInfo') return completeModInfo(allEps);
             if (endpoint === 'getSessionInfo') return {SessionName: 'Alpha', IsPaused: false};
             return [];
         }
@@ -333,7 +333,7 @@ test('the mod is found when the game starts long after the companion', async (t)
     let modUp = false;
     const fetchFn = async (endpoint, {host}) => {
         if (host !== MOD_HOST || !modUp) throw offline(endpoint);
-        if (endpoint === 'getSatiscopeInfo') return completeModInfo();
+        if (endpoint === 'getForemanInfo') return completeModInfo();
         return endpoint === 'getSessionInfo' ? {SessionName: 'Alpha', IsPaused: false} : [];
     };
     const core = await startCore({host: FRM_HOST, intervalS: 60, port: 0, demo: true, enableMod: true, fetchFn, alerts: {}});
@@ -363,7 +363,7 @@ test('the same source coming back is not a switch, another one is', async () => 
     const fetchFn = async (endpoint, {host}) => {
         if (host === MOD_HOST) {
             if (!modUp) throw offline(endpoint);
-            return endpoint === 'getSatiscopeInfo' ? completeModInfo(['getPower']) : [{via: 'mod'}];
+            return endpoint === 'getForemanInfo' ? completeModInfo(['getPower']) : [{via: 'mod'}];
         }
         if (!frmUp) throw offline(endpoint);
         return [{via: 'frm'}];
@@ -385,9 +385,9 @@ test('the same source coming back is not a switch, another one is', async () => 
     assert.deepEqual(switches, ['frm>mod']);
 });
 
-test('getSatiscopeInfo with extra endpoints such as getChanges is still accepted', async () => {
+test('getForemanInfo with extra endpoints such as getChanges is still accepted', async () => {
     const fetchFn = async (endpoint, {host}) => {
-        if (host === MOD_HOST && endpoint === 'getSatiscopeInfo') {
+        if (host === MOD_HOST && endpoint === 'getForemanInfo') {
             return completeModInfo(['getPower', 'getSessionInfo', 'getChanges']);
         }
         return endpoint === 'getSessionInfo' ? {SessionName: 'Alpha', IsPaused: false} : [{CircuitGroupID: 0}];

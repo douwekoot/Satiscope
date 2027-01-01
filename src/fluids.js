@@ -170,7 +170,7 @@ function analyzeGraph(connections, machineById) {
 }
 
 /**
- * Analyze a `getFluids` payload (from SatiscopeLink or save) plus optional live areas and item balance.
+ * Analyze a `getFluids` payload (from Foreman or save) plus optional live areas and item balance.
  * Returns { source, empty, problems, buffers, pumps, balance, colors }.
  */
 export function analyzeFluids(raw, {source = 'mod', areas = [], balance = [], factories = [], book = null} = {}) {

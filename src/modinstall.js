@@ -1,4 +1,4 @@
-// Puts our own game mod (mod/SatiscopeLink) into Satisfactory for Steam and Epic, and takes it out again.
+// Puts our own game mod, Foreman (github.com/douwekoot/Foreman), into Satisfactory for Steam and Epic, and takes it out again.
 // Design and reasons: docs/satiscope-mod.md, "Automatic install".
 //
 // A plugin whose code doesn't fit the game stops the game from starting, so:
@@ -22,14 +22,16 @@ import {takeLock} from './gamemodels.js';
 import {downloadedPackageDirs, fetchSignedMod} from './modfetch.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MOD_REF = 'SatiscopeLink';
+export const MOD_REF = 'Foreman';
+// The mod's name before 2.0. A copy of ours under it would fight Foreman for the port.
+const OLD_REF = 'SatiscopeLink';
 export const MARKER = 'satiscope-mod.json';
 export const UPLUGIN = `${MOD_REF}.uplugin`;
 /** Every mod folder we may have written, one a line, in the data folder. The Linux guard's clean-up script reads it. */
 export const FOLDER_LIST = 'mod-folders.txt';
 // Installed: resources/mod beside resources/app. From source: build/mod (npm run mod:pack).
 const PACKAGE_DIRS = [path.join(ROOT, '..', 'mod', MOD_REF), path.join(ROOT, 'build', 'mod', MOD_REF)];
-export const PACKAGE_FILE = /^(SatiscopeLink\.uplugin|Binaries\/Win64\/[\w.-]+\.(dll|modules))$/;
+export const PACKAGE_FILE = /^(Foreman\.uplugin|Binaries\/Win64\/[\w.-]+\.(dll|modules))$/;
 // The client's two builds. A dedicated server has neither and gets no mod.
 export const LAUNCHER_BUILDS = ['FactoryGameSteam', 'FactoryGameEGS'];
 
@@ -159,11 +161,12 @@ async function remember(dataDir, dir) {
 }
 
 /** Takes our mod out. Removing the .uplugin is what counts; the rest can fail while the game holds the DLL. */
-async function takeOut(gameDir) {
-    const dir = modDirOf(gameDir);
-    await rm(path.join(dir, UPLUGIN), {force: true});
+async function takeOut(gameDir, ref = MOD_REF) {
+    const dir = path.join(gameDir, 'FactoryGame', 'Mods', ref);
+    const uplugin = `${ref}.uplugin`;
+    await rm(path.join(dir, uplugin), {force: true});
     try {
-        await rm(path.join(dir, `${UPLUGIN}.tmp`), {force: true});
+        await rm(path.join(dir, `${uplugin}.tmp`), {force: true});
         await rm(path.join(dir, 'Binaries'), {recursive: true, force: true});
         await rm(path.join(dir, `${MARKER}.tmp`), {force: true});
         await rm(path.join(dir, MARKER), {force: true}); // last: the folder stays ours until the code is gone
@@ -203,6 +206,7 @@ const newer = (a, b) => {
 };
 
 async function syncOne(gameDir, {pkgs, wanted, isGameRunning, isBusy, isPending}) {
+    if (existsSync(path.join(gameDir, 'FactoryGame', 'Mods', OLD_REF, MARKER))) await takeOut(gameDir, OLD_REF);
     const found = installedIn(gameDir);
     if (found?.foreign) return 'foreign';
     if (!wanted) {

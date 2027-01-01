@@ -36,7 +36,7 @@ test('an AppImage runs modguard.js inside its own mount', () => {
 
 test('the clean-up script only takes out our own mod', {skip}, () => {
     const root = tmp();
-    const ours = put(path.join(root, 'a b', 'SatiscopeLink'), MARKER, UPLUGIN);
+    const ours = put(path.join(root, 'a b', 'Foreman'), MARKER, UPLUGIN);
     const foreign = put(path.join(root, 'foreign'), UPLUGIN);
     const developer = put(path.join(root, 'developer'), MARKER, UPLUGIN);
     const link = path.join(root, 'link');
@@ -108,5 +108,5 @@ test('a folder is on the clean-up list before the mod goes in', async () => {
     const gameDir = path.join(root, 'Satisfactory');
     await syncMod({gameDirs: [gameDir], dataDir: root, pkgs: [], isGameRunning: async () => false, isBusy: () => false});
     await syncMod({gameDirs: [gameDir], dataDir: root, pkgs: [], isGameRunning: async () => false, isBusy: () => false});
-    assert.equal(readFileSync(path.join(root, FOLDER_LIST), 'utf8'), `${path.join(gameDir, 'FactoryGame', 'Mods', 'SatiscopeLink')}\n`);
+    assert.equal(readFileSync(path.join(root, FOLDER_LIST), 'utf8'), `${path.join(gameDir, 'FactoryGame', 'Mods', 'Foreman')}\n`);
 });

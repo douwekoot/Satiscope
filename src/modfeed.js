@@ -1,4 +1,4 @@
-// Waits on our mod's /getChanges (long polling, mod/SatiscopeLink) and says which endpoints changed, so the companion
+// Waits on our mod's /getChanges (long polling, Foreman) and says which endpoints changed, so the companion
 // reads them at once instead of at the next poll. The mod only: FRM is never asked here.
 // Deliberately not through frm.js, whose requests wait for each other: a request that waits 20 seconds would hold up
 // every other read. The mod answers requests side by side.

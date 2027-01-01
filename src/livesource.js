@@ -26,7 +26,7 @@ export async function probeModInfo({
 } = {}) {
     let info;
     try {
-        info = await fetchFn('getSatiscopeInfo', {host, timeoutMs});
+        info = await fetchFn('getForemanInfo', {host, timeoutMs});
     } catch {
         return {ok: false};
     }
@@ -56,7 +56,7 @@ export class LiveSource extends EventEmitter {
     } = {}) {
         super();
         Object.assign(this, {frmHost, fetchFn, modFetchFn, enableMod, modHost, requiredEndpoints, probeTimeoutMs, quarantineMs, now});
-        this.modInfo = null; // the last getSatiscopeInfo that was accepted
+        this.modInfo = null; // the last getForemanInfo that was accepted
         this.modSource = new FrmSource({host: modHost, fetchFn: modFetchFn, quarantineMs, now});
         this.frmSource = new FrmSource({host: frmHost, fetchFn, quarantineMs, now, tidy: fromFrm});
         this.active = 'save'; // confirmed active source: 'mod' | 'frm' | 'save'

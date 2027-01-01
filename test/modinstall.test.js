@@ -25,10 +25,10 @@ function setup({build = 100, target = 'FactoryGameSteam'} = {}) {
     const pack = (version, gameBuild, code = `dll ${version}`) => {
         const from = path.join(root, 'alpakit');
         rmSync(from, {recursive: true, force: true});
-        put(path.join(from, 'SatiscopeLink.uplugin'), JSON.stringify({VersionName: version}));
+        put(path.join(from, 'Foreman.uplugin'), JSON.stringify({VersionName: version}));
         for (const t of ['FactoryGameSteam', 'FactoryGameEGS']) {
-            put(path.join(from, 'Binaries', 'Win64', `${t}-SatiscopeLink-Win64-Shipping.dll`), code);
-            put(path.join(from, 'Binaries', 'Win64', `${t}-SatiscopeLink-Win64-Shipping.pdb`), 'debug');
+            put(path.join(from, 'Binaries', 'Win64', `${t}-Foreman-Win64-Shipping.dll`), code);
+            put(path.join(from, 'Binaries', 'Win64', `${t}-Foreman-Win64-Shipping.pdb`), 'debug');
             put(path.join(from, 'Binaries', 'Win64', `${t}-Win64-Shipping.modules`), '{}');
         }
         const out = path.join(root, 'package', version);
@@ -36,8 +36,8 @@ function setup({build = 100, target = 'FactoryGameSteam'} = {}) {
         return readPackage([out]);
     };
     const dir = modDirOf(game);
-    const uplugin = path.join(dir, 'SatiscopeLink.uplugin');
-    const dll = path.join(dir, 'Binaries', 'Win64', `${target}-SatiscopeLink-Win64-Shipping.dll`);
+    const uplugin = path.join(dir, 'Foreman.uplugin');
+    const dll = path.join(dir, 'Binaries', 'Win64', `${target}-Foreman-Win64-Shipping.dll`);
     const sync = async (more) => (await syncMod({
         gameDirs: [game], dataDir: path.join(root, 'data'), isGameRunning: async () => false, isBusy: () => false, ...more,
     }))[0].result;
@@ -99,7 +99,7 @@ test('waits while the game runs or the launcher is busy', async () => {
 test('a damaged package never becomes a mod the game loads', async () => {
     const s = setup();
     const pkg = s.pack('1.0.0', 100);
-    writeFileSync(path.join(pkg.dir, 'Binaries', 'Win64', 'FactoryGameSteam-SatiscopeLink-Win64-Shipping.dll'), 'cut off');
+    writeFileSync(path.join(pkg.dir, 'Binaries', 'Win64', 'FactoryGameSteam-Foreman-Win64-Shipping.dll'), 'cut off');
     assert.equal(await s.sync({pkg}), 'failed');
     assert.ok(!existsSync(s.uplugin));
 });
@@ -111,6 +111,18 @@ test('removes it when unwanted, also while the game runs', async () => {
     assert.equal(await s.sync({pkg, wanted: false, isGameRunning: async () => true}), 'removed');
     assert.ok(!existsSync(s.dir));
     assert.equal(await s.sync({pkg, wanted: false}), 'none');
+});
+
+test('takes out its own copy under the old name, and only its own', async () => {
+    const s = setup();
+    const old = path.join(path.dirname(s.dir), 'SatiscopeLink');
+    const uplugin = path.join(old, 'SatiscopeLink.uplugin');
+    put(uplugin, 'by hand');
+    await s.sync({pkg: null});
+    assert.ok(existsSync(uplugin));
+    put(path.join(old, MARKER), '{}');
+    await s.sync({pkg: null});
+    assert.ok(!existsSync(old));
 });
 
 test('leaves a folder it did not make alone', async () => {
@@ -182,7 +194,7 @@ test('a build downloads the named mod file and checks it', async () => {
 
     const packed = s.pack('1.0.0', 100);
     const {tag, file} = bundleMod(packed.dir, packed.manifest, path.join(s.root, 'dist'), pinFile);
-    assert.equal(tag, 'mod-1.0.0-100');
+    assert.equal(tag, 'v1.0.0-100');
     const good = readFileSync(file);
     await assert.rejects(fetchMod({pinFile, out, fetchFn: get('', 404)}), /HTTP 404/);
     await assert.rejects(fetchMod({pinFile, out, fetchFn: get('something else')}), /checksum/);

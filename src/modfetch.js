@@ -12,8 +12,8 @@ MCowBQYDK2VwAyEA9TUhrR+WKRXcbRYEhuF23u208DL3VVoDC/0ln3EdAuU=
 -----END PUBLIC KEY-----
 `;
 // Fixed on purpose: the settings file's updates.repo must not decide where game code comes from.
-const RELEASES = 'https://api.github.com/repos/douwekoot/Satiscope/releases?per_page=100';
-const TAG = /^mod-(\d+\.\d+\.\d+)-(\d+)$/;
+const RELEASES = 'https://api.github.com/repos/douwekoot/Foreman/releases?per_page=100';
+const TAG = /^v(\d+\.\d+\.\d+)-(\d+)$/;
 const MAX_BYTES = 30e6;
 const RETRY_MS = 60 * 60 * 1000;
 const tried = new Map(); // build -> when it was last looked for
@@ -52,7 +52,7 @@ export async function fetchSignedMod({build, dataDir, publicKey = MOD_PUBLIC_KEY
     const found = releases.filter((r) => !r.draft).flatMap((r) => {
         const [, version, gameBuild] = TAG.exec(r.tag_name ?? '') ?? [];
         if (Number(gameBuild) !== build) return [];
-        const name = `SatiscopeLink-${version}-${build}.json`;
+        const name = `Foreman-${version}-${build}.json`;
         const asset = (n) => r.assets?.find((a) => a.name === n)?.browser_download_url;
         return asset(name) && asset(`${name}.sig`) ? [{version, url: asset(name), sigUrl: asset(`${name}.sig`)}] : [];
     }).sort(newestFirst)[0];

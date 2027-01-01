@@ -239,7 +239,7 @@ begin
     ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
   SetEnvironmentVariableW('ELECTRON_RUN_AS_NODE', '');
   if not Done then
-    SuppressibleMsgBox('Satiscope couldn''t remove its mod from the game. Delete the SatiscopeLink folder in Satisfactory''s FactoryGame\Mods folder.',
+    SuppressibleMsgBox('Satiscope couldn''t remove its mod from the game. Delete the Foreman folder in Satisfactory''s FactoryGame\Mods folder.',
       mbError, MB_OK, IDOK);
 end;
 

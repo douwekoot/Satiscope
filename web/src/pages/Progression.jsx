@@ -497,7 +497,7 @@ function Mam({mam, est, open, go, work}) {
                             </div>
                         </>
                     ) : (
-                        <span className="sub">Node details are shown while the game runs with SatiscopeLink.</span>
+                        <span className="sub">Node details are shown while the game runs with Foreman.</span>
                     )}
                 </div>
                 <div className="pg-nodeinfo">

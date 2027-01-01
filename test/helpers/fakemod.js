@@ -1,4 +1,4 @@
-// A stand-in for our mod (mod/SatiscopeLink) on a free loopback port: the same endpoints and the same /getChanges
+// A stand-in for our mod (Foreman, our mod) on a free loopback port: the same endpoints and the same /getChanges
 // behaviour (a sequence per world, a short wait for more changes, at most 8 waiting requests). Data is the recorded
 // demo factory; `set` changes one answer the way a running game would.
 import http from 'node:http';
@@ -58,7 +58,7 @@ export async function createFakeMod({coalesceMs = 20, world = 'Fake World'} = {}
             });
             return undefined;
         }
-        if (name === 'getSatiscopeInfo') return json(res, {mod: '0.2.0', schema: 1, endpoints: [...data.keys(), 'getChanges']});
+        if (name === 'getForemanInfo') return json(res, {mod: '0.2.0', schema: 1, endpoints: [...data.keys(), 'getChanges']});
         asked.push(name);
         return data.has(name) ? json(res, data.get(name)) : json(res, {error: 'not found'}, 404);
     });

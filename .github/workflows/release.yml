@@ -189,7 +189,7 @@ jobs:
           $p = Start-Process $setup -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/nosetup=1','/TASKS=""',"/DIR=$dir"
           if ($p.ExitCode -ne 0) { throw "Setup stopped with code $($p.ExitCode)" }
           if (-not (Test-Path "$dir\resources\extractor\BuildingExport.exe")) { throw 'The model extractor is missing' }
-          if ((Test-Path mod\release.json) -and -not (Test-Path "$dir\resources\mod\SatiscopeLink\satiscope-mod.json")) { throw 'The game mod is missing' }
+          if ((Test-Path mod\release.json) -and -not (Test-Path "$dir\resources\mod\Foreman\satiscope-mod.json")) { throw 'The game mod is missing' }
           $env:ELECTRON_RUN_AS_NODE = '1'
           $c = Start-Process "$dir\Satiscope.exe" -PassThru -ArgumentList "`"$dir\resources\app\src\index.js`"",'--headless','--port','8193'
           try {

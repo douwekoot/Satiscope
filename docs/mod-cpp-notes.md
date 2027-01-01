@@ -1,20 +1,20 @@
 # Reading the Satiscope mod in C++
 
-This note explains the C++ in `mod/SatiscopeLink/` using our own files, compared with JavaScript where that helps.
+This note explains the C++ of Foreman, our mod, using our own files, compared with JavaScript where that helps. The files are in the [Foreman repo](https://github.com/douwekoot/Foreman).
 
 The mod has one manifest and a small set of C++ files:
 
-- `SatiscopeLink.uplugin`: JSON manifest that tells Unreal Engine the plugin name, version (`0.2.0`), and that it has one C++ module (`SatiscopeLink`) and no game assets.
-- `Source/SatiscopeLink/SatiscopeLink.Build.cs`: C# build file listing the modules our code uses (`Core`, `CoreUObject`, `Engine`, `HTTPServer`, `FactoryGame`, plus private `Json` for building JSON text). It also reads `VersionName` straight from `SatiscopeLink.uplugin` and passes it to the C++ compiler as `SATISCOPE_MOD_VERSION`, so the version only lives in one place. Adding `FactoryGame` gives our C++ code access to Satisfactory's own headers (such as `FGGameState.h`), much like adding a package to `package.json` in Node.js. Unreal automatically brings along the public modules that `FactoryGame` itself depends on, so we only had to add that one name.
-- `Source/SatiscopeLink/Private/SatiscopeLinkModule.cpp`: three lines that register the module with Unreal Engine.
-- `Source/SatiscopeLink/Public/SatiscopeServer.h` and `Private/SatiscopeServer.cpp`: the `USatiscopeServer` world subsystem that owns port 8093, route handles, snapshots, and tick callbacks.
-- `Source/SatiscopeLink/Private/SatiscopeHelpers.h`: tiny shared helper functions (compact JSON writer alias, safe finite numbers, `HH:MM:SS` formatting).
-- `Source/SatiscopeLink/Private/SatiscopePower.h` and `SatiscopePower.cpp`: reads power circuits from `AFGCircuitSubsystem` to build `getPower`.
-- `Source/SatiscopeLink/Private/SatiscopeProgression.h` and `SatiscopeProgression.cpp`: reads progression state (Space Elevator, HUB, MAM, alternate recipes, collectibles) to build `getProgression`.
-- `Source/SatiscopeLink/Private/SatiscopeInventory.h` and `SatiscopeInventory.cpp`: reads Dimensional Depot (`getCentralStorage`) and player inventories/equipment (`getPlayer`).
-- `Source/SatiscopeLink/Private/SatiscopeSlicer.h`: reusable time-budgeted sliced copy base (`ISlicedJob`) with a shared 1 ms per-tick budget.
-- `Source/SatiscopeLink/Private/SatiscopeFluids.h` and `SatiscopeFluids.cpp`: sliced collector for `getFluids` (buffers, pumps, pipes, pipe connections, networks, and fluid colors).
-- `Source/SatiscopeLink/Private/SatiscopeMachines.h` and `SatiscopeMachines.cpp`: sliced collectors for `getFactory`, `getGenerators`, `getExtractor`, and `getProdStats`.
+- `Foreman.uplugin`: JSON manifest that tells Unreal Engine the plugin name, version (`0.2.0`), and that it has one C++ module (`Foreman`) and no game assets.
+- `Source/Foreman/Foreman.Build.cs`: C# build file listing the modules our code uses (`Core`, `CoreUObject`, `Engine`, `HTTPServer`, `FactoryGame`, plus private `Json` for building JSON text). It also reads `VersionName` straight from `Foreman.uplugin` and passes it to the C++ compiler as `FOREMAN_MOD_VERSION`, so the version only lives in one place. Adding `FactoryGame` gives our C++ code access to Satisfactory's own headers (such as `FGGameState.h`), much like adding a package to `package.json` in Node.js. Unreal automatically brings along the public modules that `FactoryGame` itself depends on, so we only had to add that one name.
+- `Source/Foreman/Private/ForemanModule.cpp`: three lines that register the module with Unreal Engine.
+- `Source/Foreman/Public/ForemanServer.h` and `Private/ForemanServer.cpp`: the `UForemanServer` world subsystem that owns port 8093, route handles, snapshots, and tick callbacks.
+- `Source/Foreman/Private/ForemanHelpers.h`: tiny shared helper functions (compact JSON writer alias, safe finite numbers, `HH:MM:SS` formatting).
+- `Source/Foreman/Private/ForemanPower.h` and `ForemanPower.cpp`: reads power circuits from `AFGCircuitSubsystem` to build `getPower`.
+- `Source/Foreman/Private/ForemanProgression.h` and `ForemanProgression.cpp`: reads progression state (Space Elevator, HUB, MAM, alternate recipes, collectibles) to build `getProgression`.
+- `Source/Foreman/Private/ForemanInventory.h` and `ForemanInventory.cpp`: reads Dimensional Depot (`getCentralStorage`) and player inventories/equipment (`getPlayer`).
+- `Source/Foreman/Private/ForemanSlicer.h`: reusable time-budgeted sliced copy base (`ISlicedJob`) with a shared 1 ms per-tick budget.
+- `Source/Foreman/Private/ForemanFluids.h` and `ForemanFluids.cpp`: sliced collector for `getFluids` (buffers, pumps, pipes, pipe connections, networks, and fluid colors).
+- `Source/Foreman/Private/ForemanMachines.h` and `ForemanMachines.cpp`: sliced collectors for `getFactory`, `getGenerators`, `getExtractor`, and `getProdStats`.
 
 ## Why there are `.h` and `.cpp` files
 
@@ -25,15 +25,15 @@ C++ splits that into two files because each `.cpp` file is compiled into machine
 - **Header file (`.h`)**: the table of contents. It declares what a class is called, what functions it has, and what fields it holds, without the function bodies. Other `.cpp` files read the header so the compiler knows how to call those functions.
 - **Source file (`.cpp`)**: the implementation. It contains the actual code for the functions declared in the `.h` file.
 
-`#pragma once` at line 1 of `SatiscopeServer.h` tells the compiler to read that header at most once per `.cpp` file, even if two other headers both include it.
+`#pragma once` at line 1 of `ForemanServer.h` tells the compiler to read that header at most once per `.cpp` file, even if two other headers both include it.
 
 ## C++ basics used in our mod
 
 ### `#include`
 
-`#include "SatiscopeServer.h"` pastes the contents of that header file into the `.cpp` file before compiling. It is closer to text insertion than a JavaScript `import`, which is why headers stay small and only declare what callers need.
+`#include "ForemanServer.h"` pastes the contents of that header file into the `.cpp` file before compiling. It is closer to text insertion than a JavaScript `import`, which is why headers stay small and only declare what callers need.
 
-In `SatiscopeServer.h`, lines 9 and 10 write `class IHttpRouter;` and `struct FHttpServerRequest;`. Those are forward declarations: they tell the compiler "these types exist, I only mention them by pointer or reference here", so the header does not have to pull in their full definitions. `SatiscopeServer.cpp` then `#include`s the full headers when it actually uses them.
+In `ForemanServer.h`, lines 9 and 10 write `class IHttpRouter;` and `struct FHttpServerRequest;`. Those are forward declarations: they tell the compiler "these types exist, I only mention them by pointer or reference here", so the header does not have to pull in their full definitions. `ForemanServer.cpp` then `#include`s the full headers when it actually uses them.
 
 ### Types
 
@@ -73,23 +73,23 @@ JavaScript has a garbage collector that frees objects when nothing points to the
 
 ### `namespace` and `inline`
 
-- An unnamed `namespace { ... }` (in `SatiscopeServer.cpp`) makes helpers private to that `.cpp` file, like non-exported helpers in a JavaScript module.
-- A named `namespace Satiscope { ... }` (in `SatiscopeHelpers.h` and `SatiscopePower.h`) groups shared functions under a prefix (`Satiscope::BuildPowerSnapshot`) so their names do not clash with Unreal or Satisfactory classes, similar to importing `import * as Satiscope from ...`.
-- `inline` on a function in a `.h` file (like `SafeNumber` and `FormatHMS` in `SatiscopeHelpers.h`) tells the linker it is fine if multiple `.cpp` files include that header and see the same function definition. Without `inline`, the linker would complain about duplicate symbols.
+- An unnamed `namespace { ... }` (in `ForemanServer.cpp`) makes helpers private to that `.cpp` file, like non-exported helpers in a JavaScript module.
+- A named `namespace Foreman { ... }` (in `ForemanHelpers.h` and `ForemanPower.h`) groups shared functions under a prefix (`Foreman::BuildPowerSnapshot`) so their names do not clash with Unreal or Satisfactory classes, similar to importing `import * as Satiscope from ...`.
+- `inline` on a function in a `.h` file (like `SafeNumber` and `FormatHMS` in `ForemanHelpers.h`) tells the linker it is fine if multiple `.cpp` files include that header and see the same function definition. Without `inline`, the linker would complain about duplicate symbols.
 
 ### `UCLASS()`, `GENERATED_BODY()`, and interfaces
 
-In `SatiscopeServer.h`, `USatiscopeServer` inherits from `UWorldSubsystem` and implements `IFGFactoryTickHandlerInterface` (`: public UWorldSubsystem, public IFGFactoryTickHandlerInterface`). In C++, a class can inherit from more than one base class. `UWorldSubsystem` manages our lifetime per game world, while `IFGFactoryTickHandlerInterface` is an interface (like a TypeScript `interface`) that lets `AFGBuildableSubsystem` call our `PostFactoryTick` after every factory simulation step.
+In `ForemanServer.h`, `UForemanServer` inherits from `UWorldSubsystem` and implements `IFGFactoryTickHandlerInterface` (`: public UWorldSubsystem, public IFGFactoryTickHandlerInterface`). In C++, a class can inherit from more than one base class. `UWorldSubsystem` manages our lifetime per game world, while `IFGFactoryTickHandlerInterface` is an interface (like a TypeScript `interface`) that lets `AFGBuildableSubsystem` call our `PostFactoryTick` after every factory simulation step.
 
 - `UCLASS()` and `GENERATED_BODY()` are macros read by UnrealHeaderTool (UHT) before the C++ compiler runs.
-- UHT generates `SatiscopeServer.generated.h` with the reflection glue Unreal needs to discover `USatiscopeServer` automatically and create one instance per game world.
+- UHT generates `ForemanServer.generated.h` with the reflection glue Unreal needs to discover `UForemanServer` automatically and create one instance per game world.
 - `override` on `OnWorldBeginPlay`, `Deinitialize`, and `PostFactoryTick` asks the compiler to verify that those functions actually match virtual functions on the parent classes.
 
-## Walkthrough of `SatiscopeServer.cpp`
+## Walkthrough of `ForemanServer.cpp`
 
-### `DEFINE_LOG_CATEGORY_STATIC(LogSatiscope, Log, All);`
+### `DEFINE_LOG_CATEGORY_STATIC(LogForeman, Log, All);`
 
-Creates a log channel named `LogSatiscope` for this file. Calls to `UE_LOG(LogSatiscope, ...)` show up under that name in `FactoryGame.log`.
+Creates a log channel named `LogForeman` for this file. Calls to `UE_LOG(LogForeman, ...)` show up under that name in `FactoryGame.log`.
 
 ### `ForceLoopback()`
 
@@ -97,7 +97,7 @@ Satisfactory's `DefaultEngine.ini` binds HTTP listeners on every network interfa
 
 ### `LeaveOutOfSaveModList(const UWorld& World)`
 
-The mod loader (SML) writes the name of every loaded mod into the save, and warns when one is missing later. Our mod adds nothing to the world, so that warning would be wrong. SML keeps a list of mods to leave out, `IgnoredModReferences`, and this function adds `SatiscopeLink` to it.
+The mod loader (SML) writes the name of every loaded mod into the save, and warns when one is missing later. Our mod adds nothing to the world, so that warning would be wrong. SML keeps a list of mods to leave out, `IgnoredModReferences`, and this function adds `Foreman` to it.
 
 - `FindObject<UClass>(...)` looks SML's class up by name while the game runs, a bit like `globalThis['SMLWorldModule']` in JavaScript. Without SML it gives `nullptr` and the function stops. This way our mod does not need SML to build or run.
 - `FindFProperty<FArrayProperty>(...)` finds the list inside that class by name, like `object['IgnoredModReferences']`. `CastField<FStrProperty>(List->Inner)` checks that it really holds strings. C++ would not notice a wrong type by itself and could damage memory.
@@ -110,7 +110,7 @@ The list lives in memory and belongs to one world, so it is filled again for eac
 
 Checks the HTTP `Host` header against DNS rebinding. A malicious website can point its own domain at `127.0.0.1`, making the browser send `Host: evil.example:8093`. `Request.Headers.Find(TEXT("Host"))` returns a pointer to the list of values for that header. The function returns `true` only when there is exactly one `Host` header and it equals `127.0.0.1:8093` or `localhost:8093`.
 
-### `USatiscopeServer::OnWorldBeginPlay(UWorld& World)`
+### `UForemanServer::OnWorldBeginPlay(UWorld& World)`
 
 Unreal calls this when a world starts running.
 
@@ -118,11 +118,11 @@ Unreal calls this when a world starts running.
 2. `if (!World.IsGameWorld() || World.GetNetMode() == NM_Client) return;` skips non-game worlds (such as editor previews) and co-op clients (only solo, host and dedicated servers serve data).
 3. Calls `LeaveOutOfSaveModList(World)`. Unreal runs this function before SML writes its list, at the end of the same step (`UWorld::BeginPlay`).
 4. Calls `ForceLoopback()`, gets Unreal's `FHttpServerModule`, and asks for a router on port 8093 (`Server.GetHttpRouter(Port, true)`). If `Router` is null, we log a warning and return. When another program held the port in the game test, the game itself logged `unable to bind` and ran on.
-5. Builds `InfoPayload` and binds `GET /getSatiscopeInfo` to `HandleInfo`, saving the handle in `RouteHandles`. Data endpoints are bound through `RegisterEndpoint`, which adds both the route handle and the endpoint name so `getSatiscopeInfo` always lists the exact routes that exist.
+5. Builds `InfoPayload` and binds `GET /getForemanInfo` to `HandleInfo`, saving the handle in `RouteHandles`. Data endpoints are bound through `RegisterEndpoint`, which adds both the route handle and the endpoint name so `getForemanInfo` always lists the exact routes that exist.
 6. Registers `this` as a factory tick handler on `AFGBuildableSubsystem` (`TryRegisterFactoryTickHandler`), generates a fresh `WorldId` with `FGuid::NewGuid()`, binds `GET /getChanges` to `HandleChanges`, and adds a lightweight `FTSTicker` callback (`HandleCoreTick`, every 0.1 seconds) that drives `/getChanges` timeouts and 250 ms batching even while paused and refreshes `getSessionInfo` every 0.5 seconds.
 7. `Server.StartAllListeners();` starts listening for HTTP requests.
 
-### `USatiscopeServer::Deinitialize()`
+### `UForemanServer::Deinitialize()`
 
 Unreal calls this when the world shuts down (for example returning to the main menu or closing the game).
 
@@ -133,7 +133,7 @@ Unreal calls this when the world shuts down (for example returning to the main m
 
 ### `RegisterEndpoint`, `PublishSnapshot`, `RebuildInfoPayload`
 
-- `RegisterEndpoint(EndpointName)` binds `GET /<EndpointName>` to one shared handler, `HandleEndpoint`, passing `EndpointName` along as a bound argument (`CreateUObject(this, &USatiscopeServer::HandleEndpoint, EndpointName)` — like `.bind(this, endpointName)` in JavaScript). It appends the name to `RegisteredEndpoints` and calls `RebuildInfoPayload()`.
+- `RegisterEndpoint(EndpointName)` binds `GET /<EndpointName>` to one shared handler, `HandleEndpoint`, passing `EndpointName` along as a bound argument (`CreateUObject(this, &UForemanServer::HandleEndpoint, EndpointName)` — like `.bind(this, endpointName)` in JavaScript). It appends the name to `RegisteredEndpoints` and calls `RebuildInfoPayload()`.
 - `RebuildInfoPayload()` uses Unreal's `TJsonWriter` (from the `Json` module) to write `{"mod":"0.2.0","schema":1,"endpoints":[...]}` into `InfoPayload`. Using a real JSON writer guarantees valid quoting and escaping, like `JSON.stringify` in JavaScript.
 - `PublishSnapshot(EndpointName, MoveTemp(Json))` stores the latest completed JSON string in `Snapshots`. Only complete copies are published, never half-built data.
 
@@ -143,7 +143,7 @@ Unreal calls this when the world shuts down (for example returning to the main m
 
 - `SameUtf8Bytes` compares the new snapshot with the previous one byte for byte with `FMemory::Memcmp`. We do not use `==` on `FString` or `FUtf8String`, because Unreal's string equality ignores letter case (`"Iron"` equals `"iron"`). When nothing changed, `ChangeSeq` does not go up.
 - `int64` is a signed 64-bit integer, large enough that `ChangeSeq` never overflows during a play session. In JavaScript, `number` only stays exact up to `2^53 - 1`, which is still far larger than any session count.
-- `FGuid::NewGuid()` makes a random unique ID for each loaded world, like `crypto.randomUUID()` in Node.js. On a world switch, Unreal destroys the old `USatiscopeServer` and creates a new one, so the new world gets a new `WorldId` and starts `ChangeSeq` at `0`.
+- `FGuid::NewGuid()` makes a random unique ID for each loaded world, like `crypto.randomUUID()` in Node.js. On a world switch, Unreal destroys the old `UForemanServer` and creates a new one, so the new world gets a new `WorldId` and starts `ChangeSeq` at `0`.
 - `ParseSinceParam` and `ParseWaitParam` read query parameters from `Request.QueryParams`. `LexTryParseString` tries to turn text into a number and returns `false` if it fails or overflows (instead of throwing or silently giving `NaN`).
 - When there is nothing newer yet, `HandleChanges` saves a copy of `OnComplete` inside `PendingWaiters` (up to 8 entries). Saving a callback like this is similar to keeping a Promise's `resolve` function in an array in JavaScript.
 - Calling `OnComplete` twice crashes Unreal's HTTP server, and never calling it leaves the request hanging. So `FlushChangeWaiters` and `Deinitialize` move waiting items into a local array first, clear the member array, and move each callback out into a local variable before calling it. That guarantees each callback runs exactly once.
@@ -164,7 +164,7 @@ Both check `IsLocalHost(Request)` first and return HTTP 401 (`EHttpServerRespons
 - `GameState->GetSessionName()` reads the session name; `World->IsPaused()` returns whether the world is paused.
 - It runs in `HandleCoreTick` (driven by `FTSTicker::GetCoreTicker()`) rather than `PostFactoryTick`, because the factory tick stops while the game is paused. Updating it from the core ticker keeps `IsPaused` accurate when you press Esc in solo play.
 
-### `PostFactoryTick` and `SatiscopePower.cpp` (`getPower`)
+### `PostFactoryTick` and `ForemanPower.cpp` (`getPower`)
 
 Called on the game thread right after Satisfactory finishes its multi-threaded factory tick. Because no worker threads are changing machines at this moment, it is safe to read factory state and publish finished JSON copies to `Snapshots`. `TimedBuilders` lists every snapshot that is built in one go, with how often it is due (0.5, 2, 5 or 15 seconds). Each tick runs the most overdue ones until 1 ms is used, and the sliced jobs get the rest of that time. `bool (*Build)(UWorld*, FString&)` in that list is a function pointer: a variable that holds a function, like passing a callback in JavaScript. `NoteTickTime` logs an endpoint that took more than 2 ms in one tick.
 
@@ -177,7 +177,7 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - `SafeNumber` turns `NaN` or infinity into `0` for required fields, while `WriteOptionalNumber` simply omits optional numeric fields when they are not finite (so bad numbers are not disguised as `0`). `FormatHMS` converts seconds from `GetTimeToBatteriesEmpty()` and `GetTimeToBatteriesFull()` into `"HH:MM:SS"`.
 - Snapshot builders return `bool` (`bool BuildPowerSnapshot(UWorld* World, FString& OutJson)`) and only publish when they return `true`. If a subsystem or reflected property is missing, they log a warning once (`static bool bLoggedMissing`) and return `false`, so the endpoint keeps answering HTTP 503 instead of pretending the world is empty (`[]`). A `static` local variable inside a function keeps its value across calls (like a module-level `let` in JavaScript).
 
-### `SatiscopeProgression.cpp` (`getProgression` — Space Elevator, HUB, and MAM)
+### `ForemanProgression.cpp` (`getProgression` — Space Elevator, HUB, and MAM)
 
 `BuildProgressionSnapshot(World)` runs in `PostFactoryTick` every 5 seconds (progression changes rarely).
 
@@ -191,7 +191,7 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - `WriteAlternateRecipes` fetches all `ESchematicType::EST_Alternate` schematics from `AFGSchematicManager`, checks `IsSchematicPurchased` and `AreSchematicDependenciesMet`, and emits their tier and unlocked recipes.
 - `WriteCollectibles` reads `AFGScannableSubsystem::GetAvailableItemPickups()` and `GetAvailableDropPods()`, testing each world-wide `FGuid` with `DoesPickupExist` and `HasDropPodBeenLooted`. Because the subsystem holds cooked metadata for the whole map, counts stay accurate even for far-away unloaded regions.
 
-### `SatiscopeInventory.cpp` (`getCentralStorage` and `getPlayer`)
+### `ForemanInventory.cpp` (`getCentralStorage` and `getPlayer`)
 
 `BuildCentralStorageSnapshot(World)` reads the Dimensional Depot without ever calling `TryRemove...` or `Upload...` functions:
 
@@ -207,7 +207,7 @@ Called on the game thread right after Satisfactory finishes its multi-threaded f
 - `ResolveEquippedItem` reads `GetActiveEquipmentItem(Slot)` (falling back to `GetEquipmentSlot(Slot)`) for `ES_ARMS` (`Hands`), `ES_BODY` (`Body`), `ES_BACK` (`Back`), `ES_HEAD` (`Head`), and `ES_LEGS` (`Legs`).
 - `Player->GetVelocity().Size()` is in Unreal units (`cm/s`); multiplying by `0.036` converts to `km/h`.
 
-### `SatiscopeSlicer.h` and `SatiscopeFluids.cpp` (sliced copying and `getFluids`)
+### `ForemanSlicer.h` and `ForemanFluids.cpp` (sliced copying and `getFluids`)
 
 Large factories have thousands of pipes and machines, so copying everything in one tick would cause frame stutters. `ISlicedJob` splits a copy across multiple `PostFactoryTick` calls with a 1 ms budget (`SliceTimeBudgetSeconds = 0.001`):
 
@@ -216,21 +216,21 @@ Large factories have thousands of pipes and machines, so copying everything in o
 - Between ticks, `Queue` stores `TWeakObjectPtr<UObject>` rather than raw pointers. If a player dismantles a pipe or machine while a copy is halfway done, `Queue[Cursor].Get()` safely returns `nullptr` and `ProcessItem` skips it.
 - `Snapshots` is updated only when `Cursor >= Queue.Num()` and `FinishCopy()` returns the complete JSON string, so HTTP callers never see half-built data. Completion timing is logged at `Verbose` level (debug only).
 - `FArraySlicedJob` is for answers that are one list. `ProcessItem` calls `AddRow`, which turns that one row into text at once. The text of a large world is several MB, so writing it all at the end would make the game stutter. `FUtf8String` holds the text in the form it is sent in.
-- `USatiscopeServer` holds `TArray<TUniquePtr<Satiscope::ISlicedJob>> SlicedJobs` and rotates `NextSlicedJobIndex` across ticks so every sliced endpoint gets a fair turn within the shared 1 ms budget.
+- `UForemanServer` holds `TArray<TUniquePtr<Foreman::ISlicedJob>> SlicedJobs` and rotates `NextSlicedJobIndex` across ticks so every sliced endpoint gets a fair turn within the shared 1 ms budget.
 - `FFluidsSlicedJob` reflects `AFGPipeSubsystem::mNetworks`, walks every `AFGBuildablePipeBase` and `AFGBuildableFactory` in slices, extracts `Buffers`, `Pumps`, `Pipes`, and every `UFGPipeConnectionComponent` (for pipe-graph walking), multiplies `m3/s` flow values by `60` for `m3/min`, and reads `GetFluidColor` / `GetGasColor` as `#RRGGBB`.
 
-### `SatiscopeMachines.cpp` (`getFactory`)
+### `ForemanMachines.cpp` (`getFactory`)
 
 `FFactorySlicedJob` reuses `ISlicedJob` to copy every `AFGBuildableManufacturer` (smelters, constructors, assemblers, refineries, blenders, etc.) across ticks within the 1 ms budget:
 
 - `Buildables->GetTypedBuildable<AFGBuildableManufacturer>(Manufacturers)` asks `AFGBuildableSubsystem` for only manufacturer buildables (a C++ template function where `<AFGBuildableManufacturer>` filters by subclass).
 - For each machine, we read `GetCurrentRecipe()`, `GetProductionCycleTime()` (seconds per cycle at current clock speed), `GetCurrentProductionBoost()` (Somersloop multiplier on outputs only), `GetProductivity()` (`0..1`, multiplied by `100` for percent), `GetCurrentPotential()` (`0..2.5`, multiplied by `100` for `ManuSpeed`), and `GetInputInventory()` / `GetOutputInventory()`.
-- Shared helpers `CollectInventorySummary`, `ReadPowerInfo`, and `CountOverclockItems` live in `SatiscopeHelpers.h` so `getFactory`, `getGenerators`, and `getExtractor` format inventories, power circuits, and Power Shards/Somersloops identically.
+- Shared helpers `CollectInventorySummary`, `ReadPowerInfo`, and `CountOverclockItems` live in `ForemanHelpers.h` so `getFactory`, `getGenerators`, and `getExtractor` format inventories, power circuits, and Power Shards/Somersloops identically.
 - `FGeneratorsSlicedJob` (`getGenerators`) walks `AFGBuildableGenerator` in slices and uses `Cast<AFGBuildableGeneratorGeoThermal>`, `Cast<AFGBuildableGeneratorFuel>`, and `Cast<AFGBuildableGeneratorNuclear>` to read subclass-specific fields: supplemental water rate (`m3/s * 60` for `m3/min`), fuel energy values (`GetEnergyValue` in MJ, only checking already-loaded `TSoftClassPtr::Get()` so we never stall the game thread loading assets), waste inventory, and `mCurrentGeneratorNuclearWarning` via `FEnumProperty` reflection.
 - `FExtractorSlicedJob` (`getExtractor`) walks `AFGBuildableResourceExtractor` (which covers miners, oil/water extractors, and fracking extractors) in slices. It reads the extracted resource through `TScriptInterface<IFGExtractableResourceInterface>` (`GetExtractableResource()` -> `GetResourceClass()`) and uses `GetExtractionPerMinute()`, which already returns items/min for solids and m3/min for fluids.
 - `FProdStatsSlicedJob` (`getProdStats`) queues all manufacturers, extractors, and fuel generators and sums `CurrentProd`, `MaxProd`, `CurrentConsumed`, and `MaxConsumed` per `TSubclassOf<UFGItemDescriptor>` in slices. Manufacturer outputs scale by `GetCurrentProductionBoost()` (Somersloops); fuel generator burn rates divide `PowerProductionCapacity * 60` by `GetEnergyValue` (multiplied by `1000` for fluids to convert MJ/L to MJ/m3).
 
-### `SatiscopeTransport.cpp` (storage, trains, vehicles, drones, and switches)
+### `ForemanTransport.cpp` (storage, trains, vehicles, drones, and switches)
 
 - `FStorageInvSlicedJob` (`getStorageInv`) walks `AFGBuildableStorage` in slices and uses `CollectInventorySummary` to report `Inventory`, `Slots`, and `SlotsUsed`. It skips `AFGCentralStorageContainer` using `Storage->IsA<AFGCentralStorageContainer>()` (`IsA<T>()` is Unreal's fast subclass check, like `obj instanceof T` in JavaScript), because Dimensional Depot uploaders belong in `getCentralStorage` rather than normal storage alerts.
 - `BuildTrainsSnapshot` (`getTrains`) asks `AFGRailroadSubsystem::GetAllTrains` every 0.5 seconds. It reads `GetFirstVehicle()` for location/speed (`cm/s * 0.036` -> `km/h`), `GetTimeTable()` for `TimeTable` and current `TrainStation`, `IsDerailed()` / `HasPendingCollision()`, `GetTrainStatus()`, `GetDockingState()`, `GetSelfDrivingError()`, and `mConsistData.Vehicles` (casting freight cars to `AFGFreightWagon` for `GetFreightInventory()`).
@@ -243,7 +243,7 @@ Large factories have thousands of pipes and machines, so copying everything in o
 - `BuildTruckStationSnapshot` (`getTruckStation`) walks `AFGVehicleSubsystem::GetDockingStations()` every 2 seconds, reading `AFGDockingStationIdentifier` for name and `GetStationStatus()`, plus `AFGBuildableDockingStation` for `GetIsInLoadMode()`, `GetItemTransferRate()` (`items/s`), `GetMaximumStackTransferRate()` (`stacks/s`), `GetVehicleFuelConsumptionRate()` (`fuel items/s`), and fuel/cargo inventories.
 - `BuildResourceSinkSnapshot` (`getResourceSink`) reads `AFGResourceSinkSubsystem` on `EResourceSinkTrack::RST_Default` every 2 seconds (`GetNumTotalPoints`, `GetNumCoupons`, `GetNumPointsToNextCoupon`, and `GetProgressionTowardsNextCoupon() * 100` for `0..100%`).
 
-### `SatiscopeWorld.cpp` (static map layers and world objects)
+### `ForemanWorld.cpp` (static map layers and world objects)
 
 Map layers can contain thousands of segments, so each layer uses `ISlicedJob` with a 15-second refresh interval (`StaticLayerRefreshSeconds = 15.0f`) and shares the 1 ms per-tick time budget.
 
@@ -256,19 +256,19 @@ Map layers can contain thousands of segments, so each layer uses `ISlicedJob` wi
 - `FResourceNodeSlicedJob` (`getResourceNode`) walks `AFGResourceNodeBase` via `TActorIterator` in slices (skipping surface boulder deposits) and reads `GetResourceName()`, `GetResourceClass()`, `GetResourcePurity()` (when castable to `AFGResourceNode`), `GetResourceForm()`, `GetResourceNodeType()`, and `IsOccupied()` (`Exploited`).
 - `BuildPowerSlugSnapshot` (`getPowerSlug`) reads `AFGScannableSubsystem::GetAvailableItemPickups()` every 15 seconds (never iterating loaded actors, so far-away slugs stay on the map), filters to `Crystal`/`Slug` classes where `DoesPickupExist(ActorGuid)` is true, and extracts the actor name from `Actor.ToSoftObjectPath().GetSubPathString()` without loading the actor.
 - `BuildArtifactsSnapshot` (`getArtifacts`) uses the same `AFGScannableSubsystem::GetAvailableItemPickups()` list, filtering to Somersloops (`WAT1`) and Mercer Spheres (`WAT2`) that still exist in the world.
-- `BuildDropPodSnapshot` (`getDropPod`) reads all crash sites from `AFGScannableSubsystem::GetAvailableDropPods()` (checking `HasDropPodBeenLooted`) and enriches any currently loaded `AFGDropPod` actor with `HasBeenOpened()` and `GetUnlockCost()` (`RequiredItem` or `RequiredPower`), without force-loading unloaded world cells. In `SatiscopeServer.cpp`, `bEnableDropPodEndpoint` is `true` since the other endpoints passed their game test (2026-12-30), so the companion reads from the mod.
+- `BuildDropPodSnapshot` (`getDropPod`) reads all crash sites from `AFGScannableSubsystem::GetAvailableDropPods()` (checking `HasDropPodBeenLooted`) and enriches any currently loaded `AFGDropPod` actor with `HasBeenOpened()` and `GetUnlockCost()` (`RequiredItem` or `RequiredPower`), without force-loading unloaded world cells. In `ForemanServer.cpp`, `bEnableDropPodEndpoint` is `true` since the other endpoints passed their game test (2026-12-30), so the companion reads from the mod.
 
 ## From world load to answer sent
 
 Here is the full sequence inside the game when a world opens, answers a request, and closes:
 
-1. **World loads -> `OnWorldBeginPlay(UWorld& World)`**: Unreal creates one `USatiscopeServer` instance for the loaded `UWorld` and calls `OnWorldBeginPlay`. It checks that this is a real game world with authority (not a co-op client), writes the in-memory loopback override for port `8093`, asks `FHttpServerModule` for a router on port `8093`, binds `GET /getSatiscopeInfo` to `HandleInfo` (`BindRoute`), and calls `StartAllListeners()`.
+1. **World loads -> `OnWorldBeginPlay(UWorld& World)`**: Unreal creates one `UForemanServer` instance for the loaded `UWorld` and calls `OnWorldBeginPlay`. It checks that this is a real game world with authority (not a co-op client), writes the in-memory loopback override for port `8093`, asks `FHttpServerModule` for a router on port `8093`, binds `GET /getForemanInfo` to `HandleInfo` (`BindRoute`), and calls `StartAllListeners()`.
 2. **Request arrives -> `HandleInfo(Request, OnComplete)`**: Unreal's HTTP listener accepts a TCP connection on `127.0.0.1:8093`, parses the HTTP headers, and invokes the handler registered by `BindRoute`. `HandleInfo` checks `IsLocalHost(Request)` (rejecting non-localhost `Host` headers with HTTP `401` via `EHttpServerResponseCodes::Denied`), builds the JSON response, hands ownership of the `TUniquePtr` to `OnComplete(MoveTemp(Response))`, and returns `true`.
 3. **World closes -> `Deinitialize()`**: When you return to the main menu, load another save, or exit the game, Unreal destroys the `UWorld` and calls `Deinitialize()` on our subsystem. Our code removes the core ticker, removes the factory tick handler from `AFGBuildableSubsystem`, unbinds every route handle in `RouteHandles`, clears `Snapshots`, and calls `Router.Reset()`.
 
 ### Why `Deinitialize()` must let go manually
 
-In JavaScript, closing a page or dropping a reference lets the garbage collector clean things up later. In C++ inside Unreal, `FHttpServerModule` and `FTSTicker::GetCoreTicker()` live for the whole lifetime of the game process, **longer than a single `UWorld`**. When we call `BindRoute`, `AddTicker`, or `AddFactoryTickHandler`, those systems store callbacks pointing at `this` (`USatiscopeServer`).
+In JavaScript, closing a page or dropping a reference lets the garbage collector clean things up later. In C++ inside Unreal, `FHttpServerModule` and `FTSTicker::GetCoreTicker()` live for the whole lifetime of the game process, **longer than a single `UWorld`**. When we call `BindRoute`, `AddTicker`, or `AddFactoryTickHandler`, those systems store callbacks pointing at `this` (`UForemanServer`).
 
 If `Deinitialize()` did not unbind all routes, remove the ticker and factory tick handler, and call `Router.Reset()`:
 
@@ -278,16 +278,16 @@ If `Deinitialize()` did not unbind all routes, remove the ticker and factory tic
 
 ## Compile errors met on the first build
 
-None. Both `FactoryEditor` (Win64 Development) and the Alpakit Shipping package (`FactoryGameSteam` and `FactoryGameEGS`) compiled and linked `SatiscopeLink` with zero errors and zero warnings in our files.
+None. Both `FactoryEditor` (Win64 Development) and the Alpakit Shipping package (`FactoryGameSteam` and `FactoryGameEGS`) compiled and linked `Foreman` with zero errors and zero warnings in our files.
 
 ## How to build and package it yourself
 
-Keep the source in `C:\Users\Douwe\Projects\Satiscope\mod\SatiscopeLink` and copy changes to `D:\SatisfactoryModding\SatisfactoryModLoader\Mods\SatiscopeLink` before building. Point `TEMP` and `TMP` to `D:` so build caches stay off `C:`.
+Keep the source in a clone of [douwekoot/Foreman](https://github.com/douwekoot/Foreman) at `C:\Users\Douwe\Projects\Foreman` and copy changes to `D:\SatisfactoryModding\SatisfactoryModLoader\Mods\Foreman` before building. Point `TEMP` and `TMP` to `D:` so build caches stay off `C:`.
 
 ### 1. Copy the mod into the starter project
 
 ```powershell
-Copy-Item -Recurse -Force C:\Users\Douwe\Projects\Satiscope\mod\SatiscopeLink\* D:\SatisfactoryModding\SatisfactoryModLoader\Mods\SatiscopeLink\
+Copy-Item -Recurse -Force C:\Users\Douwe\Projects\Foreman\Foreman.uplugin, C:\Users\Douwe\Projects\Foreman\Source D:\SatisfactoryModding\SatisfactoryModLoader\Mods\Foreman\
 ```
 
 ### 2. Build the Editor target (checks compilation quickly)
@@ -312,21 +312,21 @@ $env:TMP = 'D:\SatisfactoryModding\tmp'
   PackagePlugin `
   -project='D:\SatisfactoryModding\SatisfactoryModLoader\FactoryGame.uproject' `
   -clientconfig=Shipping -serverconfig=Shipping -utf8output `
-  -DLCName=SatiscopeLink -build -platform=Win64 -nocompileeditor -installed `
-  *>&1 | Tee-Object -FilePath 'D:\SatisfactoryModding\logs\package-satiscopelink.log'
+  -DLCName=Foreman -build -platform=Win64 -nocompileeditor -installed `
+  *>&1 | Tee-Object -FilePath 'D:\SatisfactoryModding\logs\package-foreman.log'
 ```
 
 The output zip lands at:
 
-`D:\SatisfactoryModding\SatisfactoryModLoader\Saved\ArchivedPlugins\SatiscopeLink\SatiscopeLink-Windows.zip`
+`D:\SatisfactoryModding\SatisfactoryModLoader\Saved\ArchivedPlugins\Foreman\Foreman-Windows.zip`
 
 ## Optional exercise
 
 Try changing a log message, rebuilding, and undoing it:
 
-1. In `mod/SatiscopeLink/Source/SatiscopeLink/Private/SatiscopeServer.cpp`, add this line right after `Server.StartAllListeners();` in `OnWorldBeginPlay`:
+1. In `Source/Foreman/Private/ForemanServer.cpp`, add this line right after `Server.StartAllListeners();` in `OnWorldBeginPlay`:
    ```cpp
-   UE_LOG(LogSatiscope, Log, TEXT("SatiscopeLink listening on 127.0.0.1:%u"), Port);
+   UE_LOG(LogForeman, Log, TEXT("Foreman listening on 127.0.0.1:%u"), Port);
    ```
-2. Copy `mod/SatiscopeLink` into `D:\SatisfactoryModding\SatisfactoryModLoader\Mods\SatiscopeLink` and run step 2 above. Because the rest of the project is already compiled, only `SatiscopeLink` recompiles.
-3. Undo the line with `git checkout -- mod/SatiscopeLink/Source/SatiscopeLink/Private/SatiscopeServer.cpp` and copy it back to `D:` so both folders match again.
+2. Copy the clone into `D:\SatisfactoryModding\SatisfactoryModLoader\Mods\Foreman` and run step 2 above. Because the rest of the project is already compiled, only `Foreman` recompiles.
+3. Undo the line with `git checkout -- Source/Foreman/Private/ForemanServer.cpp` and copy it back to `D:` so both folders match again.

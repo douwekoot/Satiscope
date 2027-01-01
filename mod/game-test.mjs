@@ -1,4 +1,4 @@
-// Two checks for the game test, next to check-answers.mjs. Talks only to SatiscopeLink on 127.0.0.1:8093.
+// Two checks for the game test, next to check-answers.mjs. Talks only to Foreman on 127.0.0.1:8093.
 // Usage: node mod/game-test.mjs ids <file.sav>   every building ID the mod gives must be in the save made just before
 //        node mod/game-test.mjs soak [minutes]   asks every endpoint each second and prints the game's memory per minute
 //        node mod/game-test.mjs changes [count]  waits on /getChanges and prints each change batch (default 0 = until Ctrl+C)
@@ -50,7 +50,7 @@ async function gameMemoryMB() {
 }
 
 async function soak(minutes) {
-    const {endpoints} = await ask('getSatiscopeInfo');
+    const {endpoints} = await ask('getForemanInfo');
     const end = Date.now() + minutes * 60_000;
     let asked = 0, failed = 0, nextPrint = 0;
     while (Date.now() < end) {

@@ -9,8 +9,7 @@ const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '
 const date = (iso) => new Date(iso).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
 
 /** GitHub's answer as the list the page needs, newest first: published versions only. */
-// "mod-" releases only carry the game mod for the installer build (docs/satiscope-mod.md): no Satiscope version.
-export const releases = (answer) => answer.filter((r) => !r.draft && r.published_at && !r.tag_name.startsWith('mod-'))
+export const releases = (answer) => answer.filter((r) => !r.draft && r.published_at)
     .sort((a, b) => b.published_at.localeCompare(a.published_at))
     .map((r) => {
         const file = (end) => r.assets.find((a) => a.name.endsWith(end));

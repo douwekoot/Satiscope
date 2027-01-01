@@ -170,7 +170,7 @@ test('a save opens the tiers of the phase being delivered and fills the rest fro
         ]},
         {NativeClass: "FGSchematic'", Classes: [
             {ClassName: 'Schematic_7-1_C', mDisplayName: 'Bauxite Refinement', mType: 'EST_Milestone', mTechTier: '7', mUnlocks: []},
-            {ClassName: 'Schematic_8-1_C', mDisplayName: 'Aeronautical Engineering', mType: 'EST_Milestone', mTechTier: '8', mUnlocks: [{mRecipes: "(\"/Game/Recipe_Drone.Recipe_Drone_C'\")"}]},
+            {ClassName: 'Schematic_8-1_C', mDisplayName: 'Aeronautical Engineering', mType: 'EST_Milestone', mTechTier: '8', mCost: '((ItemClass="Desc_P2.Desc_P2_C",Amount=30))', mUnlocks: [{mRecipes: "(\"/Game/Recipe_Drone.Recipe_Drone_C'\")"}]},
             {ClassName: 'Schematic_Alternate_Screw_C', mDisplayName: 'Alternate: Cast Screw', mType: 'EST_Alternate', mTechTier: '3', mUnlocks: [{mRecipes: "(\"/Game/Recipe_Alternate_Screw.Recipe_Alternate_Screw_C'\")"}]},
         ]},
     ]);
@@ -184,6 +184,8 @@ test('a save opens the tiers of the phase being delivered and fills the rest fro
     assert.equal(out.hub.highestTier, 8);
     assert.deepEqual(out.hub.milestones.map((m) => [m.name, m.state]), [['Bauxite Refinement', 'Purchased'], ['Aeronautical Engineering', 'Available']]);
     assert.deepEqual(out.hub.milestones[1].rewards.map((r) => r.name), ['Drone']);
+    // A milestone the save does not mention still shows its cost, with nothing handed in.
+    assert.deepEqual(out.hub.milestones[1].cost.map((c) => [c.name, c.needed, c.paidOff, c.remaining]), [['Screw', 30, 0, 30]]);
     assert.deepEqual(out.spaceElevator.parts.map((p) => [p.name, p.delivered, p.needed]),
         [['Assembly Director System', 120, 500], ['Magnetic Field Generator', 0, 500], ['Thermal Propulsion Rocket', 0, 250], ['Nuclear Pasta', 0, 100]]);
     assert.deepEqual(out.alternateRecipes.map((a) => [a.name, a.unlocked, a.output]), [['Cast Screw', false, 'Screw']]);

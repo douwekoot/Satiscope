@@ -52,7 +52,7 @@ test('belts are compared by their two ends, whichever points lie between', () =>
 });
 
 const fake = (answers, listed) => async (endpoint) => {
-    if (endpoint === 'getSatiscopeInfo') return [{mod: '0.2.0', schema: 1, endpoints: listed}];
+    if (endpoint === 'getForemanInfo') return [{mod: '0.2.0', schema: 1, endpoints: listed}];
     if (!(endpoint in answers)) throw new Error(`${endpoint}: HTTP 404`);
     return copy(answers[endpoint]);
 };
@@ -85,7 +85,7 @@ test('the companion reads FRM one request at a time while it compares', async (t
             await new Promise((r) => setImmediate(r));
             inFrm--;
         }
-        if (endpoint === 'getSatiscopeInfo') return {mod: '0.2.0', schema: 1, endpoints: REQUIRED_ENDPOINTS};
+        if (endpoint === 'getForemanInfo') return {mod: '0.2.0', schema: 1, endpoints: REQUIRED_ENDPOINTS};
         return endpoint === 'getSessionInfo' ? {SessionName: 'A', IsPaused: false} : [];
     };
     const core = await startCore({host: 'http://127.0.0.1:8080', intervalS: 60, port: 0, demo: true, enableMod: true, fetchFn, alerts: {}});

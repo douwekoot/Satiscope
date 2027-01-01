@@ -173,7 +173,7 @@ export function compareAnswers(endpoint, mod, frmBefore, frmAfter) {
  * them does not answer, is listed instead of compared.
  */
 export async function runCompare({mod, frm, endpoints, timeoutMs = 20000, now = Date.now}) {
-    const info = [].concat(await mod('getSatiscopeInfo', {timeoutMs}))[0] ?? {};
+    const info = [].concat(await mod('getForemanInfo', {timeoutMs}))[0] ?? {};
     const offered = new Set(Array.isArray(info.endpoints) ? info.endpoints : []);
     const session = async (read) => [].concat(await read('getSessionInfo', {timeoutMs}))[0] ?? {};
     const theirs = await session(frm);

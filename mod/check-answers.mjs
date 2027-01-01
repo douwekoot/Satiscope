@@ -1,4 +1,4 @@
-// Checks every endpoint that SatiscopeLink advertises against src/contract.js.
+// Checks every endpoint that Foreman advertises against src/contract.js.
 // Talks only to http://127.0.0.1:8093 (never configurable, so it can never reach FRM).
 // Usage: node mod/check-answers.mjs
 import {performance} from 'node:perf_hooks';
@@ -29,33 +29,33 @@ async function fetchOne(path) {
 async function main() {
     let infoRes;
     try {
-        infoRes = await fetchOne('getSatiscopeInfo');
+        infoRes = await fetchOne('getForemanInfo');
     } catch (err) {
-        console.error(`getSatiscopeInfo: failed to reach ${MOD_ORIGIN} (${err.message})`);
+        console.error(`getForemanInfo: failed to reach ${MOD_ORIGIN} (${err.message})`);
         process.exit(1);
     }
     if (infoRes.status !== 200) {
-        console.error(`getSatiscopeInfo: HTTP ${infoRes.status} (${formatSize(infoRes.bytes)}, ${infoRes.ms} ms)`);
+        console.error(`getForemanInfo: HTTP ${infoRes.status} (${formatSize(infoRes.bytes)}, ${infoRes.ms} ms)`);
         process.exit(1);
     }
     let info;
     try {
         info = JSON.parse(infoRes.text);
     } catch (err) {
-        console.error(`getSatiscopeInfo: invalid JSON (${err.message})`);
+        console.error(`getForemanInfo: invalid JSON (${err.message})`);
         process.exit(1);
     }
     if (!info || typeof info !== 'object' || Array.isArray(info)) {
-        console.error('getSatiscopeInfo: expected JSON object');
+        console.error('getForemanInfo: expected JSON object');
         process.exit(1);
     }
     if (!Array.isArray(info.endpoints)) {
-        console.error('getSatiscopeInfo: missing endpoints array');
+        console.error('getForemanInfo: missing endpoints array');
         process.exit(1);
     }
 
     console.log(
-        `getSatiscopeInfo: ok  mod=${info.mod ?? '?'}  schema=${info.schema ?? '?'}  endpoints=${info.endpoints.length}  (${formatSize(infoRes.bytes)}, ${infoRes.ms} ms)`,
+        `getForemanInfo: ok  mod=${info.mod ?? '?'}  schema=${info.schema ?? '?'}  endpoints=${info.endpoints.length}  (${formatSize(infoRes.bytes)}, ${infoRes.ms} ms)`,
     );
 
     let failed = 0;
