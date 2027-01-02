@@ -71,6 +71,7 @@ export const ROUTES = {
         '/api/history', '/api/history/info', '/api/events', '/api/board', '/app/assets'],
     deny: ['/api/history/sessions', '/api/history/events', '/api/history/trains', '/api/history/items', '/api/history/recap', '/api/settings', '/api/floors/name', '/api/backups', '/api/backups/now', '/api/backups/restore', '/api/cache/clear', '/api/repair', '/api/areas/edit', '/api/plans/import',
         '/api/alerts/test', '/api/game/launch', '/api/game/quit', '/api/stop', '/api/update', '/api/update/check', '/api/update/install', '/api/update/token',
+        '/api/announcements',
         '/api/refresh', '/api/flow', '/api/suggest', '/api/recipes', '/api/icon', '/api/progression', '/api/inventory', '/api/fluids', '/api/worlds', '/api/server', '/api/share', '/api/plugins', '/api/friend-factories', '/plugins', '/api/system/cloudflared', '/app', '/'],
 };
 

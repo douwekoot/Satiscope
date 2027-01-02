@@ -201,6 +201,12 @@ Folders in the plugin folder that add problems, alert rules, alert delivery, tip
 
 A comment line (`: connected`) is sent first so the headers go out at once.
 
+## Announcements: `/api/announcements`
+
+`GET` answers `{enabled, news}`. `news` is the first announcement you have not closed, or `null`:
+`{id, title, text, image, link: {label, url}}` (`image` and `link` may be `null`). `POST` with `{"close": "<id>"}` or
+`{"enabled": false}` (same guard as settings). Not available under `--demo`.
+
 ## Dedicated server: `/api/server`
 
 Your Satisfactory dedicated server, through its HTTPS API (`src/serverwatch.js`, `src/dedicated.js`). The server token is

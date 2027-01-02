@@ -116,6 +116,7 @@ export class CompanionServer {
                     overlay = {}, // minimap overlay options (src/overlay.js)
                     forecast = {}, // forecast thresholds (src/forecast.js FORECAST_DEFAULTS)
                     updater = null, // Updater (src/updater.js): /api/update and the updates settings; null under --demo
+                    announcements = null, // Announcements (src/announcements.js): /api/announcements; null under --demo
                     backups = null, // SaveBackups (or DemoBackups under --demo): /api/backups and the backups settings
                     repair = null, // SaveRepair (src/repairservice.js): /api/repair; null = not available
                     gameWatch = false, // look for the game process while FRM is unreachable (the Play Satisfactory button); off for tests and --demo
@@ -139,6 +140,7 @@ export class CompanionServer {
                     plugins = null, // PluginHost (src/plugins/host.js): /api/plugins, /plugins/..., alert delivery; null = no plugins
                 } = {}) {
         this.plugins = plugins;
+        this.announcements = announcements;
         this.repair = repair;
         this.players = players;
         this.cloudflared = cloudflared;
@@ -1630,6 +1632,18 @@ export class CompanionServer {
         return send(res, 404, 'text/plain', 'Not found');
     }
 
+    // POST /api/announcements { close: id } or { enabled: bool } (same guard as settings).
+    async #postAnnouncements(req, res) {
+        if (!this.#writeAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
+        const body = await this.#readJson(req, res);
+        if (!body) return;
+        if (!this.announcements) return json(res, {error: 'Announcements are not available'}, 503);
+        if (typeof body.enabled === 'boolean') await this.announcements.setEnabled(body.enabled);
+        else if (typeof body.close === 'string') this.announcements.close(body.close);
+        else return json(res, {error: 'Send close or enabled'}, 400);
+        return json(res, this.announcements.info());
+    }
+
     async #handle(req, res) {
         if (!this.#hostAllowed(req)) return send(res, 403, 'text/plain', 'Forbidden');
         const url = new URL(req.url, `http://127.0.0.1:${this.port}`);
@@ -1712,6 +1726,7 @@ export class CompanionServer {
             }
         }
         if (req.method === 'POST' && p.startsWith('/api/update/')) return this.#postUpdate(p, req, res);
+        if (req.method === 'POST' && p === '/api/announcements') return this.#postAnnouncements(req, res);
         if (req.method !== 'GET') return send(res, 405, 'text/plain', 'Method not allowed');
 
         if (await this.serveAsset(p, req, res)) return;
@@ -1729,6 +1744,7 @@ export class CompanionServer {
         if (p === '/api/doctor') return this.shown.live?.doctor ? json(res, this.shown.live.doctor) : json(res, {error: 'No live game data'}, 503);
         if (p === '/api/alerts') return json(res, this.alerts);
         if (p === '/api/settings') return json(res, this.settings());
+        if (p === '/api/announcements') return this.announcements ? json(res, this.announcements.info()) : json(res, {error: 'Announcements are not available'}, 503);
         if (p === '/api/update') return this.updater ? json(res, this.updater.info()) : json(res, {error: 'Updates are not available'}, 503);
         if (p === '/api/history') return this.#getHistory(url, res);
         if (p === '/api/history/sessions') return this.#getSessions(url, res);

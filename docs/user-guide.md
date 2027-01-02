@@ -105,6 +105,9 @@ Options without a place in the app are in the [settings file](settings-file.md).
 Satiscope looks for a new version every 6 hours. **Settings > Updates** can turn that off, look now, or install updates
 without asking.
 
+Now and then Satiscope shows an announcement from satiscope.app. Close it and it does not come back. **Show
+announcements** in the same place turns them off.
+
 **Opt in to early versions** in the same place adds betas, or betas and alphas, to the updates you are offered. They
 come out earlier and are less tested. If you turn it off while you run one, you keep it until the next full release.
 

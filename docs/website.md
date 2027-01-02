@@ -1,5 +1,12 @@
 # Website
 
+## Announcements
+
+`site/announcements.json` is what the app shows as pop-ups. Add an entry to `announcements`: `id` (new each time, `a-z 0-9 -`),
+`title` (120), `text` (1000), and optionally `image` (a file in `site/`, as `https://satiscope.app/...`) and
+`link: {label, url}` (https). The app shows an entry until you close it. It goes out when `main` is published, so it needs
+Douwe's OK. Remove old entries, or new installs see them too.
+
 `satiscope.app` serves `site/` from GitHub Pages: the home page, the Releases page at `/releases`, and the demo at `/demo/`. `docs.satiscope.app` serves the
 user guide and the pages linked from it. All are live since 2026-12-25.
 Publishing a change needs Douwe's OK: run the Website workflow, which builds from `main`.

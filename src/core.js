@@ -42,6 +42,7 @@ import {mkdir} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {gameRunning} from './game.js';
 import {Updater, DemoUpdater} from './updater.js';
+import {Announcements} from './announcements.js';
 import {loadRecipeBook} from './recipes.js';
 import {IconStore} from './icons.js';
 import {watchModels} from './gamemodels.js';
@@ -149,6 +150,8 @@ export async function startCore(o = {}) {
 
     // Update check (packaged and source runs alike; the install step only works in the installed app). Demo: only with --demo-update (a made-up release).
     const updater = once || !serve ? null : demo ? (demoUpdate ? new DemoUpdater(o.updates) : null) : new Updater(o.updates, {log: (m) => log(m)});
+
+    const announcements = once || !serve || demo ? null : new Announcements({file: USER_DIR ? path.join(USER_DIR, 'announcements.json') : null});
 
     let server = null;
     let stopModels = null;
@@ -291,6 +294,7 @@ export async function startCore(o = {}) {
             backups,
             repair,
             updater,
+            announcements,
             settingsFile: demo ? null : settingsFile, // demo: panel changes last until the companion stops
             doctor: demo ? {persistMs: 0} : {}, // demo: the recorded data never changes, so show diagnoses at once
             fetchFn: source.fetch,
@@ -319,6 +323,7 @@ export async function startCore(o = {}) {
         await plugins.start().catch((e) => log(`Plugins unavailable (${e.message}); continuing without them.`));
         if (demoMenu) server.setGameRunning(true);
         updater?.start();
+        announcements?.start();
         if (!demo) {
             stopModels = watchModels({log});
             stopMod = watchMod({enabled: o.gameMod !== false, fetch: () => (updater?.opts ?? o.updates)?.enabled !== false, log});
@@ -548,6 +553,7 @@ export async function startCore(o = {}) {
             } catch { /* nothing to lose but a minute */
             }
             updater?.stop();
+            announcements?.stop();
             stopModels?.();
             stopMod?.();
             await plugins?.stop();

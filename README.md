@@ -85,7 +85,7 @@ Compatible with any world and any mod list with FRM installed. Not affiliated wi
 
 Download `Satiscope-Setup-<version>.exe` from [Releases](https://github.com/douwekoot/Satiscope/releases).
 
-Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub for updates automatically.
+Settings are stored in `%APPDATA%\Satiscope\config.json`. The app checks GitHub for updates automatically, and satiscope.app for announcements. Settings > Updates turns either off.
 
 ### From source
 

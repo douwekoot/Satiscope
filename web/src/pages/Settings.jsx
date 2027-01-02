@@ -258,6 +258,19 @@ function waitingFor({stage, channel}) {
     return channel === 'beta' && stage === 'alpha' ? 'beta or full release' : null;
 }
 
+/* The switch for announcements from satiscope.app (announcement.jsx). Saved at once. */
+function AnnouncementRow() {
+    const {message} = AntApp.useApp();
+    const [on, setOn] = useState(null);
+    useEffect(() => {
+        fetch('/api/announcements').then((r) => (r.ok ? r.json() : null)).then((d) => d && setOn(d.enabled)).catch(() => {});
+    }, []);
+    if (on === null) return null;
+    return <SwitchRow id="upd-news" label="Show announcements" checked={on}
+                      onChange={(enabled) => post('/api/announcements', {enabled}).then(() => setOn(enabled))
+                          .catch((e) => message.error(e.message ? `${e.message}.` : NO_ANSWER))}/>;
+}
+
 /* Updates: look for a newer version on GitHub Releases (src/updater.js). Installing works only in the installed app. */
 function UpdatesSection() {
     const {message} = AntApp.useApp();
@@ -339,6 +352,7 @@ function UpdatesSection() {
                                  disabled={working} onChange={(e) => save({channel: e.target.value})}/>
                 </div>
             ) : null}
+            <AnnouncementRow/>
         </Section>
     );
 }

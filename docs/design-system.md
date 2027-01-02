@@ -121,6 +121,9 @@ attention or stopped orange with a dark centre, producing but needing attention 
   with a Show action, stays until closed. The desktop app shows an Electron toast as well.
 - Never mix the two. Never use `Modal.confirm` for something Undo can fix.
 
+**Announcements** (`announcement.jsx`) are the one pop-up that opens by itself: picture left when there is one, title
+and text, a 1 px `text3` border and a darker backdrop (82% black) than other windows.
+
 ### 4.3 Details windows
 
 Details of a task, phase, project or alert open in a centred `Modal`. Map object details (marker, line, node, pin) float

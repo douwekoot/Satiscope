@@ -51,6 +51,7 @@ import Simple from './pages/Simple.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import {useStore} from './store.js';
 import {Motion} from './motion.js';
+import Announcement from './announcement.jsx';
 import {markSeen} from './recapseen.js';
 import OverviewTabs, {OV_PAGES} from './ovtabs.jsx';
 import AppContextMenu from './contextmenu.jsx';
@@ -624,6 +625,7 @@ export default function App() {
             <AntApp message={{maxCount: 3}} notification={{placement: 'bottomRight'}}>
                 <Motion/>
                 <SharedView/>
+                <Announcement/>
                 <ErrorBoundary><CompanionProvider><Shell/><RightClickMenu/><RestartOverlay/></CompanionProvider></ErrorBoundary>
             </AntApp>
         </ConfigProvider>
