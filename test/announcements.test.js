@@ -33,7 +33,7 @@ test('a closed announcement stays closed after a restart', async (t) => {
 test('switched off, nothing is fetched or shown', async () => {
     let calls = 0;
     const n = new Announcements({fetchFn: async () => (calls++, {ok: true, json: async () => ({announcements: [one]})})});
-    await n.setEnabled(false);
+    n.setEnabled(false);
     assert.equal(calls, 0);
     assert.deepEqual(n.info(), {enabled: false, news: null});
 });

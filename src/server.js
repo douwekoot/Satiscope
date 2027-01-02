@@ -1638,7 +1638,7 @@ export class CompanionServer {
         const body = await this.#readJson(req, res);
         if (!body) return;
         if (!this.announcements) return json(res, {error: 'Announcements are not available'}, 503);
-        if (typeof body.enabled === 'boolean') await this.announcements.setEnabled(body.enabled);
+        if (typeof body.enabled === 'boolean') this.announcements.setEnabled(body.enabled);
         else if (typeof body.close === 'string') this.announcements.close(body.close);
         else return json(res, {error: 'Send close or enabled'}, 400);
         return json(res, this.announcements.info());

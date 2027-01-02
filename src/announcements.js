@@ -64,10 +64,10 @@ export class Announcements {
         this.#save();
     }
 
-    async setEnabled(on) {
+    setEnabled(on) {
         this.enabled = !!on;
         this.#save();
-        await this.check();
+        this.check(); // not awaited: the switch must not wait for the network
     }
 
     start() {
