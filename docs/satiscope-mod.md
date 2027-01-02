@@ -284,7 +284,7 @@ Header check (2026-12-31, starter project headers only):
 
 ### Linux and Steam Deck
 
-The game runs under Proton, so it takes the same Windows package and the same folder. Untried on a real PC. Steam only: Epic through Heroic is not found, so it gets no mod.
+The game runs under Proton, so it takes the same Windows package and the same folder. Tried on a Linux PC. Steam only: Epic through Heroic is not found, so it gets no mod.
 
 - **The guard:** XDG autostart does not run in the Deck's Game Mode, so a systemd user service (`satiscope-guard.service`, `src/guardservice.js`) does. It runs `src/modguard.js`, the only process on Linux that puts the mod in. It follows the autostart switch.
 - **Only in while the guard lives:** before every start and after every stop, a shell script removes `Foreman.uplugin` from the folders in `mod-folders.txt`, only where our marker is. A deleted, moved or broken AppImage, a crash or a shutdown takes the mod out.
@@ -293,7 +293,7 @@ The game runs under Proton, so it takes the same Windows package and the same fo
 - **Cost:** the guard holds about 110 MB of memory.
 - **Tried in the cloud (2026-12-31):** the built AppImage under a real systemd user manager with a fake game. The mod went in, came out when the manifest showed a waiting update, and came out on stop, on kill and with the AppImage gone.
 
-To test on the Linux PC, with a package in the AppImage: `./Satiscope-*.AppImage --autostart on`, then check that the folder appears, the game starts under Proton and `http://127.0.0.1:8093/getForemanInfo` answers. Then repeat in Game Mode after a restart. `--autostart off` must remove the folder.
+- **Tried on a Linux PC (2027-01-02, Douwe):** `--autostart on` downloaded the mod, it answered `getForemanInfo` under Proton, and `--autostart off` removed the folder. Game Mode, a Steam Deck and removal on a real game update are untried.
 
 ### A newer mod after an update
 

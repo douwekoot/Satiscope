@@ -80,12 +80,12 @@ Detail for agents, moved from CLAUDE.md. Update it with the code.
   a save has no node purity). `save.js` `readNewestSave` parses once per file and mtime for layers, wires and facts, in a worker (`saveworker.js`) so the server never stalls.
 - `src/modinstall.js`: puts our own game mod into the Steam and Epic installs and takes it out (watcher, companion, setup, uninstaller). Out as soon as an update is waiting; `src/modfetch.js` downloads a newer signed mod (only one signed with our key). See docs/satiscope-mod.md.
   Rules and reasons in `docs/satiscope-mod.md`, Automatic install. Never loosen them: a wrong mod stops the game from starting.
-- **Linux and Steam Deck (2.0, not tried on a real one):** `userDir` follows XDG, `steamLibraryDirs` knows the usual
+- **Linux and Steam Deck (2.0, not tried on a Deck):** `userDir` follows XDG, `steamLibraryDirs` knows the usual
   and Flatpak Steam, `defaultSaveDir` reads the Proton prefix, and `src/game.js` finds the game in `/proc`, starts it
   with `xdg-open` and can quit it. Autostart is an XDG entry (`src/loginentry.js`; Desktop Mode only, not the Deck's
   Game Mode). The AppImage is in `docs/architecture/desktop.md`. Our mod: the systemd user service of
   `src/guardservice.js` runs `src/modguard.js`, which alone puts it in; it also runs in Game Mode (see
-  `docs/satiscope-mod.md`, Linux and Steam Deck; untried under Proton). Still Windows only too:
+  `docs/satiscope-mod.md`, Linux and Steam Deck; Game Mode untried). Still Windows only too:
   alerts' toasts, stored tokens, updating and the installer's setup step (so no world map image by itself). Tests:
   `test/linux.test.js`, `test/loginentry.test.js`, `test/guardservice.test.js`.
 - `src/geometry.js`: FRM responses to 2D map layers (machines also carry z, circuit, MW, inputs and outputs).
